@@ -1,0 +1,407 @@
+class PortalProfile {
+  const PortalProfile({
+    required this.customerId,
+    required this.customerUserId,
+    required this.tenantId,
+    required this.tenantSlug,
+    required this.tenantName,
+    required this.defaultCurrency,
+    required this.currencyScale,
+    required this.code,
+    required this.name,
+    required this.phone,
+    required this.outstandingArBalance,
+    required this.loyaltyBalance,
+    required this.isActive,
+    this.email,
+    this.address,
+    this.creditLimit,
+    this.lastLoginAt,
+  });
+
+  final String customerId;
+  final String customerUserId;
+  final String tenantId;
+  final String tenantSlug;
+  final String tenantName;
+  final String defaultCurrency;
+  final int currencyScale;
+  final String code;
+  final String name;
+  final String phone;
+  final String? email;
+  final String? address;
+  final String? creditLimit;
+  final String outstandingArBalance;
+  final String loyaltyBalance;
+  final bool isActive;
+  final String? lastLoginAt;
+
+  factory PortalProfile.fromJson(Map<String, dynamic> json) => PortalProfile(
+    customerId: json['customerId'] as String? ?? '',
+    customerUserId: json['customerUserId'] as String? ?? '',
+    tenantId: json['tenantId'] as String? ?? '',
+    tenantSlug: json['tenantSlug'] as String? ?? '',
+    tenantName: json['tenantName'] as String? ?? '',
+    defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
+    currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
+    code: json['code'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    phone: json['phone'] as String? ?? '',
+    email: json['email'] as String?,
+    address: json['address'] as String?,
+    creditLimit: json['creditLimit'] as String?,
+    outstandingArBalance: json['outstandingArBalance'] as String? ?? '0',
+    loyaltyBalance: json['loyaltyBalance'] as String? ?? '0',
+    isActive: json['isActive'] as bool? ?? true,
+    lastLoginAt: json['lastLoginAt'] as String?,
+  );
+}
+
+class PortalInvoiceSummary {
+  const PortalInvoiceSummary({
+    required this.id,
+    required this.sourceType,
+    required this.status,
+    required this.issuedAt,
+    required this.subtotal,
+    required this.discountTotal,
+    required this.taxTotal,
+    required this.grandTotal,
+    required this.paidTotal,
+    required this.creditedTotal,
+    required this.returnedTotal,
+    required this.outstandingAmount,
+    this.invoiceNumber,
+    this.originalInvoiceNumber,
+    this.dueAt,
+  });
+
+  final String id;
+  final String? invoiceNumber;
+  final String? originalInvoiceNumber;
+  final String sourceType;
+  final String status;
+  final String issuedAt;
+  final String? dueAt;
+  final String subtotal;
+  final String discountTotal;
+  final String taxTotal;
+  final String grandTotal;
+  final String paidTotal;
+  final String creditedTotal;
+  final String returnedTotal;
+  final String outstandingAmount;
+
+  String get displayNumber => (invoiceNumber != null && invoiceNumber!.isNotEmpty)
+      ? invoiceNumber!
+      : (originalInvoiceNumber ?? id);
+
+  factory PortalInvoiceSummary.fromJson(Map<String, dynamic> json) => PortalInvoiceSummary(
+    id: json['id'] as String? ?? '',
+    invoiceNumber: json['invoiceNumber'] as String?,
+    originalInvoiceNumber: json['originalInvoiceNumber'] as String?,
+    sourceType: json['sourceType'] as String? ?? 'LIVE_SALE',
+    status: json['status'] as String? ?? 'FINALIZED',
+    issuedAt: json['issuedAt'] as String? ?? '',
+    dueAt: json['dueAt'] as String?,
+    subtotal: json['subtotal'] as String? ?? '0',
+    discountTotal: json['discountTotal'] as String? ?? '0',
+    taxTotal: json['taxTotal'] as String? ?? '0',
+    grandTotal: json['grandTotal'] as String? ?? '0',
+    paidTotal: json['paidTotal'] as String? ?? '0',
+    creditedTotal: json['creditedTotal'] as String? ?? '0',
+    returnedTotal: json['returnedTotal'] as String? ?? '0',
+    outstandingAmount: json['outstandingAmount'] as String? ?? '0',
+  );
+}
+
+class PortalInvoiceItem {
+  const PortalInvoiceItem({
+    required this.id,
+    required this.descriptionSnapshot,
+    required this.quantity,
+    required this.unitPrice,
+    required this.discountAmount,
+    required this.taxRate,
+    required this.taxAmount,
+    required this.lineTotal,
+  });
+
+  final String id;
+  final String descriptionSnapshot;
+  final String quantity;
+  final String unitPrice;
+  final String discountAmount;
+  final String taxRate;
+  final String taxAmount;
+  final String lineTotal;
+
+  factory PortalInvoiceItem.fromJson(Map<String, dynamic> json) => PortalInvoiceItem(
+    id: json['id'] as String? ?? '',
+    descriptionSnapshot: json['descriptionSnapshot'] as String? ?? '',
+    quantity: json['quantity'] as String? ?? '0',
+    unitPrice: json['unitPrice'] as String? ?? '0',
+    discountAmount: json['discountAmount'] as String? ?? '0',
+    taxRate: json['taxRate'] as String? ?? '0',
+    taxAmount: json['taxAmount'] as String? ?? '0',
+    lineTotal: json['lineTotal'] as String? ?? '0',
+  );
+}
+
+class PortalInvoiceAllocation {
+  const PortalInvoiceAllocation({
+    required this.id,
+    required this.paymentId,
+    required this.paymentNumber,
+    required this.paymentMethod,
+    required this.allocatedAmount,
+    required this.paidAt,
+  });
+
+  final String id;
+  final String paymentId;
+  final String paymentNumber;
+  final String paymentMethod;
+  final String allocatedAmount;
+  final String paidAt;
+
+  factory PortalInvoiceAllocation.fromJson(Map<String, dynamic> json) => PortalInvoiceAllocation(
+    id: json['id'] as String? ?? '',
+    paymentId: json['paymentId'] as String? ?? '',
+    paymentNumber: json['paymentNumber'] as String? ?? '',
+    paymentMethod: json['paymentMethod'] as String? ?? '',
+    allocatedAmount: json['allocatedAmount'] as String? ?? '0',
+    paidAt: json['paidAt'] as String? ?? '',
+  );
+}
+
+class PortalInvoiceDetail extends PortalInvoiceSummary {
+  const PortalInvoiceDetail({
+    required super.id,
+    required super.sourceType,
+    required super.status,
+    required super.issuedAt,
+    required super.subtotal,
+    required super.discountTotal,
+    required super.taxTotal,
+    required super.grandTotal,
+    required super.paidTotal,
+    required super.creditedTotal,
+    required super.returnedTotal,
+    required super.outstandingAmount,
+    super.invoiceNumber,
+    super.originalInvoiceNumber,
+    super.dueAt,
+    this.notes,
+    this.items = const <PortalInvoiceItem>[],
+    this.allocations = const <PortalInvoiceAllocation>[],
+  });
+
+  final String? notes;
+  final List<PortalInvoiceItem> items;
+  final List<PortalInvoiceAllocation> allocations;
+
+  factory PortalInvoiceDetail.fromJson(Map<String, dynamic> json) {
+    final summary = PortalInvoiceSummary.fromJson(json);
+    final rawItems = json['items'] as List<dynamic>? ?? const <dynamic>[];
+    final rawAllocs = json['allocations'] as List<dynamic>? ?? const <dynamic>[];
+    return PortalInvoiceDetail(
+      id: summary.id,
+      invoiceNumber: summary.invoiceNumber,
+      originalInvoiceNumber: summary.originalInvoiceNumber,
+      sourceType: summary.sourceType,
+      status: summary.status,
+      issuedAt: summary.issuedAt,
+      dueAt: summary.dueAt,
+      subtotal: summary.subtotal,
+      discountTotal: summary.discountTotal,
+      taxTotal: summary.taxTotal,
+      grandTotal: summary.grandTotal,
+      paidTotal: summary.paidTotal,
+      creditedTotal: summary.creditedTotal,
+      returnedTotal: summary.returnedTotal,
+      outstandingAmount: summary.outstandingAmount,
+      notes: json['notes'] as String?,
+      items: rawItems
+          .whereType<Map<String, dynamic>>()
+          .map(PortalInvoiceItem.fromJson)
+          .toList(growable: false),
+      allocations: rawAllocs
+          .whereType<Map<String, dynamic>>()
+          .map(PortalInvoiceAllocation.fromJson)
+          .toList(growable: false),
+    );
+  }
+}
+
+class PortalReceiptSummary {
+  const PortalReceiptSummary({
+    required this.id,
+    required this.paymentId,
+    required this.receiptNumber,
+    required this.paymentNumber,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    required this.amount,
+    required this.issuedAt,
+    this.notes,
+  });
+
+  final String id;
+  final String paymentId;
+  final String receiptNumber;
+  final String paymentNumber;
+  final String paymentMethod;
+  final String paymentStatus;
+  final String amount;
+  final String issuedAt;
+  final String? notes;
+
+  factory PortalReceiptSummary.fromJson(Map<String, dynamic> json) => PortalReceiptSummary(
+    id: json['id'] as String? ?? '',
+    paymentId: json['paymentId'] as String? ?? '',
+    receiptNumber: json['receiptNumber'] as String? ?? '',
+    paymentNumber: json['paymentNumber'] as String? ?? '',
+    paymentMethod: json['paymentMethod'] as String? ?? '',
+    paymentStatus: json['paymentStatus'] as String? ?? 'POSTED',
+    amount: json['amount'] as String? ?? '0',
+    issuedAt: json['issuedAt'] as String? ?? '',
+    notes: json['notes'] as String?,
+  );
+}
+
+class PortalReceiptAllocation {
+  const PortalReceiptAllocation({
+    required this.invoiceId,
+    required this.allocatedAmount,
+    required this.invoiceGrandTotal,
+    this.invoiceNumber,
+    this.originalInvoiceNumber,
+  });
+
+  final String invoiceId;
+  final String? invoiceNumber;
+  final String? originalInvoiceNumber;
+  final String allocatedAmount;
+  final String invoiceGrandTotal;
+
+  String get displayInvoiceNumber => (invoiceNumber != null && invoiceNumber!.isNotEmpty)
+      ? invoiceNumber!
+      : (originalInvoiceNumber ?? invoiceId);
+
+  factory PortalReceiptAllocation.fromJson(Map<String, dynamic> json) => PortalReceiptAllocation(
+    invoiceId: json['invoiceId'] as String? ?? '',
+    invoiceNumber: json['invoiceNumber'] as String?,
+    originalInvoiceNumber: json['originalInvoiceNumber'] as String?,
+    allocatedAmount: json['allocatedAmount'] as String? ?? '0',
+    invoiceGrandTotal: json['invoiceGrandTotal'] as String? ?? '0',
+  );
+}
+
+class PortalReceiptDetail extends PortalReceiptSummary {
+  const PortalReceiptDetail({
+    required super.id,
+    required super.paymentId,
+    required super.receiptNumber,
+    required super.paymentNumber,
+    required super.paymentMethod,
+    required super.paymentStatus,
+    required super.amount,
+    required super.issuedAt,
+    required this.unallocatedAmount,
+    super.notes,
+    this.referenceNo,
+    this.allocations = const <PortalReceiptAllocation>[],
+  });
+
+  final String? referenceNo;
+  final String unallocatedAmount;
+  final List<PortalReceiptAllocation> allocations;
+
+  factory PortalReceiptDetail.fromJson(Map<String, dynamic> json) {
+    final summary = PortalReceiptSummary.fromJson(json);
+    final rawAllocs = json['allocations'] as List<dynamic>? ?? const <dynamic>[];
+    return PortalReceiptDetail(
+      id: summary.id,
+      paymentId: summary.paymentId,
+      receiptNumber: summary.receiptNumber,
+      paymentNumber: summary.paymentNumber,
+      paymentMethod: summary.paymentMethod,
+      paymentStatus: summary.paymentStatus,
+      amount: summary.amount,
+      issuedAt: summary.issuedAt,
+      notes: summary.notes,
+      referenceNo: json['referenceNo'] as String?,
+      unallocatedAmount: json['unallocatedAmount'] as String? ?? '0',
+      allocations: rawAllocs
+          .whereType<Map<String, dynamic>>()
+          .map(PortalReceiptAllocation.fromJson)
+          .toList(growable: false),
+    );
+  }
+}
+
+class PortalLoyaltyTransaction {
+  const PortalLoyaltyTransaction({
+    required this.id,
+    required this.txType,
+    required this.pointsDelta,
+    required this.balanceAfter,
+    required this.referenceType,
+    required this.createdAt,
+    this.referenceId,
+    this.notes,
+  });
+
+  final String id;
+  final String txType;
+  final String pointsDelta;
+  final String balanceAfter;
+  final String referenceType;
+  final String? referenceId;
+  final String? notes;
+  final String createdAt;
+
+  factory PortalLoyaltyTransaction.fromJson(Map<String, dynamic> json) => PortalLoyaltyTransaction(
+    id: json['id'] as String? ?? '',
+    txType: json['txType'] as String? ?? '',
+    pointsDelta: json['pointsDelta'] as String? ?? '0',
+    balanceAfter: json['balanceAfter'] as String? ?? '0',
+    referenceType: json['referenceType'] as String? ?? '',
+    referenceId: json['referenceId'] as String?,
+    notes: json['notes'] as String?,
+    createdAt: json['createdAt'] as String? ?? '',
+  );
+}
+
+class PortalLoyaltySummary {
+  const PortalLoyaltySummary({
+    required this.currentBalance,
+    required this.lifetimeEarned,
+    required this.lifetimeRedeemed,
+    required this.transactions,
+    required this.totalItems,
+  });
+
+  final String currentBalance;
+  final String lifetimeEarned;
+  final String lifetimeRedeemed;
+  final List<PortalLoyaltyTransaction> transactions;
+  final int totalItems;
+
+  factory PortalLoyaltySummary.fromJson(Map<String, dynamic> json) {
+    final rawTxs = json['transactions'] as List<dynamic>? ?? const <dynamic>[];
+    final meta = json['meta'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    return PortalLoyaltySummary(
+      currentBalance: json['currentBalance'] as String? ?? '0',
+      lifetimeEarned: json['lifetimeEarned'] as String? ?? '0',
+      lifetimeRedeemed: json['lifetimeRedeemed'] as String? ?? '0',
+      transactions: rawTxs
+          .whereType<Map<String, dynamic>>()
+          .map(PortalLoyaltyTransaction.fromJson)
+          .toList(growable: false),
+      totalItems: (meta['totalItems'] as num?)?.toInt() ?? rawTxs.length,
+    );
+  }
+}

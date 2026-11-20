@@ -1,0 +1,36 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
+
+/// Runtime configuration sourced from `--dart-define=API_BASE_URL=...`.
+class AppConfig {
+  const AppConfig({
+    required this.apiBaseUrl,
+    this.connectTimeout = const Duration(seconds: 10),
+    this.receiveTimeout = const Duration(seconds: 20),
+  });
+
+  final String apiBaseUrl;
+  final Duration connectTimeout;
+  final Duration receiveTimeout;
+
+  factory AppConfig.fromEnvironment() {
+    const definedBaseUrl = String.fromEnvironment('API_BASE_URL');
+    if (definedBaseUrl.trim().isNotEmpty) {
+      final cleaned = definedBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      if (kReleaseMode && !cleaned.startsWith('https://')) {
+        throw StateError('API_BASE_URL must use https:// in release builds.');
+      }
+      return AppConfig(apiBaseUrl: cleaned);
+    }
+
+    if (kReleaseMode) {
+      throw StateError('API_BASE_URL (--dart-define) with https:// is required in release builds.');
+    }
+
+    if (!kIsWeb && Platform.isAndroid) {
+      return const AppConfig(apiBaseUrl: 'http://10.0.2.2:4000');
+    }
+    return const AppConfig(apiBaseUrl: 'http://localhost:4000');
+  }
+}
