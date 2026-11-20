@@ -1,0 +1,69 @@
+name: CI — Mobile (Flutter)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/ci-mobile.yml"
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/ci-mobile.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-mobile:
+    name: Format, Analyze & Test (Flutter)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if Flutter project is initialized
+        id: check_flutter
+        run: |
+          if [ -f "apps/mobile/pubspec.yaml" ]; then
+            echo "initialized=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "initialized=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify mobile architecture docs (pre-bootstrap)
+        if: steps.check_flutter.outputs.initialized == 'false'
+        run: |
+          echo "Flutter pubspec.yaml not yet initialized (scheduled for Mobile Milestone)."
+          test -f apps/mobile/README.md
+          test -f apps/mobile/ARCHITECTURE.md
+
+      - name: Setup Flutter SDK
+        if: steps.check_flutter.outputs.initialized == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.5"
+          channel: "stable"
+          cache: true
+
+      - name: Ensure Flutter Web is not enabled
+        if: steps.check_flutter.outputs.initialized == 'true'
+        run: |
+          if [ -d "apps/mobile/web" ]; then
+            echo "::error::apps/mobile/web directory found; Flutter Web is prohibited."
+            exit 1
+          fi
+
+      - name: Flutter pub get, format check, analyze & test
+        if: steps.check_flutter.outputs.initialized == 'true'
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze
+          flutter test

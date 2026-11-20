@@ -1,0 +1,435 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { roundMoney, toDecimal } from "@retail-erp/shared-utils";
+import { v7 as uuidv7 } from "uuid";
+import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
+import {
+  UNIT_OF_WORK_PORT,
+  type UnitOfWorkPort,
+} from "../../../common/application/unit-of-work.port.js";
+import {
+  ConflictDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
+import { normalizePhone } from "../../../common/domain/phone.util.js";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  CUSTOMER_REPOSITORY_PORT,
+  type CustomerCreditRecord,
+  type CustomerPortalAccountSummary,
+  type CustomerRecord,
+  type CustomerRepositoryPort,
+} from "../domain/customer.repository.js";
+
+function normalizeNullableString(value: string | null | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeNullableEmail(value: string | null | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const trimmed = value.trim().toLowerCase();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeCreditLimit(value: string | null | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const parsed = toDecimal(value);
+  const rounded = toDecimal(roundMoney(parsed, 4));
+  if (rounded.isNegative() || !parsed.equals(rounded)) {
+    throw new ValidationDomainError(
+      "creditLimit must be a non-negative decimal with up to 4 fractional digits.",
+      "INVALID_CREDIT_LIMIT",
+    );
+  }
+  return rounded.toFixed(4);
+}
+
+@Injectable()
+export class CustomersService {
+  constructor(
+    @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
+    @Inject(CUSTOMER_REPOSITORY_PORT) private readonly customerRepo: CustomerRepositoryPort,
+    private readonly passwordHasher: PasswordHasherService,
+    private readonly auditLogsFacade: AuditLogsFacade,
+  ) {}
+
+  async listCustomers(
+    principal: StaffTenantContext,
+    query: {
+      readonly page: number;
+      readonly limit: number;
+      readonly sortOrder: "asc" | "desc";
+      readonly includeArchived: boolean;
+      readonly search?: string;
+    },
+  ) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const result = await this.customerRepo.list({
+        page: query.page,
+        limit: query.limit,
+        sortOrder: query.sortOrder,
+        includeArchived: query.includeArchived,
+        search: query.search,
+        allowedBranchIds: principal.allowedBranchIds,
+      });
+      return {
+        data: result.items,
+        meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
+      };
+    });
+  }
+
+  async getCustomer(principal: StaffTenantContext, customerId: string): Promise<CustomerRecord> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const customer = await this.customerRepo.findById(customerId, principal.allowedBranchIds);
+      if (!customer) {
+        throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
+      }
+      return customer;
+    });
+  }
+
+  async createCustomer(
+    principal: StaffTenantContext,
+    input: {
+      readonly code: string;
+      readonly name: string;
+      readonly phone?: string | null;
+      readonly email?: string | null;
+      readonly address?: string | null;
+      readonly creditLimit?: string | null;
+    },
+  ): Promise<CustomerRecord> {
+    const code = input.code.trim().toUpperCase();
+    const phoneRaw = normalizeNullableString(input.phone);
+    const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
+    const email = normalizeNullableEmail(input.email) ?? null;
+    const address = normalizeNullableString(input.address) ?? null;
+    const creditLimit = normalizeCreditLimit(input.creditLimit) ?? null;
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const created = await this.customerRepo.create({
+        id: uuidv7(),
+        tenantId: principal.tenantId,
+        code,
+        name: input.name.trim(),
+        phone,
+        email,
+        address,
+        creditLimit,
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "CUSTOMER_CREATED",
+        entityType: "CUSTOMER",
+        entityId: created.id,
+        newValues: {
+          code: created.code,
+          name: created.name,
+          phone: created.phone,
+          creditLimit: created.creditLimit,
+        },
+        requestId: principal.requestId,
+      });
+
+      return created;
+    });
+  }
+
+  async updateCustomer(
+    principal: StaffTenantContext,
+    customerId: string,
+    input: {
+      readonly code?: string;
+      readonly name?: string;
+      readonly phone?: string | null;
+      readonly email?: string | null;
+      readonly address?: string | null;
+      readonly creditLimit?: string | null;
+      readonly isActive?: boolean;
+    },
+  ): Promise<CustomerRecord> {
+    const normalizedCreditLimit = normalizeCreditLimit(input.creditLimit);
+    const phoneRaw = normalizeNullableString(input.phone);
+    const normalizedPhone =
+      phoneRaw === undefined ? undefined : phoneRaw === null ? null : normalizePhone(phoneRaw);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.customerRepo.findById(customerId, principal.allowedBranchIds);
+      if (!existing) {
+        throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
+      }
+
+      if (existing.isWalkIn) {
+        if (input.isActive === false) {
+          throw new ValidationDomainError(
+            "Built-in walk-in customer cannot be deactivated or archived.",
+            "WALK_IN_IMMUTABLE",
+          );
+        }
+        if (
+          normalizedCreditLimit !== undefined &&
+          normalizedCreditLimit !== null &&
+          toDecimal(normalizedCreditLimit).gt(0)
+        ) {
+          throw new ValidationDomainError(
+            "Walk-in customer cannot carry a credit limit.",
+            "WALK_IN_CREDIT_NOT_ALLOWED",
+          );
+        }
+      }
+
+      const patch = {
+        ...(input.code !== undefined ? { code: input.code.trim().toUpperCase() } : {}),
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
+        ...(input.email !== undefined
+          ? { email: normalizeNullableEmail(input.email) ?? null }
+          : {}),
+        ...(input.address !== undefined
+          ? { address: normalizeNullableString(input.address) ?? null }
+          : {}),
+        ...(normalizedCreditLimit !== undefined ? { creditLimit: normalizedCreditLimit } : {}),
+        ...(input.isActive !== undefined
+          ? { isActive: input.isActive, archivedAt: input.isActive ? null : new Date() }
+          : {}),
+      };
+
+      const updated = await this.customerRepo.update(customerId, patch, principal.allowedBranchIds);
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "CUSTOMER_UPDATED",
+        entityType: "CUSTOMER",
+        entityId: updated.id,
+        oldValues: {
+          code: existing.code,
+          name: existing.name,
+          creditLimit: existing.creditLimit,
+          isActive: existing.isActive,
+        },
+        newValues: {
+          code: updated.code,
+          name: updated.name,
+          creditLimit: updated.creditLimit,
+          isActive: updated.isActive,
+        },
+        requestId: principal.requestId,
+      });
+
+      return updated;
+    });
+  }
+
+  async provisionPortalAccess(
+    principal: StaffTenantContext,
+    customerId: string,
+    input: {
+      readonly phone: string;
+      readonly passcode: string;
+      readonly email?: string | null;
+    },
+  ): Promise<CustomerPortalAccountSummary> {
+    this.passwordHasher.validatePasscodeFormat(input.passcode);
+    const normalizedPhone = normalizePhone(input.phone);
+    if (normalizedPhone.length < 6 || normalizedPhone.length > 32) {
+      throw new ValidationDomainError(
+        "Portal phone must be between 6 and 32 characters.",
+        "INVALID_PHONE",
+      );
+    }
+    const email = normalizeNullableEmail(input.email) ?? null;
+    const passcodeHash = await this.passwordHasher.hashSecret(input.passcode);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const lookup = await this.customerRepo.findCustomerForPortalAction(customerId);
+      if (!lookup) {
+        throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
+      }
+      if (lookup.isWalkIn) {
+        throw new ValidationDomainError(
+          "Walk-in customers cannot be enrolled in the Mobile Customer Portal.",
+          "WALK_IN_PORTAL_NOT_ALLOWED",
+        );
+      }
+      if (!lookup.isActive || lookup.archivedAt !== null) {
+        throw new ValidationDomainError(
+          "Cannot enable portal access for an inactive or archived customer.",
+          "INACTIVE_CUSTOMER",
+        );
+      }
+      if (lookup.portalUser) {
+        throw new ConflictDomainError(
+          "Customer already has a Mobile Portal account.",
+          "PORTAL_ACCOUNT_ALREADY_EXISTS",
+        );
+      }
+
+      const created = await this.customerRepo.createPortalUser({
+        id: uuidv7(),
+        tenantId: principal.tenantId,
+        customerId,
+        phone: normalizedPhone,
+        email,
+        passcodeHash,
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "CUSTOMER_PORTAL_PROVISIONED",
+        entityType: "CUSTOMER_USER",
+        entityId: created.id,
+        newValues: { customerId, phone: created.phone, isActive: created.isActive },
+        requestId: principal.requestId,
+      });
+
+      return created;
+    });
+  }
+
+  async updatePortalAccess(
+    principal: StaffTenantContext,
+    customerId: string,
+    input: {
+      readonly phone?: string;
+      readonly passcode?: string;
+      readonly email?: string | null;
+      readonly isActive?: boolean;
+    },
+  ): Promise<CustomerPortalAccountSummary> {
+    let passcodeHash: string | undefined;
+    if (input.passcode !== undefined) {
+      this.passwordHasher.validatePasscodeFormat(input.passcode);
+      passcodeHash = await this.passwordHasher.hashSecret(input.passcode);
+    }
+
+    const normalizedPhone = input.phone !== undefined ? normalizePhone(input.phone) : undefined;
+    if (
+      normalizedPhone !== undefined &&
+      (normalizedPhone.length < 6 || normalizedPhone.length > 32)
+    ) {
+      throw new ValidationDomainError(
+        "Portal phone must be between 6 and 32 characters.",
+        "INVALID_PHONE",
+      );
+    }
+
+    const email =
+      input.email !== undefined ? (normalizeNullableEmail(input.email) ?? null) : undefined;
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const lookup = await this.customerRepo.findCustomerForPortalAction(customerId);
+      if (!lookup) {
+        throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
+      }
+      if (lookup.isWalkIn) {
+        throw new ValidationDomainError(
+          "Walk-in customers cannot have portal accounts.",
+          "WALK_IN_PORTAL_NOT_ALLOWED",
+        );
+      }
+      if (!lookup.portalUser) {
+        throw new NotFoundDomainError(
+          "Customer does not have an active Mobile Portal account.",
+          "PORTAL_ACCOUNT_NOT_FOUND",
+        );
+      }
+
+      const revokeTokens =
+        passcodeHash !== undefined ||
+        input.isActive === false ||
+        (normalizedPhone !== undefined && normalizedPhone !== lookup.portalUser.phone);
+      const resetLockout = passcodeHash !== undefined || input.isActive === true;
+
+      const updated = await this.customerRepo.updatePortalUser(
+        principal.tenantId,
+        lookup.portalUser.id,
+        {
+          ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
+          ...(email !== undefined ? { email } : {}),
+          ...(passcodeHash !== undefined ? { passcodeHash } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          resetLockout,
+        },
+        revokeTokens,
+      );
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "CUSTOMER_PORTAL_UPDATED",
+        entityType: "CUSTOMER_USER",
+        entityId: updated.id,
+        oldValues: {
+          phone: lookup.portalUser.phone,
+          isActive: lookup.portalUser.isActive,
+        },
+        newValues: {
+          phone: updated.phone,
+          isActive: updated.isActive,
+          passcodeRotated: passcodeHash !== undefined,
+          tokensRevoked: revokeTokens,
+        },
+        requestId: principal.requestId,
+      });
+
+      return updated;
+    });
+  }
+
+  async revokePortalAccess(principal: StaffTenantContext, customerId: string): Promise<void> {
+    await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const lookup = await this.customerRepo.findCustomerForPortalAction(customerId);
+      if (!lookup) {
+        throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
+      }
+      if (!lookup.portalUser) {
+        throw new NotFoundDomainError(
+          "Customer does not have a Mobile Portal account.",
+          "PORTAL_ACCOUNT_NOT_FOUND",
+        );
+      }
+
+      await this.customerRepo.deletePortalUser(principal.tenantId, lookup.portalUser.id);
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "CUSTOMER_PORTAL_REVOKED",
+        entityType: "CUSTOMER_USER",
+        entityId: lookup.portalUser.id,
+        oldValues: { customerId, phone: lookup.portalUser.phone },
+        requestId: principal.requestId,
+      });
+    });
+  }
+
+  async listCustomerCredits(
+    principal: StaffTenantContext,
+    customerId: string,
+  ): Promise<readonly CustomerCreditRecord[]> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const exists = await this.customerRepo.customerExists(customerId);
+      if (!exists) {
+        throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
+      }
+      return this.customerRepo.listCredits(customerId);
+    });
+  }
+}

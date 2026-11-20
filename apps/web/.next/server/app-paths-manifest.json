@@ -1,0 +1,22 @@
+{
+  "/(admin)/admin/audit-logs/page": "app/(admin)/admin/audit-logs/page.js",
+  "/(admin)/admin/branches/page": "app/(admin)/admin/branches/page.js",
+  "/(admin)/admin/catalog/page": "app/(admin)/admin/catalog/page.js",
+  "/(admin)/admin/customers/page": "app/(admin)/admin/customers/page.js",
+  "/(admin)/admin/expenses/page": "app/(admin)/admin/expenses/page.js",
+  "/(admin)/admin/imports/page": "app/(admin)/admin/imports/page.js",
+  "/(admin)/admin/inventory/page": "app/(admin)/admin/inventory/page.js",
+  "/(admin)/admin/invoices/page": "app/(admin)/admin/invoices/page.js",
+  "/(admin)/admin/loyalty/page": "app/(admin)/admin/loyalty/page.js",
+  "/(admin)/admin/page": "app/(admin)/admin/page.js",
+  "/(admin)/admin/payments/page": "app/(admin)/admin/payments/page.js",
+  "/(admin)/admin/pos/page": "app/(admin)/admin/pos/page.js",
+  "/(admin)/admin/purchases/page": "app/(admin)/admin/purchases/page.js",
+  "/(admin)/admin/reports/page": "app/(admin)/admin/reports/page.js",
+  "/(admin)/admin/settings/page": "app/(admin)/admin/settings/page.js",
+  "/(admin)/admin/users/page": "app/(admin)/admin/users/page.js",
+  "/(auth)/login/page": "app/(auth)/login/page.js",
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/page": "app/page.js"
+}

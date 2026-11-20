@@ -1,0 +1,193 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { roundMoney } from "@retail-erp/shared-utils";
+import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
+import {
+  UNIT_OF_WORK_PORT,
+  type UnitOfWorkPort,
+} from "../../../common/application/unit-of-work.port.js";
+import { NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import type { CustomerTenantContext } from "../../../common/domain/tenant-context.js";
+import {
+  CUSTOMER_PORTAL_REPOSITORY_PORT,
+  type CustomerPortalRepositoryPort,
+  type PortalInvoiceDetailRecord,
+  type PortalInvoiceSummaryRecord,
+  type PortalLoyaltyLedgerRecord,
+  type PortalReceiptDetailRecord,
+  type PortalReceiptSummaryRecord,
+} from "../domain/customer-portal.repository.js";
+
+@Injectable()
+export class PortalCustomersService {
+  constructor(
+    @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
+    @Inject(CUSTOMER_PORTAL_REPOSITORY_PORT)
+    private readonly portalRepo: CustomerPortalRepositoryPort,
+  ) {}
+
+  async getMe(principal: CustomerTenantContext) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const profile = await this.portalRepo.findOwnProfile(principal.customerId, principal.actorId);
+      if (!profile) {
+        throw new NotFoundDomainError("Customer portal profile not found.", "CUSTOMER_NOT_FOUND");
+      }
+
+      return {
+        customerId: profile.customerId,
+        customerUserId: profile.customerUserId,
+        tenantId: profile.tenantId,
+        tenantSlug: profile.tenantSlug,
+        tenantName: profile.tenantName,
+        defaultCurrency: profile.defaultCurrency,
+        currencyScale: profile.currencyScale,
+        code: profile.code,
+        name: profile.name,
+        phone: profile.phone,
+        email: profile.email,
+        address: profile.address,
+        creditLimit: profile.creditLimit ? roundMoney(profile.creditLimit, 4) : null,
+        outstandingArBalance: roundMoney(profile.outstandingArBalance, 4),
+        loyaltyBalance: profile.loyaltyBalance,
+        isActive: profile.isActive,
+        lastLoginAt: profile.lastLoginAt?.toISOString() ?? null,
+      };
+    });
+  }
+
+  async listInvoices(
+    principal: CustomerTenantContext,
+    query: {
+      readonly page: number;
+      readonly limit: number;
+      readonly sortOrder: "asc" | "desc";
+      readonly status?: "FINALIZED" | "MIGRATED" | "VOIDED";
+      readonly unpaidOnly: boolean;
+    },
+  ) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const result = await this.portalRepo.listOwnInvoices({
+        customerId: principal.customerId,
+        page: query.page,
+        limit: query.limit,
+        sortOrder: query.sortOrder,
+        status: query.status,
+        unpaidOnly: query.unpaidOnly,
+      });
+
+      return {
+        data: result.items.map((item) => this.serializeInvoiceSummary(item)),
+        meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
+      };
+    });
+  }
+
+  async getInvoice(principal: CustomerTenantContext, invoiceId: string) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const detail = await this.portalRepo.findOwnInvoiceById(principal.customerId, invoiceId);
+      if (!detail) {
+        throw new NotFoundDomainError(
+          `Invoice "${invoiceId}" not found.`,
+          "PORTAL_INVOICE_NOT_FOUND",
+        );
+      }
+      return this.serializeInvoiceDetail(detail);
+    });
+  }
+
+  async listReceipts(
+    principal: CustomerTenantContext,
+    query: {
+      readonly page: number;
+      readonly limit: number;
+      readonly sortOrder: "asc" | "desc";
+    },
+  ) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const result = await this.portalRepo.listOwnReceipts({
+        customerId: principal.customerId,
+        page: query.page,
+        limit: query.limit,
+        sortOrder: query.sortOrder,
+      });
+
+      return {
+        data: result.items.map((item) => this.serializeReceiptSummary(item)),
+        meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
+      };
+    });
+  }
+
+  async getReceipt(principal: CustomerTenantContext, receiptId: string) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const detail = await this.portalRepo.findOwnReceiptById(principal.customerId, receiptId);
+      if (!detail) {
+        throw new NotFoundDomainError(
+          `Receipt "${receiptId}" not found.`,
+          "PORTAL_RECEIPT_NOT_FOUND",
+        );
+      }
+      return this.serializeReceiptDetail(detail);
+    });
+  }
+
+  async getLoyalty(
+    principal: CustomerTenantContext,
+    query: { readonly page: number; readonly limit: number },
+  ) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const ledger: PortalLoyaltyLedgerRecord = await this.portalRepo.findOwnLoyaltyLedger({
+        customerId: principal.customerId,
+        page: query.page,
+        limit: query.limit,
+      });
+
+      return {
+        currentBalance: ledger.currentBalance,
+        lifetimeEarned: ledger.lifetimeEarned,
+        lifetimeRedeemed: ledger.lifetimeRedeemed,
+        transactions: ledger.transactions.map((tx) => ({
+          ...tx,
+          createdAt: tx.createdAt.toISOString(),
+        })),
+        meta: buildPaginationMeta(query.page, query.limit, ledger.totalItems),
+      };
+    });
+  }
+
+  private serializeInvoiceSummary(item: PortalInvoiceSummaryRecord) {
+    return {
+      ...item,
+      issuedAt: item.issuedAt.toISOString(),
+      dueAt: item.dueAt?.toISOString() ?? null,
+    };
+  }
+
+  private serializeInvoiceDetail(detail: PortalInvoiceDetailRecord) {
+    return {
+      ...this.serializeInvoiceSummary(detail),
+      notes: detail.notes,
+      items: detail.items.map((item) => ({ ...item })),
+      discounts: detail.discounts.map((d) => ({ ...d })),
+      allocations: detail.allocations.map((alloc) => ({
+        ...alloc,
+        paidAt: alloc.paidAt.toISOString(),
+      })),
+    };
+  }
+
+  private serializeReceiptSummary(item: PortalReceiptSummaryRecord) {
+    return {
+      ...item,
+      issuedAt: item.issuedAt.toISOString(),
+    };
+  }
+
+  private serializeReceiptDetail(detail: PortalReceiptDetailRecord) {
+    return {
+      ...this.serializeReceiptSummary(detail),
+      referenceNo: detail.referenceNo,
+      unallocatedAmount: detail.unallocatedAmount,
+      allocations: detail.allocations.map((alloc) => ({ ...alloc })),
+    };
+  }
+}

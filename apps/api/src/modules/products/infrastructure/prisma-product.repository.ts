@@ -1,0 +1,411 @@
+import { Injectable } from "@nestjs/common";
+import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import { Prisma } from "../../../generated/prisma/client.js";
+import type {
+  ListProductsFilter,
+  ProductConversionRecord,
+  ProductDetailRecord,
+  ProductRepositoryPort,
+  ProductSummaryRecord,
+  UnitConversionInput,
+} from "../domain/product.repository.js";
+
+function mapSummary(row: {
+  id: string;
+  tenantId: string;
+  sku: string;
+  barcode: string | null;
+  name: string;
+  categoryId: string | null;
+  category: { name: string } | null;
+  brandId: string | null;
+  brand: { name: string } | null;
+  baseUnitId: string;
+  baseUnit: { code: string; name: string; allowsDecimal: boolean };
+  defaultSellingPrice: Prisma.Decimal;
+  averageCost: Prisma.Decimal;
+  taxRate: Prisma.Decimal;
+  isTaxExempt: boolean;
+  reorderLevel: Prisma.Decimal;
+  isActive: boolean;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): ProductSummaryRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    sku: row.sku,
+    barcode: row.barcode,
+    name: row.name,
+    categoryId: row.categoryId,
+    categoryName: row.category?.name ?? null,
+    brandId: row.brandId,
+    brandName: row.brand?.name ?? null,
+    baseUnitId: row.baseUnitId,
+    baseUnitCode: row.baseUnit.code,
+    baseUnitName: row.baseUnit.name,
+    baseUnitAllowsDecimal: row.baseUnit.allowsDecimal,
+    defaultSellingPrice: row.defaultSellingPrice.toFixed(4),
+    averageCost: row.averageCost.toFixed(4),
+    taxRate: row.taxRate.toFixed(2),
+    isTaxExempt: row.isTaxExempt,
+    reorderLevel: row.reorderLevel.toFixed(4),
+    isActive: row.isActive,
+    archivedAt: row.archivedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+@Injectable()
+export class PrismaProductRepository implements ProductRepositoryPort {
+  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+
+  async list(filter: ListProductsFilter): Promise<{
+    readonly items: readonly ProductSummaryRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const search = filter.search?.trim();
+    const where: Prisma.ProductWhereInput = {
+      ...(filter.includeArchived ? {} : { archivedAt: null, isActive: true }),
+      ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
+      ...(filter.brandId ? { brandId: filter.brandId } : {}),
+      ...(search
+        ? {
+            OR: [
+              { sku: { contains: search, mode: "insensitive" } },
+              { barcode: { contains: search, mode: "insensitive" } },
+              { name: { contains: search, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    };
+
+    const totalItems = await tx.product.count({ where });
+    const rows = await tx.product.findMany({
+      where,
+      include: {
+        category: { select: { name: true } },
+        brand: { select: { name: true } },
+        baseUnit: { select: { code: true, name: true, allowsDecimal: true } },
+      },
+      orderBy: [{ name: filter.sortOrder === "asc" ? "asc" : "desc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+
+    return {
+      items: rows.map(mapSummary),
+      totalItems,
+    };
+  }
+
+  async findDetailById(
+    id: string,
+    allowedBranchIds?: readonly string[],
+  ): Promise<ProductDetailRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.product.findUnique({
+      where: { id },
+      include: {
+        category: { select: { name: true } },
+        brand: { select: { name: true } },
+        baseUnit: { select: { code: true, name: true, allowsDecimal: true } },
+        unitConversions: {
+          include: { unit: { select: { code: true, name: true, allowsDecimal: true } } },
+          orderBy: [{ factorToBase: "asc" }],
+        },
+        inventoryBalances: {
+          where: allowedBranchIds ? { branchId: { in: [...allowedBranchIds] } } : undefined,
+          include: { branch: { select: { code: true, name: true } } },
+          orderBy: [{ branch: { name: "asc" } }],
+        },
+      },
+    });
+
+    if (!row) {
+      return null;
+    }
+
+    return {
+      ...mapSummary(row),
+      unitConversions: row.unitConversions.map((conv) => ({
+        id: conv.id,
+        unitId: conv.unitId,
+        unitCode: conv.unit.code,
+        unitName: conv.unit.name,
+        allowsDecimal: conv.unit.allowsDecimal,
+        factorToBase: conv.factorToBase.toFixed(4),
+        defaultUnitPrice: conv.defaultUnitPrice?.toFixed(4) ?? null,
+        isDefaultSaleUnit: conv.isDefaultSaleUnit,
+        isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
+      })),
+      branchBalances: row.inventoryBalances.map((bal) => ({
+        branchId: bal.branchId,
+        branchCode: bal.branch.code,
+        branchName: bal.branch.name,
+        quantityOnHand: bal.quantityOnHand.toFixed(4),
+        reservedQuantity: bal.reservedQuantity.toFixed(4),
+        updatedAt: bal.updatedAt,
+      })),
+    };
+  }
+
+  async assertReferencesValid(input: {
+    readonly categoryId?: string | null;
+    readonly brandId?: string | null;
+    readonly baseUnitId?: string;
+    readonly conversionUnitIds?: readonly string[];
+  }): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+
+    if (input.categoryId) {
+      const category = await tx.category.findUnique({ where: { id: input.categoryId } });
+      if (!category || !category.isActive || category.archivedAt !== null) {
+        throw new ValidationDomainError(
+          `Category "${input.categoryId}" does not exist or is archived.`,
+          "INVALID_CATEGORY",
+        );
+      }
+    }
+
+    if (input.brandId) {
+      const brand = await tx.brand.findUnique({ where: { id: input.brandId } });
+      if (!brand || !brand.isActive || brand.archivedAt !== null) {
+        throw new ValidationDomainError(
+          `Brand "${input.brandId}" does not exist or is archived.`,
+          "INVALID_BRAND",
+        );
+      }
+    }
+
+    if (input.baseUnitId) {
+      const baseUnit = await tx.unit.findUnique({ where: { id: input.baseUnitId } });
+      if (!baseUnit) {
+        throw new ValidationDomainError(
+          `Base unit "${input.baseUnitId}" does not exist.`,
+          "INVALID_BASE_UNIT",
+        );
+      }
+    }
+
+    if (input.conversionUnitIds && input.conversionUnitIds.length > 0) {
+      const foundUnits = await tx.unit.findMany({
+        where: { id: { in: [...input.conversionUnitIds] } },
+        select: { id: true },
+      });
+      const foundSet = new Set(foundUnits.map((u) => u.id));
+      for (const unitId of input.conversionUnitIds) {
+        if (!foundSet.has(unitId)) {
+          throw new ValidationDomainError(
+            `Conversion unit "${unitId}" does not exist.`,
+            "INVALID_CONVERSION_UNIT",
+          );
+        }
+      }
+    }
+  }
+
+  async hasStockOrPurchaseHistory(productId: string): Promise<boolean> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const movement = await tx.inventoryMovement.findFirst({
+      where: { productId },
+      select: { id: true },
+    });
+    if (movement) {
+      return true;
+    }
+
+    const purchaseItem = await tx.purchaseItem.findFirst({
+      where: { productId },
+      select: { id: true },
+    });
+    return purchaseItem !== null;
+  }
+
+  async create(
+    input: {
+      readonly id: string;
+      readonly tenantId: string;
+      readonly sku: string;
+      readonly barcode: string | null;
+      readonly name: string;
+      readonly categoryId: string | null;
+      readonly brandId: string | null;
+      readonly baseUnitId: string;
+      readonly defaultSellingPrice: string;
+      readonly taxRate: string;
+      readonly isTaxExempt: boolean;
+      readonly reorderLevel: string;
+    },
+    allowedBranchIds?: readonly string[],
+  ): Promise<ProductDetailRecord> {
+    try {
+      const tx = this.unitOfWork.getActiveTransaction();
+      await tx.product.create({
+        data: {
+          id: input.id,
+          tenantId: input.tenantId,
+          sku: input.sku,
+          barcode: input.barcode,
+          name: input.name,
+          categoryId: input.categoryId,
+          brandId: input.brandId,
+          baseUnitId: input.baseUnitId,
+          defaultSellingPrice: input.defaultSellingPrice,
+          taxRate: input.taxRate,
+          isTaxExempt: input.isTaxExempt,
+          reorderLevel: input.reorderLevel,
+        },
+      });
+      const detail = await this.findDetailById(input.id, allowedBranchIds);
+      if (!detail) {
+        throw new Error("Created product could not be reloaded.");
+      }
+      return detail;
+    } catch (error) {
+      this.mapUniqueError(error, input.sku, input.barcode);
+      throw error;
+    }
+  }
+
+  async update(
+    id: string,
+    patch: {
+      readonly sku?: string;
+      readonly barcode?: string | null;
+      readonly name?: string;
+      readonly categoryId?: string | null;
+      readonly brandId?: string | null;
+      readonly baseUnitId?: string;
+      readonly defaultSellingPrice?: string;
+      readonly taxRate?: string;
+      readonly isTaxExempt?: boolean;
+      readonly reorderLevel?: string;
+      readonly isActive?: boolean;
+      readonly archivedAt?: Date | null;
+    },
+    allowedBranchIds?: readonly string[],
+  ): Promise<ProductDetailRecord> {
+    try {
+      const tx = this.unitOfWork.getActiveTransaction();
+      await tx.product.update({
+        where: { id },
+        data: patch,
+      });
+      const detail = await this.findDetailById(id, allowedBranchIds);
+      if (!detail) {
+        throw new Error("Updated product could not be reloaded.");
+      }
+      return detail;
+    } catch (error) {
+      this.mapUniqueError(error, patch.sku, patch.barcode);
+      throw error;
+    }
+  }
+
+  async replaceUnitConversions(
+    tenantId: string,
+    productId: string,
+    conversions: readonly UnitConversionInput[],
+  ): Promise<readonly ProductConversionRecord[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.productUnitConversion.deleteMany({
+      where: { productId },
+    });
+
+    for (const conv of conversions) {
+      await tx.productUnitConversion.create({
+        data: {
+          id: conv.id,
+          tenantId,
+          productId,
+          unitId: conv.unitId,
+          factorToBase: conv.factorToBase,
+          defaultUnitPrice: conv.defaultUnitPrice,
+          isDefaultSaleUnit: conv.isDefaultSaleUnit,
+          isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
+        },
+      });
+    }
+
+    const rows = await tx.productUnitConversion.findMany({
+      where: { productId },
+      include: { unit: { select: { code: true, name: true, allowsDecimal: true } } },
+      orderBy: [{ factorToBase: "asc" }],
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      unitId: row.unitId,
+      unitCode: row.unit.code,
+      unitName: row.unit.name,
+      allowsDecimal: row.unit.allowsDecimal,
+      factorToBase: row.factorToBase.toFixed(4),
+      defaultUnitPrice: row.defaultUnitPrice?.toFixed(4) ?? null,
+      isDefaultSaleUnit: row.isDefaultSaleUnit,
+      isDefaultPurchaseUnit: row.isDefaultPurchaseUnit,
+    }));
+  }
+
+  async findDetailBySku(tenantId: string, sku: string): Promise<ProductDetailRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.product.findUnique({
+      where: { tenantId_sku: { tenantId, sku } },
+      select: { id: true },
+    });
+    if (!row) {
+      return null;
+    }
+    return this.findDetailById(row.id);
+  }
+
+  async findImportReferenceMaps(tenantId: string): Promise<{
+    readonly unitByCode: ReadonlyMap<
+      string,
+      { readonly id: string; readonly code: string; readonly allowsDecimal: boolean }
+    >;
+    readonly categoryByName: ReadonlyMap<string, string>;
+    readonly brandByName: ReadonlyMap<string, string>;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const units = await tx.unit.findMany({
+      where: { tenantId },
+      select: { id: true, code: true, allowsDecimal: true },
+    });
+    const categories = await tx.category.findMany({
+      where: { tenantId, isActive: true },
+      select: { id: true, name: true },
+    });
+    const brands = await tx.brand.findMany({
+      where: { tenantId, isActive: true },
+      select: { id: true, name: true },
+    });
+
+    return {
+      unitByCode: new Map(units.map((u) => [u.code.toUpperCase(), u])),
+      categoryByName: new Map(categories.map((c) => [c.name.trim().toLowerCase(), c.id])),
+      brandByName: new Map(brands.map((b) => [b.name.trim().toLowerCase(), b.id])),
+    };
+  }
+
+  private mapUniqueError(error: unknown, sku?: string, barcode?: string | null): void {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
+      return;
+    }
+    const target = JSON.stringify(error.meta?.target ?? "").toLowerCase();
+    if (target.includes("barcode") || (barcode && target === "")) {
+      throw new ConflictDomainError(
+        `A product with barcode "${barcode ?? ""}" already exists.`,
+        "PRODUCT_BARCODE_CONFLICT",
+      );
+    }
+    throw new ConflictDomainError(
+      `A product with SKU "${sku ?? ""}" already exists.`,
+      "PRODUCT_SKU_CONFLICT",
+    );
+  }
+}

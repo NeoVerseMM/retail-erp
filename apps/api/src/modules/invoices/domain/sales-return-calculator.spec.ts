@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import { calculateSalesReturn, type ReturnableInvoiceSnapshot } from "./sales-return-calculator.js";
+
+function makeInvoice(overrides?: Partial<ReturnableInvoiceSnapshot>): ReturnableInvoiceSnapshot {
+  return {
+    id: "01930000-0000-7000-8000-000000000101",
+    branchId: "01930000-0000-7000-8000-000000000001",
+    customerId: "01930000-0000-7000-8000-000000000002",
+    customerIsWalkIn: false,
+    status: "FINALIZED",
+    grandTotal: "4500.0000",
+    paidTotal: "2000.0000",
+    creditedTotal: "0.0000",
+    returnedTotal: "0.0000",
+    outstandingAmount: "2500.0000",
+    items: [
+      {
+        id: "item-1",
+        productId: "prod-1",
+        unitId: "unit-pcs",
+        unitAllowsDecimal: false,
+        quantity: "3.0000",
+        conversionFactor: "1.0000",
+        baseQuantity: "3.0000",
+        actualUnitPrice: "1500.0000",
+        discountAmount: "200.0000",
+        taxAmount: "200.0000",
+        lineTotal: "4500.0000",
+        alreadyReturnedQuantity: "0.0000",
+        alreadyReturnedBaseQuantity: "0.0000",
+        alreadyReturnedDiscount: "0.0000",
+        alreadyReturnedTax: "0.0000",
+        alreadyReturnedLineTotal: "0.0000",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+describe("sales-return-calculator domain rules", () => {
+  it("prorates partial returns and closes exact remainder on final return without drift", () => {
+    const step1 = calculateSalesReturn({
+      invoice: makeInvoice(),
+      requestedItems: [{ invoiceItemId: "item-1", quantity: "1" }],
+      settlementType: "CREDIT_NOTE",
+    });
+    expect(step1.totalRefundAmount).toBe("1500.0000");
+    expect(step1.arCreditApplied).toBe("1500.0000");
+    expect(step1.netSettlementAmount).toBe("0.0000");
+    expect(step1.nextOutstandingAmount).toBe("1000.0000");
+
+    const invoiceAfterStep1 = makeInvoice({
+      returnedTotal: step1.nextReturnedTotal,
+      creditedTotal: step1.nextCreditedTotal,
+      outstandingAmount: step1.nextOutstandingAmount,
+      items: [
+        {
+          id: "item-1",
+          productId: "prod-1",
+          unitId: "unit-pcs",
+          unitAllowsDecimal: false,
+          quantity: "3.0000",
+          conversionFactor: "1.0000",
+          baseQuantity: "3.0000",
+          actualUnitPrice: "1500.0000",
+          discountAmount: "200.0000",
+          taxAmount: "200.0000",
+          lineTotal: "4500.0000",
+          alreadyReturnedQuantity: "1.0000",
+          alreadyReturnedBaseQuantity: step1.lines[0]!.baseQuantity,
+          alreadyReturnedDiscount: step1.lines[0]!.discountRefundAmount,
+          alreadyReturnedTax: step1.lines[0]!.taxRefundAmount,
+          alreadyReturnedLineTotal: step1.lines[0]!.lineTotal,
+        },
+      ],
+    });
+
+    const step2 = calculateSalesReturn({
+      invoice: invoiceAfterStep1,
+      requestedItems: [{ invoiceItemId: "item-1", quantity: "2" }],
+      settlementType: "CREDIT_NOTE",
+    });
+
+    expect(step2.totalRefundAmount).toBe("3000.0000");
+    expect(step2.arCreditApplied).toBe("1000.0000");
+    expect(step2.netSettlementAmount).toBe("2000.0000");
+    expect(step2.nextReturnedTotal).toBe("4500.0000");
+    expect(step2.nextCreditedTotal).toBe("2500.0000");
+    expect(step2.nextOutstandingAmount).toBe("0.0000");
+  });
+
+  it("blocks returns on non-finalized invoices and CREDIT_NOTE net refund on walk-in customers", () => {
+    expect(() =>
+      calculateSalesReturn({
+        invoice: makeInvoice({ status: "VOIDED" }),
+        requestedItems: [{ invoiceItemId: "item-1", quantity: "1" }],
+        settlementType: "CASH_REFUND",
+      }),
+    ).toThrow(ConflictDomainError);
+
+    expect(() =>
+      calculateSalesReturn({
+        invoice: makeInvoice({
+          customerIsWalkIn: true,
+          paidTotal: "4500.0000",
+          outstandingAmount: "0.0000",
+        }),
+        requestedItems: [{ invoiceItemId: "item-1", quantity: "1" }],
+        settlementType: "CREDIT_NOTE",
+      }),
+    ).toThrow(ValidationDomainError);
+  });
+});

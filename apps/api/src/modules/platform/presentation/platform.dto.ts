@@ -1,0 +1,321 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Type } from "class-transformer";
+import {
+  IsDateString,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from "class-validator";
+import {
+  PaginationMetaDto,
+  PaginationQueryDto,
+} from "../../../common/presentation/dto/common.dto.js";
+
+const TENANT_STATUSES = ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] as const;
+const SUBSCRIPTION_STATUSES = ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] as const;
+
+export class ListPlatformTenantsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: TENANT_STATUSES })
+  @IsOptional()
+  @IsIn(TENANT_STATUSES)
+  readonly status?: (typeof TENANT_STATUSES)[number];
+
+  @ApiPropertyOptional({ example: "pilot" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  readonly search?: string;
+}
+
+export class CreatePlatformTenantDto {
+  @ApiProperty({ example: "yangon-leds" })
+  @IsString()
+  @MinLength(3)
+  @MaxLength(64)
+  readonly slug!: string;
+
+  @ApiProperty({ example: "Yangon LED & Wire Depot" })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
+  readonly name!: string;
+
+  @ApiPropertyOptional({ example: "MMK", default: "MMK" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(8)
+  readonly defaultCurrency: string = "MMK";
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 4, default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(4)
+  readonly currencyScale: number = 0;
+
+  @ApiPropertyOptional({ example: "Asia/Yangon", default: "Asia/Yangon" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  readonly timezone: string = "Asia/Yangon";
+
+  @ApiPropertyOptional({ enum: TENANT_STATUSES, default: "ACTIVE" })
+  @IsOptional()
+  @IsIn(TENANT_STATUSES)
+  readonly status: (typeof TENANT_STATUSES)[number] = "ACTIVE";
+
+  @ApiPropertyOptional({ example: "starter", default: "starter" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  readonly planCode: string = "starter";
+
+  @ApiPropertyOptional({ example: "Main Shop", default: "Main Shop" })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
+  readonly mainBranchName: string = "Main Shop";
+
+  @ApiProperty({ example: "owner@yangon-leds.local" })
+  @IsEmail()
+  @MaxLength(255)
+  readonly ownerEmail!: string;
+
+  @ApiProperty({ example: "Kyaw Zin" })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
+  readonly ownerFullName!: string;
+
+  @ApiPropertyOptional({ example: "09250000099" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  readonly ownerPhone?: string;
+
+  @ApiProperty({ minLength: 10, maxLength: 128 })
+  @IsString()
+  @MinLength(10)
+  @MaxLength(128)
+  readonly ownerPassword!: string;
+}
+
+export class UpdateTenantStatusDto {
+  @ApiProperty({ enum: TENANT_STATUSES })
+  @IsIn(TENANT_STATUSES)
+  readonly status!: (typeof TENANT_STATUSES)[number];
+
+  @ApiPropertyOptional({ example: "Unpaid renewal past grace period" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  readonly reason?: string;
+}
+
+export class CreatePlatformPlanDto {
+  @ApiProperty({ example: "growth" })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(64)
+  readonly code!: string;
+
+  @ApiProperty({ example: "Growth Multi-Branch Plan" })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  readonly name!: string;
+
+  @ApiProperty({ example: "69000.0000" })
+  @IsString()
+  @Matches(/^\d+(\.\d{1,4})?$/)
+  readonly monthlyPrice!: string;
+
+  @ApiProperty({ minimum: 1, example: 10 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  readonly maxBranches!: number;
+
+  @ApiProperty({ minimum: 1, example: 50 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  readonly maxUsers!: number;
+}
+
+export class AssignTenantSubscriptionDto {
+  @ApiProperty({ example: "starter" })
+  @IsString()
+  @MaxLength(64)
+  readonly planCode!: string;
+
+  @ApiProperty({ enum: SUBSCRIPTION_STATUSES })
+  @IsIn(SUBSCRIPTION_STATUSES)
+  readonly status!: (typeof SUBSCRIPTION_STATUSES)[number];
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  @IsOptional()
+  @IsDateString()
+  readonly endsAt?: string | null;
+}
+
+export class ListPlatformAuditLogsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly targetTenantId?: string;
+}
+
+export class PlatformSubscriptionDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly planId!: string;
+
+  @ApiProperty({ example: "starter" })
+  readonly planCode!: string;
+
+  @ApiProperty({ example: "Starter Retail Plan" })
+  readonly planName!: string;
+
+  @ApiProperty({ enum: SUBSCRIPTION_STATUSES })
+  readonly status!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly startsAt!: string;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly endsAt!: string | null;
+}
+
+export class PlatformTenantDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ example: "pilot-electronics" })
+  readonly slug!: string;
+
+  @ApiProperty({ example: "Pilot Electronics & Electrical Shop" })
+  readonly name!: string;
+
+  @ApiProperty({ enum: TENANT_STATUSES })
+  readonly status!: string;
+
+  @ApiProperty({ example: "MMK" })
+  readonly defaultCurrency!: string;
+
+  @ApiProperty({ example: 0 })
+  readonly currencyScale!: number;
+
+  @ApiProperty({ example: "Asia/Yangon" })
+  readonly timezone!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+
+  @ApiPropertyOptional({ type: PlatformSubscriptionDto, nullable: true })
+  readonly activeSubscription!: PlatformSubscriptionDto | null;
+}
+
+export class PaginatedPlatformTenantsResponseDto {
+  @ApiProperty({ type: [PlatformTenantDto] })
+  readonly data!: PlatformTenantDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}
+
+export class PlatformPlanDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ example: "starter" })
+  readonly code!: string;
+
+  @ApiProperty({ example: "Starter Retail Plan" })
+  readonly name!: string;
+
+  @ApiProperty({ example: "29000.0000" })
+  readonly monthlyPrice!: string;
+
+  @ApiProperty({ example: 3 })
+  readonly maxBranches!: number;
+
+  @ApiProperty({ example: 15 })
+  readonly maxUsers!: number;
+
+  @ApiProperty()
+  readonly isActive!: boolean;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+}
+
+export class PlatformAuditLogDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly actorUserId!: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly targetTenantId!: string | null;
+
+  @ApiProperty({ example: "PLATFORM_TENANT_CREATED" })
+  readonly action!: string;
+
+  @ApiProperty({ type: Object })
+  readonly metadata!: Record<string, unknown>;
+
+  @ApiProperty()
+  readonly requestId!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+}
+
+export class PaginatedPlatformAuditLogsResponseDto {
+  @ApiProperty({ type: [PlatformAuditLogDto] })
+  readonly data!: PlatformAuditLogDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}
+
+export class DbPoolMetricsDto {
+  @ApiProperty() readonly totalCount!: number;
+  @ApiProperty() readonly idleCount!: number;
+  @ApiProperty() readonly waitingCount!: number;
+}
+
+export class PlatformMetricsResponseDto {
+  @ApiProperty() readonly uptimeSeconds!: number;
+  @ApiProperty() readonly memoryRssMb!: number;
+  @ApiProperty() readonly totalRequests!: number;
+  @ApiProperty() readonly serverErrors!: number;
+  @ApiProperty() readonly slowRequests!: number;
+  @ApiProperty() readonly overallP50Ms!: number;
+  @ApiProperty() readonly overallP95Ms!: number;
+  @ApiProperty() readonly overallP99Ms!: number;
+  @ApiProperty() readonly posCheckoutCount!: number;
+  @ApiProperty() readonly posCheckoutP95Ms!: number;
+  @ApiProperty() readonly posCheckoutAvgMs!: number;
+  @ApiProperty({ type: DbPoolMetricsDto }) readonly dbPool!: DbPoolMetricsDto;
+}

@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { ValidationDomainError } from "../../domain/domain-error.js";
+import { PasswordHasherService } from "./password-hasher.service.js";
+
+describe("PasswordHasherService", () => {
+  const hasher = new PasswordHasherService();
+
+  it("hashes and verifies secrets using Argon2id", async () => {
+    const hashed = await hasher.hashSecret("DevAdmin#2026!");
+    expect(hashed.startsWith("$argon2id$")).toBe(true);
+    await expect(hasher.verifySecret(hashed, "DevAdmin#2026!")).resolves.toBe(true);
+    await expect(hasher.verifySecret(hashed, "wrong-secret")).resolves.toBe(false);
+  });
+
+  it("accepts strong 6-12 digit customer passcodes and rejects weak ones", () => {
+    expect(() => hasher.validatePasscodeFormat("246810")).not.toThrow();
+    expect(() => hasher.validatePasscodeFormat("83920419")).not.toThrow();
+
+    expect(() => hasher.validatePasscodeFormat("12345")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePasscodeFormat("12a456")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePasscodeFormat("111111")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePasscodeFormat("123456")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePasscodeFormat("654321")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePasscodeFormat("890123")).toThrow(ValidationDomainError);
+  });
+
+  it("generates opaque tokens and deterministic SHA-256 digests", () => {
+    const token = hasher.generateOpaqueToken(32);
+    expect(token.length).toBeGreaterThanOrEqual(40);
+    expect(hasher.sha256Hex("abc")).toBe(hasher.sha256Hex("abc"));
+    expect(hasher.sha256Hex("abc")).not.toBe(hasher.sha256Hex("abd"));
+  });
+});

@@ -1,0 +1,52 @@
+name: Security Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  security-hygiene:
+    name: Dependency Audit & Secret Hygiene
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure no .env secret files are tracked in Git
+        run: |
+          TRACKED_ENV=$(git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -v '\.env\.example$' || true)
+          if [ -n "$TRACKED_ENV" ]; then
+            echo "::error::Tracked environment file(s) detected: $TRACKED_ENV"
+            exit 1
+          fi
+
+      - name: Scan tracked files for private key headers
+        run: |
+          if git grep -nE "BEGIN (.* )?PRIVATE KEY" -- ':!.github/workflows/security.yml'; then
+            echo "::error::Private key material detected in tracked files."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit npm dependencies (high & critical)
+        run: pnpm audit --audit-level=high

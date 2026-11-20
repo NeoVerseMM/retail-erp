@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.next/
+coverage/
+pnpm-lock.yaml
+apps/mobile/
+apps/api/src/generated/
+playwright-report/
+test-results/

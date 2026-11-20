@@ -1,0 +1,39 @@
+import { Global, Module } from "@nestjs/common";
+import { IDEMPOTENCY_PORT } from "../../application/idempotency.port.js";
+import { NUMBER_SEQUENCE_PORT } from "../../application/number-sequence.port.js";
+import {
+  PLATFORM_UNIT_OF_WORK_PORT,
+  UNIT_OF_WORK_PORT,
+} from "../../application/unit-of-work.port.js";
+import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
+import { IdempotencyService } from "./idempotency.service.js";
+import { NumberSequenceService } from "./number-sequence.service.js";
+import { PrismaService } from "./prisma.service.js";
+import { PrismaUnitOfWork } from "./unit-of-work.service.js";
+
+@Global()
+@Module({
+  providers: [
+    PrismaService,
+    PrismaUnitOfWork,
+    NumberSequenceService,
+    IdempotencyService,
+    MetricsRegistryService,
+    { provide: UNIT_OF_WORK_PORT, useExisting: PrismaUnitOfWork },
+    { provide: PLATFORM_UNIT_OF_WORK_PORT, useExisting: PrismaUnitOfWork },
+    { provide: NUMBER_SEQUENCE_PORT, useExisting: NumberSequenceService },
+    { provide: IDEMPOTENCY_PORT, useExisting: IdempotencyService },
+  ],
+  exports: [
+    PrismaService,
+    PrismaUnitOfWork,
+    NumberSequenceService,
+    IdempotencyService,
+    MetricsRegistryService,
+    UNIT_OF_WORK_PORT,
+    PLATFORM_UNIT_OF_WORK_PORT,
+    NUMBER_SEQUENCE_PORT,
+    IDEMPOTENCY_PORT,
+  ],
+})
+export class DatabaseModule {}

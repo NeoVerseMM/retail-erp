@@ -1,0 +1,70 @@
+export function parseTrustProxyHops(env: Record<string, unknown>): number {
+  const raw = env["TRUST_PROXY_HOPS"] ?? env["TRUST_PROXY"] ?? "1";
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  if (!/^\d+$/.test(text)) {
+    throw new Error("TRUST_PROXY_HOPS must be a non-negative integer.");
+  }
+  const parsed = Number(text);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new Error("TRUST_PROXY_HOPS must be a valid non-negative integer.");
+  }
+  return parsed;
+}
+
+export function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
+  const nodeEnv =
+    typeof config["NODE_ENV"] === "string" ? config["NODE_ENV"].trim() : "development";
+  const strictEnv = nodeEnv === "production" || nodeEnv === "staging";
+
+  parseTrustProxyHops(config);
+
+  const corsOrigin = typeof config["CORS_ORIGIN"] === "string" ? config["CORS_ORIGIN"].trim() : "";
+  if (corsOrigin.includes("*")) {
+    throw new Error("CORS_ORIGIN must never contain wildcard '*' when credentials are enabled.");
+  }
+  if (strictEnv && corsOrigin.length === 0) {
+    throw new Error(`CORS_ORIGIN must be explicitly configured in ${nodeEnv}.`);
+  }
+
+  const jwtSecret =
+    typeof config["JWT_ACCESS_SECRET"] === "string" ? config["JWT_ACCESS_SECRET"].trim() : "";
+  const mfaKey =
+    typeof config["MFA_ENCRYPTION_KEY"] === "string" ? config["MFA_ENCRYPTION_KEY"].trim() : "";
+
+  if (strictEnv) {
+    if (jwtSecret.length < 32 || jwtSecret.includes("CHANGE_ME")) {
+      throw new Error(
+        `JWT_ACCESS_SECRET must be at least 32 non-placeholder characters in ${nodeEnv}.`,
+      );
+    }
+    if (mfaKey.length < 32 || mfaKey.includes("CHANGE_ME")) {
+      throw new Error(
+        `MFA_ENCRYPTION_KEY must be at least 32 non-placeholder characters in ${nodeEnv}.`,
+      );
+    }
+  }
+
+  if (nodeEnv === "production" && config["COOKIE_SECURE"] === "false") {
+    throw new Error("COOKIE_SECURE cannot be set to false in production.");
+  }
+
+  const redisUrl = typeof config["REDIS_URL"] === "string" ? config["REDIS_URL"].trim() : "";
+  if (redisUrl.length > 0 && !/^rediss?:\/\/.+/.test(redisUrl)) {
+    throw new Error("REDIS_URL must be a valid redis:// or rediss:// connection URL.");
+  }
+
+  if (nodeEnv === "production" || nodeEnv === "staging") {
+    const storageDriver = String(config["STORAGE_DRIVER"] ?? "s3");
+    if (storageDriver !== "s3") {
+      throw new Error("STORAGE_DRIVER must be 's3' in staging and production.");
+    }
+    for (const s3Key of ["S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY", "S3_SECRET_KEY"]) {
+      const value = config[s3Key];
+      if (typeof value !== "string" || value.trim().length === 0) {
+        throw new Error(`Missing required S3 environment variable: ${s3Key}`);
+      }
+    }
+  }
+
+  return config;
+}

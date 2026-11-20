@@ -1,0 +1,22 @@
+{
+  "/(admin)/admin/audit-logs/page": "/admin/audit-logs",
+  "/(admin)/admin/branches/page": "/admin/branches",
+  "/(admin)/admin/catalog/page": "/admin/catalog",
+  "/(admin)/admin/customers/page": "/admin/customers",
+  "/(admin)/admin/expenses/page": "/admin/expenses",
+  "/(admin)/admin/imports/page": "/admin/imports",
+  "/(admin)/admin/inventory/page": "/admin/inventory",
+  "/(admin)/admin/invoices/page": "/admin/invoices",
+  "/(admin)/admin/loyalty/page": "/admin/loyalty",
+  "/(admin)/admin/page": "/admin",
+  "/(admin)/admin/payments/page": "/admin/payments",
+  "/(admin)/admin/pos/page": "/admin/pos",
+  "/(admin)/admin/purchases/page": "/admin/purchases",
+  "/(admin)/admin/reports/page": "/admin/reports",
+  "/(admin)/admin/settings/page": "/admin/settings",
+  "/(admin)/admin/users/page": "/admin/users",
+  "/(auth)/login/page": "/login",
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/page": "/"
+}

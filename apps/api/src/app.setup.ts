@@ -1,0 +1,143 @@
+import { type INestApplication, Logger, ValidationPipe, VersioningType } from "@nestjs/common";
+import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
+import { REQUEST_ID_HEADER } from "@retail-erp/shared-utils";
+import cookieParser from "cookie-parser";
+import type { NextFunction, Request, Response } from "express";
+import helmet from "helmet";
+import { parseTrustProxyHops } from "./common/infrastructure/config/env.validation.js";
+import { MetricsRegistryService } from "./common/infrastructure/observability/metrics-registry.service.js";
+import { HttpExceptionFilter } from "./common/presentation/filters/http-exception.filter.js";
+import type { RequestWithContext } from "./common/presentation/http-request.types.js";
+import { RequestIdMiddleware } from "./common/presentation/middleware/request-id.middleware.js";
+import { validationExceptionFactory } from "./common/presentation/pipes/validation-exception.factory.js";
+
+const httpAccessLogger = new Logger("HttpAccess");
+
+export function configureApp(app: INestApplication): void {
+  const expressApp = app.getHttpAdapter().getInstance() as {
+    set?: (setting: string, value: unknown) => void;
+  };
+  if (typeof expressApp.set === "function") {
+    expressApp.set("trust proxy", parseTrustProxyHops(process.env));
+  }
+
+  let metricsRegistry: MetricsRegistryService | undefined;
+  try {
+    metricsRegistry = app.get(MetricsRegistryService, { strict: false });
+  } catch {
+    metricsRegistry = undefined;
+  }
+
+  const requestIdMiddleware = new RequestIdMiddleware();
+  const emitStructuredAccessLogs =
+    process.env["HTTP_ACCESS_LOG"] === "true" ||
+    ((process.env["NODE_ENV"] ?? "development") !== "test" && !process.env["VITEST"]);
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const startNs = process.hrtime.bigint();
+    const typedReq = req as RequestWithContext;
+    res.on("finish", () => {
+      const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+      const cleanPath = (typedReq.originalUrl ?? typedReq.url ?? "/").split("?")[0] ?? "/";
+      metricsRegistry?.recordHttpRequest({
+        method: typedReq.method,
+        path: cleanPath,
+        statusCode: res.statusCode,
+        durationMs,
+      });
+
+      if (emitStructuredAccessLogs) {
+        const roundedDuration = Number(durationMs.toFixed(2));
+        const isSlow = durationMs >= 250;
+        const entry = JSON.stringify({
+          timestamp: new Date().toISOString(),
+          event: isSlow ? "SLOW_REQUEST" : "HTTP_REQUEST",
+          requestId: typedReq.requestId ?? "unknown",
+          method: typedReq.method,
+          path: cleanPath,
+          statusCode: res.statusCode,
+          durationMs: roundedDuration,
+          tenantId:
+            typedReq.principal && "tenantId" in typedReq.principal
+              ? typedReq.principal.tenantId
+              : null,
+          actorType: typedReq.principal?.actorType ?? null,
+        });
+        if (res.statusCode >= 500) {
+          httpAccessLogger.error(entry);
+        } else if (isSlow) {
+          httpAccessLogger.warn(entry);
+        } else {
+          httpAccessLogger.log(entry);
+        }
+      }
+    });
+    requestIdMiddleware.use(typedReq, res, next);
+  });
+
+  app.use(helmet());
+  app.use(cookieParser());
+
+  const corsOrigins = process.env["CORS_ORIGIN"]
+    ?.split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+
+  if (corsOrigins?.some((origin) => origin === "*" || origin.includes("*"))) {
+    throw new Error("CORS_ORIGIN cannot contain wildcard '*' when credentials are enabled.");
+  }
+
+  const nodeEnv = process.env["NODE_ENV"] ?? "development";
+  if (
+    (nodeEnv === "production" || nodeEnv === "staging") &&
+    (!corsOrigins || corsOrigins.length === 0)
+  ) {
+    throw new Error(`CORS_ORIGIN must be configured in ${nodeEnv}.`);
+  }
+
+  app.enableCors({
+    origin: corsOrigins && corsOrigins.length > 0 ? corsOrigins : ["http://localhost:3000"],
+    credentials: true,
+    exposedHeaders: [REQUEST_ID_HEADER],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      REQUEST_ID_HEADER,
+      "x-csrf-token",
+      "idempotency-key",
+    ],
+  });
+
+  app.setGlobalPrefix("api");
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: "1",
+  });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      exceptionFactory: validationExceptionFactory,
+    }),
+  );
+
+  app.useGlobalFilters(new HttpExceptionFilter());
+}
+
+export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
+  const swaggerConfig = new DocumentBuilder()
+    .setOpenAPIVersion("3.1.0")
+    .setTitle("Retail ERP SaaS API")
+    .setDescription("Multi-tenant Retail ERP Admin & Mobile Customer Portal REST API")
+    .setVersion("0.1.0")
+    .addBearerAuth({
+      type: "http",
+      scheme: "bearer",
+      bearerFormat: "JWT",
+    })
+    .build();
+
+  return SwaggerModule.createDocument(app, swaggerConfig);
+}

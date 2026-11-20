@@ -1,0 +1,118 @@
+# System Architecture — Retail ERP SaaS
+
+**Status:** Stage 5 Remediated Baseline (`OBD-01..10` Locked)  
+**Related ADRs:** [ADR-0001](../adr/ADR-0001-monorepo-pnpm-turborepo-independent-flutter.md) · [ADR-0002](../adr/ADR-0002-modular-monolith-clean-architecture-nestjs.md) · [ADR-0006](../adr/ADR-0006-api-first-openapi-and-typed-clients.md) · [ADR-0008](../adr/ADR-0008-web-admin-only-and-mobile-customer-portal.md)
+
+---
+
+## 1. High-Level Architecture
+
+Retail ERP SaaS follows an **API-First Modular Monolith** architecture where a single NestJS backend owns all domain rules, transactional boundaries, and authorization policies, serving the Next.js **Staff Admin ERP Web Portal** (`apps/web`) and the native **Flutter Mobile Application** (`apps/mobile`, primary Customer Portal + optional staff mobile POS).
+
+```mermaid
+flowchart TD
+    WebAdmin["Web Browser — Staff Admin ERP Portal (Next.js App Router /admin)"] --> ApiGateway["NestJS 12 Modular Monolith API (/api/v1)"]
+    MobilePortal["Mobile App — Customer Portal Phone+Passcode & Staff POS (Flutter iOS/Android)"] --> ApiGateway
+
+    subgraph Backend["apps/api — NestJS Modular Monolith"]
+        ApiGateway --> AuthGuard["Auth, Audience & RBAC Guards"]
+        AuthGuard --> UseCases["Application Use Cases & UnitOfWork"]
+        UseCases --> Domain["Domain Entities, Rules & Repository Ports"]
+        UseCases --> Infra["Infrastructure: Prisma 7 + Repositories"]
+    end
+
+    Infra --> Postgres["PostgreSQL (platform + business schemas + FORCE RLS)"]
+    Infra -. "Deferred until async load warrants" .-> Redis["Redis & BullMQ (Background Jobs)"]
+    Infra -. "Activated in Milestone 4" .-> S3["S3-Compatible Storage (Attachments & Imports)"]
+```
+
+---
+
+## 2. Backend Architecture: NestJS Modular Monolith
+
+### 2.1 Bounded Modules (24 Core Modules + Health)
+
+| Tier                               | Modules                                                                                              | Primary Ownership & Sub-Capabilities                                                                                                                                                                                                                                                                       |
+| :--------------------------------- | :--------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Platform & Identity**            | `auth`, `platform`, `tenants`, `users`, `roles`, `permissions`, `branches`, `settings`, `audit-logs` | Authentication (`STAFF`/`CUSTOMER`/`PLATFORM`), JWT/refresh rotation, platform tenant provisioning & plans, tenant memberships, RBAC (`membership_role_assignments`), branches, tenant settings (`number_sequences`, `StoragePort`/`file_attachments`, `import_batches`), and in-transaction `audit_logs`. |
+| **Catalog & Stock**                | `products`, `categories`, `brands`, `units`, `inventory`                                             | Product master, unit definitions & product-specific conversions, branch inventory (`reserved_quantity`), immutable `inventory_movements`, and `stock_adjustments`.                                                                                                                                         |
+| **Procurement & Suppliers**        | `suppliers`, `purchases`                                                                             | Supplier directory & payment terms, purchase orders, partial/full receiving with unit conversion & WAC updates, `purchase_payments`, AP ledger.                                                                                                                                                            |
+| **Customers & Commercial**         | `customers`, `sales`, `invoices`, `payments`, `receipts`                                             | Customer master, `customer_users`, Customer Portal read facades (`/api/v1/portal/*`), POS parked carts (`sale_items`), `sales_returns`, finalized/historical `invoices`, `payments`, `payment_allocations`, `customer_credits`, and `receipts`.                                                            |
+| **Retention, Finance & Analytics** | `loyalty`, `expenses`, `reports`                                                                     | `loyalty_programs`, `loyalty_rules`, `loyalty_point_lots`, immutable `loyalty_transactions`, `expense_categories` & `expenses`, and read-optimized reporting queries.                                                                                                                                      |
+
+### 2.2 Clean Architecture Layering Inside Every Module
+
+```text
+apps/api/src/modules/<module>/
+├── presentation/      # REST controllers, Swagger decorators, class-validator DTOs, route guards
+├── application/       # Use cases (commands/queries), application services, exported module facade/ports
+├── domain/            # Entities, value objects, domain invariants, repository interface tokens
+└── infrastructure/    # Prisma repository implementations, domain-to-DB mappers, external adapters
+```
+
+**Dependency Direction Rule:**
+`Presentation -> Application -> Domain <- Infrastructure`
+
+- **Domain** has zero imports from `@nestjs/*`, `@prisma/client`, Express, or HTTP DTOs.
+- **Application** depends on Domain entities, Domain repository interfaces (injected via DI tokens), and `UnitOfWorkPort` / `PlatformUnitOfWorkPort`.
+- **Infrastructure** implements Domain repository interfaces using Prisma 7 (`@prisma/adapter-pg`) inside the active `UnitOfWork` transaction handle.
+- **Presentation** parses/validates HTTP DTOs via `ValidationPipe` and delegates strictly to Application use cases. Controllers never inject Prisma or repositories directly.
+
+### 2.3 Acyclic Inter-Module & Transaction Rules
+
+1. **No Circular Imports**: NestJS `forwardRef()` is strictly prohibited. Modules obey a directed acyclic dependency graph (`Platform/Settings -> Catalog/Branches -> Inventory/Suppliers/Customers -> Purchases/Sales/Invoices -> Payments/Receipts/Loyalty -> Reports`).
+2. **Exported Facade / Port Pattern**: Cross-module reads or synchronous orchestration call an exported Application Facade (e.g., `InventoryFacade` exposes `reserveAndDeductStock` to `sales`; `LoyaltyFacade` exposes `earnOnPaidAllocations` to `payments`).
+3. **Synchronous In-Transaction Audit & Idempotency**: Compliance `audit_logs` writes and `idempotency_records` persistence **must execute inside the same `UnitOfWork` database transaction** as the business mutation so no financial/RBAC change can commit without an audit record.
+4. **Post-Commit In-Process Events**: Reserved strictly for non-critical asynchronous side effects (such as webhook notifications or cache invalidation) after transaction commit.
+
+---
+
+## 3. Web Frontend Architecture (`apps/web`)
+
+Per [ADR-0008](../adr/ADR-0008-web-admin-only-and-mobile-customer-portal.md) (`OBD-05`), the Next.js 16 App Router application serves **strictly the Staff Admin ERP Web Portal** (email + password authentication):
+
+```text
+apps/web/src/
+├── app/
+│   ├── (auth)/          # Staff email/password login, password reset, tenant switch
+│   └── (admin)/         # Staff ERP layout, sidebar, RBAC route guards (/admin/*)
+├── features/
+│   ├── auth/            # Staff session & tenant-switch flows
+│   └── admin/           # POS, inventory, purchases, customers, invoices, payments, reports
+├── components/ui/       # Reusable shadcn/ui + Tailwind CSS 4 primitives
+├── lib/                 # Formatting helpers (MMK 0-decimal display), session cookies, API client setup
+└── providers/           # TanStack Query 5 client provider
+```
+
+**Guarantees:**
+
+- Route groups `(auth)` and `(admin)` enforce staff RBAC navigation and session verification (`retail-erp:staff` audience).
+- Next.js never hosts customer self-service routes (`(portal)` removed per `OBD-05`) and never performs authoritative tax, discount, stock, or loyalty calculations; client validation with Zod 4 + React Hook Form mirrors DTO constraints strictly for UX.
+
+---
+
+## 4. Mobile Frontend Architecture (`apps/mobile`)
+
+- Built with **Flutter 3.47 / Dart 3.13** targeting **iOS and Android only** (Flutter Web explicitly prohibited).
+- Independently managed outside `pnpm` / Turborepo (`apps/mobile/pubspec.yaml`).
+- Serves as the **dedicated Customer Portal client** (Phone + Passcode login via `/api/v1/auth/portal/login`, consuming `/api/v1/portal/*`), alongside optional staff mobile workflows in Milestone 6.
+- Uses Clean Architecture (`core/` + `features/<feature>/{domain,data,presentation}`), Repository Pattern, **Riverpod 3** state management, **GoRouter 18** navigation, **Dio 5** REST client, **Freezed 4** immutable models, `flutter_secure_storage`, and `Decimal` math.
+- Consumes the exact same `/api/v1` REST API and sends `Idempotency-Key` headers on mutating POS/payment/stock calls to survive flaky retail Wi-Fi/cellular connections.
+
+---
+
+## 5. Shared Workspace Packages (`packages/`)
+
+| Package                     | Purpose                                                                                           | Consumers                                     |
+| :-------------------------- | :------------------------------------------------------------------------------------------------ | :-------------------------------------------- |
+| `@retail-erp/shared-config` | Strict TSConfig presets (`base`, `library`, `nestjs`, `nextjs`) and ESLint 9 flat config          | `apps/api`, `apps/web`, `packages/*`          |
+| `@retail-erp/shared-utils`  | Exact `decimal.js` arithmetic helpers, `ApiErrorEnvelope`, pagination contracts, standard headers | `apps/api`, `apps/web`, `packages/api-client` |
+| `@retail-erp/api-contracts` | Exported OpenAPI 3.1 spec + `openapi-typescript` generated schema types                           | `packages/api-client`, CI checks              |
+| `@retail-erp/api-client`    | `openapi-fetch` typed client attaching bearer/CSRF headers, `credentials`, and `x-request-id`     | `apps/web`                                    |
+
+---
+
+## 6. Deferred & Milestone-Gated Infrastructure
+
+- **S3-Compatible Object Storage (`StoragePort`)**: Activated in **Milestone 4** to back `file_attachments` for Excel historical imports and receipts/expense documents, generating short-lived presigned POST/GET URLs strictly prefixed under `tenants/<tenantId>/<purpose>/<uuid>.<ext>`.
+- **Redis & BullMQ**: Activated when distributed rate limiting across multiple API replicas, shared caches, or background jobs (large Excel imports > 500 rows, scheduled loyalty expiration sweeps, heavy exports) warrant the operational footprint.

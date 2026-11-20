@@ -1,0 +1,618 @@
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  addMoney,
+  compareDecimal,
+  multiplyMoney,
+  roundMoney,
+  roundQuantity,
+  subtractMoney,
+  sumMoney,
+  toDecimal,
+} from "@retail-erp/shared-utils";
+import { v7 as uuidv7 } from "uuid";
+import {
+  NUMBER_SEQUENCE_PORT,
+  type NumberSequencePort,
+} from "../../../common/application/number-sequence.port.js";
+import {
+  ForbiddenDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
+import {
+  PaymentsFacade,
+  type SplitTenderInput,
+} from "../../payments/application/payments.facade.js";
+import type { SerializedPaymentRecord } from "../../payments/application/payments.service.js";
+import {
+  calculateCartTotals,
+  type InvoiceDiscountInput,
+} from "../../sales/domain/sales-calculator.js";
+import {
+  INVOICE_REPOSITORY_PORT,
+  type InvoiceDetailRecord,
+  type InvoiceRepositoryPort,
+} from "../domain/invoice.repository.js";
+import { DiscountOverrideFacade } from "./discount-override.facade.js";
+
+/**
+ * Public cross-module facade exported by InvoicesModule for atomic checkout finalization
+ * inside the caller's active UnitOfWork transaction.
+ */
+@Injectable()
+export class InvoicesFacade {
+  constructor(
+    @Inject(INVOICE_REPOSITORY_PORT) private readonly invoiceRepo: InvoiceRepositoryPort,
+    @Inject(NUMBER_SEQUENCE_PORT) private readonly numberSequencePort: NumberSequencePort,
+    private readonly inventoryFacade: InventoryFacade,
+    private readonly paymentsFacade: PaymentsFacade,
+    private readonly discountOverrideFacade: DiscountOverrideFacade,
+    private readonly auditLogsFacade: AuditLogsFacade,
+    private readonly attachmentsFacade: AttachmentsFacade,
+  ) {}
+
+  async calculateCartPreviewInCurrentTx(
+    principal: StaffTenantContext,
+    input: {
+      readonly branchId: string;
+      readonly customerId: string;
+      readonly saleId?: string | null;
+      readonly items: ReadonlyArray<{
+        readonly productId: string;
+        readonly unitId?: string;
+        readonly quantity: string;
+        readonly actualUnitPrice?: string;
+      }>;
+      readonly invoiceDiscount?: InvoiceDiscountInput | null;
+    },
+  ) {
+    const context = await this.invoiceRepo.resolveCartContext({
+      tenantId: principal.tenantId,
+      branchId: input.branchId,
+      customerId: input.customerId,
+      items: input.items.map((item) => ({ productId: item.productId, unitId: item.unitId })),
+    });
+
+    const callerAuthz = await this.invoiceRepo.getStaffBranchAuthz(
+      principal.tenantId,
+      principal.membershipId,
+      input.branchId,
+    );
+
+    const computed = calculateCartTotals({
+      branchId: input.branchId,
+      customerId: input.customerId,
+      saleId: input.saleId ?? null,
+      items: input.items.map((item, idx) => {
+        const meta = context.lines[idx];
+        if (!meta) {
+          throw new Error("Resolved cart item metadata missing.");
+        }
+        return {
+          productId: meta.productId,
+          unitId: meta.unitId,
+          descriptionSnapshot: meta.descriptionSnapshot,
+          unitAllowsDecimal: meta.unitAllowsDecimal,
+          conversionFactor: meta.conversionFactor,
+          quantity: item.quantity,
+          catalogUnitPrice: meta.catalogUnitPrice,
+          actualUnitPrice: item.actualUnitPrice,
+          productTaxRate: meta.productTaxRate,
+          isTaxExempt: meta.isTaxExempt,
+        };
+      }),
+      tenantDefaultTaxRate: context.tenantDefaultTaxRate,
+      invoiceDiscount: input.invoiceDiscount,
+      callerMaxDiscountPercent: callerAuthz.maxDiscountPercent,
+    });
+
+    return { context, computed };
+  }
+
+  async createAndFinalizeFromCheckoutInCurrentTx(input: {
+    readonly principal: StaffTenantContext;
+    readonly branchId: string;
+    readonly customerId: string;
+    readonly saleId: string | null;
+    readonly overrideSaleId: string | null;
+    readonly dueAt: Date | null;
+    readonly notes: string | null;
+    readonly items: ReadonlyArray<{
+      readonly productId: string;
+      readonly unitId?: string;
+      readonly quantity: string;
+      readonly actualUnitPrice?: string;
+    }>;
+    readonly invoiceDiscount?: InvoiceDiscountInput | null;
+    readonly discountOverrideToken?: string;
+    readonly payments: readonly SplitTenderInput[];
+  }): Promise<{
+    readonly invoice: InvoiceDetailRecord;
+    readonly payments: readonly SerializedPaymentRecord[];
+    readonly overrideApprovedById: string | null;
+  }> {
+    if (input.payments.length > 0 && !input.principal.permissions.includes("payments.write")) {
+      throw new ForbiddenDomainError(
+        "payments.write permission is required to collect payments at checkout.",
+        "MISSING_PERMISSION",
+      );
+    }
+
+    const customerSnapshot = await this.invoiceRepo.lockCustomerCreditSnapshot(
+      input.principal.tenantId,
+      input.customerId,
+    );
+
+    const { computed } = await this.calculateCartPreviewInCurrentTx(input.principal, {
+      branchId: input.branchId,
+      customerId: input.customerId,
+      saleId: input.overrideSaleId,
+      items: input.items,
+      invoiceDiscount: input.invoiceDiscount,
+    });
+
+    const override = await this.discountOverrideFacade.lockAndVerifyOverrideForCheckoutInCurrentTx({
+      principal: input.principal,
+      branchId: input.branchId,
+      saleId: input.overrideSaleId,
+      computedCart: computed,
+      discountOverrideToken: input.discountOverrideToken,
+    });
+
+    const totalTenderAmount =
+      input.payments.length > 0
+        ? sumMoney(
+            input.payments.map((p) => p.amount),
+            4,
+          )
+        : "0.0000";
+    const projectedOutstanding =
+      compareDecimal(totalTenderAmount, computed.grandTotal) >= 0
+        ? "0.0000"
+        : subtractMoney(computed.grandTotal, totalTenderAmount, 4);
+
+    if (customerSnapshot.isWalkIn && compareDecimal(projectedOutstanding, "0") > 0) {
+      throw new ValidationDomainError(
+        "Walk-in customer sales must be settled in full upon checkout.",
+        "WALK_IN_REQUIRES_FULL_PAYMENT",
+      );
+    }
+
+    if (
+      !customerSnapshot.isWalkIn &&
+      customerSnapshot.creditLimit !== null &&
+      compareDecimal(projectedOutstanding, "0") > 0
+    ) {
+      const projectedTotalAr = addMoney(customerSnapshot.openArBalance, projectedOutstanding, 4);
+      if (compareDecimal(projectedTotalAr, customerSnapshot.creditLimit) > 0) {
+        throw new ValidationDomainError(
+          `Projected AR balance (${projectedTotalAr}) exceeds customer credit limit (${customerSnapshot.creditLimit}).`,
+          "CREDIT_LIMIT_EXCEEDED",
+        );
+      }
+    }
+
+    const now = new Date();
+    const invoiceId = uuidv7();
+
+    // Deduct stock atomically ordered deterministically by productId ASC
+    const deductionByProduct = new Map<string, string>();
+    for (const line of computed.lines) {
+      const prev = deductionByProduct.get(line.productId) ?? "0.0000";
+      deductionByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 4));
+    }
+    const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
+      a.localeCompare(b),
+    );
+    for (const [productId, baseQty] of sortedDeductions) {
+      await this.inventoryFacade.applyStockMovementInCurrentTx({
+        tenantId: input.principal.tenantId,
+        branchId: input.branchId,
+        productId,
+        movementType: "SALE_OUT",
+        quantityDelta: `-${baseQty}`,
+        unitCost: "0.0000",
+        updateWac: false,
+        referenceType: "INVOICE",
+        referenceId: invoiceId,
+        actorId: input.principal.actorId,
+      });
+    }
+
+    // Acquire INVOICE number sequence lock AFTER inventory locks to match finalizeInvoice acyclic lock order.
+    const invoiceNumber = await this.numberSequencePort.nextSequenceNumber(
+      input.principal.tenantId,
+      "INVOICE",
+      input.branchId,
+    );
+
+    await this.invoiceRepo.createAndFinalizeInvoice({
+      id: invoiceId,
+      tenantId: input.principal.tenantId,
+      branchId: input.branchId,
+      customerId: input.customerId,
+      saleId: input.saleId,
+      invoiceNumber,
+      issuedAt: now,
+      dueAt: input.dueAt,
+      finalizedAt: now,
+      subtotal: computed.subtotal,
+      discountTotal: computed.discountTotal,
+      taxTotal: computed.taxTotal,
+      grandTotal: computed.grandTotal,
+      notes: input.notes,
+      createdById: input.principal.actorId,
+      overrideApprovedById: override?.approvedById ?? null,
+      items: computed.lines.map((line) => ({
+        id: uuidv7(),
+        productId: line.productId,
+        descriptionSnapshot: line.descriptionSnapshot,
+        unitId: line.unitId,
+        quantity: line.quantity,
+        conversionFactor: line.conversionFactor,
+        baseQuantity: line.baseQuantity,
+        catalogUnitPrice: line.catalogUnitPrice,
+        actualUnitPrice: line.actualUnitPrice,
+        discountAmount: line.discountAmount,
+        taxRate: line.taxRate,
+        taxAmount: line.taxAmount,
+        lineTotal: line.lineTotal,
+      })),
+      invoiceDiscount:
+        computed.invoiceDiscountType !== null && computed.invoiceDiscountValue !== null
+          ? {
+              discountType: computed.invoiceDiscountType,
+              discountValue: computed.invoiceDiscountValue,
+              computedAmount: computed.discountTotal,
+              reason: input.invoiceDiscount?.reason?.trim() || null,
+              appliedById: input.principal.actorId,
+              approvedById: override?.approvedById ?? null,
+            }
+          : null,
+    });
+
+    const recordedPayments = await this.paymentsFacade.recordSplitPaymentsForInvoiceInCurrentTx({
+      principal: input.principal,
+      branchId: input.branchId,
+      customerId: input.customerId,
+      customerIsWalkIn: customerSnapshot.isWalkIn,
+      invoiceId,
+      invoiceGrandTotal: computed.grandTotal,
+      paidAt: now,
+      tenders: input.payments,
+    });
+
+    if (override) {
+      await this.discountOverrideFacade.markOverrideConsumedInCurrentTx({
+        tenantId: input.principal.tenantId,
+        actorId: input.principal.actorId,
+        requestId: input.principal.requestId,
+        overrideId: override.id,
+        approvedById: override.approvedById,
+        invoiceId,
+      });
+    }
+
+    const invoice = await this.invoiceRepo.findDetailById(invoiceId);
+    if (!invoice) {
+      throw new Error("Finalized invoice could not be reloaded.");
+    }
+
+    await this.auditLogsFacade.recordInCurrentTx({
+      tenantId: input.principal.tenantId,
+      actorId: input.principal.actorId,
+      actorType: "STAFF",
+      action: "INVOICE_FINALIZED",
+      entityType: "INVOICE",
+      entityId: invoice.id,
+      newValues: {
+        invoiceNumber: invoice.invoiceNumber,
+        branchId: invoice.branchId,
+        customerId: invoice.customerId,
+        grandTotal: invoice.grandTotal,
+        paidTotal: invoice.paidTotal,
+        outstandingAmount: invoice.outstandingAmount,
+        effectiveDiscountPercent: computed.effectiveDiscountPercent,
+      },
+      requestId: input.principal.requestId,
+    });
+
+    return {
+      invoice,
+      payments: recordedPayments,
+      overrideApprovedById: override?.approvedById ?? null,
+    };
+  }
+
+  async createHistoricalInvoiceInCurrentTx(
+    principal: StaffTenantContext,
+    input: {
+      readonly branchId: string;
+      readonly customerId: string;
+      readonly originalInvoiceNumber: string;
+      readonly issuedAt: string;
+      readonly dueAt?: string | null;
+      readonly paidTotal?: string;
+      readonly notes?: string | null;
+      readonly attachmentId?: string | null;
+      readonly sourceType?: "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
+      readonly importBatchId?: string | null;
+      readonly importSource?: string | null;
+      readonly invoiceDiscount?: InvoiceDiscountInput | null;
+      readonly items: ReadonlyArray<{
+        readonly productId?: string | null;
+        readonly descriptionSnapshot?: string;
+        readonly unitId: string;
+        readonly quantity: string;
+        readonly unitPrice: string;
+        readonly taxRate?: string;
+      }>;
+    },
+  ): Promise<InvoiceDetailRecord> {
+    if (input.items.length === 0) {
+      throw new ValidationDomainError(
+        "Historical invoice must contain at least one item.",
+        "EMPTY_HISTORICAL_INVOICE",
+      );
+    }
+
+    const issuedAtDate = new Date(input.issuedAt);
+    if (Number.isNaN(issuedAtDate.getTime())) {
+      throw new ValidationDomainError("Invalid historical issuedAt date.", "INVALID_DATE");
+    }
+    if (issuedAtDate.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+      throw new ValidationDomainError(
+        "Historical invoice issuedAt cannot be more than 1 day in the future.",
+        "FUTURE_HISTORICAL_DATE",
+      );
+    }
+
+    const dueAtDate = input.dueAt ? new Date(input.dueAt) : null;
+    if (dueAtDate && Number.isNaN(dueAtDate.getTime())) {
+      throw new ValidationDomainError("Invalid historical dueAt date.", "INVALID_DATE");
+    }
+
+    if (input.attachmentId) {
+      await this.attachmentsFacade.requireVerifiedAttachmentInCurrentTx(
+        principal.tenantId,
+        input.attachmentId,
+        "RECEIPT",
+      );
+    }
+
+    const context = await this.invoiceRepo.resolveHistoricalInvoiceContext({
+      tenantId: principal.tenantId,
+      branchId: input.branchId,
+      customerId: input.customerId,
+      originalInvoiceNumber: input.originalInvoiceNumber,
+      items: input.items.map((item) => ({
+        productId: item.productId ?? null,
+        unitId: item.unitId,
+      })),
+    });
+
+    const parsedLines = input.items.map((item, idx) => {
+      const resolved = context.resolvedLines[idx];
+      if (!resolved) {
+        throw new Error("Resolved historical line metadata missing.");
+      }
+
+      const rawQty = toDecimal(item.quantity);
+      const qty = toDecimal(roundQuantity(rawQty, 4));
+      if (qty.lte(0) || !rawQty.equals(qty)) {
+        throw new ValidationDomainError(
+          `items[${idx}].quantity must be a positive decimal with up to 4 fractional digits.`,
+          "POSITIVE_QUANTITY_REQUIRED",
+        );
+      }
+      if (!resolved.unitAllowsDecimal && !qty.isInteger()) {
+        throw new ValidationDomainError(
+          `items[${idx}].quantity requires an integer quantity for its unit.`,
+          "DECIMAL_QUANTITY_NOT_ALLOWED",
+        );
+      }
+
+      const rawUnitPrice = toDecimal(item.unitPrice);
+      const unitPrice = toDecimal(roundMoney(rawUnitPrice, 4));
+      if (unitPrice.isNegative() || !rawUnitPrice.equals(unitPrice)) {
+        throw new ValidationDomainError(
+          `items[${idx}].unitPrice must be non-negative with up to 4 decimals.`,
+          "INVALID_UNIT_PRICE",
+        );
+      }
+
+      const taxRate =
+        item.taxRate !== undefined ? roundMoney(item.taxRate, 2) : context.tenantDefaultTaxRate;
+      const taxRateDec = toDecimal(taxRate);
+      if (taxRateDec.isNegative() || taxRateDec.gt(100)) {
+        throw new ValidationDomainError(
+          `items[${idx}].taxRate must be between 0 and 100.`,
+          "INVALID_TAX_RATE",
+        );
+      }
+
+      const descriptionSnapshot =
+        item.descriptionSnapshot?.trim() || resolved.productName || "Historical Line Item";
+      const baseQuantity = multiplyMoney(qty, resolved.conversionFactor, 4);
+      const lineSubtotal = roundMoney(qty.times(unitPrice), 4);
+
+      return {
+        id: uuidv7(),
+        productId: resolved.productId,
+        descriptionSnapshot,
+        unitId: resolved.unitId,
+        quantity: qty.toFixed(4),
+        conversionFactor: resolved.conversionFactor,
+        baseQuantity,
+        unitPrice: unitPrice.toFixed(4),
+        lineSubtotal,
+        taxRate,
+      };
+    });
+
+    const subtotal = sumMoney(
+      parsedLines.map((l) => l.lineSubtotal),
+      4,
+    );
+
+    let discountTotal = "0.0000";
+    let invoiceDiscountType: "FIXED" | "PERCENTAGE" | null = null;
+    let invoiceDiscountValue: string | null = null;
+
+    if (input.invoiceDiscount) {
+      invoiceDiscountType = input.invoiceDiscount.discountType;
+      const rawDiscount = toDecimal(input.invoiceDiscount.discountValue);
+      if (invoiceDiscountType === "FIXED") {
+        const fixed = roundMoney(rawDiscount, 4);
+        if (toDecimal(fixed).isNegative() || compareDecimal(fixed, subtotal) > 0) {
+          throw new ValidationDomainError(
+            "Fixed historical discount cannot exceed subtotal or be negative.",
+            "INVALID_DISCOUNT_VALUE",
+          );
+        }
+        invoiceDiscountValue = fixed;
+        discountTotal = fixed;
+      } else {
+        const pct = roundMoney(rawDiscount, 2);
+        if (toDecimal(pct).isNegative() || toDecimal(pct).gt(100)) {
+          throw new ValidationDomainError(
+            "Percentage discount must be between 0 and 100.",
+            "INVALID_DISCOUNT_VALUE",
+          );
+        }
+        invoiceDiscountValue = pct;
+        discountTotal = roundMoney(toDecimal(subtotal).times(toDecimal(pct)).div(100), 4);
+      }
+    }
+
+    // Proportional discount allocation across lines cleanly matching sales-calculator invariants
+    let remainingDiscount = discountTotal;
+    const subtotalDec = toDecimal(subtotal);
+    const itemsWithTotals = parsedLines.map((line, idx) => {
+      let discountAmount = "0.0000";
+      if (compareDecimal(discountTotal, "0") > 0 && subtotalDec.gt(0)) {
+        if (idx === parsedLines.length - 1) {
+          discountAmount = remainingDiscount;
+        } else {
+          discountAmount = roundMoney(
+            toDecimal(discountTotal).times(toDecimal(line.lineSubtotal)).div(subtotalDec),
+            4,
+          );
+          remainingDiscount = subtractMoney(remainingDiscount, discountAmount, 4);
+        }
+      }
+      const taxableBase = subtractMoney(line.lineSubtotal, discountAmount, 4);
+      const taxAmount = roundMoney(
+        toDecimal(taxableBase).times(toDecimal(line.taxRate)).div(100),
+        4,
+      );
+      const lineTotal = addMoney(taxableBase, taxAmount, 4);
+
+      return {
+        id: line.id,
+        productId: line.productId,
+        descriptionSnapshot: line.descriptionSnapshot,
+        unitId: line.unitId,
+        quantity: line.quantity,
+        conversionFactor: line.conversionFactor,
+        baseQuantity: line.baseQuantity,
+        catalogUnitPrice: line.unitPrice,
+        actualUnitPrice: line.unitPrice,
+        discountAmount,
+        taxRate: line.taxRate,
+        taxAmount,
+        lineTotal,
+      };
+    });
+
+    const taxTotal = sumMoney(
+      itemsWithTotals.map((l) => l.taxAmount),
+      4,
+    );
+    const grandTotal = subtractMoney(addMoney(subtotal, taxTotal, 4), discountTotal, 4);
+    const paidTotal = input.paidTotal !== undefined ? roundMoney(input.paidTotal, 4) : "0.0000";
+
+    if (compareDecimal(paidTotal, "0") < 0 || compareDecimal(paidTotal, grandTotal) > 0) {
+      throw new ValidationDomainError(
+        `Historical paidTotal (${paidTotal}) must be between 0 and grandTotal (${grandTotal}).`,
+        "INVALID_HISTORICAL_PAID_TOTAL",
+      );
+    }
+
+    if (context.customerIsWalkIn && compareDecimal(paidTotal, grandTotal) !== 0) {
+      throw new ValidationDomainError(
+        "Walk-in historical invoices must have paidTotal equal to grandTotal.",
+        "WALK_IN_REQUIRES_FULL_PAYMENT",
+      );
+    }
+
+    const outstandingAmount = subtractMoney(grandTotal, paidTotal, 4);
+    const invoiceId = uuidv7();
+    const invoiceNumber = await this.numberSequencePort.nextSequenceNumber(
+      principal.tenantId,
+      "INVOICE",
+      input.branchId,
+    );
+
+    const created = await this.invoiceRepo.createHistoricalInvoice({
+      id: invoiceId,
+      tenantId: principal.tenantId,
+      branchId: input.branchId,
+      customerId: input.customerId,
+      invoiceNumber,
+      originalInvoiceNumber: input.originalInvoiceNumber,
+      sourceType: input.sourceType ?? "HISTORICAL_MANUAL",
+      issuedAt: issuedAtDate,
+      dueAt: dueAtDate,
+      finalizedAt: new Date(),
+      subtotal,
+      discountTotal,
+      taxTotal,
+      grandTotal,
+      paidTotal,
+      outstandingAmount,
+      notes: input.notes?.trim() ? input.notes.trim() : null,
+      importBatchId: input.importBatchId ?? null,
+      importSource: input.importSource ?? null,
+      importedById: principal.actorId,
+      attachmentId: input.attachmentId ?? null,
+      createdById: principal.actorId,
+      items: itemsWithTotals,
+      invoiceDiscount:
+        invoiceDiscountType !== null && invoiceDiscountValue !== null
+          ? {
+              discountType: invoiceDiscountType,
+              discountValue: invoiceDiscountValue,
+              computedAmount: discountTotal,
+              reason: input.invoiceDiscount?.reason?.trim() || null,
+              appliedById: principal.actorId,
+            }
+          : null,
+    });
+
+    await this.auditLogsFacade.recordInCurrentTx({
+      tenantId: principal.tenantId,
+      actorId: principal.actorId,
+      actorType: "STAFF",
+      action: "HISTORICAL_INVOICE_MIGRATED",
+      entityType: "INVOICE",
+      entityId: created.id,
+      newValues: {
+        invoiceNumber: created.invoiceNumber,
+        originalInvoiceNumber: created.originalInvoiceNumber,
+        sourceType: created.sourceType,
+        grandTotal: created.grandTotal,
+        paidTotal: created.paidTotal,
+        outstandingAmount: created.outstandingAmount,
+        attachmentId: input.attachmentId ?? null,
+        importBatchId: input.importBatchId ?? null,
+      },
+      requestId: principal.requestId,
+    });
+
+    return created;
+  }
+}

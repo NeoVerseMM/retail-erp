@@ -1,0 +1,732 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Transform, Type } from "class-transformer";
+import {
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from "class-validator";
+import {
+  PaginationMetaDto,
+  PaginationQueryDto,
+} from "../../../common/presentation/dto/common.dto.js";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
+import type { CustomerPaymentMethodValue } from "../../payments/domain/payment-allocator.js";
+import { CUSTOMER_PAYMENT_METHODS } from "../../payments/presentation/payments.dto.js";
+import type { DiscountTypeValue } from "../../sales/domain/sales-calculator.js";
+import type { InvoiceSourceTypeValue, InvoiceStatusValue } from "../domain/invoice.repository.js";
+import type { ReturnSettlementTypeValue } from "../domain/sales-return-calculator.js";
+
+const DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
+
+const INVOICE_STATUSES: readonly InvoiceStatusValue[] = [
+  "DRAFT",
+  "FINALIZED",
+  "MIGRATED",
+  "VOIDED",
+];
+const INVOICE_SOURCE_TYPES: readonly InvoiceSourceTypeValue[] = [
+  "LIVE_SALE",
+  "HISTORICAL_MANUAL",
+  "HISTORICAL_IMPORT",
+];
+const DISCOUNT_TYPES: readonly DiscountTypeValue[] = ["FIXED", "PERCENTAGE"];
+const RETURN_SETTLEMENT_TYPES: readonly ReturnSettlementTypeValue[] = [
+  "CASH_REFUND",
+  "CREDIT_NOTE",
+];
+
+export class InvoiceDiscountRequestDto {
+  @ApiProperty({ enum: DISCOUNT_TYPES, example: "PERCENTAGE" })
+  @IsIn(DISCOUNT_TYPES)
+  readonly discountType!: DiscountTypeValue;
+
+  @ApiProperty({ example: "10" })
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "discountValue must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly discountValue!: string;
+
+  @ApiPropertyOptional({ example: "Contractor bundle discount", nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  readonly reason?: string | null;
+}
+
+export class CommercialCartLineDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly productId!: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly unitId?: string;
+
+  @ApiProperty({ example: "5.0000" })
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "quantity must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly quantity!: string;
+
+  @ApiPropertyOptional({ example: "620.0000" })
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "actualUnitPrice must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly actualUnitPrice?: string;
+}
+
+export class SplitPaymentTenderDto {
+  @ApiProperty({ enum: CUSTOMER_PAYMENT_METHODS, example: "CASH" })
+  @IsIn(CUSTOMER_PAYMENT_METHODS)
+  readonly paymentMethod!: CustomerPaymentMethodValue;
+
+  @ApiProperty({ example: "50000.0000" })
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "amount must be a positive decimal with up to 4 fractional digits.",
+  })
+  readonly amount!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(120)
+  readonly referenceNo?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  readonly notes?: string | null;
+}
+
+export class ListInvoicesQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly customerId?: string;
+
+  @ApiPropertyOptional({ enum: INVOICE_STATUSES })
+  @IsOptional()
+  @IsIn(INVOICE_STATUSES)
+  readonly status?: InvoiceStatusValue;
+
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  @IsBoolean()
+  readonly unpaidOnly: boolean = false;
+
+  @ApiPropertyOptional({ example: "INV-2026" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly search?: string;
+}
+
+export class CreateHistoricalInvoiceItemDto {
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  readonly productId?: string | null;
+
+  @ApiPropertyOptional({ example: "Old Led Light Tube 18W", maxLength: 255 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(255)
+  readonly descriptionSnapshot?: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly unitId!: string;
+
+  @ApiProperty({ example: "5.0000" })
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "quantity must be a positive decimal with up to 4 fractional digits.",
+  })
+  readonly quantity!: string;
+
+  @ApiProperty({ example: "4500.0000" })
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "unitPrice must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly unitPrice!: string;
+
+  @ApiPropertyOptional({ example: "0.00" })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/, { message: "taxRate must be a decimal percentage 0..100." })
+  readonly taxRate?: string;
+}
+
+export class CreateHistoricalInvoiceDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly branchId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly customerId!: string;
+
+  @ApiProperty({ example: "PAPER-1998-042", maxLength: 64 })
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  readonly originalInvoiceNumber!: string;
+
+  @ApiProperty({ format: "date-time", example: "2026-01-15T10:30:00Z" })
+  @IsDateString()
+  readonly issuedAt!: string;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  @IsOptional()
+  @IsDateString()
+  readonly dueAt?: string | null;
+
+  @ApiPropertyOptional({ example: "10000.0000" })
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "paidTotal must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly paidTotal?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(1000)
+  readonly notes?: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  readonly attachmentId?: string | null;
+
+  @ApiPropertyOptional({ type: InvoiceDiscountRequestDto, nullable: true })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InvoiceDiscountRequestDto)
+  readonly invoiceDiscount?: InvoiceDiscountRequestDto | null;
+
+  @ApiProperty({ type: [CreateHistoricalInvoiceItemDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreateHistoricalInvoiceItemDto)
+  readonly items!: CreateHistoricalInvoiceItemDto[];
+}
+
+export class CreateDraftInvoiceDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly branchId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly customerId!: string;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  @IsOptional()
+  @IsDateString()
+  readonly dueAt?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(1000)
+  readonly notes?: string | null;
+
+  @ApiPropertyOptional({ type: InvoiceDiscountRequestDto, nullable: true })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InvoiceDiscountRequestDto)
+  readonly invoiceDiscount?: InvoiceDiscountRequestDto | null;
+
+  @ApiProperty({ type: [CommercialCartLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CommercialCartLineDto)
+  readonly items!: CommercialCartLineDto[];
+}
+
+export class UpdateDraftInvoiceDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly customerId?: string;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  @IsOptional()
+  @IsDateString()
+  readonly dueAt?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(1000)
+  readonly notes?: string | null;
+
+  @ApiPropertyOptional({ type: InvoiceDiscountRequestDto, nullable: true })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InvoiceDiscountRequestDto)
+  readonly invoiceDiscount?: InvoiceDiscountRequestDto | null;
+
+  @ApiPropertyOptional({ type: [CommercialCartLineDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CommercialCartLineDto)
+  readonly items?: CommercialCartLineDto[];
+}
+
+export class FinalizeInvoiceDto {
+  @ApiPropertyOptional({ description: "Single-use manager discount override token" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(256)
+  readonly discountOverrideToken?: string;
+
+  @ApiPropertyOptional({ type: [SplitPaymentTenderDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SplitPaymentTenderDto)
+  readonly payments?: SplitPaymentTenderDto[];
+}
+
+export class VoidInvoiceDto {
+  @ApiProperty({ example: "Customer cancelled order before pickup" })
+  @TrimString()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  readonly reason!: string;
+}
+
+export class ListSalesReturnsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly invoiceId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly customerId?: string;
+}
+
+export class CreateSalesReturnLineDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly invoiceItemId!: string;
+
+  @ApiProperty({ example: "2.0000" })
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "quantity must be a positive decimal with up to 4 fractional digits.",
+  })
+  readonly quantity!: string;
+}
+
+export class CreateSalesReturnDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly invoiceId!: string;
+
+  @ApiProperty({ example: "Damaged LED drivers returned by contractor" })
+  @TrimString()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  readonly reason!: string;
+
+  @ApiProperty({ enum: RETURN_SETTLEMENT_TYPES, example: "CREDIT_NOTE" })
+  @IsIn(RETURN_SETTLEMENT_TYPES)
+  readonly settlementType!: ReturnSettlementTypeValue;
+
+  @ApiProperty({ type: [CreateSalesReturnLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreateSalesReturnLineDto)
+  readonly items!: CreateSalesReturnLineDto[];
+}
+
+export class InvoiceItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly productId!: string | null;
+
+  @ApiProperty({ example: "Copper Electrical Wire 2.5mm" })
+  readonly descriptionSnapshot!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly unitId!: string;
+
+  @ApiProperty({ example: "MTR" })
+  readonly unitCode!: string;
+
+  @ApiProperty()
+  readonly unitAllowsDecimal!: boolean;
+
+  @ApiProperty({ example: "5.0000" })
+  readonly quantity!: string;
+
+  @ApiProperty({ example: "1.0000" })
+  readonly conversionFactor!: string;
+
+  @ApiProperty({ example: "5.0000" })
+  readonly baseQuantity!: string;
+
+  @ApiProperty({ example: "650.0000" })
+  readonly catalogUnitPrice!: string;
+
+  @ApiProperty({ example: "600.0000" })
+  readonly actualUnitPrice!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly discountAmount!: string;
+
+  @ApiProperty({ example: "0.00" })
+  readonly taxRate!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly taxAmount!: string;
+
+  @ApiProperty({ example: "3000.0000" })
+  readonly lineTotal!: string;
+}
+
+export class InvoiceDiscountDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ enum: DISCOUNT_TYPES })
+  readonly discountType!: DiscountTypeValue;
+
+  @ApiProperty({ example: "10.0000" })
+  readonly discountValue!: string;
+
+  @ApiProperty({ example: "500.0000" })
+  readonly computedAmount!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly reason!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly appliedById!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly approvedById!: string | null;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+}
+
+export class InvoiceAllocationSummaryDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly paymentId!: string;
+
+  @ApiProperty({ example: "PAY-2026-00001" })
+  readonly paymentNumber!: string;
+
+  @ApiProperty({ example: "CASH" })
+  readonly paymentMethod!: string;
+
+  @ApiProperty({ example: "3000.0000" })
+  readonly allocatedAmount!: string;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly reversedAt!: string | null;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+}
+
+export class InvoiceReturnSummaryDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ example: "RET-2026-00001" })
+  readonly returnNumber!: string;
+
+  @ApiProperty({ example: "1500.0000" })
+  readonly totalRefundAmount!: string;
+
+  @ApiProperty({ enum: RETURN_SETTLEMENT_TYPES })
+  readonly settlementType!: ReturnSettlementTypeValue;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+}
+
+export class InvoiceSummaryDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Electrical Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly customerId!: string;
+
+  @ApiProperty({ example: "CUST-0001" })
+  readonly customerCode!: string;
+
+  @ApiProperty({ example: "U Kyaw Contractor" })
+  readonly customerName!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly saleId!: string | null;
+
+  @ApiPropertyOptional({ example: "INV-2026-00001", nullable: true })
+  readonly invoiceNumber!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly originalInvoiceNumber!: string | null;
+
+  @ApiProperty({ enum: INVOICE_SOURCE_TYPES })
+  readonly sourceType!: InvoiceSourceTypeValue;
+
+  @ApiProperty({ enum: INVOICE_STATUSES })
+  readonly status!: InvoiceStatusValue;
+
+  @ApiProperty({ format: "date-time" })
+  readonly issuedAt!: string;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly dueAt!: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly finalizedAt!: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly voidedAt!: string | null;
+
+  @ApiProperty({ example: "5000.0000" })
+  readonly subtotal!: string;
+
+  @ApiProperty({ example: "500.0000" })
+  readonly discountTotal!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly taxTotal!: string;
+
+  @ApiProperty({ example: "4500.0000" })
+  readonly grandTotal!: string;
+
+  @ApiProperty({ example: "4500.0000" })
+  readonly paidTotal!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly creditedTotal!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly returnedTotal!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly outstandingAmount!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly createdById!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class InvoiceDetailDto extends InvoiceSummaryDto {
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly voidedById!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly voidReason!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly notes!: string | null;
+
+  @ApiProperty()
+  readonly version!: number;
+
+  @ApiProperty({ type: [InvoiceItemDto] })
+  readonly items!: InvoiceItemDto[];
+
+  @ApiProperty({ type: [InvoiceDiscountDto] })
+  readonly discounts!: InvoiceDiscountDto[];
+
+  @ApiProperty({ type: [InvoiceAllocationSummaryDto] })
+  readonly paymentAllocations!: InvoiceAllocationSummaryDto[];
+
+  @ApiProperty({ type: [InvoiceReturnSummaryDto] })
+  readonly returns!: InvoiceReturnSummaryDto[];
+}
+
+export class PaginatedInvoicesResponseDto {
+  @ApiProperty({ type: [InvoiceSummaryDto] })
+  readonly data!: InvoiceSummaryDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}
+
+export class SalesReturnItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly invoiceItemId!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly productId!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly unitId!: string;
+
+  @ApiProperty({ example: "PCS" })
+  readonly unitCode!: string;
+
+  @ApiProperty({ example: "1.0000" })
+  readonly quantity!: string;
+
+  @ApiProperty({ example: "1.0000" })
+  readonly conversionFactor!: string;
+
+  @ApiProperty({ example: "1.0000" })
+  readonly baseQuantity!: string;
+
+  @ApiProperty({ example: "4500.0000" })
+  readonly unitPrice!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly discountRefundAmount!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly taxRefundAmount!: string;
+
+  @ApiProperty({ example: "4500.0000" })
+  readonly lineTotal!: string;
+}
+
+export class SalesReturnDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Electrical Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly invoiceId!: string;
+
+  @ApiPropertyOptional({ example: "INV-2026-00001", nullable: true })
+  readonly invoiceNumber!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly customerId!: string;
+
+  @ApiProperty({ example: "CUST-0001" })
+  readonly customerCode!: string;
+
+  @ApiProperty({ example: "U Kyaw Contractor" })
+  readonly customerName!: string;
+
+  @ApiProperty({ example: "RET-2026-00001" })
+  readonly returnNumber!: string;
+
+  @ApiProperty()
+  readonly reason!: string;
+
+  @ApiProperty({ example: "4500.0000" })
+  readonly totalRefundAmount!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly arCreditApplied!: string;
+
+  @ApiProperty({ example: "4500.0000" })
+  readonly netSettlementAmount!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly loyaltyRefundDeduction!: string;
+
+  @ApiProperty({ enum: RETURN_SETTLEMENT_TYPES })
+  readonly settlementType!: ReturnSettlementTypeValue;
+
+  @ApiProperty({ format: "uuid" })
+  readonly createdById!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ type: [SalesReturnItemDto] })
+  readonly items!: SalesReturnItemDto[];
+}
+
+export class PaginatedSalesReturnsResponseDto {
+  @ApiProperty({ type: [SalesReturnDto] })
+  readonly data!: SalesReturnDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}

@@ -1,0 +1,714 @@
+import { Injectable } from "@nestjs/common";
+import { compareDecimal } from "@retail-erp/shared-utils";
+import { v7 as uuidv7 } from "uuid";
+import {
+  ConflictDomainError,
+  ForbiddenDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
+import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import { Prisma } from "../../../generated/prisma/client.js";
+import type {
+  AcceptedInvitationResult,
+  CallerAuthorityRecord,
+  RoleAssignmentInput,
+  StaffInvitationSummaryRecord,
+  TenantStaffMemberRecord,
+  UsersRepositoryPort,
+  ValidatedRoleDescriptor,
+} from "../domain/users.repository.js";
+
+function mapMemberRow(row: {
+  id: string;
+  tenantId: string;
+  userId: string;
+  isOwner: boolean;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+  user: {
+    email: string;
+    fullName: string;
+    phone: string | null;
+    isActive: boolean;
+  };
+  roleAssignments: Array<{
+    roleId: string;
+    branchId: string | null;
+    role: { name: string };
+    branch: { code: string } | null;
+  }>;
+}): TenantStaffMemberRecord {
+  return {
+    membershipId: row.id,
+    tenantId: row.tenantId,
+    userId: row.userId,
+    email: row.user.email,
+    fullName: row.user.fullName,
+    phone: row.user.phone,
+    isUserActive: row.user.isActive,
+    isOwner: row.isOwner,
+    status: row.status as TenantStaffMemberRecord["status"],
+    roleAssignments: row.roleAssignments.map((ra) => ({
+      roleId: ra.roleId,
+      roleName: ra.role.name,
+      branchId: ra.branchId,
+      branchCode: ra.branch?.code ?? null,
+    })),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function parseRoleAssignmentsJson(raw: Prisma.JsonValue): RoleAssignmentInput[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .filter(
+      (entry): entry is Prisma.JsonObject =>
+        typeof entry === "object" && entry !== null && !Array.isArray(entry),
+    )
+    .map((entry) => ({
+      roleId: typeof entry["roleId"] === "string" ? entry["roleId"] : "",
+      branchId: typeof entry["branchId"] === "string" ? entry["branchId"] : null,
+    }));
+}
+
+function mapInvitationRow(row: {
+  id: string;
+  tenantId: string;
+  email: string;
+  isOwner: boolean;
+  roleAssignmentsJson: Prisma.JsonValue;
+  invitedById: string;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  revokedAt: Date | null;
+  createdAt: Date;
+}): StaffInvitationSummaryRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    email: row.email,
+    isOwner: row.isOwner,
+    roleAssignments: parseRoleAssignmentsJson(row.roleAssignmentsJson),
+    invitedById: row.invitedById,
+    expiresAt: row.expiresAt,
+    acceptedAt: row.acceptedAt,
+    revokedAt: row.revokedAt,
+    createdAt: row.createdAt,
+  };
+}
+
+const MEMBER_INCLUDE = {
+  user: {
+    select: {
+      email: true,
+      fullName: true,
+      phone: true,
+      isActive: true,
+    },
+  },
+  roleAssignments: {
+    include: {
+      role: { select: { name: true } },
+      branch: { select: { code: true } },
+    },
+    orderBy: { createdAt: "asc" as const },
+  },
+};
+
+@Injectable()
+export class PrismaUsersRepository implements UsersRepositoryPort {
+  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+
+  async listPaginated(
+    tenantId: string,
+    filter: {
+      readonly status?: "INVITED" | "ACTIVE" | "SUSPENDED";
+      readonly search?: string;
+      readonly page: number;
+      readonly limit: number;
+      readonly sortOrder: "asc" | "desc";
+    },
+  ): Promise<{
+    readonly items: readonly TenantStaffMemberRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const search = filter.search?.trim();
+    const where: Prisma.TenantMembershipWhereInput = {
+      tenantId,
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(search
+        ? {
+            user: {
+              OR: [
+                { email: { contains: search, mode: "insensitive" } },
+                { fullName: { contains: search, mode: "insensitive" } },
+              ],
+            },
+          }
+        : {}),
+    };
+
+    const rows = await tx.tenantMembership.findMany({
+      where,
+      include: MEMBER_INCLUDE,
+      orderBy: [{ createdAt: filter.sortOrder }, { id: "asc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+    const totalItems = await tx.tenantMembership.count({ where });
+
+    return {
+      items: rows.map(mapMemberRow),
+      totalItems,
+    };
+  }
+
+  async findByMembershipId(
+    tenantId: string,
+    membershipId: string,
+  ): Promise<TenantStaffMemberRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.tenantMembership.findFirst({
+      where: { tenantId, id: membershipId },
+      include: MEMBER_INCLUDE,
+    });
+    return row ? mapMemberRow(row) : null;
+  }
+
+  async findByTenantAndEmail(
+    tenantId: string,
+    email: string,
+  ): Promise<TenantStaffMemberRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.tenantMembership.findFirst({
+      where: {
+        tenantId,
+        user: { email },
+      },
+      include: MEMBER_INCLUDE,
+    });
+    return row ? mapMemberRow(row) : null;
+  }
+
+  async findGlobalUserByEmail(email: string): Promise<{
+    readonly id: string;
+    readonly email: string;
+    readonly platformRole: "NONE" | "SUPER_ADMIN";
+    readonly isActive: boolean;
+  } | null> {
+    const client = this.unitOfWork.getPlatformClient();
+    const row = await client.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, platformRole: true, isActive: true },
+    });
+    if (!row) {
+      return null;
+    }
+    return {
+      id: row.id,
+      email: row.email,
+      platformRole: row.platformRole,
+      isActive: row.isActive,
+    };
+  }
+
+  async getCallerAuthority(
+    tenantId: string,
+    membershipId: string,
+  ): Promise<CallerAuthorityRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const membership = await tx.tenantMembership.findUnique({
+      where: { tenantId_id: { tenantId, id: membershipId } },
+      select: {
+        isOwner: true,
+        status: true,
+        roleAssignments: {
+          include: {
+            role: {
+              select: {
+                maxDiscountPercent: true,
+                rolePermissions: {
+                  select: {
+                    permission: { select: { code: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!membership || membership.status !== "ACTIVE") {
+      return null;
+    }
+
+    const permissionCodes = new Set<string>();
+    let maxDiscountPercent = membership.isOwner ? "100.00" : "0.00";
+
+    for (const assignment of membership.roleAssignments) {
+      const cap = assignment.role.maxDiscountPercent.toFixed(2);
+      if (compareDecimal(cap, maxDiscountPercent) > 0) {
+        maxDiscountPercent = cap;
+      }
+      for (const rp of assignment.role.rolePermissions) {
+        permissionCodes.add(rp.permission.code);
+      }
+    }
+
+    return {
+      isOwner: membership.isOwner,
+      permissionCodes: [...permissionCodes],
+      maxDiscountPercent,
+    };
+  }
+
+  async getTenantName(tenantId: string): Promise<string> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const tenant = await tx.tenant.findUnique({
+      where: { id: tenantId },
+      select: { name: true },
+    });
+    return tenant?.name ?? "Retail ERP Shop";
+  }
+
+  async countActiveOrInvitedMembers(tenantId: string): Promise<number> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    return tx.tenantMembership.count({
+      where: { tenantId, status: { in: ["INVITED", "ACTIVE"] } },
+    });
+  }
+
+  async countActiveOwners(tenantId: string, excludeMembershipId?: string): Promise<number> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    return tx.tenantMembership.count({
+      where: {
+        tenantId,
+        isOwner: true,
+        status: "ACTIVE",
+        ...(excludeMembershipId ? { id: { not: excludeMembershipId } } : {}),
+      },
+    });
+  }
+
+  async getSubscriptionMaxUsers(tenantId: string): Promise<number | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const sub = await tx.subscription.findFirst({
+      where: { tenantId, status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
+      include: { plan: { select: { maxUsers: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    return sub?.plan.maxUsers ?? null;
+  }
+
+  async validateRolesAndBranches(
+    roleIds: readonly string[],
+    branchIds: readonly string[],
+  ): Promise<{
+    readonly validRoles: boolean;
+    readonly validBranches: boolean;
+    readonly roles: readonly ValidatedRoleDescriptor[];
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const roles =
+      roleIds.length === 0
+        ? []
+        : await tx.role.findMany({
+            where: { id: { in: [...roleIds] } },
+            select: {
+              id: true,
+              name: true,
+              maxDiscountPercent: true,
+              rolePermissions: {
+                select: { permission: { select: { code: true } } },
+              },
+            },
+          });
+
+    const branchCount =
+      branchIds.length === 0 ? 0 : await tx.branch.count({ where: { id: { in: [...branchIds] } } });
+
+    return {
+      validRoles: roles.length === roleIds.length,
+      validBranches: branchCount === branchIds.length,
+      roles: roles.map((r) => ({
+        id: r.id,
+        name: r.name,
+        maxDiscountPercent: r.maxDiscountPercent.toFixed(2),
+        permissionCodes: r.rolePermissions.map((rp) => rp.permission.code),
+      })),
+    };
+  }
+
+  async createMember(input: {
+    readonly tenantId: string;
+    readonly newUser: {
+      readonly id: string;
+      readonly email: string;
+      readonly passwordHash: string;
+      readonly fullName: string;
+      readonly phone: string | null;
+    };
+    readonly membershipId: string;
+    readonly isOwner: boolean;
+    readonly status: "ACTIVE";
+    readonly roleAssignments: readonly RoleAssignmentInput[];
+  }): Promise<TenantStaffMemberRecord> {
+    try {
+      const tx = this.unitOfWork.getActiveTransaction();
+      const createdUser = await tx.user.create({
+        data: {
+          id: input.newUser.id,
+          email: input.newUser.email,
+          passwordHash: input.newUser.passwordHash,
+          fullName: input.newUser.fullName,
+          phone: input.newUser.phone,
+          platformRole: "NONE",
+          isActive: true,
+        },
+      });
+
+      await tx.tenantMembership.create({
+        data: {
+          id: input.membershipId,
+          tenantId: input.tenantId,
+          userId: createdUser.id,
+          isOwner: input.isOwner,
+          status: input.status,
+        },
+      });
+
+      await tx.membershipRoleAssignment.createMany({
+        data: input.roleAssignments.map((assignment) => ({
+          id: uuidv7(),
+          tenantId: input.tenantId,
+          membershipId: input.membershipId,
+          roleId: assignment.roleId,
+          branchId: assignment.branchId ?? null,
+        })),
+      });
+
+      const reloaded = await tx.tenantMembership.findUniqueOrThrow({
+        where: { tenantId_id: { tenantId: input.tenantId, id: input.membershipId } },
+        include: MEMBER_INCLUDE,
+      });
+      return mapMemberRow(reloaded);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictDomainError(
+          "User email or tenant membership already exists.",
+          "EMAIL_ALREADY_REGISTERED",
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateMember(
+    tenantId: string,
+    membershipId: string,
+    userId: string,
+    patch: {
+      readonly isOwner?: boolean;
+      readonly status?: "ACTIVE" | "SUSPENDED";
+      readonly roleAssignments?: readonly RoleAssignmentInput[];
+    },
+  ): Promise<TenantStaffMemberRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.tenantMembership.update({
+      where: { tenantId_id: { tenantId, id: membershipId } },
+      data: {
+        ...(patch.isOwner !== undefined ? { isOwner: patch.isOwner } : {}),
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+      },
+    });
+
+    if (patch.status === "SUSPENDED") {
+      await tx.authRefreshToken.updateMany({
+        where: { tenantId, userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    if (patch.roleAssignments) {
+      await tx.membershipRoleAssignment.deleteMany({
+        where: { tenantId, membershipId },
+      });
+      await tx.membershipRoleAssignment.createMany({
+        data: patch.roleAssignments.map((assignment) => ({
+          id: uuidv7(),
+          tenantId,
+          membershipId,
+          roleId: assignment.roleId,
+          branchId: assignment.branchId ?? null,
+        })),
+      });
+    }
+
+    const reloaded = await tx.tenantMembership.findUniqueOrThrow({
+      where: { tenantId_id: { tenantId, id: membershipId } },
+      include: MEMBER_INCLUDE,
+    });
+    return mapMemberRow(reloaded);
+  }
+
+  async createStaffInvitation(input: {
+    readonly id: string;
+    readonly tenantId: string;
+    readonly email: string;
+    readonly isOwner: boolean;
+    readonly roleAssignments: readonly RoleAssignmentInput[];
+    readonly tokenHash: string;
+    readonly invitedById: string;
+    readonly expiresAt: Date;
+  }): Promise<StaffInvitationSummaryRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    // Revoke any previous unaccepted open invitations for the same (tenant, email)
+    await tx.staffInvitation.updateMany({
+      where: {
+        tenantId: input.tenantId,
+        email: input.email,
+        acceptedAt: null,
+        revokedAt: null,
+      },
+      data: { revokedAt: new Date() },
+    });
+
+    const created = await tx.staffInvitation.create({
+      data: {
+        id: input.id,
+        tenantId: input.tenantId,
+        email: input.email,
+        isOwner: input.isOwner,
+        roleAssignmentsJson: input.roleAssignments.map((a) => ({
+          roleId: a.roleId,
+          branchId: a.branchId ?? null,
+        })),
+        tokenHash: input.tokenHash,
+        invitedById: input.invitedById,
+        expiresAt: input.expiresAt,
+      },
+    });
+    return mapInvitationRow(created);
+  }
+
+  async listStaffInvitations(tenantId: string): Promise<readonly StaffInvitationSummaryRecord[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.staffInvitation.findMany({
+      where: { tenantId },
+      orderBy: [{ createdAt: "desc" }],
+      take: 100,
+    });
+    return rows.map(mapInvitationRow);
+  }
+
+  async revokeStaffInvitation(
+    tenantId: string,
+    invitationId: string,
+  ): Promise<StaffInvitationSummaryRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const existing = await tx.staffInvitation.findFirst({
+      where: { tenantId, id: invitationId },
+    });
+    if (!existing) {
+      throw new NotFoundDomainError(
+        `Invitation "${invitationId}" not found.`,
+        "INVITATION_NOT_FOUND",
+      );
+    }
+    if (existing.acceptedAt !== null) {
+      throw new ConflictDomainError(
+        "Accepted invitations cannot be revoked.",
+        "INVITATION_ALREADY_ACCEPTED",
+      );
+    }
+    const updated = await tx.staffInvitation.update({
+      where: { id: existing.id },
+      data: { revokedAt: existing.revokedAt ?? new Date() },
+    });
+    return mapInvitationRow(updated);
+  }
+
+  async findInvitationTargetByTokenHash(tokenHash: string): Promise<{
+    readonly tenantId: string;
+    readonly tenantSlug: string;
+    readonly tenantName: string;
+  } | null> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const client = this.unitOfWork.getPlatformClient();
+      const row = await client.staffInvitation.findUnique({
+        where: { tokenHash },
+        include: {
+          tenant: { select: { id: true, slug: true, name: true, status: true } },
+        },
+      });
+      if (!row || row.tenant.status === "SUSPENDED") {
+        return null;
+      }
+      return {
+        tenantId: row.tenant.id,
+        tenantSlug: row.tenant.slug,
+        tenantName: row.tenant.name,
+      };
+    });
+  }
+
+  async lockAndAcceptInvitationInTenantTx(input: {
+    readonly tokenHash: string;
+    readonly tenantId: string;
+    readonly tenantSlug: string;
+    readonly tenantName: string;
+    readonly actorUserId: string;
+  }): Promise<{
+    readonly accepted: AcceptedInvitationResult;
+    readonly invitedById: string;
+    readonly email: string;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+
+    const invRows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        tenant_id: string;
+        email: string;
+        is_owner: boolean;
+        role_assignments_json: Prisma.JsonValue;
+        invited_by_id: string;
+        expires_at: Date;
+        accepted_at: Date | null;
+        revoked_at: Date | null;
+      }>
+    >`
+      SELECT
+        id,
+        tenant_id,
+        email,
+        is_owner,
+        role_assignments_json,
+        invited_by_id,
+        expires_at,
+        accepted_at,
+        revoked_at
+      FROM platform.staff_invitations
+      WHERE token_hash = ${input.tokenHash}
+        AND tenant_id = ${input.tenantId}::uuid
+      FOR UPDATE
+    `;
+
+    const invitation = invRows[0];
+    if (!invitation) {
+      throw new NotFoundDomainError("Invitation token is invalid.", "INVALID_INVITATION_TOKEN");
+    }
+    if (invitation.revoked_at !== null || invitation.accepted_at !== null) {
+      throw new ConflictDomainError(
+        "Invitation has already been used or revoked.",
+        "INVITATION_UNAVAILABLE",
+      );
+    }
+    if (invitation.expires_at.getTime() <= Date.now()) {
+      throw new ValidationDomainError("Invitation token has expired.", "INVITATION_EXPIRED");
+    }
+
+    const user = await tx.user.findUnique({
+      where: { id: input.actorUserId },
+      select: { id: true, email: true, platformRole: true, isActive: true },
+    });
+    if (!user || !user.isActive) {
+      throw new ForbiddenDomainError("User account is inactive.", "USER_INACTIVE");
+    }
+    if (user.platformRole !== "NONE") {
+      throw new ForbiddenDomainError(
+        "Platform Super-Admin accounts cannot join tenant workspaces via invitations.",
+        "SUPERADMIN_TENANT_JOIN_FORBIDDEN",
+      );
+    }
+    if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+      throw new ForbiddenDomainError(
+        "Invitation email does not match your signed-in account.",
+        "INVITATION_EMAIL_MISMATCH",
+      );
+    }
+
+    const existingMembership = await tx.tenantMembership.findUnique({
+      where: { tenantId_userId: { tenantId: input.tenantId, userId: user.id } },
+      select: { id: true },
+    });
+    if (existingMembership) {
+      throw new ConflictDomainError(
+        "Your account already has a membership in this tenant.",
+        "MEMBERSHIP_CONFLICT",
+      );
+    }
+
+    const maxUsers = await this.getSubscriptionMaxUsers(input.tenantId);
+    const activeCount = await this.countActiveOrInvitedMembers(input.tenantId);
+    if (maxUsers !== null && activeCount >= maxUsers) {
+      throw new ValidationDomainError(
+        `Active subscription plan user limit (${maxUsers}) reached.`,
+        "PLAN_USER_LIMIT_REACHED",
+      );
+    }
+
+    const parsedAssignments = parseRoleAssignmentsJson(invitation.role_assignments_json);
+
+    const roleIds = [...new Set(parsedAssignments.map((a) => a.roleId))];
+    const branchIds = [
+      ...new Set(
+        parsedAssignments
+          .map((a) => a.branchId)
+          .filter((b): b is string => typeof b === "string" && b.length > 0),
+      ),
+    ];
+    const refs = await this.validateRolesAndBranches(roleIds, branchIds);
+    if (!refs.validRoles || !refs.validBranches || parsedAssignments.length === 0) {
+      throw new ValidationDomainError(
+        "Invited role or branch no longer exists in this tenant.",
+        "INVALID_ROLE",
+      );
+    }
+
+    const membershipId = uuidv7();
+    await tx.tenantMembership.create({
+      data: {
+        id: membershipId,
+        tenantId: input.tenantId,
+        userId: user.id,
+        isOwner: invitation.is_owner,
+        status: "ACTIVE",
+      },
+    });
+
+    await tx.membershipRoleAssignment.createMany({
+      data: parsedAssignments.map((assignment) => ({
+        id: uuidv7(),
+        tenantId: input.tenantId,
+        membershipId,
+        roleId: assignment.roleId,
+        branchId: assignment.branchId ?? null,
+      })),
+    });
+
+    await tx.staffInvitation.update({
+      where: { id: invitation.id },
+      data: { acceptedAt: new Date() },
+    });
+
+    return {
+      accepted: {
+        membershipId,
+        tenantId: input.tenantId,
+        tenantSlug: input.tenantSlug,
+        tenantName: input.tenantName,
+        status: "ACTIVE",
+      },
+      invitedById: invitation.invited_by_id,
+      email: invitation.email,
+    };
+  }
+}

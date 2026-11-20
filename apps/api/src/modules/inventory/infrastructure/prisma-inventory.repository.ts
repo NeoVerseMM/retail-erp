@@ -1,0 +1,573 @@
+import { Injectable } from "@nestjs/common";
+import { compareDecimal } from "@retail-erp/shared-utils";
+import { v7 as uuidv7 } from "uuid";
+import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import { Prisma } from "../../../generated/prisma/client.js";
+import type {
+  InventoryBalanceRecord,
+  InventoryMovementRecord,
+  InventoryRepositoryPort,
+  InventoryUnitResolution,
+  ListInventoryFilter,
+  ListMovementsFilter,
+  ListStockAdjustmentsFilter,
+  LockedInventoryProductState,
+  StockAdjustmentRecord,
+} from "../domain/inventory.repository.js";
+
+function buildBranchWhere(
+  branchId?: string,
+  allowedBranchIds?: readonly string[],
+): string | { in: string[] } | undefined {
+  if (branchId) {
+    return branchId;
+  }
+  if (allowedBranchIds) {
+    return { in: [...allowedBranchIds] };
+  }
+  return undefined;
+}
+
+@Injectable()
+export class PrismaInventoryRepository implements InventoryRepositoryPort {
+  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+
+  async listBalances(filter: ListInventoryFilter): Promise<{
+    readonly items: readonly InventoryBalanceRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
+    const search = filter.search?.trim();
+
+    if (filter.lowStockOnly) {
+      const conditions: Prisma.Sql[] = [
+        Prisma.sql`p.archived_at IS NULL`,
+        Prisma.sql`p.is_active = true`,
+        Prisma.sql`p.reorder_level > 0`,
+        Prisma.sql`inv.quantity_on_hand <= p.reorder_level`,
+      ];
+
+      if (filter.branchId) {
+        conditions.push(Prisma.sql`inv.branch_id = ${filter.branchId}::uuid`);
+      } else if (filter.allowedBranchIds && filter.allowedBranchIds.length > 0) {
+        conditions.push(
+          Prisma.sql`inv.branch_id IN (${Prisma.join(filter.allowedBranchIds.map((id) => Prisma.sql`${id}::uuid`))})`,
+        );
+      } else if (filter.allowedBranchIds && filter.allowedBranchIds.length === 0) {
+        return { items: [], totalItems: 0 };
+      }
+
+      if (filter.productId) {
+        conditions.push(Prisma.sql`inv.product_id = ${filter.productId}::uuid`);
+      }
+
+      if (search) {
+        const pattern = `%${search}%`;
+        conditions.push(
+          Prisma.sql`(p.sku ILIKE ${pattern} OR p.name ILIKE ${pattern} OR COALESCE(p.barcode, '') ILIKE ${pattern})`,
+        );
+      }
+
+      const whereSql = Prisma.join(conditions, " AND ");
+      const countRows = await tx.$queryRaw<Array<{ total: bigint }>>`
+        SELECT COUNT(*)::bigint AS total
+        FROM business.inventory AS inv
+        JOIN business.products AS p
+          ON p.tenant_id = inv.tenant_id
+         AND p.id = inv.product_id
+        WHERE ${whereSql}
+      `;
+      const totalItems = Number(countRows[0]?.total ?? 0);
+      if (totalItems === 0) {
+        return { items: [], totalItems: 0 };
+      }
+
+      const offset = (filter.page - 1) * filter.limit;
+      const orderDir = filter.sortOrder === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+      const matchedIdRows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT inv.id
+        FROM business.inventory AS inv
+        JOIN business.products AS p
+          ON p.tenant_id = inv.tenant_id
+         AND p.id = inv.product_id
+        WHERE ${whereSql}
+        ORDER BY inv.updated_at ${orderDir}, inv.id ASC
+        LIMIT ${filter.limit}
+        OFFSET ${offset}
+      `;
+
+      const matchedIds = matchedIdRows.map((r) => r.id);
+      if (matchedIds.length === 0) {
+        return { items: [], totalItems };
+      }
+
+      const matchedRows = await tx.inventory.findMany({
+        where: { id: { in: matchedIds } },
+        include: {
+          branch: { select: { code: true, name: true } },
+          product: {
+            select: {
+              sku: true,
+              name: true,
+              baseUnitId: true,
+              averageCost: true,
+              reorderLevel: true,
+              baseUnit: { select: { code: true, allowsDecimal: true } },
+            },
+          },
+        },
+      });
+      const rowById = new Map(matchedRows.map((row) => [row.id, row]));
+      return {
+        items: matchedIds
+          .map((id) => rowById.get(id))
+          .filter((row): row is NonNullable<typeof row> => Boolean(row))
+          .map((row) => this.mapBalance(row)),
+        totalItems,
+      };
+    }
+
+    const where: Prisma.InventoryWhereInput = {
+      ...(branchWhere ? { branchId: branchWhere } : {}),
+      ...(filter.productId ? { productId: filter.productId } : {}),
+      ...(search
+        ? {
+            product: {
+              OR: [
+                { sku: { contains: search, mode: "insensitive" } },
+                { name: { contains: search, mode: "insensitive" } },
+                { barcode: { contains: search, mode: "insensitive" } },
+              ],
+            },
+          }
+        : {}),
+    };
+
+    const totalItems = await tx.inventory.count({ where });
+    const rows = await tx.inventory.findMany({
+      where,
+      include: {
+        branch: { select: { code: true, name: true } },
+        product: {
+          select: {
+            sku: true,
+            name: true,
+            baseUnitId: true,
+            averageCost: true,
+            reorderLevel: true,
+            baseUnit: { select: { code: true, allowsDecimal: true } },
+          },
+        },
+      },
+      orderBy: [{ updatedAt: filter.sortOrder === "asc" ? "asc" : "desc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+
+    return {
+      items: rows.map((row) => this.mapBalance(row)),
+      totalItems,
+    };
+  }
+
+  async listMovements(filter: ListMovementsFilter): Promise<{
+    readonly items: readonly InventoryMovementRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
+    const where: Prisma.InventoryMovementWhereInput = {
+      ...(branchWhere ? { branchId: branchWhere } : {}),
+      ...(filter.productId ? { productId: filter.productId } : {}),
+      ...(filter.movementType ? { movementType: filter.movementType } : {}),
+    };
+
+    const totalItems = await tx.inventoryMovement.count({ where });
+    const rows = await tx.inventoryMovement.findMany({
+      where,
+      include: {
+        branch: { select: { code: true, name: true } },
+        product: { select: { sku: true, name: true } },
+      },
+      orderBy: [{ createdAt: filter.sortOrder === "asc" ? "asc" : "desc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        tenantId: row.tenantId,
+        branchId: row.branchId,
+        branchCode: row.branch.code,
+        branchName: row.branch.name,
+        productId: row.productId,
+        sku: row.product.sku,
+        productName: row.product.name,
+        movementType: row.movementType,
+        quantityDelta: row.quantityDelta.toFixed(4),
+        balanceAfter: row.balanceAfter.toFixed(4),
+        unitCost: row.unitCost.toFixed(4),
+        referenceType: row.referenceType,
+        referenceId: row.referenceId,
+        actorId: row.actorId,
+        createdAt: row.createdAt,
+      })),
+      totalItems,
+    };
+  }
+
+  async listStockAdjustments(filter: ListStockAdjustmentsFilter): Promise<{
+    readonly items: readonly StockAdjustmentRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
+    const where: Prisma.StockAdjustmentWhereInput = {
+      ...(branchWhere ? { branchId: branchWhere } : {}),
+      ...(filter.productId ? { productId: filter.productId } : {}),
+      ...(filter.reasonCode ? { reasonCode: filter.reasonCode } : {}),
+    };
+
+    const totalItems = await tx.stockAdjustment.count({ where });
+    const rows = await tx.stockAdjustment.findMany({
+      where,
+      include: {
+        branch: { select: { code: true, name: true } },
+        product: { select: { sku: true, name: true } },
+      },
+      orderBy: [{ createdAt: filter.sortOrder === "asc" ? "asc" : "desc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        tenantId: row.tenantId,
+        branchId: row.branchId,
+        branchCode: row.branch.code,
+        branchName: row.branch.name,
+        productId: row.productId,
+        sku: row.product.sku,
+        productName: row.product.name,
+        adjustmentNumber: row.adjustmentNumber,
+        reasonCode: row.reasonCode,
+        quantityDelta: row.quantityDelta.toFixed(4),
+        unitCost: row.unitCost?.toFixed(4) ?? null,
+        notes: row.notes,
+        approvedById: row.approvedById,
+        createdById: row.createdById,
+        createdAt: row.createdAt,
+      })),
+      totalItems,
+    };
+  }
+
+  async assertActiveBranchExists(branchId: string): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branch = await tx.branch.findUnique({ where: { id: branchId } });
+    if (!branch || !branch.isActive) {
+      throw new ValidationDomainError(
+        `Branch "${branchId}" does not exist or is inactive.`,
+        "INVALID_BRANCH",
+      );
+    }
+  }
+
+  async resolveProductUnit(productId: string, unitId?: string): Promise<InventoryUnitResolution> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const product = await tx.product.findUnique({
+      where: { id: productId },
+      include: {
+        baseUnit: { select: { id: true, allowsDecimal: true } },
+        unitConversions: {
+          include: { unit: { select: { allowsDecimal: true } } },
+        },
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundDomainError(`Product "${productId}" not found.`, "PRODUCT_NOT_FOUND");
+    }
+
+    if (!unitId || unitId === product.baseUnitId) {
+      return {
+        productId: product.id,
+        baseUnitId: product.baseUnitId,
+        baseUnitAllowsDecimal: product.baseUnit.allowsDecimal,
+        selectedUnitId: product.baseUnitId,
+        selectedUnitAllowsDecimal: product.baseUnit.allowsDecimal,
+        factorToBase: "1.0000",
+        productIsActive: product.isActive,
+        productArchivedAt: product.archivedAt,
+      };
+    }
+
+    const conversion = product.unitConversions.find((c) => c.unitId === unitId);
+    if (!conversion) {
+      throw new ValidationDomainError(
+        `Unit "${unitId}" is not configured as a base or conversion unit for this product.`,
+        "INVALID_PRODUCT_UNIT",
+      );
+    }
+
+    return {
+      productId: product.id,
+      baseUnitId: product.baseUnitId,
+      baseUnitAllowsDecimal: product.baseUnit.allowsDecimal,
+      selectedUnitId: conversion.unitId,
+      selectedUnitAllowsDecimal: conversion.unit.allowsDecimal,
+      factorToBase: conversion.factorToBase.toFixed(4),
+      productIsActive: product.isActive,
+      productArchivedAt: product.archivedAt,
+    };
+  }
+
+  async ensureAndLockStockState(
+    tenantId: string,
+    branchId: string,
+    productId: string,
+  ): Promise<LockedInventoryProductState> {
+    const tx = this.unitOfWork.getActiveTransaction();
+
+    // Ensure row exists before row lock so concurrent first-time movements serialize cleanly
+    const newId = uuidv7();
+    await tx.$executeRaw`
+      INSERT INTO business.inventory (
+        id,
+        tenant_id,
+        branch_id,
+        product_id,
+        quantity_on_hand,
+        reserved_quantity,
+        updated_at
+      )
+      VALUES (
+        ${newId}::uuid,
+        ${tenantId}::uuid,
+        ${branchId}::uuid,
+        ${productId}::uuid,
+        0,
+        0,
+        NOW()
+      )
+      ON CONFLICT (tenant_id, branch_id, product_id) DO NOTHING
+    `;
+
+    // Deterministic lock order: inventory -> products
+    const invRows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        quantity_on_hand: Prisma.Decimal;
+        reserved_quantity: Prisma.Decimal;
+      }>
+    >`
+      SELECT id, quantity_on_hand, reserved_quantity
+      FROM business.inventory
+      WHERE tenant_id = ${tenantId}::uuid
+        AND branch_id = ${branchId}::uuid
+        AND product_id = ${productId}::uuid
+      FOR UPDATE
+    `;
+
+    const lockedInv = invRows[0];
+    if (!lockedInv) {
+      throw new NotFoundDomainError("Inventory balance row not found.", "INVENTORY_NOT_FOUND");
+    }
+
+    const prodRows = await tx.$queryRaw<
+      Array<{
+        average_cost: Prisma.Decimal;
+        is_active: boolean;
+        archived_at: Date | null;
+      }>
+    >`
+      SELECT average_cost, is_active, archived_at
+      FROM business.products
+      WHERE tenant_id = ${tenantId}::uuid
+        AND id = ${productId}::uuid
+      FOR UPDATE
+    `;
+
+    const lockedProduct = prodRows[0];
+    if (!lockedProduct) {
+      throw new NotFoundDomainError(`Product "${productId}" not found.`, "PRODUCT_NOT_FOUND");
+    }
+
+    const sumRows = await tx.$queryRaw<Array<{ total_qty: Prisma.Decimal }>>`
+      SELECT COALESCE(SUM(quantity_on_hand), 0) AS total_qty
+      FROM business.inventory
+      WHERE tenant_id = ${tenantId}::uuid
+        AND product_id = ${productId}::uuid
+    `;
+
+    const negSetting = await tx.setting.findFirst({
+      where: { key: "inventory.allow_negative_stock" },
+      select: { value: true },
+    });
+    const allowNegativeStockSetting =
+      typeof negSetting?.value === "object" &&
+      negSetting.value !== null &&
+      !Array.isArray(negSetting.value) &&
+      (negSetting.value as Record<string, unknown>)["enabled"] === true;
+
+    return {
+      inventoryId: lockedInv.id,
+      quantityOnHand: new Prisma.Decimal(lockedInv.quantity_on_hand).toFixed(4),
+      tenantTotalQuantityOnHand: new Prisma.Decimal(sumRows[0]?.total_qty ?? 0).toFixed(4),
+      reservedQuantity: new Prisma.Decimal(lockedInv.reserved_quantity).toFixed(4),
+      averageCost: new Prisma.Decimal(lockedProduct.average_cost).toFixed(4),
+      productIsActive: lockedProduct.is_active,
+      productArchivedAt: lockedProduct.archived_at,
+      allowNegativeStockSetting,
+    };
+  }
+
+  async updateBalanceAndProductCost(input: {
+    readonly inventoryId: string;
+    readonly productId: string;
+    readonly nextQuantityOnHand: string;
+    readonly nextAverageCost?: string;
+  }): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.inventory.update({
+      where: { id: input.inventoryId },
+      data: { quantityOnHand: input.nextQuantityOnHand },
+    });
+
+    if (input.nextAverageCost !== undefined) {
+      await tx.product.update({
+        where: { id: input.productId },
+        data: { averageCost: input.nextAverageCost },
+      });
+    }
+  }
+
+  async createInventoryMovement(input: {
+    readonly id: string;
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly productId: string;
+    readonly movementType: InventoryMovementRecord["movementType"];
+    readonly quantityDelta: string;
+    readonly balanceAfter: string;
+    readonly unitCost: string;
+    readonly referenceType: string;
+    readonly referenceId: string;
+    readonly actorId: string;
+  }): Promise<InventoryMovementRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const created = await tx.inventoryMovement.create({
+      data: input,
+      include: {
+        branch: { select: { code: true, name: true } },
+        product: { select: { sku: true, name: true } },
+      },
+    });
+
+    return {
+      id: created.id,
+      tenantId: created.tenantId,
+      branchId: created.branchId,
+      branchCode: created.branch.code,
+      branchName: created.branch.name,
+      productId: created.productId,
+      sku: created.product.sku,
+      productName: created.product.name,
+      movementType: created.movementType,
+      quantityDelta: created.quantityDelta.toFixed(4),
+      balanceAfter: created.balanceAfter.toFixed(4),
+      unitCost: created.unitCost.toFixed(4),
+      referenceType: created.referenceType,
+      referenceId: created.referenceId,
+      actorId: created.actorId,
+      createdAt: created.createdAt,
+    };
+  }
+
+  async createStockAdjustment(input: {
+    readonly id: string;
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly productId: string;
+    readonly adjustmentNumber: string;
+    readonly reasonCode: StockAdjustmentRecord["reasonCode"];
+    readonly quantityDelta: string;
+    readonly unitCost: string | null;
+    readonly notes: string | null;
+    readonly approvedById: string | null;
+    readonly createdById: string;
+  }): Promise<StockAdjustmentRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const created = await tx.stockAdjustment.create({
+      data: input,
+      include: {
+        branch: { select: { code: true, name: true } },
+        product: { select: { sku: true, name: true } },
+      },
+    });
+
+    return {
+      id: created.id,
+      tenantId: created.tenantId,
+      branchId: created.branchId,
+      branchCode: created.branch.code,
+      branchName: created.branch.name,
+      productId: created.productId,
+      sku: created.product.sku,
+      productName: created.product.name,
+      adjustmentNumber: created.adjustmentNumber,
+      reasonCode: created.reasonCode,
+      quantityDelta: created.quantityDelta.toFixed(4),
+      unitCost: created.unitCost?.toFixed(4) ?? null,
+      notes: created.notes,
+      approvedById: created.approvedById,
+      createdById: created.createdById,
+      createdAt: created.createdAt,
+    };
+  }
+
+  private mapBalance(row: {
+    id: string;
+    tenantId: string;
+    branchId: string;
+    branch: { code: string; name: string };
+    productId: string;
+    product: {
+      sku: string;
+      name: string;
+      baseUnitId: string;
+      averageCost: Prisma.Decimal;
+      reorderLevel: Prisma.Decimal;
+      baseUnit: { code: string; allowsDecimal: boolean };
+    };
+    quantityOnHand: Prisma.Decimal;
+    reservedQuantity: Prisma.Decimal;
+    updatedAt: Date;
+  }): InventoryBalanceRecord {
+    const qtyStr = row.quantityOnHand.toFixed(4);
+    const reorderStr = row.product.reorderLevel.toFixed(4);
+    return {
+      id: row.id,
+      tenantId: row.tenantId,
+      branchId: row.branchId,
+      branchCode: row.branch.code,
+      branchName: row.branch.name,
+      productId: row.productId,
+      sku: row.product.sku,
+      productName: row.product.name,
+      baseUnitId: row.product.baseUnitId,
+      baseUnitCode: row.product.baseUnit.code,
+      baseUnitAllowsDecimal: row.product.baseUnit.allowsDecimal,
+      quantityOnHand: qtyStr,
+      reservedQuantity: row.reservedQuantity.toFixed(4),
+      averageCost: row.product.averageCost.toFixed(4),
+      reorderLevel: reorderStr,
+      isLowStock: compareDecimal(reorderStr, "0") > 0 && compareDecimal(qtyStr, reorderStr) <= 0,
+      updatedAt: row.updatedAt,
+    };
+  }
+}

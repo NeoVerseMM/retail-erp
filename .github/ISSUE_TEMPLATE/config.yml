@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture & Requirements Docs
+    url: https://github.com/NeoVerseMM/retail-erp/tree/main/docs
+    about: Check SRS, Multi-Tenant Design, and ADRs before opening an issue.

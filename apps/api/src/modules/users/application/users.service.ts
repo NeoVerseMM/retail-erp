@@ -1,0 +1,572 @@
+import { createHash, randomBytes } from "node:crypto";
+import { Inject, Injectable } from "@nestjs/common";
+import { compareDecimal } from "@retail-erp/shared-utils";
+import { v7 as uuidv7 } from "uuid";
+import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
+import {
+  UNIT_OF_WORK_PORT,
+  type UnitOfWorkPort,
+} from "../../../common/application/unit-of-work.port.js";
+import {
+  ConflictDomainError,
+  ForbiddenDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
+import type {
+  PreTenantStaffPrincipal,
+  StaffTenantContext,
+} from "../../../common/domain/tenant-context.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  INVITATION_DELIVERY_PORT,
+  type InvitationDeliveryPort,
+} from "./invitation-delivery.port.js";
+import {
+  USERS_REPOSITORY_PORT,
+  type AcceptedInvitationResult,
+  type CallerAuthorityRecord,
+  type RoleAssignmentInput,
+  type StaffInvitationSummaryRecord,
+  type TenantStaffMemberRecord,
+  type UsersRepositoryPort,
+  type ValidatedRoleDescriptor,
+} from "../domain/users.repository.js";
+
+const INVITATION_TTL_HOURS = 72;
+
+function assertUnrestrictedBranchScope(principal: StaffTenantContext): void {
+  if (principal.allowedBranchIds) {
+    throw new ForbiddenDomainError(
+      "Staff user administration requires unrestricted tenant branch access.",
+      "BRANCH_SCOPE_RESTRICTED",
+    );
+  }
+}
+
+function deduplicateAssignments(
+  assignments: readonly RoleAssignmentInput[],
+): RoleAssignmentInput[] {
+  const seen = new Set<string>();
+  const result: RoleAssignmentInput[] = [];
+  for (const item of assignments) {
+    const branchId = item.branchId ?? null;
+    const key = `${item.roleId}:${branchId ?? "*"}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push({ roleId: item.roleId, branchId });
+  }
+  return result;
+}
+
+function hashInvitationToken(rawToken: string): string {
+  return createHash("sha256").update(rawToken.trim(), "utf8").digest("hex");
+}
+
+function assertNoPrivilegeEscalation(
+  caller: CallerAuthorityRecord,
+  targetIsOwner: boolean,
+  targetRoles: readonly ValidatedRoleDescriptor[],
+): void {
+  if (targetIsOwner && !caller.isOwner) {
+    throw new ForbiddenDomainError(
+      "Only a tenant owner may grant owner privileges.",
+      "OWNER_PRIVILEGE_REQUIRED",
+    );
+  }
+
+  if (caller.isOwner) {
+    return;
+  }
+
+  const callerPermissions = new Set(caller.permissionCodes);
+  for (const role of targetRoles) {
+    for (const perm of role.permissionCodes) {
+      if (!callerPermissions.has(perm)) {
+        throw new ForbiddenDomainError(
+          `Role "${role.name}" grants permission "${perm}" exceeding your own privileges.`,
+          "PRIVILEGE_ESCALATION_FORBIDDEN",
+        );
+      }
+    }
+    if (compareDecimal(role.maxDiscountPercent, caller.maxDiscountPercent) > 0) {
+      throw new ForbiddenDomainError(
+        `Role "${role.name}" discount ceiling (${role.maxDiscountPercent}%) exceeds your own (${caller.maxDiscountPercent}%).`,
+        "PRIVILEGE_ESCALATION_FORBIDDEN",
+      );
+    }
+  }
+}
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
+    @Inject(USERS_REPOSITORY_PORT) private readonly usersRepo: UsersRepositoryPort,
+    @Inject(INVITATION_DELIVERY_PORT) private readonly invitationDelivery: InvitationDeliveryPort,
+    private readonly passwordHasher: PasswordHasherService,
+    private readonly auditLogsFacade: AuditLogsFacade,
+  ) {}
+
+  async listUsers(
+    principal: StaffTenantContext,
+    filter: {
+      readonly status?: "INVITED" | "ACTIVE" | "SUSPENDED";
+      readonly search?: string;
+      readonly page: number;
+      readonly limit: number;
+      readonly sortOrder: "asc" | "desc";
+    },
+  ) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const result = await this.usersRepo.listPaginated(principal.tenantId, filter);
+      return {
+        data: result.items,
+        meta: buildPaginationMeta(filter.page, filter.limit, result.totalItems),
+      };
+    });
+  }
+
+  async addUser(
+    principal: StaffTenantContext,
+    input: {
+      readonly email: string;
+      readonly fullName: string;
+      readonly phone?: string | null;
+      readonly password: string;
+      readonly isOwner: boolean;
+      readonly roleAssignments: readonly RoleAssignmentInput[];
+    },
+  ): Promise<TenantStaffMemberRecord> {
+    assertUnrestrictedBranchScope(principal);
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const assignments = deduplicateAssignments(input.roleAssignments);
+    if (assignments.length === 0) {
+      throw new ValidationDomainError(
+        "At least one role assignment is required.",
+        "ROLE_ASSIGNMENT_REQUIRED",
+      );
+    }
+
+    const trimmedName = input.fullName.trim();
+    if (trimmedName.length < 2) {
+      throw new ValidationDomainError(
+        "fullName (minimum 2 characters) is required when creating a staff user.",
+        "FULL_NAME_REQUIRED",
+      );
+    }
+    if (input.password.length < 10) {
+      throw new ValidationDomainError(
+        "password (minimum 10 characters) is required when creating a staff user.",
+        "PASSWORD_REQUIRED",
+      );
+    }
+
+    const passwordHash = await this.passwordHasher.hashSecret(input.password);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const caller = await this.usersRepo.getCallerAuthority(
+        principal.tenantId,
+        principal.membershipId,
+      );
+      if (!caller) {
+        throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
+      }
+
+      const roleIds = [...new Set(assignments.map((a) => a.roleId))];
+      const branchIds = [
+        ...new Set(
+          assignments
+            .map((a) => a.branchId)
+            .filter((b): b is string => typeof b === "string" && b.length > 0),
+        ),
+      ];
+
+      const refs = await this.usersRepo.validateRolesAndBranches(roleIds, branchIds);
+      if (!refs.validRoles) {
+        throw new ValidationDomainError(
+          "One or more roleIds do not exist in this tenant.",
+          "INVALID_ROLE",
+        );
+      }
+      if (!refs.validBranches) {
+        throw new ValidationDomainError(
+          "One or more branchIds do not exist in this tenant.",
+          "INVALID_BRANCH",
+        );
+      }
+
+      assertNoPrivilegeEscalation(caller, input.isOwner, refs.roles);
+
+      const sameTenantMember = await this.usersRepo.findByTenantAndEmail(
+        principal.tenantId,
+        normalizedEmail,
+      );
+      if (sameTenantMember) {
+        throw new ConflictDomainError(
+          "User is already a member of this tenant.",
+          "MEMBERSHIP_CONFLICT",
+        );
+      }
+
+      const existingPlatformUser = await this.usersRepo.findGlobalUserByEmail(normalizedEmail);
+      if (existingPlatformUser) {
+        throw new ConflictDomainError(
+          "This email is already registered on the platform. Use staff invitations to grant tenant access with user consent.",
+          "EMAIL_ALREADY_REGISTERED",
+        );
+      }
+
+      const maxUsers = await this.usersRepo.getSubscriptionMaxUsers(principal.tenantId);
+      const currentCount = await this.usersRepo.countActiveOrInvitedMembers(principal.tenantId);
+      if (maxUsers !== null && currentCount >= maxUsers) {
+        throw new ValidationDomainError(
+          `Active subscription plan user limit (${maxUsers}) reached.`,
+          "PLAN_USER_LIMIT_REACHED",
+        );
+      }
+
+      const created = await this.usersRepo.createMember({
+        tenantId: principal.tenantId,
+        newUser: {
+          id: uuidv7(),
+          email: normalizedEmail,
+          passwordHash,
+          fullName: trimmedName,
+          phone: input.phone?.trim() ? input.phone.trim() : null,
+        },
+        membershipId: uuidv7(),
+        isOwner: input.isOwner,
+        status: "ACTIVE",
+        roleAssignments: assignments,
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "STAFF_MEMBER_ADDED",
+        entityType: "TENANT_MEMBERSHIP",
+        entityId: created.membershipId,
+        newValues: {
+          email: created.email,
+          isOwner: created.isOwner,
+          status: created.status,
+          roleAssignments: created.roleAssignments,
+        },
+        requestId: principal.requestId,
+      });
+
+      return created;
+    });
+  }
+
+  async inviteUser(
+    principal: StaffTenantContext,
+    input: {
+      readonly email: string;
+      readonly isOwner: boolean;
+      readonly roleAssignments: readonly RoleAssignmentInput[];
+    },
+  ): Promise<StaffInvitationSummaryRecord> {
+    assertUnrestrictedBranchScope(principal);
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const assignments = deduplicateAssignments(input.roleAssignments);
+    if (assignments.length === 0) {
+      throw new ValidationDomainError(
+        "At least one role assignment is required.",
+        "ROLE_ASSIGNMENT_REQUIRED",
+      );
+    }
+
+    const rawToken = randomBytes(32).toString("base64url");
+    const tokenHash = hashInvitationToken(rawToken);
+    const expiresAt = new Date(Date.now() + INVITATION_TTL_HOURS * 60 * 60 * 1000);
+
+    const { invitation, tenantName } = await this.unitOfWork.runInTenantTransaction(
+      principal,
+      async () => {
+        const caller = await this.usersRepo.getCallerAuthority(
+          principal.tenantId,
+          principal.membershipId,
+        );
+        if (!caller) {
+          throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
+        }
+
+        const roleIds = [...new Set(assignments.map((a) => a.roleId))];
+        const branchIds = [
+          ...new Set(
+            assignments
+              .map((a) => a.branchId)
+              .filter((b): b is string => typeof b === "string" && b.length > 0),
+          ),
+        ];
+
+        const refs = await this.usersRepo.validateRolesAndBranches(roleIds, branchIds);
+        if (!refs.validRoles) {
+          throw new ValidationDomainError(
+            "One or more roleIds do not exist in this tenant.",
+            "INVALID_ROLE",
+          );
+        }
+        if (!refs.validBranches) {
+          throw new ValidationDomainError(
+            "One or more branchIds do not exist in this tenant.",
+            "INVALID_BRANCH",
+          );
+        }
+
+        assertNoPrivilegeEscalation(caller, input.isOwner, refs.roles);
+
+        const sameTenantMember = await this.usersRepo.findByTenantAndEmail(
+          principal.tenantId,
+          normalizedEmail,
+        );
+        if (sameTenantMember) {
+          throw new ConflictDomainError(
+            "User is already a member of this tenant.",
+            "MEMBERSHIP_CONFLICT",
+          );
+        }
+
+        const resolvedTenantName = await this.usersRepo.getTenantName(principal.tenantId);
+
+        const created = await this.usersRepo.createStaffInvitation({
+          id: uuidv7(),
+          tenantId: principal.tenantId,
+          email: normalizedEmail,
+          isOwner: input.isOwner,
+          roleAssignments: assignments,
+          tokenHash,
+          invitedById: principal.actorId,
+          expiresAt,
+        });
+
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "STAFF_INVITATION_CREATED",
+          entityType: "STAFF_INVITATION",
+          entityId: created.id,
+          newValues: {
+            email: created.email,
+            isOwner: created.isOwner,
+            expiresAt: created.expiresAt.toISOString(),
+          },
+          requestId: principal.requestId,
+        });
+
+        return { invitation: created, tenantName: resolvedTenantName };
+      },
+    );
+
+    await this.invitationDelivery.dispatchStaffInvitation({
+      tenantId: principal.tenantId,
+      tenantName,
+      email: invitation.email,
+      token: rawToken,
+      expiresAt: invitation.expiresAt,
+    });
+
+    return invitation;
+  }
+
+  async listInvitations(
+    principal: StaffTenantContext,
+  ): Promise<readonly StaffInvitationSummaryRecord[]> {
+    assertUnrestrictedBranchScope(principal);
+    return this.unitOfWork.runInTenantTransaction(principal, () =>
+      this.usersRepo.listStaffInvitations(principal.tenantId),
+    );
+  }
+
+  async acceptInvitation(
+    principal: StaffTenantContext | PreTenantStaffPrincipal,
+    rawToken: string,
+  ): Promise<AcceptedInvitationResult> {
+    const tokenHash = hashInvitationToken(rawToken);
+    const target = await this.usersRepo.findInvitationTargetByTokenHash(tokenHash);
+    if (!target) {
+      throw new NotFoundDomainError("Invitation token is invalid.", "INVALID_INVITATION_TOKEN");
+    }
+
+    return this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: target.tenantId,
+        actorId: principal.actorId,
+        requestId: principal.requestId,
+      },
+      async () => {
+        const result = await this.usersRepo.lockAndAcceptInvitationInTenantTx({
+          tokenHash,
+          tenantId: target.tenantId,
+          tenantSlug: target.tenantSlug,
+          tenantName: target.tenantName,
+          actorUserId: principal.actorId,
+        });
+
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: target.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "STAFF_INVITATION_ACCEPTED",
+          entityType: "TENANT_MEMBERSHIP",
+          entityId: result.accepted.membershipId,
+          newValues: {
+            email: result.email,
+            invitedById: result.invitedById,
+            status: result.accepted.status,
+          },
+          requestId: principal.requestId,
+        });
+
+        return result.accepted;
+      },
+    );
+  }
+
+  async updateUser(
+    principal: StaffTenantContext,
+    membershipId: string,
+    patch: {
+      readonly isOwner?: boolean;
+      readonly status?: "ACTIVE" | "SUSPENDED";
+      readonly roleAssignments?: readonly RoleAssignmentInput[];
+    },
+  ): Promise<TenantStaffMemberRecord> {
+    assertUnrestrictedBranchScope(principal);
+
+    const normalizedAssignments = patch.roleAssignments
+      ? deduplicateAssignments(patch.roleAssignments)
+      : undefined;
+    if (normalizedAssignments && normalizedAssignments.length === 0) {
+      throw new ValidationDomainError(
+        "At least one role assignment is required.",
+        "ROLE_ASSIGNMENT_REQUIRED",
+      );
+    }
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const caller = await this.usersRepo.getCallerAuthority(
+        principal.tenantId,
+        principal.membershipId,
+      );
+      if (!caller) {
+        throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
+      }
+
+      const existing = await this.usersRepo.findByMembershipId(principal.tenantId, membershipId);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Staff membership "${membershipId}" not found.`,
+          "MEMBERSHIP_NOT_FOUND",
+        );
+      }
+
+      if (existing.userId === principal.actorId && patch.status === "SUSPENDED") {
+        throw new ValidationDomainError(
+          "You cannot suspend your own active staff membership.",
+          "CANNOT_SUSPEND_SELF",
+        );
+      }
+
+      const isSelfTarget =
+        existing.membershipId === principal.membershipId || existing.userId === principal.actorId;
+      if (isSelfTarget && (patch.isOwner !== undefined || patch.roleAssignments !== undefined)) {
+        throw new ForbiddenDomainError(
+          "You cannot modify your own owner flag or role assignments.",
+          "CANNOT_MODIFY_OWN_PRIVILEGES",
+        );
+      }
+
+      if ((existing.isOwner || patch.isOwner === true) && !caller.isOwner) {
+        throw new ForbiddenDomainError(
+          "Only a tenant owner may grant, revoke, or modify an owner membership.",
+          "OWNER_PRIVILEGE_REQUIRED",
+        );
+      }
+
+      const willRemainActiveOwner =
+        (patch.isOwner ?? existing.isOwner) && (patch.status ?? existing.status) === "ACTIVE";
+      if (existing.isOwner && !willRemainActiveOwner) {
+        const otherActiveOwners = await this.usersRepo.countActiveOwners(
+          principal.tenantId,
+          existing.membershipId,
+        );
+        if (otherActiveOwners === 0) {
+          throw new ValidationDomainError(
+            "Tenant must retain at least one active owner membership.",
+            "LAST_OWNER_REQUIRED",
+          );
+        }
+      }
+
+      if (normalizedAssignments) {
+        const roleIds = [...new Set(normalizedAssignments.map((a) => a.roleId))];
+        const branchIds = [
+          ...new Set(
+            normalizedAssignments
+              .map((a) => a.branchId)
+              .filter((b): b is string => typeof b === "string" && b.length > 0),
+          ),
+        ];
+        const refs = await this.usersRepo.validateRolesAndBranches(roleIds, branchIds);
+        if (!refs.validRoles) {
+          throw new ValidationDomainError(
+            "One or more roleIds do not exist in this tenant.",
+            "INVALID_ROLE",
+          );
+        }
+        if (!refs.validBranches) {
+          throw new ValidationDomainError(
+            "One or more branchIds do not exist in this tenant.",
+            "INVALID_BRANCH",
+          );
+        }
+
+        assertNoPrivilegeEscalation(caller, patch.isOwner ?? existing.isOwner, refs.roles);
+      }
+
+      const updated = await this.usersRepo.updateMember(
+        principal.tenantId,
+        existing.membershipId,
+        existing.userId,
+        {
+          isOwner: patch.isOwner,
+          status: patch.status,
+          roleAssignments: normalizedAssignments,
+        },
+      );
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "STAFF_MEMBER_UPDATED",
+        entityType: "TENANT_MEMBERSHIP",
+        entityId: updated.membershipId,
+        oldValues: {
+          isOwner: existing.isOwner,
+          status: existing.status,
+          roleAssignments: existing.roleAssignments,
+        },
+        newValues: {
+          isOwner: updated.isOwner,
+          status: updated.status,
+          roleAssignments: updated.roleAssignments,
+        },
+        requestId: principal.requestId,
+      });
+
+      return updated;
+    });
+  }
+}

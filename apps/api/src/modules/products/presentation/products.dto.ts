@@ -1,0 +1,356 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Transform, Type } from "class-transformer";
+import {
+  IsArray,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from "class-validator";
+import {
+  PaginationMetaDto,
+  PaginationQueryDto,
+} from "../../../common/presentation/dto/common.dto.js";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
+
+const DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
+const TAX_RATE_PATTERN = /^\d+(\.\d{1,2})?$/;
+
+export class ListProductsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ example: "WIRE" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly search?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly categoryId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly brandId?: string;
+
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  @IsBoolean()
+  readonly includeArchived: boolean = false;
+}
+
+export class CreateProductDto {
+  @ApiProperty({ example: "WIRE-2.5MM" })
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  readonly sku!: string;
+
+  @ApiPropertyOptional({ example: "8851234567890", nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(128)
+  readonly barcode?: string | null;
+
+  @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
+  @TrimString()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  readonly name!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  readonly categoryId?: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  readonly brandId?: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly baseUnitId!: string;
+
+  @ApiProperty({ example: "650.0000" })
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "defaultSellingPrice must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly defaultSellingPrice!: string;
+
+  @ApiPropertyOptional({ example: "0.00", default: "0.00" })
+  @IsOptional()
+  @IsString()
+  @Matches(TAX_RATE_PATTERN, {
+    message: "taxRate must be a non-negative percentage with up to 2 fractional digits.",
+  })
+  readonly taxRate?: string;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  readonly isTaxExempt?: boolean;
+
+  @ApiPropertyOptional({ example: "100.0000", default: "0.0000" })
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "reorderLevel must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly reorderLevel?: string;
+}
+
+export class UpdateProductDto {
+  @ApiPropertyOptional({ example: "WIRE-2.5MM" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  readonly sku?: string;
+
+  @ApiPropertyOptional({ example: "8851234567890", nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(128)
+  readonly barcode?: string | null;
+
+  @ApiPropertyOptional({ example: "THW Electrical Wire 2.5mm (Red)" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  readonly name?: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  readonly categoryId?: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  readonly brandId?: string | null;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly baseUnitId?: string;
+
+  @ApiPropertyOptional({ example: "700.0000" })
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "defaultSellingPrice must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly defaultSellingPrice?: string;
+
+  @ApiPropertyOptional({ example: "0.00" })
+  @IsOptional()
+  @IsString()
+  @Matches(TAX_RATE_PATTERN, {
+    message: "taxRate must be a non-negative percentage with up to 2 fractional digits.",
+  })
+  readonly taxRate?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  readonly isTaxExempt?: boolean;
+
+  @ApiPropertyOptional({ example: "100.0000" })
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "reorderLevel must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly reorderLevel?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  readonly isActive?: boolean;
+}
+
+export class ProductUnitConversionInputDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly unitId!: string;
+
+  @ApiProperty({ example: "90.0000" })
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "factorToBase must be a positive decimal with up to 4 fractional digits.",
+  })
+  readonly factorToBase!: string;
+
+  @ApiPropertyOptional({ example: "57000.0000", nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "defaultUnitPrice must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly defaultUnitPrice?: string | null;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  readonly isDefaultSaleUnit?: boolean;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  readonly isDefaultPurchaseUnit?: boolean;
+}
+
+export class ReplaceProductConversionsDto {
+  @ApiProperty({ type: [ProductUnitConversionInputDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProductUnitConversionInputDto)
+  readonly conversions!: ProductUnitConversionInputDto[];
+}
+
+export class ProductConversionItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly unitId!: string;
+
+  @ApiProperty({ example: "ROLL" })
+  readonly unitCode!: string;
+
+  @ApiProperty({ example: "Roll" })
+  readonly unitName!: string;
+
+  @ApiProperty()
+  readonly allowsDecimal!: boolean;
+
+  @ApiProperty({ example: "90.0000" })
+  readonly factorToBase!: string;
+
+  @ApiPropertyOptional({ example: "57000.0000", nullable: true })
+  readonly defaultUnitPrice!: string | null;
+
+  @ApiProperty()
+  readonly isDefaultSaleUnit!: boolean;
+
+  @ApiProperty()
+  readonly isDefaultPurchaseUnit!: boolean;
+}
+
+export class ProductBranchBalanceDto {
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ example: "180.0000" })
+  readonly quantityOnHand!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly reservedQuantity!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class ProductSummaryDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ example: "WIRE-2.5MM" })
+  readonly sku!: string;
+
+  @ApiPropertyOptional({ example: "8851234567890", nullable: true })
+  readonly barcode!: string | null;
+
+  @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
+  readonly name!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly categoryId!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly categoryName!: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly brandId!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly brandName!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly baseUnitId!: string;
+
+  @ApiProperty({ example: "MTR" })
+  readonly baseUnitCode!: string;
+
+  @ApiProperty({ example: "Meter" })
+  readonly baseUnitName!: string;
+
+  @ApiProperty()
+  readonly baseUnitAllowsDecimal!: boolean;
+
+  @ApiProperty({ example: "650.0000" })
+  readonly defaultSellingPrice!: string;
+
+  @ApiProperty({ example: "500.0000" })
+  readonly averageCost!: string;
+
+  @ApiProperty({ example: "0.00" })
+  readonly taxRate!: string;
+
+  @ApiProperty()
+  readonly isTaxExempt!: boolean;
+
+  @ApiProperty({ example: "100.0000" })
+  readonly reorderLevel!: string;
+
+  @ApiProperty()
+  readonly isActive!: boolean;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly archivedAt!: string | null;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class ProductDetailDto extends ProductSummaryDto {
+  @ApiProperty({ type: [ProductConversionItemDto] })
+  readonly unitConversions!: ProductConversionItemDto[];
+
+  @ApiProperty({ type: [ProductBranchBalanceDto] })
+  readonly branchBalances!: ProductBranchBalanceDto[];
+}
+
+export class PaginatedProductsResponseDto {
+  @ApiProperty({ type: [ProductSummaryDto] })
+  readonly data!: ProductSummaryDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}

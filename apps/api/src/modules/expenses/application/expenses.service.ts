@@ -1,0 +1,541 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { PaginationMeta } from "@retail-erp/shared-utils";
+import { v7 as uuidv7 } from "uuid";
+import {
+  IDEMPOTENCY_PORT,
+  type IdempotencyPort,
+  type IdempotentExecutionResult,
+} from "../../../common/application/idempotency.port.js";
+import {
+  NUMBER_SEQUENCE_PORT,
+  type NumberSequencePort,
+} from "../../../common/application/number-sequence.port.js";
+import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
+import {
+  UNIT_OF_WORK_PORT,
+  type UnitOfWorkPort,
+} from "../../../common/application/unit-of-work.port.js";
+import {
+  assertBranchAccess,
+  resolveScopedBranchFilter,
+} from "../../../common/domain/branch-scope.js";
+import {
+  ConflictDomainError,
+  ForbiddenDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  EXPENSE_REPOSITORY_PORT,
+  type ExpenseCategoryRecord,
+  type ExpenseRecord,
+  type ExpenseRepositoryPort,
+  type ExpenseSortField,
+  type ExpenseStatusValue,
+} from "../domain/expense.repository.js";
+import {
+  normalizeExpenseAmount,
+  normalizeExpenseVoidReason,
+  validateExpenseIncurredAt,
+} from "../domain/expense-validator.js";
+
+export interface SerializedExpenseCategory {
+  readonly id: string;
+  readonly name: string;
+  readonly isActive: boolean;
+  readonly archivedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface SerializedExpense {
+  readonly id: string;
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly categoryId: string;
+  readonly categoryName: string;
+  readonly expenseNumber: string;
+  readonly status: ExpenseStatusValue;
+  readonly amount: string;
+  readonly incurredAt: string;
+  readonly description: string | null;
+  readonly attachmentId: string | null;
+  readonly attachmentFilename: string | null;
+  readonly voidedAt: string | null;
+  readonly voidedById: string | null;
+  readonly voidReason: string | null;
+  readonly createdById: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+function serializeCategory(cat: ExpenseCategoryRecord): SerializedExpenseCategory {
+  return {
+    id: cat.id,
+    name: cat.name,
+    isActive: cat.isActive,
+    archivedAt: cat.archivedAt ? cat.archivedAt.toISOString() : null,
+    createdAt: cat.createdAt.toISOString(),
+    updatedAt: cat.updatedAt.toISOString(),
+  };
+}
+
+function serializeExpense(exp: ExpenseRecord): SerializedExpense {
+  return {
+    id: exp.id,
+    branchId: exp.branchId,
+    branchCode: exp.branchCode,
+    branchName: exp.branchName,
+    categoryId: exp.categoryId,
+    categoryName: exp.categoryName,
+    expenseNumber: exp.expenseNumber,
+    status: exp.status,
+    amount: exp.amount,
+    incurredAt: exp.incurredAt.toISOString(),
+    description: exp.description,
+    attachmentId: exp.attachmentId,
+    attachmentFilename: exp.attachmentFilename,
+    voidedAt: exp.voidedAt ? exp.voidedAt.toISOString() : null,
+    voidedById: exp.voidedById,
+    voidReason: exp.voidReason,
+    createdById: exp.createdById,
+    createdAt: exp.createdAt.toISOString(),
+    updatedAt: exp.updatedAt.toISOString(),
+  };
+}
+
+function assertExpenseReadPermission(principal: StaffTenantContext): void {
+  if (
+    !principal.permissions.includes("expenses.write") &&
+    !principal.permissions.includes("reports.read")
+  ) {
+    throw new ForbiddenDomainError(
+      "Missing permission to view expenses (requires expenses.write or reports.read).",
+      "INSUFFICIENT_PERMISSIONS",
+    );
+  }
+}
+
+@Injectable()
+export class ExpensesService {
+  constructor(
+    @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
+    @Inject(EXPENSE_REPOSITORY_PORT) private readonly expenseRepo: ExpenseRepositoryPort,
+    @Inject(IDEMPOTENCY_PORT) private readonly idempotency: IdempotencyPort,
+    @Inject(NUMBER_SEQUENCE_PORT) private readonly numberSequences: NumberSequencePort,
+    private readonly attachmentsFacade: AttachmentsFacade,
+    private readonly auditLogs: AuditLogsFacade,
+  ) {}
+
+  async listCategories(
+    principal: StaffTenantContext,
+    input: {
+      readonly page: number;
+      readonly limit: number;
+      readonly sortOrder: "asc" | "desc";
+      readonly includeArchived?: boolean;
+      readonly isActive?: boolean;
+      readonly search?: string;
+    },
+  ): Promise<{
+    readonly data: readonly SerializedExpenseCategory[];
+    readonly meta: PaginationMeta;
+  }> {
+    assertExpenseReadPermission(principal);
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const result = await this.expenseRepo.listCategories({
+        tenantId: principal.tenantId,
+        ...input,
+      });
+      return {
+        data: result.items.map(serializeCategory),
+        meta: buildPaginationMeta(input.page, input.limit, result.totalItems),
+      };
+    });
+  }
+
+  async createCategory(
+    principal: StaffTenantContext,
+    input: { readonly name: string; readonly isActive?: boolean },
+  ): Promise<SerializedExpenseCategory> {
+    const cleanName = input.name.trim();
+    if (cleanName.length < 2 || cleanName.length > 120) {
+      throw new ValidationDomainError(
+        "Expense category name must be between 2 and 120 characters.",
+        "INVALID_EXPENSE_CATEGORY_NAME",
+      );
+    }
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.expenseRepo.findCategoryByName(principal.tenantId, cleanName);
+      if (existing) {
+        throw new ConflictDomainError(
+          `Expense category "${cleanName}" already exists.`,
+          "DUPLICATE_EXPENSE_CATEGORY",
+        );
+      }
+
+      const created = await this.expenseRepo.createCategory({
+        id: uuidv7(),
+        tenantId: principal.tenantId,
+        name: cleanName,
+        isActive: input.isActive ?? true,
+      });
+
+      await this.auditLogs.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "EXPENSE_CATEGORY_CREATED",
+        entityType: "EXPENSE_CATEGORY",
+        entityId: created.id,
+        newValues: { ...serializeCategory(created) },
+        requestId: principal.requestId,
+      });
+
+      return serializeCategory(created);
+    });
+  }
+
+  async updateCategory(
+    principal: StaffTenantContext,
+    id: string,
+    patch: { readonly name?: string; readonly isActive?: boolean; readonly archive?: boolean },
+  ): Promise<SerializedExpenseCategory> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.expenseRepo.findCategoryById(principal.tenantId, id);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Expense category "${id}" not found.`,
+          "EXPENSE_CATEGORY_NOT_FOUND",
+        );
+      }
+
+      const nextName = patch.name !== undefined ? patch.name.trim() : undefined;
+      if (nextName !== undefined) {
+        if (nextName.length < 2 || nextName.length > 120) {
+          throw new ValidationDomainError(
+            "Expense category name must be between 2 and 120 characters.",
+            "INVALID_EXPENSE_CATEGORY_NAME",
+          );
+        }
+        const dup = await this.expenseRepo.findCategoryByName(principal.tenantId, nextName);
+        if (dup && dup.id !== existing.id) {
+          throw new ConflictDomainError(
+            `Expense category "${nextName}" already exists.`,
+            "DUPLICATE_EXPENSE_CATEGORY",
+          );
+        }
+      }
+
+      const nextArchivedAt =
+        patch.archive === true
+          ? (existing.archivedAt ?? new Date())
+          : patch.archive === false
+            ? null
+            : undefined;
+      const nextIsActive = patch.archive === true ? false : patch.isActive;
+
+      const updated = await this.expenseRepo.updateCategory(principal.tenantId, id, {
+        ...(nextName !== undefined ? { name: nextName } : {}),
+        ...(nextIsActive !== undefined ? { isActive: nextIsActive } : {}),
+        ...(nextArchivedAt !== undefined ? { archivedAt: nextArchivedAt } : {}),
+      });
+      if (!updated) {
+        throw new NotFoundDomainError(
+          `Expense category "${id}" not found.`,
+          "EXPENSE_CATEGORY_NOT_FOUND",
+        );
+      }
+
+      await this.auditLogs.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "EXPENSE_CATEGORY_UPDATED",
+        entityType: "EXPENSE_CATEGORY",
+        entityId: updated.id,
+        oldValues: { ...serializeCategory(existing) },
+        newValues: { ...serializeCategory(updated) },
+        requestId: principal.requestId,
+      });
+
+      return serializeCategory(updated);
+    });
+  }
+
+  async listExpenses(
+    principal: StaffTenantContext,
+    input: {
+      readonly page: number;
+      readonly limit: number;
+      readonly sortBy: ExpenseSortField;
+      readonly sortOrder: "asc" | "desc";
+      readonly branchId?: string;
+      readonly categoryId?: string;
+      readonly status?: ExpenseStatusValue;
+      readonly fromDate?: string;
+      readonly toDate?: string;
+      readonly search?: string;
+    },
+  ): Promise<{ readonly data: readonly SerializedExpense[]; readonly meta: PaginationMeta }> {
+    assertExpenseReadPermission(principal);
+    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const parsedFrom = input.fromDate ? new Date(`${input.fromDate}T00:00:00.000Z`) : undefined;
+    const parsedTo = input.toDate ? new Date(`${input.toDate}T23:59:59.999Z`) : undefined;
+    if (parsedFrom && parsedTo && parsedFrom.getTime() > parsedTo.getTime()) {
+      throw new ValidationDomainError("fromDate cannot be after toDate.", "INVALID_DATE_RANGE");
+    }
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const result = await this.expenseRepo.listExpenses({
+        tenantId: principal.tenantId,
+        page: input.page,
+        limit: input.limit,
+        sortBy: input.sortBy,
+        sortOrder: input.sortOrder,
+        ...branchFilter,
+        categoryId: input.categoryId,
+        status: input.status,
+        fromDate: parsedFrom,
+        toDate: parsedTo,
+        search: input.search,
+      });
+      return {
+        data: result.items.map(serializeExpense),
+        meta: buildPaginationMeta(input.page, input.limit, result.totalItems),
+      };
+    });
+  }
+
+  async getExpenseById(principal: StaffTenantContext, id: string): Promise<SerializedExpense> {
+    assertExpenseReadPermission(principal);
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const row = await this.expenseRepo.findExpenseById(principal.tenantId, id);
+      if (!row) {
+        throw new NotFoundDomainError(`Expense "${id}" not found.`, "EXPENSE_NOT_FOUND");
+      }
+      assertBranchAccess(principal, row.branchId);
+      return serializeExpense(row);
+    });
+  }
+
+  async createExpense(
+    principal: StaffTenantContext,
+    idempotencyKey: string,
+    input: {
+      readonly branchId: string;
+      readonly categoryId: string;
+      readonly amount: string;
+      readonly incurredAt: string;
+      readonly description?: string;
+      readonly attachmentId?: string;
+    },
+  ): Promise<IdempotentExecutionResult<SerializedExpense>> {
+    assertBranchAccess(principal, input.branchId);
+    const incurredAt = validateExpenseIncurredAt(new Date(input.incurredAt));
+    const description = input.description?.trim() ? input.description.trim() : null;
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () =>
+      this.idempotency.executeIdempotent({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        endpoint: "POST /api/v1/expenses",
+        idempotencyKey,
+        payload: {
+          branchId: input.branchId,
+          categoryId: input.categoryId,
+          amount: input.amount.trim(),
+          incurredAt: incurredAt.toISOString(),
+          description,
+          attachmentId: input.attachmentId ?? null,
+        },
+        successStatusCode: 201,
+        work: async () => {
+          const currencyScale = await this.expenseRepo.getTenantCurrencyScale(principal.tenantId);
+          const normalizedAmount = normalizeExpenseAmount(input.amount, currencyScale);
+
+          const branch = await this.expenseRepo.findBranchSnapshot(
+            principal.tenantId,
+            input.branchId,
+          );
+          if (!branch || !branch.isActive || branch.archivedAt !== null) {
+            throw new ValidationDomainError(
+              "Selected branch does not exist or is inactive.",
+              "INVALID_BRANCH",
+            );
+          }
+
+          const category = await this.expenseRepo.findCategoryById(
+            principal.tenantId,
+            input.categoryId,
+          );
+          if (!category || !category.isActive || category.archivedAt !== null) {
+            throw new ValidationDomainError(
+              "Selected expense category does not exist or is inactive/archived.",
+              "INVALID_EXPENSE_CATEGORY",
+            );
+          }
+
+          if (input.attachmentId) {
+            await this.attachmentsFacade.requireVerifiedAttachmentInCurrentTx(
+              principal.tenantId,
+              input.attachmentId,
+              "EXPENSE",
+            );
+          }
+
+          const expenseNumber = await this.numberSequences.nextSequenceNumber(
+            principal.tenantId,
+            "EXPENSE",
+            input.branchId,
+          );
+
+          const created = await this.expenseRepo.createExpense({
+            id: uuidv7(),
+            tenantId: principal.tenantId,
+            branchId: input.branchId,
+            categoryId: input.categoryId,
+            expenseNumber,
+            amount: normalizedAmount,
+            incurredAt,
+            description,
+            attachmentId: input.attachmentId ?? null,
+            idempotencyKey,
+            createdById: principal.actorId,
+          });
+
+          await this.auditLogs.recordInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            actorType: "STAFF",
+            action: "EXPENSE_CREATED",
+            entityType: "EXPENSE",
+            entityId: created.id,
+            newValues: { ...serializeExpense(created) },
+            requestId: principal.requestId,
+          });
+
+          return serializeExpense(created);
+        },
+      }),
+    );
+  }
+
+  async voidExpense(
+    principal: StaffTenantContext,
+    id: string,
+    idempotencyKey: string,
+    rawReason: string,
+  ): Promise<IdempotentExecutionResult<SerializedExpense>> {
+    const reason = normalizeExpenseVoidReason(rawReason);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const preCheck = await this.expenseRepo.findExpenseById(principal.tenantId, id);
+      if (!preCheck) {
+        throw new NotFoundDomainError(`Expense "${id}" not found.`, "EXPENSE_NOT_FOUND");
+      }
+      assertBranchAccess(principal, preCheck.branchId);
+
+      return this.idempotency.executeIdempotent({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        endpoint: `POST /api/v1/expenses/${id}/void`,
+        idempotencyKey,
+        payload: { id, reason },
+        successStatusCode: 200,
+        work: async () => {
+          const locked = await this.expenseRepo.lockExpenseById(principal.tenantId, id);
+          if (!locked) {
+            throw new NotFoundDomainError(`Expense "${id}" not found.`, "EXPENSE_NOT_FOUND");
+          }
+          assertBranchAccess(principal, locked.branchId);
+          if (locked.status === "VOIDED") {
+            throw new ConflictDomainError(
+              `Expense "${locked.expenseNumber}" has already been voided.`,
+              "EXPENSE_ALREADY_VOIDED",
+            );
+          }
+
+          const voided = await this.expenseRepo.voidExpense({
+            tenantId: principal.tenantId,
+            id: locked.id,
+            voidedAt: new Date(),
+            voidedById: principal.actorId,
+            voidReason: reason,
+          });
+
+          await this.auditLogs.recordInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            actorType: "STAFF",
+            action: "EXPENSE_VOIDED",
+            entityType: "EXPENSE",
+            entityId: voided.id,
+            oldValues: { status: locked.status },
+            newValues: { status: voided.status, voidReason: voided.voidReason },
+            requestId: principal.requestId,
+          });
+
+          return serializeExpense(voided);
+        },
+      });
+    });
+  }
+
+  async attachReceipt(
+    principal: StaffTenantContext,
+    id: string,
+    attachmentId: string,
+  ): Promise<SerializedExpense> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const locked = await this.expenseRepo.lockExpenseById(principal.tenantId, id);
+      if (!locked) {
+        throw new NotFoundDomainError(`Expense "${id}" not found.`, "EXPENSE_NOT_FOUND");
+      }
+      assertBranchAccess(principal, locked.branchId);
+
+      if (locked.status === "VOIDED") {
+        throw new ConflictDomainError(
+          "Cannot attach a receipt to a voided expense.",
+          "EXPENSE_VOIDED",
+        );
+      }
+      if (locked.attachmentId !== null) {
+        throw new ConflictDomainError(
+          "This expense already has a linked receipt attachment.",
+          "EXPENSE_ATTACHMENT_ALREADY_SET",
+        );
+      }
+
+      await this.attachmentsFacade.requireVerifiedAttachmentInCurrentTx(
+        principal.tenantId,
+        attachmentId,
+        "EXPENSE",
+      );
+
+      const updated = await this.expenseRepo.attachReceiptToExpense({
+        tenantId: principal.tenantId,
+        id: locked.id,
+        attachmentId,
+      });
+
+      await this.auditLogs.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "EXPENSE_ATTACHMENT_LINKED",
+        entityType: "EXPENSE",
+        entityId: updated.id,
+        newValues: { attachmentId: updated.attachmentId },
+        requestId: principal.requestId,
+      });
+
+      return serializeExpense(updated);
+    });
+  }
+}

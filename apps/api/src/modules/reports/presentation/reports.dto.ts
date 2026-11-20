@@ -1,0 +1,347 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Transform } from "class-transformer";
+import { IsBoolean, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
+import {
+  PaginationMetaDto,
+  PaginationQueryDto,
+} from "../../../common/presentation/dto/common.dto.js";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
+
+function parseOptionalBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (value === "true") {
+    return true;
+  }
+  if (value === "false") {
+    return false;
+  }
+  return undefined;
+}
+
+export class DateRangeBranchReportQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-01" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly fromDate?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-30" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly toDate?: string;
+}
+
+export class ExpensesReportQueryDto extends DateRangeBranchReportQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly categoryId?: string;
+}
+
+export class DateRangeOnlyReportQueryDto {
+  @ApiPropertyOptional({ example: "2026-11-01" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly fromDate?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-30" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly toDate?: string;
+}
+
+export class InventoryValuationQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly categoryId?: string;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @Transform(({ value }) => parseOptionalBoolean(value))
+  @IsBoolean()
+  readonly lowStockOnly?: boolean;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(100)
+  readonly search?: string;
+}
+
+export class ArAgingQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-20" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly asOfDate?: string;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @Transform(({ value }) => parseOptionalBoolean(value))
+  @IsBoolean()
+  readonly includeHistorical?: boolean;
+}
+
+export class ApAgingQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-20" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly asOfDate?: string;
+}
+
+// --- Sales Summary Response DTOs ---
+
+export class SalesSummaryMetricsDto {
+  @ApiProperty() readonly invoiceCount!: number;
+  @ApiProperty() readonly returnCount!: number;
+  @ApiProperty() readonly grossSubtotal!: string;
+  @ApiProperty() readonly discountTotal!: string;
+  @ApiProperty() readonly taxTotal!: string;
+  @ApiProperty() readonly grossSalesTotal!: string;
+  @ApiProperty() readonly returnsTotal!: string;
+  @ApiProperty() readonly netRevenueExTax!: string;
+  @ApiProperty() readonly netSalesTotal!: string;
+  @ApiProperty() readonly grossCogs!: string;
+  @ApiProperty() readonly returnedCogs!: string;
+  @ApiProperty() readonly netCogs!: string;
+  @ApiProperty() readonly grossProfit!: string;
+  @ApiProperty({ example: "32.50" }) readonly grossMarginPercent!: string;
+}
+
+export class HistoricalMigratedSummaryDto {
+  @ApiProperty() readonly invoiceCount!: number;
+  @ApiProperty() readonly grandTotal!: string;
+  @ApiProperty() readonly outstandingAmount!: string;
+}
+
+export class PaymentMethodBreakdownDto {
+  @ApiProperty() readonly paymentMethod!: string;
+  @ApiProperty() readonly count!: number;
+  @ApiProperty() readonly totalAmount!: string;
+}
+
+export class DailySalesSeriesItemDto {
+  @ApiProperty({ example: "2026-11-20" }) readonly date!: string;
+  @ApiProperty() readonly invoiceCount!: number;
+  @ApiProperty() readonly salesTotal!: string;
+  @ApiProperty() readonly returnsTotal!: string;
+  @ApiProperty() readonly netSalesTotal!: string;
+}
+
+export class TopProductSalesItemDto {
+  @ApiProperty({ format: "uuid" }) readonly productId!: string;
+  @ApiProperty() readonly sku!: string;
+  @ApiProperty() readonly productName!: string;
+  @ApiProperty() readonly netBaseQuantity!: string;
+  @ApiProperty() readonly netSalesAmount!: string;
+}
+
+export class SalesSummaryReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly fromDate!: string;
+  @ApiProperty() readonly toDate!: string;
+  @ApiProperty({ type: SalesSummaryMetricsDto }) readonly summary!: SalesSummaryMetricsDto;
+  @ApiProperty({ type: HistoricalMigratedSummaryDto })
+  readonly historicalMigrated!: HistoricalMigratedSummaryDto;
+  @ApiProperty({ type: [PaymentMethodBreakdownDto] })
+  readonly paymentsByMethod!: PaymentMethodBreakdownDto[];
+  @ApiProperty({ type: [DailySalesSeriesItemDto] })
+  readonly dailySeries!: DailySalesSeriesItemDto[];
+  @ApiProperty({ type: [TopProductSalesItemDto] })
+  readonly topProducts!: TopProductSalesItemDto[];
+}
+
+// --- Inventory Valuation Response DTOs ---
+
+export class InventoryValuationSummaryDto {
+  @ApiProperty() readonly totalSkus!: number;
+  @ApiProperty() readonly totalQuantityOnHand!: string;
+  @ApiProperty() readonly totalInventoryValue!: string;
+  @ApiProperty() readonly lowStockCount!: number;
+}
+
+export class InventoryValuationItemDto {
+  @ApiProperty({ format: "uuid" }) readonly branchId!: string;
+  @ApiProperty() readonly branchCode!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty({ format: "uuid" }) readonly productId!: string;
+  @ApiProperty() readonly sku!: string;
+  @ApiProperty() readonly productName!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly categoryName!: string | null;
+  @ApiProperty() readonly baseUnitCode!: string;
+  @ApiProperty() readonly quantityOnHand!: string;
+  @ApiProperty() readonly reservedQuantity!: string;
+  @ApiProperty() readonly availableQuantity!: string;
+  @ApiProperty() readonly averageCost!: string;
+  @ApiProperty() readonly stockValue!: string;
+  @ApiProperty() readonly reorderLevel!: string;
+  @ApiProperty() readonly isLowStock!: boolean;
+}
+
+export class InventoryValuationReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty({ type: InventoryValuationSummaryDto })
+  readonly summary!: InventoryValuationSummaryDto;
+  @ApiProperty({ type: [InventoryValuationItemDto] })
+  readonly data!: InventoryValuationItemDto[];
+  @ApiProperty({ type: PaginationMetaDto }) readonly meta!: PaginationMetaDto;
+}
+
+// --- AR & AP Aging Response DTOs ---
+
+export class AgingBucketsDto {
+  @ApiProperty() readonly current!: string;
+  @ApiProperty() readonly days1To30!: string;
+  @ApiProperty() readonly days31To60!: string;
+  @ApiProperty() readonly days61To90!: string;
+  @ApiProperty() readonly days90Plus!: string;
+  @ApiProperty() readonly totalOutstanding!: string;
+}
+
+export class CustomerArAgingRowDto extends AgingBucketsDto {
+  @ApiProperty({ format: "uuid" }) readonly customerId!: string;
+  @ApiProperty() readonly customerCode!: string;
+  @ApiProperty() readonly customerName!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly phone!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly creditLimit!: string | null;
+  @ApiProperty() readonly openInvoiceCount!: number;
+}
+
+export class ArAgingReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly asOfDate!: string;
+  @ApiProperty({ type: AgingBucketsDto }) readonly summary!: AgingBucketsDto;
+  @ApiProperty({ type: [CustomerArAgingRowDto] }) readonly customers!: CustomerArAgingRowDto[];
+}
+
+export class SupplierApAgingRowDto extends AgingBucketsDto {
+  @ApiProperty({ format: "uuid" }) readonly supplierId!: string;
+  @ApiProperty() readonly supplierCode!: string;
+  @ApiProperty() readonly supplierName!: string;
+  @ApiProperty() readonly paymentTermsDays!: number;
+  @ApiProperty() readonly openPurchaseCount!: number;
+}
+
+export class ApAgingReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly asOfDate!: string;
+  @ApiProperty({ type: AgingBucketsDto }) readonly summary!: AgingBucketsDto;
+  @ApiProperty({ type: [SupplierApAgingRowDto] }) readonly suppliers!: SupplierApAgingRowDto[];
+}
+
+// --- Expenses Report Response DTOs ---
+
+export class ExpensesReportSummaryDto {
+  @ApiProperty() readonly postedCount!: number;
+  @ApiProperty() readonly totalAmount!: string;
+  @ApiProperty() readonly voidedCount!: number;
+  @ApiProperty() readonly voidedTotal!: string;
+}
+
+export class ExpenseCategoryBreakdownDto {
+  @ApiProperty({ format: "uuid" }) readonly categoryId!: string;
+  @ApiProperty() readonly categoryName!: string;
+  @ApiProperty() readonly expenseCount!: number;
+  @ApiProperty() readonly totalAmount!: string;
+  @ApiProperty({ example: "45.00" }) readonly sharePercent!: string;
+}
+
+export class ExpenseBranchBreakdownDto {
+  @ApiProperty({ format: "uuid" }) readonly branchId!: string;
+  @ApiProperty() readonly branchCode!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty() readonly expenseCount!: number;
+  @ApiProperty() readonly totalAmount!: string;
+}
+
+export class ExpenseMonthBreakdownDto {
+  @ApiProperty({ example: "2026-11" }) readonly month!: string;
+  @ApiProperty() readonly expenseCount!: number;
+  @ApiProperty() readonly totalAmount!: string;
+}
+
+export class ExpensesReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly fromDate!: string;
+  @ApiProperty() readonly toDate!: string;
+  @ApiProperty({ type: ExpensesReportSummaryDto }) readonly summary!: ExpensesReportSummaryDto;
+  @ApiProperty({ type: [ExpenseCategoryBreakdownDto] })
+  readonly byCategory!: ExpenseCategoryBreakdownDto[];
+  @ApiProperty({ type: [ExpenseBranchBreakdownDto] })
+  readonly byBranch!: ExpenseBranchBreakdownDto[];
+  @ApiProperty({ type: [ExpenseMonthBreakdownDto] })
+  readonly byMonth!: ExpenseMonthBreakdownDto[];
+}
+
+// --- Loyalty Report Response DTOs ---
+
+export class LoyaltyProgramOverviewDto {
+  @ApiProperty({ format: "uuid" }) readonly id!: string;
+  @ApiProperty() readonly name!: string;
+  @ApiProperty() readonly pointsCurrencyRatio!: string;
+  @ApiPropertyOptional({ type: Number, nullable: true }) readonly expiryDays!: number | null;
+  @ApiProperty() readonly allowNegativeClawback!: boolean;
+}
+
+export class LoyaltyReportSummaryDto {
+  @ApiProperty() readonly totalAccounts!: number;
+  @ApiProperty() readonly totalPositivePoints!: string;
+  @ApiProperty() readonly totalNegativePoints!: string;
+  @ApiProperty() readonly estimatedNetLiabilityAmount!: string;
+  @ApiProperty() readonly totalLifetimeEarned!: string;
+  @ApiProperty() readonly totalLifetimeRedeemed!: string;
+  @ApiProperty() readonly expiringSoonLotCount!: number;
+  @ApiProperty() readonly expiringSoonPoints!: string;
+  @ApiProperty() readonly earnedInPeriod!: string;
+  @ApiProperty() readonly redeemedInPeriod!: string;
+  @ApiProperty() readonly expiredInPeriod!: string;
+  @ApiProperty() readonly reversedNetInPeriod!: string;
+  @ApiProperty() readonly adjustedNetInPeriod!: string;
+}
+
+export class LoyaltyTopAccountDto {
+  @ApiProperty({ format: "uuid" }) readonly customerId!: string;
+  @ApiProperty() readonly customerCode!: string;
+  @ApiProperty() readonly customerName!: string;
+  @ApiProperty() readonly currentBalance!: string;
+  @ApiProperty() readonly lifetimeEarned!: string;
+  @ApiProperty() readonly lifetimeRedeemed!: string;
+}
+
+export class LoyaltyReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly fromDate!: string;
+  @ApiProperty() readonly toDate!: string;
+  @ApiPropertyOptional({ type: LoyaltyProgramOverviewDto, nullable: true })
+  readonly activeProgram!: LoyaltyProgramOverviewDto | null;
+  @ApiProperty({ type: LoyaltyReportSummaryDto }) readonly summary!: LoyaltyReportSummaryDto;
+  @ApiProperty({ type: [LoyaltyTopAccountDto] }) readonly topAccounts!: LoyaltyTopAccountDto[];
+}

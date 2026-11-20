@@ -1,0 +1,293 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Transform } from "class-transformer";
+import {
+  IsBoolean,
+  IsEmail,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+} from "class-validator";
+import {
+  PaginationMetaDto,
+  PaginationQueryDto,
+} from "../../../common/presentation/dto/common.dto.js";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
+
+const DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
+
+export class ListCustomersQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ example: "Kyaw" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly search?: string;
+
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  @IsBoolean()
+  readonly includeArchived: boolean = false;
+}
+
+export class CreateCustomerDto {
+  @ApiProperty({ example: "CUST-0002" })
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  @Matches(/^[A-Za-z0-9_-]+$/, {
+    message: "Customer code may only contain letters, digits, underscores, and hyphens.",
+  })
+  readonly code!: string;
+
+  @ApiProperty({ example: "Aung Electrical Contractor" })
+  @TrimString()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
+  readonly name!: string;
+
+  @ApiPropertyOptional({ example: "09250000002", nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  readonly phone?: string | null;
+
+  @ApiPropertyOptional({ example: "aung@contractor.local", nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined && value !== "")
+  @IsEmail()
+  @MaxLength(255)
+  readonly email?: string | null;
+
+  @ApiPropertyOptional({ example: "Sanchaung Township, Yangon", nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  readonly address?: string | null;
+
+  @ApiPropertyOptional({ example: "500000.0000", nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "creditLimit must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly creditLimit?: string | null;
+}
+
+export class UpdateCustomerDto {
+  @ApiPropertyOptional({ example: "CUST-0002" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  @Matches(/^[A-Za-z0-9_-]+$/, {
+    message: "Customer code may only contain letters, digits, underscores, and hyphens.",
+  })
+  readonly code?: string;
+
+  @ApiPropertyOptional({ example: "Aung Electrical Contractor Co." })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
+  readonly name?: string;
+
+  @ApiPropertyOptional({ example: "09250000002", nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  readonly phone?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined && value !== "")
+  @IsEmail()
+  @MaxLength(255)
+  readonly email?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  readonly address?: string | null;
+
+  @ApiPropertyOptional({ example: "500000.0000", nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsString()
+  @Matches(DECIMAL_PATTERN, {
+    message: "creditLimit must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly creditLimit?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  readonly isActive?: boolean;
+}
+
+export class ProvisionCustomerPortalDto {
+  @ApiProperty({ example: "09250000002" })
+  @TrimString()
+  @IsString()
+  @MinLength(6)
+  @MaxLength(32)
+  readonly phone!: string;
+
+  @ApiProperty({ example: "246810", minLength: 6, maxLength: 12 })
+  @IsString()
+  @Matches(/^\d{6,12}$/, { message: "Passcode must be 6 to 12 digits." })
+  readonly passcode!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined && value !== "")
+  @IsEmail()
+  @MaxLength(255)
+  readonly email?: string | null;
+}
+
+export class UpdateCustomerPortalDto {
+  @ApiPropertyOptional({ example: "09250000002" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MinLength(6)
+  @MaxLength(32)
+  readonly phone?: string;
+
+  @ApiPropertyOptional({ example: "357924", minLength: 6, maxLength: 12 })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6,12}$/, { message: "Passcode must be 6 to 12 digits." })
+  readonly passcode?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined && value !== "")
+  @IsEmail()
+  @MaxLength(255)
+  readonly email?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  readonly isActive?: boolean;
+}
+
+export class CustomerPortalAccountDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ example: "09250000001" })
+  readonly phone!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly email!: string | null;
+
+  @ApiProperty()
+  readonly isActive!: boolean;
+
+  @ApiProperty()
+  readonly isLocked!: boolean;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly lockedUntil!: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly lastLoginAt!: string | null;
+}
+
+export class CustomerItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ example: "CUST-0001" })
+  readonly code!: string;
+
+  @ApiProperty({ example: "U Kyaw Contractor" })
+  readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly phone!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly email!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly address!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "500000.0000" })
+  readonly creditLimit!: string | null;
+
+  @ApiProperty()
+  readonly isWalkIn!: boolean;
+
+  @ApiProperty()
+  readonly isActive!: boolean;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly archivedAt!: string | null;
+
+  @ApiProperty({ example: "45000.0000" })
+  readonly outstandingArBalance!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly availableCreditBalance!: string;
+
+  @ApiPropertyOptional({ type: CustomerPortalAccountDto, nullable: true })
+  readonly portalAccount!: CustomerPortalAccountDto | null;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class PaginatedCustomersResponseDto {
+  @ApiProperty({ type: [CustomerItemDto] })
+  readonly data!: CustomerItemDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}
+
+export class CustomerCreditItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly customerId!: string;
+
+  @ApiProperty({ enum: ["SALES_RETURN", "OVERPAYMENT"] })
+  readonly sourceType!: "SALES_RETURN" | "OVERPAYMENT";
+
+  @ApiProperty({ format: "uuid" })
+  readonly sourceId!: string;
+
+  @ApiProperty({ example: "15000.0000" })
+  readonly originalAmount!: string;
+
+  @ApiProperty({ example: "5000.0000" })
+  readonly remainingAmount!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}

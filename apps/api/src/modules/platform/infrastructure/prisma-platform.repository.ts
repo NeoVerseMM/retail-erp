@@ -1,0 +1,661 @@
+import { Injectable } from "@nestjs/common";
+import { v7 as uuidv7 } from "uuid";
+import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
+import { ConflictDomainError, NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import {
+  CORE_PERMISSION_CATALOG,
+  DEFAULT_SEQUENCE_TEMPLATES,
+  DEFAULT_UNIT_TEMPLATES,
+  SYSTEM_ROLE_TEMPLATES,
+} from "../../../common/domain/rbac-catalog.js";
+import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import { Prisma } from "../../../generated/prisma/client.js";
+import type {
+  AssignSubscriptionInput,
+  CreatePlanInput,
+  CreateTenantAtomicInput,
+  ListPlatformTenantsFilter,
+  PlatformAuditLogRecord,
+  PlatformPlanRecord,
+  PlatformRepositoryPort,
+  PlatformSubscriptionRecord,
+  PlatformTenantRecord,
+  SubscriptionStatusValue,
+  TenantStatusValue,
+  UpdateTenantStatusInput,
+} from "../domain/platform.repository.js";
+
+function mapTenantRecord(tenant: {
+  id: string;
+  slug: string;
+  name: string;
+  status: string;
+  defaultCurrency: string;
+  currencyScale: number;
+  timezone: string;
+  createdAt: Date;
+  updatedAt: Date;
+  subscriptions: Array<{
+    id: string;
+    tenantId: string;
+    planId: string;
+    status: string;
+    startsAt: Date;
+    endsAt: Date | null;
+    plan: { code: string; name: string };
+  }>;
+}): PlatformTenantRecord {
+  const activeSub = tenant.subscriptions[0] ?? null;
+  return {
+    id: tenant.id,
+    slug: tenant.slug,
+    name: tenant.name,
+    status: tenant.status as TenantStatusValue,
+    defaultCurrency: tenant.defaultCurrency,
+    currencyScale: tenant.currencyScale,
+    timezone: tenant.timezone,
+    createdAt: tenant.createdAt,
+    updatedAt: tenant.updatedAt,
+    activeSubscription: activeSub
+      ? {
+          id: activeSub.id,
+          tenantId: activeSub.tenantId,
+          planId: activeSub.planId,
+          planCode: activeSub.plan.code,
+          planName: activeSub.plan.name,
+          status: activeSub.status as SubscriptionStatusValue,
+          startsAt: activeSub.startsAt,
+          endsAt: activeSub.endsAt,
+        }
+      : null,
+  };
+}
+
+@Injectable()
+export class PrismaPlatformRepository implements PlatformRepositoryPort {
+  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+
+  async listTenants(filter: ListPlatformTenantsFilter): Promise<{
+    readonly items: readonly PlatformTenantRecord[];
+    readonly totalItems: number;
+  }> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const client = this.unitOfWork.getPlatformClient();
+      const search = filter.search?.trim();
+      const where: Prisma.TenantWhereInput = {
+        ...(filter.status ? { status: filter.status } : {}),
+        ...(search
+          ? {
+              OR: [
+                { slug: { contains: search, mode: "insensitive" } },
+                { name: { contains: search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      };
+
+      const rows = await client.tenant.findMany({
+        where,
+        include: {
+          subscriptions: {
+            where: { status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
+            include: { plan: { select: { code: true, name: true } } },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+        orderBy: [{ createdAt: filter.sortOrder }, { id: "asc" }],
+        skip: (filter.page - 1) * filter.limit,
+        take: filter.limit,
+      });
+      const totalItems = await client.tenant.count({ where });
+
+      return {
+        items: rows.map(mapTenantRecord),
+        totalItems,
+      };
+    });
+  }
+
+  async findTenantById(tenantId: string): Promise<PlatformTenantRecord | null> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const client = this.unitOfWork.getPlatformClient();
+      const row = await client.tenant.findUnique({
+        where: { id: tenantId },
+        include: {
+          subscriptions: {
+            where: { status: { in: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] } },
+            include: { plan: { select: { code: true, name: true } } },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+      });
+      if (!row) {
+        return null;
+      }
+      return mapTenantRecord(row);
+    });
+  }
+
+  async createTenantAtomic(input: CreateTenantAtomicInput): Promise<PlatformTenantRecord> {
+    try {
+      return await this.unitOfWork.runInTenantTransaction(
+        {
+          actorType: "SYSTEM",
+          tenantId: input.tenantId,
+          actorId: input.actorUserId,
+          requestId: input.requestId,
+        },
+        async () => {
+          const tx = this.unitOfWork.getActiveTransaction();
+
+          const plan = await tx.subscriptionPlan.findUnique({
+            where: { code: input.planCode },
+          });
+          if (!plan || !plan.isActive) {
+            throw new NotFoundDomainError(
+              `Active subscription plan "${input.planCode}" not found.`,
+              "PLAN_NOT_FOUND",
+            );
+          }
+
+          const existingOwner = await tx.user.findUnique({
+            where: { email: input.ownerEmail },
+          });
+          if (existingOwner) {
+            throw new ConflictDomainError(
+              `User email "${input.ownerEmail}" is already registered.`,
+              "USER_EMAIL_CONFLICT",
+            );
+          }
+
+          const tenant = await tx.tenant.create({
+            data: {
+              id: input.tenantId,
+              slug: input.slug,
+              name: input.name,
+              status: input.status,
+              defaultCurrency: input.defaultCurrency,
+              currencyScale: input.currencyScale,
+              timezone: input.timezone,
+            },
+          });
+
+          const ownerUser = await tx.user.create({
+            data: {
+              id: uuidv7(),
+              email: input.ownerEmail,
+              passwordHash: input.ownerPasswordHash,
+              fullName: input.ownerFullName,
+              phone: input.ownerPhone ?? null,
+              platformRole: "NONE",
+              isActive: true,
+            },
+          });
+
+          const membership = await tx.tenantMembership.create({
+            data: {
+              id: uuidv7(),
+              tenantId: tenant.id,
+              userId: ownerUser.id,
+              isOwner: true,
+              status: "ACTIVE",
+            },
+          });
+
+          const subscriptionStatus: SubscriptionStatusValue =
+            input.status === "TRIAL" ? "TRIAL" : "ACTIVE";
+          const subscription = await tx.subscription.create({
+            data: {
+              id: uuidv7(),
+              tenantId: tenant.id,
+              planId: plan.id,
+              status: subscriptionStatus,
+              startsAt: new Date(),
+            },
+          });
+
+          const branch = await tx.branch.create({
+            data: {
+              id: uuidv7(),
+              tenantId: tenant.id,
+              code: "MAIN",
+              name: input.mainBranchName,
+              isDefault: true,
+              isActive: true,
+            },
+          });
+
+          const permissionIdByCode = new Map<string, string>();
+          for (const perm of CORE_PERMISSION_CATALOG) {
+            const permRow = await tx.permission.create({
+              data: {
+                id: uuidv7(),
+                tenantId: tenant.id,
+                code: perm.code,
+                module: perm.module,
+                description: perm.description,
+              },
+            });
+            permissionIdByCode.set(perm.code, permRow.id);
+          }
+
+          let ownerRoleId: string | undefined;
+          for (const roleTpl of SYSTEM_ROLE_TEMPLATES) {
+            const roleRow = await tx.role.create({
+              data: {
+                id: uuidv7(),
+                tenantId: tenant.id,
+                name: roleTpl.name,
+                description: roleTpl.description,
+                maxDiscountPercent: roleTpl.maxDiscountPercent,
+                isSystem: true,
+              },
+            });
+            if (roleTpl.name === "Owner") {
+              ownerRoleId = roleRow.id;
+            }
+            for (const code of roleTpl.permissionCodes) {
+              const permissionId = permissionIdByCode.get(code);
+              if (!permissionId) continue;
+              await tx.rolePermission.create({
+                data: {
+                  id: uuidv7(),
+                  tenantId: tenant.id,
+                  roleId: roleRow.id,
+                  permissionId,
+                },
+              });
+            }
+          }
+
+          if (ownerRoleId) {
+            await tx.membershipRoleAssignment.create({
+              data: {
+                id: uuidv7(),
+                tenantId: tenant.id,
+                membershipId: membership.id,
+                roleId: ownerRoleId,
+                branchId: null,
+              },
+            });
+          }
+
+          await tx.setting.createMany({
+            data: [
+              {
+                id: uuidv7(),
+                tenantId: tenant.id,
+                key: "finance.currency",
+                value: {
+                  currency: input.defaultCurrency,
+                  scale: input.currencyScale,
+                } as Prisma.InputJsonValue,
+                updatedById: ownerUser.id,
+              },
+              {
+                id: uuidv7(),
+                tenantId: tenant.id,
+                key: "inventory.allow_negative_stock",
+                value: { enabled: false } as Prisma.InputJsonValue,
+                updatedById: ownerUser.id,
+              },
+              {
+                id: uuidv7(),
+                tenantId: tenant.id,
+                key: "tax.default_rate_percent",
+                value: { ratePercent: "0.00" } as Prisma.InputJsonValue,
+                updatedById: ownerUser.id,
+              },
+            ],
+          });
+
+          const yearKey = new Date().getUTCFullYear().toString();
+          await tx.numberSequence.createMany({
+            data: DEFAULT_SEQUENCE_TEMPLATES.map((seq) => ({
+              id: uuidv7(),
+              tenantId: tenant.id,
+              branchId: null,
+              entityType: seq.entityType,
+              prefix: `${seq.prefix}${yearKey}-`,
+              nextValue: 1n,
+              resetPeriod: "YEARLY",
+              currentPeriodKey: yearKey,
+            })),
+          });
+
+          await tx.unit.createMany({
+            data: DEFAULT_UNIT_TEMPLATES.map((unit) => ({
+              id: uuidv7(),
+              tenantId: tenant.id,
+              code: unit.code,
+              name: unit.name,
+              allowsDecimal: unit.allowsDecimal,
+            })),
+          });
+
+          await tx.customer.create({
+            data: {
+              id: uuidv7(),
+              tenantId: tenant.id,
+              code: "WALK-IN",
+              name: "Walk-In Customer",
+              isWalkIn: true,
+              isActive: true,
+            },
+          });
+
+          await tx.auditLog.create({
+            data: {
+              id: uuidv7(),
+              tenantId: tenant.id,
+              actorId: input.actorUserId,
+              actorType: "SYSTEM",
+              action: "TENANT_BOOTSTRAPPED",
+              entityType: "TENANT",
+              entityId: tenant.id,
+              newValues: {
+                slug: tenant.slug,
+                defaultCurrency: tenant.defaultCurrency,
+                currencyScale: tenant.currencyScale,
+                mainBranchId: branch.id,
+              } as Prisma.InputJsonValue,
+              requestId: input.requestId,
+              ipAddress: input.ipAddress ?? null,
+            },
+          });
+
+          await tx.platformAuditLog.create({
+            data: {
+              id: uuidv7(),
+              actorUserId: input.actorUserId,
+              targetTenantId: tenant.id,
+              action: "PLATFORM_TENANT_CREATED",
+              metadata: (sanitizeAuditObject({
+                slug: tenant.slug,
+                planCode: plan.code,
+                ownerEmail: ownerUser.email,
+              }) ?? {}) as Prisma.InputJsonValue,
+              requestId: input.requestId,
+            },
+          });
+
+          return {
+            id: tenant.id,
+            slug: tenant.slug,
+            name: tenant.name,
+            status: tenant.status as TenantStatusValue,
+            defaultCurrency: tenant.defaultCurrency,
+            currencyScale: tenant.currencyScale,
+            timezone: tenant.timezone,
+            createdAt: tenant.createdAt,
+            updatedAt: tenant.updatedAt,
+            activeSubscription: {
+              id: subscription.id,
+              tenantId: subscription.tenantId,
+              planId: subscription.planId,
+              planCode: plan.code,
+              planName: plan.name,
+              status: subscription.status as SubscriptionStatusValue,
+              startsAt: subscription.startsAt,
+              endsAt: subscription.endsAt,
+            },
+          };
+        },
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictDomainError(
+          "Tenant slug or owner email already exists.",
+          "TENANT_CONFLICT",
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateTenantStatus(input: UpdateTenantStatusInput): Promise<PlatformTenantRecord> {
+    return this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: input.tenantId,
+        actorId: input.actorUserId,
+        requestId: input.requestId,
+      },
+      async () => {
+        const tx = this.unitOfWork.getActiveTransaction();
+        const existing = await tx.tenant.findUnique({
+          where: { id: input.tenantId },
+        });
+        if (!existing) {
+          throw new NotFoundDomainError(
+            `Tenant "${input.tenantId}" not found.`,
+            "TENANT_NOT_FOUND",
+          );
+        }
+
+        const updated = await tx.tenant.update({
+          where: { id: input.tenantId },
+          data: { status: input.status },
+          include: {
+            subscriptions: {
+              where: { status: { in: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] } },
+              include: { plan: { select: { code: true, name: true } } },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+            },
+          },
+        });
+
+        if (input.status === "SUSPENDED") {
+          const now = new Date();
+          await tx.authRefreshToken.updateMany({
+            where: { tenantId: input.tenantId, revokedAt: null },
+            data: { revokedAt: now },
+          });
+          await tx.customerRefreshToken.updateMany({
+            where: { tenantId: input.tenantId, revokedAt: null },
+            data: { revokedAt: now },
+          });
+        }
+
+        await tx.platformAuditLog.create({
+          data: {
+            id: uuidv7(),
+            actorUserId: input.actorUserId,
+            targetTenantId: input.tenantId,
+            action: "PLATFORM_TENANT_STATUS_UPDATED",
+            metadata: (sanitizeAuditObject({
+              previousStatus: existing.status,
+              nextStatus: input.status,
+              reason: input.reason ?? null,
+            }) ?? {}) as Prisma.InputJsonValue,
+            requestId: input.requestId,
+          },
+        });
+
+        return mapTenantRecord(updated);
+      },
+    );
+  }
+
+  async listPlans(): Promise<readonly PlatformPlanRecord[]> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const client = this.unitOfWork.getPlatformClient();
+      const plans = await client.subscriptionPlan.findMany({
+        orderBy: [{ monthlyPrice: "asc" }, { code: "asc" }],
+      });
+      return plans.map((plan) => ({
+        id: plan.id,
+        code: plan.code,
+        name: plan.name,
+        monthlyPrice: plan.monthlyPrice.toFixed(4),
+        maxBranches: plan.maxBranches,
+        maxUsers: plan.maxUsers,
+        isActive: plan.isActive,
+        createdAt: plan.createdAt,
+      }));
+    });
+  }
+
+  async createPlan(input: CreatePlanInput): Promise<PlatformPlanRecord> {
+    try {
+      return await this.unitOfWork.runInPlatformTransaction(async () => {
+        const tx = this.unitOfWork.getActiveTransaction();
+        const plan = await tx.subscriptionPlan.create({
+          data: {
+            id: uuidv7(),
+            code: input.code,
+            name: input.name,
+            monthlyPrice: input.monthlyPrice,
+            maxBranches: input.maxBranches,
+            maxUsers: input.maxUsers,
+            isActive: true,
+          },
+        });
+
+        await tx.platformAuditLog.create({
+          data: {
+            id: uuidv7(),
+            actorUserId: input.actorUserId,
+            targetTenantId: null,
+            action: "PLATFORM_PLAN_CREATED",
+            metadata: (sanitizeAuditObject({
+              planCode: plan.code,
+              monthlyPrice: input.monthlyPrice,
+              maxBranches: plan.maxBranches,
+              maxUsers: plan.maxUsers,
+            }) ?? {}) as Prisma.InputJsonValue,
+            requestId: input.requestId,
+          },
+        });
+
+        return {
+          id: plan.id,
+          code: plan.code,
+          name: plan.name,
+          monthlyPrice: plan.monthlyPrice.toFixed(4),
+          maxBranches: plan.maxBranches,
+          maxUsers: plan.maxUsers,
+          isActive: plan.isActive,
+          createdAt: plan.createdAt,
+        };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictDomainError(
+          `Subscription plan "${input.code}" already exists.`,
+          "PLAN_CODE_CONFLICT",
+        );
+      }
+      throw error;
+    }
+  }
+
+  async assignSubscription(input: AssignSubscriptionInput): Promise<PlatformSubscriptionRecord> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      const tenant = await tx.tenant.findUnique({ where: { id: input.tenantId } });
+      const plan = await tx.subscriptionPlan.findUnique({ where: { code: input.planCode } });
+
+      if (!tenant) {
+        throw new NotFoundDomainError(`Tenant "${input.tenantId}" not found.`, "TENANT_NOT_FOUND");
+      }
+      if (!plan || !plan.isActive) {
+        throw new NotFoundDomainError(
+          `Active plan "${input.planCode}" not found.`,
+          "PLAN_NOT_FOUND",
+        );
+      }
+
+      await tx.subscription.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] },
+        },
+        data: { status: "CANCELLED", endsAt: new Date() },
+      });
+
+      const subscription = await tx.subscription.create({
+        data: {
+          id: uuidv7(),
+          tenantId: input.tenantId,
+          planId: plan.id,
+          status: input.status,
+          startsAt: new Date(),
+          endsAt: input.endsAt ?? null,
+        },
+      });
+
+      await tx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: input.actorUserId,
+          targetTenantId: input.tenantId,
+          action: "PLATFORM_SUBSCRIPTION_ASSIGNED",
+          metadata: (sanitizeAuditObject({
+            planCode: plan.code,
+            status: input.status,
+            endsAt: input.endsAt?.toISOString() ?? null,
+          }) ?? {}) as Prisma.InputJsonValue,
+          requestId: input.requestId,
+        },
+      });
+
+      return {
+        id: subscription.id,
+        tenantId: subscription.tenantId,
+        planId: subscription.planId,
+        planCode: plan.code,
+        planName: plan.name,
+        status: subscription.status as SubscriptionStatusValue,
+        startsAt: subscription.startsAt,
+        endsAt: subscription.endsAt,
+      };
+    });
+  }
+
+  async listPlatformAuditLogs(filter: {
+    readonly targetTenantId?: string;
+    readonly page: number;
+    readonly limit: number;
+    readonly sortOrder: "asc" | "desc";
+  }): Promise<{
+    readonly items: readonly PlatformAuditLogRecord[];
+    readonly totalItems: number;
+  }> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const client = this.unitOfWork.getPlatformClient();
+      const where: Prisma.PlatformAuditLogWhereInput = {
+        ...(filter.targetTenantId ? { targetTenantId: filter.targetTenantId } : {}),
+      };
+
+      const rows = await client.platformAuditLog.findMany({
+        where,
+        orderBy: [{ createdAt: filter.sortOrder }, { id: "asc" }],
+        skip: (filter.page - 1) * filter.limit,
+        take: filter.limit,
+      });
+      const totalItems = await client.platformAuditLog.count({ where });
+
+      return {
+        items: rows.map((row) => ({
+          id: row.id,
+          actorUserId: row.actorUserId,
+          targetTenantId: row.targetTenantId,
+          action: row.action,
+          metadata:
+            typeof row.metadata === "object" &&
+            row.metadata !== null &&
+            !Array.isArray(row.metadata)
+              ? (row.metadata as Record<string, unknown>)
+              : {},
+          requestId: row.requestId,
+          createdAt: row.createdAt,
+        })),
+        totalItems,
+      };
+    });
+  }
+}

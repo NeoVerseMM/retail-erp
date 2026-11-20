@@ -1,0 +1,316 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Transform } from "class-transformer";
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
+import {
+  PaginationMetaDto,
+  PaginationQueryDto,
+} from "../../../common/presentation/dto/common.dto.js";
+import type {
+  InventoryMovementTypeValue,
+  StockAdjustmentReasonValue,
+} from "../domain/inventory.repository.js";
+
+const SIGNED_DECIMAL_PATTERN = /^-?\d+(\.\d{1,4})?$/;
+const NON_NEGATIVE_DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
+
+const MOVEMENT_TYPES: readonly InventoryMovementTypeValue[] = [
+  "PURCHASE_IN",
+  "SALE_OUT",
+  "RETURN_IN",
+  "ADJUSTMENT",
+  "OPENING_BALANCE",
+  "TRANSFER_OUT",
+  "TRANSFER_IN",
+];
+
+const ADJUSTMENT_REASONS: readonly StockAdjustmentReasonValue[] = [
+  "DAMAGE",
+  "SHRINKAGE",
+  "COUNT_CORRECTION",
+  "OPENING",
+];
+
+export class ListInventoryQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly productId?: string;
+
+  @ApiPropertyOptional({ example: "WIRE" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly search?: string;
+
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  @IsBoolean()
+  readonly lowStockOnly: boolean = false;
+}
+
+export class ListInventoryMovementsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly productId?: string;
+
+  @ApiPropertyOptional({ enum: MOVEMENT_TYPES })
+  @IsOptional()
+  @IsIn(MOVEMENT_TYPES)
+  readonly movementType?: InventoryMovementTypeValue;
+}
+
+export class ListStockAdjustmentsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly productId?: string;
+
+  @ApiPropertyOptional({ enum: ADJUSTMENT_REASONS })
+  @IsOptional()
+  @IsIn(ADJUSTMENT_REASONS)
+  readonly reasonCode?: StockAdjustmentReasonValue;
+}
+
+export class CreateStockAdjustmentDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly branchId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly productId!: string;
+
+  @ApiPropertyOptional({
+    format: "uuid",
+    description: "Optional base or conversion unitId. Defaults to product base unit.",
+  })
+  @IsOptional()
+  @IsUUID()
+  readonly unitId?: string;
+
+  @ApiProperty({ enum: ADJUSTMENT_REASONS })
+  @IsIn(ADJUSTMENT_REASONS)
+  readonly reasonCode!: StockAdjustmentReasonValue;
+
+  @ApiProperty({
+    example: "100.0000",
+    description: "Positive or negative quantity in the selected unit (max 4 decimals)",
+  })
+  @IsString()
+  @Matches(SIGNED_DECIMAL_PATTERN, {
+    message: "quantityDelta must be a signed decimal with up to 4 fractional digits.",
+  })
+  readonly quantityDelta!: string;
+
+  @ApiPropertyOptional({
+    example: "500.0000",
+    nullable: true,
+    description: "Required for positive adjustments and opening balances.",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(NON_NEGATIVE_DECIMAL_PATTERN, {
+    message: "unitCost must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly unitCost?: string | null;
+
+  @ApiPropertyOptional({ example: "Opening shelf stock count", nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  readonly notes?: string | null;
+}
+
+export class InventoryBalanceItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly productId!: string;
+
+  @ApiProperty({ example: "WIRE-2.5MM" })
+  readonly sku!: string;
+
+  @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
+  readonly productName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly baseUnitId!: string;
+
+  @ApiProperty({ example: "MTR" })
+  readonly baseUnitCode!: string;
+
+  @ApiProperty()
+  readonly baseUnitAllowsDecimal!: boolean;
+
+  @ApiProperty({ example: "180.0000" })
+  readonly quantityOnHand!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly reservedQuantity!: string;
+
+  @ApiProperty({ example: "500.0000" })
+  readonly averageCost!: string;
+
+  @ApiProperty({ example: "50.0000" })
+  readonly reorderLevel!: string;
+
+  @ApiProperty()
+  readonly isLowStock!: boolean;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class PaginatedInventoryResponseDto {
+  @ApiProperty({ type: [InventoryBalanceItemDto] })
+  readonly data!: InventoryBalanceItemDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}
+
+export class InventoryMovementItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly productId!: string;
+
+  @ApiProperty({ example: "WIRE-2.5MM" })
+  readonly sku!: string;
+
+  @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
+  readonly productName!: string;
+
+  @ApiProperty({ enum: MOVEMENT_TYPES })
+  readonly movementType!: InventoryMovementTypeValue;
+
+  @ApiProperty({ example: "100.0000" })
+  readonly quantityDelta!: string;
+
+  @ApiProperty({ example: "100.0000" })
+  readonly balanceAfter!: string;
+
+  @ApiProperty({ example: "500.0000" })
+  readonly unitCost!: string;
+
+  @ApiProperty({ example: "STOCK_ADJUSTMENT" })
+  readonly referenceType!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly referenceId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly actorId!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+}
+
+export class PaginatedInventoryMovementsResponseDto {
+  @ApiProperty({ type: [InventoryMovementItemDto] })
+  readonly data!: InventoryMovementItemDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}
+
+export class StockAdjustmentItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly productId!: string;
+
+  @ApiProperty({ example: "WIRE-2.5MM" })
+  readonly sku!: string;
+
+  @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
+  readonly productName!: string;
+
+  @ApiProperty({ example: "ADJ-2026-00001" })
+  readonly adjustmentNumber!: string;
+
+  @ApiProperty({ enum: ADJUSTMENT_REASONS })
+  readonly reasonCode!: StockAdjustmentReasonValue;
+
+  @ApiProperty({ example: "100.0000" })
+  readonly quantityDelta!: string;
+
+  @ApiPropertyOptional({ example: "500.0000", nullable: true })
+  readonly unitCost!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly notes!: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly approvedById!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly createdById!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+}
+
+export class PaginatedStockAdjustmentsResponseDto {
+  @ApiProperty({ type: [StockAdjustmentItemDto] })
+  readonly data!: StockAdjustmentItemDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}

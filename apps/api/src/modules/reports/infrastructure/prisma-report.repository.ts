@@ -1,0 +1,849 @@
+import { Injectable } from "@nestjs/common";
+import { roundMoney, roundQuantity } from "@retail-erp/shared-utils";
+import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import { Prisma } from "../../../generated/prisma/client.js";
+import type {
+  BranchScopeFilter,
+  ExpensesReportQueryData,
+  InventoryValuationRow,
+  LoyaltyReportQueryData,
+  OpenApPurchaseRow,
+  OpenArInvoiceRow,
+  ReportRepositoryPort,
+  SalesSummaryQueryData,
+} from "../domain/report.repository.js";
+
+function buildBranchSql(alias: string, branchFilter: BranchScopeFilter): Prisma.Sql {
+  const col = Prisma.raw(`"${alias}"."branch_id"`);
+  if (branchFilter.branchId) {
+    return Prisma.sql`AND ${col} = ${branchFilter.branchId}::uuid`;
+  }
+  if (branchFilter.allowedBranchIds) {
+    if (branchFilter.allowedBranchIds.length === 0) {
+      return Prisma.sql`AND FALSE`;
+    }
+    return Prisma.sql`AND ${col} = ANY(${[...branchFilter.allowedBranchIds]}::uuid[])`;
+  }
+  return Prisma.empty;
+}
+
+@Injectable()
+export class PrismaReportRepository implements ReportRepositoryPort {
+  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+
+  async getTenantCurrencyInfo(
+    tenantId: string,
+  ): Promise<{ readonly defaultCurrency: string; readonly currencyScale: number }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const tenant = await tx.tenant.findUnique({
+      where: { id: tenantId },
+      select: { defaultCurrency: true, currencyScale: true },
+    });
+    return {
+      defaultCurrency: tenant?.defaultCurrency ?? "MMK",
+      currencyScale: tenant?.currencyScale ?? 0,
+    };
+  }
+
+  async getSalesSummaryData(input: {
+    readonly tenantId: string;
+    readonly from: Date;
+    readonly to: Date;
+    readonly branchFilter: BranchScopeFilter;
+  }): Promise<SalesSummaryQueryData> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const currencyInfo = await this.getTenantCurrencyInfo(input.tenantId);
+    const fromIso = input.from.toISOString();
+    const toIso = input.to.toISOString();
+    const invBranch = buildBranchSql("i", input.branchFilter);
+    const srBranch = buildBranchSql("sr", input.branchFilter);
+    const payBranch = buildBranchSql("p", input.branchFilter);
+
+    const liveAgg = await tx.$queryRaw<
+      Array<{
+        cnt: bigint;
+        subtotal: { toString(): string };
+        discount_total: { toString(): string };
+        tax_total: { toString(): string };
+        grand_total: { toString(): string };
+      }>
+    >`
+      SELECT
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("i"."subtotal"), 0) AS "subtotal",
+        COALESCE(SUM("i"."discount_total"), 0) AS "discount_total",
+        COALESCE(SUM("i"."tax_total"), 0) AS "tax_total",
+        COALESCE(SUM("i"."grand_total"), 0) AS "grand_total"
+      FROM "business"."invoices" "i"
+      WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+        AND "i"."source_type" = 'LIVE_SALE'
+        AND "i"."status" = 'FINALIZED'
+        AND "i"."issued_at" >= ${fromIso}::timestamptz
+        AND "i"."issued_at" <= ${toIso}::timestamptz
+        ${invBranch}
+    `;
+
+    const histAgg = await tx.$queryRaw<
+      Array<{
+        cnt: bigint;
+        grand_total: { toString(): string };
+        outstanding_amount: { toString(): string };
+      }>
+    >`
+      SELECT
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("i"."grand_total"), 0) AS "grand_total",
+        COALESCE(SUM("i"."outstanding_amount"), 0) AS "outstanding_amount"
+      FROM "business"."invoices" "i"
+      WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+        AND "i"."source_type" IN ('HISTORICAL_MANUAL', 'HISTORICAL_IMPORT')
+        AND "i"."status" = 'MIGRATED'
+        AND "i"."issued_at" >= ${fromIso}::timestamptz
+        AND "i"."issued_at" <= ${toIso}::timestamptz
+        ${invBranch}
+    `;
+
+    const retAgg = await tx.$queryRaw<
+      Array<{
+        cnt: bigint;
+        total_refund: { toString(): string };
+        tax_refund: { toString(): string };
+      }>
+    >`
+      SELECT
+        COUNT(DISTINCT "sr"."id")::bigint AS "cnt",
+        COALESCE((
+          SELECT SUM("s2"."total_refund_amount")
+          FROM "business"."sales_returns" "s2"
+          WHERE "s2"."tenant_id" = ${input.tenantId}::uuid
+            AND "s2"."created_at" >= ${fromIso}::timestamptz
+            AND "s2"."created_at" <= ${toIso}::timestamptz
+            ${buildBranchSql("s2", input.branchFilter)}
+        ), 0) AS "total_refund",
+        COALESCE(SUM("sri"."tax_refund_amount"), 0) AS "tax_refund"
+      FROM "business"."sales_returns" "sr"
+      LEFT JOIN "business"."sales_return_items" "sri"
+        ON "sri"."tenant_id" = "sr"."tenant_id"
+        AND "sri"."sales_return_id" = "sr"."id"
+      WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
+        AND "sr"."created_at" >= ${fromIso}::timestamptz
+        AND "sr"."created_at" <= ${toIso}::timestamptz
+        ${srBranch}
+    `;
+
+    const grossCogsRows = await tx.$queryRaw<Array<{ gross_cogs: { toString(): string } }>>`
+      SELECT COALESCE(SUM(ABS("m"."quantity_delta") * "m"."unit_cost"), 0) AS "gross_cogs"
+      FROM "business"."inventory_movements" "m"
+      JOIN "business"."invoices" "i"
+        ON "i"."tenant_id" = "m"."tenant_id"
+        AND "i"."id" = "m"."reference_id"
+      WHERE "m"."tenant_id" = ${input.tenantId}::uuid
+        AND "m"."movement_type" = 'SALE_OUT'
+        AND "m"."reference_type" = 'INVOICE'
+        AND "i"."source_type" = 'LIVE_SALE'
+        AND "i"."status" = 'FINALIZED'
+        AND "i"."issued_at" >= ${fromIso}::timestamptz
+        AND "i"."issued_at" <= ${toIso}::timestamptz
+        ${invBranch}
+    `;
+
+    const retCogsRows = await tx.$queryRaw<Array<{ returned_cogs: { toString(): string } }>>`
+      SELECT COALESCE(SUM(
+        "m"."quantity_delta" * COALESCE(
+          NULLIF("m"."unit_cost", 0),
+          NULLIF((
+            SELECT AVG("m_out"."unit_cost")
+            FROM "business"."inventory_movements" "m_out"
+            WHERE "m_out"."tenant_id" = "m"."tenant_id"
+              AND "m_out"."reference_type" = 'INVOICE'
+              AND "m_out"."reference_id" = "sr"."invoice_id"
+              AND "m_out"."product_id" = "m"."product_id"
+              AND "m_out"."movement_type" = 'SALE_OUT'
+          ), 0),
+          "pr"."average_cost"
+        )
+      ), 0) AS "returned_cogs"
+      FROM "business"."inventory_movements" "m"
+      JOIN "business"."sales_returns" "sr"
+        ON "sr"."tenant_id" = "m"."tenant_id"
+        AND "sr"."id" = "m"."reference_id"
+      JOIN "business"."products" "pr"
+        ON "pr"."tenant_id" = "m"."tenant_id"
+        AND "pr"."id" = "m"."product_id"
+      WHERE "m"."tenant_id" = ${input.tenantId}::uuid
+        AND "m"."movement_type" = 'RETURN_IN'
+        AND "m"."reference_type" = 'SALES_RETURN'
+        AND "sr"."created_at" >= ${fromIso}::timestamptz
+        AND "sr"."created_at" <= ${toIso}::timestamptz
+        ${srBranch}
+    `;
+
+    const payRows = await tx.$queryRaw<
+      Array<{ payment_method: string; cnt: bigint; total_amount: { toString(): string } }>
+    >`
+      SELECT
+        "p"."payment_method"::text AS "payment_method",
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("p"."amount"), 0) AS "total_amount"
+      FROM "business"."payments" "p"
+      WHERE "p"."tenant_id" = ${input.tenantId}::uuid
+        AND "p"."status" = 'POSTED'
+        AND "p"."paid_at" >= ${fromIso}::timestamptz
+        AND "p"."paid_at" <= ${toIso}::timestamptz
+        ${payBranch}
+      GROUP BY "p"."payment_method"
+      ORDER BY "total_amount" DESC
+    `;
+
+    const dailySales = await tx.$queryRaw<
+      Array<{ day: string; sales_total: { toString(): string }; cnt: bigint }>
+    >`
+      SELECT
+        to_char("i"."issued_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
+        COALESCE(SUM("i"."grand_total"), 0) AS "sales_total",
+        COUNT(*)::bigint AS "cnt"
+      FROM "business"."invoices" "i"
+      WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+        AND "i"."source_type" = 'LIVE_SALE'
+        AND "i"."status" = 'FINALIZED'
+        AND "i"."issued_at" >= ${fromIso}::timestamptz
+        AND "i"."issued_at" <= ${toIso}::timestamptz
+        ${invBranch}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `;
+
+    const dailyReturns = await tx.$queryRaw<
+      Array<{ day: string; returns_total: { toString(): string } }>
+    >`
+      SELECT
+        to_char("sr"."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
+        COALESCE(SUM("sr"."total_refund_amount"), 0) AS "returns_total"
+      FROM "business"."sales_returns" "sr"
+      WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
+        AND "sr"."created_at" >= ${fromIso}::timestamptz
+        AND "sr"."created_at" <= ${toIso}::timestamptz
+        ${srBranch}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `;
+
+    const productSoldRows = await tx.$queryRaw<
+      Array<{
+        product_id: string;
+        sku: string;
+        name: string;
+        qty_sold: { toString(): string };
+        gross_amount: { toString(): string };
+      }>
+    >`
+      SELECT
+        "pr"."id" AS "product_id",
+        "pr"."sku" AS "sku",
+        "pr"."name" AS "name",
+        COALESCE(SUM("ii"."base_quantity"), 0) AS "qty_sold",
+        COALESCE(SUM("ii"."line_total" - "ii"."discount_amount"), 0) AS "gross_amount"
+      FROM "business"."invoice_items" "ii"
+      JOIN "business"."invoices" "i"
+        ON "i"."tenant_id" = "ii"."tenant_id"
+        AND "i"."id" = "ii"."invoice_id"
+      JOIN "business"."products" "pr"
+        ON "pr"."tenant_id" = "ii"."tenant_id"
+        AND "pr"."id" = "ii"."product_id"
+      WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+        AND "i"."source_type" = 'LIVE_SALE'
+        AND "i"."status" = 'FINALIZED'
+        AND "i"."issued_at" >= ${fromIso}::timestamptz
+        AND "i"."issued_at" <= ${toIso}::timestamptz
+        ${invBranch}
+      GROUP BY "pr"."id", "pr"."sku", "pr"."name"
+    `;
+
+    const productReturnRows = await tx.$queryRaw<
+      Array<{
+        product_id: string;
+        qty_ret: { toString(): string };
+        ret_amount: { toString(): string };
+      }>
+    >`
+      SELECT
+        "sri"."product_id" AS "product_id",
+        COALESCE(SUM("sri"."base_quantity"), 0) AS "qty_ret",
+        COALESCE(SUM("sri"."line_total" - "sri"."discount_refund_amount"), 0) AS "ret_amount"
+      FROM "business"."sales_return_items" "sri"
+      JOIN "business"."sales_returns" "sr"
+        ON "sr"."tenant_id" = "sri"."tenant_id"
+        AND "sr"."id" = "sri"."sales_return_id"
+      WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
+        AND "sri"."product_id" IS NOT NULL
+        AND "sr"."created_at" >= ${fromIso}::timestamptz
+        AND "sr"."created_at" <= ${toIso}::timestamptz
+        ${srBranch}
+      GROUP BY "sri"."product_id"
+    `;
+
+    const retByProduct = new Map(
+      productReturnRows.map((r) => [
+        r.product_id,
+        {
+          qty: roundQuantity(r.qty_ret.toString(), 4),
+          amount: roundMoney(r.ret_amount.toString(), 4),
+        },
+      ]),
+    );
+
+    const live = liveAgg[0];
+    const hist = histAgg[0];
+    const ret = retAgg[0];
+
+    return {
+      currency: currencyInfo.defaultCurrency,
+      currencyScale: currencyInfo.currencyScale,
+      liveInvoices: {
+        invoiceCount: Number(live?.cnt ?? 0n),
+        subtotal: roundMoney(live?.subtotal.toString() ?? "0", 4),
+        discountTotal: roundMoney(live?.discount_total.toString() ?? "0", 4),
+        taxTotal: roundMoney(live?.tax_total.toString() ?? "0", 4),
+        grandTotal: roundMoney(live?.grand_total.toString() ?? "0", 4),
+      },
+      historicalMigrated: {
+        invoiceCount: Number(hist?.cnt ?? 0n),
+        grandTotal: roundMoney(hist?.grand_total.toString() ?? "0", 4),
+        outstandingAmount: roundMoney(hist?.outstanding_amount.toString() ?? "0", 4),
+      },
+      returnsSummary: {
+        returnCount: Number(ret?.cnt ?? 0n),
+        totalRefundAmount: roundMoney(ret?.total_refund.toString() ?? "0", 4),
+        taxRefundAmount: roundMoney(ret?.tax_refund.toString() ?? "0", 4),
+      },
+      grossCogs: roundMoney(grossCogsRows[0]?.gross_cogs.toString() ?? "0", 4),
+      returnedCogs: roundMoney(retCogsRows[0]?.returned_cogs.toString() ?? "0", 4),
+      paymentsByMethod: payRows.map((p) => ({
+        paymentMethod: p.payment_method,
+        count: Number(p.cnt),
+        totalAmount: roundMoney(p.total_amount.toString(), 4),
+      })),
+      dailySalesRows: dailySales.map((d) => ({
+        day: d.day,
+        salesTotal: roundMoney(d.sales_total.toString(), 4),
+        invoiceCount: Number(d.cnt),
+      })),
+      dailyReturnRows: dailyReturns.map((r) => ({
+        day: r.day,
+        returnsTotal: roundMoney(r.returns_total.toString(), 4),
+      })),
+      productSalesRows: productSoldRows.map((p) => {
+        const retItem = retByProduct.get(p.product_id);
+        return {
+          productId: p.product_id,
+          sku: p.sku,
+          productName: p.name,
+          baseQuantitySold: roundQuantity(p.qty_sold.toString(), 4),
+          grossAmount: roundMoney(p.gross_amount.toString(), 4),
+          baseQuantityReturned: retItem?.qty ?? "0.0000",
+          returnedAmount: retItem?.amount ?? "0.0000",
+        };
+      }),
+    };
+  }
+
+  async getInventoryValuationData(input: {
+    readonly tenantId: string;
+    readonly branchFilter: BranchScopeFilter;
+    readonly categoryId?: string;
+    readonly lowStockOnly: boolean;
+    readonly search?: string;
+    readonly page: number;
+    readonly limit: number;
+  }): Promise<{
+    readonly currency: string;
+    readonly currencyScale: number;
+    readonly rows: readonly InventoryValuationRow[];
+    readonly totalItems: number;
+    readonly summary: {
+      readonly totalSkus: number;
+      readonly totalQuantityOnHand: string;
+      readonly totalInventoryValue: string;
+      readonly lowStockCount: number;
+    };
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const currencyInfo = await this.getTenantCurrencyInfo(input.tenantId);
+    const invBranch = buildBranchSql("inv", input.branchFilter);
+    const catSql = input.categoryId
+      ? Prisma.sql`AND "pr"."category_id" = ${input.categoryId}::uuid`
+      : Prisma.empty;
+    const lowStockCondition = Prisma.sql`(
+      ("pr"."reorder_level" > 0 AND "inv"."quantity_on_hand" <= "pr"."reorder_level")
+      OR ("pr"."reorder_level" <= 0 AND "inv"."quantity_on_hand" <= 0)
+    )`;
+    const lowStockSql = input.lowStockOnly ? Prisma.sql`AND ${lowStockCondition}` : Prisma.empty;
+    const searchTerm = input.search?.trim();
+    const searchSql = searchTerm
+      ? Prisma.sql`AND ("pr"."sku" ILIKE ${`%${searchTerm}%`} OR "pr"."name" ILIKE ${`%${searchTerm}%`})`
+      : Prisma.empty;
+
+    const aggRows = await tx.$queryRaw<
+      Array<{
+        cnt: bigint;
+        total_qty: { toString(): string };
+        total_value: { toString(): string };
+        low_stock_cnt: bigint;
+      }>
+    >`
+      SELECT
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("inv"."quantity_on_hand"), 0) AS "total_qty",
+        COALESCE(SUM("inv"."quantity_on_hand" * "pr"."average_cost"), 0) AS "total_value",
+        COUNT(*) FILTER (WHERE ${lowStockCondition})::bigint AS "low_stock_cnt"
+      FROM "business"."inventory" "inv"
+      JOIN "business"."branches" "br"
+        ON "br"."tenant_id" = "inv"."tenant_id" AND "br"."id" = "inv"."branch_id"
+      JOIN "business"."products" "pr"
+        ON "pr"."tenant_id" = "inv"."tenant_id" AND "pr"."id" = "inv"."product_id"
+      WHERE "inv"."tenant_id" = ${input.tenantId}::uuid
+        AND "pr"."archived_at" IS NULL
+        ${invBranch}
+        ${catSql}
+        ${lowStockSql}
+        ${searchSql}
+    `;
+
+    const offset = (input.page - 1) * input.limit;
+    const rows = await tx.$queryRaw<
+      Array<{
+        branch_id: string;
+        branch_code: string;
+        branch_name: string;
+        product_id: string;
+        sku: string;
+        product_name: string;
+        category_name: string | null;
+        base_unit_code: string;
+        quantity_on_hand: { toString(): string };
+        reserved_quantity: { toString(): string };
+        average_cost: { toString(): string };
+        reorder_level: { toString(): string };
+      }>
+    >`
+      SELECT
+        "inv"."branch_id",
+        "br"."code" AS "branch_code",
+        "br"."name" AS "branch_name",
+        "inv"."product_id",
+        "pr"."sku",
+        "pr"."name" AS "product_name",
+        "cat"."name" AS "category_name",
+        "u"."code" AS "base_unit_code",
+        "inv"."quantity_on_hand",
+        "inv"."reserved_quantity",
+        "pr"."average_cost",
+        "pr"."reorder_level"
+      FROM "business"."inventory" "inv"
+      JOIN "business"."branches" "br"
+        ON "br"."tenant_id" = "inv"."tenant_id" AND "br"."id" = "inv"."branch_id"
+      JOIN "business"."products" "pr"
+        ON "pr"."tenant_id" = "inv"."tenant_id" AND "pr"."id" = "inv"."product_id"
+      JOIN "business"."units" "u"
+        ON "u"."tenant_id" = "pr"."tenant_id" AND "u"."id" = "pr"."base_unit_id"
+      LEFT JOIN "business"."categories" "cat"
+        ON "cat"."tenant_id" = "pr"."tenant_id" AND "cat"."id" = "pr"."category_id"
+      WHERE "inv"."tenant_id" = ${input.tenantId}::uuid
+        AND "pr"."archived_at" IS NULL
+        ${invBranch}
+        ${catSql}
+        ${lowStockSql}
+        ${searchSql}
+      ORDER BY ("inv"."quantity_on_hand" * "pr"."average_cost") DESC, "pr"."name" ASC, "br"."code" ASC
+      LIMIT ${input.limit}
+      OFFSET ${offset}
+    `;
+
+    const agg = aggRows[0];
+    const totalItems = Number(agg?.cnt ?? 0n);
+
+    return {
+      currency: currencyInfo.defaultCurrency,
+      currencyScale: currencyInfo.currencyScale,
+      totalItems,
+      summary: {
+        totalSkus: totalItems,
+        totalQuantityOnHand: roundQuantity(agg?.total_qty.toString() ?? "0", 4),
+        totalInventoryValue: roundMoney(agg?.total_value.toString() ?? "0", 4),
+        lowStockCount: Number(agg?.low_stock_cnt ?? 0n),
+      },
+      rows: rows.map((row) => ({
+        branchId: row.branch_id,
+        branchCode: row.branch_code,
+        branchName: row.branch_name,
+        productId: row.product_id,
+        sku: row.sku,
+        productName: row.product_name,
+        categoryName: row.category_name,
+        baseUnitCode: row.base_unit_code,
+        quantityOnHand: roundQuantity(row.quantity_on_hand.toString(), 4),
+        reservedQuantity: roundQuantity(row.reserved_quantity.toString(), 4),
+        averageCost: roundMoney(row.average_cost.toString(), 4),
+        reorderLevel: roundQuantity(row.reorder_level.toString(), 4),
+      })),
+    };
+  }
+
+  async getOpenArInvoices(input: {
+    readonly tenantId: string;
+    readonly branchFilter: BranchScopeFilter;
+    readonly includeHistorical: boolean;
+  }): Promise<readonly OpenArInvoiceRow[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const invBranch = buildBranchSql("i", input.branchFilter);
+    const statusList = input.includeHistorical
+      ? Prisma.sql`AND "i"."status" IN ('FINALIZED', 'MIGRATED')`
+      : Prisma.sql`AND "i"."status" = 'FINALIZED'`;
+
+    const rows = await tx.$queryRaw<
+      Array<{
+        customer_id: string;
+        customer_code: string;
+        customer_name: string;
+        customer_phone: string | null;
+        credit_limit: { toString(): string } | null;
+        issued_at: Date;
+        due_at: Date | null;
+        outstanding_amount: { toString(): string };
+      }>
+    >`
+      SELECT
+        "c"."id" AS "customer_id",
+        "c"."code" AS "customer_code",
+        "c"."name" AS "customer_name",
+        "c"."phone" AS "customer_phone",
+        "c"."credit_limit",
+        "i"."issued_at",
+        "i"."due_at",
+        "i"."outstanding_amount"
+      FROM "business"."invoices" "i"
+      JOIN "business"."customers" "c"
+        ON "c"."tenant_id" = "i"."tenant_id" AND "c"."id" = "i"."customer_id"
+      WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+        AND "i"."outstanding_amount" > 0
+        ${statusList}
+        ${invBranch}
+      ORDER BY "i"."issued_at" ASC
+    `;
+
+    return rows.map((r) => ({
+      customerId: r.customer_id,
+      customerCode: r.customer_code,
+      customerName: r.customer_name,
+      customerPhone: r.customer_phone,
+      creditLimit: r.credit_limit ? roundMoney(r.credit_limit.toString(), 4) : null,
+      issuedAt: r.issued_at,
+      dueAt: r.due_at,
+      outstandingAmount: roundMoney(r.outstanding_amount.toString(), 4),
+    }));
+  }
+
+  async getOpenApPurchases(input: {
+    readonly tenantId: string;
+    readonly branchFilter: BranchScopeFilter;
+  }): Promise<readonly OpenApPurchaseRow[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const purBranch = buildBranchSql("pu", input.branchFilter);
+
+    const rows = await tx.$queryRaw<
+      Array<{
+        supplier_id: string;
+        supplier_code: string;
+        supplier_name: string;
+        payment_terms_days: number;
+        purchased_at: Date;
+        due_at: Date | null;
+        outstanding_amount: { toString(): string };
+      }>
+    >`
+      SELECT
+        "s"."id" AS "supplier_id",
+        "s"."code" AS "supplier_code",
+        "s"."name" AS "supplier_name",
+        "s"."payment_terms_days",
+        "pu"."purchased_at",
+        "pu"."due_at",
+        "pu"."outstanding_amount"
+      FROM "business"."purchases" "pu"
+      JOIN "business"."suppliers" "s"
+        ON "s"."tenant_id" = "pu"."tenant_id" AND "s"."id" = "pu"."supplier_id"
+      WHERE "pu"."tenant_id" = ${input.tenantId}::uuid
+        AND "pu"."status" IN ('PARTIALLY_RECEIVED', 'RECEIVED')
+        AND "pu"."outstanding_amount" > 0
+        ${purBranch}
+      ORDER BY "pu"."purchased_at" ASC
+    `;
+
+    return rows.map((r) => ({
+      supplierId: r.supplier_id,
+      supplierCode: r.supplier_code,
+      supplierName: r.supplier_name,
+      paymentTermsDays: r.payment_terms_days,
+      purchasedAt: r.purchased_at,
+      dueAt: r.due_at,
+      outstandingAmount: roundMoney(r.outstanding_amount.toString(), 4),
+    }));
+  }
+
+  async getExpensesReportData(input: {
+    readonly tenantId: string;
+    readonly branchFilter: BranchScopeFilter;
+    readonly categoryId?: string;
+    readonly from: Date;
+    readonly to: Date;
+  }): Promise<ExpensesReportQueryData> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const currencyInfo = await this.getTenantCurrencyInfo(input.tenantId);
+    const fromIso = input.from.toISOString();
+    const toIso = input.to.toISOString();
+    const expBranch = buildBranchSql("e", input.branchFilter);
+    const catSql = input.categoryId
+      ? Prisma.sql`AND "e"."category_id" = ${input.categoryId}::uuid`
+      : Prisma.empty;
+
+    const statusAgg = await tx.$queryRaw<
+      Array<{ status: string; cnt: bigint; total_amount: { toString(): string } }>
+    >`
+      SELECT
+        "e"."status"::text AS "status",
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("e"."amount"), 0) AS "total_amount"
+      FROM "business"."expenses" "e"
+      WHERE "e"."tenant_id" = ${input.tenantId}::uuid
+        AND "e"."incurred_at" >= ${fromIso}::timestamptz
+        AND "e"."incurred_at" <= ${toIso}::timestamptz
+        ${expBranch}
+        ${catSql}
+      GROUP BY "e"."status"
+    `;
+
+    const catRows = await tx.$queryRaw<
+      Array<{
+        category_id: string;
+        category_name: string;
+        cnt: bigint;
+        total_amount: { toString(): string };
+      }>
+    >`
+      SELECT
+        "ec"."id" AS "category_id",
+        "ec"."name" AS "category_name",
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("e"."amount"), 0) AS "total_amount"
+      FROM "business"."expenses" "e"
+      JOIN "business"."expense_categories" "ec"
+        ON "ec"."tenant_id" = "e"."tenant_id" AND "ec"."id" = "e"."category_id"
+      WHERE "e"."tenant_id" = ${input.tenantId}::uuid
+        AND "e"."status" = 'POSTED'
+        AND "e"."incurred_at" >= ${fromIso}::timestamptz
+        AND "e"."incurred_at" <= ${toIso}::timestamptz
+        ${expBranch}
+        ${catSql}
+      GROUP BY "ec"."id", "ec"."name"
+      ORDER BY "total_amount" DESC
+    `;
+
+    const branchRows = await tx.$queryRaw<
+      Array<{
+        branch_id: string;
+        branch_code: string;
+        branch_name: string;
+        cnt: bigint;
+        total_amount: { toString(): string };
+      }>
+    >`
+      SELECT
+        "br"."id" AS "branch_id",
+        "br"."code" AS "branch_code",
+        "br"."name" AS "branch_name",
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("e"."amount"), 0) AS "total_amount"
+      FROM "business"."expenses" "e"
+      JOIN "business"."branches" "br"
+        ON "br"."tenant_id" = "e"."tenant_id" AND "br"."id" = "e"."branch_id"
+      WHERE "e"."tenant_id" = ${input.tenantId}::uuid
+        AND "e"."status" = 'POSTED'
+        AND "e"."incurred_at" >= ${fromIso}::timestamptz
+        AND "e"."incurred_at" <= ${toIso}::timestamptz
+        ${expBranch}
+        ${catSql}
+      GROUP BY "br"."id", "br"."code", "br"."name"
+      ORDER BY "total_amount" DESC
+    `;
+
+    const monthRows = await tx.$queryRaw<
+      Array<{ month: string; cnt: bigint; total_amount: { toString(): string } }>
+    >`
+      SELECT
+        to_char("e"."incurred_at" AT TIME ZONE 'UTC', 'YYYY-MM') AS "month",
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("e"."amount"), 0) AS "total_amount"
+      FROM "business"."expenses" "e"
+      WHERE "e"."tenant_id" = ${input.tenantId}::uuid
+        AND "e"."status" = 'POSTED'
+        AND "e"."incurred_at" >= ${fromIso}::timestamptz
+        AND "e"."incurred_at" <= ${toIso}::timestamptz
+        ${expBranch}
+        ${catSql}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `;
+
+    let postedCount = 0;
+    let totalAmount = "0.0000";
+    let voidedCount = 0;
+    let voidedTotal = "0.0000";
+    for (const row of statusAgg) {
+      if (row.status === "POSTED") {
+        postedCount = Number(row.cnt);
+        totalAmount = roundMoney(row.total_amount.toString(), 4);
+      } else if (row.status === "VOIDED") {
+        voidedCount = Number(row.cnt);
+        voidedTotal = roundMoney(row.total_amount.toString(), 4);
+      }
+    }
+
+    return {
+      currency: currencyInfo.defaultCurrency,
+      currencyScale: currencyInfo.currencyScale,
+      postedCount,
+      totalAmount,
+      voidedCount,
+      voidedTotal,
+      byCategory: catRows.map((c) => ({
+        categoryId: c.category_id,
+        categoryName: c.category_name,
+        expenseCount: Number(c.cnt),
+        totalAmount: roundMoney(c.total_amount.toString(), 4),
+      })),
+      byBranch: branchRows.map((b) => ({
+        branchId: b.branch_id,
+        branchCode: b.branch_code,
+        branchName: b.branch_name,
+        expenseCount: Number(b.cnt),
+        totalAmount: roundMoney(b.total_amount.toString(), 4),
+      })),
+      byMonth: monthRows.map((m) => ({
+        month: m.month,
+        expenseCount: Number(m.cnt),
+        totalAmount: roundMoney(m.total_amount.toString(), 4),
+      })),
+    };
+  }
+
+  async getLoyaltyReportData(input: {
+    readonly tenantId: string;
+    readonly from: Date;
+    readonly to: Date;
+    readonly asOf: Date;
+  }): Promise<LoyaltyReportQueryData> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const currencyInfo = await this.getTenantCurrencyInfo(input.tenantId);
+
+    const activeProgram = await tx.loyaltyProgram.findFirst({
+      where: { tenantId: input.tenantId, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        pointsCurrencyRatio: true,
+        expiryDays: true,
+        allowNegativeClawback: true,
+      },
+    });
+
+    const accAgg = await tx.$queryRaw<
+      Array<{
+        cnt: bigint;
+        pos_bal: { toString(): string };
+        neg_bal: { toString(): string };
+        life_earned: { toString(): string };
+        life_redeemed: { toString(): string };
+      }>
+    >`
+      SELECT
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM(CASE WHEN "current_balance" > 0 THEN "current_balance" ELSE 0 END), 0) AS "pos_bal",
+        COALESCE(SUM(CASE WHEN "current_balance" < 0 THEN "current_balance" ELSE 0 END), 0) AS "neg_bal",
+        COALESCE(SUM("lifetime_earned"), 0) AS "life_earned",
+        COALESCE(SUM("lifetime_redeemed"), 0) AS "life_redeemed"
+      FROM "business"."loyalty_accounts"
+      WHERE "tenant_id" = ${input.tenantId}::uuid
+    `;
+
+    const periodRows = await tx.$queryRaw<
+      Array<{ tx_type: string; delta_sum: { toString(): string } }>
+    >`
+      SELECT
+        "tx_type"::text AS "tx_type",
+        COALESCE(SUM("points_delta"), 0) AS "delta_sum"
+      FROM "business"."loyalty_transactions"
+      WHERE "tenant_id" = ${input.tenantId}::uuid
+        AND "created_at" >= ${input.from.toISOString()}::timestamptz
+        AND "created_at" <= ${input.to.toISOString()}::timestamptz
+      GROUP BY "tx_type"
+    `;
+
+    const plus30 = new Date(input.asOf.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const expRows = await tx.$queryRaw<Array<{ cnt: bigint; pts: { toString(): string } }>>`
+      SELECT
+        COUNT(*)::bigint AS "cnt",
+        COALESCE(SUM("remaining_points"), 0) AS "pts"
+      FROM "business"."loyalty_point_lots"
+      WHERE "tenant_id" = ${input.tenantId}::uuid
+        AND "remaining_points" > 0
+        AND "expires_at" IS NOT NULL
+        AND "expires_at" > ${input.asOf.toISOString()}::timestamptz
+        AND "expires_at" <= ${plus30.toISOString()}::timestamptz
+    `;
+
+    const topAccountsRows = await tx.loyaltyAccount.findMany({
+      where: { tenantId: input.tenantId },
+      include: {
+        customer: { select: { code: true, name: true } },
+      },
+      orderBy: [{ currentBalance: "desc" }, { updatedAt: "desc" }],
+      take: 10,
+    });
+
+    const acc = accAgg[0];
+    const exp = expRows[0];
+
+    return {
+      currency: currencyInfo.defaultCurrency,
+      currencyScale: currencyInfo.currencyScale,
+      activeProgram: activeProgram
+        ? {
+            id: activeProgram.id,
+            name: activeProgram.name,
+            pointsCurrencyRatio: roundMoney(activeProgram.pointsCurrencyRatio.toFixed(4), 4),
+            expiryDays: activeProgram.expiryDays,
+            allowNegativeClawback: activeProgram.allowNegativeClawback,
+          }
+        : null,
+      totalAccounts: Number(acc?.cnt ?? 0n),
+      totalPositivePoints: roundQuantity(acc?.pos_bal.toString() ?? "0", 4),
+      totalNegativePoints: roundQuantity(acc?.neg_bal.toString() ?? "0", 4),
+      totalLifetimeEarned: roundQuantity(acc?.life_earned.toString() ?? "0", 4),
+      totalLifetimeRedeemed: roundQuantity(acc?.life_redeemed.toString() ?? "0", 4),
+      periodByType: periodRows.map((p) => ({
+        txType: p.tx_type,
+        pointsDeltaSum: roundQuantity(p.delta_sum.toString(), 4),
+      })),
+      expiringSoonLotCount: Number(exp?.cnt ?? 0n),
+      expiringSoonPoints: roundQuantity(exp?.pts.toString() ?? "0", 4),
+      topAccounts: topAccountsRows.map((row) => ({
+        customerId: row.customerId,
+        customerCode: row.customer.code,
+        customerName: row.customer.name,
+        currentBalance: roundQuantity(row.currentBalance.toFixed(4), 4),
+        lifetimeEarned: roundQuantity(row.lifetimeEarned.toFixed(4), 4),
+        lifetimeRedeemed: roundQuantity(row.lifetimeRedeemed.toFixed(4), 4),
+      })),
+    };
+  }
+}

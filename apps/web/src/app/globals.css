@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+.responsive-table-container {
+  container-type: inline-size;
+  overflow-x: auto;
+  overflow-y: auto;
+  max-block-size: 70vh;
+  border: 1px solid rgb(226 232 240);
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+}
+
+.responsive-table-container:focus-visible {
+  outline: 2px solid rgb(15 23 42);
+  outline-offset: 2px;
+}
+
+.responsive-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.responsive-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: rgb(248 250 252);
+  color: rgb(71 85 105);
+}
+
+.responsive-table th,
+.responsive-table td {
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid rgb(241 245 249);
+  vertical-align: top;
+}
+
+@container (width < 600px) {
+  .responsive-table thead {
+    display: none;
+  }
+
+  .responsive-table,
+  .responsive-table tbody,
+  .responsive-table tr,
+  .responsive-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .responsive-table tr {
+    padding: 0.5rem 0;
+    border-bottom: 2px solid rgb(226 232 240);
+  }
+
+  .responsive-table td {
+    display: grid;
+    grid-template-columns: minmax(7rem, 40%) 1fr;
+    gap: 0.5rem;
+    border-bottom: 1px solid rgb(248 250 252);
+  }
+
+  .responsive-table td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: rgb(71 85 105);
+  }
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  max-width: min(92vw, 42rem);
+  width: 100%;
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(226 232 240);
+  background-color: #ffffff;
+  padding: 0;
+  color: rgb(15 23 42);
+  box-shadow:
+    0 20px 25px -5px rgb(15 23 42 / 0.12),
+    0 8px 10px -6px rgb(15 23 42 / 0.1);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(15 23 42 / 0.5);
+}
+
+@media print {
+  header,
+  nav,
+  .print-hidden {
+    display: none !important;
+  }
+
+  dialog[open] {
+    position: static;
+    max-width: 100%;
+    max-height: none;
+    overflow: visible;
+    border: none;
+    box-shadow: none;
+  }
+
+  dialog::backdrop {
+    display: none;
+  }
+}

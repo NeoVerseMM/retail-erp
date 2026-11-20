@@ -1,0 +1,125 @@
+export type TenantStatusValue = "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+export type SubscriptionStatusValue = "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+
+export interface PlatformPlanRecord {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly monthlyPrice: string;
+  readonly maxBranches: number;
+  readonly maxUsers: number;
+  readonly isActive: boolean;
+  readonly createdAt: Date;
+}
+
+export interface PlatformSubscriptionRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly planId: string;
+  readonly planCode: string;
+  readonly planName: string;
+  readonly status: SubscriptionStatusValue;
+  readonly startsAt: Date;
+  readonly endsAt: Date | null;
+}
+
+export interface PlatformTenantRecord {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly status: TenantStatusValue;
+  readonly defaultCurrency: string;
+  readonly currencyScale: number;
+  readonly timezone: string;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+  readonly activeSubscription: PlatformSubscriptionRecord | null;
+}
+
+export interface PlatformAuditLogRecord {
+  readonly id: string;
+  readonly actorUserId: string | null;
+  readonly targetTenantId: string | null;
+  readonly action: string;
+  readonly metadata: Record<string, unknown>;
+  readonly requestId: string;
+  readonly createdAt: Date;
+}
+
+export interface ListPlatformTenantsFilter {
+  readonly status?: TenantStatusValue;
+  readonly search?: string;
+  readonly page: number;
+  readonly limit: number;
+  readonly sortOrder: "asc" | "desc";
+}
+
+export interface CreateTenantAtomicInput {
+  readonly tenantId: string;
+  readonly actorUserId: string;
+  readonly requestId: string;
+  readonly ipAddress?: string | null;
+  readonly slug: string;
+  readonly name: string;
+  readonly status: TenantStatusValue;
+  readonly defaultCurrency: string;
+  readonly currencyScale: number;
+  readonly timezone: string;
+  readonly planCode: string;
+  readonly mainBranchName: string;
+  readonly ownerEmail: string;
+  readonly ownerFullName: string;
+  readonly ownerPhone?: string;
+  readonly ownerPasswordHash: string;
+}
+
+export interface UpdateTenantStatusInput {
+  readonly tenantId: string;
+  readonly actorUserId: string;
+  readonly status: TenantStatusValue;
+  readonly reason?: string;
+  readonly requestId: string;
+}
+
+export interface AssignSubscriptionInput {
+  readonly tenantId: string;
+  readonly actorUserId: string;
+  readonly planCode: string;
+  readonly status: SubscriptionStatusValue;
+  readonly endsAt?: Date | null;
+  readonly requestId: string;
+}
+
+export interface CreatePlanInput {
+  readonly code: string;
+  readonly name: string;
+  readonly monthlyPrice: string;
+  readonly maxBranches: number;
+  readonly maxUsers: number;
+  readonly actorUserId: string;
+  readonly requestId: string;
+}
+
+export interface PlatformRepositoryPort {
+  listTenants(filter: ListPlatformTenantsFilter): Promise<{
+    readonly items: readonly PlatformTenantRecord[];
+    readonly totalItems: number;
+  }>;
+  findTenantById(tenantId: string): Promise<PlatformTenantRecord | null>;
+  createTenantAtomic(input: CreateTenantAtomicInput): Promise<PlatformTenantRecord>;
+  updateTenantStatus(input: UpdateTenantStatusInput): Promise<PlatformTenantRecord>;
+  listPlans(): Promise<readonly PlatformPlanRecord[]>;
+  createPlan(input: CreatePlanInput): Promise<PlatformPlanRecord>;
+  assignSubscription(input: AssignSubscriptionInput): Promise<PlatformSubscriptionRecord>;
+  listPlatformAuditLogs(filter: {
+    readonly targetTenantId?: string;
+    readonly page: number;
+    readonly limit: number;
+    readonly sortOrder: "asc" | "desc";
+  }): Promise<{
+    readonly items: readonly PlatformAuditLogRecord[];
+    readonly totalItems: number;
+  }>;
+}
+
+export const PLATFORM_REPOSITORY_PORT = Symbol("PLATFORM_REPOSITORY_PORT");

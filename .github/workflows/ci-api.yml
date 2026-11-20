@@ -1,0 +1,130 @@
+name: CI — API & Shared Packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "packages/**"
+      - "infrastructure/database/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "turbo.json"
+      - ".github/workflows/ci-api.yml"
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "packages/**"
+      - "infrastructure/database/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "turbo.json"
+      - ".github/workflows/ci-api.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-api:
+    name: Lint, Typecheck, Test & Build (API)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: retail_erp_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d retail_erp_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Initialize test database roles and schemas
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: retail_erp_test
+          PGPASSWORD: ci_test_password
+          RETAIL_ERP_MIGRATOR_PASSWORD: migrator_dev_only
+          RETAIL_ERP_APP_PASSWORD: app_dev_only
+          CREATE_SHADOW_DB: "false"
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          bash infrastructure/database/init/01-init-roles-and-schemas.sh
+
+      - name: Validate Prisma schema & generate client
+        env:
+          DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/retail_erp_test
+        run: |
+          pnpm --filter @retail-erp/api exec prisma validate
+          if grep -qE '^\s*model\s+' apps/api/prisma/schema.prisma; then
+            pnpm --filter @retail-erp/api exec prisma generate
+          fi
+
+      - name: Apply Prisma migrations and seed baseline (migrator role scoped to step)
+        env:
+          DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/retail_erp_test
+          MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-min-32-chars!!
+          SEED_SUPERADMIN_TOTP_SECRET: JBSWY3DPEHPK3PXP
+          SEED_ADMIN_PASSWORD: ${{ secrets.CI_SEED_ADMIN_PASSWORD || 'DevAdmin#2026!' }}
+          SEED_CUSTOMER_PASSCODE: ${{ secrets.CI_SEED_CUSTOMER_PASSCODE || '246810' }}
+        run: |
+          pnpm --filter @retail-erp/api run prisma:migrate:deploy
+          pnpm --filter @retail-erp/api run prisma:seed
+
+      - name: Build shared packages and API
+        run: pnpm turbo run build --filter=@retail-erp/api...
+
+      - name: Typecheck shared packages and API
+        run: pnpm turbo run typecheck --filter=@retail-erp/api...
+
+      - name: Lint shared packages and API
+        run: pnpm turbo run lint --filter=@retail-erp/api...
+
+      - name: Check formatting
+        run: pnpm run format:check
+
+      - name: Run unit tests (shared packages and API)
+        env:
+          DATABASE_URL: postgresql://retail_erp_app:app_dev_only@localhost:5432/retail_erp_test
+          JWT_ACCESS_SECRET: ci-test-jwt-access-secret-min-32-chars!!
+          MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-min-32-chars!!
+        run: pnpm turbo run test --filter=@retail-erp/api...
+
+      - name: Run PostgreSQL RLS & tenant isolation integration tests (NOBYPASSRLS role only)
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://retail_erp_app:app_dev_only@localhost:5432/retail_erp_test
+          JWT_ACCESS_SECRET: ci-test-jwt-access-secret-min-32-chars!!
+          MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-min-32-chars!!
+          SEED_SUPERADMIN_TOTP_SECRET: JBSWY3DPEHPK3PXP
+          SEED_ADMIN_PASSWORD: ${{ secrets.CI_SEED_ADMIN_PASSWORD || 'DevAdmin#2026!' }}
+        run: pnpm --filter @retail-erp/api run test:integration

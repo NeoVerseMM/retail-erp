@@ -1,0 +1,1023 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { JwtService } from "@nestjs/jwt";
+import { v7 as uuidv7 } from "uuid";
+import type { JwtClaimsPayload } from "../../../common/application/auth-session-verifier.port.js";
+import { requestCorrelationStorage } from "../../../common/application/request-context.store.js";
+import {
+  UNIT_OF_WORK_PORT,
+  type UnitOfWorkPort,
+} from "../../../common/application/unit-of-work.port.js";
+import {
+  AccountLockedDomainError,
+  ForbiddenDomainError,
+  UnauthorizedDomainError,
+} from "../../../common/domain/domain-error.js";
+import { normalizePhone } from "../../../common/domain/phone.util.js";
+import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import { TotpMfaService } from "../../../common/infrastructure/security/totp-mfa.service.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  AUTH_REPOSITORY_PORT,
+  type AuthRepositoryPort,
+  type StaffAuthorizationRecord,
+  type StaffMembershipSummary,
+  type TenantSummaryRecord,
+} from "../domain/auth.repository.js";
+
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_MINUTES = 15;
+const DEFAULT_ACCESS_TTL_SECONDS = 900;
+const DEFAULT_REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60;
+const PORTAL_TOKEN_PREFIX = "pt_";
+const PORTAL_TOKEN_PATTERN =
+  /^pt_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_([A-Za-z0-9_-]{20,})$/i;
+
+export function parseDurationToSeconds(raw: string | undefined, fallbackSeconds: number): number {
+  if (!raw) {
+    return fallbackSeconds;
+  }
+  const trimmed = raw.trim().toLowerCase();
+  if (/^\d+$/.test(trimmed)) {
+    return Math.max(60, Number(trimmed));
+  }
+  const match = /^(\d+)([smhd])$/.exec(trimmed);
+  if (!match || !match[1] || !match[2]) {
+    return fallbackSeconds;
+  }
+  const amount = Number(match[1]);
+  const unit = match[2];
+  const multiplier = unit === "s" ? 1 : unit === "m" ? 60 : unit === "h" ? 3600 : 86_400;
+  return Math.max(60, amount * multiplier);
+}
+
+export { normalizePhone };
+
+export interface AuthSessionResult {
+  readonly accessToken: string;
+  readonly refreshToken?: string;
+  readonly csrfToken?: string;
+  readonly refreshCookieMaxAgeMs: number;
+  readonly expiresInSeconds: number;
+  readonly audience: "retail-erp:staff" | "retail-erp:portal" | "retail-erp:platform";
+  readonly actorType: "STAFF" | "PRE_TENANT_STAFF" | "CUSTOMER" | "PLATFORM";
+  readonly requiresTenantSelection: boolean;
+  readonly user: {
+    readonly id: string;
+    readonly email: string | null;
+    readonly fullName: string;
+    readonly phone?: string | null;
+    readonly platformRole?: "NONE" | "SUPER_ADMIN";
+  };
+  readonly tenant: {
+    readonly id: string;
+    readonly slug: string;
+    readonly name: string;
+    readonly status: string;
+    readonly defaultCurrency: string;
+    readonly currencyScale: number;
+    readonly timezone: string;
+  } | null;
+  readonly customer: {
+    readonly id: string;
+    readonly code: string;
+    readonly name: string;
+    readonly phone: string;
+  } | null;
+  readonly branchId?: string;
+  readonly allowedBranchIds?: readonly string[];
+  readonly maxDiscountPercent?: string;
+  readonly memberships: readonly StaffMembershipSummary[];
+  readonly permissions: readonly string[];
+}
+
+export interface MeResponseResult {
+  readonly actorType: AuthenticatedPrincipal["actorType"];
+  readonly audience: AuthenticatedPrincipal["audience"];
+  readonly user: {
+    readonly id: string;
+    readonly email: string | null;
+    readonly fullName: string;
+    readonly platformRole?: "NONE" | "SUPER_ADMIN";
+  };
+  readonly tenant: {
+    readonly id: string;
+    readonly slug: string;
+    readonly name: string;
+    readonly status: string;
+    readonly defaultCurrency: string;
+    readonly currencyScale: number;
+    readonly timezone: string;
+  } | null;
+  readonly customer: {
+    readonly id: string;
+    readonly code: string;
+    readonly name: string;
+    readonly phone: string;
+  } | null;
+  readonly branchId?: string;
+  readonly allowedBranchIds?: readonly string[];
+  readonly maxDiscountPercent?: string;
+  readonly memberships: readonly StaffMembershipSummary[];
+  readonly permissions: readonly string[];
+}
+
+@Injectable()
+export class AuthService {
+  private readonly accessTtlSeconds: number;
+  private readonly refreshTtlMs: number;
+
+  constructor(
+    @Inject(AUTH_REPOSITORY_PORT) private readonly authRepo: AuthRepositoryPort,
+    @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
+    private readonly passwordHasher: PasswordHasherService,
+    private readonly totpMfa: TotpMfaService,
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+    private readonly auditLogsFacade: AuditLogsFacade,
+  ) {
+    this.accessTtlSeconds = parseDurationToSeconds(
+      this.configService.get<string>("JWT_ACCESS_TTL"),
+      DEFAULT_ACCESS_TTL_SECONDS,
+    );
+    this.refreshTtlMs =
+      parseDurationToSeconds(
+        this.configService.get<string>("JWT_REFRESH_TTL"),
+        DEFAULT_REFRESH_TTL_SECONDS,
+      ) * 1000;
+  }
+
+  async staffLogin(input: {
+    readonly email: string;
+    readonly password: string;
+    readonly surface: "staff" | "platform";
+    readonly tenantSlug?: string;
+    readonly mfaCode?: string;
+  }): Promise<AuthSessionResult> {
+    const email = input.email.trim().toLowerCase();
+    const requestId = this.getRequestId();
+    const correlation = requestCorrelationStorage.getStore();
+    const user = await this.authRepo.findStaffUserByEmail(email);
+
+    if (!user) {
+      await this.passwordHasher.hashSecret(input.password);
+      throw new UnauthorizedDomainError("Invalid email or password.", "INVALID_CREDENTIALS");
+    }
+
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      throw new AccountLockedDomainError(
+        "Account is temporarily locked due to repeated failed login attempts.",
+      );
+    }
+
+    const passwordMatches = await this.passwordHasher.verifySecret(
+      user.passwordHash,
+      input.password,
+    );
+    if (!passwordMatches || !user.isActive) {
+      if (user.isActive) {
+        const lockedNow = await this.authRepo.recordStaffFailedLogin(
+          user.id,
+          MAX_FAILED_ATTEMPTS,
+          LOCKOUT_MINUTES,
+        );
+        if (lockedNow) {
+          throw new AccountLockedDomainError(
+            "Account has been locked for 15 minutes due to repeated failed attempts.",
+          );
+        }
+      }
+      throw new UnauthorizedDomainError("Invalid email or password.", "INVALID_CREDENTIALS");
+    }
+
+    if (input.surface === "platform") {
+      if (user.platformRole !== "SUPER_ADMIN") {
+        throw new ForbiddenDomainError(
+          "Platform Super-Admin role is required.",
+          "PLATFORM_ROLE_REQUIRED",
+        );
+      }
+
+      if (!user.mfaSecretEnc) {
+        throw new ForbiddenDomainError(
+          "Platform Super-Admin TOTP MFA enrollment is required.",
+          "MFA_ENROLLMENT_REQUIRED",
+        );
+      }
+
+      if (!input.mfaCode) {
+        throw new UnauthorizedDomainError(
+          "TOTP authenticator code is required for Platform control plane login.",
+          "MFA_CODE_REQUIRED",
+        );
+      }
+
+      const mfaValid = this.totpMfa.verifyEncryptedTotp(user.mfaSecretEnc, input.mfaCode);
+      if (!mfaValid) {
+        const lockedNow = await this.authRepo.recordStaffFailedLogin(
+          user.id,
+          MAX_FAILED_ATTEMPTS,
+          LOCKOUT_MINUTES,
+        );
+        if (lockedNow) {
+          throw new AccountLockedDomainError(
+            "Account has been locked for 15 minutes due to repeated failed attempts.",
+          );
+        }
+        throw new UnauthorizedDomainError("Invalid TOTP authenticator code.", "INVALID_MFA_CODE");
+      }
+
+      await this.authRepo.resetStaffFailedLogin(user.id);
+      await this.authRepo.recordPlatformLoginAudit(
+        user.id,
+        requestId,
+        correlation?.ipAddress ?? null,
+      );
+
+      const rawRefresh = this.passwordHasher.generateOpaqueToken(48);
+      const tokenFamilyId = uuidv7();
+      await this.authRepo.createStaffRefreshToken({
+        id: uuidv7(),
+        userId: user.id,
+        tenantId: null,
+        actorAudience: "PLATFORM",
+        tokenFamilyId,
+        tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
+        expiresAt: new Date(Date.now() + this.refreshTtlMs),
+      });
+
+      const accessToken = await this.signAccessToken({
+        sub: user.id,
+        aud: "retail-erp:platform",
+        actorType: "PLATFORM",
+        jti: uuidv7(),
+      });
+
+      return {
+        accessToken,
+        refreshToken: rawRefresh,
+        csrfToken: this.passwordHasher.generateOpaqueToken(32),
+        refreshCookieMaxAgeMs: this.refreshTtlMs,
+        expiresInSeconds: this.accessTtlSeconds,
+        audience: "retail-erp:platform",
+        actorType: "PLATFORM",
+        requiresTenantSelection: false,
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+        },
+        tenant: null,
+        customer: null,
+        memberships: [],
+        permissions: [],
+      };
+    }
+
+    await this.authRepo.resetStaffFailedLogin(user.id);
+
+    const activeMemberships = user.memberships.filter((m) => m.status === "ACTIVE");
+    if (activeMemberships.length === 0) {
+      throw new ForbiddenDomainError(
+        "No active tenant membership found for this user.",
+        "NO_ACTIVE_MEMBERSHIP",
+      );
+    }
+
+    let selectedMembership: StaffMembershipSummary | undefined;
+    if (input.tenantSlug) {
+      const targetSlug = input.tenantSlug.trim().toLowerCase();
+      selectedMembership = activeMemberships.find((m) => m.tenantSlug === targetSlug);
+      if (!selectedMembership) {
+        throw new ForbiddenDomainError(
+          "User does not have an active membership for the requested shop.",
+          "MEMBERSHIP_NOT_FOUND",
+        );
+      }
+    } else if (activeMemberships.length === 1) {
+      selectedMembership = activeMemberships[0];
+    }
+
+    if (!selectedMembership) {
+      const rawRefresh = this.passwordHasher.generateOpaqueToken(48);
+      await this.authRepo.createStaffRefreshToken({
+        id: uuidv7(),
+        userId: user.id,
+        tenantId: null,
+        actorAudience: "STAFF",
+        tokenFamilyId: uuidv7(),
+        tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
+        expiresAt: new Date(Date.now() + this.refreshTtlMs),
+      });
+
+      const accessToken = await this.signAccessToken({
+        sub: user.id,
+        aud: "retail-erp:staff",
+        actorType: "PRE_TENANT_STAFF",
+        jti: uuidv7(),
+      });
+
+      return {
+        accessToken,
+        refreshToken: rawRefresh,
+        csrfToken: this.passwordHasher.generateOpaqueToken(32),
+        refreshCookieMaxAgeMs: this.refreshTtlMs,
+        expiresInSeconds: this.accessTtlSeconds,
+        audience: "retail-erp:staff",
+        actorType: "PRE_TENANT_STAFF",
+        requiresTenantSelection: true,
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+        },
+        tenant: null,
+        customer: null,
+        memberships: activeMemberships,
+        permissions: [],
+      };
+    }
+
+    if (selectedMembership.tenantStatus === "SUSPENDED") {
+      throw new ForbiddenDomainError(
+        "This tenant account is currently suspended.",
+        "TENANT_SUSPENDED",
+      );
+    }
+
+    return this.buildStaffTenantSession({
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        platformRole: user.platformRole,
+      },
+      membership: selectedMembership,
+      memberships: activeMemberships,
+      requestId,
+      auditAction: "STAFF_LOGIN_SUCCEEDED",
+    });
+  }
+
+  async listStaffMemberships(userId: string): Promise<readonly StaffMembershipSummary[]> {
+    const user = await this.authRepo.findStaffUserById(userId);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedDomainError("User account is not active.", "INVALID_SESSION");
+    }
+    return user.memberships.filter((m) => m.status === "ACTIVE");
+  }
+
+  async switchStaffTenant(input: {
+    readonly userId: string;
+    readonly tenantId: string;
+  }): Promise<AuthSessionResult> {
+    const requestId = this.getRequestId();
+    const user = await this.authRepo.findStaffUserById(input.userId);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedDomainError("User account is not active.", "INVALID_SESSION");
+    }
+
+    const activeMemberships = user.memberships.filter((m) => m.status === "ACTIVE");
+    const targetMembership = activeMemberships.find((m) => m.tenantId === input.tenantId);
+    if (!targetMembership) {
+      throw new ForbiddenDomainError(
+        "You do not belong to the requested tenant.",
+        "TENANT_ACCESS_DENIED",
+      );
+    }
+    if (targetMembership.tenantStatus === "SUSPENDED") {
+      throw new ForbiddenDomainError(
+        "This tenant account is currently suspended.",
+        "TENANT_SUSPENDED",
+      );
+    }
+
+    return this.buildStaffTenantSession({
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        platformRole: user.platformRole,
+      },
+      membership: targetMembership,
+      memberships: activeMemberships,
+      requestId,
+      auditAction: "STAFF_TENANT_SWITCHED",
+    });
+  }
+
+  async portalLogin(input: {
+    readonly tenantSlug: string;
+    readonly phone: string;
+    readonly passcode: string;
+  }): Promise<AuthSessionResult> {
+    const requestId = this.getRequestId();
+    const tenant = await this.authRepo.findTenantBySlug(input.tenantSlug.trim().toLowerCase());
+    if (!tenant) {
+      await this.passwordHasher.hashSecret(input.passcode);
+      throw new UnauthorizedDomainError(
+        "Invalid store, phone, or passcode.",
+        "INVALID_CREDENTIALS",
+      );
+    }
+
+    const normalizedPhone = normalizePhone(input.phone);
+    const candidate = await this.authRepo.findCustomerPortalCandidate(
+      tenant.id,
+      normalizedPhone,
+      requestId,
+    );
+
+    if (!candidate) {
+      await this.passwordHasher.hashSecret(input.passcode);
+      throw new UnauthorizedDomainError(
+        "Invalid store, phone, or passcode.",
+        "INVALID_CREDENTIALS",
+      );
+    }
+
+    if (candidate.lockedUntil && candidate.lockedUntil.getTime() > Date.now()) {
+      throw new AccountLockedDomainError(
+        "Customer portal access is temporarily locked due to repeated failed passcodes.",
+      );
+    }
+
+    const passcodeValid = await this.passwordHasher.verifySecret(
+      candidate.passcodeHash,
+      input.passcode,
+    );
+
+    if (
+      !passcodeValid ||
+      !candidate.isUserActive ||
+      !candidate.isCustomerActive ||
+      candidate.isCustomerArchived
+    ) {
+      if (candidate.isUserActive && candidate.isCustomerActive && !candidate.isCustomerArchived) {
+        const lockedNow = await this.authRepo.recordCustomerPortalFailedLogin(
+          tenant.id,
+          candidate.id,
+          MAX_FAILED_ATTEMPTS,
+          LOCKOUT_MINUTES,
+          requestId,
+        );
+        if (lockedNow) {
+          throw new AccountLockedDomainError(
+            "Customer portal access locked for 15 minutes after repeated failed attempts.",
+          );
+        }
+      }
+      throw new UnauthorizedDomainError(
+        "Invalid store, phone, or passcode.",
+        "INVALID_CREDENTIALS",
+      );
+    }
+
+    if (tenant.status === "SUSPENDED") {
+      throw new ForbiddenDomainError(
+        "This store account is currently suspended.",
+        "TENANT_SUSPENDED",
+      );
+    }
+
+    const rawRefresh = `${PORTAL_TOKEN_PREFIX}${tenant.id}_${this.passwordHasher.generateOpaqueToken(40)}`;
+    const tokenFamilyId = uuidv7();
+    await this.authRepo.completeCustomerPortalLogin({
+      tenantId: tenant.id,
+      customerUserId: candidate.id,
+      tokenId: uuidv7(),
+      tokenFamilyId,
+      tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
+      expiresAt: new Date(Date.now() + this.refreshTtlMs),
+      requestId,
+    });
+
+    await this.recordSystemTenantAudit({
+      tenantId: tenant.id,
+      actorId: candidate.id,
+      action: "CUSTOMER_PORTAL_LOGIN_SUCCEEDED",
+      entityType: "CUSTOMER_USER",
+      entityId: candidate.id,
+      newValues: { customerId: candidate.customerId, phone: candidate.phone },
+      requestId,
+    });
+
+    const accessToken = await this.signAccessToken({
+      sub: candidate.id,
+      aud: "retail-erp:portal",
+      actorType: "CUSTOMER",
+      tenantId: tenant.id,
+      customerId: candidate.customerId,
+      jti: uuidv7(),
+    });
+
+    return {
+      accessToken,
+      refreshToken: rawRefresh,
+      refreshCookieMaxAgeMs: this.refreshTtlMs,
+      expiresInSeconds: this.accessTtlSeconds,
+      audience: "retail-erp:portal",
+      actorType: "CUSTOMER",
+      requiresTenantSelection: false,
+      user: {
+        id: candidate.id,
+        email: candidate.email,
+        fullName: candidate.customerName,
+        phone: candidate.phone,
+      },
+      tenant,
+      customer: {
+        id: candidate.customerId,
+        code: candidate.customerCode,
+        name: candidate.customerName,
+        phone: candidate.phone,
+      },
+      memberships: [],
+      permissions: [],
+    };
+  }
+
+  async refreshSession(rawRefreshToken: string | undefined): Promise<AuthSessionResult> {
+    if (!rawRefreshToken || rawRefreshToken.trim().length === 0) {
+      throw new UnauthorizedDomainError("Missing refresh token.", "MISSING_REFRESH_TOKEN");
+    }
+
+    const trimmed = rawRefreshToken.trim();
+    const requestId = this.getRequestId();
+    const portalMatch = PORTAL_TOKEN_PATTERN.exec(trimmed);
+
+    if (portalMatch && portalMatch[1]) {
+      return this.refreshPortalSession(portalMatch[1], trimmed, requestId);
+    }
+
+    return this.refreshStaffOrPlatformSession(trimmed, requestId);
+  }
+
+  async logoutSession(rawRefreshToken: string | undefined): Promise<void> {
+    if (!rawRefreshToken || rawRefreshToken.trim().length === 0) {
+      return;
+    }
+
+    const trimmed = rawRefreshToken.trim();
+    const requestId = this.getRequestId();
+    const tokenHash = this.passwordHasher.sha256Hex(trimmed);
+    const portalMatch = PORTAL_TOKEN_PATTERN.exec(trimmed);
+
+    if (portalMatch && portalMatch[1]) {
+      const tenantId = portalMatch[1];
+      const tokenRow = await this.authRepo.findCustomerRefreshTokenByHash(
+        tenantId,
+        tokenHash,
+        requestId,
+      );
+      if (tokenRow) {
+        await this.authRepo.revokeCustomerTokenFamily(tenantId, tokenRow.tokenFamilyId, requestId);
+      }
+      return;
+    }
+
+    const staffTokenRow = await this.authRepo.findStaffRefreshTokenByHash(tokenHash);
+    if (staffTokenRow) {
+      await this.authRepo.revokeStaffTokenFamily(staffTokenRow.tokenFamilyId);
+    }
+  }
+
+  async getMe(principal: AuthenticatedPrincipal): Promise<MeResponseResult> {
+    if (principal.actorType === "CUSTOMER") {
+      const tenant = await this.authRepo.findTenantById(principal.tenantId);
+      const identity = await this.authRepo.findCustomerPortalIdentityById(
+        principal.tenantId,
+        principal.actorId,
+        principal.customerId,
+        principal.requestId,
+      );
+      if (!tenant || !identity) {
+        throw new UnauthorizedDomainError("Customer portal session is invalid.", "INVALID_SESSION");
+      }
+
+      return {
+        actorType: "CUSTOMER",
+        audience: "retail-erp:portal",
+        user: {
+          id: identity.id,
+          email: identity.email,
+          fullName: identity.customerName,
+        },
+        tenant,
+        customer: {
+          id: identity.customerId,
+          code: identity.customerCode,
+          name: identity.customerName,
+          phone: identity.phone,
+        },
+        memberships: [],
+        permissions: [],
+      };
+    }
+
+    const user = await this.authRepo.findStaffUserById(principal.actorId);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedDomainError("User session is invalid.", "INVALID_SESSION");
+    }
+
+    if (principal.actorType === "PLATFORM") {
+      return {
+        actorType: "PLATFORM",
+        audience: "retail-erp:platform",
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+        },
+        tenant: null,
+        customer: null,
+        memberships: [],
+        permissions: [],
+      };
+    }
+
+    const activeMemberships = user.memberships.filter((m) => m.status === "ACTIVE");
+    if (principal.actorType === "PRE_TENANT_STAFF") {
+      return {
+        actorType: "PRE_TENANT_STAFF",
+        audience: "retail-erp:staff",
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+        },
+        tenant: null,
+        customer: null,
+        memberships: activeMemberships,
+        permissions: [],
+      };
+    }
+
+    const activeTenant = activeMemberships.find((m) => m.tenantId === principal.tenantId);
+    return {
+      actorType: "STAFF",
+      audience: "retail-erp:staff",
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        platformRole: user.platformRole,
+      },
+      tenant: activeTenant ? toTenantSummary(activeTenant) : null,
+      customer: null,
+      branchId: principal.branchId,
+      allowedBranchIds: principal.allowedBranchIds,
+      maxDiscountPercent: principal.maxDiscountPercent,
+      memberships: activeMemberships,
+      permissions: principal.permissions,
+    };
+  }
+
+  private async refreshStaffOrPlatformSession(
+    rawToken: string,
+    requestId: string,
+  ): Promise<AuthSessionResult> {
+    const nextRawRefresh = this.passwordHasher.generateOpaqueToken(48);
+    const result = await this.authRepo.consumeAndRotateStaffRefreshToken({
+      tokenHash: this.passwordHasher.sha256Hex(rawToken),
+      nextId: uuidv7(),
+      nextTokenHash: this.passwordHasher.sha256Hex(nextRawRefresh),
+      expiresAt: new Date(Date.now() + this.refreshTtlMs),
+    });
+
+    switch (result.status) {
+      case "NOT_FOUND":
+        throw new UnauthorizedDomainError("Invalid refresh token.", "INVALID_REFRESH_TOKEN");
+      case "REUSED":
+        throw new UnauthorizedDomainError(
+          "Refresh token reuse detected. Session family revoked.",
+          "REFRESH_TOKEN_REUSED",
+        );
+      case "EXPIRED":
+        throw new UnauthorizedDomainError("Refresh token expired.", "REFRESH_TOKEN_EXPIRED");
+      case "USER_INACTIVE":
+        throw new UnauthorizedDomainError("User account is inactive.", "INVALID_SESSION");
+      case "PLATFORM_ROLE_REQUIRED":
+        throw new ForbiddenDomainError(
+          "Platform Super-Admin role required.",
+          "PLATFORM_ROLE_REQUIRED",
+        );
+      case "MEMBERSHIP_INACTIVE":
+        throw new ForbiddenDomainError(
+          "Tenant membership is no longer active.",
+          "MEMBERSHIP_INACTIVE",
+        );
+      case "TENANT_SUSPENDED":
+        throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
+      case "ROTATED":
+        break;
+    }
+
+    const { user, actorAudience, membership } = result;
+    if (actorAudience === "PLATFORM") {
+      const accessToken = await this.signAccessToken({
+        sub: user.id,
+        aud: "retail-erp:platform",
+        actorType: "PLATFORM",
+        jti: uuidv7(),
+      });
+
+      return {
+        accessToken,
+        refreshToken: nextRawRefresh,
+        csrfToken: this.passwordHasher.generateOpaqueToken(32),
+        refreshCookieMaxAgeMs: this.refreshTtlMs,
+        expiresInSeconds: this.accessTtlSeconds,
+        audience: "retail-erp:platform",
+        actorType: "PLATFORM",
+        requiresTenantSelection: false,
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+        },
+        tenant: null,
+        customer: null,
+        memberships: [],
+        permissions: [],
+      };
+    }
+
+    const activeMemberships = user.memberships.filter((m) => m.status === "ACTIVE");
+    if (!membership) {
+      const accessToken = await this.signAccessToken({
+        sub: user.id,
+        aud: "retail-erp:staff",
+        actorType: "PRE_TENANT_STAFF",
+        jti: uuidv7(),
+      });
+
+      return {
+        accessToken,
+        refreshToken: nextRawRefresh,
+        csrfToken: this.passwordHasher.generateOpaqueToken(32),
+        refreshCookieMaxAgeMs: this.refreshTtlMs,
+        expiresInSeconds: this.accessTtlSeconds,
+        audience: "retail-erp:staff",
+        actorType: "PRE_TENANT_STAFF",
+        requiresTenantSelection: true,
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+        },
+        tenant: null,
+        customer: null,
+        memberships: activeMemberships,
+        permissions: [],
+      };
+    }
+
+    const authz = await this.authRepo.resolveStaffAuthorization(
+      membership.tenantId,
+      user.id,
+      membership.membershipId,
+      requestId,
+    );
+
+    const accessToken = await this.signAccessToken({
+      sub: user.id,
+      aud: "retail-erp:staff",
+      actorType: "STAFF",
+      tenantId: membership.tenantId,
+      membershipId: membership.membershipId,
+      jti: uuidv7(),
+    });
+
+    return {
+      accessToken,
+      refreshToken: nextRawRefresh,
+      csrfToken: this.passwordHasher.generateOpaqueToken(32),
+      refreshCookieMaxAgeMs: this.refreshTtlMs,
+      expiresInSeconds: this.accessTtlSeconds,
+      audience: "retail-erp:staff",
+      actorType: "STAFF",
+      requiresTenantSelection: false,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        platformRole: user.platformRole,
+      },
+      tenant: toTenantSummary(membership),
+      customer: null,
+      branchId: authz.branchId,
+      allowedBranchIds: authz.allowedBranchIds,
+      maxDiscountPercent: authz.maxDiscountPercent,
+      memberships: activeMemberships,
+      permissions: authz.permissions,
+    };
+  }
+
+  private async refreshPortalSession(
+    tenantId: string,
+    rawToken: string,
+    requestId: string,
+  ): Promise<AuthSessionResult> {
+    const nextRawRefresh = `${PORTAL_TOKEN_PREFIX}${tenantId}_${this.passwordHasher.generateOpaqueToken(40)}`;
+    const result = await this.authRepo.consumeAndRotateCustomerRefreshToken({
+      tenantId,
+      tokenHash: this.passwordHasher.sha256Hex(rawToken),
+      nextId: uuidv7(),
+      nextTokenHash: this.passwordHasher.sha256Hex(nextRawRefresh),
+      expiresAt: new Date(Date.now() + this.refreshTtlMs),
+      requestId,
+    });
+
+    switch (result.status) {
+      case "NOT_FOUND":
+        throw new UnauthorizedDomainError("Invalid refresh token.", "INVALID_REFRESH_TOKEN");
+      case "REUSED":
+        throw new UnauthorizedDomainError(
+          "Refresh token reuse detected. Session family revoked.",
+          "REFRESH_TOKEN_REUSED",
+        );
+      case "EXPIRED":
+        throw new UnauthorizedDomainError("Refresh token expired.", "REFRESH_TOKEN_EXPIRED");
+      case "TENANT_SUSPENDED":
+        throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
+      case "CUSTOMER_INACTIVE":
+        throw new UnauthorizedDomainError(
+          "Customer portal account is inactive.",
+          "INVALID_SESSION",
+        );
+      case "ROTATED":
+        break;
+    }
+
+    const { tenant, identity } = result;
+    const accessToken = await this.signAccessToken({
+      sub: identity.id,
+      aud: "retail-erp:portal",
+      actorType: "CUSTOMER",
+      tenantId: tenant.id,
+      customerId: identity.customerId,
+      jti: uuidv7(),
+    });
+
+    return {
+      accessToken,
+      refreshToken: nextRawRefresh,
+      refreshCookieMaxAgeMs: this.refreshTtlMs,
+      expiresInSeconds: this.accessTtlSeconds,
+      audience: "retail-erp:portal",
+      actorType: "CUSTOMER",
+      requiresTenantSelection: false,
+      user: {
+        id: identity.id,
+        email: identity.email,
+        fullName: identity.customerName,
+        phone: identity.phone,
+      },
+      tenant,
+      customer: {
+        id: identity.customerId,
+        code: identity.customerCode,
+        name: identity.customerName,
+        phone: identity.phone,
+      },
+      memberships: [],
+      permissions: [],
+    };
+  }
+
+  private async buildStaffTenantSession(input: {
+    readonly user: {
+      readonly id: string;
+      readonly email: string;
+      readonly fullName: string;
+      readonly platformRole: "NONE" | "SUPER_ADMIN";
+    };
+    readonly membership: StaffMembershipSummary;
+    readonly memberships: readonly StaffMembershipSummary[];
+    readonly requestId: string;
+    readonly auditAction: string;
+  }): Promise<AuthSessionResult> {
+    const authz: StaffAuthorizationRecord = await this.authRepo.resolveStaffAuthorization(
+      input.membership.tenantId,
+      input.user.id,
+      input.membership.membershipId,
+      input.requestId,
+    );
+
+    const rawRefresh = this.passwordHasher.generateOpaqueToken(48);
+    await this.authRepo.createStaffRefreshToken({
+      id: uuidv7(),
+      userId: input.user.id,
+      tenantId: input.membership.tenantId,
+      actorAudience: "STAFF",
+      tokenFamilyId: uuidv7(),
+      tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
+      expiresAt: new Date(Date.now() + this.refreshTtlMs),
+    });
+
+    await this.recordSystemTenantAudit({
+      tenantId: input.membership.tenantId,
+      actorId: input.user.id,
+      action: input.auditAction,
+      entityType: "USER",
+      entityId: input.user.id,
+      newValues: { membershipId: input.membership.membershipId },
+      requestId: input.requestId,
+    });
+
+    const accessToken = await this.signAccessToken({
+      sub: input.user.id,
+      aud: "retail-erp:staff",
+      actorType: "STAFF",
+      tenantId: input.membership.tenantId,
+      membershipId: input.membership.membershipId,
+      jti: uuidv7(),
+    });
+
+    return {
+      accessToken,
+      refreshToken: rawRefresh,
+      csrfToken: this.passwordHasher.generateOpaqueToken(32),
+      refreshCookieMaxAgeMs: this.refreshTtlMs,
+      expiresInSeconds: this.accessTtlSeconds,
+      audience: "retail-erp:staff",
+      actorType: "STAFF",
+      requiresTenantSelection: false,
+      user: input.user,
+      tenant: toTenantSummary(input.membership),
+      customer: null,
+      branchId: authz.branchId,
+      allowedBranchIds: authz.allowedBranchIds,
+      maxDiscountPercent: authz.maxDiscountPercent,
+      memberships: input.memberships,
+      permissions: authz.permissions,
+    };
+  }
+
+  private async recordSystemTenantAudit(input: {
+    readonly tenantId: string;
+    readonly actorId: string;
+    readonly action: string;
+    readonly entityType: string;
+    readonly entityId: string;
+    readonly newValues: Record<string, unknown>;
+    readonly requestId: string;
+  }): Promise<void> {
+    await this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: input.tenantId,
+        actorId: input.actorId,
+        requestId: input.requestId,
+      },
+      async () => {
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: input.tenantId,
+          actorId: input.actorId,
+          actorType: "SYSTEM",
+          action: input.action,
+          entityType: input.entityType,
+          entityId: input.entityId,
+          newValues: input.newValues,
+          requestId: input.requestId,
+        });
+      },
+    );
+  }
+
+  private async signAccessToken(payload: JwtClaimsPayload): Promise<string> {
+    const secret = this.configService.get<string>("JWT_ACCESS_SECRET");
+    if (!secret) {
+      throw new Error("JWT_ACCESS_SECRET must be configured.");
+    }
+    return this.jwtService.signAsync(payload, {
+      secret,
+      issuer: "retail-erp-api",
+      expiresIn: `${this.accessTtlSeconds}s`,
+    });
+  }
+
+  private getRequestId(): string {
+    return requestCorrelationStorage.getStore()?.requestId ?? uuidv7();
+  }
+}
+
+function toTenantSummary(m: StaffMembershipSummary): TenantSummaryRecord {
+  return {
+    id: m.tenantId,
+    slug: m.tenantSlug,
+    name: m.tenantName,
+    status: m.tenantStatus,
+    defaultCurrency: m.defaultCurrency,
+    currencyScale: m.currencyScale,
+    timezone: m.timezone,
+  };
+}

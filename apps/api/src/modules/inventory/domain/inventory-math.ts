@@ -1,0 +1,167 @@
+import {
+  type DecimalInput,
+  divideMoney,
+  roundMoney,
+  roundQuantity,
+  toDecimal,
+} from "@retail-erp/shared-utils";
+import { ValidationDomainError } from "../../../common/domain/domain-error.js";
+
+export type ExactDecimal = ReturnType<typeof toDecimal>;
+
+function parseFiniteDecimal(raw: DecimalInput, fieldName: string): ExactDecimal {
+  try {
+    const dec = toDecimal(raw);
+    if (!dec.isFinite()) {
+      throw new Error("non-finite");
+    }
+    return dec;
+  } catch {
+    throw new ValidationDomainError(
+      `${fieldName} must be a valid decimal number.`,
+      "INVALID_DECIMAL_VALUE",
+    );
+  }
+}
+
+/**
+ * Validates signed quantity against 4-decimal scale and unit fractional rules (OBD-03).
+ */
+export function parseSignedUnitQuantity(
+  rawQuantity: DecimalInput,
+  allowsDecimal: boolean,
+  fieldName = "quantityDelta",
+): ExactDecimal {
+  const decimal = parseFiniteDecimal(rawQuantity, fieldName);
+  const rounded = toDecimal(roundQuantity(decimal, 4));
+  if (!decimal.equals(rounded)) {
+    throw new ValidationDomainError(
+      `${fieldName} cannot have more than 4 fractional digits.`,
+      "INVALID_QUANTITY_PRECISION",
+    );
+  }
+  if (rounded.isZero()) {
+    throw new ValidationDomainError(`${fieldName} must not be zero.`, "ZERO_QUANTITY_NOT_ALLOWED");
+  }
+  if (!allowsDecimal && !rounded.abs().isInteger()) {
+    throw new ValidationDomainError(
+      "This measurement unit does not allow fractional quantities.",
+      "DECIMAL_QUANTITY_NOT_ALLOWED",
+    );
+  }
+  return rounded;
+}
+
+/**
+ * Validates strictly positive quantity against 4-decimal scale and unit fractional rules (OBD-03).
+ */
+export function parsePositiveUnitQuantity(
+  rawQuantity: DecimalInput,
+  allowsDecimal: boolean,
+  fieldName = "quantity",
+): ExactDecimal {
+  const parsed = parseSignedUnitQuantity(rawQuantity, allowsDecimal, fieldName);
+  if (parsed.lte(0)) {
+    throw new ValidationDomainError(
+      `${fieldName} must be greater than zero.`,
+      "POSITIVE_QUANTITY_REQUIRED",
+    );
+  }
+  return parsed;
+}
+
+export function convertToBaseQuantity(
+  inputQuantity: DecimalInput,
+  factorToBase: DecimalInput,
+): ExactDecimal {
+  const qty = parseFiniteDecimal(inputQuantity, "quantity");
+  const factor = parseFiniteDecimal(factorToBase, "factorToBase");
+  if (factor.lte(0)) {
+    throw new ValidationDomainError(
+      "Conversion factor must be strictly positive.",
+      "INVALID_CONVERSION_FACTOR",
+    );
+  }
+  return toDecimal(roundQuantity(qty.times(factor), 4));
+}
+
+export function calculateBaseUnitCostFromPurchaseUnit(
+  unitCost: DecimalInput,
+  factorToBase: DecimalInput,
+): ExactDecimal {
+  const cost = parseFiniteDecimal(unitCost, "unitCost");
+  const factor = parseFiniteDecimal(factorToBase, "factorToBase");
+  if (cost.isNegative()) {
+    throw new ValidationDomainError("unitCost cannot be negative.", "INVALID_UNIT_COST");
+  }
+  if (factor.lte(0)) {
+    throw new ValidationDomainError(
+      "Conversion factor must be strictly positive.",
+      "INVALID_CONVERSION_FACTOR",
+    );
+  }
+  return toDecimal(divideMoney(cost, factor, 4));
+}
+
+/**
+ * Weighted Average Cost (OBD-04):
+ * Resets directly to incoming unit cost when prior stock is zero or negative.
+ */
+export function calculateWeightedAverageCost(params: {
+  readonly priorQtyOnHand: DecimalInput;
+  readonly priorAvgCost: DecimalInput;
+  readonly incomingBaseQty: DecimalInput;
+  readonly incomingBaseUnitCost: DecimalInput;
+}): string {
+  const priorQty = parseFiniteDecimal(params.priorQtyOnHand, "priorQtyOnHand");
+  const priorAvg = parseFiniteDecimal(params.priorAvgCost, "priorAvgCost");
+  const incomingQty = parseFiniteDecimal(params.incomingBaseQty, "incomingBaseQty");
+  const incomingCost = parseFiniteDecimal(params.incomingBaseUnitCost, "incomingBaseUnitCost");
+
+  if (incomingQty.lte(0)) {
+    throw new ValidationDomainError(
+      "Incoming base quantity must be positive for WAC calculation.",
+      "INVALID_WAC_INPUT",
+    );
+  }
+  if (incomingCost.isNegative()) {
+    throw new ValidationDomainError(
+      "Incoming base unit cost cannot be negative.",
+      "INVALID_UNIT_COST",
+    );
+  }
+
+  if (priorQty.lte(0)) {
+    return roundMoney(incomingCost, 4);
+  }
+
+  const totalQty = priorQty.plus(incomingQty);
+  const totalValue = priorQty.times(priorAvg).plus(incomingQty.times(incomingCost));
+  return divideMoney(totalValue, totalQty, 4);
+}
+
+export function ensureNonNegativeBalance(
+  currentQty: DecimalInput,
+  baseQtyDelta: DecimalInput,
+  allowNegativeStock = false,
+  reservedQty: DecimalInput = "0",
+): string {
+  const current = parseFiniteDecimal(currentQty, "currentQty");
+  const reserved = parseFiniteDecimal(reservedQty, "reservedQty");
+  const delta = parseFiniteDecimal(baseQtyDelta, "quantityDelta");
+  const next = toDecimal(roundQuantity(current.plus(delta), 4));
+  const nextAvailable = toDecimal(roundQuantity(current.minus(reserved).plus(delta), 4));
+  if (!allowNegativeStock && delta.isNegative() && nextAvailable.isNegative()) {
+    throw new ValidationDomainError(
+      "Insufficient available stock on hand. Negative stock balances are not allowed.",
+      "INSUFFICIENT_STOCK",
+    );
+  }
+  if (!allowNegativeStock && next.isNegative()) {
+    throw new ValidationDomainError(
+      "Insufficient stock on hand. Negative stock balances are not allowed.",
+      "INSUFFICIENT_STOCK",
+    );
+  }
+  return next.toFixed(4);
+}

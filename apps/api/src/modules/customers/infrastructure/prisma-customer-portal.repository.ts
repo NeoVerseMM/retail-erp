@@ -1,0 +1,349 @@
+import { Injectable } from "@nestjs/common";
+import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
+import type {
+  CustomerPortalRepositoryPort,
+  PortalCustomerProfileRecord,
+  PortalInvoiceDetailRecord,
+  PortalInvoiceSummaryRecord,
+  PortalLoyaltyLedgerRecord,
+  PortalReceiptDetailRecord,
+  PortalReceiptSummaryRecord,
+} from "../domain/customer-portal.repository.js";
+
+const PORTAL_VISIBLE_INVOICE_STATUSES = ["FINALIZED", "MIGRATED", "VOIDED"] as const;
+
+@Injectable()
+export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryPort {
+  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+
+  async findOwnProfile(
+    customerId: string,
+    customerUserId: string,
+  ): Promise<PortalCustomerProfileRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    // Strict Pattern C queries only (customer_users, customers, invoices, loyalty_accounts, platform.tenants)
+    const user = await tx.customerUser.findFirst({
+      where: {
+        id: customerUserId,
+        customerId,
+      },
+      include: {
+        customer: true,
+        tenant: true,
+      },
+    });
+    if (!user) {
+      return null;
+    }
+
+    const arAgg = await tx.invoice.aggregate({
+      where: {
+        customerId,
+        status: { in: ["FINALIZED", "MIGRATED"] },
+      },
+      _sum: { outstandingAmount: true },
+    });
+    const loyaltyAccount = await tx.loyaltyAccount.findFirst({
+      where: { customerId },
+      select: { currentBalance: true },
+    });
+
+    return {
+      customerId: user.customer.id,
+      customerUserId: user.id,
+      tenantId: user.tenantId,
+      tenantSlug: user.tenant.slug,
+      tenantName: user.tenant.name,
+      defaultCurrency: user.tenant.defaultCurrency,
+      currencyScale: user.tenant.currencyScale,
+      code: user.customer.code,
+      name: user.customer.name,
+      phone: user.phone,
+      email: user.email ?? user.customer.email,
+      address: user.customer.address,
+      creditLimit: user.customer.creditLimit ? user.customer.creditLimit.toFixed(4) : null,
+      outstandingArBalance: (arAgg._sum.outstandingAmount ?? 0).toString(),
+      loyaltyBalance: loyaltyAccount ? loyaltyAccount.currentBalance.toFixed(4) : "0.0000",
+      isActive: user.isActive && user.customer.isActive && user.customer.archivedAt === null,
+      lastLoginAt: user.lastLoginAt,
+    };
+  }
+
+  async listOwnInvoices(input: {
+    readonly customerId: string;
+    readonly page: number;
+    readonly limit: number;
+    readonly sortOrder: "asc" | "desc";
+    readonly status?: "FINALIZED" | "MIGRATED" | "VOIDED";
+    readonly unpaidOnly: boolean;
+  }): Promise<{
+    readonly items: readonly PortalInvoiceSummaryRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const where: Prisma.InvoiceWhereInput = {
+      customerId: input.customerId,
+      status: input.status ? input.status : { in: [...PORTAL_VISIBLE_INVOICE_STATUSES] },
+      ...(input.unpaidOnly ? { outstandingAmount: { gt: 0 } } : {}),
+    };
+
+    const totalItems = await tx.invoice.count({ where });
+    const rows = await tx.invoice.findMany({
+      where,
+      orderBy: [{ issuedAt: input.sortOrder === "asc" ? "asc" : "desc" }, { id: "asc" }],
+      skip: (input.page - 1) * input.limit,
+      take: input.limit,
+    });
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        invoiceNumber: row.invoiceNumber,
+        originalInvoiceNumber: row.originalInvoiceNumber,
+        sourceType: row.sourceType,
+        status: row.status,
+        issuedAt: row.issuedAt,
+        dueAt: row.dueAt,
+        subtotal: row.subtotal.toFixed(4),
+        discountTotal: row.discountTotal.toFixed(4),
+        taxTotal: row.taxTotal.toFixed(4),
+        grandTotal: row.grandTotal.toFixed(4),
+        paidTotal: row.paidTotal.toFixed(4),
+        creditedTotal: row.creditedTotal.toFixed(4),
+        returnedTotal: row.returnedTotal.toFixed(4),
+        outstandingAmount: row.outstandingAmount.toFixed(4),
+      })),
+      totalItems,
+    };
+  }
+
+  async findOwnInvoiceById(
+    customerId: string,
+    invoiceId: string,
+  ): Promise<PortalInvoiceDetailRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    // Pattern C tables ONLY (invoices, invoice_items, invoice_discounts, payment_allocations, payments)
+    const row = await tx.invoice.findFirst({
+      where: {
+        id: invoiceId,
+        customerId,
+        status: { in: [...PORTAL_VISIBLE_INVOICE_STATUSES] },
+      },
+      include: {
+        items: { orderBy: { id: "asc" } },
+        discounts: { orderBy: { createdAt: "asc" } },
+        allocations: {
+          where: { reversedAt: null },
+          include: {
+            payment: {
+              select: {
+                paymentNumber: true,
+                paymentMethod: true,
+                paidAt: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+
+    if (!row) {
+      return null;
+    }
+
+    return {
+      id: row.id,
+      invoiceNumber: row.invoiceNumber,
+      originalInvoiceNumber: row.originalInvoiceNumber,
+      sourceType: row.sourceType,
+      status: row.status,
+      issuedAt: row.issuedAt,
+      dueAt: row.dueAt,
+      subtotal: row.subtotal.toFixed(4),
+      discountTotal: row.discountTotal.toFixed(4),
+      taxTotal: row.taxTotal.toFixed(4),
+      grandTotal: row.grandTotal.toFixed(4),
+      paidTotal: row.paidTotal.toFixed(4),
+      creditedTotal: row.creditedTotal.toFixed(4),
+      returnedTotal: row.returnedTotal.toFixed(4),
+      outstandingAmount: row.outstandingAmount.toFixed(4),
+      notes: row.notes,
+      items: row.items.map((item) => ({
+        id: item.id,
+        descriptionSnapshot: item.descriptionSnapshot,
+        quantity: item.quantity.toFixed(4),
+        unitPrice: item.actualUnitPrice.toFixed(4),
+        discountAmount: item.discountAmount.toFixed(4),
+        taxRate: item.taxRate.toFixed(2),
+        taxAmount: item.taxAmount.toFixed(4),
+        lineTotal: item.lineTotal.toFixed(4),
+      })),
+      discounts: row.discounts.map((d) => ({
+        id: d.id,
+        discountType: d.discountType,
+        discountValue: d.discountValue.toFixed(4),
+        computedAmount: d.computedAmount.toFixed(4),
+        reason: d.reason,
+      })),
+      allocations: row.allocations.map((alloc) => ({
+        id: alloc.id,
+        paymentId: alloc.paymentId,
+        paymentNumber: alloc.payment.paymentNumber,
+        paymentMethod: alloc.payment.paymentMethod,
+        allocatedAmount: alloc.allocatedAmount.toFixed(4),
+        paidAt: alloc.payment.paidAt,
+      })),
+    };
+  }
+
+  async listOwnReceipts(input: {
+    readonly customerId: string;
+    readonly page: number;
+    readonly limit: number;
+    readonly sortOrder: "asc" | "desc";
+  }): Promise<{
+    readonly items: readonly PortalReceiptSummaryRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const where: Prisma.ReceiptWhereInput = {
+      customerId: input.customerId,
+    };
+
+    const totalItems = await tx.receipt.count({ where });
+    const rows = await tx.receipt.findMany({
+      where,
+      include: {
+        payment: {
+          select: {
+            paymentNumber: true,
+            paymentMethod: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: [{ issuedAt: input.sortOrder === "asc" ? "asc" : "desc" }, { id: "asc" }],
+      skip: (input.page - 1) * input.limit,
+      take: input.limit,
+    });
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        paymentId: row.paymentId,
+        receiptNumber: row.receiptNumber,
+        paymentNumber: row.payment.paymentNumber,
+        paymentMethod: row.payment.paymentMethod,
+        paymentStatus: row.payment.status,
+        amount: row.amount.toFixed(4),
+        issuedAt: row.issuedAt,
+        notes: row.notes,
+      })),
+      totalItems,
+    };
+  }
+
+  async findOwnReceiptById(
+    customerId: string,
+    receiptId: string,
+  ): Promise<PortalReceiptDetailRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    // Pattern C tables ONLY (receipts, payments, payment_allocations, invoices)
+    const row = await tx.receipt.findFirst({
+      where: {
+        id: receiptId,
+        customerId,
+      },
+      include: {
+        payment: {
+          select: {
+            paymentNumber: true,
+            paymentMethod: true,
+            status: true,
+            referenceNo: true,
+            unallocatedAmount: true,
+            allocations: {
+              where: { reversedAt: null },
+              include: {
+                invoice: {
+                  select: {
+                    id: true,
+                    invoiceNumber: true,
+                    originalInvoiceNumber: true,
+                    grandTotal: true,
+                  },
+                },
+              },
+              orderBy: { createdAt: "asc" },
+            },
+          },
+        },
+      },
+    });
+
+    if (!row) {
+      return null;
+    }
+
+    return {
+      id: row.id,
+      paymentId: row.paymentId,
+      receiptNumber: row.receiptNumber,
+      paymentNumber: row.payment.paymentNumber,
+      paymentMethod: row.payment.paymentMethod,
+      paymentStatus: row.payment.status,
+      amount: row.amount.toFixed(4),
+      issuedAt: row.issuedAt,
+      notes: row.notes,
+      referenceNo: row.payment.referenceNo,
+      unallocatedAmount: row.payment.unallocatedAmount.toFixed(4),
+      allocations: row.payment.allocations.map((alloc) => ({
+        invoiceId: alloc.invoiceId,
+        invoiceNumber: alloc.invoice.invoiceNumber,
+        originalInvoiceNumber: alloc.invoice.originalInvoiceNumber,
+        allocatedAmount: alloc.allocatedAmount.toFixed(4),
+        invoiceGrandTotal: alloc.invoice.grandTotal.toFixed(4),
+      })),
+    };
+  }
+
+  async findOwnLoyaltyLedger(input: {
+    readonly customerId: string;
+    readonly page: number;
+    readonly limit: number;
+  }): Promise<PortalLoyaltyLedgerRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    // Pattern C tables ONLY (loyalty_accounts, loyalty_transactions)
+    const account = await tx.loyaltyAccount.findFirst({
+      where: { customerId: input.customerId },
+    });
+    const totalItems = await tx.loyaltyTransaction.count({
+      where: { customerId: input.customerId },
+    });
+    const transactions = await tx.loyaltyTransaction.findMany({
+      where: { customerId: input.customerId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (input.page - 1) * input.limit,
+      take: input.limit,
+    });
+
+    return {
+      currentBalance: account ? account.currentBalance.toFixed(4) : "0.0000",
+      lifetimeEarned: account ? account.lifetimeEarned.toFixed(4) : "0.0000",
+      lifetimeRedeemed: account ? account.lifetimeRedeemed.toFixed(4) : "0.0000",
+      transactions: transactions.map((t) => ({
+        id: t.id,
+        txType: t.txType,
+        pointsDelta: t.pointsDelta.toFixed(4),
+        balanceAfter: t.balanceAfter.toFixed(4),
+        referenceType: t.referenceType,
+        referenceId: t.referenceId,
+        notes: t.notes,
+        createdAt: t.createdAt,
+      })),
+      totalItems,
+    };
+  }
+}

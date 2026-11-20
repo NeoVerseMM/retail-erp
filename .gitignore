@@ -46,3 +46,34 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# monorepo build & generated outputs
+dist/
+apps/api/src/generated/
+.storage/
+apps/api/.storage/
+
+# flutter / mobile
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/mobile/.flutter-plugins*
+apps/mobile/**/google-services.json
+apps/mobile/**/GoogleService-Info.plist
+
+# playwright
+playwright-report/
+test-results/
+
+# environment & key material (never commit real secrets)
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# IDE files
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,124 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { compareDecimal, roundMoney, roundQuantity, toDecimal } from "@retail-erp/shared-utils";
+import { v7 as uuidv7 } from "uuid";
+import { ValidationDomainError } from "../../../common/domain/domain-error.js";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  PRODUCT_REPOSITORY_PORT,
+  type ProductDetailRecord,
+  type ProductRepositoryPort,
+} from "../domain/product.repository.js";
+
+@Injectable()
+export class ProductsFacade {
+  constructor(
+    @Inject(PRODUCT_REPOSITORY_PORT) private readonly productRepo: ProductRepositoryPort,
+    private readonly auditLogsFacade: AuditLogsFacade,
+  ) {}
+
+  async findProductBySkuInCurrentTx(
+    tenantId: string,
+    sku: string,
+  ): Promise<ProductDetailRecord | null> {
+    return this.productRepo.findDetailBySku(tenantId, sku.trim());
+  }
+
+  async findImportReferenceMapsInCurrentTx(tenantId: string) {
+    return this.productRepo.findImportReferenceMaps(tenantId);
+  }
+
+  async upsertImportedProductInCurrentTx(
+    principal: StaffTenantContext,
+    input: {
+      readonly sku: string;
+      readonly name: string;
+      readonly barcode?: string | null;
+      readonly baseUnitId: string;
+      readonly categoryId?: string | null;
+      readonly brandId?: string | null;
+      readonly defaultSellingPrice: string;
+      readonly taxRate?: string;
+      readonly isTaxExempt?: boolean;
+      readonly reorderLevel?: string;
+    },
+  ): Promise<{ readonly product: ProductDetailRecord; readonly action: "CREATED" | "UPDATED" }> {
+    const sku = input.sku.trim();
+    const existing = await this.productRepo.findDetailBySku(principal.tenantId, sku);
+
+    const priceDec = toDecimal(input.defaultSellingPrice);
+    if (priceDec.isNegative()) {
+      throw new ValidationDomainError(
+        "defaultSellingPrice cannot be negative.",
+        "INVALID_MONEY_AMOUNT",
+      );
+    }
+    const defaultSellingPrice = roundMoney(priceDec, 4);
+    const taxRate = roundMoney(toDecimal(input.taxRate ?? "0"), 2);
+    if (compareDecimal(taxRate, "0") < 0 || compareDecimal(taxRate, "100") > 0) {
+      throw new ValidationDomainError("taxRate must be between 0 and 100.", "INVALID_TAX_RATE");
+    }
+    const reorderLevel = roundQuantity(toDecimal(input.reorderLevel ?? "0"), 4);
+
+    if (existing) {
+      const updated = await this.productRepo.update(existing.id, {
+        name: input.name.trim(),
+        barcode: input.barcode?.trim() ? input.barcode.trim() : null,
+        categoryId: input.categoryId ?? existing.categoryId,
+        brandId: input.brandId ?? existing.brandId,
+        baseUnitId: input.baseUnitId,
+        defaultSellingPrice,
+        taxRate,
+        isTaxExempt: input.isTaxExempt ?? false,
+        reorderLevel,
+        isActive: true,
+        archivedAt: null,
+      });
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "PRODUCT_IMPORT_UPDATED",
+        entityType: "PRODUCT",
+        entityId: updated.id,
+        newValues: {
+          sku: updated.sku,
+          name: updated.name,
+          defaultSellingPrice: updated.defaultSellingPrice,
+        },
+        requestId: principal.requestId,
+      });
+      return { product: updated, action: "UPDATED" };
+    }
+
+    const created = await this.productRepo.create({
+      id: uuidv7(),
+      tenantId: principal.tenantId,
+      sku,
+      barcode: input.barcode?.trim() ? input.barcode.trim() : null,
+      name: input.name.trim(),
+      categoryId: input.categoryId ?? null,
+      brandId: input.brandId ?? null,
+      baseUnitId: input.baseUnitId,
+      defaultSellingPrice,
+      taxRate,
+      isTaxExempt: input.isTaxExempt ?? false,
+      reorderLevel,
+    });
+    await this.auditLogsFacade.recordInCurrentTx({
+      tenantId: principal.tenantId,
+      actorId: principal.actorId,
+      actorType: "STAFF",
+      action: "PRODUCT_IMPORT_CREATED",
+      entityType: "PRODUCT",
+      entityId: created.id,
+      newValues: {
+        sku: created.sku,
+        name: created.name,
+        defaultSellingPrice: created.defaultSellingPrice,
+      },
+      requestId: principal.requestId,
+    });
+    return { product: created, action: "CREATED" };
+  }
+}

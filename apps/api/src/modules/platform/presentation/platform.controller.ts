@@ -1,0 +1,230 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from "@nestjs/common";
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from "@nestjs/swagger";
+import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-context.js";
+import { PrismaService } from "../../../common/infrastructure/database/prisma.service.js";
+import { MetricsRegistryService } from "../../../common/infrastructure/observability/metrics-registry.service.js";
+import {
+  CurrentPrincipal,
+  RequireAudience,
+} from "../../../common/presentation/decorators/auth.decorators.js";
+import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { PlatformService } from "../application/platform.service.js";
+import type { PlatformTenantRecord } from "../domain/platform.repository.js";
+import {
+  AssignTenantSubscriptionDto,
+  CreatePlatformPlanDto,
+  CreatePlatformTenantDto,
+  ListPlatformAuditLogsQueryDto,
+  ListPlatformTenantsQueryDto,
+  PaginatedPlatformAuditLogsResponseDto,
+  PaginatedPlatformTenantsResponseDto,
+  PlatformMetricsResponseDto,
+  PlatformPlanDto,
+  PlatformSubscriptionDto,
+  PlatformTenantDto,
+  UpdateTenantStatusDto,
+} from "./platform.dto.js";
+
+function toTenantDto(tenant: PlatformTenantRecord): PlatformTenantDto {
+  return {
+    id: tenant.id,
+    slug: tenant.slug,
+    name: tenant.name,
+    status: tenant.status,
+    defaultCurrency: tenant.defaultCurrency,
+    currencyScale: tenant.currencyScale,
+    timezone: tenant.timezone,
+    createdAt: tenant.createdAt.toISOString(),
+    updatedAt: tenant.updatedAt.toISOString(),
+    activeSubscription: tenant.activeSubscription
+      ? {
+          id: tenant.activeSubscription.id,
+          tenantId: tenant.activeSubscription.tenantId,
+          planId: tenant.activeSubscription.planId,
+          planCode: tenant.activeSubscription.planCode,
+          planName: tenant.activeSubscription.planName,
+          status: tenant.activeSubscription.status,
+          startsAt: tenant.activeSubscription.startsAt.toISOString(),
+          endsAt: tenant.activeSubscription.endsAt?.toISOString() ?? null,
+        }
+      : null,
+  };
+}
+
+@ApiTags("Platform Control Plane")
+@ApiBearerAuth()
+@RequireAudience("PLATFORM")
+@Controller("platform")
+export class PlatformController {
+  constructor(
+    private readonly platformService: PlatformService,
+    private readonly metricsRegistry: MetricsRegistryService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Get("tenants")
+  @ApiOperation({ summary: "List provisioned tenants (Platform Super-Admin)" })
+  @ApiOkResponse({ type: PaginatedPlatformTenantsResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async listTenants(
+    @Query() query: ListPlatformTenantsQueryDto,
+  ): Promise<PaginatedPlatformTenantsResponseDto> {
+    const result = await this.platformService.listTenants({
+      status: query.status,
+      search: query.search,
+      page: query.page,
+      limit: query.limit,
+      sortOrder: query.sortOrder,
+    });
+    return {
+      data: result.data.map(toTenantDto),
+      meta: result.meta,
+    };
+  }
+
+  @Post("tenants")
+  @ApiOperation({ summary: "Atomically provision and bootstrap a new tenant" })
+  @ApiCreatedResponse({ type: PlatformTenantDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  async createTenant(
+    @CurrentPrincipal() principal: PlatformAdminPrincipal,
+    @Body() body: CreatePlatformTenantDto,
+  ): Promise<PlatformTenantDto> {
+    const created = await this.platformService.createTenant(principal, {
+      slug: body.slug,
+      name: body.name,
+      defaultCurrency: body.defaultCurrency,
+      currencyScale: body.currencyScale,
+      timezone: body.timezone,
+      status: body.status,
+      planCode: body.planCode,
+      mainBranchName: body.mainBranchName,
+      ownerEmail: body.ownerEmail,
+      ownerFullName: body.ownerFullName,
+      ownerPhone: body.ownerPhone,
+      ownerPassword: body.ownerPassword,
+    });
+    return toTenantDto(created);
+  }
+
+  @Get("tenants/:id")
+  @ApiOperation({ summary: "Get single tenant overview" })
+  @ApiOkResponse({ type: PlatformTenantDto })
+  async getTenant(@Param("id", ParseUUIDPipe) id: string): Promise<PlatformTenantDto> {
+    const tenant = await this.platformService.getTenant(id);
+    return toTenantDto(tenant);
+  }
+
+  @Patch("tenants/:id/status")
+  @ApiOperation({ summary: "Update tenant lifecycle status (e.g., ACTIVE, SUSPENDED)" })
+  @ApiOkResponse({ type: PlatformTenantDto })
+  async updateTenantStatus(
+    @CurrentPrincipal() principal: PlatformAdminPrincipal,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: UpdateTenantStatusDto,
+  ): Promise<PlatformTenantDto> {
+    const updated = await this.platformService.updateTenantStatus(
+      principal,
+      id,
+      body.status,
+      body.reason,
+    );
+    return toTenantDto(updated);
+  }
+
+  @Get("plans")
+  @ApiOperation({ summary: "List SaaS subscription plans" })
+  @ApiOkResponse({ type: [PlatformPlanDto] })
+  async listPlans(): Promise<PlatformPlanDto[]> {
+    const plans = await this.platformService.listPlans();
+    return plans.map((plan) => ({
+      ...plan,
+      createdAt: plan.createdAt.toISOString(),
+    }));
+  }
+
+  @Post("plans")
+  @ApiOperation({ summary: "Create SaaS subscription plan" })
+  @ApiCreatedResponse({ type: PlatformPlanDto })
+  async createPlan(
+    @CurrentPrincipal() principal: PlatformAdminPrincipal,
+    @Body() body: CreatePlatformPlanDto,
+  ): Promise<PlatformPlanDto> {
+    const plan = await this.platformService.createPlan(principal, body);
+    return {
+      ...plan,
+      createdAt: plan.createdAt.toISOString(),
+    };
+  }
+
+  @Put("tenants/:id/subscription")
+  @ApiOperation({ summary: "Assign or update a tenant's subscription plan" })
+  @ApiOkResponse({ type: PlatformSubscriptionDto })
+  async assignSubscription(
+    @CurrentPrincipal() principal: PlatformAdminPrincipal,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: AssignTenantSubscriptionDto,
+  ): Promise<PlatformSubscriptionDto> {
+    const sub = await this.platformService.assignSubscription(principal, id, body);
+    return {
+      ...sub,
+      startsAt: sub.startsAt.toISOString(),
+      endsAt: sub.endsAt?.toISOString() ?? null,
+    };
+  }
+
+  @Get("audit-logs")
+  @ApiOperation({ summary: "List immutable platform control-plane audit logs" })
+  @ApiOkResponse({ type: PaginatedPlatformAuditLogsResponseDto })
+  async listPlatformAuditLogs(
+    @Query() query: ListPlatformAuditLogsQueryDto,
+  ): Promise<PaginatedPlatformAuditLogsResponseDto> {
+    const result = await this.platformService.listPlatformAuditLogs({
+      targetTenantId: query.targetTenantId,
+      page: query.page,
+      limit: query.limit,
+      sortOrder: query.sortOrder,
+    });
+    return {
+      data: result.data.map((entry) => ({
+        ...entry,
+        createdAt: entry.createdAt.toISOString(),
+      })),
+      meta: result.meta,
+    };
+  }
+
+  @Get("metrics")
+  @ApiOperation({ summary: "Runtime latency, error, and DB pool metrics (Platform Super-Admin)" })
+  @ApiOkResponse({ type: PlatformMetricsResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  getMetrics(): PlatformMetricsResponseDto {
+    const latency = this.metricsRegistry.getSnapshot();
+    const dbPool = this.prisma.getPoolStats();
+    return {
+      ...latency,
+      dbPool,
+    };
+  }
+}

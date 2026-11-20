@@ -1,0 +1,118 @@
+import { Controller, Get, Query } from "@nestjs/common";
+import {
+  ApiBearerAuth,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
+} from "@nestjs/swagger";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import {
+  CurrentPrincipal,
+  RequireAudience,
+  RequirePermissions,
+} from "../../../common/presentation/decorators/auth.decorators.js";
+import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { ReportsService } from "../application/reports.service.js";
+import {
+  ApAgingQueryDto,
+  ApAgingReportResponseDto,
+  ArAgingQueryDto,
+  ArAgingReportResponseDto,
+  DateRangeBranchReportQueryDto,
+  DateRangeOnlyReportQueryDto,
+  ExpensesReportQueryDto,
+  ExpensesReportResponseDto,
+  InventoryValuationQueryDto,
+  InventoryValuationReportResponseDto,
+  LoyaltyReportResponseDto,
+  SalesSummaryReportResponseDto,
+} from "./reports.dto.js";
+
+@ApiTags("Business Reports")
+@ApiBearerAuth()
+@RequireAudience("STAFF")
+@RequirePermissions("reports.read")
+@Controller("reports")
+export class ReportsController {
+  constructor(private readonly reportsService: ReportsService) {}
+
+  @Get("sales-summary")
+  @ApiOperation({ summary: "Sales summary, payment mix, daily trend, and WAC gross margin report" })
+  @ApiOkResponse({ type: SalesSummaryReportResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async getSalesSummary(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: DateRangeBranchReportQueryDto,
+  ): Promise<SalesSummaryReportResponseDto> {
+    return this.reportsService.getSalesSummary(principal, query);
+  }
+
+  @Get("inventory-valuation")
+  @ApiOperation({ summary: "Inventory WAC valuation and low-stock alert report" })
+  @ApiOkResponse({ type: InventoryValuationReportResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async getInventoryValuation(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: InventoryValuationQueryDto,
+  ): Promise<InventoryValuationReportResponseDto> {
+    return this.reportsService.getInventoryValuation(principal, query);
+  }
+
+  @Get("ar-aging")
+  @ApiOperation({ summary: "Accounts receivable aging report grouped by customer" })
+  @ApiOkResponse({ type: ArAgingReportResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async getArAging(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: ArAgingQueryDto,
+  ): Promise<ArAgingReportResponseDto> {
+    return this.reportsService.getArAging(principal, query);
+  }
+
+  @Get("ap-aging")
+  @ApiOperation({ summary: "Accounts payable aging report grouped by supplier" })
+  @ApiOkResponse({ type: ApAgingReportResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async getApAging(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: ApAgingQueryDto,
+  ): Promise<ApAgingReportResponseDto> {
+    return this.reportsService.getApAging(principal, query);
+  }
+
+  @Get("expenses")
+  @ApiOperation({ summary: "Operating expenses breakdown by category, branch, and month" })
+  @ApiOkResponse({ type: ExpensesReportResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async getExpensesReport(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: ExpensesReportQueryDto,
+  ): Promise<ExpensesReportResponseDto> {
+    return this.reportsService.getExpensesReport(principal, query);
+  }
+
+  @Get("loyalty")
+  @ApiOperation({
+    summary: "Loyalty program point liability, period activity, and expiring lots report",
+  })
+  @ApiOkResponse({ type: LoyaltyReportResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async getLoyaltyReport(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: DateRangeOnlyReportQueryDto,
+  ): Promise<LoyaltyReportResponseDto> {
+    return this.reportsService.getLoyaltyReport(principal, query);
+  }
+}

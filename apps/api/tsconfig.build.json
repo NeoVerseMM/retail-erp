@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@retail-erp/shared-config/tsconfig/nestjs.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "prisma.config.ts",
+    "test/**",
+    "src/generated/**",
+    "src/**/*.spec.ts",
+    "src/**/*.test.ts"
+  ]
+}

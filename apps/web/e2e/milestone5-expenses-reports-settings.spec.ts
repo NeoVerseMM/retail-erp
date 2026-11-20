@@ -1,0 +1,131 @@
+import { expect, test } from "@playwright/test";
+
+test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequences & Audit Logs", async ({
+  page,
+}) => {
+  const uniqueSuffix = Date.now().toString().slice(-6);
+  const categoryName = `M5 Courier ${uniqueSuffix}`;
+
+  const minimalPngBuffer = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+    0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+    0x42, 0x60, 0x82,
+  ]);
+
+  // 1. Authenticate as Pilot Shop Owner
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Staff Administration Portal" })).toBeVisible();
+  await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
+  await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
+  await page.getByRole("button", { name: "Sign in to Admin ERP" }).click();
+  await page.waitForURL("**/admin");
+
+  // 2. /admin/expenses -> Create Category, Record Expense with EXPENSE attachment, Void duplicate expense
+  await page.getByRole("navigation").getByRole("link", { name: "Expenses", exact: true }).click();
+  await page.waitForURL("**/admin/expenses");
+  await expect(page.getByRole("heading", { name: "Operating Expenses" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Expense Categories" }).click();
+  await page.getByLabel("Category Name").fill(categoryName);
+  await page.getByRole("button", { name: "Add Category" }).click();
+  await expect(page.getByText(`Created expense category "${categoryName}".`)).toBeVisible();
+
+  await page.getByRole("tab", { name: "Operating Expenses" }).click();
+  const catSelect = page.locator("#exp-category");
+  await expect(catSelect.locator("option", { hasText: categoryName })).toBeAttached();
+  const targetCatVal = await catSelect.evaluate((el, name) => {
+    const select = el as HTMLSelectElement;
+    return Array.from(select.options).find((o) => o.text === name)?.value ?? "";
+  }, categoryName);
+  await catSelect.selectOption(targetCatVal);
+
+  await page.locator("#exp-receipt-file").setInputFiles({
+    name: `bill-${uniqueSuffix}.png`,
+    mimeType: "image/png",
+    buffer: minimalPngBuffer,
+  });
+  await page.getByRole("button", { name: "Upload & Verify Receipt" }).click();
+  await expect(page.getByText(/Verified receipt attached: bill-/)).toBeVisible();
+
+  await page.getByLabel(/Amount \(/).fill("45000");
+  await page.getByLabel(/Description/).fill(`Van delivery ${uniqueSuffix}`);
+  await page.getByRole("button", { name: "Record Expense" }).click();
+  await expect(page.getByText(/Recorded expense EXP-.*\(45000 MMK\)/)).toBeVisible();
+
+  const postedRow = page.locator("tr", { hasText: `Van delivery ${uniqueSuffix}` });
+  await expect(postedRow).toContainText("POSTED");
+  await expect(postedRow).toContainText(`bill-${uniqueSuffix}.png`);
+
+  // Record second expense and void it auditably
+  await page.getByLabel(/Amount \(/).fill("12000");
+  await page.getByLabel(/Description/).fill(`Voidable charge ${uniqueSuffix}`);
+  await page.getByRole("button", { name: "Record Expense" }).click();
+  await expect(page.getByText(/Recorded expense EXP-.*\(12000 MMK\)/)).toBeVisible();
+
+  const voidableRow = page.locator("tr", { hasText: `Voidable charge ${uniqueSuffix}` });
+  await voidableRow.getByRole("button", { name: "Void", exact: true }).click();
+  await page.getByLabel(/Void Reason/).fill(`Duplicate entry test ${uniqueSuffix}`);
+  await page.getByRole("button", { name: "Confirm Void" }).click();
+  await expect(page.getByText(/Voided expense EXP-/)).toBeVisible();
+  await expect(voidableRow).toContainText("VOIDED");
+
+  // 3. /admin/reports -> Verify all 6 report tabs render & Expenses report reflects posted spend
+  await page.getByRole("navigation").getByRole("link", { name: "Reports", exact: true }).click();
+  await page.waitForURL("**/admin/reports");
+  await expect(page.getByRole("heading", { name: "Business Reports" })).toBeVisible();
+  await expect(page.getByText("Net Sales Total")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Inventory Valuation" }).click();
+  await expect(page.getByText("Total WAC Stock Value")).toBeVisible();
+
+  await page.getByRole("tab", { name: "AR Aging" }).click();
+  await expect(page.getByText("Customer Receivable Aging")).toBeVisible();
+
+  await page.getByRole("tab", { name: "AP Aging" }).click();
+  await expect(page.getByText("Supplier Payable Aging")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Expenses" }).click();
+  await expect(page.locator("tr", { hasText: categoryName })).toContainText("45000 MMK");
+
+  await page.getByRole("tab", { name: "Loyalty" }).click();
+  await expect(page.getByText("Estimated Point Liability")).toBeVisible();
+
+  // 4. /admin/settings -> Update Tenant Setting, Configure Number Sequence (OBD-10), Filter Roles
+  await page.getByRole("navigation").getByRole("link", { name: "Settings", exact: true }).click();
+  await page.waitForURL("**/admin/settings");
+  await expect(page.getByRole("heading", { name: /Settings, Sequences & Roles/i })).toBeVisible();
+
+  await page.getByLabel(/Receipt Footer Note/).fill(`Pilot Footer ${uniqueSuffix}`);
+  await page.getByRole("button", { name: "Save Settings" }).click();
+  await expect(page.getByText("Saved tenant configuration settings.")).toBeVisible();
+
+  const expenseSeqRow = page
+    .getByRole("region", { name: /Document Number Sequences/i })
+    .locator("tr", { hasText: "EXPENSE" });
+  await expenseSeqRow.getByRole("button", { name: "Configure" }).click();
+  await page.getByLabel("Reset Policy").selectOption("YEARLY");
+  await page.getByRole("button", { name: "Update Sequence" }).click();
+  await expect(page.getByText(/Updated EXPENSE sequence/)).toBeVisible();
+
+  await page.getByLabel("Filter roles or permission codes").fill("Owner");
+  await expect(
+    page
+      .getByRole("region", { name: /RBAC Roles/i })
+      .locator("tr", { hasText: "expenses.write" })
+      .first(),
+  ).toContainText("100.00%");
+
+  // 5. /admin/audit-logs -> Filter by EXPENSE_VOIDED & inspect plain JSON diff
+  await page.getByRole("navigation").getByRole("link", { name: "Audit", exact: true }).click();
+  await page.waitForURL("**/admin/audit-logs");
+  await expect(page.getByRole("heading", { name: "Immutable Audit Log Explorer" })).toBeVisible();
+
+  await page.getByLabel("Action").fill("EXPENSE_VOIDED");
+  await page.getByRole("button", { name: "Apply Filters" }).click();
+  const auditRow = page.locator("tr", { hasText: "EXPENSE_VOIDED" }).first();
+  await expect(auditRow).toBeVisible();
+  await auditRow.getByRole("button", { name: "Inspect Diff" }).click();
+  await expect(page.getByText(/Duplicate entry test/)).toBeVisible();
+});
