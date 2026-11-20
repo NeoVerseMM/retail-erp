@@ -195,6 +195,56 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
     return mapNumberSequence(row);
   }
 
+  async findNumberSequenceByIdForUpdate(
+    tenantId: string,
+    id: string,
+  ): Promise<NumberSequenceRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        tenantId: string;
+        branchId: string | null;
+        entityType: string;
+        prefix: string;
+        nextValue: bigint | number | string;
+        resetPeriod: string;
+        currentPeriodKey: string;
+        updatedAt: Date;
+      }>
+    >`
+      SELECT
+        "id",
+        "tenant_id" AS "tenantId",
+        "branch_id" AS "branchId",
+        "entity_type" AS "entityType",
+        "prefix",
+        "next_value" AS "nextValue",
+        "reset_period"::text AS "resetPeriod",
+        "current_period_key" AS "currentPeriodKey",
+        "updated_at" AS "updatedAt"
+      FROM "business"."number_sequences"
+      WHERE "tenant_id" = ${tenantId}::uuid
+        AND "id" = ${id}::uuid
+      FOR UPDATE
+    `;
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+    return mapNumberSequence({
+      id: row.id,
+      tenantId: row.tenantId,
+      branchId: row.branchId,
+      entityType: row.entityType,
+      prefix: row.prefix,
+      nextValue: BigInt(row.nextValue),
+      resetPeriod: row.resetPeriod === "NONE" ? "NONE" : "YEARLY",
+      currentPeriodKey: row.currentPeriodKey,
+      updatedAt: row.updatedAt,
+    });
+  }
+
   async updateNumberSequence(input: {
     readonly tenantId: string;
     readonly id: string;

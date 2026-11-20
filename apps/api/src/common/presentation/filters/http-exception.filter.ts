@@ -48,7 +48,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
 
     const requestId = request.requestId ?? "unknown";
-    const path = request.originalUrl ?? request.url ?? "/";
+    const rawPath = request.originalUrl ?? request.url ?? "/";
+    const path = rawPath.split("?")[0] ?? "/";
     const timestamp = new Date().toISOString();
 
     if (exception instanceof DomainError) {

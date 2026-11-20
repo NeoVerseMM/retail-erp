@@ -39,6 +39,26 @@ export function validateExpenseIncurredAt(incurredAt: Date): Date {
   return incurredAt;
 }
 
+/**
+ * Parses a strict YYYY-MM-DD calendar date into UTC day start/end boundaries,
+ * rejecting calendar-overflow or invalid dates (e.g. 2026-02-30, 2026-99-99) with 422.
+ */
+export function parseStrictExpenseCalendarDate(
+  raw: string,
+  boundary: "start" | "end",
+  fieldName: string,
+): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    throw new ValidationDomainError(`${fieldName} must be in YYYY-MM-DD format.`, "INVALID_DATE");
+  }
+  const iso = boundary === "start" ? `${raw}T00:00:00.000Z` : `${raw}T23:59:59.999Z`;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== raw) {
+    throw new ValidationDomainError(`${fieldName} is not a valid calendar date.`, "INVALID_DATE");
+  }
+  return parsed;
+}
+
 export function normalizeExpenseVoidReason(reason: string): string {
   const trimmed = reason.trim();
   if (trimmed.length < 3 || trimmed.length > 500) {

@@ -11,8 +11,8 @@ Native **iOS & Android** Flutter application sharing the NestJS REST API (`/api/
 
 ## Verified Toolchain & Recommended Packages
 
-- **Flutter SDK**: `3.47.5` (channel stable)
-- **Dart SDK**: `3.13.4`
+- **Flutter SDK**: `3.50.1` (channel stable)
+- **Dart SDK**: `3.14.0`
 - **State Management**: `flutter_riverpod: ^3.5.0`
 - **Routing**: `go_router: ^18.1.4`
 - **HTTP Client**: `dio: ^5.11.1`
@@ -26,7 +26,7 @@ When mobile implementation begins:
 
 ```bash
 cd apps/mobile
-flutter create --platforms=ios,android --org com.retailerp --project-name retail_erp_mobile .
+flutter create --platforms=ios,android --org com.duwunstar.app --project-name duwunstar_mobile .
 ```
 
 ## Verification Commands (Once Bootstrapped)

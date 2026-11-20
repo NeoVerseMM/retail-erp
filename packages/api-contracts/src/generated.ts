@@ -2101,7 +2101,7 @@ export interface components {
     };
     AuthSessionResponseDto: {
       accessToken: string;
-      /** @description Returned for mobile Customer Portal clients only */
+      /** @description Returned only for Customer Portal clients or native mobile Staff clients (`x-client-platform: mobile` without browser Origin) */
       refreshToken?: string;
       /** @example 900 */
       expiresInSeconds: number;

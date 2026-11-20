@@ -269,7 +269,10 @@ export class SettingsService {
     }
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const existing = await this.settingRepo.findNumberSequenceById(principal.tenantId, id);
+      const existing = await this.settingRepo.findNumberSequenceByIdForUpdate(
+        principal.tenantId,
+        id,
+      );
       if (!existing) {
         throw new NotFoundDomainError(`Number sequence "${id}" not found.`, "SEQUENCE_NOT_FOUND");
       }

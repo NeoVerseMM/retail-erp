@@ -48,6 +48,11 @@ export interface SettingRepositoryPort {
 
   findNumberSequenceById(tenantId: string, id: string): Promise<NumberSequenceRecord | null>;
 
+  findNumberSequenceByIdForUpdate(
+    tenantId: string,
+    id: string,
+  ): Promise<NumberSequenceRecord | null>;
+
   updateNumberSequence(input: {
     readonly tenantId: string;
     readonly id: string;

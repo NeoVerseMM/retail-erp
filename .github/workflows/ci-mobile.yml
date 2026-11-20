@@ -42,12 +42,13 @@ jobs:
           echo "Flutter pubspec.yaml not yet initialized (scheduled for Mobile Milestone)."
           test -f apps/mobile/README.md
           test -f apps/mobile/ARCHITECTURE.md
+          test -f apps/mobile/DESIGN.md
 
       - name: Setup Flutter SDK
         if: steps.check_flutter.outputs.initialized == 'true'
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.5"
+          flutter-version: "3.50.1"
           channel: "stable"
           cache: true
 

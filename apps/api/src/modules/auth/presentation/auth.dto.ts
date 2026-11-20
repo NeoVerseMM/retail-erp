@@ -167,7 +167,10 @@ export class AuthSessionResponseDto {
   @ApiProperty()
   readonly accessToken!: string;
 
-  @ApiPropertyOptional({ description: "Returned for mobile Customer Portal clients only" })
+  @ApiPropertyOptional({
+    description:
+      "Returned only for Customer Portal clients or native mobile Staff clients (`x-client-platform: mobile` without browser Origin)",
+  })
   readonly refreshToken?: string;
 
   @ApiProperty({ example: 900 })

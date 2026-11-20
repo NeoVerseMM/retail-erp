@@ -39,6 +39,7 @@ import {
 import {
   normalizeExpenseAmount,
   normalizeExpenseVoidReason,
+  parseStrictExpenseCalendarDate,
   validateExpenseIncurredAt,
 } from "../domain/expense-validator.js";
 
@@ -285,8 +286,12 @@ export class ExpensesService {
   ): Promise<{ readonly data: readonly SerializedExpense[]; readonly meta: PaginationMeta }> {
     assertExpenseReadPermission(principal);
     const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
-    const parsedFrom = input.fromDate ? new Date(`${input.fromDate}T00:00:00.000Z`) : undefined;
-    const parsedTo = input.toDate ? new Date(`${input.toDate}T23:59:59.999Z`) : undefined;
+    const parsedFrom = input.fromDate
+      ? parseStrictExpenseCalendarDate(input.fromDate, "start", "fromDate")
+      : undefined;
+    const parsedTo = input.toDate
+      ? parseStrictExpenseCalendarDate(input.toDate, "end", "toDate")
+      : undefined;
     if (parsedFrom && parsedTo && parsedFrom.getTime() > parsedTo.getTime()) {
       throw new ValidationDomainError("fromDate cannot be after toDate.", "INVALID_DATE_RANGE");
     }

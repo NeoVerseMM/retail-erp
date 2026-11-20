@@ -507,12 +507,49 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .get("/api/v1/expense-categories")
       .set("Authorization", `Bearer ${custA1PortalToken}`)
       .expect(403);
+
+    // LOW-02 & INFO-01: Invalid calendar filter returns 422 INVALID_DATE with query string stripped from path
+    const invalidDateRes = await request(app.getHttpServer())
+      .get("/api/v1/expenses?fromDate=2026-99-99")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(422);
+    expect(invalidDateRes.body.code).toBe("INVALID_DATE");
+    expect(invalidDateRes.body.path).toBe("/api/v1/expenses");
+
+    // INFO-02: Forged X-Tenant-Id header is ignored and unknown tenantId body property is rejected (400)
+    const forgedHeaderRes = await request(app.getHttpServer())
+      .get("/api/v1/expenses")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("X-Tenant-Id", tenantBId)
+      .expect(200);
+    expect(
+      (forgedHeaderRes.body.data as Array<{ id: string }>).some((e) => e.id === postedExpenseA1Id),
+    ).toBe(true);
+
+    await request(app.getHttpServer())
+      .post("/api/v1/expenses")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        tenantId: tenantBId,
+        branchId: branchA1Id,
+        categoryId: utilitiesCategoryId,
+        amount: "500",
+        incurredAt: "2026-11-10T10:00:00.000Z",
+      })
+      .expect(400);
   });
 
   it("2. Verifies PostgreSQL immutability trigger, REVOKE DELETE (42501), Pattern A CUSTOMER denial, and OBD-01 currency lock on expenses", async () => {
+    const branchesB = await request(app.getHttpServer())
+      .get("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    const branchB1Id = branchesB.body.data[0].id as string;
+
     const client = await pgPool.connect();
     try {
-      // Test immutability trigger on posted expense amount under STAFF context
+      // Test immutability trigger on posted expense columns (amount, description, idempotency_key, void metadata) under STAFF context
       await client.query("BEGIN");
       await client.query(`SELECT set_config('app.current_tenant_id', $1, true)`, [tenantAId]);
       await client.query(`SELECT set_config('app.actor_type', 'STAFF', true)`);
@@ -522,6 +559,38 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
           postedExpenseA1Id,
         ]),
       ).rejects.toThrow(/Commercial expense fields cannot be modified after posting/);
+      await client.query("ROLLBACK");
+
+      await client.query("BEGIN");
+      await client.query(`SELECT set_config('app.current_tenant_id', $1, true)`, [tenantAId]);
+      await client.query(`SELECT set_config('app.actor_type', 'STAFF', true)`);
+      await expect(
+        client.query(`UPDATE business.expenses SET description = 'Tampered note' WHERE id = $1`, [
+          postedExpenseA1Id,
+        ]),
+      ).rejects.toThrow(/Commercial expense fields cannot be modified after posting/);
+      await client.query("ROLLBACK");
+
+      await client.query("BEGIN");
+      await client.query(`SELECT set_config('app.current_tenant_id', $1, true)`, [tenantAId]);
+      await client.query(`SELECT set_config('app.actor_type', 'STAFF', true)`);
+      await expect(
+        client.query(`UPDATE business.expenses SET idempotency_key = $2 WHERE id = $1`, [
+          postedExpenseA1Id,
+          randomUUID(),
+        ]),
+      ).rejects.toThrow(/Commercial expense fields cannot be modified after posting/);
+      await client.query("ROLLBACK");
+
+      await client.query("BEGIN");
+      await client.query(`SELECT set_config('app.current_tenant_id', $1, true)`, [tenantAId]);
+      await client.query(`SELECT set_config('app.actor_type', 'STAFF', true)`);
+      await expect(
+        client.query(
+          `UPDATE business.expenses SET void_reason = 'fake void metadata' WHERE id = $1`,
+          [postedExpenseA1Id],
+        ),
+      ).rejects.toThrow(/Posted expenses cannot carry void metadata/);
       await client.query("ROLLBACK");
 
       // Test REVOKE DELETE -> SQLSTATE 42501 under retail_erp_app
@@ -536,6 +605,37 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
         deleteErrCode = (err as { code?: string }).code ?? "";
       }
       expect(deleteErrCode).toBe("42501");
+      await client.query("ROLLBACK");
+
+      // Composite FK prevents linking Tenant A expense to Tenant B branch at database level
+      await client.query("BEGIN");
+      await client.query(`SELECT set_config('app.current_tenant_id', $1, true)`, [tenantAId]);
+      await client.query(`SELECT set_config('app.actor_type', 'STAFF', true)`);
+      let fkErrCode = "";
+      try {
+        await client.query(
+          `INSERT INTO business.expenses (id, tenant_id, branch_id, category_id, expense_number, status, amount, incurred_at, created_by_id, updated_at)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'EXP-9999-99999', 'POSTED', 100.0000, now(), $5::uuid, now())`,
+          [randomUUID(), tenantAId, branchB1Id, utilitiesCategoryId, randomUUID()],
+        );
+      } catch (err) {
+        fkErrCode = (err as { code?: string }).code ?? "";
+      }
+      expect(fkErrCode).toBe("23503");
+      await client.query("ROLLBACK");
+
+      // Fail-closed RLS when app.current_tenant_id is empty/unset
+      await client.query("BEGIN");
+      await client.query(`SELECT set_config('app.current_tenant_id', '', true)`);
+      await client.query(`SELECT set_config('app.actor_type', 'STAFF', true)`);
+      const emptyExpRows = await client.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM business.expenses`,
+      );
+      const emptyCatRows = await client.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM business.expense_categories`,
+      );
+      expect(emptyExpRows.rows[0]?.count).toBe(0);
+      expect(emptyCatRows.rows[0]?.count).toBe(0);
       await client.query("ROLLBACK");
 
       // Pattern A RLS: CUSTOMER actor sees 0 rows in expenses and expense_categories
@@ -973,5 +1073,50 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .get("/api/v1/platform/metrics")
       .set("Authorization", `Bearer ${custA1PortalToken}`)
       .expect(403);
+
+    // Native mobile Staff login vs Web/Origin/Platform refresh token isolation
+    const ownerAEmail = `m5-owner-a-${runSuffix}@example.local`;
+    const webStaffLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .expect(200);
+    expect(webStaffLogin.body.refreshToken).toBeUndefined();
+
+    const originSpoofLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .set("x-client-platform", "mobile")
+      .set("Origin", "http://localhost:3000")
+      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .expect(200);
+    expect(originSpoofLogin.body.refreshToken).toBeUndefined();
+
+    const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
+    const platformMobileBlocked = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .set("x-client-platform", "mobile")
+      .send({
+        email: "superadmin@retail-erp.local",
+        password: ADMIN_SEED_PASSWORD,
+        surface: "platform",
+        mfaCode: generateTotpCode(totpSecret),
+      })
+      .expect(200);
+    expect(platformMobileBlocked.body.refreshToken).toBeUndefined();
+
+    const mobileStaffLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .set("x-client-platform", "mobile")
+      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .expect(200);
+    expect(typeof mobileStaffLogin.body.refreshToken).toBe("string");
+
+    const rotatedMobileStaff = await request(app.getHttpServer())
+      .post("/api/v1/auth/refresh")
+      .set("x-client-platform", "mobile")
+      .send({ refreshToken: mobileStaffLogin.body.refreshToken })
+      .expect(200);
+    expect(typeof rotatedMobileStaff.body.accessToken).toBe("string");
+    expect(typeof rotatedMobileStaff.body.refreshToken).toBe("string");
+    expect(rotatedMobileStaff.body.refreshToken).not.toBe(mobileStaffLogin.body.refreshToken);
   });
 });

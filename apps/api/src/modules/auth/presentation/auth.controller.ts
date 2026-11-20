@@ -36,6 +36,10 @@ import {
   SwitchTenantDto,
 } from "./auth.dto.js";
 
+function isNativeMobileRequest(req: RequestWithContext): boolean {
+  return req.headers["x-client-platform"] === "mobile" && !req.headers["origin"];
+}
+
 function toSessionResponse(
   session: AuthSessionResult,
   includeRefreshTokenBody: boolean,
@@ -77,10 +81,14 @@ export class AuthController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   async staffLogin(
+    @Req() req: RequestWithContext,
     @Body() body: StaffLoginDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSessionResponseDto> {
     const session = await this.authService.staffLogin(body);
+    if (isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
+      return toSessionResponse(session, true);
+    }
     this.setWebAuthCookies(res, session);
     return toSessionResponse(session, false);
   }
@@ -121,6 +129,9 @@ export class AuthController {
       userId: principal.actorId,
       tenantId: body.tenantId,
     });
+    if (isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
+      return toSessionResponse(session, true);
+    }
     this.setWebAuthCookies(res, session);
     return toSessionResponse(session, false);
   }
@@ -162,6 +173,10 @@ export class AuthController {
     const session = await this.authService.refreshSession(rawToken);
 
     if (session.actorType === "CUSTOMER") {
+      return toSessionResponse(session, true);
+    }
+
+    if (!cookieToken && isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
       return toSessionResponse(session, true);
     }
 
