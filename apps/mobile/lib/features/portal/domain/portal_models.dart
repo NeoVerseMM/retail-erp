@@ -1,3 +1,5 @@
+import '../../../core/preferences/preferences_models.dart';
+
 class PortalProfile {
   const PortalProfile({
     required this.customerId,
@@ -13,10 +15,13 @@ class PortalProfile {
     required this.outstandingArBalance,
     required this.loyaltyBalance,
     required this.isActive,
+    this.tenantNameSecondary,
+    this.nameSecondary,
     this.email,
     this.address,
     this.creditLimit,
     this.lastLoginAt,
+    this.preferences,
   });
 
   final String customerId;
@@ -24,10 +29,12 @@ class PortalProfile {
   final String tenantId;
   final String tenantSlug;
   final String tenantName;
+  final String? tenantNameSecondary;
   final String defaultCurrency;
   final int currencyScale;
   final String code;
   final String name;
+  final String? nameSecondary;
   final String phone;
   final String? email;
   final String? address;
@@ -36,26 +43,33 @@ class PortalProfile {
   final String loyaltyBalance;
   final bool isActive;
   final String? lastLoginAt;
+  final PortalPreferences? preferences;
 
-  factory PortalProfile.fromJson(Map<String, dynamic> json) => PortalProfile(
-    customerId: json['customerId'] as String? ?? '',
-    customerUserId: json['customerUserId'] as String? ?? '',
-    tenantId: json['tenantId'] as String? ?? '',
-    tenantSlug: json['tenantSlug'] as String? ?? '',
-    tenantName: json['tenantName'] as String? ?? '',
-    defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
-    currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
-    code: json['code'] as String? ?? '',
-    name: json['name'] as String? ?? '',
-    phone: json['phone'] as String? ?? '',
-    email: json['email'] as String?,
-    address: json['address'] as String?,
-    creditLimit: json['creditLimit'] as String?,
-    outstandingArBalance: json['outstandingArBalance'] as String? ?? '0',
-    loyaltyBalance: json['loyaltyBalance'] as String? ?? '0',
-    isActive: json['isActive'] as bool? ?? true,
-    lastLoginAt: json['lastLoginAt'] as String?,
-  );
+  factory PortalProfile.fromJson(Map<String, dynamic> json) {
+    final rawPrefs = json['preferences'];
+    return PortalProfile(
+      customerId: json['customerId'] as String? ?? '',
+      customerUserId: json['customerUserId'] as String? ?? '',
+      tenantId: json['tenantId'] as String? ?? '',
+      tenantSlug: json['tenantSlug'] as String? ?? '',
+      tenantName: json['tenantName'] as String? ?? '',
+      tenantNameSecondary: json['tenantNameSecondary'] as String?,
+      defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
+      currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
+      code: json['code'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      nameSecondary: json['nameSecondary'] as String?,
+      phone: json['phone'] as String? ?? '',
+      email: json['email'] as String?,
+      address: json['address'] as String?,
+      creditLimit: json['creditLimit'] as String?,
+      outstandingArBalance: json['outstandingArBalance'] as String? ?? '0',
+      loyaltyBalance: json['loyaltyBalance'] as String? ?? '0',
+      isActive: json['isActive'] as bool? ?? true,
+      lastLoginAt: json['lastLoginAt'] as String?,
+      preferences: rawPrefs is Map<String, dynamic> ? PortalPreferences.fromJson(rawPrefs) : null,
+    );
+  }
 }
 
 class PortalInvoiceSummary {

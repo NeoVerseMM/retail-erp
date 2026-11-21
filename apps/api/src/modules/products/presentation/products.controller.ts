@@ -48,6 +48,7 @@ function toProductSummaryDto(product: ProductSummaryRecord): ProductSummaryDto {
     sku: product.sku,
     barcode: product.barcode,
     name: product.name,
+    nameSecondary: product.nameSecondary,
     categoryId: product.categoryId,
     categoryName: product.categoryName,
     brandId: product.brandId,

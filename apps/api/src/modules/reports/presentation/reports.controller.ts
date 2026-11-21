@@ -21,6 +21,8 @@ import {
   ApAgingReportResponseDto,
   ArAgingQueryDto,
   ArAgingReportResponseDto,
+  DashboardQueryDto,
+  DashboardSummaryResponseDto,
   DateRangeBranchReportQueryDto,
   DateRangeOnlyReportQueryDto,
   ExpensesReportQueryDto,
@@ -38,6 +40,21 @@ import {
 @Controller("reports")
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
+
+  @Get("dashboard")
+  @ApiOperation({
+    summary: "Executive and operational dashboard KPIs, trends, top products, and alerts",
+  })
+  @ApiOkResponse({ type: DashboardSummaryResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async getDashboard(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: DashboardQueryDto,
+  ): Promise<DashboardSummaryResponseDto> {
+    return this.reportsService.getDashboard(principal, query);
+  }
 
   @Get("sales-summary")
   @ApiOperation({ summary: "Sales summary, payment mix, daily trend, and WAC gross margin report" })

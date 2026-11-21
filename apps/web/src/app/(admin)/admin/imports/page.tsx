@@ -15,6 +15,7 @@ import {
   SELECT_FIELD_CLASSNAME,
 } from "@/components/responsive-table";
 import { API_BASE_URL, apiClient, extractApiErrorMessage, getInMemoryAccessToken } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type ImportBatchType = components["schemas"]["PreviewImportDto"]["importType"];
@@ -24,6 +25,7 @@ type TabId = "excel" | "historical";
 export default function AdminImportsPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName, locale, localizeStatus } = useI18n();
   const canFinalizeInvoices = hasPermission("invoices.finalize");
   const canReadSettings = hasPermission("settings.read");
   const canReadBranches = hasPermission("branches.read");
@@ -327,19 +329,16 @@ export default function AdminImportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Excel Imports &amp; Historical Paper Migration
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          {t.pages.imports.title}
         </h1>
-        <p className="text-sm text-slate-600">
-          Validate and commit .xlsx / UTF-8 .csv spreadsheets or migrate historical paper invoices
-          without deducting live stock or awarding loyalty points.
-        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.imports.subtitle}</p>
       </div>
 
       <div
         role="tablist"
         aria-label="Import and Migration Workflows"
-        className="flex gap-4 border-b border-slate-200"
+        className="flex gap-4 border-b border-slate-200 dark:border-slate-700"
       >
         <button
           type="button"
@@ -348,8 +347,8 @@ export default function AdminImportsPage() {
           aria-selected={activeTab === "excel"}
           className={`relative pb-2.5 text-sm font-medium ${
             activeTab === "excel"
-              ? "border-b-2 border-slate-900 text-slate-900"
-              : "text-slate-600 hover:text-slate-900"
+              ? "border-b-2 border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           }`}
           onClick={() => setActiveTab("excel")}
           onKeyDown={(e) => {
@@ -365,8 +364,8 @@ export default function AdminImportsPage() {
           aria-selected={activeTab === "historical"}
           className={`relative pb-2.5 text-sm font-medium ${
             activeTab === "historical"
-              ? "border-b-2 border-slate-900 text-slate-900"
-              : "text-slate-600 hover:text-slate-900"
+              ? "border-b-2 border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           }`}
           onClick={() => setActiveTab("historical")}
           onKeyDown={(e) => {
@@ -400,8 +399,9 @@ export default function AdminImportsPage() {
           <CardHeader>
             <CardTitle>Upload &amp; Preview Spreadsheet (.xlsx / .csv)</CardTitle>
             <CardDescription>
-              Formulas and macros (.xlsm/.xlsb) are strictly rejected. Preview validates all rows
-              before atomic commit.
+              Formulas and macros (.xlsm/.xlsb) are strictly rejected. Optional bilingual columns (
+              <code>name_secondary</code>, <code>burmese_name</code>) are supported for Products and
+              Customers. Preview validates all rows before atomic commit.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -524,12 +524,17 @@ export default function AdminImportsPage() {
                     ) : (
                       batches.map((b) => (
                         <tr key={b.id}>
-                          <th scope="row" className="px-3 py-2 font-medium text-slate-900">
+                          <th
+                            scope="row"
+                            className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100"
+                          >
                             {b.filename}
                           </th>
                           <td className="px-3 py-2">{b.importType}</td>
-                          <td className="px-3 py-2">{b.status}</td>
                           <td className="px-3 py-2">
+                            {locale === "MY" ? localizeStatus(b.status) : b.status}
+                          </td>
+                          <td className="tabular-nums px-3 py-2">
                             {b.validRows} / {b.totalRows}
                           </td>
                           <td className="px-3 py-2">{new Date(b.createdAt).toLocaleString()}</td>
@@ -587,7 +592,7 @@ export default function AdminImportsPage() {
                     >
                       {customers.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.code} — {c.name}
+                          {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
                         </option>
                       ))}
                     </select>
@@ -669,7 +674,7 @@ export default function AdminImportsPage() {
                         <option value="">(Unmapped Legacy Item)</option>
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.sku} — {p.name}
+                            {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined}
                           </option>
                         ))}
                       </select>

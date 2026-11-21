@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/format/date_formatter.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -23,6 +24,7 @@ class PortalInvoicesScreen extends ConsumerWidget {
     final scale = tenant?.currencyScale ?? 0;
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -32,66 +34,79 @@ class PortalInvoicesScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final filter in PortalInvoiceFilter.values)
-                FilterChip(
-                  label: Text(filter.label),
-                  selected: activeFilter == filter,
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  onSelected: (_) {
-                    ref.read(portalInvoiceFilterProvider.notifier).setFilter(filter);
-                  },
-                ),
-            ],
+          if (tenant != null &&
+              tenant.nameSecondary != null &&
+              tenant.nameSecondary!.trim().isNotEmpty &&
+              tenant.nameSecondary!.trim() != tenant.name.trim()) ...[
+            AppBilingualName(
+              primary: tenant.name,
+              secondary: tenant.nameSecondary,
+              primaryStyle: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < PortalInvoiceFilter.values.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  FilterChip(
+                    label: Text(PortalInvoiceFilter.values[i].localizedLabel(l10n)),
+                    selected: activeFilter == PortalInvoiceFilter.values[i],
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: (_) {
+                      ref
+                          .read(portalInvoiceFilterProvider.notifier)
+                          .setFilter(PortalInvoiceFilter.values[i]);
+                    },
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           invoicesAsync.when(
-            loading: () => const AppLoadingState(message: 'Loading your invoices...'),
+            loading: () => AppLoadingState(message: l10n.loadingYourInvoices),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load invoices.',
+              message: err is AppFailure ? err.message : l10n.unableLoadInvoices,
               onRetry: () => ref.invalidate(portalInvoicesProvider),
             ),
             data: (invoices) {
               if (invoices.isEmpty) {
                 return AppEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  title: 'No Matching Invoices',
+                  title: l10n.noMatchingInvoicesTitle,
                   message: activeFilter == PortalInvoiceFilter.all
-                      ? 'You have no invoices yet.'
-                      : 'No ${activeFilter.label.toLowerCase()} invoices were found.',
+                      ? l10n.noInvoicesYetMessage
+                      : l10n.noFilteredInvoicesMessage,
                 );
               }
               return Column(
                 children: [
                   for (final invoice in invoices) ...[
                     AppCard(
-                      semanticLabel: 'View invoice ${invoice.displayNumber}',
+                      semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
                       onTap: () => context.push('/portal/invoices/${invoice.id}'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  invoice.displayNumber,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                              ),
-                              AppStatusBadge.invoiceStatus(invoice.status),
-                            ],
+                          AppResponsiveHeader(
+                            rowCrossAxisAlignment: CrossAxisAlignment.center,
+                            leading: Text(
+                              invoice.displayNumber,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            trailing: AppStatusBadge.invoiceStatus(invoice.status),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            'Issued ${DateFormatter.formatDate(invoice.issuedAt)} • ${invoice.sourceType}',
+                            '${l10n.issuedLabel} ${DateFormatter.formatDate(invoice.issuedAt)} • ${invoice.sourceType}',
                             style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           AppKeyValueRow(
-                            label: 'Grand Total',
+                            label: l10n.grandTotalLabel,
                             value: MoneyFormatter.formatMoney(
                               invoice.grandTotal,
                               scale: scale,
@@ -99,7 +114,7 @@ class PortalInvoicesScreen extends ConsumerWidget {
                             ),
                           ),
                           AppKeyValueRow(
-                            label: 'Paid',
+                            label: l10n.paidLabel,
                             value: MoneyFormatter.formatMoney(
                               invoice.paidTotal,
                               scale: scale,
@@ -108,13 +123,16 @@ class PortalInvoicesScreen extends ConsumerWidget {
                           ),
                           if (MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount))
                             AppKeyValueRow(
-                              label: 'Outstanding Due',
+                              label: l10n.outstandingDueLabel,
                               value: MoneyFormatter.formatMoney(
                                 invoice.outstandingAmount,
                                 scale: scale,
                                 currency: currency,
                               ),
-                              valueStyle: AppTypography.bodyStrong(colors.danger),
+                              valueStyle: AppTypography.bodyStrong(
+                                colors.danger,
+                                myanmar: context.isMyanmarLocale,
+                              ),
                             ),
                         ],
                       ),
@@ -144,16 +162,18 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
     final scale = tenant?.currencyScale ?? 0;
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Invoice Detail')),
+      appBar: AppBar(title: Text(l10n.invoiceDetailTitle)),
       body: SafeArea(
         child: detailAsync.when(
-          loading: () => const AppLoadingState(message: 'Loading invoice details...'),
+          loading: () => AppLoadingState(message: l10n.loadingInvoiceDetails),
           error: (err, _) => Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load invoice detail.',
+              message: err is AppFailure ? err.message : l10n.unableLoadInvoiceDetail,
               onRetry: () => ref.invalidate(portalInvoiceDetailProvider(invoiceId)),
             ),
           ),
@@ -164,22 +184,29 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(detail.displayNumber, style: theme.textTheme.titleLarge),
-                        ),
-                        AppStatusBadge.invoiceStatus(detail.status),
-                      ],
+                    AppResponsiveHeader(
+                      rowCrossAxisAlignment: CrossAxisAlignment.center,
+                      leading: Text(detail.displayNumber, style: theme.textTheme.titleLarge),
+                      trailing: AppStatusBadge.invoiceStatus(detail.status),
                     ),
+                    if (tenant != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      AppBilingualName(
+                        primary: tenant.name,
+                        secondary: tenant.nameSecondary,
+                        primaryStyle: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Issued ${DateFormatter.formatDateTime(detail.issuedAt)}',
+                      '${l10n.issuedLabel} ${DateFormatter.formatDateTime(detail.issuedAt)}',
                       style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     AppKeyValueRow(
-                      label: 'Subtotal',
+                      label: l10n.subtotalLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.subtotal,
                         scale: scale,
@@ -188,7 +215,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                     ),
                     if (MoneyFormatter.isGreaterThanZero(detail.discountTotal))
                       AppKeyValueRow(
-                        label: 'Discount',
+                        label: l10n.discountLabel,
                         value: MoneyFormatter.formatMoney(
                           detail.discountTotal,
                           scale: scale,
@@ -197,7 +224,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                       ),
                     if (MoneyFormatter.isGreaterThanZero(detail.taxTotal))
                       AppKeyValueRow(
-                        label: 'Tax',
+                        label: l10n.taxLabel,
                         value: MoneyFormatter.formatMoney(
                           detail.taxTotal,
                           scale: scale,
@@ -205,7 +232,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                         ),
                       ),
                     AppKeyValueRow(
-                      label: 'Grand Total',
+                      label: l10n.grandTotalLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.grandTotal,
                         scale: scale,
@@ -213,7 +240,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     AppKeyValueRow(
-                      label: 'Paid Total',
+                      label: l10n.paidTotalLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.paidTotal,
                         scale: scale,
@@ -221,7 +248,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     AppKeyValueRow(
-                      label: 'Outstanding Due',
+                      label: l10n.outstandingDueLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.outstandingAmount,
                         scale: scale,
@@ -231,26 +258,30 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                         MoneyFormatter.isGreaterThanZero(detail.outstandingAmount)
                             ? colors.danger
                             : colors.success,
+                        myanmar: isMyanmar,
                       ),
                     ),
                     if (detail.notes != null && detail.notes!.trim().isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'Notes: ${detail.notes}',
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+                        '${l10n.notesPrefix}: ${detail.notes}',
+                        style: AppTypography.withMyanmarSafety(
+                          theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
+                              AppTypography.caption(colors.textSecondary, myanmar: true),
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              const AppSectionHeader(title: 'Line Items'),
+              AppSectionHeader(title: l10n.lineItemsTitle),
               const SizedBox(height: AppSpacing.sm),
               if (detail.items.isEmpty)
-                const AppEmptyState(
+                AppEmptyState(
                   icon: Icons.list_alt_outlined,
-                  title: 'No Itemized Lines',
-                  message: 'Historical migrated invoices may carry only summary totals.',
+                  title: l10n.noItemizedLinesTitle,
+                  message: l10n.noMigratedLinesMessage,
                 )
               else
                 AppCard(
@@ -263,7 +294,10 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                           children: [
                             Text(
                               detail.items[i].descriptionSnapshot,
-                              style: theme.textTheme.titleSmall,
+                              style: AppTypography.withMyanmarSafety(
+                                theme.textTheme.titleSmall ??
+                                    AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
+                              ),
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             AppKeyValueRow(
@@ -283,7 +317,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                 ),
               if (detail.allocations.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.xl),
-                const AppSectionHeader(title: 'Payment History'),
+                AppSectionHeader(title: l10n.paymentHistoryTitle),
                 const SizedBox(height: AppSpacing.sm),
                 AppCard(
                   child: Column(

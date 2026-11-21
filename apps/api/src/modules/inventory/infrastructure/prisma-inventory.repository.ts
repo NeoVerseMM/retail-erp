@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { compareDecimal } from "@retail-erp/shared-utils";
+import { buildMyanmarSearchVariants, compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import { toSqlLikeContainsPattern } from "../../../common/infrastructure/database/sql-like.util.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import type {
@@ -40,6 +41,7 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const tx = this.unitOfWork.getActiveTransaction();
     const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
     const search = filter.search?.trim();
+    const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
 
     if (filter.lowStockOnly) {
       const conditions: Prisma.Sql[] = [
@@ -63,11 +65,12 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
         conditions.push(Prisma.sql`inv.product_id = ${filter.productId}::uuid`);
       }
 
-      if (search) {
-        const pattern = `%${search}%`;
-        conditions.push(
-          Prisma.sql`(p.sku ILIKE ${pattern} OR p.name ILIKE ${pattern} OR COALESCE(p.barcode, '') ILIKE ${pattern})`,
-        );
+      if (searchVariants.length > 0) {
+        const variantClauses = searchVariants.map((variant) => {
+          const pattern = toSqlLikeContainsPattern(variant);
+          return Prisma.sql`(p.sku ILIKE ${pattern} ESCAPE '\\' OR p.name ILIKE ${pattern} ESCAPE '\\' OR COALESCE(p.name_secondary, '') ILIKE ${pattern} ESCAPE '\\' OR COALESCE(p.barcode, '') ILIKE ${pattern} ESCAPE '\\')`;
+        });
+        conditions.push(Prisma.sql`(${Prisma.join(variantClauses, " OR ")})`);
       }
 
       const whereSql = Prisma.join(conditions, " AND ");
@@ -106,11 +109,12 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       const matchedRows = await tx.inventory.findMany({
         where: { id: { in: matchedIds } },
         include: {
-          branch: { select: { code: true, name: true } },
+          branch: { select: { code: true, name: true, nameSecondary: true } },
           product: {
             select: {
               sku: true,
               name: true,
+              nameSecondary: true,
               baseUnitId: true,
               averageCost: true,
               reorderLevel: true,
@@ -132,14 +136,15 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const where: Prisma.InventoryWhereInput = {
       ...(branchWhere ? { branchId: branchWhere } : {}),
       ...(filter.productId ? { productId: filter.productId } : {}),
-      ...(search
+      ...(searchVariants.length > 0
         ? {
             product: {
-              OR: [
-                { sku: { contains: search, mode: "insensitive" } },
-                { name: { contains: search, mode: "insensitive" } },
-                { barcode: { contains: search, mode: "insensitive" } },
-              ],
+              OR: searchVariants.flatMap((variant) => [
+                { sku: { contains: variant, mode: "insensitive" } },
+                { name: { contains: variant, mode: "insensitive" } },
+                { nameSecondary: { contains: variant, mode: "insensitive" } },
+                { barcode: { contains: variant, mode: "insensitive" } },
+              ]),
             },
           }
         : {}),
@@ -149,11 +154,12 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const rows = await tx.inventory.findMany({
       where,
       include: {
-        branch: { select: { code: true, name: true } },
+        branch: { select: { code: true, name: true, nameSecondary: true } },
         product: {
           select: {
             sku: true,
             name: true,
+            nameSecondary: true,
             baseUnitId: true,
             averageCost: true,
             reorderLevel: true,
@@ -188,8 +194,8 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const rows = await tx.inventoryMovement.findMany({
       where,
       include: {
-        branch: { select: { code: true, name: true } },
-        product: { select: { sku: true, name: true } },
+        branch: { select: { code: true, name: true, nameSecondary: true } },
+        product: { select: { sku: true, name: true, nameSecondary: true } },
       },
       orderBy: [{ createdAt: filter.sortOrder === "asc" ? "asc" : "desc" }],
       skip: (filter.page - 1) * filter.limit,
@@ -203,9 +209,11 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
         branchId: row.branchId,
         branchCode: row.branch.code,
         branchName: row.branch.name,
+        branchNameSecondary: row.branch.nameSecondary,
         productId: row.productId,
         sku: row.product.sku,
         productName: row.product.name,
+        productNameSecondary: row.product.nameSecondary,
         movementType: row.movementType,
         quantityDelta: row.quantityDelta.toFixed(4),
         balanceAfter: row.balanceAfter.toFixed(4),
@@ -235,8 +243,8 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const rows = await tx.stockAdjustment.findMany({
       where,
       include: {
-        branch: { select: { code: true, name: true } },
-        product: { select: { sku: true, name: true } },
+        branch: { select: { code: true, name: true, nameSecondary: true } },
+        product: { select: { sku: true, name: true, nameSecondary: true } },
       },
       orderBy: [{ createdAt: filter.sortOrder === "asc" ? "asc" : "desc" }],
       skip: (filter.page - 1) * filter.limit,
@@ -250,9 +258,11 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
         branchId: row.branchId,
         branchCode: row.branch.code,
         branchName: row.branch.name,
+        branchNameSecondary: row.branch.nameSecondary,
         productId: row.productId,
         sku: row.product.sku,
         productName: row.product.name,
+        productNameSecondary: row.product.nameSecondary,
         adjustmentNumber: row.adjustmentNumber,
         reasonCode: row.reasonCode,
         quantityDelta: row.quantityDelta.toFixed(4),
@@ -463,8 +473,8 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const created = await tx.inventoryMovement.create({
       data: input,
       include: {
-        branch: { select: { code: true, name: true } },
-        product: { select: { sku: true, name: true } },
+        branch: { select: { code: true, name: true, nameSecondary: true } },
+        product: { select: { sku: true, name: true, nameSecondary: true } },
       },
     });
 
@@ -474,9 +484,11 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       branchId: created.branchId,
       branchCode: created.branch.code,
       branchName: created.branch.name,
+      branchNameSecondary: created.branch.nameSecondary,
       productId: created.productId,
       sku: created.product.sku,
       productName: created.product.name,
+      productNameSecondary: created.product.nameSecondary,
       movementType: created.movementType,
       quantityDelta: created.quantityDelta.toFixed(4),
       balanceAfter: created.balanceAfter.toFixed(4),
@@ -505,8 +517,8 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const created = await tx.stockAdjustment.create({
       data: input,
       include: {
-        branch: { select: { code: true, name: true } },
-        product: { select: { sku: true, name: true } },
+        branch: { select: { code: true, name: true, nameSecondary: true } },
+        product: { select: { sku: true, name: true, nameSecondary: true } },
       },
     });
 
@@ -516,9 +528,11 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       branchId: created.branchId,
       branchCode: created.branch.code,
       branchName: created.branch.name,
+      branchNameSecondary: created.branch.nameSecondary,
       productId: created.productId,
       sku: created.product.sku,
       productName: created.product.name,
+      productNameSecondary: created.product.nameSecondary,
       adjustmentNumber: created.adjustmentNumber,
       reasonCode: created.reasonCode,
       quantityDelta: created.quantityDelta.toFixed(4),
@@ -534,11 +548,12 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     id: string;
     tenantId: string;
     branchId: string;
-    branch: { code: string; name: string };
+    branch: { code: string; name: string; nameSecondary: string | null };
     productId: string;
     product: {
       sku: string;
       name: string;
+      nameSecondary: string | null;
       baseUnitId: string;
       averageCost: Prisma.Decimal;
       reorderLevel: Prisma.Decimal;
@@ -556,9 +571,11 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       branchId: row.branchId,
       branchCode: row.branch.code,
       branchName: row.branch.name,
+      branchNameSecondary: row.branch.nameSecondary,
       productId: row.productId,
       sku: row.product.sku,
       productName: row.product.name,
+      productNameSecondary: row.product.nameSecondary,
       baseUnitId: row.product.baseUnitId,
       baseUnitCode: row.product.baseUnit.code,
       baseUnitAllowsDecimal: row.product.baseUnit.allowsDecimal,

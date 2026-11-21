@@ -1,5 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { roundMoney, toDecimal } from "@retail-erp/shared-utils";
+import {
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  roundMoney,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { normalizePhone } from "../../../common/domain/phone.util.js";
@@ -43,6 +48,7 @@ export class CustomersFacade {
     input: {
       readonly code: string;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;
@@ -58,6 +64,11 @@ export class CustomersFacade {
       );
     }
 
+    const name = normalizeBilingualText(input.name);
+    const hasNameSecondary = input.nameSecondary !== undefined;
+    const normalizedSecondary = hasNameSecondary
+      ? (normalizeOptionalBilingualText(input.nameSecondary) ?? null)
+      : undefined;
     const phone = input.phone?.trim() ? normalizePhone(input.phone.trim()) : null;
     const email = input.email?.trim() ? input.email.trim().toLowerCase() : null;
     const address = input.address?.trim() ? input.address.trim() : null;
@@ -72,7 +83,8 @@ export class CustomersFacade {
 
     if (existing) {
       const updated = await this.customerRepo.update(existing.id, {
-        name: input.name.trim(),
+        name,
+        ...(hasNameSecondary ? { nameSecondary: normalizedSecondary } : {}),
         phone,
         email,
         address,
@@ -87,7 +99,12 @@ export class CustomersFacade {
         action: "CUSTOMER_IMPORT_UPDATED",
         entityType: "CUSTOMER",
         entityId: updated.id,
-        newValues: { code: updated.code, name: updated.name, phone: updated.phone },
+        newValues: {
+          code: updated.code,
+          name: updated.name,
+          nameSecondary: updated.nameSecondary,
+          phone: updated.phone,
+        },
         requestId: principal.requestId,
       });
       return { customer: updated, action: "UPDATED" };
@@ -97,7 +114,8 @@ export class CustomersFacade {
       id: uuidv7(),
       tenantId: principal.tenantId,
       code,
-      name: input.name.trim(),
+      name,
+      nameSecondary: normalizedSecondary ?? null,
       phone,
       email,
       address,
@@ -110,7 +128,12 @@ export class CustomersFacade {
       action: "CUSTOMER_IMPORT_CREATED",
       entityType: "CUSTOMER",
       entityId: created.id,
-      newValues: { code: created.code, name: created.name, phone: created.phone },
+      newValues: {
+        code: created.code,
+        name: created.name,
+        nameSecondary: created.nameSecondary,
+        phone: created.phone,
+      },
       requestId: principal.requestId,
     });
     return { customer: created, action: "CREATED" };

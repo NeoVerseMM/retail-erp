@@ -5,7 +5,9 @@ import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type {
+  AuthPortalPreferencesRecord,
   AuthRepositoryPort,
+  AuthUserPreferencesRecord,
   ConsumeCustomerRefreshResult,
   ConsumeStaffRefreshResult,
   CustomerPortalLookupRecord,
@@ -15,6 +17,7 @@ import type {
   StaffRefreshTokenRecord,
   StaffUserRecord,
   TenantSummaryRecord,
+  WorkspaceModeValue,
 } from "../domain/auth.repository.js";
 
 const SYSTEM_LOOKUP_ACTOR_ID = "00000000-0000-0000-0000-000000000000";
@@ -23,7 +26,11 @@ function mapTenantSummary(row: {
   id: string;
   slug: string;
   name: string;
+  nameSecondary: string | null;
   status: string;
+  workspaceMode: WorkspaceModeValue;
+  organizationGroupSlug: string | null;
+  isArchivedWorkspace: boolean;
   defaultCurrency: string;
   currencyScale: number;
   timezone: string;
@@ -32,7 +39,11 @@ function mapTenantSummary(row: {
     id: row.id,
     slug: row.slug,
     name: row.name,
+    nameSecondary: row.nameSecondary,
     status: row.status as TenantSummaryRecord["status"],
+    workspaceMode: row.workspaceMode,
+    organizationGroupSlug: row.organizationGroupSlug,
+    isArchivedWorkspace: row.isArchivedWorkspace,
     defaultCurrency: row.defaultCurrency,
     currencyScale: row.currencyScale,
     timezone: row.timezone,
@@ -49,6 +60,15 @@ function mapStaffUser(row: {
   isActive: boolean;
   failedLoginAttempts: number;
   lockedUntil: Date | null;
+  preference: {
+    navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
+    themeMode: "LIGHT" | "DARK" | "SYSTEM";
+    locale: "EN" | "MY";
+    tableDensity: "COMFORTABLE" | "COMPACT";
+    defaultWorkspaceMode: WorkspaceModeValue;
+    sidebarCollapsed: boolean;
+    updatedAt: Date;
+  } | null;
   memberships: Array<{
     id: string;
     tenantId: string;
@@ -58,7 +78,11 @@ function mapStaffUser(row: {
       id: string;
       slug: string;
       name: string;
+      nameSecondary: string | null;
       status: string;
+      workspaceMode: WorkspaceModeValue;
+      organizationGroupSlug: string | null;
+      isArchivedWorkspace: boolean;
       defaultCurrency: string;
       currencyScale: number;
       timezone: string;
@@ -70,7 +94,11 @@ function mapStaffUser(row: {
     tenantId: m.tenant.id,
     tenantSlug: m.tenant.slug,
     tenantName: m.tenant.name,
+    tenantNameSecondary: m.tenant.nameSecondary,
     tenantStatus: m.tenant.status as StaffMembershipSummary["tenantStatus"],
+    workspaceMode: m.tenant.workspaceMode,
+    organizationGroupSlug: m.tenant.organizationGroupSlug,
+    isArchivedWorkspace: m.tenant.isArchivedWorkspace,
     defaultCurrency: m.tenant.defaultCurrency,
     currencyScale: m.tenant.currencyScale,
     timezone: m.tenant.timezone,
@@ -88,6 +116,17 @@ function mapStaffUser(row: {
     isActive: row.isActive,
     failedLoginAttempts: row.failedLoginAttempts,
     lockedUntil: row.lockedUntil,
+    preference: row.preference
+      ? {
+          navigationLayout: row.preference.navigationLayout,
+          themeMode: row.preference.themeMode,
+          locale: row.preference.locale,
+          tableDensity: row.preference.tableDensity,
+          defaultWorkspaceMode: row.preference.defaultWorkspaceMode,
+          sidebarCollapsed: row.preference.sidebarCollapsed,
+          updatedAt: row.preference.updatedAt,
+        }
+      : null,
     memberships,
   };
 }
@@ -122,7 +161,9 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
       const row = await client.user.findUnique({
         where: { email },
         include: {
+          preference: true,
           memberships: {
+            where: { tenant: { isArchivedWorkspace: false } },
             include: { tenant: true },
             orderBy: { createdAt: "asc" },
           },
@@ -138,6 +179,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
       const row = await client.user.findUnique({
         where: { id: userId },
         include: {
+          preference: true,
           memberships: {
             include: { tenant: true },
             orderBy: { createdAt: "asc" },
@@ -364,6 +406,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
       const userRow = await tx.user.findUnique({
         where: { id: row.user_id },
         include: {
+          preference: true,
           memberships: {
             include: { tenant: true },
             orderBy: { createdAt: "asc" },
@@ -399,6 +442,13 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
             data: { revokedAt: now },
           });
           return { status: "MEMBERSHIP_INACTIVE" };
+        }
+        if (matched.isArchivedWorkspace) {
+          await tx.authRefreshToken.updateMany({
+            where: { tokenFamilyId: row.token_family_id, revokedAt: null },
+            data: { revokedAt: now },
+          });
+          return { status: "TENANT_ARCHIVED" };
         }
         if (matched.tenantStatus === "SUSPENDED") {
           await tx.authRefreshToken.updateMany({
@@ -678,6 +728,17 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         if (!tenantRow) {
           return { status: "NOT_FOUND" };
         }
+        if (tenantRow.isArchivedWorkspace) {
+          await tx.customerRefreshToken.updateMany({
+            where: {
+              tenantId: input.tenantId,
+              tokenFamilyId: row.token_family_id,
+              revokedAt: null,
+            },
+            data: { revokedAt: now },
+          });
+          return { status: "TENANT_ARCHIVED" };
+        }
         if (tenantRow.status === "SUSPENDED") {
           await tx.customerRefreshToken.updateMany({
             where: {
@@ -861,6 +922,77 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           where: { tenantId, tokenFamilyId, revokedAt: null },
           data: { revokedAt: new Date() },
         });
+      },
+    );
+  }
+
+  async ensureStaffUserPreferences(userId: string): Promise<AuthUserPreferencesRecord> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      const row = await tx.userPreference.upsert({
+        where: { userId },
+        update: {},
+        create: {
+          userId,
+          navigationLayout: "DRAWER",
+          themeMode: "LIGHT",
+          locale: "EN",
+          tableDensity: "COMFORTABLE",
+          defaultWorkspaceMode: "LIVE",
+          sidebarCollapsed: false,
+        },
+      });
+      return {
+        navigationLayout: row.navigationLayout,
+        themeMode: row.themeMode,
+        locale: row.locale,
+        tableDensity: row.tableDensity,
+        defaultWorkspaceMode: row.defaultWorkspaceMode,
+        sidebarCollapsed: row.sidebarCollapsed,
+        updatedAt: row.updatedAt,
+      };
+    });
+  }
+
+  async ensureCustomerPortalPreferences(
+    tenantId: string,
+    customerId: string,
+    customerUserId: string,
+    requestId: string,
+  ): Promise<AuthPortalPreferencesRecord> {
+    return this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "CUSTOMER",
+        audience: "retail-erp:portal",
+        tenantId,
+        actorId: customerUserId,
+        customerId,
+        requestId,
+      },
+      async () => {
+        const tx = this.unitOfWork.getActiveTransaction();
+        const row = await tx.customerUserPreference.upsert({
+          where: {
+            tenantId_customerUserId: {
+              tenantId,
+              customerUserId,
+            },
+          },
+          update: {},
+          create: {
+            id: uuidv7(),
+            tenantId,
+            customerId,
+            customerUserId,
+            themeMode: "LIGHT",
+            locale: "EN",
+          },
+        });
+        return {
+          themeMode: row.themeMode,
+          locale: row.locale,
+          updatedAt: row.updatedAt,
+        };
       },
     );
   }

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   UNIT_OF_WORK_PORT,
@@ -23,22 +24,21 @@ export class BrandsService {
 
   async listBrands(
     principal: StaffTenantContext,
-    includeArchived: boolean,
+    filter: { readonly includeArchived: boolean; readonly search?: string },
   ): Promise<readonly BrandRecord[]> {
-    return this.unitOfWork.runInTenantTransaction(principal, () =>
-      this.brandRepo.listAll(includeArchived),
-    );
+    return this.unitOfWork.runInTenantTransaction(principal, () => this.brandRepo.listAll(filter));
   }
 
   async createBrand(
     principal: StaffTenantContext,
-    input: { readonly name: string },
+    input: { readonly name: string; readonly nameSecondary?: string | null },
   ): Promise<BrandRecord> {
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const created = await this.brandRepo.create({
         id: uuidv7(),
         tenantId: principal.tenantId,
-        name: input.name.trim(),
+        name: normalizeBilingualText(input.name),
+        nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null,
         isActive: true,
       });
 
@@ -49,7 +49,7 @@ export class BrandsService {
         action: "BRAND_CREATED",
         entityType: "BRAND",
         entityId: created.id,
-        newValues: { name: created.name },
+        newValues: { name: created.name, nameSecondary: created.nameSecondary },
         requestId: principal.requestId,
       });
 
@@ -62,6 +62,7 @@ export class BrandsService {
     brandId: string,
     patch: {
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly isActive?: boolean;
     },
   ): Promise<BrandRecord> {
@@ -75,7 +76,10 @@ export class BrandsService {
         patch.isActive === undefined ? undefined : patch.isActive ? null : new Date();
 
       const updated = await this.brandRepo.update(existing.id, {
-        ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+        ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
+        ...(patch.nameSecondary !== undefined
+          ? { nameSecondary: normalizeOptionalBilingualText(patch.nameSecondary) ?? null }
+          : {}),
         ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
         ...(nextArchivedAt !== undefined ? { archivedAt: nextArchivedAt } : {}),
       });
@@ -87,8 +91,16 @@ export class BrandsService {
         action: "BRAND_UPDATED",
         entityType: "BRAND",
         entityId: updated.id,
-        oldValues: { name: existing.name, isActive: existing.isActive },
-        newValues: { name: updated.name, isActive: updated.isActive },
+        oldValues: {
+          name: existing.name,
+          nameSecondary: existing.nameSecondary,
+          isActive: existing.isActive,
+        },
+        newValues: {
+          name: updated.name,
+          nameSecondary: updated.nameSecondary,
+          isActive: updated.isActive,
+        },
         requestId: principal.requestId,
       });
 

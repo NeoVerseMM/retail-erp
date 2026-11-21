@@ -43,8 +43,11 @@ This specification defines the mandatory visual language, Material 3 design toke
 
 ## 3. Typography & Numeric Discipline
 
-- **Font Family**: Native platform sans (`Roboto` on Android, `.SF Pro` on iOS) cleanly mapped via Material 3 `TextTheme`.
-- **Tabular Figures Rule**: All currency figures, invoice totals, balance due KPIs, quantities, and loyalty point numbers apply `fontFeatures: [FontFeature.tabularFigures()]`.
+- **Font Family**: Native platform sans (`Roboto` on Android, `.SF Pro` on iOS) cleanly mapped via Material 3 `TextTheme`, paired with Myanmar Unicode font fallbacks (`Pyidaungsu`, `Noto Sans Myanmar`, `Myanmar Sangam MN`).
+- **Tabular Figures Rule**: All currency figures, invoice totals, balance due KPIs, quantities, and loyalty point numbers apply `fontFeatures: [FontFeature.tabularFigures()]` across both English (`EN`) and Myanmar (`MY`) locales.
+- **Myanmar Unicode Typography & Bilingual Master Data (`Milestone 7`)**:
+  - When active locale is `MY` or rendering bilingual master-data strings (`name` / `nameSecondary`), labels, titles, and body text apply relaxed line height (`height >= 1.55`, standardized at `1.6`) so stacked Burmese consonants, medials, and upper/lower diacritics (`်`, `့`, `ြ`, `ွ`, `ှ`) never clip vertically.
+  - Bilingual master data (`Tenant`, `Product`, `Category`, `Unit`, `Customer`, `Branch`) renders primary `name` followed by an optional muted `nameSecondary` line (omitted if empty or identical to `name`), wrapping cleanly up to `2.0x` system text scaling.
 
 | Token          | Size / Line Height | Weight      | Tracking | Usage                                   |
 | :------------- | :----------------- | :---------- | :------- | :-------------------------------------- |
@@ -55,6 +58,8 @@ This specification defines the mandatory visual language, Material 3 design toke
 | `body`         | `14 / 20 sp`       | `w400`      | `0`      | Standard copy & descriptions            |
 | `label`        | `12 / 16 sp`       | `w600`      | `0.2`    | Input labels, chips, status pills       |
 | `caption`      | `12 / 16 sp`       | `w400`      | `0.1`    | Timestamps, branch codes, subtitles     |
+
+> In `MY` locale (`AppLocaleCode.my`) and bilingual master-data cells, line height scales cleanly to `1.6` (`>= 1.55`) while keeping `FontFeature.tabularFigures()` intact on numeric cells.
 
 ---
 
@@ -80,11 +85,13 @@ No feature screen may invent bespoke card shells, custom buttons, unstyled text 
 | `AppCard`              | `app_card.dart`           | `surface` fill, `1 dp` `border` outline, `12 dp` radius, optional `onTap` InkWell (`>= 48dp` target).     |
 | `AppButton`            | `app_button.dart`         | `primary`, `secondary`, `destructive`, `ghost` variants; `minHeight: 48 dp`; built-in `isLoading` spinner.|
 | `AppTextField`         | `app_text_field.dart`     | Explicit top `Label` text + accessible `InputDecoration`, `10 dp` radius, prefix/suffix icon slots, error text. |
-| `AppStatusBadge`       | `app_status_badge.dart`   | Always pairs a semantic `IconData` + text label (`FINALIZED`, `MIGRATED`, `VOIDED`, `POSTED`, `LOW STOCK`).|
-| `AppMetricTile`        | `app_metric_tile.dart`    | Compact KPI card displaying label, tabular hero value (often via `AppMoneyText`), optional hint & accent bar.|
-| `AppMoneyText`         | `app_money_text.dart`     | Formats raw decimal string cleanly with `FontFeature.tabularFigures()`, minus sign handling, and currency code.|
-| `AppSectionHeader`     | `app_section_header.dart` | Left `sectionTitle` + optional right `TextButton` (`minHeight: 48 dp`) for "View All" / actions.          |
-| `AppKeyValueRow`       | `app_key_value_row.dart`  | Two-column responsive ledger row (label left, tabular value right, safe wrapping at `2.0x` font scale).  |
+| `AppStatusBadge`       | `app_status_badge.dart`   | Always pairs a semantic `IconData` + text label (`FINALIZED`, `MIGRATED`, `VOIDED`, `POSTED`, `LOW STOCK`, `LIVE`, `UAT`, `DEMO`).|
+| `AppBilingualName`     | `app_bilingual_name.dart` | Renders primary `name` + optional muted `nameSecondary` with `height >= 1.55` Myanmar fallback & `2.0x` scale wrap safety.|
+| `PreferencesSheet`     | `preferences_sheet.dart`  | Accessible bottom sheet (`>= 48dp` targets) for server-persisted `LIGHT`/`DARK`/`SYSTEM` theme & `EN`/`MY` language.|
+| `AppMetricTile`        | `app_money_metric.dart`   | Compact KPI card displaying label, tabular hero value (often via `AppMoneyText`), optional hint & accent bar.|
+| `AppMoneyText`         | `app_money_metric.dart`   | Formats raw decimal string cleanly with `FontFeature.tabularFigures()`, minus sign handling, and currency code.|
+| `AppSectionHeader`     | `app_layout_primitives.dart` | Left `sectionTitle` + optional right `TextButton` (`minHeight: 48 dp`) for "View All" / actions.          |
+| `AppKeyValueRow`       | `app_layout_primitives.dart` | Two-column responsive ledger row (label left, tabular value right, safe wrapping at `2.0x` font scale).  |
 | `AppEmptyState`        | `app_feedback.dart`       | Centered icon badge, clear headline, actionable guidance, optional `AppButton` retry/reset action.        |
 | `AppErrorBanner`       | `app_feedback.dart`       | High-contrast `dangerSoft` card with error icon, message from `AppFailure`, and `Retry` action.           |
 | `AppOfflineSyncBanner` | `app_feedback.dart`       | High-visibility `loyaltySoft` banner displaying queued offline POS checkout count + 1-tap `Sync Pending`. |
@@ -96,16 +103,30 @@ No feature screen may invent bespoke card shells, custom buttons, unstyled text 
 
 1. **Authentication (`/login`, `/select-tenant`)**:
    - Unified clean card layout centered inside `SafeArea` + scrollable viewport.
-   - `SegmentedButton` switching between **Customer Portal** (default per `ADR-0008`: Tenant Shop Code, Phone, Passcode) and **Staff Mode** (Work Email, Password).
+   - `SegmentedButton` switching between **Customer Portal** (default per `ADR-0008`: Tenant Shop Code, Phone, Passcode) and **Staff Mode** (Work Email, Password), plus top-right Preferences button (`>= 48x48dp`) for pre-login language/theme preview.
+   - Tenant Workspace selection displays `name` + `nameSecondary` and `LIVE`/`UAT`/`DEMO` workspace badges.
    - Shared `AppTextField`, `AppButton`, `AppErrorBanner`.
-2. **Customer Portal (`/portal/*` — Milestone 6B)**:
-   - AppBar displays shop name + customer code/name + sign-out button (`>= 48x48dp` target with tooltip & semantic label).
-   - **Overview**: Hero KPI `AppMetricTile` grid (Outstanding Balance, Loyalty Points, Credit Limit) + recent open invoices & quick actions.
-   - **Invoices & Detail**: Horizontal filter chips (`All`, `Unpaid Only`, `Finalized`, `Migrated`), `AppCard` rows with `AppStatusBadge` + `AppMoneyText`, detail view with line items, discounts, and payment allocations (`AppKeyValueRow`).
-   - **Receipts & Detail**: Receipt number, payment method pill, amount, issued timestamp, and allocated invoice breakdown.
+2. **Customer Portal (`/portal/*` — Milestone 6B + 7)**:
+   - AppBar displays shop name + customer code/name + Preferences button + sign-out button (`>= 48x48dp` targets with tooltips & semantic labels).
+   - **Overview**: Bilingual shop & customer card, hero KPI `AppMetricTile` grid (Outstanding Balance, Loyalty Points, Credit Limit) + recent open invoices & quick actions.
+   - **Invoices & Detail**: Localized filter chips (`All`, `Unpaid`, `Finalized`, `Migrated`, `Voided`), `AppCard` rows with localized `AppStatusBadge` + `AppMoneyText`, detail view with bilingual line-item snapshots, discounts, and payment allocations (`AppKeyValueRow`).
+   - **Receipts & Detail**: Receipt number, payment method pill, amount, issued timestamp, bilingual tenant header, and allocated invoice breakdown.
    - **Loyalty**: Hero balance card, lifetime earned vs. redeemed `AppMetricTile`s, chronological transaction ledger (`EARN`, `REDEEM`, `CLAWBACK`, `EXPIRE`, `ADJUST`).
-3. **Staff Mobile (`/staff/*` — Milestone 6A)**:
-   - AppBar displays active branch badge + staff email + switch shop / sign-out menu.
-   - **POS**: `AppOfflineSyncBanner` when queued offline checkouts exist (`Idempotency-Key` preserved across retries), branch & customer selectors, product search & quick add-to-cart, server `POST /api/v1/sales/calculate` summary card, tender picker (`CASH`, `CARD`, `BANK_TRANSFER`, `MOBILE_WALLET`), atomic checkout CTA.
-   - **Stock**: Product search, `Low Stock Only` filter pill, per-branch on-hand / reserved / available tabular quantities, `AppStatusBadge` low-stock indicator, and modal bottom sheet stock adjustment (`Idempotency-Key`).
-   - **Invoices & Receipts**: Live tenant invoice & receipt lookup lists + detail sheets reusing the exact same ledger components (`AppCard`, `AppStatusBadge`, `AppMoneyText`, `AppKeyValueRow`).
+3. **Staff Mobile (`/staff/*` — Milestone 6A + 7)**:
+   - AppBar displays shop name, active staff mode, Preferences button, Switch Shop button (when multi-workspace), and sign-out button (`>= 48x48dp`), paired with a persistent workspace indicator strip (`LIVE`, `UAT`, `DEMO` badge + tenant slug) distinguishing `duwun-star-demo` from `duwun-star`.
+   - **POS**: `AppOfflineSyncBanner` when queued offline checkouts exist (`Idempotency-Key` preserved across retries), bilingual branch & customer selectors, product search (`၀`/`ဝ` & `င့်`/`င့်` Myanmar equivalence) & quick add-to-cart with `AppBilingualName`, server `POST /api/v1/sales/calculate` summary card, tender picker (`CASH`, `BANK_TRANSFER`, `CARD`, `OTHER`, `CREDIT_ACCOUNT`), atomic checkout CTA.
+   - **Stock**: Product search (`၀`/`ဝ` & `င့်`/`င့်` Myanmar equivalence), `Low Stock Only` filter pill, bilingual product & branch names, per-branch on-hand / reorder / average cost tabular quantities, `AppStatusBadge` low-stock indicator, and modal bottom sheet stock adjustment (`Idempotency-Key`).
+   - **Invoices & Receipts**: Live tenant invoice & receipt lookup lists + detail sheets reusing the exact same ledger components (`AppCard`, `AppStatusBadge`, `AppMoneyText`, `AppKeyValueRow`, `AppBilingualName`).
+
+---
+
+## 7. Server-Persisted Preferences Sync Contract (`ADR-0009`)
+
+- **Source of Truth**: PostgreSQL (`platform.user_preferences` for Staff; `business.customer_user_preferences` for Customer Portal), never local-only storage.
+- **Hydration**:
+  - `AuthSession` (`/api/v1/auth/staff/login`, `/api/v1/auth/portal/login`, `/api/v1/auth/refresh`, `/api/v1/auth/staff/switch-tenant`, `/api/v1/auth/me`) hydrates `preferences` (Staff) and `portalPreferences` (Customer).
+  - `GET /api/v1/portal/me` (`PortalProfile.preferences`) keeps Customer Portal preferences synchronized on refresh.
+- **Optimistic Mutation & Rollback**:
+  - `PreferencesController` applies theme (`LIGHT` | `DARK` | `SYSTEM`) and locale (`EN` | `MY`) optimistically and binds directly to `MaterialApp.router` (`themeMode`, `locale`, `AppTheme.light(locale:)`, `AppTheme.dark(locale:)`).
+  - Customer updates call `PATCH /api/v1/portal/me/preferences`; Staff updates call `PATCH /api/v1/users/me/preferences`.
+  - On network or API failure, `PreferencesController` rolls back cleanly to the last confirmed server state and exposes `errorMessage` via `AppErrorBanner`.

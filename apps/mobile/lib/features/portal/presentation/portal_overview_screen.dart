@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/format/date_formatter.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -19,6 +20,7 @@ class PortalOverviewScreen extends ConsumerWidget {
     final invoicesAsync = ref.watch(portalInvoicesProvider);
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -33,9 +35,9 @@ class PortalOverviewScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           profileAsync.when(
-            loading: () => const AppLoadingState(message: 'Loading account overview...'),
+            loading: () => AppLoadingState(message: l10n.loadingOverview),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Failed to load profile.',
+              message: err is AppFailure ? err.message : l10n.failedLoadProfile,
               onRetry: () => ref.invalidate(portalProfileProvider),
             ),
             data: (profile) {
@@ -47,39 +49,51 @@ class PortalOverviewScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(profile.name, style: theme.textTheme.titleLarge),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  Text(
-                                    '${profile.code} • ${profile.phone}',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                                ],
+                        AppResponsiveHeader(
+                          leading: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppBilingualName(
+                                primary: profile.name,
+                                secondary: profile.nameSecondary,
+                                primaryStyle: theme.textTheme.titleLarge,
                               ),
-                            ),
-                            AppStatusBadge(
-                              label: profile.isActive ? 'Active' : 'Inactive',
-                              icon: profile.isActive
-                                  ? Icons.check_circle_outline
-                                  : Icons.pause_circle_outline,
-                              tone: profile.isActive
-                                  ? AppStatusTone.success
-                                  : AppStatusTone.neutral,
-                            ),
-                          ],
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                '${profile.code} • ${profile.phone}',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          trailing: AppStatusBadge(
+                            label: profile.isActive ? l10n.statusActive : l10n.statusInactive,
+                            icon: profile.isActive
+                                ? Icons.check_circle_outline
+                                : Icons.pause_circle_outline,
+                            tone: profile.isActive ? AppStatusTone.success : AppStatusTone.neutral,
+                          ),
                         ),
+                        if (profile.tenantNameSecondary != null &&
+                            profile.tenantNameSecondary!.trim().isNotEmpty &&
+                            profile.tenantNameSecondary!.trim() != profile.tenantName.trim()) ...[
+                          const Divider(height: AppSpacing.lg),
+                          AppBilingualName(
+                            primary: profile.tenantName,
+                            secondary: profile.tenantNameSecondary,
+                            primaryStyle: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                            secondaryStyle: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        ],
                         if (profile.creditLimit != null && profile.creditLimit!.isNotEmpty) ...[
                           const SizedBox(height: AppSpacing.md),
                           AppKeyValueRow(
-                            label: 'Credit Limit',
+                            label: l10n.creditLimitLabel,
                             value: MoneyFormatter.formatMoney(
                               profile.creditLimit!,
                               scale: profile.currencyScale,
@@ -97,7 +111,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                       final stackMetrics = textScale > 1.35 || constraints.maxWidth < 360;
 
                       final balanceTile = AppMetricTile(
-                        label: 'Outstanding Balance',
+                        label: l10n.outstandingBalanceLabel,
                         value: MoneyFormatter.formatMoney(
                           profile.outstandingArBalance,
                           scale: profile.currencyScale,
@@ -106,7 +120,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                         icon: Icons.account_balance_wallet_outlined,
                         accentColor: hasBalance ? colors.danger : colors.success,
                         softBackgroundColor: hasBalance ? colors.dangerSoft : colors.successSoft,
-                        hint: hasBalance ? 'Review unpaid invoices' : 'All settled',
+                        hint: hasBalance ? l10n.reviewUnpaidInvoicesHint : l10n.allSettledHint,
                         onTap: () {
                           ref
                               .read(portalInvoiceFilterProvider.notifier)
@@ -116,12 +130,15 @@ class PortalOverviewScreen extends ConsumerWidget {
                       );
 
                       final loyaltyTile = AppMetricTile(
-                        label: 'Loyalty Points',
-                        value: MoneyFormatter.formatPoints(profile.loyaltyBalance),
+                        label: l10n.loyaltyPointsLabel,
+                        value: MoneyFormatter.formatPoints(
+                          profile.loyaltyBalance,
+                          unitLabel: l10n.pointsUnitLabel,
+                        ),
                         icon: Icons.stars_outlined,
                         accentColor: colors.loyalty,
                         softBackgroundColor: colors.loyaltySoft,
-                        hint: 'View points ledger',
+                        hint: l10n.viewPointsLedgerHint,
                         onTap: () => context.go('/portal/loyalty'),
                       );
 
@@ -150,23 +167,23 @@ class PortalOverviewScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xl),
           AppSectionHeader(
-            title: 'Recent Invoices',
-            actionLabel: 'View All',
+            title: l10n.recentInvoicesTitle,
+            actionLabel: l10n.viewAllLabel,
             onActionPressed: () => context.go('/portal/invoices'),
           ),
           const SizedBox(height: AppSpacing.sm),
           invoicesAsync.when(
-            loading: () => const AppLoadingState(message: 'Loading recent invoices...'),
+            loading: () => AppLoadingState(message: l10n.loadingRecentInvoices),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load invoices.',
+              message: err is AppFailure ? err.message : l10n.unableLoadInvoices,
               onRetry: () => ref.invalidate(portalInvoicesProvider),
             ),
             data: (invoices) {
               if (invoices.isEmpty) {
-                return const AppEmptyState(
+                return AppEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  title: 'No Invoices Yet',
-                  message: 'Your invoices from this shop will appear here once issued.',
+                  title: l10n.noInvoicesTitle,
+                  message: l10n.noPortalInvoicesMessage,
                 );
               }
               final currency = profileAsync.asData?.value.defaultCurrency ?? 'MMK';
@@ -177,21 +194,18 @@ class PortalOverviewScreen extends ConsumerWidget {
                 children: [
                   for (final invoice in recent) ...[
                     AppCard(
-                      semanticLabel: 'Invoice ${invoice.displayNumber}',
+                      semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
                       onTap: () => context.push('/portal/invoices/${invoice.id}'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  invoice.displayNumber,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                              ),
-                              AppStatusBadge.invoiceStatus(invoice.status),
-                            ],
+                          AppResponsiveHeader(
+                            rowCrossAxisAlignment: CrossAxisAlignment.center,
+                            leading: Text(
+                              invoice.displayNumber,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            trailing: AppStatusBadge.invoiceStatus(invoice.status),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
@@ -200,7 +214,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           AppKeyValueRow(
-                            label: 'Total',
+                            label: l10n.totalLabel,
                             value: MoneyFormatter.formatMoney(
                               invoice.grandTotal,
                               scale: scale,
@@ -209,13 +223,16 @@ class PortalOverviewScreen extends ConsumerWidget {
                           ),
                           if (MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount))
                             AppKeyValueRow(
-                              label: 'Remaining Due',
+                              label: l10n.remainingDueLabel,
                               value: MoneyFormatter.formatMoney(
                                 invoice.outstandingAmount,
                                 scale: scale,
                                 currency: currency,
                               ),
-                              valueStyle: AppTypography.bodyStrong(colors.danger),
+                              valueStyle: AppTypography.bodyStrong(
+                                colors.danger,
+                                myanmar: context.isMyanmarLocale,
+                              ),
                             ),
                         ],
                       ),

@@ -20,6 +20,12 @@ export class CreateUnitDto {
   @MaxLength(80)
   readonly name!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 80 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  readonly nameSecondary?: string | null;
+
   @ApiProperty({ example: true })
   @IsBoolean()
   readonly allowsDecimal!: boolean;
@@ -45,6 +51,12 @@ export class UpdateUnitDto {
   @MaxLength(80)
   readonly name?: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 80 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  readonly nameSecondary?: string | null;
+
   @ApiPropertyOptional({ example: true })
   @IsOptional()
   @IsBoolean()
@@ -63,6 +75,9 @@ export class UnitItemDto {
 
   @ApiProperty({ example: "Piece" })
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary!: string | null;
 
   @ApiProperty()
   readonly allowsDecimal!: boolean;

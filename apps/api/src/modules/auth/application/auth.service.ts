@@ -20,10 +20,14 @@ import { TotpMfaService } from "../../../common/infrastructure/security/totp-mfa
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   AUTH_REPOSITORY_PORT,
+  type AuthPortalPreferencesRecord,
   type AuthRepositoryPort,
+  type AuthUserPreferencesRecord,
   type StaffAuthorizationRecord,
   type StaffMembershipSummary,
+  type StaffUserRecord,
   type TenantSummaryRecord,
+  type WorkspaceModeValue,
 } from "../domain/auth.repository.js";
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -54,6 +58,24 @@ export function parseDurationToSeconds(raw: string | undefined, fallbackSeconds:
 
 export { normalizePhone };
 
+export interface SerializedUserPreferences {
+  readonly navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
+  readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
+  readonly locale: "EN" | "MY";
+  readonly tableDensity: "COMFORTABLE" | "COMPACT";
+  readonly defaultWorkspaceMode: WorkspaceModeValue;
+  readonly sidebarCollapsed: boolean;
+  readonly updatedAt: string;
+}
+
+export interface SerializedPortalPreferences {
+  readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
+  readonly locale: "EN" | "MY";
+  readonly updatedAt: string;
+}
+
+export type AuthTenantSummary = Omit<TenantSummaryRecord, "isArchivedWorkspace">;
+
 export interface AuthSessionResult {
   readonly accessToken: string;
   readonly refreshToken?: string;
@@ -70,15 +92,7 @@ export interface AuthSessionResult {
     readonly phone?: string | null;
     readonly platformRole?: "NONE" | "SUPER_ADMIN";
   };
-  readonly tenant: {
-    readonly id: string;
-    readonly slug: string;
-    readonly name: string;
-    readonly status: string;
-    readonly defaultCurrency: string;
-    readonly currencyScale: number;
-    readonly timezone: string;
-  } | null;
+  readonly tenant: AuthTenantSummary | null;
   readonly customer: {
     readonly id: string;
     readonly code: string;
@@ -90,6 +104,8 @@ export interface AuthSessionResult {
   readonly maxDiscountPercent?: string;
   readonly memberships: readonly StaffMembershipSummary[];
   readonly permissions: readonly string[];
+  readonly preferences?: SerializedUserPreferences | null;
+  readonly portalPreferences?: SerializedPortalPreferences | null;
 }
 
 export interface MeResponseResult {
@@ -101,15 +117,7 @@ export interface MeResponseResult {
     readonly fullName: string;
     readonly platformRole?: "NONE" | "SUPER_ADMIN";
   };
-  readonly tenant: {
-    readonly id: string;
-    readonly slug: string;
-    readonly name: string;
-    readonly status: string;
-    readonly defaultCurrency: string;
-    readonly currencyScale: number;
-    readonly timezone: string;
-  } | null;
+  readonly tenant: AuthTenantSummary | null;
   readonly customer: {
     readonly id: string;
     readonly code: string;
@@ -121,6 +129,8 @@ export interface MeResponseResult {
   readonly maxDiscountPercent?: string;
   readonly memberships: readonly StaffMembershipSummary[];
   readonly permissions: readonly string[];
+  readonly preferences?: SerializedUserPreferences | null;
+  readonly portalPreferences?: SerializedPortalPreferences | null;
 }
 
 @Injectable()
@@ -253,6 +263,7 @@ export class AuthService {
         actorType: "PLATFORM",
         jti: uuidv7(),
       });
+      const preferences = await this.resolveStaffPreferences(user);
 
       return {
         accessToken,
@@ -273,18 +284,37 @@ export class AuthService {
         customer: null,
         memberships: [],
         permissions: [],
+        preferences,
       };
     }
 
     await this.authRepo.resetStaffFailedLogin(user.id);
 
-    const activeMemberships = user.memberships.filter((m) => m.status === "ACTIVE");
+    const activeMemberships = user.memberships.filter(
+      (m) => m.status === "ACTIVE" && !m.isArchivedWorkspace,
+    );
+    if (input.tenantSlug) {
+      const targetSlug = input.tenantSlug.trim().toLowerCase();
+      if (
+        user.memberships.some(
+          (m) => m.status === "ACTIVE" && m.tenantSlug === targetSlug && m.isArchivedWorkspace,
+        )
+      ) {
+        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
+      }
+    }
+
     if (activeMemberships.length === 0) {
+      if (user.memberships.some((m) => m.status === "ACTIVE" && m.isArchivedWorkspace)) {
+        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
+      }
       throw new ForbiddenDomainError(
         "No active tenant membership found for this user.",
         "NO_ACTIVE_MEMBERSHIP",
       );
     }
+
+    const preferences = await this.resolveStaffPreferences(user);
 
     let selectedMembership: StaffMembershipSummary | undefined;
     if (input.tenantSlug) {
@@ -298,6 +328,19 @@ export class AuthService {
       }
     } else if (activeMemberships.length === 1) {
       selectedMembership = activeMemberships[0];
+    } else {
+      const firstOrgGroup = activeMemberships[0]?.organizationGroupSlug ?? null;
+      const sameOrganization =
+        firstOrgGroup !== null &&
+        firstOrgGroup.trim().length > 0 &&
+        activeMemberships.every((m) => m.organizationGroupSlug === firstOrgGroup);
+
+      if (sameOrganization) {
+        selectedMembership =
+          activeMemberships.find((m) => m.workspaceMode === preferences.defaultWorkspaceMode) ??
+          activeMemberships.find((m) => m.workspaceMode === "LIVE") ??
+          activeMemberships[0];
+      }
     }
 
     if (!selectedMembership) {
@@ -338,7 +381,12 @@ export class AuthService {
         customer: null,
         memberships: activeMemberships,
         permissions: [],
+        preferences,
       };
+    }
+
+    if (selectedMembership.isArchivedWorkspace) {
+      throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
     }
 
     if (selectedMembership.tenantStatus === "SUSPENDED") {
@@ -357,6 +405,7 @@ export class AuthService {
       },
       membership: selectedMembership,
       memberships: activeMemberships,
+      preferences,
       requestId,
       auditAction: "STAFF_LOGIN_SUCCEEDED",
     });
@@ -367,7 +416,7 @@ export class AuthService {
     if (!user || !user.isActive) {
       throw new UnauthorizedDomainError("User account is not active.", "INVALID_SESSION");
     }
-    return user.memberships.filter((m) => m.status === "ACTIVE");
+    return user.memberships.filter((m) => m.status === "ACTIVE" && !m.isArchivedWorkspace);
   }
 
   async switchStaffTenant(input: {
@@ -380,7 +429,17 @@ export class AuthService {
       throw new UnauthorizedDomainError("User account is not active.", "INVALID_SESSION");
     }
 
-    const activeMemberships = user.memberships.filter((m) => m.status === "ACTIVE");
+    if (
+      user.memberships.some(
+        (m) => m.status === "ACTIVE" && m.tenantId === input.tenantId && m.isArchivedWorkspace,
+      )
+    ) {
+      throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
+    }
+
+    const activeMemberships = user.memberships.filter(
+      (m) => m.status === "ACTIVE" && !m.isArchivedWorkspace,
+    );
     const targetMembership = activeMemberships.find((m) => m.tenantId === input.tenantId);
     if (!targetMembership) {
       throw new ForbiddenDomainError(
@@ -395,6 +454,8 @@ export class AuthService {
       );
     }
 
+    const preferences = await this.resolveStaffPreferences(user);
+
     return this.buildStaffTenantSession({
       user: {
         id: user.id,
@@ -404,6 +465,7 @@ export class AuthService {
       },
       membership: targetMembership,
       memberships: activeMemberships,
+      preferences,
       requestId,
       auditAction: "STAFF_TENANT_SWITCHED",
     });
@@ -476,6 +538,10 @@ export class AuthService {
       );
     }
 
+    if (tenant.isArchivedWorkspace) {
+      throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
+    }
+
     if (tenant.status === "SUSPENDED") {
       throw new ForbiddenDomainError(
         "This store account is currently suspended.",
@@ -494,6 +560,13 @@ export class AuthService {
       expiresAt: new Date(Date.now() + this.refreshTtlMs),
       requestId,
     });
+
+    const portalPreferences = await this.resolvePortalPreferences(
+      tenant.id,
+      candidate.customerId,
+      candidate.id,
+      requestId,
+    );
 
     await this.recordSystemTenantAudit({
       tenantId: tenant.id,
@@ -528,7 +601,7 @@ export class AuthService {
         fullName: candidate.customerName,
         phone: candidate.phone,
       },
-      tenant,
+      tenant: toAuthTenantSummary(tenant),
       customer: {
         id: candidate.customerId,
         code: candidate.customerCode,
@@ -537,6 +610,7 @@ export class AuthService {
       },
       memberships: [],
       permissions: [],
+      portalPreferences,
     };
   }
 
@@ -597,6 +671,19 @@ export class AuthService {
       if (!tenant || !identity) {
         throw new UnauthorizedDomainError("Customer portal session is invalid.", "INVALID_SESSION");
       }
+      if (tenant.isArchivedWorkspace) {
+        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
+      }
+      if (tenant.status === "SUSPENDED") {
+        throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
+      }
+
+      const portalPreferences = await this.resolvePortalPreferences(
+        tenant.id,
+        identity.customerId,
+        identity.id,
+        principal.requestId,
+      );
 
       return {
         actorType: "CUSTOMER",
@@ -606,7 +693,7 @@ export class AuthService {
           email: identity.email,
           fullName: identity.customerName,
         },
-        tenant,
+        tenant: toAuthTenantSummary(tenant),
         customer: {
           id: identity.customerId,
           code: identity.customerCode,
@@ -615,6 +702,7 @@ export class AuthService {
         },
         memberships: [],
         permissions: [],
+        portalPreferences,
       };
     }
 
@@ -622,6 +710,8 @@ export class AuthService {
     if (!user || !user.isActive) {
       throw new UnauthorizedDomainError("User session is invalid.", "INVALID_SESSION");
     }
+
+    const preferences = await this.resolveStaffPreferences(user);
 
     if (principal.actorType === "PLATFORM") {
       return {
@@ -637,10 +727,13 @@ export class AuthService {
         customer: null,
         memberships: [],
         permissions: [],
+        preferences,
       };
     }
 
-    const activeMemberships = user.memberships.filter((m) => m.status === "ACTIVE");
+    const activeMemberships = user.memberships.filter(
+      (m) => m.status === "ACTIVE" && !m.isArchivedWorkspace,
+    );
     if (principal.actorType === "PRE_TENANT_STAFF") {
       return {
         actorType: "PRE_TENANT_STAFF",
@@ -655,6 +748,7 @@ export class AuthService {
         customer: null,
         memberships: activeMemberships,
         permissions: [],
+        preferences,
       };
     }
 
@@ -675,6 +769,7 @@ export class AuthService {
       maxDiscountPercent: principal.maxDiscountPercent,
       memberships: activeMemberships,
       permissions: principal.permissions,
+      preferences,
     };
   }
 
@@ -712,6 +807,8 @@ export class AuthService {
           "Tenant membership is no longer active.",
           "MEMBERSHIP_INACTIVE",
         );
+      case "TENANT_ARCHIVED":
+        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
       case "TENANT_SUSPENDED":
         throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
       case "ROTATED":
@@ -719,6 +816,8 @@ export class AuthService {
     }
 
     const { user, actorAudience, membership } = result;
+    const preferences = await this.resolveStaffPreferences(user);
+
     if (actorAudience === "PLATFORM") {
       const accessToken = await this.signAccessToken({
         sub: user.id,
@@ -746,10 +845,13 @@ export class AuthService {
         customer: null,
         memberships: [],
         permissions: [],
+        preferences,
       };
     }
 
-    const activeMemberships = user.memberships.filter((m) => m.status === "ACTIVE");
+    const activeMemberships = user.memberships.filter(
+      (m) => m.status === "ACTIVE" && !m.isArchivedWorkspace,
+    );
     if (!membership) {
       const accessToken = await this.signAccessToken({
         sub: user.id,
@@ -777,6 +879,7 @@ export class AuthService {
         customer: null,
         memberships: activeMemberships,
         permissions: [],
+        preferences,
       };
     }
 
@@ -818,6 +921,7 @@ export class AuthService {
       maxDiscountPercent: authz.maxDiscountPercent,
       memberships: activeMemberships,
       permissions: authz.permissions,
+      preferences,
     };
   }
 
@@ -846,6 +950,8 @@ export class AuthService {
         );
       case "EXPIRED":
         throw new UnauthorizedDomainError("Refresh token expired.", "REFRESH_TOKEN_EXPIRED");
+      case "TENANT_ARCHIVED":
+        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
       case "TENANT_SUSPENDED":
         throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
       case "CUSTOMER_INACTIVE":
@@ -858,6 +964,12 @@ export class AuthService {
     }
 
     const { tenant, identity } = result;
+    const portalPreferences = await this.resolvePortalPreferences(
+      tenant.id,
+      identity.customerId,
+      identity.id,
+      requestId,
+    );
     const accessToken = await this.signAccessToken({
       sub: identity.id,
       aud: "retail-erp:portal",
@@ -881,7 +993,7 @@ export class AuthService {
         fullName: identity.customerName,
         phone: identity.phone,
       },
-      tenant,
+      tenant: toAuthTenantSummary(tenant),
       customer: {
         id: identity.customerId,
         code: identity.customerCode,
@@ -890,6 +1002,7 @@ export class AuthService {
       },
       memberships: [],
       permissions: [],
+      portalPreferences,
     };
   }
 
@@ -902,6 +1015,7 @@ export class AuthService {
     };
     readonly membership: StaffMembershipSummary;
     readonly memberships: readonly StaffMembershipSummary[];
+    readonly preferences: SerializedUserPreferences;
     readonly requestId: string;
     readonly auditAction: string;
   }): Promise<AuthSessionResult> {
@@ -959,6 +1073,52 @@ export class AuthService {
       maxDiscountPercent: authz.maxDiscountPercent,
       memberships: input.memberships,
       permissions: authz.permissions,
+      preferences: input.preferences,
+    };
+  }
+
+  private async resolveStaffPreferences(user: StaffUserRecord): Promise<SerializedUserPreferences> {
+    if (user.preference) {
+      return serializeUserPreferences(user.preference);
+    }
+    if (typeof this.authRepo.ensureStaffUserPreferences === "function") {
+      const created = await this.authRepo.ensureStaffUserPreferences(user.id);
+      if (created) {
+        return serializeUserPreferences(created);
+      }
+    }
+    return {
+      navigationLayout: "DRAWER",
+      themeMode: "LIGHT",
+      locale: "EN",
+      tableDensity: "COMFORTABLE",
+      defaultWorkspaceMode: "LIVE",
+      sidebarCollapsed: false,
+      updatedAt: new Date(0).toISOString(),
+    };
+  }
+
+  private async resolvePortalPreferences(
+    tenantId: string,
+    customerId: string,
+    customerUserId: string,
+    requestId: string,
+  ): Promise<SerializedPortalPreferences> {
+    if (typeof this.authRepo.ensureCustomerPortalPreferences === "function") {
+      const pref = await this.authRepo.ensureCustomerPortalPreferences(
+        tenantId,
+        customerId,
+        customerUserId,
+        requestId,
+      );
+      if (pref) {
+        return serializePortalPreferences(pref);
+      }
+    }
+    return {
+      themeMode: "LIGHT",
+      locale: "EN",
+      updatedAt: new Date(0).toISOString(),
     };
   }
 
@@ -1010,14 +1170,54 @@ export class AuthService {
   }
 }
 
-function toTenantSummary(m: StaffMembershipSummary): TenantSummaryRecord {
+function toTenantSummary(m: StaffMembershipSummary): AuthTenantSummary {
   return {
     id: m.tenantId,
     slug: m.tenantSlug,
     name: m.tenantName,
+    nameSecondary: m.tenantNameSecondary,
     status: m.tenantStatus,
+    workspaceMode: m.workspaceMode,
+    organizationGroupSlug: m.organizationGroupSlug,
     defaultCurrency: m.defaultCurrency,
     currencyScale: m.currencyScale,
     timezone: m.timezone,
+  };
+}
+
+function toAuthTenantSummary(t: TenantSummaryRecord): AuthTenantSummary {
+  return {
+    id: t.id,
+    slug: t.slug,
+    name: t.name,
+    nameSecondary: t.nameSecondary,
+    status: t.status,
+    workspaceMode: t.workspaceMode,
+    organizationGroupSlug: t.organizationGroupSlug,
+    defaultCurrency: t.defaultCurrency,
+    currencyScale: t.currencyScale,
+    timezone: t.timezone,
+  };
+}
+
+function serializeUserPreferences(pref: AuthUserPreferencesRecord): SerializedUserPreferences {
+  return {
+    navigationLayout: pref.navigationLayout,
+    themeMode: pref.themeMode,
+    locale: pref.locale,
+    tableDensity: pref.tableDensity,
+    defaultWorkspaceMode: pref.defaultWorkspaceMode,
+    sidebarCollapsed: pref.sidebarCollapsed,
+    updatedAt: pref.updatedAt.toISOString(),
+  };
+}
+
+function serializePortalPreferences(
+  pref: AuthPortalPreferencesRecord,
+): SerializedPortalPreferences {
+  return {
+    themeMode: pref.themeMode,
+    locale: pref.locale,
+    updatedAt: pref.updatedAt.toISOString(),
   };
 }

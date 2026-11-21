@@ -1,7 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_l10n.dart';
+import '../../../core/preferences/preferences_controller.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
 
 class PortalShellScreen extends ConsumerWidget {
@@ -12,11 +17,17 @@ class PortalShellScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authControllerProvider).asData?.value;
-    final shopName = session?.tenant?.name ?? 'Customer Portal';
+    final prefsError = ref.watch(preferencesControllerProvider.select((s) => s.errorMessage));
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
+    final shopName = session?.tenant?.name ?? l10n.customerPortalDefaultTitle;
     final customerName = session?.customer?.name;
     final scaleFactor = MediaQuery.textScalerOf(context).scale(1);
-    final toolbarHeight = scaleFactor > 1.2
-        ? kToolbarHeight + (scaleFactor - 1) * 56
+    // AppBar clamps title text scaling at 1.34; scale two-line toolbar height accordingly.
+    final effectiveTitleScale = scaleFactor.clamp(1.0, 1.34);
+    final hasSubtitle = customerName != null && customerName.isNotEmpty;
+    final toolbarHeight = hasSubtitle
+        ? (64.0 * effectiveTitleScale).ceilToDouble()
         : kToolbarHeight;
 
     return Scaffold(
@@ -26,50 +37,80 @@ class PortalShellScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(shopName, maxLines: 2, overflow: TextOverflow.ellipsis),
+            Text(
+              shopName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.withMyanmarSafety(
+                Theme.of(context).appBarTheme.titleTextStyle ??
+                    AppTypography.pageTitle(context.appColors.textPrimary, myanmar: isMyanmar),
+              ),
+            ),
             if (customerName != null && customerName.isNotEmpty)
               Text(
                 customerName,
-                style: Theme.of(context).textTheme.bodySmall,
-                maxLines: 2,
+                style: AppTypography.withMyanmarSafety(
+                  Theme.of(context).textTheme.bodySmall ??
+                      AppTypography.caption(context.appColors.textSecondary, myanmar: isMyanmar),
+                ),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
           ],
         ),
         actions: [
+          const PreferencesAppBarButton(),
           IconButton(
-            tooltip: 'Sign out',
+            tooltip: l10n.signOutTooltip,
+            constraints: const BoxConstraints(
+              minWidth: AppTouchTarget.minSize,
+              minHeight: AppTouchTarget.minSize,
+            ),
             onPressed: () => ref.read(authControllerProvider.notifier).logout(),
             icon: const Icon(Icons.logout),
           ),
         ],
       ),
-      body: SafeArea(child: navigationShell),
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (prefsError != null && prefsError.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+                child: AppErrorBanner(
+                  message: prefsError,
+                  onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
+                ),
+              ),
+            Expanded(child: navigationShell),
+          ],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {
           navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
         },
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Overview',
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: l10n.portalNavOverview,
           ),
           NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Invoices',
+            icon: const Icon(Icons.receipt_long_outlined),
+            selectedIcon: const Icon(Icons.receipt_long),
+            label: l10n.portalNavInvoices,
           ),
           NavigationDestination(
-            icon: Icon(Icons.payments_outlined),
-            selectedIcon: Icon(Icons.payments),
-            label: 'Receipts',
+            icon: const Icon(Icons.payments_outlined),
+            selectedIcon: const Icon(Icons.payments),
+            label: l10n.portalNavReceipts,
           ),
           NavigationDestination(
-            icon: Icon(Icons.stars_outlined),
-            selectedIcon: Icon(Icons.stars),
-            label: 'Loyalty',
+            icon: const Icon(Icons.stars_outlined),
+            selectedIcon: const Icon(Icons.stars),
+            label: l10n.portalNavLoyalty,
           ),
         ],
       ),

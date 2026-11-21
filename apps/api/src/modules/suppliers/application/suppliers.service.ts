@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
@@ -67,6 +68,7 @@ export class SuppliersService {
     input: {
       readonly code: string;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;
@@ -74,7 +76,7 @@ export class SuppliersService {
     },
   ): Promise<SupplierRecord> {
     const code = input.code.trim().toUpperCase();
-    const name = input.name.trim();
+    const name = normalizeBilingualText(input.name);
     if (!code) {
       throw new ValidationDomainError("Supplier code is required.", "INVALID_SUPPLIER_CODE");
     }
@@ -92,6 +94,7 @@ export class SuppliersService {
         tenantId: principal.tenantId,
         code,
         name,
+        nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null,
         phone: normalizeNullableTrimmed(input.phone),
         email: normalizeNullableEmail(input.email),
         address: normalizeNullableTrimmed(input.address),
@@ -108,6 +111,7 @@ export class SuppliersService {
         newValues: {
           code: created.code,
           name: created.name,
+          nameSecondary: created.nameSecondary,
           paymentTermsDays: created.paymentTermsDays,
         },
         requestId: principal.requestId,
@@ -123,6 +127,7 @@ export class SuppliersService {
     patch: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;
@@ -153,7 +158,10 @@ export class SuppliersService {
         existing.id,
         {
           ...(patch.code !== undefined ? { code: patch.code.trim().toUpperCase() } : {}),
-          ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+          ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
+          ...(patch.nameSecondary !== undefined
+            ? { nameSecondary: normalizeOptionalBilingualText(patch.nameSecondary) ?? null }
+            : {}),
           ...(patch.phone !== undefined ? { phone: normalizeNullableTrimmed(patch.phone) } : {}),
           ...(patch.email !== undefined ? { email: normalizeNullableEmail(patch.email) } : {}),
           ...(patch.address !== undefined
@@ -178,12 +186,14 @@ export class SuppliersService {
         oldValues: {
           code: existing.code,
           name: existing.name,
+          nameSecondary: existing.nameSecondary,
           paymentTermsDays: existing.paymentTermsDays,
           isActive: existing.isActive,
         },
         newValues: {
           code: updated.code,
           name: updated.name,
+          nameSecondary: updated.nameSecondary,
           paymentTermsDays: updated.paymentTermsDays,
           isActive: updated.isActive,
         },

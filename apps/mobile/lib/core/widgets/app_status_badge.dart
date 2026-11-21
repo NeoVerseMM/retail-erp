@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_l10n.dart';
+import '../preferences/preferences_models.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 enum AppStatusTone { neutral, info, success, warning, danger }
+
+typedef AppL10nStatusLabel = String Function(AppL10n l10n);
 
 /// Shared `DESIGN.md` pill combining an icon and text label (never color alone).
 class AppStatusBadge extends StatelessWidget {
@@ -12,31 +16,43 @@ class AppStatusBadge extends StatelessWidget {
     required this.label,
     required this.icon,
     this.tone = AppStatusTone.neutral,
+    this.labelBuilder,
   });
 
   final String label;
   final IconData icon;
   final AppStatusTone tone;
+  final AppL10nStatusLabel? labelBuilder;
 
   factory AppStatusBadge.invoiceStatus(String status) {
-    return switch (status.toUpperCase()) {
-      'FINALIZED' => const AppStatusBadge(
+    final upper = status.toUpperCase();
+    return switch (upper) {
+      'FINALIZED' => AppStatusBadge(
         label: 'FINALIZED',
+        labelBuilder: (l10n) => l10n.statusFinalized,
         icon: Icons.check_circle_outline,
         tone: AppStatusTone.success,
       ),
-      'MIGRATED' => const AppStatusBadge(
+      'MIGRATED' => AppStatusBadge(
         label: 'MIGRATED',
+        labelBuilder: (l10n) => l10n.statusMigrated,
         icon: Icons.history_edu_outlined,
         tone: AppStatusTone.info,
       ),
-      'VOIDED' => const AppStatusBadge(
+      'VOIDED' => AppStatusBadge(
         label: 'VOIDED',
+        labelBuilder: (l10n) => l10n.statusVoided,
         icon: Icons.cancel_outlined,
         tone: AppStatusTone.danger,
       ),
+      'DRAFT' => AppStatusBadge(
+        label: 'DRAFT',
+        labelBuilder: (l10n) => l10n.statusDraft,
+        icon: Icons.edit_note_outlined,
+        tone: AppStatusTone.neutral,
+      ),
       _ => AppStatusBadge(
-        label: status.toUpperCase(),
+        label: upper,
         icon: Icons.edit_note_outlined,
         tone: AppStatusTone.neutral,
       ),
@@ -44,34 +60,57 @@ class AppStatusBadge extends StatelessWidget {
   }
 
   factory AppStatusBadge.paymentStatus(String status) {
-    return switch (status.toUpperCase()) {
-      'POSTED' => const AppStatusBadge(
+    final upper = status.toUpperCase();
+    return switch (upper) {
+      'POSTED' => AppStatusBadge(
         label: 'POSTED',
+        labelBuilder: (l10n) => l10n.statusPosted,
         icon: Icons.verified_outlined,
         tone: AppStatusTone.success,
       ),
-      'REVERSED' => const AppStatusBadge(
+      'REVERSED' => AppStatusBadge(
         label: 'REVERSED',
+        labelBuilder: (l10n) => l10n.statusReversed,
         icon: Icons.undo_rounded,
         tone: AppStatusTone.danger,
       ),
       _ => AppStatusBadge(
-        label: status.toUpperCase(),
+        label: upper,
         icon: Icons.receipt_long_outlined,
         tone: AppStatusTone.neutral,
       ),
     };
   }
 
-  factory AppStatusBadge.lowStock() => const AppStatusBadge(
+  factory AppStatusBadge.lowStock() => AppStatusBadge(
     label: 'LOW STOCK',
+    labelBuilder: (l10n) => l10n.statusLowStock,
     icon: Icons.warning_amber_rounded,
     tone: AppStatusTone.warning,
   );
 
+  factory AppStatusBadge.workspaceMode(AppWorkspaceMode mode) => switch (mode) {
+    AppWorkspaceMode.live => const AppStatusBadge(
+      label: 'LIVE',
+      icon: Icons.verified_outlined,
+      tone: AppStatusTone.success,
+    ),
+    AppWorkspaceMode.uat => const AppStatusBadge(
+      label: 'UAT',
+      icon: Icons.science_outlined,
+      tone: AppStatusTone.info,
+    ),
+    AppWorkspaceMode.demo => const AppStatusBadge(
+      label: 'DEMO',
+      icon: Icons.auto_awesome_outlined,
+      tone: AppStatusTone.warning,
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final resolvedLabel = labelBuilder != null ? labelBuilder!(context.l10n) : label;
     final (Color bg, Color fg) = switch (tone) {
       AppStatusTone.neutral => (colors.surfaceSubtle, colors.textSecondary),
       AppStatusTone.info => (colors.accentSoft, colors.accent),
@@ -82,13 +121,23 @@ class AppStatusBadge extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.badge)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.badge),
+        border: Border.all(color: fg.withValues(alpha: 0.35), width: 1),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Icon(icon, size: 14, color: fg),
           const SizedBox(width: AppSpacing.xs),
-          Text(label, style: AppTypography.label(fg)),
+          Flexible(
+            child: Text(
+              resolvedLabel,
+              style: AppTypography.label(fg, myanmar: context.isMyanmarLocale),
+              softWrap: true,
+            ),
+          ),
         ],
       ),
     );

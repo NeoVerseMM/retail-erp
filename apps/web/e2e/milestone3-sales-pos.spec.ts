@@ -18,7 +18,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await page.waitForURL("**/admin");
 
   // 2. Seed a fresh product + opening stock quickly via Catalog + Inventory so stock never hits 0 across repeated runs
-  await page.getByRole("link", { name: "Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Item Master", exact: true }).click();
   await page.waitForURL("**/admin/catalog");
   const baseUnitSelect = page.getByLabel("Base Unit", { exact: true });
   await expect(baseUnitSelect.locator("option", { hasText: "PCS" })).toBeAttached();
@@ -33,7 +33,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await page.getByRole("button", { name: "Create Product" }).click();
   await expect(page.getByText(`Created product ${sku}`)).toBeVisible();
 
-  await page.getByRole("link", { name: "Inventory", exact: true }).click();
+  await page.getByRole("link", { name: "Inventory Control", exact: true }).click();
   await page.waitForURL("**/admin/inventory");
   const adjProductSelect = page.getByLabel("Product", { exact: true });
   await expect(adjProductSelect.locator("option", { hasText: sku })).toBeAttached();
@@ -51,9 +51,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   // 3. Create Customer & Provision Mobile Customer Portal Credentials (/admin/customers)
   await page.getByRole("link", { name: "Customers", exact: true }).click();
   await page.waitForURL("**/admin/customers");
-  await expect(
-    page.getByRole("heading", { name: /Customers & Accounts Receivable/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Customer Directory & Credit" })).toBeVisible();
 
   await page.getByLabel("Customer code", { exact: true }).fill(custCode);
   await page.getByLabel("Customer name", { exact: true }).fill(custName);
@@ -72,9 +70,9 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(page.getByText(`Saved Mobile Portal access for ${custCode}`)).toBeVisible();
 
   // 4. POS Counter Checkout (/admin/pos) with flexible unit pricing + partial cash payment -> Printable Receipt dialog
-  await page.getByRole("link", { name: "POS", exact: true }).click();
+  await page.getByRole("link", { name: "Point of Sale", exact: true }).click();
   await page.waitForURL("**/admin/pos");
-  await expect(page.getByRole("heading", { name: /Counter POS/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Point of Sale (POS)" })).toBeVisible();
 
   const posCustSelect = page.getByLabel("Customer", { exact: true });
   await expect(posCustSelect.locator("option", { hasText: custCode })).toBeAttached();
@@ -102,9 +100,9 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(page.getByText(/Completed sale SAL-/)).toBeVisible();
 
   // 5. Inspect Finalized Invoice & Issue Partial Sales Return (/admin/invoices)
-  await page.getByRole("link", { name: "Invoices", exact: true }).click();
+  await page.getByRole("link", { name: "Sales Invoices", exact: true }).click();
   await page.waitForURL("**/admin/invoices");
-  await expect(page.getByRole("heading", { name: /Invoices & Sales Returns/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sales Invoices & Returns" })).toBeVisible();
 
   const invRow = page.locator("tr", { hasText: custName }).first();
   await expect(invRow).toBeVisible();
@@ -119,11 +117,9 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(page.getByText(/Open AR: 9000 MMK/)).toBeVisible();
 
   // 6. Settle Remaining Open AR Balance & Inspect Printable Receipt (/admin/payments)
-  await page.getByRole("link", { name: "Payments", exact: true }).click();
+  await page.getByRole("link", { name: "Receipts & AR", exact: true }).click();
   await page.waitForURL("**/admin/payments");
-  await expect(
-    page.getByRole("heading", { name: /Customer Payments, Allocations & Receipts/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Customer Receipts & Payments" })).toBeVisible();
 
   const payCustSelect = page.getByLabel("Payment Customer", { exact: true });
   await expect(payCustSelect.locator("option", { hasText: custCode })).toBeAttached();

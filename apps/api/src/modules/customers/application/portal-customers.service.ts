@@ -38,10 +38,12 @@ export class PortalCustomersService {
         tenantId: profile.tenantId,
         tenantSlug: profile.tenantSlug,
         tenantName: profile.tenantName,
+        tenantNameSecondary: profile.tenantNameSecondary,
         defaultCurrency: profile.defaultCurrency,
         currencyScale: profile.currencyScale,
         code: profile.code,
         name: profile.name,
+        nameSecondary: profile.nameSecondary,
         phone: profile.phone,
         email: profile.email,
         address: profile.address,
@@ -50,6 +52,35 @@ export class PortalCustomersService {
         loyaltyBalance: profile.loyaltyBalance,
         isActive: profile.isActive,
         lastLoginAt: profile.lastLoginAt?.toISOString() ?? null,
+        preferences: {
+          themeMode: profile.preferences.themeMode,
+          locale: profile.preferences.locale,
+          updatedAt: profile.preferences.updatedAt.toISOString(),
+        },
+      };
+    });
+  }
+
+  async updatePreferences(
+    principal: CustomerTenantContext,
+    patch: {
+      readonly themeMode?: "LIGHT" | "DARK" | "SYSTEM";
+      readonly locale?: "EN" | "MY";
+    },
+  ) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const updated = await this.portalRepo.updateOwnPreferences({
+        tenantId: principal.tenantId,
+        customerId: principal.customerId,
+        customerUserId: principal.actorId,
+        themeMode: patch.themeMode,
+        locale: patch.locale,
+      });
+
+      return {
+        themeMode: updated.themeMode,
+        locale: updated.locale,
+        updatedAt: updated.updatedAt.toISOString(),
       };
     });
   }

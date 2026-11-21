@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   UNIT_OF_WORK_PORT,
@@ -23,10 +24,10 @@ export class CategoriesService {
 
   async listCategories(
     principal: StaffTenantContext,
-    includeArchived: boolean,
+    filter: { readonly includeArchived: boolean; readonly search?: string },
   ): Promise<readonly CategoryRecord[]> {
     return this.unitOfWork.runInTenantTransaction(principal, () =>
-      this.categoryRepo.listAll(includeArchived),
+      this.categoryRepo.listAll(filter),
     );
   }
 
@@ -35,6 +36,7 @@ export class CategoriesService {
     input: {
       readonly parentId?: string | null;
       readonly name: string;
+      readonly nameSecondary?: string | null;
     },
   ): Promise<CategoryRecord> {
     const parentId = input.parentId ?? null;
@@ -53,7 +55,8 @@ export class CategoriesService {
         id: uuidv7(),
         tenantId: principal.tenantId,
         parentId,
-        name: input.name.trim(),
+        name: normalizeBilingualText(input.name),
+        nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null,
         isActive: true,
       });
 
@@ -64,7 +67,11 @@ export class CategoriesService {
         action: "CATEGORY_CREATED",
         entityType: "CATEGORY",
         entityId: created.id,
-        newValues: { name: created.name, parentId: created.parentId },
+        newValues: {
+          name: created.name,
+          nameSecondary: created.nameSecondary,
+          parentId: created.parentId,
+        },
         requestId: principal.requestId,
       });
 
@@ -78,6 +85,7 @@ export class CategoriesService {
     patch: {
       readonly parentId?: string | null;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly isActive?: boolean;
     },
   ): Promise<CategoryRecord> {
@@ -95,7 +103,7 @@ export class CategoriesService {
           );
         }
 
-        const all = await this.categoryRepo.listAll(true);
+        const all = await this.categoryRepo.listAll({ includeArchived: true });
         const byId = new Map(all.map((cat) => [cat.id, cat]));
         const parent = byId.get(patch.parentId);
         if (!parent || !parent.isActive || parent.archivedAt !== null) {
@@ -122,7 +130,10 @@ export class CategoriesService {
 
       const updated = await this.categoryRepo.update(existing.id, {
         ...(patch.parentId !== undefined ? { parentId: patch.parentId } : {}),
-        ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+        ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
+        ...(patch.nameSecondary !== undefined
+          ? { nameSecondary: normalizeOptionalBilingualText(patch.nameSecondary) ?? null }
+          : {}),
         ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
         ...(nextArchivedAt !== undefined ? { archivedAt: nextArchivedAt } : {}),
       });
@@ -136,11 +147,13 @@ export class CategoriesService {
         entityId: updated.id,
         oldValues: {
           name: existing.name,
+          nameSecondary: existing.nameSecondary,
           parentId: existing.parentId,
           isActive: existing.isActive,
         },
         newValues: {
           name: updated.name,
+          nameSecondary: updated.nameSecondary,
           parentId: updated.parentId,
           isActive: updated.isActive,
         },

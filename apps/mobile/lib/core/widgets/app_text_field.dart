@@ -50,11 +50,14 @@ class AppTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final isMyanmar = context.isMyanmarLocale;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ExcludeSemantics(child: Text(label, style: AppTypography.label(colors.textSecondary))),
+        ExcludeSemantics(
+          child: Text(label, style: AppTypography.label(colors.textSecondary, myanmar: isMyanmar)),
+        ),
         const SizedBox(height: AppSpacing.xs),
         Semantics(
           textField: true,
@@ -73,7 +76,7 @@ class AppTextField extends StatelessWidget {
             onFieldSubmitted: onFieldSubmitted,
             maxLines: obscureText ? 1 : maxLines,
             autofillHints: autofillHints,
-            style: AppTypography.body(colors.textPrimary),
+            style: AppTypography.body(colors.textPrimary, myanmar: isMyanmar),
             decoration: InputDecoration(
               hintText: hintText,
               helperText: helperText,

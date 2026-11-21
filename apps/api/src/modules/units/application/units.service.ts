@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   UNIT_OF_WORK_PORT,
@@ -30,6 +31,7 @@ export class UnitsService {
     input: {
       readonly code: string;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly allowsDecimal: boolean;
     },
   ): Promise<UnitRecord> {
@@ -39,7 +41,8 @@ export class UnitsService {
         id: uuidv7(),
         tenantId: principal.tenantId,
         code: normalizedCode,
-        name: input.name.trim(),
+        name: normalizeBilingualText(input.name),
+        nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null,
         allowsDecimal: input.allowsDecimal,
       });
 
@@ -53,6 +56,7 @@ export class UnitsService {
         newValues: {
           code: created.code,
           name: created.name,
+          nameSecondary: created.nameSecondary,
           allowsDecimal: created.allowsDecimal,
         },
         requestId: principal.requestId,
@@ -68,6 +72,7 @@ export class UnitsService {
     patch: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly allowsDecimal?: boolean;
     },
   ): Promise<UnitRecord> {
@@ -89,7 +94,10 @@ export class UnitsService {
 
       const updated = await this.unitRepo.update(existing.id, {
         ...(patch.code !== undefined ? { code: patch.code.trim().toUpperCase() } : {}),
-        ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+        ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
+        ...(patch.nameSecondary !== undefined
+          ? { nameSecondary: normalizeOptionalBilingualText(patch.nameSecondary) ?? null }
+          : {}),
         ...(patch.allowsDecimal !== undefined ? { allowsDecimal: patch.allowsDecimal } : {}),
       });
 
@@ -103,11 +111,13 @@ export class UnitsService {
         oldValues: {
           code: existing.code,
           name: existing.name,
+          nameSecondary: existing.nameSecondary,
           allowsDecimal: existing.allowsDecimal,
         },
         newValues: {
           code: updated.code,
           name: updated.name,
+          nameSecondary: updated.nameSecondary,
           allowsDecimal: updated.allowsDecimal,
         },
         requestId: principal.requestId,

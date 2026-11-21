@@ -68,13 +68,17 @@ abstract final class MoneyFormatter {
     return isNeg && combined != '0' ? '-$combined' : combined;
   }
 
-  static String formatPoints(String rawPoints, {bool showPlusSign = false}) {
+  static String formatPoints(
+    String rawPoints, {
+    bool showPlusSign = false,
+    String unitLabel = 'pts',
+  }) {
     final parsed = tryParse(rawPoints);
     if (parsed == null) return rawPoints;
     final formatted = formatDecimalCompact(rawPoints, maxDecimals: 4);
     if (showPlusSign && parsed > Decimal.zero) {
-      return '+$formatted pts';
+      return '+$formatted $unitLabel';
     }
-    return '$formatted pts';
+    return '$formatted $unitLabel';
   }
 }

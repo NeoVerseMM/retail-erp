@@ -3,6 +3,7 @@ export interface CategoryRecord {
   readonly tenantId: string;
   readonly parentId: string | null;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly isActive: boolean;
   readonly archivedAt: Date | null;
   readonly createdAt: Date;
@@ -10,13 +11,17 @@ export interface CategoryRecord {
 }
 
 export interface CategoryRepositoryPort {
-  listAll(includeArchived: boolean): Promise<readonly CategoryRecord[]>;
+  listAll(filter: {
+    readonly includeArchived: boolean;
+    readonly search?: string;
+  }): Promise<readonly CategoryRecord[]>;
   findById(id: string): Promise<CategoryRecord | null>;
   create(input: {
     readonly id: string;
     readonly tenantId: string;
     readonly parentId: string | null;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly isActive: boolean;
   }): Promise<CategoryRecord>;
   update(
@@ -24,6 +29,7 @@ export interface CategoryRepositoryPort {
     patch: {
       readonly parentId?: string | null;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly isActive?: boolean;
       readonly archivedAt?: Date | null;
     },

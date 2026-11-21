@@ -436,6 +436,24 @@ export interface paths {
     patch: operations["UsersController_updateUser_v1"];
     trace?: never;
   };
+  "/api/v1/users/me/preferences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get server-persisted UI, theme, language, and workspace preferences */
+    get: operations["UserPreferencesController_getPreferences_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update server-persisted UI, theme, language, and workspace preferences */
+    patch: operations["UserPreferencesController_updatePreferences_v1"];
+    trace?: never;
+  };
   "/api/v1/auth/staff/accept-invitation": {
     parameters: {
       query?: never;
@@ -469,6 +487,23 @@ export interface paths {
     head?: never;
     /** Update allowlisted tenant settings */
     patch: operations["SettingsController_updateSettings_v1"];
+    trace?: never;
+  };
+  "/api/v1/settings/demo-workspace/reset": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Immutably retire a DEMO/UAT workspace, seed a fresh workspace with the canonical slug, and rotate session */
+    post: operations["SettingsController_resetDemoWorkspace_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/api/v1/number-sequences": {
@@ -592,6 +627,23 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  "/api/v1/portal/me/preferences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update server-persisted Customer Portal theme and language preferences */
+    patch: operations["PortalCustomersController_updatePreferences_v1"];
     trace?: never;
   };
   "/api/v1/portal/invoices": {
@@ -1667,6 +1719,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/reports/dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Executive and operational dashboard KPIs, trends, top products, and alerts */
+    get: operations["ReportsController_getDashboard_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/reports/sales-summary": {
     parameters: {
       query?: never;
@@ -2059,8 +2128,17 @@ export interface components {
       slug: string;
       /** @example Pilot Electronics & Electrical Shop */
       name: string;
+      /** @example ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း */
+      nameSecondary?: string | null;
       /** @enum {string} */
       status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+      /**
+       * @example LIVE
+       * @enum {string}
+       */
+      workspaceMode: "LIVE" | "UAT" | "DEMO";
+      /** @example duwun-star */
+      organizationGroupSlug?: string | null;
       /** @example MMK */
       defaultCurrency: string;
       /** @example 0 */
@@ -2087,8 +2165,17 @@ export interface components {
       tenantSlug: string;
       /** @example Pilot Electronics & Electrical Shop */
       tenantName: string;
+      /** @example ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း */
+      tenantNameSecondary?: string | null;
       /** @enum {string} */
       tenantStatus: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+      /**
+       * @example LIVE
+       * @enum {string}
+       */
+      workspaceMode: "LIVE" | "UAT" | "DEMO";
+      /** @example duwun-star */
+      organizationGroupSlug?: string | null;
       /** @example MMK */
       defaultCurrency: string;
       /** @example 0 */
@@ -2098,6 +2185,51 @@ export interface components {
       isOwner: boolean;
       /** @enum {string} */
       status: "INVITED" | "ACTIVE" | "SUSPENDED";
+    };
+    UserPreferencesDto: {
+      /**
+       * @example DRAWER
+       * @enum {string}
+       */
+      navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
+      /**
+       * @example LIGHT
+       * @enum {string}
+       */
+      themeMode: "LIGHT" | "DARK" | "SYSTEM";
+      /**
+       * @example EN
+       * @enum {string}
+       */
+      locale: "EN" | "MY";
+      /**
+       * @example COMFORTABLE
+       * @enum {string}
+       */
+      tableDensity: "COMFORTABLE" | "COMPACT";
+      /**
+       * @example LIVE
+       * @enum {string}
+       */
+      defaultWorkspaceMode: "LIVE" | "UAT" | "DEMO";
+      /** @example false */
+      sidebarCollapsed: boolean;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PortalPreferencesDto: {
+      /**
+       * @example LIGHT
+       * @enum {string}
+       */
+      themeMode: "LIGHT" | "DARK" | "SYSTEM";
+      /**
+       * @example EN
+       * @enum {string}
+       */
+      locale: "EN" | "MY";
+      /** Format: date-time */
+      updatedAt: string;
     };
     AuthSessionResponseDto: {
       accessToken: string;
@@ -2120,6 +2252,8 @@ export interface components {
       maxDiscountPercent?: string;
       memberships: components["schemas"]["StaffMembershipDto"][];
       permissions: string[];
+      preferences?: components["schemas"]["UserPreferencesDto"] | null;
+      portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
     };
     SwitchTenantDto: {
       /** Format: uuid */
@@ -2152,6 +2286,8 @@ export interface components {
       maxDiscountPercent?: string;
       memberships: components["schemas"]["StaffMembershipDto"][];
       permissions: string[];
+      preferences?: components["schemas"]["UserPreferencesDto"] | null;
+      portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
     };
     BranchItemDto: {
       /** Format: uuid */
@@ -2162,6 +2298,7 @@ export interface components {
       code: string;
       /** @example Main Electrical Shop */
       name: string;
+      nameSecondary?: string | null;
       address?: string | null;
       phone?: string | null;
       isDefault: boolean;
@@ -2180,6 +2317,7 @@ export interface components {
       code: string;
       /** @example North Dagon Electrical Counter */
       name: string;
+      nameSecondary?: string | null;
       address?: string | null;
       phone?: string | null;
       /** @default false */
@@ -2190,6 +2328,7 @@ export interface components {
     UpdateBranchDto: {
       /** @example Main Showroom Updated */
       name?: string;
+      nameSecondary?: string | null;
       address?: string | null;
       phone?: string | null;
       isDefault?: boolean;
@@ -2335,6 +2474,19 @@ export interface components {
       status?: "ACTIVE" | "SUSPENDED";
       roleAssignments?: components["schemas"]["StaffRoleAssignmentInputDto"][];
     };
+    UpdateUserPreferencesDto: {
+      /** @enum {string} */
+      navigationLayout?: "DRAWER" | "TOP_MENU" | "TILES";
+      /** @enum {string} */
+      themeMode?: "LIGHT" | "DARK" | "SYSTEM";
+      /** @enum {string} */
+      locale?: "EN" | "MY";
+      /** @enum {string} */
+      tableDensity?: "COMFORTABLE" | "COMPACT";
+      /** @enum {string} */
+      defaultWorkspaceMode?: "LIVE" | "UAT" | "DEMO";
+      sidebarCollapsed?: boolean;
+    };
     AcceptStaffInvitationDto: {
       /** @description Single-use invitation token delivered out of band */
       token: string;
@@ -2403,6 +2555,15 @@ export interface components {
     UpdateSettingsDto: {
       settings: components["schemas"]["SettingUpdateItemDto"][];
     };
+    ResetDemoWorkspaceDto: {
+      /**
+       * @example FULL_DEMO_DATA
+       * @enum {string}
+       */
+      preset: "FULL_DEMO_DATA" | "CLEAN_MASTER_ONLY";
+      /** @example RESET DEMO */
+      confirmationText: string;
+    };
     NumberSequenceDto: {
       /** Format: uuid */
       id: string;
@@ -2450,6 +2611,7 @@ export interface components {
       code: string;
       /** @example U Kyaw Contractor */
       name: string;
+      nameSecondary?: string | null;
       phone?: string | null;
       email?: string | null;
       address?: string | null;
@@ -2478,6 +2640,7 @@ export interface components {
       code: string;
       /** @example Aung Electrical Contractor */
       name: string;
+      nameSecondary?: string | null;
       /** @example 09250000002 */
       phone?: string | null;
       /**
@@ -2495,6 +2658,7 @@ export interface components {
       code?: string;
       /** @example Aung Electrical Contractor Co. */
       name?: string;
+      nameSecondary?: string | null;
       /** @example 09250000002 */
       phone?: string | null;
       /** Format: email */
@@ -2550,10 +2714,12 @@ export interface components {
       tenantId: string;
       tenantSlug: string;
       tenantName: string;
+      tenantNameSecondary?: string | null;
       defaultCurrency: string;
       currencyScale: number;
       code: string;
       name: string;
+      nameSecondary?: string | null;
       phone: string;
       email?: string | null;
       address?: string | null;
@@ -2564,6 +2730,13 @@ export interface components {
       isActive: boolean;
       /** Format: date-time */
       lastLoginAt?: string | null;
+      preferences: components["schemas"]["PortalPreferencesDto"];
+    };
+    UpdatePortalPreferencesDto: {
+      /** @enum {string} */
+      themeMode?: "LIGHT" | "DARK" | "SYSTEM";
+      /** @enum {string} */
+      locale?: "EN" | "MY";
     };
     PortalInvoiceSummaryDto: {
       /** Format: uuid */
@@ -2717,6 +2890,7 @@ export interface components {
       parentId?: string | null;
       /** @example Wires & Cables */
       name: string;
+      nameSecondary?: string | null;
       isActive: boolean;
       /** Format: date-time */
       archivedAt?: string | null;
@@ -2730,12 +2904,14 @@ export interface components {
       parentId?: string | null;
       /** @example Wires & Cables */
       name: string;
+      nameSecondary?: string | null;
     };
     UpdateCategoryDto: {
       /** Format: uuid */
       parentId?: string | null;
       /** @example Electrical Cables */
       name?: string;
+      nameSecondary?: string | null;
       isActive?: boolean;
     };
     BrandItemDto: {
@@ -2745,6 +2921,7 @@ export interface components {
       tenantId: string;
       /** @example Philips Lighting */
       name: string;
+      nameSecondary?: string | null;
       isActive: boolean;
       /** Format: date-time */
       archivedAt?: string | null;
@@ -2756,10 +2933,12 @@ export interface components {
     CreateBrandDto: {
       /** @example Philips Lighting */
       name: string;
+      nameSecondary?: string | null;
     };
     UpdateBrandDto: {
       /** @example Philips */
       name?: string;
+      nameSecondary?: string | null;
       isActive?: boolean;
     };
     UnitItemDto: {
@@ -2771,6 +2950,7 @@ export interface components {
       code: string;
       /** @example Piece */
       name: string;
+      nameSecondary?: string | null;
       allowsDecimal: boolean;
       /** Format: date-time */
       createdAt: string;
@@ -2785,6 +2965,7 @@ export interface components {
       code: string;
       /** @example Meter */
       name: string;
+      nameSecondary?: string | null;
       /** @example true */
       allowsDecimal: boolean;
     };
@@ -2793,6 +2974,7 @@ export interface components {
       code?: string;
       /** @example Meter */
       name?: string;
+      nameSecondary?: string | null;
       /** @example true */
       allowsDecimal?: boolean;
     };
@@ -2807,6 +2989,7 @@ export interface components {
       barcode?: string | null;
       /** @example THW Electrical Wire 2.5mm */
       name: string;
+      nameSecondary?: string | null;
       /** Format: uuid */
       categoryId?: string | null;
       categoryName?: string | null;
@@ -2883,6 +3066,7 @@ export interface components {
       barcode?: string | null;
       /** @example THW Electrical Wire 2.5mm */
       name: string;
+      nameSecondary?: string | null;
       /** Format: uuid */
       categoryId?: string | null;
       categoryName?: string | null;
@@ -2922,6 +3106,7 @@ export interface components {
       barcode?: string | null;
       /** @example THW Electrical Wire 2.5mm */
       name: string;
+      nameSecondary?: string | null;
       /** Format: uuid */
       categoryId?: string | null;
       /** Format: uuid */
@@ -2950,6 +3135,7 @@ export interface components {
       barcode?: string | null;
       /** @example THW Electrical Wire 2.5mm (Red) */
       name?: string;
+      nameSecondary?: string | null;
       /** Format: uuid */
       categoryId?: string | null;
       /** Format: uuid */
@@ -2991,12 +3177,14 @@ export interface components {
       branchCode: string;
       /** @example Main Shop */
       branchName: string;
+      branchNameSecondary?: string | null;
       /** Format: uuid */
       productId: string;
       /** @example WIRE-2.5MM */
       sku: string;
       /** @example THW Electrical Wire 2.5mm */
       productName: string;
+      productNameSecondary?: string | null;
       /** Format: uuid */
       baseUnitId: string;
       /** @example MTR */
@@ -3029,12 +3217,14 @@ export interface components {
       branchCode: string;
       /** @example Main Shop */
       branchName: string;
+      branchNameSecondary?: string | null;
       /** Format: uuid */
       productId: string;
       /** @example WIRE-2.5MM */
       sku: string;
       /** @example THW Electrical Wire 2.5mm */
       productName: string;
+      productNameSecondary?: string | null;
       /** @enum {string} */
       movementType:
         | "PURCHASE_IN"
@@ -3074,12 +3264,14 @@ export interface components {
       branchCode: string;
       /** @example Main Shop */
       branchName: string;
+      branchNameSecondary?: string | null;
       /** Format: uuid */
       productId: string;
       /** @example WIRE-2.5MM */
       sku: string;
       /** @example THW Electrical Wire 2.5mm */
       productName: string;
+      productNameSecondary?: string | null;
       /** @example ADJ-2026-00001 */
       adjustmentNumber: string;
       /** @enum {string} */
@@ -3134,6 +3326,7 @@ export interface components {
       code: string;
       /** @example Yangon Electrical Wholesale */
       name: string;
+      nameSecondary?: string | null;
       /** @example +959421000001 */
       phone?: string | null;
       /** @example orders@yew.example.com */
@@ -3160,6 +3353,7 @@ export interface components {
       code: string;
       /** @example Yangon Electrical Wholesale */
       name: string;
+      nameSecondary?: string | null;
       /** @example +959421000001 */
       phone?: string | null;
       /**
@@ -3180,6 +3374,7 @@ export interface components {
       code?: string;
       /** @example Yangon Electrical Wholesale Co., Ltd. */
       name?: string;
+      nameSecondary?: string | null;
       /** @example +959421000001 */
       phone?: string | null;
       /**
@@ -4391,6 +4586,7 @@ export interface components {
       id: string;
       /** @example Rent & Utilities */
       name: string;
+      nameSecondary?: string | null;
       isActive: boolean;
       /** Format: date-time */
       archivedAt?: string | null;
@@ -4406,11 +4602,13 @@ export interface components {
     CreateExpenseCategoryDto: {
       /** @example Packaging & Delivery */
       name: string;
+      nameSecondary?: string | null;
       /** @default true */
       isActive: boolean;
     };
     UpdateExpenseCategoryDto: {
       name?: string;
+      nameSecondary?: string | null;
       isActive?: boolean;
       archive?: boolean;
     };
@@ -4478,6 +4676,82 @@ export interface components {
     AttachExpenseReceiptDto: {
       /** Format: uuid */
       attachmentId: string;
+    };
+    DashboardKpisDto: {
+      netSales: string;
+      invoiceCount: number;
+      collectedPayments: string;
+      outstandingAr: string;
+      overdueInvoiceCount: number;
+      outstandingAp: string;
+      operatingExpenses: string;
+      estimatedGrossProfit: string;
+      /** @example 32.50 */
+      grossMarginPercent: string;
+      inventoryWacValue: string;
+      lowStockCount: number;
+      pendingPurchaseCount: number;
+    };
+    DashboardDailyTrendPointDto: {
+      /** @example 2026-11-20 */
+      date: string;
+      netSales: string;
+      collectedPayments: string;
+      expenses: string;
+    };
+    DashboardPaymentMixItemDto: {
+      /** @example CASH */
+      method: string;
+      amount: string;
+      count: number;
+    };
+    DashboardTopProductItemDto: {
+      /** Format: uuid */
+      productId: string;
+      sku: string;
+      name: string;
+      nameSecondary?: string | null;
+      baseUnitName: string;
+      quantitySold: string;
+      netRevenue: string;
+    };
+    DashboardLowStockItemDto: {
+      /** Format: uuid */
+      productId: string;
+      /** Format: uuid */
+      branchId: string;
+      branchName: string;
+      sku: string;
+      name: string;
+      nameSecondary?: string | null;
+      quantityOnHand: string;
+      reorderLevel: string;
+    };
+    DashboardRecentInvoiceItemDto: {
+      /** Format: uuid */
+      id: string;
+      invoiceNumber: string;
+      customerName: string;
+      customerNameSecondary?: string | null;
+      /** Format: date-time */
+      issuedAt: string;
+      grandTotal: string;
+      outstandingAmount: string;
+      status: string;
+    };
+    DashboardSummaryResponseDto: {
+      currency: string;
+      currencyScale: number;
+      fromDate: string;
+      toDate: string;
+      /** Format: uuid */
+      branchId?: string;
+      kpis: components["schemas"]["DashboardKpisDto"];
+      dailyTrend: components["schemas"]["DashboardDailyTrendPointDto"][];
+      paymentMix: components["schemas"]["DashboardPaymentMixItemDto"][];
+      topProducts: components["schemas"]["DashboardTopProductItemDto"][];
+      lowStockItems: components["schemas"]["DashboardLowStockItemDto"][];
+      recentInvoices: components["schemas"]["DashboardRecentInvoiceItemDto"][];
     };
     SalesSummaryMetricsDto: {
       invoiceCount: number;
@@ -5239,6 +5513,7 @@ export interface operations {
         limit?: number;
         sortOrder?: "asc" | "desc";
         isActive?: boolean;
+        search?: string;
       };
       header?: never;
       path?: never;
@@ -5678,6 +5953,80 @@ export interface operations {
       };
     };
   };
+  UserPreferencesController_getPreferences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserPreferencesDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserPreferencesController_updatePreferences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateUserPreferencesDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserPreferencesDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
   StaffInvitationsAuthController_acceptInvitation_v1: {
     parameters: {
       query?: never;
@@ -5787,6 +6136,53 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TenantSettingsResponseDto"];
+        };
+      };
+    };
+  };
+  SettingsController_resetDemoWorkspace_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResetDemoWorkspaceDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuthSessionResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
         };
       };
     };
@@ -6231,6 +6627,45 @@ export interface operations {
       };
     };
   };
+  PortalCustomersController_updatePreferences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdatePortalPreferencesDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PortalPreferencesDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
   PortalCustomersController_listInvoices_v1: {
     parameters: {
       query?: {
@@ -6412,6 +6847,7 @@ export interface operations {
     parameters: {
       query?: {
         includeArchived?: boolean;
+        search?: string;
       };
       header?: never;
       path?: never;
@@ -6513,6 +6949,7 @@ export interface operations {
     parameters: {
       query?: {
         includeArchived?: boolean;
+        search?: string;
       };
       header?: never;
       path?: never;
@@ -9253,6 +9690,53 @@ export interface operations {
         };
       };
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getDashboard_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        fromDate?: string;
+        toDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DashboardSummaryResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
         headers: {
           [name: string]: unknown;
         };

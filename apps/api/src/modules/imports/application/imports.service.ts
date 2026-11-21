@@ -1,5 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { compareDecimal, roundMoney, roundQuantity, toDecimal } from "@retail-erp/shared-utils";
+import {
+  compareDecimal,
+  formatInvoiceDescriptionSnapshot,
+  normalizeOptionalBilingualText,
+  roundMoney,
+  roundQuantity,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   IDEMPOTENCY_PORT,
@@ -46,10 +53,31 @@ const WRITE_PERMISSION_BY_IMPORT_TYPE: Record<ImportBatchTypeValue, string> = {
   HISTORICAL_INVOICES: "invoices.finalize",
 };
 
+function extractOptionalSecondaryName(cells: Readonly<Record<string, string>>): {
+  readonly present: boolean;
+  readonly value: string | null;
+} {
+  const keys = ["name_secondary", "burmese_name", "secondary_name"] as const;
+  if (!keys.some((key) => key in cells)) {
+    return { present: false, value: null };
+  }
+  for (const key of keys) {
+    const raw = cells[key];
+    if (raw !== undefined && raw.trim().length > 0) {
+      return {
+        present: true,
+        value: normalizeOptionalBilingualText(sanitizeTextCell(raw)) ?? null,
+      };
+    }
+  }
+  return { present: true, value: null };
+}
+
 interface NormalizedProductRow {
   readonly rowNumber: number;
   readonly sku: string;
   readonly name: string;
+  readonly nameSecondary?: string | null;
   readonly barcode: string | null;
   readonly baseUnitId: string;
   readonly categoryId: string | null;
@@ -72,6 +100,7 @@ interface NormalizedCustomerRow {
   readonly rowNumber: number;
   readonly code: string;
   readonly name: string;
+  readonly nameSecondary?: string | null;
   readonly phone: string | null;
   readonly email: string | null;
   readonly address: string | null;
@@ -574,11 +603,22 @@ export class ImportsService {
           continue;
         }
 
+        const secondary = extractOptionalSecondaryName(row.cells);
+        if (secondary.value && secondary.value.length > 200) {
+          errors.push({
+            rowNumber: row.rowNumber,
+            field: "name_secondary",
+            message: "Secondary product name cannot exceed 200 characters.",
+          });
+          continue;
+        }
+
         const exemptRaw = (row.cells["is_tax_exempt"] ?? "").trim().toLowerCase();
         normalizedRows.push({
           rowNumber: row.rowNumber,
           sku,
           name,
+          ...(secondary.present ? { nameSecondary: secondary.value } : {}),
           barcode: rawBarcode || null,
           baseUnitId: unit.id,
           categoryId,
@@ -722,11 +762,22 @@ export class ImportsService {
           continue;
         }
 
+        const secondary = extractOptionalSecondaryName(row.cells);
+        if (secondary.value && secondary.value.length > 160) {
+          errors.push({
+            rowNumber: row.rowNumber,
+            field: "name_secondary",
+            message: "Secondary customer name cannot exceed 160 characters.",
+          });
+          continue;
+        }
+
         const rawAddress = row.cells["address"]?.trim() ?? "";
         normalizedRows.push({
           rowNumber: row.rowNumber,
           code,
           name,
+          ...(secondary.present ? { nameSecondary: secondary.value } : {}),
           phone: row.cells["phone"]?.trim() ? row.cells["phone"]!.trim() : null,
           email: rawEmail || null,
           address: rawAddress ? sanitizeTextCell(rawAddress) : null,
@@ -848,7 +899,7 @@ export class ImportsService {
           continue;
         }
         productId = product.id;
-        defaultDesc = product.name;
+        defaultDesc = formatInvoiceDescriptionSnapshot(product.name, product.nameSecondary);
       }
 
       const descriptionSnapshot =

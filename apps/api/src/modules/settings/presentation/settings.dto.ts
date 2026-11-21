@@ -10,7 +10,9 @@ import {
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from "class-validator";
 import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
@@ -115,4 +117,19 @@ export class UpdateNumberSequenceDto {
   @IsInt()
   @Min(1)
   readonly nextValue?: number;
+}
+
+const DEMO_RESET_PRESETS = ["FULL_DEMO_DATA", "CLEAN_MASTER_ONLY"] as const;
+
+export class ResetDemoWorkspaceDto {
+  @ApiProperty({ enum: DEMO_RESET_PRESETS, example: "FULL_DEMO_DATA" })
+  @IsIn(DEMO_RESET_PRESETS)
+  readonly preset!: (typeof DEMO_RESET_PRESETS)[number];
+
+  @ApiProperty({ example: "RESET DEMO" })
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  readonly confirmationText!: string;
 }

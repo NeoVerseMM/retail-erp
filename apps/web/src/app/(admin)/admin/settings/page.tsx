@@ -2,20 +2,27 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Lock, RotateCcw, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+import { DemoResetDialog } from "@/components/erp-shell/demo-reset-dialog";
+import { ResponsiveTableWrapper, SELECT_FIELD_CLASSNAME } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
+import { usePreferences } from "@/providers/preferences-provider";
+import type {
+  AppLocale,
+  NavigationLayout,
+  TableDensity,
+  ThemePreference,
+  WorkspaceMode,
+} from "@/providers/preferences-helpers";
 
 type NumberSequenceDto = components["schemas"]["NumberSequenceDto"];
 type SettingEntryDto = components["schemas"]["SettingEntryDto"];
@@ -55,7 +62,10 @@ function readSettingNumber(
 
 export default function AdminSettingsPage() {
   const queryClient = useQueryClient();
-  const { hasPermission } = useAuth();
+  const { session, hasPermission, switchTenant } = useAuth();
+  const { preferences, systemTheme, isSaving, updatePreferences } = usePreferences();
+  const { t, localizeStatus } = useI18n();
+
   const canReadSettings = hasPermission("settings.read");
   const canWriteSettings = hasPermission("settings.write");
   const canReadRoles = hasPermission("roles.read");
@@ -63,8 +73,10 @@ export default function AdminSettingsPage() {
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [switchingTenantId, setSwitchingTenantId] = useState<string | null>(null);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
-  // Tenant settings draft overrides over server values (avoids useEffect state sync)
+  // Tenant settings draft overrides over server values
   const [settingsDraft, setSettingsDraft] = useState<{
     currencyCode?: string;
     currencyScale?: string;
@@ -280,16 +292,29 @@ export default function AdminSettingsPage() {
     updateSequenceMutation.mutate();
   }
 
-  if (!canReadSettings && !canReadRoles) {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Settings, Sequences &amp; Roles
-        </h1>
-        <PermissionDeniedAlert permission="settings.read" />
-      </div>
-    );
+  async function handleSwitchWorkspace(tenantId: string): Promise<void> {
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    setSwitchingTenantId(tenantId);
+    try {
+      const next = await switchTenant(tenantId);
+      setFeedbackSuccess(
+        `Switched active workspace to ${next.tenant?.name ?? tenantId} (${next.tenant?.workspaceMode ?? ""}).`,
+      );
+    } catch (err) {
+      setFeedbackError(err instanceof Error ? err.message : "Failed to switch workspace.");
+    } finally {
+      setSwitchingTenantId(null);
+    }
   }
+
+  const activeTenant = session?.tenant;
+  const activeMembership = session?.memberships.find((m) => m.tenantId === activeTenant?.id);
+  const canResetSandbox =
+    Boolean(activeTenant) &&
+    activeTenant?.workspaceMode !== "LIVE" &&
+    Boolean(activeMembership?.isOwner) &&
+    canWriteSettings;
 
   const branchById = new Map(
     (branchesQuery.data ?? []).map((b) => [b.id, `${b.code} — ${b.name}`]),
@@ -307,13 +332,10 @@ export default function AdminSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Settings, Sequences &amp; Roles
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          {t.pages.settings.title}
         </h1>
-        <p className="text-sm text-slate-600">
-          Configure tenant currency &amp; tax defaults, document numbering policies (OBD-10), and
-          inspect RBAC roles and discount ceilings (OBD-07).
-        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.settings.subtitle}</p>
       </div>
 
       {feedbackError ? (
@@ -326,6 +348,254 @@ export default function AdminSettingsPage() {
         <Alert role="status" aria-live="polite">
           <AlertTitle>Saved</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {/* 1. My Personal ERP Preferences (Accessible to ALL authenticated staff) */}
+      <Card data-testid="personal-preferences-card">
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle>{t.settings.personalPreferencesTitle}</CardTitle>
+            <CardDescription>{t.settings.personalPreferencesDesc}</CardDescription>
+          </div>
+          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            {isSaving ? t.settings.savingPreferences : t.settings.preferencesSaved}
+          </span>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="pref-nav-layout">{t.settings.navigationLayoutLabel}</Label>
+              <select
+                id="pref-nav-layout"
+                data-testid="pref-navigation-layout"
+                className={SELECT_FIELD_CLASSNAME}
+                value={preferences.navigationLayout}
+                onChange={(e) =>
+                  void updatePreferences({
+                    navigationLayout: e.target.value as NavigationLayout,
+                  })
+                }
+              >
+                <option value="DRAWER">{t.shell.layoutOptions.DRAWER}</option>
+                <option value="TOP_MENU">{t.shell.layoutOptions.TOP_MENU}</option>
+                <option value="TILES">{t.shell.layoutOptions.TILES}</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pref-theme-mode">{t.settings.themeModeLabel}</Label>
+              <select
+                id="pref-theme-mode"
+                data-testid="pref-theme-mode"
+                className={SELECT_FIELD_CLASSNAME}
+                value={preferences.themeMode}
+                onChange={(e) =>
+                  void updatePreferences({ themeMode: e.target.value as ThemePreference })
+                }
+              >
+                <option value="LIGHT">{t.shell.themeOptions.LIGHT}</option>
+                <option value="DARK">{t.shell.themeOptions.DARK}</option>
+                <option value="SYSTEM">
+                  {t.shell.themeOptions.SYSTEM} ({systemTheme === "DARK" ? "Dark" : "Light"})
+                </option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pref-locale">{t.settings.languageLabel}</Label>
+              <select
+                id="pref-locale"
+                data-testid="pref-locale"
+                className={SELECT_FIELD_CLASSNAME}
+                value={preferences.locale}
+                onChange={(e) => void updatePreferences({ locale: e.target.value as AppLocale })}
+              >
+                <option value="EN">English (EN)</option>
+                <option value="MY">မြန်မာ (MY)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pref-table-density">{t.settings.tableDensityLabel}</Label>
+              <select
+                id="pref-table-density"
+                data-testid="pref-table-density"
+                className={SELECT_FIELD_CLASSNAME}
+                value={preferences.tableDensity}
+                onChange={(e) =>
+                  void updatePreferences({ tableDensity: e.target.value as TableDensity })
+                }
+              >
+                <option value="COMFORTABLE">{t.settings.densityOptions.COMFORTABLE}</option>
+                <option value="COMPACT">{t.settings.densityOptions.COMPACT}</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pref-default-ws">{t.settings.defaultWorkspaceLabel}</Label>
+              <select
+                id="pref-default-ws"
+                data-testid="pref-default-workspace"
+                className={SELECT_FIELD_CLASSNAME}
+                value={preferences.defaultWorkspaceMode}
+                onChange={(e) =>
+                  void updatePreferences({
+                    defaultWorkspaceMode: e.target.value as WorkspaceMode,
+                  })
+                }
+              >
+                <option value="LIVE">{t.settings.workspaceModeLive}</option>
+                <option value="UAT">{t.settings.workspaceModeUat}</option>
+                <option value="DEMO">{t.settings.workspaceModeDemo}</option>
+              </select>
+            </div>
+          </div>
+
+          <label
+            htmlFor="pref-sidebar-collapsed"
+            className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"
+          >
+            <input
+              id="pref-sidebar-collapsed"
+              type="checkbox"
+              checked={preferences.sidebarCollapsed}
+              onChange={(e) => void updatePreferences({ sidebarCollapsed: e.target.checked })}
+            />
+            {t.settings.sidebarCollapsedLabel}
+          </label>
+        </CardContent>
+      </Card>
+
+      {/* 2. Environment Workspaces & Demo Reset */}
+      <Card data-testid="workspaces-card">
+        <CardHeader>
+          <CardTitle>{t.settings.workspacesTitle}</CardTitle>
+          <CardDescription>{t.settings.workspacesDesc}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid gap-3 md:grid-cols-3">
+            {(session?.memberships ?? [])
+              .filter((m) => m.status === "ACTIVE" && m.tenantStatus !== "SUSPENDED")
+              .map((membership) => {
+                const isCurrent = membership.tenantId === activeTenant?.id;
+                const badgeClass =
+                  membership.workspaceMode === "DEMO"
+                    ? "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200"
+                    : membership.workspaceMode === "UAT"
+                      ? "bg-indigo-100 text-indigo-900 dark:bg-indigo-900/50 dark:text-indigo-200"
+                      : "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200";
+                return (
+                  <div
+                    key={membership.membershipId}
+                    data-testid={`workspace-card-${membership.tenantSlug}`}
+                    className={`flex flex-col justify-between rounded-lg border p-4 ${
+                      isCurrent
+                        ? "border-slate-900 bg-slate-50/70 dark:border-sky-400 dark:bg-slate-800/60"
+                        : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`rounded px-2 py-0.5 text-xs font-semibold ${badgeClass}`}>
+                          {localizeStatus(membership.workspaceMode)}
+                        </span>
+                        {membership.isOwner ? (
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            Owner
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="font-semibold text-slate-900 dark:text-slate-50">
+                        {membership.tenantName}
+                      </p>
+                      {membership.tenantNameSecondary ? (
+                        <p className="font-myanmar text-xs text-slate-600 dark:text-slate-300">
+                          {membership.tenantNameSecondary}
+                        </p>
+                      ) : null}
+                      <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                        {membership.tenantSlug} · {membership.defaultCurrency}
+                      </p>
+                    </div>
+                    <div className="mt-4">
+                      {isCurrent ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t.common.activeWorkspace}
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          data-testid={`switch-workspace-${membership.tenantSlug}`}
+                          disabled={switchingTenantId !== null}
+                          onClick={() => void handleSwitchWorkspace(membership.tenantId)}
+                        >
+                          {switchingTenantId === membership.tenantId
+                            ? "..."
+                            : t.common.switchWorkspace}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+
+          <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
+            <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {t.settings.resetSectionTitle}
+            </h3>
+            {activeTenant?.workspaceMode === "LIVE" ? (
+              <div
+                data-testid="live-workspace-reset-lock"
+                className="flex items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200"
+              >
+                <Lock
+                  className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400"
+                  aria-hidden="true"
+                />
+                <span>{t.settings.liveResetBlockedNotice}</span>
+              </div>
+            ) : canResetSandbox ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-700/70 dark:bg-amber-950/40">
+                <p className="text-sm text-amber-950 dark:text-amber-100">
+                  {activeTenant?.workspaceMode === "UAT"
+                    ? t.shell.banners.UAT
+                    : t.shell.banners.DEMO}
+                </p>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  data-testid="open-reset-workspace-modal"
+                  className="gap-1.5"
+                  onClick={() => setResetDialogOpen(true)}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {activeTenant?.workspaceMode === "UAT"
+                      ? t.settings.resetUatTrigger
+                      : t.settings.resetDemoTrigger}
+                  </span>
+                </Button>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Only workspace Owners with <code>settings.write</code> permission may reset sandbox
+                workspaces.
+              </p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {!canReadSettings && !canReadRoles ? (
+        <Alert>
+          <AlertTitle>Tenant administration restricted</AlertTitle>
+          <AlertDescription>{t.settings.tenantConfigRestrictedNote}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -426,7 +696,10 @@ export default function AdminSettingsPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-6 pt-1">
-                    <label htmlFor="set-neg-stock" className="flex items-center gap-2 text-sm">
+                    <label
+                      htmlFor="set-neg-stock"
+                      className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200"
+                    >
                       <input
                         id="set-neg-stock"
                         type="checkbox"
@@ -442,7 +715,10 @@ export default function AdminSettingsPage() {
                       Allow negative inventory stock
                     </label>
 
-                    <label htmlFor="set-mgr-pin" className="flex items-center gap-2 text-sm">
+                    <label
+                      htmlFor="set-mgr-pin"
+                      className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200"
+                    >
                       <input
                         id="set-mgr-pin"
                         type="checkbox"
@@ -481,22 +757,25 @@ export default function AdminSettingsPage() {
             </CardHeader>
             <CardContent>
               <ResponsiveTableWrapper headingId="number-sequences-heading">
-                <table className="w-full border-collapse text-left text-sm">
+                <table className="responsive-table">
                   <thead>
-                    <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                      <th className="px-3 py-2">Document Type</th>
-                      <th className="px-3 py-2">Scope / Branch</th>
-                      <th className="px-3 py-2">Prefix</th>
-                      <th className="px-3 py-2">Reset Policy</th>
-                      <th className="px-3 py-2">Current Period</th>
-                      <th className="px-3 py-2">Next Value</th>
-                      {canWriteSettings ? <th className="px-3 py-2">Actions</th> : null}
+                    <tr>
+                      <th scope="col">Document Type</th>
+                      <th scope="col">Scope / Branch</th>
+                      <th scope="col">Prefix</th>
+                      <th scope="col">Reset Policy</th>
+                      <th scope="col">Current Period</th>
+                      <th scope="col">Next Value</th>
+                      {canWriteSettings ? <th scope="col">Actions</th> : null}
                     </tr>
                   </thead>
                   <tbody>
                     {(sequencesQuery.data ?? []).length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-4 text-center text-slate-500">
+                        <td
+                          colSpan={7}
+                          className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                        >
                           {sequencesQuery.isLoading
                             ? "Loading number sequences..."
                             : "No number sequences initialized yet."}
@@ -504,19 +783,30 @@ export default function AdminSettingsPage() {
                       </tr>
                     ) : (
                       (sequencesQuery.data ?? []).map((seq) => (
-                        <tr key={seq.id} className="border-b border-slate-100">
-                          <td className="px-3 py-2 font-medium text-slate-900">{seq.entityType}</td>
-                          <td className="px-3 py-2 text-xs text-slate-600">
+                        <tr key={seq.id}>
+                          <td data-label="Document Type" className="font-medium">
+                            {seq.entityType}
+                          </td>
+                          <td
+                            data-label="Scope / Branch"
+                            className="text-xs text-slate-600 dark:text-slate-300"
+                          >
                             {seq.branchId
                               ? (branchById.get(seq.branchId) ?? seq.branchId)
                               : "Tenant-wide"}
                           </td>
-                          <td className="px-3 py-2 font-mono text-xs">{seq.prefix}</td>
-                          <td className="px-3 py-2">{seq.resetPeriod}</td>
-                          <td className="px-3 py-2 font-mono text-xs">{seq.currentPeriodKey}</td>
-                          <td className="px-3 py-2 font-medium">{seq.nextValue}</td>
+                          <td data-label="Prefix" className="font-mono text-xs">
+                            {seq.prefix}
+                          </td>
+                          <td data-label="Reset Policy">{seq.resetPeriod}</td>
+                          <td data-label="Current Period" className="font-mono text-xs">
+                            {seq.currentPeriodKey}
+                          </td>
+                          <td data-label="Next Value" className="tabular-nums font-medium">
+                            {seq.nextValue}
+                          </td>
                           {canWriteSettings ? (
-                            <td className="px-3 py-2">
+                            <td data-label="Actions">
                               <Button
                                 type="button"
                                 variant="outline"
@@ -553,7 +843,7 @@ export default function AdminSettingsPage() {
                 granted permission scopes.
               </CardDescription>
             </div>
-            <div className="w-full sm:w-64 space-y-1">
+            <div className="w-full space-y-1 sm:w-64">
               <Label htmlFor="role-filter" className="sr-only">
                 Filter roles or permission codes
               </Label>
@@ -573,19 +863,22 @@ export default function AdminSettingsPage() {
               </Alert>
             ) : (
               <ResponsiveTableWrapper headingId="roles-overview-heading">
-                <table className="w-full border-collapse text-left text-sm">
+                <table className="responsive-table">
                   <thead>
-                    <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                      <th className="px-3 py-2">Role</th>
-                      <th className="px-3 py-2">Type</th>
-                      <th className="px-3 py-2">Max Discount</th>
-                      <th className="px-3 py-2">Permissions</th>
+                    <tr>
+                      <th scope="col">Role</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Max Discount</th>
+                      <th scope="col">Permissions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredRoles.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="px-3 py-4 text-center text-slate-500">
+                        <td
+                          colSpan={4}
+                          className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                        >
                           {rolesQuery.isLoading
                             ? "Loading roles..."
                             : "No roles match your search."}
@@ -593,23 +886,27 @@ export default function AdminSettingsPage() {
                       </tr>
                     ) : (
                       filteredRoles.map((role) => (
-                        <tr key={role.id} className="border-b border-slate-100 align-top">
-                          <td className="px-3 py-2">
-                            <div className="font-medium text-slate-900">{role.name}</div>
+                        <tr key={role.id}>
+                          <td data-label="Role">
+                            <div className="font-medium">{role.name}</div>
                             {role.description ? (
-                              <p className="text-xs text-slate-500">{role.description}</p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                {role.description}
+                              </p>
                             ) : null}
                           </td>
-                          <td className="px-3 py-2 text-xs">
+                          <td data-label="Type" className="text-xs">
                             {role.isSystem ? "System" : "Custom"}
                           </td>
-                          <td className="px-3 py-2 font-medium">{role.maxDiscountPercent}%</td>
-                          <td className="px-3 py-2">
+                          <td data-label="Max Discount" className="tabular-nums font-medium">
+                            {role.maxDiscountPercent}%
+                          </td>
+                          <td data-label="Permissions">
                             <div className="flex flex-wrap gap-1">
                               {role.permissionCodes.map((code) => (
                                 <span
                                   key={code}
-                                  className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700"
+                                  className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                 >
                                   {code}
                                 </span>
@@ -681,6 +978,18 @@ export default function AdminSettingsPage() {
           </div>
         </form>
       </ModalDialog>
+
+      {activeTenant && canResetSandbox ? (
+        <DemoResetDialog
+          open={resetDialogOpen}
+          onClose={() => setResetDialogOpen(false)}
+          workspaceMode={activeTenant.workspaceMode}
+          onSuccess={(msg) => {
+            setFeedbackError(null);
+            setFeedbackSuccess(msg);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

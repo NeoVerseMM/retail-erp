@@ -33,6 +33,7 @@ function toBranchDto(branch: BranchRecord): BranchItemDto {
     tenantId: branch.tenantId,
     code: branch.code,
     name: branch.name,
+    nameSecondary: branch.nameSecondary,
     address: branch.address,
     phone: branch.phone,
     isDefault: branch.isDefault,
@@ -61,6 +62,7 @@ export class BranchesController {
   ): Promise<PaginatedBranchesResponseDto> {
     const result = await this.branchesService.listBranches(principal, {
       isActive: query.isActive,
+      search: query.search,
       page: query.page,
       limit: query.limit,
       sortOrder: query.sortOrder,

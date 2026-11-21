@@ -59,6 +59,31 @@ export interface AcceptedInvitationResult {
   readonly status: "ACTIVE";
 }
 
+export type NavigationLayoutValue = "DRAWER" | "TOP_MENU" | "TILES";
+export type ThemePreferenceValue = "LIGHT" | "DARK" | "SYSTEM";
+export type AppLocaleValue = "EN" | "MY";
+export type TableDensityValue = "COMFORTABLE" | "COMPACT";
+export type WorkspaceModeValue = "LIVE" | "UAT" | "DEMO";
+
+export interface UserPreferencesRecord {
+  readonly navigationLayout: NavigationLayoutValue;
+  readonly themeMode: ThemePreferenceValue;
+  readonly locale: AppLocaleValue;
+  readonly tableDensity: TableDensityValue;
+  readonly defaultWorkspaceMode: WorkspaceModeValue;
+  readonly sidebarCollapsed: boolean;
+  readonly updatedAt: Date;
+}
+
+export interface UpdateUserPreferencesInput {
+  readonly navigationLayout?: NavigationLayoutValue;
+  readonly themeMode?: ThemePreferenceValue;
+  readonly locale?: AppLocaleValue;
+  readonly tableDensity?: TableDensityValue;
+  readonly defaultWorkspaceMode?: WorkspaceModeValue;
+  readonly sidebarCollapsed?: boolean;
+}
+
 export interface UsersRepositoryPort {
   listPaginated(
     tenantId: string,
@@ -152,6 +177,11 @@ export interface UsersRepositoryPort {
     readonly invitedById: string;
     readonly email: string;
   }>;
+  getOrCreateUserPreferences(userId: string): Promise<UserPreferencesRecord>;
+  updateUserPreferences(
+    userId: string,
+    patch: UpdateUserPreferencesInput,
+  ): Promise<UserPreferencesRecord>;
 }
 
 export const USERS_REPOSITORY_PORT = Symbol("USERS_REPOSITORY_PORT");

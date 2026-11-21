@@ -1,5 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { PaginatedResponse } from "@retail-erp/shared-utils";
+import {
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  type PaginatedResponse,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
@@ -38,6 +42,7 @@ export class BranchesService {
     principal: StaffTenantContext,
     filter: {
       readonly isActive?: boolean;
+      readonly search?: string;
       readonly page: number;
       readonly limit: number;
       readonly sortOrder: "asc" | "desc";
@@ -47,6 +52,7 @@ export class BranchesService {
       this.branchRepo.listPaginated({
         allowedBranchIds: principal.allowedBranchIds,
         isActive: filter.isActive,
+        search: filter.search,
         page: filter.page,
         limit: filter.limit,
         sortOrder: filter.sortOrder,
@@ -78,6 +84,7 @@ export class BranchesService {
     input: {
       readonly code: string;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly address?: string | null;
       readonly phone?: string | null;
       readonly isDefault: boolean;
@@ -108,7 +115,8 @@ export class BranchesService {
         id: uuidv7(),
         tenantId: principal.tenantId,
         code: normalizedCode,
-        name: input.name.trim(),
+        name: normalizeBilingualText(input.name),
+        nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null,
         address: input.address?.trim() ?? null,
         phone: input.phone?.trim() ?? null,
         isDefault: input.isDefault,
@@ -125,6 +133,7 @@ export class BranchesService {
         newValues: {
           code: created.code,
           name: created.name,
+          nameSecondary: created.nameSecondary,
           isDefault: created.isDefault,
           isActive: created.isActive,
         },
@@ -140,6 +149,7 @@ export class BranchesService {
     branchId: string,
     patch: {
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly address?: string | null;
       readonly phone?: string | null;
       readonly isDefault?: boolean;
@@ -178,7 +188,10 @@ export class BranchesService {
       }
 
       const updated = await this.branchRepo.update(existing.id, {
-        ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+        ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
+        ...(patch.nameSecondary !== undefined
+          ? { nameSecondary: normalizeOptionalBilingualText(patch.nameSecondary) ?? null }
+          : {}),
         ...(patch.address !== undefined ? { address: patch.address?.trim() ?? null } : {}),
         ...(patch.phone !== undefined ? { phone: patch.phone?.trim() ?? null } : {}),
         ...(patch.isDefault !== undefined ? { isDefault: patch.isDefault } : {}),
@@ -194,6 +207,7 @@ export class BranchesService {
         entityId: updated.id,
         oldValues: {
           name: existing.name,
+          nameSecondary: existing.nameSecondary,
           address: existing.address,
           phone: existing.phone,
           isDefault: existing.isDefault,
@@ -201,6 +215,7 @@ export class BranchesService {
         },
         newValues: {
           name: updated.name,
+          nameSecondary: updated.nameSecondary,
           address: updated.address,
           phone: updated.phone,
           isDefault: updated.isDefault,

@@ -15,9 +15,11 @@ export interface InventoryBalanceRecord {
   readonly branchId: string;
   readonly branchCode: string;
   readonly branchName: string;
+  readonly branchNameSecondary: string | null;
   readonly productId: string;
   readonly sku: string;
   readonly productName: string;
+  readonly productNameSecondary: string | null;
   readonly baseUnitId: string;
   readonly baseUnitCode: string;
   readonly baseUnitAllowsDecimal: boolean;
@@ -35,9 +37,11 @@ export interface InventoryMovementRecord {
   readonly branchId: string;
   readonly branchCode: string;
   readonly branchName: string;
+  readonly branchNameSecondary: string | null;
   readonly productId: string;
   readonly sku: string;
   readonly productName: string;
+  readonly productNameSecondary: string | null;
   readonly movementType: InventoryMovementTypeValue;
   readonly quantityDelta: string;
   readonly balanceAfter: string;
@@ -54,9 +58,11 @@ export interface StockAdjustmentRecord {
   readonly branchId: string;
   readonly branchCode: string;
   readonly branchName: string;
+  readonly branchNameSecondary: string | null;
   readonly productId: string;
   readonly sku: string;
   readonly productName: string;
+  readonly productNameSecondary: string | null;
   readonly adjustmentNumber: string;
   readonly reasonCode: StockAdjustmentReasonValue;
   readonly quantityDelta: string;

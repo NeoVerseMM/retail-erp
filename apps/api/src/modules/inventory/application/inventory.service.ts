@@ -41,9 +41,11 @@ export interface StockAdjustmentResponsePayload {
   readonly branchId: string;
   readonly branchCode: string;
   readonly branchName: string;
+  readonly branchNameSecondary: string | null;
   readonly productId: string;
   readonly sku: string;
   readonly productName: string;
+  readonly productNameSecondary: string | null;
   readonly adjustmentNumber: string;
   readonly reasonCode: StockAdjustmentReasonValue;
   readonly quantityDelta: string;
@@ -61,9 +63,11 @@ function serializeAdjustment(record: StockAdjustmentRecord): StockAdjustmentResp
     branchId: record.branchId,
     branchCode: record.branchCode,
     branchName: record.branchName,
+    branchNameSecondary: record.branchNameSecondary,
     productId: record.productId,
     sku: record.sku,
     productName: record.productName,
+    productNameSecondary: record.productNameSecondary,
     adjustmentNumber: record.adjustmentNumber,
     reasonCode: record.reasonCode,
     quantityDelta: record.quantityDelta,

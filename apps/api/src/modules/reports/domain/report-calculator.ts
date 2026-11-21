@@ -9,6 +9,7 @@ import {
 import { Decimal } from "decimal.js";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type {
+  DashboardQueryData,
   ExpensesReportQueryData,
   InventoryValuationRow,
   LoyaltyReportQueryData,
@@ -518,5 +519,147 @@ export function computeLoyaltyReport(
       adjustedNetInPeriod: adjustedNetPoints,
     },
     topAccounts: [...data.topAccounts],
+  };
+}
+
+function buildUtcDateSeries(fromDateStr: string, toDateStr: string): string[] {
+  const days: string[] = [];
+  let cursor = new Date(`${fromDateStr}T00:00:00.000Z`);
+  const end = new Date(`${toDateStr}T00:00:00.000Z`);
+  while (cursor.getTime() <= end.getTime()) {
+    days.push(cursor.toISOString().slice(0, 10));
+    cursor = new Date(cursor.getTime() + DAY_MS);
+  }
+  return days;
+}
+
+export function computeDashboardSummary(
+  data: DashboardQueryData,
+  fromDate: string,
+  toDate: string,
+  branchId?: string,
+) {
+  const netSales = subtractMoney(
+    data.liveInvoices.grandTotal,
+    data.returnsSummary.totalRefundAmount,
+    4,
+  );
+  const preTaxSales = subtractMoney(data.liveInvoices.subtotal, data.liveInvoices.discountTotal, 4);
+  const preTaxReturns = subtractMoney(
+    data.returnsSummary.totalRefundAmount,
+    data.returnsSummary.taxRefundAmount,
+    4,
+  );
+  const netRevenueExTax = subtractMoney(preTaxSales, preTaxReturns, 4);
+  const netCogs = roundMoney(
+    Decimal.max(new Decimal("0"), toDecimal(data.grossCogs).minus(toDecimal(data.returnedCogs))),
+    4,
+  );
+  const estimatedGrossProfit = subtractMoney(netRevenueExTax, netCogs, 4);
+  const grossMarginPercent = toDecimal(netRevenueExTax).gt(0)
+    ? roundMoney(toDecimal(estimatedGrossProfit).times(100).div(toDecimal(netRevenueExTax)), 2)
+    : "0.00";
+
+  const salesByDay = new Map<string, string>();
+  for (const row of data.dailySalesRows) {
+    salesByDay.set(row.day, addMoney(salesByDay.get(row.day) ?? "0", row.salesTotal, 4));
+  }
+  const returnsByDay = new Map<string, string>();
+  for (const row of data.dailyReturnRows) {
+    returnsByDay.set(row.day, addMoney(returnsByDay.get(row.day) ?? "0", row.returnsTotal, 4));
+  }
+  const paymentsByDay = new Map<string, string>();
+  for (const row of data.dailyPaymentRows) {
+    paymentsByDay.set(row.day, addMoney(paymentsByDay.get(row.day) ?? "0", row.amountTotal, 4));
+  }
+  const expensesByDay = new Map<string, string>();
+  for (const row of data.dailyExpenseRows) {
+    expensesByDay.set(row.day, addMoney(expensesByDay.get(row.day) ?? "0", row.amountTotal, 4));
+  }
+
+  const dailyTrend = buildUtcDateSeries(fromDate, toDate).map((date) => ({
+    date,
+    netSales: subtractMoney(salesByDay.get(date) ?? "0", returnsByDay.get(date) ?? "0", 4),
+    collectedPayments: roundMoney(paymentsByDay.get(date) ?? "0", 4),
+    expenses: roundMoney(expensesByDay.get(date) ?? "0", 4),
+  }));
+
+  const topProducts = data.topProductSalesRows
+    .map((row) => ({
+      productId: row.productId,
+      sku: row.sku,
+      name: row.name,
+      nameSecondary: row.nameSecondary,
+      baseUnitName: row.baseUnitName,
+      quantitySold: roundQuantity(
+        Decimal.max(
+          new Decimal("0"),
+          toDecimal(row.quantitySold).minus(toDecimal(row.quantityReturned)),
+        ),
+        4,
+      ),
+      netRevenue: subtractMoney(row.grossRevenue, row.returnedRevenue, 4),
+    }))
+    .filter((row) => toDecimal(row.netRevenue).gt(0) || toDecimal(row.quantitySold).gt(0))
+    .sort((a, b) => {
+      const revCmp = toDecimal(b.netRevenue).comparedTo(toDecimal(a.netRevenue));
+      if (revCmp !== 0) {
+        return revCmp;
+      }
+      const qtyCmp = toDecimal(b.quantitySold).comparedTo(toDecimal(a.quantitySold));
+      if (qtyCmp !== 0) {
+        return qtyCmp;
+      }
+      return a.name.localeCompare(b.name);
+    })
+    .slice(0, 10);
+
+  return {
+    currency: data.currency,
+    currencyScale: data.currencyScale,
+    fromDate,
+    toDate,
+    ...(branchId ? { branchId } : {}),
+    kpis: {
+      netSales,
+      invoiceCount: data.liveInvoices.invoiceCount,
+      collectedPayments: roundMoney(data.collectedPaymentsTotal, 4),
+      outstandingAr: roundMoney(data.outstandingAr, 4),
+      overdueInvoiceCount: data.overdueInvoiceCount,
+      outstandingAp: roundMoney(data.outstandingAp, 4),
+      operatingExpenses: roundMoney(data.operatingExpensesTotal, 4),
+      estimatedGrossProfit,
+      grossMarginPercent,
+      inventoryWacValue: roundMoney(data.inventoryWacValue, 4),
+      lowStockCount: data.lowStockCount,
+      pendingPurchaseCount: data.pendingPurchaseCount,
+    },
+    dailyTrend,
+    paymentMix: data.paymentMix.map((p) => ({
+      method: p.method,
+      amount: roundMoney(p.amount, 4),
+      count: p.count,
+    })),
+    topProducts,
+    lowStockItems: data.lowStockItems.map((item) => ({
+      productId: item.productId,
+      branchId: item.branchId,
+      branchName: item.branchName,
+      sku: item.sku,
+      name: item.name,
+      nameSecondary: item.nameSecondary,
+      quantityOnHand: roundQuantity(item.quantityOnHand, 4),
+      reorderLevel: roundQuantity(item.reorderLevel, 4),
+    })),
+    recentInvoices: data.recentInvoices.map((inv) => ({
+      id: inv.id,
+      invoiceNumber: inv.invoiceNumber,
+      customerName: inv.customerName,
+      customerNameSecondary: inv.customerNameSecondary,
+      issuedAt: inv.issuedAt.toISOString(),
+      grandTotal: roundMoney(inv.grandTotal, 4),
+      outstandingAmount: roundMoney(inv.outstandingAmount, 4),
+      status: inv.status,
+    })),
   };
 }

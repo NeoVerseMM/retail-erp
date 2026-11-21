@@ -3,6 +3,7 @@ export interface UnitRecord {
   readonly tenantId: string;
   readonly code: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly allowsDecimal: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -17,6 +18,7 @@ export interface UnitRepositoryPort {
     readonly tenantId: string;
     readonly code: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly allowsDecimal: boolean;
   }): Promise<UnitRecord>;
   update(
@@ -24,6 +26,7 @@ export interface UnitRepositoryPort {
     patch: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly allowsDecimal?: boolean;
     },
   ): Promise<UnitRecord>;

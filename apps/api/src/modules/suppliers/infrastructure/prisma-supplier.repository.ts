@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
@@ -18,17 +19,19 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
     const search = filter.search?.trim();
+    const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
 
     const where: Prisma.SupplierWhereInput = {
       ...(filter.includeArchived ? {} : { archivedAt: null, isActive: true }),
-      ...(search
+      ...(searchVariants.length > 0
         ? {
-            OR: [
-              { code: { contains: search, mode: "insensitive" } },
-              { name: { contains: search, mode: "insensitive" } },
-              { phone: { contains: search, mode: "insensitive" } },
-              { email: { contains: search, mode: "insensitive" } },
-            ],
+            OR: searchVariants.flatMap((variant) => [
+              { code: { contains: variant, mode: "insensitive" } },
+              { name: { contains: variant, mode: "insensitive" } },
+              { nameSecondary: { contains: variant, mode: "insensitive" } },
+              { phone: { contains: variant, mode: "insensitive" } },
+              { email: { contains: variant, mode: "insensitive" } },
+            ]),
           }
         : {}),
     };
@@ -97,6 +100,7 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
     readonly tenantId: string;
     readonly code: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly phone: string | null;
     readonly email: string | null;
     readonly address: string | null;
@@ -110,6 +114,7 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
           tenantId: input.tenantId,
           code: input.code,
           name: input.name,
+          nameSecondary: input.nameSecondary ?? null,
           phone: input.phone,
           email: input.email,
           address: input.address,
@@ -136,6 +141,7 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
     patch: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;

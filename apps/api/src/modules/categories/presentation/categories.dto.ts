@@ -9,6 +9,13 @@ export class ListCategoriesQueryDto {
   @Transform(({ value }) => value === true || value === "true")
   @IsBoolean()
   readonly includeArchived: boolean = false;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(100)
+  readonly search?: string;
 }
 
 export class CreateCategoryDto {
@@ -23,6 +30,12 @@ export class CreateCategoryDto {
   @MinLength(2)
   @MaxLength(120)
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly nameSecondary?: string | null;
 }
 
 export class UpdateCategoryDto {
@@ -38,6 +51,12 @@ export class UpdateCategoryDto {
   @MinLength(2)
   @MaxLength(120)
   readonly name?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly nameSecondary?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -57,6 +76,9 @@ export class CategoryItemDto {
 
   @ApiProperty({ example: "Wires & Cables" })
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary!: string | null;
 
   @ApiProperty()
   readonly isActive!: boolean;

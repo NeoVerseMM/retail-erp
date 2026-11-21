@@ -10,6 +10,7 @@ interface ModalDialogProps {
   readonly description?: string;
   readonly children: ReactNode;
   readonly maxWidthClassName?: string;
+  readonly testId?: string;
 }
 
 /**
@@ -24,6 +25,7 @@ export function ModalDialog({
   description,
   children,
   maxWidthClassName = "",
+  testId,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
@@ -56,14 +58,17 @@ export function ModalDialog({
       aria-labelledby={headingId}
       onClose={handleDialogClose}
       className={maxWidthClassName}
+      data-testid={testId}
     >
       <div className="space-y-4 p-6">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-700">
           <div>
-            <h2 id={headingId} className="text-lg font-semibold text-slate-900">
+            <h2 id={headingId} className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               {title}
             </h2>
-            {description ? <p className="mt-1 text-sm text-slate-600">{description}</p> : null}
+            {description ? (
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{description}</p>
+            ) : null}
           </div>
           <Button
             type="button"

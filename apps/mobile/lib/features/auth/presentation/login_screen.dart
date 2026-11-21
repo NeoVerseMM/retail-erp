@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -78,6 +79,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
+    final l10n = context.l10n;
     final isBusy = ref.watch(authBusyProvider);
     final actionError = ref.watch(authActionErrorProvider);
 
@@ -97,6 +99,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
                             width: 48,
@@ -118,12 +121,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               children: [
                                 Semantics(
                                   header: true,
-                                  child: Text('Retail ERP', style: theme.textTheme.headlineMedium),
+                                  child: Text(l10n.appTitle, style: theme.textTheme.headlineMedium),
                                 ),
                                 Text(
                                   _mode == _LoginMode.customer
-                                      ? 'Customer Portal Sign In'
-                                      : 'Staff Mobile Workspace',
+                                      ? l10n.customerPortalSignIn
+                                      : l10n.staffMobileWorkspace,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: colors.textSecondary,
                                   ),
@@ -131,6 +134,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ],
                             ),
                           ),
+                          const PreferencesAppBarButton(),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xl),
@@ -140,16 +144,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           minimumSize: const Size(0, 48),
                           tapTargetSize: MaterialTapTargetSize.padded,
                         ),
-                        segments: const [
+                        segments: [
                           ButtonSegment<_LoginMode>(
                             value: _LoginMode.customer,
-                            icon: Icon(Icons.person_outline, size: 18),
-                            label: Text('Customer'),
+                            icon: const Icon(Icons.person_outline, size: 18),
+                            label: Text(l10n.customerRoleTab),
                           ),
                           ButtonSegment<_LoginMode>(
                             value: _LoginMode.staff,
-                            icon: Icon(Icons.badge_outlined, size: 18),
-                            label: Text('Staff'),
+                            icon: const Icon(Icons.badge_outlined, size: 18),
+                            label: Text(l10n.staffRoleTab),
                           ),
                         ],
                         selected: <_LoginMode>{_mode},
@@ -171,23 +175,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: AppSpacing.lg),
                       if (_mode == _LoginMode.customer) ...[
                         AppTextField(
-                          label: 'Shop Code',
-                          hintText: 'e.g. demo-shop',
+                          label: l10n.shopCodeLabel,
+                          hintText: l10n.shopCodeHint,
                           controller: _tenantSlugController,
                           enabled: !isBusy,
                           prefixIcon: const Icon(Icons.store_outlined),
                           textInputAction: TextInputAction.next,
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
-                              return 'Shop code is required';
+                              return l10n.shopCodeRequired;
                             }
                             return null;
                           },
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
-                          label: 'Phone Number',
-                          hintText: '09xxxxxxxxx',
+                          label: l10n.phoneNumberLabel,
+                          hintText: l10n.phoneNumberHint,
                           controller: _phoneController,
                           enabled: !isBusy,
                           keyboardType: TextInputType.phone,
@@ -197,15 +201,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           validator: (value) {
                             final trimmed = value?.trim() ?? '';
                             if (trimmed.length < 6) {
-                              return 'Enter a valid phone number';
+                              return l10n.phoneInvalidError;
                             }
                             return null;
                           },
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
-                          label: 'Passcode',
-                          hintText: 'Enter your customer passcode',
+                          label: l10n.passcodeLabel,
+                          hintText: l10n.passcodeHint,
                           controller: _passcodeController,
                           enabled: !isBusy,
                           obscureText: _obscureSecret,
@@ -214,7 +218,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           prefixIcon: const Icon(Icons.pin_outlined),
                           suffixIcon: IconButton(
-                            tooltip: _obscureSecret ? 'Show passcode' : 'Hide passcode',
+                            tooltip: _obscureSecret
+                                ? l10n.showPasscodeTooltip
+                                : l10n.hidePasscodeTooltip,
                             onPressed: () {
                               setState(() {
                                 _obscureSecret = !_obscureSecret;
@@ -230,15 +236,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           validator: (value) {
                             final trimmed = value?.trim() ?? '';
                             if (trimmed.length < 4) {
-                              return 'Passcode must be at least 4 digits';
+                              return l10n.passcodeInvalidError;
                             }
                             return null;
                           },
                         ),
                       ] else ...[
                         AppTextField(
-                          label: 'Work Email',
-                          hintText: 'name@company.com',
+                          label: l10n.workEmailLabel,
+                          hintText: l10n.workEmailHint,
                           controller: _emailController,
                           enabled: !isBusy,
                           keyboardType: TextInputType.emailAddress,
@@ -248,15 +254,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           validator: (value) {
                             final trimmed = value?.trim() ?? '';
                             if (trimmed.isEmpty || !trimmed.contains('@')) {
-                              return 'Enter a valid work email';
+                              return l10n.workEmailInvalidError;
                             }
                             return null;
                           },
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
-                          label: 'Password',
-                          hintText: 'Enter your staff password',
+                          label: l10n.passwordLabel,
+                          hintText: l10n.passwordHint,
                           controller: _passwordController,
                           enabled: !isBusy,
                           obscureText: _obscureSecret,
@@ -264,7 +270,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           prefixIcon: const Icon(Icons.lock_outline),
                           autofillHints: const [AutofillHints.password],
                           suffixIcon: IconButton(
-                            tooltip: _obscureSecret ? 'Show password' : 'Hide password',
+                            tooltip: _obscureSecret
+                                ? l10n.showPasswordTooltip
+                                : l10n.hidePasswordTooltip,
                             onPressed: () {
                               setState(() {
                                 _obscureSecret = !_obscureSecret;
@@ -278,15 +286,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
-                              return 'Password is required';
+                              return l10n.passwordRequiredError;
                             }
                             return null;
                           },
                         ),
                         const SizedBox(height: AppSpacing.md),
                         AppTextField(
-                          label: 'Shop Code (Optional)',
-                          hintText: 'Leave blank to choose workspace next',
+                          label: l10n.shopCodeOptionalLabel,
+                          hintText: l10n.shopCodeOptionalHint,
                           controller: _tenantSlugController,
                           enabled: !isBusy,
                           textInputAction: TextInputAction.done,
@@ -297,8 +305,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: AppSpacing.xl),
                       AppButton(
                         label: _mode == _LoginMode.customer
-                            ? 'Sign In to Customer Portal'
-                            : 'Sign In to Staff Mode',
+                            ? l10n.signInCustomerPortal
+                            : l10n.signInStaffMode,
                         icon: Icons.login,
                         isLoading: isBusy,
                         fullWidth: true,

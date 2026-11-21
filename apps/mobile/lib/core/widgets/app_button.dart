@@ -30,6 +30,7 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final isMyanmar = context.isMyanmarLocale;
     final effectivePressed = isLoading ? null : onPressed;
 
     final Widget content = Row(
@@ -75,7 +76,7 @@ class AppButton extends StatelessWidget {
           minimumSize: minSize,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
           shape: shape,
-          textStyle: AppTypography.bodyStrong(colors.onPrimary),
+          textStyle: AppTypography.bodyStrong(colors.onPrimary, myanmar: isMyanmar),
         ),
         child: buttonChild,
       ),
@@ -88,7 +89,7 @@ class AppButton extends StatelessWidget {
           minimumSize: minSize,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
           shape: shape,
-          textStyle: AppTypography.bodyStrong(colors.textPrimary),
+          textStyle: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
         ),
         child: buttonChild,
       ),
@@ -100,7 +101,7 @@ class AppButton extends StatelessWidget {
           minimumSize: minSize,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
           shape: shape,
-          textStyle: AppTypography.bodyStrong(colors.onDanger),
+          textStyle: AppTypography.bodyStrong(colors.onDanger, myanmar: isMyanmar),
         ),
         child: buttonChild,
       ),
@@ -111,7 +112,7 @@ class AppButton extends StatelessWidget {
           minimumSize: minSize,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
           shape: shape,
-          textStyle: AppTypography.bodyStrong(colors.accent),
+          textStyle: AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
         ),
         child: buttonChild,
       ),

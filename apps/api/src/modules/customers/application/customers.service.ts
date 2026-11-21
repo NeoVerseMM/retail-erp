@@ -1,5 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { roundMoney, toDecimal } from "@retail-erp/shared-utils";
+import {
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  roundMoney,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
@@ -101,6 +106,7 @@ export class CustomersService {
     input: {
       readonly code: string;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;
@@ -119,7 +125,8 @@ export class CustomersService {
         id: uuidv7(),
         tenantId: principal.tenantId,
         code,
-        name: input.name.trim(),
+        name: normalizeBilingualText(input.name),
+        nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null,
         phone,
         email,
         address,
@@ -136,6 +143,7 @@ export class CustomersService {
         newValues: {
           code: created.code,
           name: created.name,
+          nameSecondary: created.nameSecondary,
           phone: created.phone,
           creditLimit: created.creditLimit,
         },
@@ -152,6 +160,7 @@ export class CustomersService {
     input: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;
@@ -191,7 +200,10 @@ export class CustomersService {
 
       const patch = {
         ...(input.code !== undefined ? { code: input.code.trim().toUpperCase() } : {}),
-        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.name !== undefined ? { name: normalizeBilingualText(input.name) } : {}),
+        ...(input.nameSecondary !== undefined
+          ? { nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null }
+          : {}),
         ...(normalizedPhone !== undefined ? { phone: normalizedPhone } : {}),
         ...(input.email !== undefined
           ? { email: normalizeNullableEmail(input.email) ?? null }
@@ -217,12 +229,14 @@ export class CustomersService {
         oldValues: {
           code: existing.code,
           name: existing.name,
+          nameSecondary: existing.nameSecondary,
           creditLimit: existing.creditLimit,
           isActive: existing.isActive,
         },
         newValues: {
           code: updated.code,
           name: updated.name,
+          nameSecondary: updated.nameSecondary,
           creditLimit: updated.creditLimit,
           isActive: updated.isActive,
         },

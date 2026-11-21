@@ -23,7 +23,10 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await page.waitForURL("**/admin");
 
   // 2. /admin/expenses -> Create Category, Record Expense with EXPENSE attachment, Void duplicate expense
-  await page.getByRole("navigation").getByRole("link", { name: "Expenses", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Primary ERP Navigation" })
+    .getByRole("link", { name: "Operating Expenses", exact: true })
+    .click();
   await page.waitForURL("**/admin/expenses");
   await expect(page.getByRole("heading", { name: "Operating Expenses" })).toBeVisible();
 
@@ -72,9 +75,14 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expect(voidableRow).toContainText("VOIDED");
 
   // 3. /admin/reports -> Verify all 6 report tabs render & Expenses report reflects posted spend
-  await page.getByRole("navigation").getByRole("link", { name: "Reports", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Primary ERP Navigation" })
+    .getByRole("link", { name: "Financial Reports", exact: true })
+    .click();
   await page.waitForURL("**/admin/reports");
-  await expect(page.getByRole("heading", { name: "Business Reports" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Financial & Operational Reports" }),
+  ).toBeVisible();
   await expect(page.getByText("Net Sales Total")).toBeVisible();
 
   await page.getByRole("tab", { name: "Inventory Valuation" }).click();
@@ -93,9 +101,14 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expect(page.getByText("Estimated Point Liability")).toBeVisible();
 
   // 4. /admin/settings -> Update Tenant Setting, Configure Number Sequence (OBD-10), Filter Roles
-  await page.getByRole("navigation").getByRole("link", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Primary ERP Navigation" })
+    .getByRole("link", { name: "System Settings", exact: true })
+    .click();
   await page.waitForURL("**/admin/settings");
-  await expect(page.getByRole("heading", { name: /Settings, Sequences & Roles/i })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "System Configuration & Workspaces" }),
+  ).toBeVisible();
 
   await page.getByLabel(/Receipt Footer Note/).fill(`Pilot Footer ${uniqueSuffix}`);
   await page.getByRole("button", { name: "Save Settings" }).click();
@@ -118,9 +131,12 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   ).toContainText("100.00%");
 
   // 5. /admin/audit-logs -> Filter by EXPENSE_VOIDED & inspect plain JSON diff
-  await page.getByRole("navigation").getByRole("link", { name: "Audit", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Primary ERP Navigation" })
+    .getByRole("link", { name: "Audit Trail", exact: true })
+    .click();
   await page.waitForURL("**/admin/audit-logs");
-  await expect(page.getByRole("heading", { name: "Immutable Audit Log Explorer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Security Audit Trail" })).toBeVisible();
 
   await page.getByLabel("Action").fill("EXPENSE_VOIDED");
   await page.getByRole("button", { name: "Apply Filters" }).click();

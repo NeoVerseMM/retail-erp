@@ -16,6 +16,7 @@ import '../../features/staff/presentation/staff_invoices_screen.dart';
 import '../../features/staff/presentation/staff_pos_screen.dart';
 import '../../features/staff/presentation/staff_receipts_screen.dart';
 import '../../features/staff/presentation/staff_shell_screen.dart';
+import '../l10n/app_l10n.dart';
 import '../widgets/app_widgets.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -192,9 +193,9 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       body: SafeArea(
-        child: Center(child: AppLoadingState(message: 'Restoring workspace session...')),
+        child: Center(child: AppLoadingState(message: context.l10n.restoringSession)),
       ),
     );
   }

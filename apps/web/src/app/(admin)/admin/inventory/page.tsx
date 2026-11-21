@@ -14,6 +14,7 @@ import {
   formatMoneyDisplay,
 } from "@/components/responsive-table";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type AdjustmentReason = "OPENING" | "COUNT_CORRECTION" | "DAMAGE" | "SHRINKAGE";
@@ -21,6 +22,7 @@ type AdjustmentReason = "OPENING" | "COUNT_CORRECTION" | "DAMAGE" | "SHRINKAGE";
 export default function AdminInventoryPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName } = useI18n();
   const canRead = hasPermission("inventory.read");
   const canAdjust = hasPermission("inventory.adjust");
   const canReadBranches = hasPermission("branches.read");
@@ -191,10 +193,11 @@ export default function AdminInventoryPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Inventory &amp; Stock Control</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Monitor branch balances, record opening stock or manual adjustments, and audit immutable
-          stock ledger movements.
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+          {t.pages.inventory.title}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          {t.pages.inventory.subtitle}
         </p>
       </div>
 
@@ -251,7 +254,9 @@ export default function AdminInventoryPage() {
                 >
                   {(productsQuery.data ?? []).map((product) => (
                     <option key={product.id} value={product.id}>
-                      {product.sku} — {product.name} ({product.baseUnitCode})
+                      {product.sku} —{" "}
+                      {formatBilingualName(product.name, product.nameSecondary).combined} (
+                      {product.baseUnitCode})
                     </option>
                   ))}
                 </select>

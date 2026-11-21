@@ -25,6 +25,7 @@ export interface ProductSummaryRecord {
   readonly sku: string;
   readonly barcode: string | null;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly categoryId: string | null;
   readonly categoryName: string | null;
   readonly brandId: string | null;
@@ -91,6 +92,7 @@ export interface ProductRepositoryPort {
       readonly sku: string;
       readonly barcode: string | null;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly categoryId: string | null;
       readonly brandId: string | null;
       readonly baseUnitId: string;
@@ -107,6 +109,7 @@ export interface ProductRepositoryPort {
       readonly sku?: string;
       readonly barcode?: string | null;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly categoryId?: string | null;
       readonly brandId?: string | null;
       readonly baseUnitId?: string;

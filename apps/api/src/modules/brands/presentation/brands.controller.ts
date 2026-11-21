@@ -26,6 +26,7 @@ function toBrandDto(brand: BrandRecord): BrandItemDto {
     id: brand.id,
     tenantId: brand.tenantId,
     name: brand.name,
+    nameSecondary: brand.nameSecondary,
     isActive: brand.isActive,
     archivedAt: brand.archivedAt?.toISOString() ?? null,
     createdAt: brand.createdAt.toISOString(),
@@ -50,7 +51,10 @@ export class BrandsController {
     @CurrentPrincipal() principal: StaffTenantContext,
     @Query() query: ListBrandsQueryDto,
   ): Promise<BrandItemDto[]> {
-    const items = await this.brandsService.listBrands(principal, query.includeArchived);
+    const items = await this.brandsService.listBrands(principal, {
+      includeArchived: query.includeArchived,
+      search: query.search,
+    });
     return items.map(toBrandDto);
   }
 

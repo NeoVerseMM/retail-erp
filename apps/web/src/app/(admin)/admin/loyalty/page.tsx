@@ -15,6 +15,7 @@ import {
 } from "@/components/responsive-table";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type LoyaltyRuleType = components["schemas"]["LoyaltyRuleDto"]["ruleType"];
@@ -22,6 +23,7 @@ type LoyaltyRuleType = components["schemas"]["LoyaltyRuleDto"]["ruleType"];
 export default function AdminLoyaltyPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName } = useI18n();
   const canReadCustomers = hasPermission("customers.read");
   const canManageLoyalty = hasPermission("loyalty.manage");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -253,13 +255,10 @@ export default function AdminLoyaltyPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Loyalty Program &amp; Points Ledger
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+            {t.pages.loyalty.title}
           </h1>
-          <p className="text-sm text-slate-600">
-            Configure redemption ratios, point expiration, OBD-08 return clawback rules, and audit
-            customer point ledgers.
-          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.loyalty.subtitle}</p>
         </div>
         {canManageLoyalty ? (
           <Button
@@ -546,20 +545,24 @@ export default function AdminLoyaltyPage() {
               >
                 {namedCustomers.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.code} — {c.name}
+                    {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
                   </option>
                 ))}
               </select>
             </div>
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs uppercase text-slate-500">Current Balance</p>
-              <p className="text-lg font-semibold text-slate-900">
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+              <p className="text-xs uppercase text-slate-500 dark:text-slate-400">
+                Current Balance
+              </p>
+              <p className="tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
                 {account?.currentBalance ?? "0.0000"} pts
               </p>
             </div>
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs uppercase text-slate-500">Lifetime Earned / Redeemed</p>
-              <p className="text-sm font-medium text-slate-900">
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+              <p className="text-xs uppercase text-slate-500 dark:text-slate-400">
+                Lifetime Earned / Redeemed
+              </p>
+              <p className="tabular-nums text-sm font-medium text-slate-900 dark:text-slate-100">
                 +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}{" "}
                 pts
               </p>

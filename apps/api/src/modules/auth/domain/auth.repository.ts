@@ -1,8 +1,30 @@
+export type WorkspaceModeValue = "LIVE" | "UAT" | "DEMO";
+
+export interface AuthUserPreferencesRecord {
+  readonly navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
+  readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
+  readonly locale: "EN" | "MY";
+  readonly tableDensity: "COMFORTABLE" | "COMPACT";
+  readonly defaultWorkspaceMode: WorkspaceModeValue;
+  readonly sidebarCollapsed: boolean;
+  readonly updatedAt: Date;
+}
+
+export interface AuthPortalPreferencesRecord {
+  readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
+  readonly locale: "EN" | "MY";
+  readonly updatedAt: Date;
+}
+
 export interface TenantSummaryRecord {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+  readonly workspaceMode: WorkspaceModeValue;
+  readonly organizationGroupSlug: string | null;
+  readonly isArchivedWorkspace: boolean;
   readonly defaultCurrency: string;
   readonly currencyScale: number;
   readonly timezone: string;
@@ -13,7 +35,11 @@ export interface StaffMembershipSummary {
   readonly tenantId: string;
   readonly tenantSlug: string;
   readonly tenantName: string;
+  readonly tenantNameSecondary: string | null;
   readonly tenantStatus: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+  readonly workspaceMode: WorkspaceModeValue;
+  readonly organizationGroupSlug: string | null;
+  readonly isArchivedWorkspace: boolean;
   readonly defaultCurrency: string;
   readonly currencyScale: number;
   readonly timezone: string;
@@ -31,6 +57,7 @@ export interface StaffUserRecord {
   readonly isActive: boolean;
   readonly failedLoginAttempts: number;
   readonly lockedUntil: Date | null;
+  readonly preference: AuthUserPreferencesRecord | null;
   readonly memberships: readonly StaffMembershipSummary[];
 }
 
@@ -62,6 +89,7 @@ export type ConsumeStaffRefreshResult =
         | "USER_INACTIVE"
         | "PLATFORM_ROLE_REQUIRED"
         | "MEMBERSHIP_INACTIVE"
+        | "TENANT_ARCHIVED"
         | "TENANT_SUSPENDED";
     }
   | {
@@ -103,7 +131,12 @@ export interface CustomerRefreshTokenRecord {
 export type ConsumeCustomerRefreshResult =
   | {
       readonly status:
-        "NOT_FOUND" | "REUSED" | "EXPIRED" | "TENANT_SUSPENDED" | "CUSTOMER_INACTIVE";
+        | "NOT_FOUND"
+        | "REUSED"
+        | "EXPIRED"
+        | "TENANT_ARCHIVED"
+        | "TENANT_SUSPENDED"
+        | "CUSTOMER_INACTIVE";
     }
   | {
       readonly status: "ROTATED";
@@ -196,6 +229,13 @@ export interface AuthRepositoryPort {
     tokenFamilyId: string,
     requestId: string,
   ): Promise<void>;
+  ensureStaffUserPreferences(userId: string): Promise<AuthUserPreferencesRecord>;
+  ensureCustomerPortalPreferences(
+    tenantId: string,
+    customerId: string,
+    customerUserId: string,
+    requestId: string,
+  ): Promise<AuthPortalPreferencesRecord>;
 }
 
 export const AUTH_REPOSITORY_PORT = Symbol("AUTH_REPOSITORY_PORT");

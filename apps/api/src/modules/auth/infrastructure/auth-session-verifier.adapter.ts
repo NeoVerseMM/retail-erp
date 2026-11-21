@@ -26,6 +26,9 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       if (!tenant) {
         throw new UnauthorizedDomainError("Portal tenant not found.", "INVALID_SESSION");
       }
+      if (tenant.isArchivedWorkspace) {
+        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
+      }
       if (tenant.status === "SUSPENDED") {
         throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
       }
@@ -100,6 +103,10 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         "Active membership in target tenant is required.",
         "MEMBERSHIP_INACTIVE",
       );
+    }
+
+    if (membership.isArchivedWorkspace) {
+      throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
     }
 
     if (membership.tenantStatus === "SUSPENDED") {

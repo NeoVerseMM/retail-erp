@@ -3,6 +3,10 @@ import 'staff_models.dart';
 abstract interface class StaffRepository {
   Future<List<StaffBranch>> listBranches();
 
+  Future<List<StaffCategory>> listCategories();
+
+  Future<List<StaffUnit>> listUnits();
+
   Future<List<StaffProduct>> listProducts({String? search});
 
   Future<List<StaffCustomer>> listCustomers({String? search});

@@ -7,11 +7,12 @@ import { USERS_REPOSITORY_PORT } from "./domain/users.repository.js";
 import { InMemoryInvitationDeliveryAdapter } from "./infrastructure/in-memory-invitation-delivery.adapter.js";
 import { PrismaUsersRepository } from "./infrastructure/prisma-users.repository.js";
 import { StaffInvitationsAuthController } from "./presentation/staff-invitations-auth.controller.js";
+import { UserPreferencesController } from "./presentation/user-preferences.controller.js";
 import { UsersController } from "./presentation/users.controller.js";
 
 @Module({
   imports: [AuditLogsModule],
-  controllers: [UsersController, StaffInvitationsAuthController],
+  controllers: [UsersController, UserPreferencesController, StaffInvitationsAuthController],
   providers: [
     PasswordHasherService,
     InMemoryInvitationDeliveryAdapter,

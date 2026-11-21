@@ -2,19 +2,23 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 
 export default function AdminBranchesPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
+  const { t, formatBilingualName } = useI18n();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [nameSecondary, setNameSecondary] = useState("");
   const [address, setAddress] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -39,6 +43,7 @@ export default function AdminBranchesPage() {
         body: {
           code: code.trim(),
           name: name.trim(),
+          nameSecondary: nameSecondary.trim() || null,
           address: address.trim().length > 0 ? address.trim() : null,
           isDefault: false,
           isActive: true,
@@ -52,6 +57,7 @@ export default function AdminBranchesPage() {
     onSuccess: () => {
       setCode("");
       setName("");
+      setNameSecondary("");
       setAddress("");
       setFormError(null);
       void queryClient.invalidateQueries({ queryKey: ["branches"] });
@@ -74,9 +80,11 @@ export default function AdminBranchesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Branches</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Shop locations managed under tenant row-level isolation.
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+          {t.pages.branches.title}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          {t.pages.branches.subtitle}
         </p>
       </div>
 
@@ -96,7 +104,10 @@ export default function AdminBranchesPage() {
               </Alert>
             ) : null}
 
-            <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-4 sm:items-end">
+            <form
+              onSubmit={handleCreateSubmit}
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
+            >
               <div className="space-y-1.5">
                 <Label htmlFor="branch-code">Code</Label>
                 <Input
@@ -113,6 +124,16 @@ export default function AdminBranchesPage() {
                   placeholder="North Showroom"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="branch-name-secondary">{t.common.secondaryNameLabel}</Label>
+                <Input
+                  id="branch-name-secondary"
+                  className="font-myanmar"
+                  placeholder={t.common.secondaryNamePlaceholder}
+                  value={nameSecondary}
+                  onChange={(e) => setNameSecondary(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
@@ -134,45 +155,59 @@ export default function AdminBranchesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Configured Branches</CardTitle>
+          <CardTitle id="branches-table-heading" className="text-base">
+            Configured Branches
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {branchesQuery.isLoading ? (
-            <p className="text-sm text-slate-600">Loading branches...</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">Loading branches...</p>
           ) : branchesQuery.isError ? (
             <Alert variant="destructive">
               <AlertTitle>Error</AlertTitle>
               <AlertDescription>{branchesQuery.error.message}</AlertDescription>
             </Alert>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
+            <ResponsiveTableWrapper headingId="branches-table-heading">
+              <table className="responsive-table">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600">
-                    <th className="py-2 pr-4 font-medium">Code</th>
-                    <th className="py-2 pr-4 font-medium">Name</th>
-                    <th className="py-2 pr-4 font-medium">Default</th>
-                    <th className="py-2 font-medium">Status</th>
+                  <tr>
+                    <th scope="col">Code</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Default</th>
+                    <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {branchesQuery.data?.data.map((branch) => (
-                    <tr key={branch.id} className="border-b border-slate-100">
-                      <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-slate-800">
-                        {branch.code}
-                      </td>
-                      <td className="py-2.5 pr-4 text-slate-900">{branch.name}</td>
-                      <td className="py-2.5 pr-4 text-slate-600">
-                        {branch.isDefault ? "Yes" : "No"}
-                      </td>
-                      <td className="py-2.5 text-slate-600">
-                        {branch.isActive ? "Active" : "Inactive"}
-                      </td>
-                    </tr>
-                  ))}
+                  {branchesQuery.data?.data.map((branch) => {
+                    const label = formatBilingualName(branch.name, branch.nameSecondary);
+                    return (
+                      <tr key={branch.id}>
+                        <td data-label="Code" className="font-mono text-xs font-semibold">
+                          {branch.code}
+                        </td>
+                        <td data-label="Name">
+                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                            {label.primary}
+                          </div>
+                          {label.secondary ? (
+                            <div className="font-myanmar text-xs text-slate-500 dark:text-slate-400">
+                              {label.secondary}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td data-label="Default" className="text-slate-600 dark:text-slate-300">
+                          {branch.isDefault ? "Yes" : "No"}
+                        </td>
+                        <td data-label="Status" className="text-slate-600 dark:text-slate-300">
+                          {branch.isActive ? t.common.active : t.common.inactive}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
-            </div>
+            </ResponsiveTableWrapper>
           )}
         </CardContent>
       </Card>

@@ -32,6 +32,7 @@ function toCategoryDto(category: CategoryRecord): CategoryItemDto {
     tenantId: category.tenantId,
     parentId: category.parentId,
     name: category.name,
+    nameSecondary: category.nameSecondary,
     isActive: category.isActive,
     archivedAt: category.archivedAt?.toISOString() ?? null,
     createdAt: category.createdAt.toISOString(),
@@ -56,7 +57,10 @@ export class CategoriesController {
     @CurrentPrincipal() principal: StaffTenantContext,
     @Query() query: ListCategoriesQueryDto,
   ): Promise<CategoryItemDto[]> {
-    const items = await this.categoriesService.listCategories(principal, query.includeArchived);
+    const items = await this.categoriesService.listCategories(principal, {
+      includeArchived: query.includeArchived,
+      search: query.search,
+    });
     return items.map(toCategoryDto);
   }
 

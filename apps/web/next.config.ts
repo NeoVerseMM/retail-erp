@@ -31,6 +31,7 @@ const cspDirectives = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  agentRules: false,
   async headers() {
     const securityHeaders = [
       { key: "Content-Security-Policy", value: cspDirectives },

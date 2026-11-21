@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/format/date_formatter.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -22,6 +23,7 @@ class PortalReceiptsScreen extends ConsumerWidget {
     final scale = tenant?.currencyScale ?? 0;
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -31,39 +33,47 @@ class PortalReceiptsScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          if (tenant != null &&
+              tenant.nameSecondary != null &&
+              tenant.nameSecondary!.trim().isNotEmpty &&
+              tenant.nameSecondary!.trim() != tenant.name.trim()) ...[
+            AppBilingualName(
+              primary: tenant.name,
+              secondary: tenant.nameSecondary,
+              primaryStyle: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           receiptsAsync.when(
-            loading: () => const AppLoadingState(message: 'Loading your payment receipts...'),
+            loading: () => AppLoadingState(message: l10n.loadingYourReceipts),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load receipts.',
+              message: err is AppFailure ? err.message : l10n.unableLoadReceipts,
               onRetry: () => ref.invalidate(portalReceiptsProvider),
             ),
             data: (receipts) {
               if (receipts.isEmpty) {
-                return const AppEmptyState(
+                return AppEmptyState(
                   icon: Icons.payments_outlined,
-                  title: 'No Payment Receipts',
-                  message: 'Official receipts for your payments will appear here.',
+                  title: l10n.noPaymentReceiptsTitle,
+                  message: l10n.noPortalReceiptsMessage,
                 );
               }
               return Column(
                 children: [
                   for (final receipt in receipts) ...[
                     AppCard(
-                      semanticLabel: 'View receipt ${receipt.receiptNumber}',
+                      semanticLabel: '${l10n.portalNavReceipts} ${receipt.receiptNumber}',
                       onTap: () => context.push('/portal/receipts/${receipt.id}'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  receipt.receiptNumber,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                              ),
-                              AppStatusBadge.paymentStatus(receipt.paymentStatus),
-                            ],
+                          AppResponsiveHeader(
+                            rowCrossAxisAlignment: CrossAxisAlignment.center,
+                            leading: Text(
+                              receipt.receiptNumber,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            trailing: AppStatusBadge.paymentStatus(receipt.paymentStatus),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
@@ -71,9 +81,9 @@ class PortalReceiptsScreen extends ConsumerWidget {
                             style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
                           ),
                           const SizedBox(height: AppSpacing.sm),
-                          AppKeyValueRow(label: 'Payment Ref', value: receipt.paymentNumber),
+                          AppKeyValueRow(label: l10n.paymentRefLabel, value: receipt.paymentNumber),
                           AppKeyValueRow(
-                            label: 'Amount Paid',
+                            label: l10n.amountPaidLabel,
                             value: MoneyFormatter.formatMoney(
                               receipt.amount,
                               scale: scale,
@@ -108,16 +118,17 @@ class PortalReceiptDetailScreen extends ConsumerWidget {
     final scale = tenant?.currencyScale ?? 0;
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Official Receipt')),
+      appBar: AppBar(title: Text(l10n.officialReceiptTitle)),
       body: SafeArea(
         child: detailAsync.when(
-          loading: () => const AppLoadingState(message: 'Loading receipt detail...'),
+          loading: () => AppLoadingState(message: l10n.loadingReceiptDetail),
           error: (err, _) => Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load receipt detail.',
+              message: err is AppFailure ? err.message : l10n.unableLoadReceiptDetail,
               onRetry: () => ref.invalidate(portalReceiptDetailProvider(receiptId)),
             ),
           ),
@@ -128,26 +139,33 @@ class PortalReceiptDetailScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(detail.receiptNumber, style: theme.textTheme.titleLarge),
-                        ),
-                        AppStatusBadge.paymentStatus(detail.paymentStatus),
-                      ],
+                    AppResponsiveHeader(
+                      rowCrossAxisAlignment: CrossAxisAlignment.center,
+                      leading: Text(detail.receiptNumber, style: theme.textTheme.titleLarge),
+                      trailing: AppStatusBadge.paymentStatus(detail.paymentStatus),
                     ),
+                    if (tenant != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      AppBilingualName(
+                        primary: tenant.name,
+                        secondary: tenant.nameSecondary,
+                        primaryStyle: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Issued ${DateFormatter.formatDateTime(detail.issuedAt)}',
+                      '${l10n.issuedLabel} ${DateFormatter.formatDateTime(detail.issuedAt)}',
                       style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    AppKeyValueRow(label: 'Payment Number', value: detail.paymentNumber),
-                    AppKeyValueRow(label: 'Payment Method', value: detail.paymentMethod),
+                    AppKeyValueRow(label: l10n.paymentNumberLabel, value: detail.paymentNumber),
+                    AppKeyValueRow(label: l10n.paymentMethodLabel, value: detail.paymentMethod),
                     if (detail.referenceNo != null && detail.referenceNo!.isNotEmpty)
-                      AppKeyValueRow(label: 'Reference No', value: detail.referenceNo!),
+                      AppKeyValueRow(label: l10n.referenceNoLabel, value: detail.referenceNo!),
                     AppKeyValueRow(
-                      label: 'Amount Received',
+                      label: l10n.amountReceivedLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.amount,
                         scale: scale,
@@ -156,7 +174,7 @@ class PortalReceiptDetailScreen extends ConsumerWidget {
                     ),
                     if (MoneyFormatter.isGreaterThanZero(detail.unallocatedAmount))
                       AppKeyValueRow(
-                        label: 'Unallocated Credit',
+                        label: l10n.unallocatedCreditLabel,
                         value: MoneyFormatter.formatMoney(
                           detail.unallocatedAmount,
                           scale: scale,
@@ -166,21 +184,24 @@ class PortalReceiptDetailScreen extends ConsumerWidget {
                     if (detail.notes != null && detail.notes!.trim().isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'Notes: ${detail.notes}',
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+                        '${l10n.notesPrefix}: ${detail.notes}',
+                        style: AppTypography.withMyanmarSafety(
+                          theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
+                              AppTypography.caption(colors.textSecondary, myanmar: true),
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              const AppSectionHeader(title: 'Allocated Invoices'),
+              AppSectionHeader(title: l10n.allocatedInvoicesTitle),
               const SizedBox(height: AppSpacing.sm),
               if (detail.allocations.isEmpty)
-                const AppEmptyState(
+                AppEmptyState(
                   icon: Icons.link_off_outlined,
-                  title: 'No Invoice Allocations',
-                  message: 'This payment has not been applied to specific invoices.',
+                  title: l10n.noInvoiceAllocationsTitle,
+                  message: l10n.noInvoiceAllocationsMessage,
                 )
               else
                 AppCard(

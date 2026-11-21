@@ -5,11 +5,13 @@ class StaffBranch {
     required this.name,
     required this.isDefault,
     required this.isActive,
+    this.nameSecondary,
   });
 
   final String id;
   final String code;
   final String name;
+  final String? nameSecondary;
   final bool isDefault;
   final bool isActive;
 
@@ -17,8 +19,63 @@ class StaffBranch {
     id: json['id'] as String? ?? '',
     code: json['code'] as String? ?? '',
     name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
     isDefault: json['isDefault'] as bool? ?? false,
     isActive: json['isActive'] as bool? ?? true,
+  );
+}
+
+class StaffCategory {
+  const StaffCategory({
+    required this.id,
+    required this.tenantId,
+    required this.name,
+    required this.isActive,
+    this.parentId,
+    this.nameSecondary,
+  });
+
+  final String id;
+  final String tenantId;
+  final String? parentId;
+  final String name;
+  final String? nameSecondary;
+  final bool isActive;
+
+  factory StaffCategory.fromJson(Map<String, dynamic> json) => StaffCategory(
+    id: json['id'] as String? ?? '',
+    tenantId: json['tenantId'] as String? ?? '',
+    parentId: json['parentId'] as String?,
+    name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
+    isActive: json['isActive'] as bool? ?? true,
+  );
+}
+
+class StaffUnit {
+  const StaffUnit({
+    required this.id,
+    required this.tenantId,
+    required this.code,
+    required this.name,
+    required this.allowsDecimal,
+    this.nameSecondary,
+  });
+
+  final String id;
+  final String tenantId;
+  final String code;
+  final String name;
+  final String? nameSecondary;
+  final bool allowsDecimal;
+
+  factory StaffUnit.fromJson(Map<String, dynamic> json) => StaffUnit(
+    id: json['id'] as String? ?? '',
+    tenantId: json['tenantId'] as String? ?? '',
+    code: json['code'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
+    allowsDecimal: json['allowsDecimal'] as bool? ?? false,
   );
 }
 
@@ -35,14 +92,28 @@ class StaffProduct {
     required this.taxRate,
     required this.isActive,
     this.barcode,
+    this.nameSecondary,
+    this.categoryName,
+    this.categoryNameSecondary,
+    this.brandName,
+    this.brandNameSecondary,
+    this.baseUnitName,
+    this.baseUnitNameSecondary,
   });
 
   final String id;
   final String sku;
   final String? barcode;
   final String name;
+  final String? nameSecondary;
+  final String? categoryName;
+  final String? categoryNameSecondary;
+  final String? brandName;
+  final String? brandNameSecondary;
   final String baseUnitId;
   final String baseUnitCode;
+  final String? baseUnitName;
+  final String? baseUnitNameSecondary;
   final bool baseUnitAllowsDecimal;
   final String defaultSellingPrice;
   final String averageCost;
@@ -54,8 +125,15 @@ class StaffProduct {
     sku: json['sku'] as String? ?? '',
     barcode: json['barcode'] as String?,
     name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
+    categoryName: json['categoryName'] as String?,
+    categoryNameSecondary: json['categoryNameSecondary'] as String?,
+    brandName: json['brandName'] as String?,
+    brandNameSecondary: json['brandNameSecondary'] as String?,
     baseUnitId: json['baseUnitId'] as String? ?? '',
     baseUnitCode: json['baseUnitCode'] as String? ?? 'PCS',
+    baseUnitName: json['baseUnitName'] as String?,
+    baseUnitNameSecondary: json['baseUnitNameSecondary'] as String?,
     baseUnitAllowsDecimal: json['baseUnitAllowsDecimal'] as bool? ?? false,
     defaultSellingPrice: json['defaultSellingPrice'] as String? ?? '0',
     averageCost: json['averageCost'] as String? ?? '0',
@@ -72,6 +150,7 @@ class StaffCustomer {
     required this.isWalkIn,
     required this.isActive,
     required this.outstandingArBalance,
+    this.nameSecondary,
     this.phone,
     this.creditLimit,
   });
@@ -79,6 +158,7 @@ class StaffCustomer {
   final String id;
   final String code;
   final String name;
+  final String? nameSecondary;
   final String? phone;
   final String? creditLimit;
   final bool isWalkIn;
@@ -89,6 +169,7 @@ class StaffCustomer {
     id: json['id'] as String? ?? '',
     code: json['code'] as String? ?? '',
     name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
     phone: json['phone'] as String?,
     creditLimit: json['creditLimit'] as String?,
     isWalkIn: json['isWalkIn'] as bool? ?? false,
@@ -114,15 +195,19 @@ class InventoryBalanceItem {
     required this.averageCost,
     required this.reorderLevel,
     required this.isLowStock,
+    this.productNameSecondary,
+    this.branchNameSecondary,
   });
 
   final String id;
   final String branchId;
   final String branchCode;
   final String branchName;
+  final String? branchNameSecondary;
   final String productId;
   final String sku;
   final String productName;
+  final String? productNameSecondary;
   final String baseUnitId;
   final String baseUnitCode;
   final bool baseUnitAllowsDecimal;
@@ -137,9 +222,12 @@ class InventoryBalanceItem {
     branchId: json['branchId'] as String? ?? '',
     branchCode: json['branchCode'] as String? ?? '',
     branchName: json['branchName'] as String? ?? '',
+    branchNameSecondary: json['branchNameSecondary'] as String?,
     productId: json['productId'] as String? ?? '',
     sku: json['sku'] as String? ?? '',
     productName: json['productName'] as String? ?? '',
+    productNameSecondary:
+        json['productNameSecondary'] as String? ?? json['nameSecondary'] as String?,
     baseUnitId: json['baseUnitId'] as String? ?? '',
     baseUnitCode: json['baseUnitCode'] as String? ?? 'PCS',
     baseUnitAllowsDecimal: json['baseUnitAllowsDecimal'] as bool? ?? false,
@@ -251,6 +339,8 @@ class StaffInvoiceSummary {
     required this.grandTotal,
     required this.paidTotal,
     required this.outstandingAmount,
+    this.branchNameSecondary,
+    this.customerNameSecondary,
     this.invoiceNumber,
     this.originalInvoiceNumber,
   });
@@ -258,8 +348,10 @@ class StaffInvoiceSummary {
   final String id;
   final String branchCode;
   final String branchName;
+  final String? branchNameSecondary;
   final String customerCode;
   final String customerName;
+  final String? customerNameSecondary;
   final String? invoiceNumber;
   final String? originalInvoiceNumber;
   final String sourceType;
@@ -277,8 +369,10 @@ class StaffInvoiceSummary {
     id: json['id'] as String? ?? '',
     branchCode: json['branchCode'] as String? ?? '',
     branchName: json['branchName'] as String? ?? '',
+    branchNameSecondary: json['branchNameSecondary'] as String?,
     customerCode: json['customerCode'] as String? ?? '',
     customerName: json['customerName'] as String? ?? '',
+    customerNameSecondary: json['customerNameSecondary'] as String?,
     invoiceNumber: json['invoiceNumber'] as String?,
     originalInvoiceNumber: json['originalInvoiceNumber'] as String?,
     sourceType: json['sourceType'] as String? ?? 'LIVE_SALE',
@@ -339,6 +433,8 @@ class StaffInvoiceDetail extends StaffInvoiceSummary {
     required this.subtotal,
     required this.discountTotal,
     required this.taxTotal,
+    super.branchNameSecondary,
+    super.customerNameSecondary,
     super.invoiceNumber,
     super.originalInvoiceNumber,
     this.notes,
@@ -360,8 +456,10 @@ class StaffInvoiceDetail extends StaffInvoiceSummary {
       id: summary.id,
       branchCode: summary.branchCode,
       branchName: summary.branchName,
+      branchNameSecondary: summary.branchNameSecondary,
       customerCode: summary.customerCode,
       customerName: summary.customerName,
+      customerNameSecondary: summary.customerNameSecondary,
       invoiceNumber: summary.invoiceNumber,
       originalInvoiceNumber: summary.originalInvoiceNumber,
       sourceType: summary.sourceType,
@@ -396,6 +494,8 @@ class StaffReceiptSummary {
     required this.receiptNumber,
     required this.issuedAt,
     required this.amount,
+    this.branchNameSecondary,
+    this.customerNameSecondary,
     this.notes,
   });
 
@@ -405,8 +505,10 @@ class StaffReceiptSummary {
   final String paymentMethod;
   final String paymentStatus;
   final String branchCode;
+  final String? branchNameSecondary;
   final String customerCode;
   final String customerName;
+  final String? customerNameSecondary;
   final String receiptNumber;
   final String issuedAt;
   final String amount;
@@ -419,8 +521,10 @@ class StaffReceiptSummary {
     paymentMethod: json['paymentMethod'] as String? ?? '',
     paymentStatus: json['paymentStatus'] as String? ?? 'POSTED',
     branchCode: json['branchCode'] as String? ?? '',
+    branchNameSecondary: json['branchNameSecondary'] as String?,
     customerCode: json['customerCode'] as String? ?? '',
     customerName: json['customerName'] as String? ?? '',
+    customerNameSecondary: json['customerNameSecondary'] as String?,
     receiptNumber: json['receiptNumber'] as String? ?? '',
     issuedAt: json['issuedAt'] as String? ?? '',
     amount: json['amount'] as String? ?? '0',
@@ -463,6 +567,9 @@ class StaffReceiptDetail extends StaffReceiptSummary {
     required this.tenantName,
     required this.defaultCurrency,
     required this.currencyScale,
+    super.branchNameSecondary,
+    super.customerNameSecondary,
+    this.tenantNameSecondary,
     super.notes,
     this.referenceNo,
     this.footerNote,
@@ -472,6 +579,7 @@ class StaffReceiptDetail extends StaffReceiptSummary {
   final String branchName;
   final String? referenceNo;
   final String tenantName;
+  final String? tenantNameSecondary;
   final String defaultCurrency;
   final int currencyScale;
   final String? footerNote;
@@ -487,8 +595,10 @@ class StaffReceiptDetail extends StaffReceiptSummary {
       paymentMethod: summary.paymentMethod,
       paymentStatus: summary.paymentStatus,
       branchCode: summary.branchCode,
+      branchNameSecondary: summary.branchNameSecondary,
       customerCode: summary.customerCode,
       customerName: summary.customerName,
+      customerNameSecondary: summary.customerNameSecondary,
       receiptNumber: summary.receiptNumber,
       issuedAt: summary.issuedAt,
       amount: summary.amount,
@@ -496,6 +606,7 @@ class StaffReceiptDetail extends StaffReceiptSummary {
       branchName: json['branchName'] as String? ?? '',
       referenceNo: json['referenceNo'] as String?,
       tenantName: json['tenantName'] as String? ?? '',
+      tenantNameSecondary: json['tenantNameSecondary'] as String?,
       defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
       currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
       footerNote: json['footerNote'] as String?,

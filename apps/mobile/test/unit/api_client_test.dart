@@ -79,6 +79,38 @@ void main() {
     expect(headers.containsKey('x-tenant-id'), isFalse);
   });
 
+  test('patch sends PATCH with auth and mobile headers without x-tenant-id', () async {
+    final storage = InMemoryTokenStorage();
+    await storage.writeTokens(accessToken: 'acc-patch', refreshToken: 'ref-patch');
+
+    final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+    final adapter = _FakeHttpClientAdapter((options, _, _) async {
+      return _jsonResponse(<String, Object?>{'themeMode': 'DARK', 'locale': 'MY'}, 200);
+    });
+    mainDio.httpClientAdapter = adapter;
+
+    final client = ApiClient(
+      config: testConfig,
+      tokenStorage: storage,
+      dio: mainDio,
+      refreshDio: Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl)),
+    );
+
+    final response = await client.patch<Map<String, dynamic>>(
+      '/api/v1/portal/me/preferences',
+      data: const <String, Object?>{'themeMode': 'DARK', 'locale': 'MY'},
+    );
+
+    expect(adapter.requests, hasLength(1));
+    final req = adapter.requests.single;
+    expect(req.method, 'PATCH');
+    expect(req.path, '/api/v1/portal/me/preferences');
+    expect(req.headers['Authorization'], 'Bearer acc-patch');
+    expect(req.headers['x-client-platform'], 'mobile');
+    expect(req.headers.containsKey('x-tenant-id'), isFalse);
+    expect(response.data?['locale'], 'MY');
+  });
+
   test('coalesces concurrent 401 responses into one refresh call and rotates tokens', () async {
     final storage = InMemoryTokenStorage();
     await storage.writeTokens(accessToken: 'expired-token', refreshToken: 'ref-old');

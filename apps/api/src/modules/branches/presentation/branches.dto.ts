@@ -5,6 +5,7 @@ import {
   PaginationMetaDto,
   PaginationQueryDto,
 } from "../../../common/presentation/dto/common.dto.js";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 
 export class ListBranchesQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ type: Boolean })
@@ -16,6 +17,13 @@ export class ListBranchesQueryDto extends PaginationQueryDto {
   })
   @IsBoolean()
   readonly isActive?: boolean;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(100)
+  readonly search?: string;
 }
 
 export class CreateBranchDto {
@@ -33,6 +41,12 @@ export class CreateBranchDto {
   @MinLength(2)
   @MaxLength(160)
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 160 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  readonly nameSecondary?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
@@ -64,6 +78,12 @@ export class UpdateBranchDto {
   @MinLength(2)
   @MaxLength(160)
   readonly name?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 160 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  readonly nameSecondary?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
@@ -100,6 +120,9 @@ export class BranchItemDto {
 
   @ApiProperty({ example: "Main Electrical Shop" })
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly address!: string | null;

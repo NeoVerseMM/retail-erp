@@ -1,5 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { PaginationMeta } from "@retail-erp/shared-utils";
+import {
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  type PaginationMeta,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   IDEMPOTENCY_PORT,
@@ -46,6 +50,7 @@ import {
 export interface SerializedExpenseCategory {
   readonly id: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly isActive: boolean;
   readonly archivedAt: string | null;
   readonly createdAt: string;
@@ -78,6 +83,7 @@ function serializeCategory(cat: ExpenseCategoryRecord): SerializedExpenseCategor
   return {
     id: cat.id,
     name: cat.name,
+    nameSecondary: cat.nameSecondary,
     isActive: cat.isActive,
     archivedAt: cat.archivedAt ? cat.archivedAt.toISOString() : null,
     createdAt: cat.createdAt.toISOString(),
@@ -161,9 +167,13 @@ export class ExpensesService {
 
   async createCategory(
     principal: StaffTenantContext,
-    input: { readonly name: string; readonly isActive?: boolean },
+    input: {
+      readonly name: string;
+      readonly nameSecondary?: string | null;
+      readonly isActive?: boolean;
+    },
   ): Promise<SerializedExpenseCategory> {
-    const cleanName = input.name.trim();
+    const cleanName = normalizeBilingualText(input.name);
     if (cleanName.length < 2 || cleanName.length > 120) {
       throw new ValidationDomainError(
         "Expense category name must be between 2 and 120 characters.",
@@ -184,6 +194,7 @@ export class ExpensesService {
         id: uuidv7(),
         tenantId: principal.tenantId,
         name: cleanName,
+        nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null,
         isActive: input.isActive ?? true,
       });
 
@@ -205,7 +216,12 @@ export class ExpensesService {
   async updateCategory(
     principal: StaffTenantContext,
     id: string,
-    patch: { readonly name?: string; readonly isActive?: boolean; readonly archive?: boolean },
+    patch: {
+      readonly name?: string;
+      readonly nameSecondary?: string | null;
+      readonly isActive?: boolean;
+      readonly archive?: boolean;
+    },
   ): Promise<SerializedExpenseCategory> {
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.expenseRepo.findCategoryById(principal.tenantId, id);
@@ -216,7 +232,7 @@ export class ExpensesService {
         );
       }
 
-      const nextName = patch.name !== undefined ? patch.name.trim() : undefined;
+      const nextName = patch.name !== undefined ? normalizeBilingualText(patch.name) : undefined;
       if (nextName !== undefined) {
         if (nextName.length < 2 || nextName.length > 120) {
           throw new ValidationDomainError(
@@ -243,6 +259,9 @@ export class ExpensesService {
 
       const updated = await this.expenseRepo.updateCategory(principal.tenantId, id, {
         ...(nextName !== undefined ? { name: nextName } : {}),
+        ...(patch.nameSecondary !== undefined
+          ? { nameSecondary: normalizeOptionalBilingualText(patch.nameSecondary) ?? null }
+          : {}),
         ...(nextIsActive !== undefined ? { isActive: nextIsActive } : {}),
         ...(nextArchivedAt !== undefined ? { archivedAt: nextArchivedAt } : {}),
       });

@@ -66,6 +66,12 @@ export class CreateProductDto {
   @MaxLength(200)
   readonly name!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  readonly nameSecondary?: string | null;
+
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   @IsOptional()
   @IsUUID()
@@ -132,6 +138,12 @@ export class UpdateProductDto {
   @MinLength(2)
   @MaxLength(200)
   readonly name?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  readonly nameSecondary?: string | null;
 
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   @IsOptional()
@@ -286,6 +298,9 @@ export class ProductSummaryDto {
 
   @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary!: string | null;
 
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   readonly categoryId!: string | null;

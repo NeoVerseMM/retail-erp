@@ -1,19 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../preferences/preferences_models.dart';
 import 'app_tokens.dart';
 
 extension AppThemeBuildContext on BuildContext {
   AppSemanticColors get appColors =>
       Theme.of(this).extension<AppSemanticColors>() ?? AppSemanticColors.light;
+
+  bool get isMyanmarLocale => Localizations.maybeLocaleOf(this)?.languageCode == 'my';
 }
 
 abstract final class AppTheme {
-  static ThemeData light() => _buildTheme(Brightness.light, AppSemanticColors.light);
+  static ThemeData light({AppLocaleCode locale = AppLocaleCode.en}) =>
+      _buildTheme(Brightness.light, AppSemanticColors.light, locale: locale);
 
-  static ThemeData dark() => _buildTheme(Brightness.dark, AppSemanticColors.dark);
+  static ThemeData dark({AppLocaleCode locale = AppLocaleCode.en}) =>
+      _buildTheme(Brightness.dark, AppSemanticColors.dark, locale: locale);
 
-  static ThemeData _buildTheme(Brightness brightness, AppSemanticColors colors) {
+  static ThemeData _buildTheme(
+    Brightness brightness,
+    AppSemanticColors colors, {
+    AppLocaleCode locale = AppLocaleCode.en,
+  }) {
     final isDark = brightness == Brightness.dark;
+    final isMyanmar = locale == AppLocaleCode.my;
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: colors.primary,
@@ -32,6 +42,7 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colors.canvas,
       extensions: <ThemeExtension<dynamic>>[colors],
@@ -41,14 +52,14 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: AppTypography.pageTitle(colors.textPrimary),
+        titleTextStyle: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
         shape: Border(bottom: BorderSide(color: colors.border, width: 1)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: colors.accentSoft,
-        height: 80,
+        height: isMyanmar ? 92 : 80,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
           if (states.contains(WidgetState.selected)) {
@@ -58,10 +69,41 @@ abstract final class AppTheme {
         }),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppTypography.label(colors.accent);
+            return AppTypography.label(colors.accent, myanmar: isMyanmar);
           }
-          return AppTypography.caption(colors.textSecondary);
+          return AppTypography.caption(colors.textSecondary, myanmar: isMyanmar);
         }),
+      ),
+      chipTheme: ChipThemeData(
+        brightness: brightness,
+        color: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.selected)) {
+            return colors.accentSoft;
+          }
+          return colors.surface;
+        }),
+        backgroundColor: colors.surface,
+        selectedColor: colors.accentSoft,
+        secondarySelectedColor: colors.accentSoft,
+        checkmarkColor: colors.accent,
+        deleteIconColor: colors.textSecondary,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.badge)),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return BorderSide(color: colors.accent, width: 2.0);
+          }
+          return BorderSide(color: colors.controlBorder);
+        }),
+        labelStyle: AppTypography.label(colors.textPrimary, myanmar: isMyanmar).copyWith(
+          color: WidgetStateColor.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return colors.accent;
+            }
+            return colors.textPrimary;
+          }),
+        ),
+        secondaryLabelStyle: AppTypography.label(colors.accent, myanmar: isMyanmar),
       ),
       dividerTheme: DividerThemeData(color: colors.border, thickness: 1, space: 1),
       inputDecorationTheme: InputDecorationTheme(
@@ -91,7 +133,7 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.control),
           borderSide: BorderSide(color: colors.danger, width: 1.5),
         ),
-        hintStyle: AppTypography.body(colors.textMuted),
+        hintStyle: AppTypography.body(colors.textMuted, myanmar: isMyanmar),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surface,
@@ -101,15 +143,15 @@ abstract final class AppTheme {
         ),
       ),
       textTheme: TextTheme(
-        headlineMedium: AppTypography.displayHero(colors.textPrimary),
-        headlineSmall: AppTypography.pageTitle(colors.textPrimary),
-        titleLarge: AppTypography.pageTitle(colors.textPrimary),
-        titleMedium: AppTypography.sectionTitle(colors.textPrimary),
-        titleSmall: AppTypography.bodyStrong(colors.textPrimary),
-        bodyLarge: AppTypography.bodyStrong(colors.textPrimary),
-        bodyMedium: AppTypography.body(colors.textPrimary),
-        labelLarge: AppTypography.label(colors.textPrimary),
-        bodySmall: AppTypography.caption(colors.textSecondary),
+        headlineMedium: AppTypography.displayHero(colors.textPrimary, myanmar: isMyanmar),
+        headlineSmall: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
+        titleLarge: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
+        titleMedium: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
+        titleSmall: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
+        bodyLarge: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
+        bodyMedium: AppTypography.body(colors.textPrimary, myanmar: isMyanmar),
+        labelLarge: AppTypography.label(colors.textPrimary, myanmar: isMyanmar),
+        bodySmall: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
       ),
     );
   }

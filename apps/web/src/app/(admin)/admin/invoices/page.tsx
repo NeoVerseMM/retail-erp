@@ -17,6 +17,7 @@ import {
   formatMoneyDisplay,
 } from "@/components/responsive-table";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type InvoiceDetail = components["schemas"]["InvoiceDetailDto"];
@@ -32,6 +33,7 @@ interface DraftLine {
 export default function AdminInvoicesPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName, locale, localizeStatus } = useI18n();
   const canRead = hasPermission("invoices.read");
   const canCreateSale = hasPermission("sales.create");
   const canFinalize = hasPermission("invoices.finalize");
@@ -153,6 +155,7 @@ export default function AdminInvoicesPage() {
   const customers = customersQuery.data ?? [];
   const products = productsQuery.data ?? [];
   const productMap = new Map(products.map((p) => [p.id, p]));
+  const customerMap = new Map(customers.map((c) => [c.id, c]));
 
   const effectiveBranchId =
     draftBranchId ||
@@ -334,10 +337,11 @@ export default function AdminInvoicesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Invoices &amp; Sales Returns</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Immutable finalized invoices (INV-YYYY-XXXXX), draft creation/finalization, unpaid void
-            reversals, and credit-note sales returns (OBD-06).
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+            {t.pages.invoices.title}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {t.pages.invoices.subtitle}
           </p>
         </div>
         {canCreateSale ? (
@@ -403,7 +407,7 @@ export default function AdminInvoicesPage() {
                   >
                     {customers.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.code} — {c.name}
+                        {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
                       </option>
                     ))}
                   </select>
@@ -438,7 +442,7 @@ export default function AdminInvoicesPage() {
                       >
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.sku} — {p.name}
+                            {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined}
                           </option>
                         ))}
                       </select>
@@ -557,37 +561,52 @@ export default function AdminInvoicesPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {invoices.map((inv) => (
-                      <tr key={inv.id}>
-                        <td data-label="Invoice #" className="font-mono text-xs font-semibold">
-                          {inv.invoiceNumber ?? "(DRAFT)"}
-                        </td>
-                        <td data-label="Customer" className="text-xs">
-                          {inv.customerName}
-                        </td>
-                        <td data-label="Status" className="text-xs">
-                          <span className="rounded bg-slate-100 px-2 py-0.5 font-medium">
-                            {inv.status}
-                          </span>
-                        </td>
-                        <td data-label="Grand Total" className="font-mono text-xs">
-                          {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
-                        </td>
-                        <td data-label="Outstanding" className="font-mono text-xs font-semibold">
-                          {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
-                        </td>
-                        <td data-label="Action">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={selectedInvoiceId === inv.id ? "default" : "outline"}
-                            onClick={() => setSelectedInvoiceId(inv.id)}
+                    {invoices.map((inv) => {
+                      const matchedCust = customerMap.get(inv.customerId);
+                      const custLabel = formatBilingualName(
+                        inv.customerName,
+                        matchedCust?.nameSecondary ?? null,
+                      );
+                      return (
+                        <tr key={inv.id}>
+                          <td data-label="Invoice #" className="font-mono text-xs font-semibold">
+                            {inv.invoiceNumber ?? "(DRAFT)"}
+                          </td>
+                          <td data-label="Customer" className="text-xs">
+                            <div className="font-medium">{custLabel.primary}</div>
+                            {custLabel.secondary ? (
+                              <div className="font-myanmar text-[11px] text-slate-500 dark:text-slate-400">
+                                {custLabel.secondary}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td data-label="Status" className="text-xs">
+                            <span className="rounded bg-slate-100 px-2 py-0.5 font-medium dark:bg-slate-800 dark:text-slate-200">
+                              {locale === "MY" ? localizeStatus(inv.status) : inv.status}
+                            </span>
+                          </td>
+                          <td data-label="Grand Total" className="tabular-nums font-mono text-xs">
+                            {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
+                          </td>
+                          <td
+                            data-label="Outstanding"
+                            className="tabular-nums font-mono text-xs font-semibold"
                           >
-                            Inspect
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
+                            {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
+                          </td>
+                          <td data-label="Action">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={selectedInvoiceId === inv.id ? "default" : "outline"}
+                              onClick={() => setSelectedInvoiceId(inv.id)}
+                            >
+                              Inspect
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </ResponsiveTableWrapper>
@@ -611,7 +630,7 @@ export default function AdminInvoicesPage() {
               <p className="text-slate-500">No invoice selected.</p>
             ) : (
               <>
-                <div className="space-y-1 rounded border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="space-y-1 rounded border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800/60">
                   <p>
                     <span className="font-semibold">Customer:</span> {selectedDetail.customerCode} —{" "}
                     {selectedDetail.customerName}
@@ -619,22 +638,22 @@ export default function AdminInvoicesPage() {
                   <p>
                     <span className="font-semibold">Branch:</span> {selectedDetail.branchCode}
                   </p>
-                  <p>
+                  <p className="tabular-nums">
                     <span className="font-semibold">Subtotal:</span>{" "}
                     {formatMoneyDisplay(selectedDetail.subtotal, currencyScale, currency)}
                   </p>
-                  <p>
+                  <p className="tabular-nums">
                     <span className="font-semibold">Discount:</span>{" "}
                     {formatMoneyDisplay(selectedDetail.discountTotal, currencyScale, currency)}
                   </p>
-                  <p>
+                  <p className="tabular-nums">
                     <span className="font-semibold">Tax:</span>{" "}
                     {formatMoneyDisplay(selectedDetail.taxTotal, currencyScale, currency)}
                   </p>
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="tabular-nums text-sm font-bold text-slate-900 dark:text-slate-50">
                     Total: {formatMoneyDisplay(selectedDetail.grandTotal, currencyScale, currency)}
                   </p>
-                  <p>
+                  <p className="tabular-nums">
                     Paid: {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} |
                     Returned:{" "}
                     {formatMoneyDisplay(selectedDetail.returnedTotal, currencyScale, currency)} |
@@ -644,21 +663,25 @@ export default function AdminInvoicesPage() {
                 </div>
 
                 <div>
-                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500">Line Items</p>
+                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
+                    Line Items
+                  </p>
                   <ul className="space-y-1.5 text-xs">
                     {selectedDetail.items.map((item) => (
                       <li
                         key={item.id}
-                        className="flex items-start justify-between rounded border border-slate-200 p-2"
+                        className="flex items-start justify-between rounded border border-slate-200 p-2 dark:border-slate-700"
                       >
                         <div>
-                          <p className="font-medium text-slate-900">{item.descriptionSnapshot}</p>
-                          <p className="text-slate-500">
+                          <p className="font-myanmar font-medium text-slate-900 dark:text-slate-100">
+                            {item.descriptionSnapshot}
+                          </p>
+                          <p className="tabular-nums text-slate-500 dark:text-slate-400">
                             {item.quantity} {item.unitCode} @ {item.actualUnitPrice} (Catalog:{" "}
                             {item.catalogUnitPrice})
                           </p>
                         </div>
-                        <span className="font-mono font-semibold">
+                        <span className="tabular-nums font-mono font-semibold">
                           {formatMoneyDisplay(item.lineTotal, currencyScale, currency)}
                         </span>
                       </li>

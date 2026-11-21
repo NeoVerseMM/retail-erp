@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type AgingBucketsDto = components["schemas"]["AgingBucketsDto"];
@@ -47,10 +48,14 @@ function KpiTile({
   readonly hint?: string;
 }) {
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-      <p className="text-xs uppercase text-slate-500">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-slate-900">{value}</p>
-      {hint ? <p className="mt-0.5 text-xs text-slate-500">{hint}</p> : null}
+    <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+      <p className="text-xs uppercase text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="tabular-nums mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
+        {value}
+      </p>
+      {hint ? (
+        <p className="tabular-nums mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+      ) : null}
     </div>
   );
 }
@@ -87,6 +92,7 @@ function AgingSummaryCards({
 
 export default function AdminReportsPage() {
   const { hasPermission } = useAuth();
+  const { t } = useI18n();
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
@@ -284,7 +290,9 @@ export default function AdminReportsPage() {
   if (!canReadReports) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Business Reports</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          {t.pages.reports.title}
+        </h1>
         <PermissionDeniedAlert permission="reports.read" />
       </div>
     );
@@ -305,17 +313,16 @@ export default function AdminReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Business Reports</h1>
-        <p className="text-sm text-slate-600">
-          Server-computed exact decimal financial, inventory WAC, AR/AP aging, operating expense,
-          and loyalty liability reports.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          {t.pages.reports.title}
+        </h1>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.reports.subtitle}</p>
       </div>
 
       <div
         role="tablist"
         aria-label="Business report views"
-        className="flex flex-wrap gap-4 border-b border-slate-200"
+        className="flex flex-wrap gap-4 border-b border-slate-200 dark:border-slate-700"
       >
         {REPORT_TABS.map((tab, idx) => (
           <button
@@ -326,8 +333,8 @@ export default function AdminReportsPage() {
             aria-selected={activeTab === tab.id}
             className={`relative pb-2.5 text-sm font-medium ${
               activeTab === tab.id
-                ? "border-b-2 border-slate-900 text-slate-900"
-                : "text-slate-600 hover:text-slate-900"
+                ? "border-b-2 border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             }`}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(e) => handleTabKeyDown(idx, e.key)}

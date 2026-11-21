@@ -17,6 +17,7 @@ import {
   formatMoneyDisplay,
 } from "@/components/responsive-table";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type CalculatePreview = components["schemas"]["CalculateSalesCartResponseDto"];
@@ -40,6 +41,7 @@ interface TenderRow {
 export default function AdminPosPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName } = useI18n();
   const canCreateSale = hasPermission("sales.create");
   const canWritePayment = hasPermission("payments.write");
   const canReadBranches = hasPermission("branches.read");
@@ -478,14 +480,13 @@ export default function AdminPosPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Counter POS &amp; Sales Checkout</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Flexible unit selling prices, server-verified discount ceilings (OBD-07), split-tender
-            payments, and atomic stock deduction.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+            {t.pages.pos.title}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t.pages.pos.subtitle}</p>
         </div>
         {session?.maxDiscountPercent ? (
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
             Role discount ceiling: {session.maxDiscountPercent}%
           </span>
         ) : null}
@@ -545,12 +546,13 @@ export default function AdminPosPage() {
                   >
                     {customers.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.code} — {c.name} {c.isWalkIn ? "(Walk-In)" : ""}
+                        {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}{" "}
+                        {c.isWalkIn ? "(Walk-In)" : ""}
                       </option>
                     ))}
                   </select>
                   {selectedCustomer ? (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Open AR:{" "}
                       {formatMoneyDisplay(
                         selectedCustomer.outstandingArBalance,
@@ -576,7 +578,7 @@ export default function AdminPosPage() {
                   return (
                     <div
                       key={row.key}
-                      className="grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 md:grid-cols-12"
+                      className="grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60 md:grid-cols-12"
                     >
                       <div className="space-y-1 md:col-span-5">
                         <Label htmlFor={`pos-prod-${row.key}`}>Cart item #{index + 1}</Label>
@@ -595,10 +597,16 @@ export default function AdminPosPage() {
                         >
                           {products.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.sku} — {p.name} ({p.defaultSellingPrice})
+                              {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
+                              {p.defaultSellingPrice})
                             </option>
                           ))}
                         </select>
+                        {prod?.nameSecondary && prod.nameSecondary !== prod.name ? (
+                          <p className="font-myanmar text-xs text-slate-600 dark:text-slate-300">
+                            {prod.nameSecondary}
+                          </p>
+                        ) : null}
                       </div>
                       <div className="space-y-1 md:col-span-2">
                         <Label htmlFor={`pos-unit-${row.key}`}>Unit #{index + 1}</Label>
@@ -834,34 +842,34 @@ export default function AdminPosPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {preview ? (
-                <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
+                <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60">
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Catalog Subtotal</span>
-                    <span className="font-mono">
+                    <span className="text-slate-600 dark:text-slate-300">Catalog Subtotal</span>
+                    <span className="tabular-nums font-mono">
                       {formatMoneyDisplay(preview.catalogSubtotal, currencyScale, currency)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Line Reductions</span>
-                    <span className="font-mono">
+                    <span className="text-slate-600 dark:text-slate-300">Line Reductions</span>
+                    <span className="tabular-nums font-mono">
                       {formatMoneyDisplay(preview.linePriceReductionTotal, currencyScale, currency)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Invoice Discount</span>
-                    <span className="font-mono">
+                    <span className="text-slate-600 dark:text-slate-300">Invoice Discount</span>
+                    <span className="tabular-nums font-mono">
                       {formatMoneyDisplay(preview.discountTotal, currencyScale, currency)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Tax</span>
-                    <span className="font-mono">
+                    <span className="text-slate-600 dark:text-slate-300">Tax</span>
+                    <span className="tabular-nums font-mono">
                       {formatMoneyDisplay(preview.taxTotal, currencyScale, currency)}
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
+                  <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900 dark:border-slate-700 dark:text-slate-50">
                     <span>Grand Total</span>
-                    <span className="font-mono">
+                    <span className="tabular-nums font-mono">
                       {formatMoneyDisplay(preview.grandTotal, currencyScale, currency)}
                     </span>
                   </div>

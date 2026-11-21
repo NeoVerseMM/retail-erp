@@ -10,6 +10,7 @@ import { REPORT_REPOSITORY_PORT, type ReportRepositoryPort } from "../domain/rep
 import {
   computeApAgingReport,
   computeArAgingReport,
+  computeDashboardSummary,
   computeExpensesReport,
   computeInventoryValuationItems,
   computeLoyaltyReport,
@@ -24,6 +25,31 @@ export class ReportsService {
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(REPORT_REPOSITORY_PORT) private readonly reportRepo: ReportRepositoryPort,
   ) {}
+
+  async getDashboard(
+    principal: StaffTenantContext,
+    input: { readonly branchId?: string; readonly fromDate?: string; readonly toDate?: string },
+  ) {
+    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const range = resolveReportDateRange(input.fromDate, input.toDate);
+    const asOf = new Date();
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const data = await this.reportRepo.getDashboardData({
+        tenantId: principal.tenantId,
+        from: range.from,
+        to: range.to,
+        asOf,
+        branchFilter,
+      });
+      return computeDashboardSummary(
+        data,
+        range.fromDateStr,
+        range.toDateStr,
+        branchFilter.branchId,
+      );
+    });
+  }
 
   async getSalesSummary(
     principal: StaffTenantContext,

@@ -50,6 +50,12 @@ export class CreateCustomerDto {
   @MaxLength(160)
   readonly name!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 160 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  readonly nameSecondary?: string | null;
+
   @ApiPropertyOptional({ example: "09250000002", nullable: true })
   @IsOptional()
   @IsString()
@@ -98,6 +104,12 @@ export class UpdateCustomerDto {
   @MinLength(2)
   @MaxLength(160)
   readonly name?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 160 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  readonly nameSecondary?: string | null;
 
   @ApiPropertyOptional({ example: "09250000002", nullable: true })
   @IsOptional()
@@ -217,6 +229,9 @@ export class CustomerItemDto {
 
   @ApiProperty({ example: "U Kyaw Contractor" })
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly phone!: string | null;

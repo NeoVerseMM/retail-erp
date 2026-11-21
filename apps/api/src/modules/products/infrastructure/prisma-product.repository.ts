@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
@@ -17,6 +18,7 @@ function mapSummary(row: {
   sku: string;
   barcode: string | null;
   name: string;
+  nameSecondary: string | null;
   categoryId: string | null;
   category: { name: string } | null;
   brandId: string | null;
@@ -39,6 +41,7 @@ function mapSummary(row: {
     sku: row.sku,
     barcode: row.barcode,
     name: row.name,
+    nameSecondary: row.nameSecondary,
     categoryId: row.categoryId,
     categoryName: row.category?.name ?? null,
     brandId: row.brandId,
@@ -69,17 +72,19 @@ export class PrismaProductRepository implements ProductRepositoryPort {
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
     const search = filter.search?.trim();
+    const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
     const where: Prisma.ProductWhereInput = {
       ...(filter.includeArchived ? {} : { archivedAt: null, isActive: true }),
       ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
       ...(filter.brandId ? { brandId: filter.brandId } : {}),
-      ...(search
+      ...(searchVariants.length > 0
         ? {
-            OR: [
-              { sku: { contains: search, mode: "insensitive" } },
-              { barcode: { contains: search, mode: "insensitive" } },
-              { name: { contains: search, mode: "insensitive" } },
-            ],
+            OR: searchVariants.flatMap((variant) => [
+              { sku: { contains: variant, mode: "insensitive" } },
+              { barcode: { contains: variant, mode: "insensitive" } },
+              { name: { contains: variant, mode: "insensitive" } },
+              { nameSecondary: { contains: variant, mode: "insensitive" } },
+            ]),
           }
         : {}),
     };
@@ -233,6 +238,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
       readonly sku: string;
       readonly barcode: string | null;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly categoryId: string | null;
       readonly brandId: string | null;
       readonly baseUnitId: string;
@@ -252,6 +258,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
           sku: input.sku,
           barcode: input.barcode,
           name: input.name,
+          nameSecondary: input.nameSecondary ?? null,
           categoryId: input.categoryId,
           brandId: input.brandId,
           baseUnitId: input.baseUnitId,
@@ -278,6 +285,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
       readonly sku?: string;
       readonly barcode?: string | null;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly categoryId?: string | null;
       readonly brandId?: string | null;
       readonly baseUnitId?: string;
@@ -378,17 +386,32 @@ export class PrismaProductRepository implements ProductRepositoryPort {
     });
     const categories = await tx.category.findMany({
       where: { tenantId, isActive: true },
-      select: { id: true, name: true },
+      select: { id: true, name: true, nameSecondary: true },
     });
     const brands = await tx.brand.findMany({
       where: { tenantId, isActive: true },
-      select: { id: true, name: true },
+      select: { id: true, name: true, nameSecondary: true },
     });
+
+    const categoryByName = new Map<string, string>();
+    for (const c of categories) {
+      categoryByName.set(c.name.trim().toLowerCase(), c.id);
+      if (c.nameSecondary?.trim()) {
+        categoryByName.set(c.nameSecondary.trim().toLowerCase(), c.id);
+      }
+    }
+    const brandByName = new Map<string, string>();
+    for (const b of brands) {
+      brandByName.set(b.name.trim().toLowerCase(), b.id);
+      if (b.nameSecondary?.trim()) {
+        brandByName.set(b.nameSecondary.trim().toLowerCase(), b.id);
+      }
+    }
 
     return {
       unitByCode: new Map(units.map((u) => [u.code.toUpperCase(), u])),
-      categoryByName: new Map(categories.map((c) => [c.name.trim().toLowerCase(), c.id])),
-      brandByName: new Map(brands.map((b) => [b.name.trim().toLowerCase(), b.id])),
+      categoryByName,
+      brandByName,
     };
   }
 

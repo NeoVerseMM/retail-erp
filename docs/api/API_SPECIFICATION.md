@@ -84,18 +84,19 @@ Query convention: `?page=1&limit=20&search=...&sortBy=createdAt&sortOrder=desc` 
 
 ### 3.1 System & Authentication
 
-| Method & Path                                            | Surface          | Description                                                                                                                                                 |
-| :------------------------------------------------------- | :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/health`                                     | Public           | Liveness probe.                                                                                                                                             |
-| `GET /api/v1/health/ready`                               | Public           | Readiness probe verifying PostgreSQL connectivity (`SELECT 1`).                                                                                             |
-| `POST /api/v1/auth/staff/login`                          | Staff / Platform | Email + password login (Web Admin ERP & Mobile staff); returns single-tenant tokens or pre-tenant session + membership list.                                |
-| `GET /api/v1/auth/staff/memberships`                     | Staff            | Lists active tenant memberships for authenticated staff identity.                                                                                           |
-| `POST /api/v1/auth/staff/switch-tenant`                  | Staff            | Exchanges valid staff session + target `tenantId` (verified via `tenant_memberships`) for tenant-scoped tokens.                                             |
-| `POST /api/v1/auth/portal/login`                         | Mobile Portal    | Tenant slug (`tenantSlug`) + normalized `phone` + `passcode` login; issues `retail-erp:portal` Bearer token + `customer_refresh_tokens` for Flutter Mobile. |
-| `GET /api/v1/auth/me`                                    | Staff / Platform | Current authenticated staff user, tenant context, branch scope, and permissions.                                                                            |
-| `POST /api/v1/auth/refresh`                              | Staff / Portal   | Rotates refresh token family; revokes family on reuse detection.                                                                                            |
-| `POST /api/v1/auth/logout`                               | Staff / Portal   | Revokes active refresh token family (and clears auth cookies).                                                                                              |
-| `POST /api/v1/auth/password/forgot`, `/reset`, `/change` | Staff / Portal   | Authenticated password change and token-verified password reset flows.                                                                                      |
+| Method & Path                                            | Surface                   | Description                                                                                                                                                                                                                   |
+| :------------------------------------------------------- | :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`                                     | Public                    | Liveness probe.                                                                                                                                                                                                               |
+| `GET /api/v1/health/ready`                               | Public                    | Readiness probe verifying PostgreSQL connectivity (`SELECT 1`).                                                                                                                                                               |
+| `POST /api/v1/auth/staff/login`                          | Staff / Platform          | Email + password login; auto-selects same-organization workspace matching `user_preferences.defaultWorkspaceMode`, or returns pre-tenant session across distinct orgs. Rejects `isArchivedWorkspace` (`403 TENANT_ARCHIVED`). |
+| `GET /api/v1/auth/staff/memberships`                     | Staff                     | Lists active unarchived tenant memberships (including `tenantNameSecondary`, `workspaceMode`, `organizationGroupSlug`).                                                                                                       |
+| `POST /api/v1/auth/staff/switch-tenant`                  | Staff                     | Exchanges valid staff session + target `tenantId` (verified via `tenant_memberships`) for tenant-scoped tokens.                                                                                                               |
+| `POST /api/v1/auth/portal/login`                         | Mobile Portal             | Tenant slug (`tenantSlug`) + normalized `phone` + `passcode` login; issues `retail-erp:portal` Bearer token + `customer_refresh_tokens` + `portalPreferences`.                                                                |
+| `GET /api/v1/auth/me`                                    | Staff / Portal / Platform | Current authenticated principal, tenant workspace metadata (`nameSecondary`, `workspaceMode`, `organizationGroupSlug`), permissions, and hydrated `preferences` / `portalPreferences`.                                        |
+| `POST /api/v1/auth/refresh`                              | Staff / Portal            | Rotates refresh token family; revokes family on reuse detection and re-hydrates workspace metadata + preferences.                                                                                                             |
+| `POST /api/v1/auth/logout`                               | Staff / Portal            | Revokes active refresh token family (and clears auth cookies).                                                                                                                                                                |
+| `GET/PATCH /api/v1/users/me/preferences`                 | Staff / Platform          | Reads or updates authenticated staff personal UX preferences (`navigationLayout`, `themeMode`, `locale`, `tableDensity`, `defaultWorkspaceMode`, `sidebarCollapsed`) stored in `platform.user_preferences`.                   |
+| `POST /api/v1/auth/password/forgot`, `/reset`, `/change` | Staff / Portal            | Authenticated password change and token-verified password reset flows.                                                                                                                                                        |
 
 ### 3.2 Platform Admin (`/api/v1/platform/*`, `retail-erp:platform` + MFA)
 
@@ -105,30 +106,31 @@ Query convention: `?page=1&limit=20&search=...&sortBy=createdAt&sortOrder=desc` 
 
 ### 3.3 Staff ERP Core (`/api/v1/*`, `retail-erp:staff` + RBAC)
 
-- **Identity & Settings**: `/branches`, `/users` (invite/membership status), `/roles`, `/permissions`, `/settings`, `/number-sequences`, `/audit-logs`
-- **Catalog & Units**: `/categories`, `/brands`, `/units`, `/products`, `/products/:id/unit-conversions`
+- **Identity & Settings**: `/branches`, `/users` (invite/membership status), `/users/me/preferences`, `/roles`, `/permissions`, `/settings`, `POST /settings/demo-workspace/reset` (owner-only immutable workspace rotation for `DEMO`/`UAT`; `403 LIVE_WORKSPACE_RESET_FORBIDDEN` on `LIVE`), `/number-sequences`, `/audit-logs`
+- **Catalog & Units (Bilingual `nameSecondary` + Myanmar Unicode Search)**: `/categories`, `/brands`, `/units`, `/products`, `/products/:id/unit-conversions`
 - **Inventory**: `/inventory`, `/inventory/movements`, `/stock-adjustments`
-- **Procurement**: `/suppliers`, `/purchases`, `POST /purchases/:id/receive` (partial or full), `POST /purchases/:id/cancel`, `POST /purchases/:id/payments`
+- **Procurement**: `/suppliers` (bilingual `nameSecondary`), `/purchases`, `POST /purchases/:id/receive` (partial or full), `POST /purchases/:id/cancel`, `POST /purchases/:id/payments`
 - **Customers & Sales/POS**:
-  - `/customers`, `POST/PATCH/DELETE /customers/:id/portal-access`
-  - `/sales`, `PATCH /sales/:id`, `POST /sales/calculate` (authoritative server preview), `POST /sales/checkout`, `POST /sales/:id/void`, `POST /sales/discount-overrides`
+  - `/customers` (bilingual `nameSecondary`), `POST/PATCH/DELETE /customers/:id/portal-access`
+  - `/sales`, `PATCH /sales/:id`, `POST /sales/calculate` (authoritative server preview with `"Name / Secondary"` snapshots), `POST /sales/checkout`, `POST /sales/:id/void`, `POST /sales/discount-overrides`
 - **Invoices, Payments, Receipts & Returns**:
   - `GET /invoices`, `GET /invoices/:id`, `POST /invoices/:id/finalize`, `POST /invoices/:id/void`, `POST /invoices/historical`
   - `GET/POST /payments`, `POST /payments/:id/allocate`, `POST /payments/:id/reverse`, `GET /customers/:id/credits`
   - `GET /receipts`, `GET /receipts/:id`, `GET/POST /sales-returns`, `GET /sales-returns/:id`
-- **Loyalty & Expenses**: `/loyalty/program`, `/loyalty/rules`, `/loyalty/accounts/:customerId`, `POST /loyalty/adjustments`, `/expense-categories`, `/expenses`
+- **Loyalty & Expenses**: `/loyalty/program`, `/loyalty/rules`, `/loyalty/accounts/:customerId`, `POST /loyalty/adjustments`, `/expense-categories` (bilingual `nameSecondary`), `/expenses`
 - **Attachments, Imports & Reports**:
   - `POST /attachments/presign`, `POST /attachments/confirm`, `GET /attachments/:id/download`
-  - `POST /imports/excel/preview`, `POST /imports/excel/commit`, `GET /imports/excel/:batchId`
-  - `GET /reports/sales-summary`, `GET /reports/inventory-valuation`, `GET /reports/ar-aging`, `GET /reports/ap-aging`, `GET /reports/expenses`, `GET /reports/loyalty`
+  - `POST /imports/excel/preview`, `POST /imports/excel/commit`, `GET /imports/excel/:batchId` (accepts optional `name_secondary` / `burmese_name` / `secondary_name` columns on `PRODUCTS` & `CUSTOMERS`)
+  - `GET /reports/dashboard` (executive & operational KPIs, daily trend series, payment mix, top products, low-stock alerts, recent invoices), `GET /reports/sales-summary`, `GET /reports/inventory-valuation`, `GET /reports/ar-aging`, `GET /reports/ap-aging`, `GET /reports/expenses`, `GET /reports/loyalty`
 
-### 3.4 Customer Portal (`/api/v1/portal/*`, `retail-erp:portal` + dual RLS `SELECT`-only)
+### 3.4 Customer Portal (`/api/v1/portal/*`, `retail-erp:portal` + dual RLS)
 
-| Method & Path                     | Description                                                                                         |
-| :-------------------------------- | :-------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/portal/me`           | Authenticated customer profile, tenant details & current open AR balance.                           |
-| `GET /api/v1/portal/invoices`     | Paginated invoice history (including historical migrated invoices) for authenticated customer only. |
-| `GET /api/v1/portal/invoices/:id` | Invoice details, items & discounts for authenticated customer only.                                 |
-| `GET /api/v1/portal/receipts`     | Payment receipts list for authenticated customer only.                                              |
-| `GET /api/v1/portal/receipts/:id` | Receipt details & allocated invoice breakdown.                                                      |
-| `GET /api/v1/portal/loyalty`      | Current loyalty balance & immutable ledger history.                                                 |
+| Method & Path                         | Description                                                                                                                 |
+| :------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/portal/me`               | Authenticated customer profile (`nameSecondary`), tenant metadata (`tenantNameSecondary`), open AR balance & `preferences`. |
+| `PATCH /api/v1/portal/me/preferences` | Updates authenticated customer portal `themeMode` (`LIGHT`/`DARK`/`SYSTEM`) and `locale` (`EN`/`MY`) inside customer RLS.   |
+| `GET /api/v1/portal/invoices`         | Paginated invoice history (including historical migrated invoices) for authenticated customer only.                         |
+| `GET /api/v1/portal/invoices/:id`     | Invoice details, items & discounts for authenticated customer only.                                                         |
+| `GET /api/v1/portal/receipts`         | Payment receipts list for authenticated customer only.                                                                      |
+| `GET /api/v1/portal/receipts/:id`     | Receipt details & allocated invoice breakdown.                                                                              |
+| `GET /api/v1/portal/loyalty`          | Current loyalty balance & immutable ledger history.                                                                         |

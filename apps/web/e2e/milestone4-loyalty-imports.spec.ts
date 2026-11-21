@@ -25,11 +25,9 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   await page.waitForURL("**/admin");
 
   // 2. Navigate to /admin/imports -> Import CSV Customers (preview + idempotent commit)
-  await page.getByRole("link", { name: "Imports", exact: true }).click();
+  await page.getByRole("link", { name: "Data Migration", exact: true }).click();
   await page.waitForURL("**/admin/imports");
-  await expect(
-    page.getByRole("heading", { name: /Excel Imports & Historical Paper Migration/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Data Migration & Bulk Imports" })).toBeVisible();
 
   await page.getByLabel("Import dataset", { exact: true }).selectOption("CUSTOMERS");
   const csvContent = `code,name,phone,email,credit_limit\n${importedCustomerCode},M4 Imported Co ${uniqueSuffix},0988${uniqueSuffix}1,m4-${uniqueSuffix}@example.com,250000\n`;
@@ -84,10 +82,10 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   ).toBeVisible();
 
   // 4. Configure Loyalty Program, Rules & Manual Point Adjustment on /admin/loyalty
-  await page.getByRole("link", { name: "Loyalty", exact: true }).click();
+  await page.getByRole("link", { name: "Loyalty & Rewards", exact: true }).click();
   await page.waitForURL("**/admin/loyalty");
   await expect(
-    page.getByRole("heading", { name: /Loyalty Program & Points Ledger/i }),
+    page.getByRole("heading", { name: "Loyalty Programs & Point Ledger" }),
   ).toBeVisible();
 
   await page.getByLabel("Program name").fill("Pilot Electrical Loyalty");

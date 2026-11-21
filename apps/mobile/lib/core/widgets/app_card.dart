@@ -53,9 +53,7 @@ class AppCard extends StatelessWidget {
     );
 
     if (onTap != null) {
-      content = MergeSemantics(
-        child: Semantics(button: true, enabled: true, onTapHint: semanticLabel, child: content),
-      );
+      content = MergeSemantics(child: Semantics(button: true, enabled: true, child: content));
     }
 
     if (margin != null) {

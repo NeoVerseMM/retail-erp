@@ -585,6 +585,12 @@ paths:
           in: query
           schema:
             type: boolean
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 100
+            type: string
       responses:
         "200":
           description: ""
@@ -1007,6 +1013,67 @@ paths:
       summary: Update staff membership status, owner flag, or role assignments
       tags:
         - Staff Users
+  /api/v1/users/me/preferences:
+    get:
+      operationId: UserPreferencesController_getPreferences_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferencesDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get server-persisted UI, theme, language, and workspace preferences
+      tags:
+        - User Preferences
+    patch:
+      operationId: UserPreferencesController_updatePreferences_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserPreferencesDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferencesDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update server-persisted UI, theme, language, and workspace preferences
+      tags:
+        - User Preferences
   /api/v1/auth/staff/accept-invitation:
     post:
       operationId: StaffInvitationsAuthController_acceptInvitation_v1
@@ -1100,6 +1167,47 @@ paths:
       security:
         - bearer: []
       summary: Update allowlisted tenant settings
+      tags:
+        - Tenant Settings
+  /api/v1/settings/demo-workspace/reset:
+    post:
+      operationId: SettingsController_resetDemoWorkspace_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetDemoWorkspaceDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Immutably retire a DEMO/UAT workspace, seed a fresh workspace with the
+        canonical slug, and rotate session
       tags:
         - Tenant Settings
   /api/v1/number-sequences:
@@ -1521,6 +1629,40 @@ paths:
         loyalty balance
       tags:
         - Customer Portal
+  /api/v1/portal/me/preferences:
+    patch:
+      operationId: PortalCustomersController_updatePreferences_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePortalPreferencesDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalPreferencesDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update server-persisted Customer Portal theme and language preferences
+      tags:
+        - Customer Portal
   /api/v1/portal/invoices:
     get:
       operationId: PortalCustomersController_listInvoices_v1
@@ -1757,6 +1899,12 @@ paths:
           schema:
             default: false
             type: boolean
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 100
+            type: string
       responses:
         "200":
           description: ""
@@ -1853,6 +2001,12 @@ paths:
           schema:
             default: false
             type: boolean
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 100
+            type: string
       responses:
         "200":
           description: ""
@@ -4950,6 +5104,61 @@ paths:
       summary: Attach a verified EXPENSE receipt upload to a posted expense
       tags:
         - Expenses
+  /api/v1/reports/dashboard:
+    get:
+      operationId: ReportsController_getDashboard_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-30
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummaryResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Executive and operational dashboard KPIs, trends, top products, and
+        alerts
+      tags:
+        - Business Reports
   /api/v1/reports/sales-summary:
     get:
       operationId: ReportsController_getSalesSummary_v1
@@ -5887,6 +6096,11 @@ components:
         name:
           type: string
           example: Pilot Electronics & Electrical Shop
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          example: ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း
         status:
           type: string
           enum:
@@ -5894,6 +6108,18 @@ components:
             - ACTIVE
             - PAST_DUE
             - SUSPENDED
+        workspaceMode:
+          enum: &a3
+            - LIVE
+            - UAT
+            - DEMO
+          type: string
+          example: LIVE
+        organizationGroupSlug:
+          type:
+            - string
+            - "null"
+          example: duwun-star
         defaultCurrency:
           type: string
           example: MMK
@@ -5908,6 +6134,7 @@ components:
         - slug
         - name
         - status
+        - workspaceMode
         - defaultCurrency
         - currencyScale
         - timezone
@@ -5946,6 +6173,11 @@ components:
         tenantName:
           type: string
           example: Pilot Electronics & Electrical Shop
+        tenantNameSecondary:
+          type:
+            - string
+            - "null"
+          example: ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း
         tenantStatus:
           type: string
           enum:
@@ -5953,6 +6185,15 @@ components:
             - ACTIVE
             - PAST_DUE
             - SUSPENDED
+        workspaceMode:
+          enum: *a3
+          type: string
+          example: LIVE
+        organizationGroupSlug:
+          type:
+            - string
+            - "null"
+          example: duwun-star
         defaultCurrency:
           type: string
           example: MMK
@@ -5976,11 +6217,85 @@ components:
         - tenantSlug
         - tenantName
         - tenantStatus
+        - workspaceMode
         - defaultCurrency
         - currencyScale
         - timezone
         - isOwner
         - status
+    UserPreferencesDto:
+      type: object
+      properties:
+        navigationLayout:
+          enum: &a4
+            - DRAWER
+            - TOP_MENU
+            - TILES
+          type: string
+          example: DRAWER
+        themeMode:
+          enum: &a5
+            - LIGHT
+            - DARK
+            - SYSTEM
+          type: string
+          example: LIGHT
+        locale:
+          enum: &a6
+            - EN
+            - MY
+          type: string
+          example: EN
+        tableDensity:
+          enum: &a7
+            - COMFORTABLE
+            - COMPACT
+          type: string
+          example: COMFORTABLE
+        defaultWorkspaceMode:
+          enum: &a8
+            - LIVE
+            - UAT
+            - DEMO
+          type: string
+          example: LIVE
+        sidebarCollapsed:
+          type: boolean
+          example: false
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - navigationLayout
+        - themeMode
+        - locale
+        - tableDensity
+        - defaultWorkspaceMode
+        - sidebarCollapsed
+        - updatedAt
+    PortalPreferencesDto:
+      type: object
+      properties:
+        themeMode:
+          enum: &a9
+            - LIGHT
+            - DARK
+            - SYSTEM
+          type: string
+          example: LIGHT
+        locale:
+          enum: &a10
+            - EN
+            - MY
+          type: string
+          example: EN
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - themeMode
+        - locale
+        - updatedAt
     AuthSessionResponseDto:
       type: object
       properties:
@@ -6038,6 +6353,14 @@ components:
           type: array
           items:
             type: string
+        preferences:
+          anyOf:
+            - $ref: "#/components/schemas/UserPreferencesDto"
+            - type: "null"
+        portalPreferences:
+          anyOf:
+            - $ref: "#/components/schemas/PortalPreferencesDto"
+            - type: "null"
       required:
         - accessToken
         - expiresInSeconds
@@ -6132,6 +6455,14 @@ components:
           type: array
           items:
             type: string
+        preferences:
+          anyOf:
+            - $ref: "#/components/schemas/UserPreferencesDto"
+            - type: "null"
+        portalPreferences:
+          anyOf:
+            - $ref: "#/components/schemas/PortalPreferencesDto"
+            - type: "null"
       required:
         - actorType
         - audience
@@ -6153,6 +6484,10 @@ components:
         name:
           type: string
           example: Main Electrical Shop
+        nameSecondary:
+          type:
+            - string
+            - "null"
         address:
           type:
             - string
@@ -6206,6 +6541,11 @@ components:
           minLength: 2
           maxLength: 160
           example: North Dagon Electrical Counter
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 160
         address:
           type:
             - string
@@ -6233,6 +6573,11 @@ components:
           minLength: 2
           maxLength: 160
           example: Main Showroom Updated
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 160
         address:
           type:
             - string
@@ -6565,6 +6910,26 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StaffRoleAssignmentInputDto"
+    UpdateUserPreferencesDto:
+      type: object
+      properties:
+        navigationLayout:
+          enum: *a4
+          type: string
+        themeMode:
+          enum: *a5
+          type: string
+        locale:
+          enum: *a6
+          type: string
+        tableDensity:
+          enum: *a7
+          type: string
+        defaultWorkspaceMode:
+          enum: *a8
+          type: string
+        sidebarCollapsed:
+          type: boolean
     AcceptStaffInvitationDto:
       type: object
       properties:
@@ -6684,6 +7049,23 @@ components:
             $ref: "#/components/schemas/SettingUpdateItemDto"
       required:
         - settings
+    ResetDemoWorkspaceDto:
+      type: object
+      properties:
+        preset:
+          enum:
+            - FULL_DEMO_DATA
+            - CLEAN_MASTER_ONLY
+          type: string
+          example: FULL_DEMO_DATA
+        confirmationText:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: RESET DEMO
+      required:
+        - preset
+        - confirmationText
     NumberSequenceDto:
       type: object
       properties:
@@ -6785,6 +7167,10 @@ components:
         name:
           type: string
           example: U Kyaw Contractor
+        nameSecondary:
+          type:
+            - string
+            - "null"
         phone:
           type:
             - string
@@ -6864,6 +7250,11 @@ components:
           minLength: 2
           maxLength: 160
           example: Aung Electrical Contractor
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 160
         phone:
           type:
             - string
@@ -6905,6 +7296,11 @@ components:
           minLength: 2
           maxLength: 160
           example: Aung Electrical Contractor Co.
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 160
         phone:
           type:
             - string
@@ -7032,6 +7428,10 @@ components:
           type: string
         tenantName:
           type: string
+        tenantNameSecondary:
+          type:
+            - string
+            - "null"
         defaultCurrency:
           type: string
         currencyScale:
@@ -7040,6 +7440,10 @@ components:
           type: string
         name:
           type: string
+        nameSecondary:
+          type:
+            - string
+            - "null"
         phone:
           type: string
         email:
@@ -7066,6 +7470,8 @@ components:
             - string
             - "null"
           format: date-time
+        preferences:
+          $ref: "#/components/schemas/PortalPreferencesDto"
       required:
         - customerId
         - customerUserId
@@ -7080,6 +7486,16 @@ components:
         - outstandingArBalance
         - loyaltyBalance
         - isActive
+        - preferences
+    UpdatePortalPreferencesDto:
+      type: object
+      properties:
+        themeMode:
+          enum: *a9
+          type: string
+        locale:
+          enum: *a10
+          type: string
     PortalInvoiceSummaryDto:
       type: object
       properties:
@@ -7098,7 +7514,7 @@ components:
           type: string
         status:
           type: string
-          enum: &a3
+          enum: &a11
             - FINALIZED
             - MIGRATED
             - VOIDED
@@ -7244,7 +7660,7 @@ components:
           type: string
         status:
           type: string
-          enum: *a3
+          enum: *a11
         issuedAt:
           type: string
           format: date-time
@@ -7488,6 +7904,10 @@ components:
         name:
           type: string
           example: Wires & Cables
+        nameSecondary:
+          type:
+            - string
+            - "null"
         isActive:
           type: boolean
         archivedAt:
@@ -7521,6 +7941,11 @@ components:
           minLength: 2
           maxLength: 120
           example: Wires & Cables
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 120
       required:
         - name
     UpdateCategoryDto:
@@ -7536,6 +7961,11 @@ components:
           minLength: 2
           maxLength: 120
           example: Electrical Cables
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 120
         isActive:
           type: boolean
     BrandItemDto:
@@ -7550,6 +7980,10 @@ components:
         name:
           type: string
           example: Philips Lighting
+        nameSecondary:
+          type:
+            - string
+            - "null"
         isActive:
           type: boolean
         archivedAt:
@@ -7578,6 +8012,11 @@ components:
           minLength: 2
           maxLength: 120
           example: Philips Lighting
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 120
       required:
         - name
     UpdateBrandDto:
@@ -7588,6 +8027,11 @@ components:
           minLength: 2
           maxLength: 120
           example: Philips
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 120
         isActive:
           type: boolean
     UnitItemDto:
@@ -7605,6 +8049,10 @@ components:
         name:
           type: string
           example: Piece
+        nameSecondary:
+          type:
+            - string
+            - "null"
         allowsDecimal:
           type: boolean
         createdAt:
@@ -7636,6 +8084,11 @@ components:
           minLength: 1
           maxLength: 80
           example: Meter
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 80
         allowsDecimal:
           type: boolean
           example: true
@@ -7657,6 +8110,11 @@ components:
           minLength: 1
           maxLength: 80
           example: Meter
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 80
         allowsDecimal:
           type: boolean
           example: true
@@ -7680,6 +8138,10 @@ components:
         name:
           type: string
           example: THW Electrical Wire 2.5mm
+        nameSecondary:
+          type:
+            - string
+            - "null"
         categoryId:
           type:
             - string
@@ -7851,6 +8313,10 @@ components:
         name:
           type: string
           example: THW Electrical Wire 2.5mm
+        nameSecondary:
+          type:
+            - string
+            - "null"
         categoryId:
           type:
             - string
@@ -7953,6 +8419,11 @@ components:
           minLength: 2
           maxLength: 200
           example: THW Electrical Wire 2.5mm
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 200
         categoryId:
           type:
             - string
@@ -8004,6 +8475,11 @@ components:
           minLength: 2
           maxLength: 200
           example: THW Electrical Wire 2.5mm (Red)
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 200
         categoryId:
           type:
             - string
@@ -8080,6 +8556,10 @@ components:
         branchName:
           type: string
           example: Main Shop
+        branchNameSecondary:
+          type:
+            - string
+            - "null"
         productId:
           type: string
           format: uuid
@@ -8089,6 +8569,10 @@ components:
         productName:
           type: string
           example: THW Electrical Wire 2.5mm
+        productNameSecondary:
+          type:
+            - string
+            - "null"
         baseUnitId:
           type: string
           format: uuid
@@ -8162,6 +8646,10 @@ components:
         branchName:
           type: string
           example: Main Shop
+        branchNameSecondary:
+          type:
+            - string
+            - "null"
         productId:
           type: string
           format: uuid
@@ -8171,6 +8659,10 @@ components:
         productName:
           type: string
           example: THW Electrical Wire 2.5mm
+        productNameSecondary:
+          type:
+            - string
+            - "null"
         movementType:
           enum:
             - PURCHASE_IN
@@ -8249,6 +8741,10 @@ components:
         branchName:
           type: string
           example: Main Shop
+        branchNameSecondary:
+          type:
+            - string
+            - "null"
         productId:
           type: string
           format: uuid
@@ -8258,11 +8754,15 @@ components:
         productName:
           type: string
           example: THW Electrical Wire 2.5mm
+        productNameSecondary:
+          type:
+            - string
+            - "null"
         adjustmentNumber:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a4
+          enum: &a12
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -8331,7 +8831,7 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a4
+          enum: *a12
           type: string
         quantityDelta:
           type: string
@@ -8369,6 +8869,10 @@ components:
         name:
           type: string
           example: Yangon Electrical Wholesale
+        nameSecondary:
+          type:
+            - string
+            - "null"
         phone:
           type:
             - string
@@ -8438,6 +8942,11 @@ components:
           minLength: 2
           maxLength: 160
           example: Yangon Electrical Wholesale
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 160
         phone:
           type:
             - string
@@ -8479,6 +8988,11 @@ components:
           minLength: 2
           maxLength: 160
           example: Yangon Electrical Wholesale Co., Ltd.
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 160
         phone:
           type:
             - string
@@ -8534,7 +9048,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a5
+          enum: &a13
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -8697,7 +9211,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: &a6
+          enum: &a14
             - CASH
             - BANK_TRANSFER
             - CARD
@@ -8764,7 +9278,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a5
+          enum: *a13
           type: string
         purchasedAt:
           type: string
@@ -8931,7 +9445,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a6
+          enum: *a14
           type: string
         amount:
           type: string
@@ -9015,7 +9529,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a7
+          enum: &a15
             - CASH
             - BANK_TRANSFER
             - CARD
@@ -9135,7 +9649,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a7
+          enum: *a15
           type: string
           example: CASH
         amount:
@@ -9221,7 +9735,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a8
+          enum: &a16
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -9290,7 +9804,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a8
+          enum: *a16
           type: string
         minEligibleAmount:
           type: string
@@ -9437,10 +9951,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a7
+          enum: *a15
           type: string
         paymentStatus:
-          enum: &a9
+          enum: &a17
             - POSTED
             - REVERSED
           type: string
@@ -9553,10 +10067,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a7
+          enum: *a15
           type: string
         paymentStatus:
-          enum: *a9
+          enum: *a17
           type: string
         branchId:
           type: string
@@ -9692,13 +10206,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a11
+          enum: &a19
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a12
+          enum: &a20
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -9794,7 +10308,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a10
+          enum: &a18
             - FIXED
             - PERCENTAGE
           type: string
@@ -9962,7 +10476,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a10
+          enum: *a18
           type: string
         discountValue:
           type: string
@@ -10038,7 +10552,7 @@ components:
           type: string
           example: "1500.0000"
         settlementType:
-          enum: &a13
+          enum: &a21
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -10093,10 +10607,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a11
+          enum: *a19
           type: string
         status:
-          enum: *a12
+          enum: *a20
           type: string
         issuedAt:
           type: string
@@ -10287,7 +10801,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a7
+          enum: *a15
           type: string
           example: CASH
         amount:
@@ -10433,7 +10947,7 @@ components:
           type: string
           example: "0.0000"
         settlementType:
-          enum: *a13
+          enum: *a21
           type: string
         createdById:
           type: string
@@ -10501,7 +11015,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a13
+          enum: *a21
           type: string
           example: CREDIT_NOTE
         items:
@@ -10518,7 +11032,7 @@ components:
       type: object
       properties:
         purpose:
-          enum: &a14
+          enum: &a22
             - IMPORT
             - EXPENSE
             - RECEIPT
@@ -10552,7 +11066,7 @@ components:
         byteSize:
           type: number
         purpose:
-          enum: *a14
+          enum: *a22
           type: string
         status:
           type: string
@@ -10947,7 +11461,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a15
+          enum: &a23
             - POS
             - BACKOFFICE
           type: string
@@ -11042,7 +11556,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a15
+          enum: *a23
           type: string
         invoiceDiscount:
           anyOf:
@@ -11097,7 +11611,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a15
+          enum: *a23
           type: string
         dueAt:
           type:
@@ -11149,7 +11663,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a16
+          enum: &a24
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -11180,7 +11694,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a16
+          enum: *a24
           type: string
         attachmentId:
           type:
@@ -11264,6 +11778,10 @@ components:
         name:
           type: string
           example: Rent & Utilities
+        nameSecondary:
+          type:
+            - string
+            - "null"
         isActive:
           type: boolean
         archivedAt:
@@ -11303,6 +11821,11 @@ components:
           minLength: 2
           maxLength: 120
           example: Packaging & Delivery
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 120
         isActive:
           type: boolean
           default: true
@@ -11314,6 +11837,11 @@ components:
         name:
           type: string
           minLength: 2
+          maxLength: 120
+        nameSecondary:
+          type:
+            - string
+            - "null"
           maxLength: 120
         isActive:
           type: boolean
@@ -11462,6 +11990,214 @@ components:
           format: uuid
       required:
         - attachmentId
+    DashboardKpisDto:
+      type: object
+      properties:
+        netSales:
+          type: string
+        invoiceCount:
+          type: number
+        collectedPayments:
+          type: string
+        outstandingAr:
+          type: string
+        overdueInvoiceCount:
+          type: number
+        outstandingAp:
+          type: string
+        operatingExpenses:
+          type: string
+        estimatedGrossProfit:
+          type: string
+        grossMarginPercent:
+          type: string
+          example: "32.50"
+        inventoryWacValue:
+          type: string
+        lowStockCount:
+          type: number
+        pendingPurchaseCount:
+          type: number
+      required:
+        - netSales
+        - invoiceCount
+        - collectedPayments
+        - outstandingAr
+        - overdueInvoiceCount
+        - outstandingAp
+        - operatingExpenses
+        - estimatedGrossProfit
+        - grossMarginPercent
+        - inventoryWacValue
+        - lowStockCount
+        - pendingPurchaseCount
+    DashboardDailyTrendPointDto:
+      type: object
+      properties:
+        date:
+          type: string
+          example: 2026-11-20
+        netSales:
+          type: string
+        collectedPayments:
+          type: string
+        expenses:
+          type: string
+      required:
+        - date
+        - netSales
+        - collectedPayments
+        - expenses
+    DashboardPaymentMixItemDto:
+      type: object
+      properties:
+        method:
+          type: string
+          example: CASH
+        amount:
+          type: string
+        count:
+          type: number
+      required:
+        - method
+        - amount
+        - count
+    DashboardTopProductItemDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        nameSecondary:
+          type:
+            - string
+            - "null"
+        baseUnitName:
+          type: string
+        quantitySold:
+          type: string
+        netRevenue:
+          type: string
+      required:
+        - productId
+        - sku
+        - name
+        - baseUnitName
+        - quantitySold
+        - netRevenue
+    DashboardLowStockItemDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        sku:
+          type: string
+        name:
+          type: string
+        nameSecondary:
+          type:
+            - string
+            - "null"
+        quantityOnHand:
+          type: string
+        reorderLevel:
+          type: string
+      required:
+        - productId
+        - branchId
+        - branchName
+        - sku
+        - name
+        - quantityOnHand
+        - reorderLevel
+    DashboardRecentInvoiceItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        customerName:
+          type: string
+        customerNameSecondary:
+          type:
+            - string
+            - "null"
+        issuedAt:
+          type: string
+          format: date-time
+        grandTotal:
+          type: string
+        outstandingAmount:
+          type: string
+        status:
+          type: string
+      required:
+        - id
+        - invoiceNumber
+        - customerName
+        - issuedAt
+        - grandTotal
+        - outstandingAmount
+        - status
+    DashboardSummaryResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type: string
+        toDate:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        kpis:
+          $ref: "#/components/schemas/DashboardKpisDto"
+        dailyTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardDailyTrendPointDto"
+        paymentMix:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardPaymentMixItemDto"
+        topProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardTopProductItemDto"
+        lowStockItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardLowStockItemDto"
+        recentInvoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardRecentInvoiceItemDto"
+      required:
+        - currency
+        - currencyScale
+        - fromDate
+        - toDate
+        - kpis
+        - dailyTrend
+        - paymentMix
+        - topProducts
+        - lowStockItems
+        - recentInvoices
     SalesSummaryMetricsDto:
       type: object
       properties:

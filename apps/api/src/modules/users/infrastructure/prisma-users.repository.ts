@@ -15,6 +15,8 @@ import type {
   RoleAssignmentInput,
   StaffInvitationSummaryRecord,
   TenantStaffMemberRecord,
+  UpdateUserPreferencesInput,
+  UserPreferencesRecord,
   UsersRepositoryPort,
   ValidatedRoleDescriptor,
 } from "../domain/users.repository.js";
@@ -710,5 +712,77 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       invitedById: invitation.invited_by_id,
       email: invitation.email,
     };
+  }
+
+  async getOrCreateUserPreferences(userId: string): Promise<UserPreferencesRecord> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      const row = await tx.userPreference.upsert({
+        where: { userId },
+        update: {},
+        create: {
+          userId,
+          navigationLayout: "DRAWER",
+          themeMode: "LIGHT",
+          locale: "EN",
+          tableDensity: "COMFORTABLE",
+          defaultWorkspaceMode: "LIVE",
+          sidebarCollapsed: false,
+        },
+      });
+      return {
+        navigationLayout: row.navigationLayout,
+        themeMode: row.themeMode,
+        locale: row.locale,
+        tableDensity: row.tableDensity,
+        defaultWorkspaceMode: row.defaultWorkspaceMode,
+        sidebarCollapsed: row.sidebarCollapsed,
+        updatedAt: row.updatedAt,
+      };
+    });
+  }
+
+  async updateUserPreferences(
+    userId: string,
+    patch: UpdateUserPreferencesInput,
+  ): Promise<UserPreferencesRecord> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      const row = await tx.userPreference.upsert({
+        where: { userId },
+        update: {
+          ...(patch.navigationLayout !== undefined
+            ? { navigationLayout: patch.navigationLayout }
+            : {}),
+          ...(patch.themeMode !== undefined ? { themeMode: patch.themeMode } : {}),
+          ...(patch.locale !== undefined ? { locale: patch.locale } : {}),
+          ...(patch.tableDensity !== undefined ? { tableDensity: patch.tableDensity } : {}),
+          ...(patch.defaultWorkspaceMode !== undefined
+            ? { defaultWorkspaceMode: patch.defaultWorkspaceMode }
+            : {}),
+          ...(patch.sidebarCollapsed !== undefined
+            ? { sidebarCollapsed: patch.sidebarCollapsed }
+            : {}),
+        },
+        create: {
+          userId,
+          navigationLayout: patch.navigationLayout ?? "DRAWER",
+          themeMode: patch.themeMode ?? "LIGHT",
+          locale: patch.locale ?? "EN",
+          tableDensity: patch.tableDensity ?? "COMFORTABLE",
+          defaultWorkspaceMode: patch.defaultWorkspaceMode ?? "LIVE",
+          sidebarCollapsed: patch.sidebarCollapsed ?? false,
+        },
+      });
+      return {
+        navigationLayout: row.navigationLayout,
+        themeMode: row.themeMode,
+        locale: row.locale,
+        tableDensity: row.tableDensity,
+        defaultWorkspaceMode: row.defaultWorkspaceMode,
+        sidebarCollapsed: row.sidebarCollapsed,
+        updatedAt: row.updatedAt,
+      };
+    });
   }
 }

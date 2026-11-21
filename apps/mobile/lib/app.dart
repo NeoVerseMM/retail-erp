@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'core/l10n/app_l10n.dart';
+import 'core/preferences/preferences_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 
@@ -10,12 +12,20 @@ class RetailErpApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+    final prefs = ref.watch(preferencesControllerProvider);
+
     return MaterialApp.router(
-      title: 'Retail ERP',
+      onGenerateTitle: (ctx) => ctx.l10n.appTitle,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      theme: AppTheme.light(locale: prefs.locale),
+      darkTheme: AppTheme.dark(locale: prefs.locale),
+      themeMode: prefs.themeMode.toThemeMode(),
+      locale: prefs.locale.toLocale(),
+      supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        AppL10n.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
       routerConfig: router,
     );
   }

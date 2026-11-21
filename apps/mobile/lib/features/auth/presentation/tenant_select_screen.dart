@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_l10n.dart';
+import '../../../core/preferences/preferences_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -15,16 +17,23 @@ class TenantSelectScreen extends ConsumerWidget {
     final session = ref.watch(authControllerProvider).asData?.value;
     final isBusy = ref.watch(authBusyProvider);
     final actionError = ref.watch(authActionErrorProvider);
+    final prefsError = ref.watch(preferencesControllerProvider.select((s) => s.errorMessage));
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final memberships = session?.memberships ?? const <StaffMembership>[];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Select Shop Workspace'),
+        title: Text(l10n.selectShopWorkspace),
         actions: [
+          const PreferencesAppBarButton(),
           IconButton(
-            tooltip: 'Sign out',
+            tooltip: l10n.signOutTooltip,
+            constraints: const BoxConstraints(
+              minWidth: AppTouchTarget.minSize,
+              minHeight: AppTouchTarget.minSize,
+            ),
             onPressed: isBusy ? null : () => ref.read(authControllerProvider.notifier).logout(),
             icon: const Icon(Icons.logout),
           ),
@@ -34,11 +43,21 @@ class TenantSelectScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
+            if (prefsError != null && prefsError.isNotEmpty) ...[
+              AppErrorBanner(
+                message: prefsError,
+                onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (session != null) ...[
-              Text('Signed in as ${session.user.fullName}', style: theme.textTheme.titleMedium),
+              Text(
+                '${l10n.signedInAsPrefix} ${session.user.fullName}',
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Choose an active store workspace to launch POS, inventory, and invoice tools.',
+                l10n.chooseWorkspaceHint,
                 style: theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -51,15 +70,15 @@ class TenantSelectScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.md),
             ],
             if (memberships.isEmpty)
-              const AppEmptyState(
+              AppEmptyState(
                 icon: Icons.storefront_outlined,
-                title: 'No Active Store Memberships',
-                message: 'Ask your store administrator to assign your staff account to a shop.',
+                title: l10n.noActiveMembershipsTitle,
+                message: l10n.noActiveMembershipsMessage,
               )
             else
               for (final membership in memberships) ...[
                 AppCard(
-                  semanticLabel: isBusy ? null : 'Open ${membership.tenantName}',
+                  semanticLabel: isBusy ? null : membership.tenantName,
                   onTap: isBusy
                       ? null
                       : () => ref
@@ -81,7 +100,11 @@ class TenantSelectScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(membership.tenantName, style: theme.textTheme.titleMedium),
+                            AppBilingualName(
+                              primary: membership.tenantName,
+                              secondary: membership.tenantNameSecondary,
+                              primaryStyle: theme.textTheme.titleMedium,
+                            ),
                             const SizedBox(height: AppSpacing.xs),
                             Wrap(
                               spacing: AppSpacing.sm,
@@ -94,8 +117,9 @@ class TenantSelectScreen extends ConsumerWidget {
                                     color: colors.textSecondary,
                                   ),
                                 ),
+                                AppStatusBadge.workspaceMode(membership.workspaceMode),
                                 AppStatusBadge(
-                                  label: membership.isOwner ? 'Owner' : 'Staff',
+                                  label: membership.isOwner ? l10n.ownerLabel : l10n.staffLabel,
                                   icon: Icons.verified_user_outlined,
                                   tone: membership.isOwner
                                       ? AppStatusTone.info

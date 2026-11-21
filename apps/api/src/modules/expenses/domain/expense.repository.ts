@@ -4,6 +4,7 @@ export interface ExpenseCategoryRecord {
   readonly id: string;
   readonly tenantId: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly isActive: boolean;
   readonly archivedAt: Date | null;
   readonly createdAt: Date;
@@ -86,6 +87,7 @@ export interface ExpenseRepositoryPort {
     readonly id: string;
     readonly tenantId: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly isActive: boolean;
   }): Promise<ExpenseCategoryRecord>;
 
@@ -94,6 +96,7 @@ export interface ExpenseRepositoryPort {
     id: string,
     patch: {
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly isActive?: boolean;
       readonly archivedAt?: Date | null;
     },

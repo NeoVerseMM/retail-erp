@@ -27,7 +27,8 @@ class AppMoneyText extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final formatted = MoneyFormatter.formatMoney(amount, scale: scale, currency: currency);
-    final baseStyle = style ?? AppTypography.bodyStrong(colors.textPrimary);
+    final baseStyle =
+        style ?? AppTypography.bodyStrong(colors.textPrimary, myanmar: context.isMyanmarLocale);
     return Text(
       formatted,
       textAlign: textAlign,
@@ -61,6 +62,7 @@ class AppMetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final isMyanmar = context.isMyanmarLocale;
     final fg = accentColor ?? colors.accent;
     final bg = softBackgroundColor ?? colors.accentSoft;
 
@@ -81,18 +83,25 @@ class AppMetricTile extends StatelessWidget {
                 child: Icon(icon, size: 18, color: fg),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(child: Text(label, style: AppTypography.label(colors.textSecondary))),
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppTypography.label(colors.textSecondary, myanmar: isMyanmar),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             value,
-            style: AppTypography.pageTitle(colors.textPrimary)
-                .copyWith(fontFeatures: AppTypography.tabularFeatures),
+            style: AppTypography.pageTitle(
+              colors.textPrimary,
+              myanmar: isMyanmar,
+            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
           ),
           if (hint != null) ...<Widget>[
             const SizedBox(height: AppSpacing.xs),
-            Text(hint!, style: AppTypography.caption(colors.textMuted)),
+            Text(hint!, style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar)),
           ],
         ],
       ),

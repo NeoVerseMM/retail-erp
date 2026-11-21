@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/format/date_formatter.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -11,16 +12,25 @@ import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
 import 'staff_providers.dart';
 
-const List<(String?, String)> _staffInvoiceFilters = <(String?, String)>[
-  (null, 'All'),
-  ('FINALIZED', 'Finalized'),
-  ('MIGRATED', 'Migrated'),
-  ('VOIDED', 'Voided'),
-  ('DRAFT', 'Draft'),
+const List<String?> _staffInvoiceFilterStatuses = <String?>[
+  null,
+  'FINALIZED',
+  'MIGRATED',
+  'VOIDED',
+  'DRAFT',
 ];
 
 class StaffInvoicesScreen extends ConsumerWidget {
   const StaffInvoicesScreen({super.key});
+
+  String _filterLabel(AppL10n l10n, String? status) => switch (status) {
+    null => l10n.filterAll,
+    'FINALIZED' => l10n.filterFinalized,
+    'MIGRATED' => l10n.filterMigrated,
+    'VOIDED' => l10n.filterVoided,
+    'DRAFT' => l10n.filterDraft,
+    _ => status,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,6 +41,8 @@ class StaffInvoicesScreen extends ConsumerWidget {
     final scale = tenant?.currencyScale ?? 0;
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -40,68 +52,79 @@ class StaffInvoicesScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final entry in _staffInvoiceFilters)
-                FilterChip(
-                  label: Text(entry.$2),
-                  selected: activeStatus == entry.$1,
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  onSelected: (_) {
-                    ref.read(staffInvoiceStatusFilterProvider.notifier).setStatus(entry.$1);
-                  },
-                ),
-            ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < _staffInvoiceFilterStatuses.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  FilterChip(
+                    label: Text(_filterLabel(l10n, _staffInvoiceFilterStatuses[i])),
+                    selected: activeStatus == _staffInvoiceFilterStatuses[i],
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: (_) {
+                      ref
+                          .read(staffInvoiceStatusFilterProvider.notifier)
+                          .setStatus(_staffInvoiceFilterStatuses[i]);
+                    },
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           invoicesAsync.when(
-            loading: () => const AppLoadingState(message: 'Loading tenant invoices...'),
+            loading: () => AppLoadingState(message: l10n.loadingTenantInvoices),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load invoices.',
+              message: err is AppFailure ? err.message : l10n.unableLoadInvoices,
               onRetry: () => ref.invalidate(staffInvoicesProvider),
             ),
             data: (invoices) {
               if (invoices.isEmpty) {
-                return const AppEmptyState(
+                return AppEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  title: 'No Invoices Found',
-                  message: 'Issued or migrated invoices matching this filter will appear here.',
+                  title: l10n.noStaffInvoicesTitle,
+                  message: l10n.noStaffInvoicesMessage,
                 );
               }
               return Column(
                 children: [
                   for (final invoice in invoices) ...[
                     AppCard(
-                      semanticLabel: 'Open invoice ${invoice.displayNumber}',
+                      semanticLabel: '${l10n.staffNavInvoices} ${invoice.displayNumber}',
                       onTap: () => context.push('/staff/invoices/${invoice.id}'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  invoice.displayNumber,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                              ),
-                              AppStatusBadge.invoiceStatus(invoice.status),
-                            ],
+                          AppResponsiveHeader(
+                            rowCrossAxisAlignment: CrossAxisAlignment.center,
+                            leading: Text(
+                              invoice.displayNumber,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            trailing: AppStatusBadge.invoiceStatus(invoice.status),
                           ),
                           const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            '${invoice.customerName} (${invoice.customerCode}) • ${invoice.branchCode}',
-                            style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+                          AppBilingualName(
+                            primary: '${invoice.customerName} (${invoice.customerCode})',
+                            secondary: invoice.customerNameSecondary,
+                            primaryStyle: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                            secondaryStyle: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.textMuted,
+                            ),
                           ),
                           Text(
-                            DateFormatter.formatDateTime(invoice.issuedAt),
-                            style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                            '${formatInlineBilingual(invoice.branchName, invoice.branchNameSecondary)} (${invoice.branchCode}) • ${DateFormatter.formatDateTime(invoice.issuedAt)}',
+                            style: AppTypography.withMyanmarSafety(
+                              theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
+                                  AppTypography.caption(colors.textMuted, myanmar: true),
+                            ),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           AppKeyValueRow(
-                            label: 'Grand Total',
+                            label: l10n.grandTotalLabel,
                             value: MoneyFormatter.formatMoney(
                               invoice.grandTotal,
                               scale: scale,
@@ -110,13 +133,16 @@ class StaffInvoicesScreen extends ConsumerWidget {
                           ),
                           if (MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount))
                             AppKeyValueRow(
-                              label: 'Outstanding Due',
+                              label: l10n.outstandingDueLabel,
                               value: MoneyFormatter.formatMoney(
                                 invoice.outstandingAmount,
                                 scale: scale,
                                 currency: currency,
                               ),
-                              valueStyle: AppTypography.bodyStrong(colors.danger),
+                              valueStyle: AppTypography.bodyStrong(
+                                colors.danger,
+                                myanmar: isMyanmar,
+                              ),
                             ),
                         ],
                       ),
@@ -146,16 +172,18 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
     final scale = tenant?.currencyScale ?? 0;
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff Invoice Detail')),
+      appBar: AppBar(title: Text(l10n.staffInvoiceDetailTitle)),
       body: SafeArea(
         child: detailAsync.when(
-          loading: () => const AppLoadingState(message: 'Loading invoice...'),
+          loading: () => AppLoadingState(message: l10n.loadingInvoice),
           error: (err, _) => Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load invoice detail.',
+              message: err is AppFailure ? err.message : l10n.unableLoadInvoiceDetail,
               onRetry: () => ref.invalidate(staffInvoiceDetailProvider(invoiceId)),
             ),
           ),
@@ -166,26 +194,30 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(detail.displayNumber, style: theme.textTheme.titleLarge),
-                        ),
-                        AppStatusBadge.invoiceStatus(detail.status),
-                      ],
+                    AppResponsiveHeader(
+                      rowCrossAxisAlignment: CrossAxisAlignment.center,
+                      leading: Text(detail.displayNumber, style: theme.textTheme.titleLarge),
+                      trailing: AppStatusBadge.invoiceStatus(detail.status),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      '${detail.customerName} (${detail.customerCode}) • ${detail.branchName}',
-                      style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+                    AppBilingualName(
+                      primary: '${detail.customerName} (${detail.customerCode})',
+                      secondary: detail.customerNameSecondary,
+                      primaryStyle: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      'Issued ${DateFormatter.formatDateTime(detail.issuedAt)}',
-                      style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                      '${formatInlineBilingual(detail.branchName, detail.branchNameSecondary)} • ${l10n.issuedLabel} ${DateFormatter.formatDateTime(detail.issuedAt)}',
+                      style: AppTypography.withMyanmarSafety(
+                        theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
+                            AppTypography.caption(colors.textMuted, myanmar: true),
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     AppKeyValueRow(
-                      label: 'Subtotal',
+                      label: l10n.subtotalLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.subtotal,
                         scale: scale,
@@ -194,7 +226,7 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                     ),
                     if (MoneyFormatter.isGreaterThanZero(detail.discountTotal))
                       AppKeyValueRow(
-                        label: 'Discount',
+                        label: l10n.discountLabel,
                         value: MoneyFormatter.formatMoney(
                           detail.discountTotal,
                           scale: scale,
@@ -203,7 +235,7 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                       ),
                     if (MoneyFormatter.isGreaterThanZero(detail.taxTotal))
                       AppKeyValueRow(
-                        label: 'Tax',
+                        label: l10n.taxLabel,
                         value: MoneyFormatter.formatMoney(
                           detail.taxTotal,
                           scale: scale,
@@ -211,7 +243,7 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                         ),
                       ),
                     AppKeyValueRow(
-                      label: 'Grand Total',
+                      label: l10n.grandTotalLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.grandTotal,
                         scale: scale,
@@ -219,7 +251,7 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     AppKeyValueRow(
-                      label: 'Paid Total',
+                      label: l10n.paidTotalLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.paidTotal,
                         scale: scale,
@@ -227,7 +259,7 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     AppKeyValueRow(
-                      label: 'Outstanding Due',
+                      label: l10n.outstandingDueLabel,
                       value: MoneyFormatter.formatMoney(
                         detail.outstandingAmount,
                         scale: scale,
@@ -237,26 +269,30 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                         MoneyFormatter.isGreaterThanZero(detail.outstandingAmount)
                             ? colors.danger
                             : colors.success,
+                        myanmar: isMyanmar,
                       ),
                     ),
                     if (detail.voidReason != null && detail.voidReason!.trim().isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'Void Reason: ${detail.voidReason}',
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.danger),
+                        '${l10n.voidReasonPrefix}: ${detail.voidReason}',
+                        style: AppTypography.withMyanmarSafety(
+                          theme.textTheme.bodySmall?.copyWith(color: colors.danger) ??
+                              AppTypography.caption(colors.danger, myanmar: true),
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              const AppSectionHeader(title: 'Line Items'),
+              AppSectionHeader(title: l10n.lineItemsTitle),
               const SizedBox(height: AppSpacing.sm),
               if (detail.items.isEmpty)
-                const AppEmptyState(
+                AppEmptyState(
                   icon: Icons.list_alt_outlined,
-                  title: 'No Itemized Lines',
-                  message: 'No item breakdown stored for this invoice.',
+                  title: l10n.noItemizedLinesTitle,
+                  message: l10n.noStaffLinesMessage,
                 )
               else
                 AppCard(
@@ -269,7 +305,10 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                           children: [
                             Text(
                               detail.items[i].descriptionSnapshot,
-                              style: theme.textTheme.titleSmall,
+                              style: AppTypography.withMyanmarSafety(
+                                theme.textTheme.titleSmall ??
+                                    AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
+                              ),
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             AppKeyValueRow(

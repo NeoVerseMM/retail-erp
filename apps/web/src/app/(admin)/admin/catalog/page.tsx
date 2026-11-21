@@ -14,6 +14,7 @@ import {
   formatMoneyDisplay,
 } from "@/components/responsive-table";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type CatalogTab = "products" | "categories" | "brands" | "units";
@@ -21,6 +22,7 @@ type CatalogTab = "products" | "categories" | "brands" | "units";
 export default function AdminCatalogPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName } = useI18n();
   const canRead = hasPermission("products.read");
   const canWrite = hasPermission("products.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -35,6 +37,7 @@ export default function AdminCatalogPage() {
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
   const [productName, setProductName] = useState("");
+  const [productNameSecondary, setProductNameSecondary] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [brandId, setBrandId] = useState("");
   const [baseUnitId, setBaseUnitId] = useState("");
@@ -49,9 +52,12 @@ export default function AdminCatalogPage() {
 
   // Categories / Brands / Units forms
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryNameSecondary, setNewCategoryNameSecondary] = useState("");
   const [newBrandName, setNewBrandName] = useState("");
+  const [newBrandNameSecondary, setNewBrandNameSecondary] = useState("");
   const [newUnitCode, setNewUnitCode] = useState("");
   const [newUnitName, setNewUnitName] = useState("");
+  const [newUnitNameSecondary, setNewUnitNameSecondary] = useState("");
   const [newUnitAllowsDecimal, setNewUnitAllowsDecimal] = useState(false);
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -138,6 +144,7 @@ export default function AdminCatalogPage() {
           sku: sku.trim(),
           barcode: barcode.trim() || null,
           name: productName.trim(),
+          nameSecondary: productNameSecondary.trim() || null,
           categoryId: categoryId || null,
           brandId: brandId || null,
           baseUnitId: effectiveBaseUnitId,
@@ -156,6 +163,7 @@ export default function AdminCatalogPage() {
       setSku("");
       setBarcode("");
       setProductName("");
+      setProductNameSecondary("");
       setDefaultSellingPrice("");
       setFeedbackError(null);
       setFeedbackSuccess(`Created product ${created.sku} — ${created.name}.`);
@@ -218,7 +226,10 @@ export default function AdminCatalogPage() {
   const createCategoryMutation = useMutation({
     mutationFn: async () => {
       const { data, error } = await apiClient.POST("/api/v1/categories", {
-        body: { name: newCategoryName.trim() },
+        body: {
+          name: newCategoryName.trim(),
+          nameSecondary: newCategoryNameSecondary.trim() || null,
+        },
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "Unable to create category."));
@@ -227,6 +238,7 @@ export default function AdminCatalogPage() {
     },
     onSuccess: (created) => {
       setNewCategoryName("");
+      setNewCategoryNameSecondary("");
       setFeedbackError(null);
       setFeedbackSuccess(`Created category "${created.name}".`);
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
@@ -240,7 +252,10 @@ export default function AdminCatalogPage() {
   const createBrandMutation = useMutation({
     mutationFn: async () => {
       const { data, error } = await apiClient.POST("/api/v1/brands", {
-        body: { name: newBrandName.trim() },
+        body: {
+          name: newBrandName.trim(),
+          nameSecondary: newBrandNameSecondary.trim() || null,
+        },
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "Unable to create brand."));
@@ -249,6 +264,7 @@ export default function AdminCatalogPage() {
     },
     onSuccess: (created) => {
       setNewBrandName("");
+      setNewBrandNameSecondary("");
       setFeedbackError(null);
       setFeedbackSuccess(`Created brand "${created.name}".`);
       void queryClient.invalidateQueries({ queryKey: ["brands"] });
@@ -265,6 +281,7 @@ export default function AdminCatalogPage() {
         body: {
           code: newUnitCode.trim().toUpperCase(),
           name: newUnitName.trim(),
+          nameSecondary: newUnitNameSecondary.trim() || null,
           allowsDecimal: newUnitAllowsDecimal,
         },
       });
@@ -276,6 +293,7 @@ export default function AdminCatalogPage() {
     onSuccess: (created) => {
       setNewUnitCode("");
       setNewUnitName("");
+      setNewUnitNameSecondary("");
       setNewUnitAllowsDecimal(false);
       setFeedbackError(null);
       setFeedbackSuccess(`Created unit "${created.code}" (${created.name}).`);
@@ -306,9 +324,11 @@ export default function AdminCatalogPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Product Catalog</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Configure products, measurement units, unit conversions, categories, and brands.
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+            {t.pages.catalog.title}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {t.pages.catalog.subtitle}
           </p>
         </div>
 
@@ -373,6 +393,16 @@ export default function AdminCatalogPage() {
                       placeholder="THW Copper Wire 4.0mm"
                       value={productName}
                       onChange={(e) => setProductName(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="prod-name-secondary">{t.common.secondaryNameLabel}</Label>
+                    <Input
+                      id="prod-name-secondary"
+                      className="font-myanmar"
+                      placeholder={t.common.secondaryNamePlaceholder}
+                      value={productNameSecondary}
+                      onChange={(e) => setProductNameSecondary(e.target.value)}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -539,44 +569,57 @@ export default function AdminCatalogPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {productsQuery.data?.data.map((product) => (
-                        <tr key={product.id}>
-                          <td data-label="SKU" className="font-mono text-xs font-semibold">
-                            {product.sku}
-                          </td>
-                          <td data-label="Product">
-                            <div className="font-medium text-slate-900">{product.name}</div>
-                            <div className="text-xs text-slate-500">
-                              {product.categoryName ?? "Uncategorized"} ·{" "}
-                              {product.brandName ?? "No brand"}
-                            </div>
-                          </td>
-                          <td data-label="Base Unit">
-                            {product.baseUnitCode} (
-                            {product.baseUnitAllowsDecimal ? "Decimal" : "Integer"})
-                          </td>
-                          <td data-label="Selling Price">
-                            {formatMoneyDisplay(
-                              product.defaultSellingPrice,
-                              currencyScale,
-                              currency,
-                            )}
-                          </td>
-                          <td data-label="WAC Cost">
-                            {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
-                          </td>
-                          <td data-label="Conversions">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={selectedProductId === product.id ? "default" : "outline"}
-                              onClick={() => setSelectedProductId(product.id)}
+                      {productsQuery.data?.data.map((product) => {
+                        const prodLabel = formatBilingualName(product.name, product.nameSecondary);
+                        return (
+                          <tr key={product.id}>
+                            <td data-label="SKU" className="font-mono text-xs font-semibold">
+                              {product.sku}
+                            </td>
+                            <td data-label="Product">
+                              <div className="font-medium text-slate-900 dark:text-slate-100">
+                                {prodLabel.primary}
+                              </div>
+                              {prodLabel.secondary ? (
+                                <div className="font-myanmar text-xs text-slate-600 dark:text-slate-300">
+                                  {prodLabel.secondary}
+                                </div>
+                              ) : null}
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {product.categoryName ?? "Uncategorized"} ·{" "}
+                                {product.brandName ?? "No brand"}
+                              </div>
+                            </td>
+                            <td data-label="Base Unit">
+                              {product.baseUnitCode} (
+                              {product.baseUnitAllowsDecimal ? "Decimal" : "Integer"})
+                            </td>
+                            <td
+                              data-label="Selling Price"
+                              className="tabular-nums font-mono text-xs"
                             >
-                              {selectedProductId === product.id ? "Selected" : "Manage Units"}
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
+                              {formatMoneyDisplay(
+                                product.defaultSellingPrice,
+                                currencyScale,
+                                currency,
+                              )}
+                            </td>
+                            <td data-label="WAC Cost" className="tabular-nums font-mono text-xs">
+                              {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
+                            </td>
+                            <td data-label="Conversions">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={selectedProductId === product.id ? "default" : "outline"}
+                                onClick={() => setSelectedProductId(product.id)}
+                              >
+                                {selectedProductId === product.id ? "Selected" : "Manage Units"}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </ResponsiveTableWrapper>
@@ -728,6 +771,16 @@ export default function AdminCatalogPage() {
                     onChange={(e) => setNewCategoryName(e.target.value)}
                   />
                 </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cat-name-secondary">{t.common.secondaryNameLabel}</Label>
+                  <Input
+                    id="cat-name-secondary"
+                    className="font-myanmar"
+                    placeholder={t.common.secondaryNamePlaceholder}
+                    value={newCategoryNameSecondary}
+                    onChange={(e) => setNewCategoryNameSecondary(e.target.value)}
+                  />
+                </div>
                 <Button
                   type="submit"
                   disabled={!newCategoryName.trim() || createCategoryMutation.isPending}
@@ -746,12 +799,22 @@ export default function AdminCatalogPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(categoriesQuery.data ?? []).map((cat) => (
-                    <tr key={cat.id}>
-                      <td data-label="Name">{cat.name}</td>
-                      <td data-label="Status">{cat.isActive ? "Active" : "Archived"}</td>
-                    </tr>
-                  ))}
+                  {(categoriesQuery.data ?? []).map((cat) => {
+                    const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
+                    return (
+                      <tr key={cat.id}>
+                        <td data-label="Name">
+                          <div className="font-medium">{catLabel.primary}</div>
+                          {catLabel.secondary ? (
+                            <div className="font-myanmar text-xs text-slate-500 dark:text-slate-400">
+                              {catLabel.secondary}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td data-label="Status">{cat.isActive ? "Active" : "Archived"}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </ResponsiveTableWrapper>
@@ -784,6 +847,16 @@ export default function AdminCatalogPage() {
                     onChange={(e) => setNewBrandName(e.target.value)}
                   />
                 </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="brand-name-secondary">{t.common.secondaryNameLabel}</Label>
+                  <Input
+                    id="brand-name-secondary"
+                    className="font-myanmar"
+                    placeholder={t.common.secondaryNamePlaceholder}
+                    value={newBrandNameSecondary}
+                    onChange={(e) => setNewBrandNameSecondary(e.target.value)}
+                  />
+                </div>
                 <Button
                   type="submit"
                   disabled={!newBrandName.trim() || createBrandMutation.isPending}
@@ -802,12 +875,22 @@ export default function AdminCatalogPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(brandsQuery.data ?? []).map((brand) => (
-                    <tr key={brand.id}>
-                      <td data-label="Name">{brand.name}</td>
-                      <td data-label="Status">{brand.isActive ? "Active" : "Archived"}</td>
-                    </tr>
-                  ))}
+                  {(brandsQuery.data ?? []).map((brand) => {
+                    const brandLabel = formatBilingualName(brand.name, brand.nameSecondary);
+                    return (
+                      <tr key={brand.id}>
+                        <td data-label="Name">
+                          <div className="font-medium">{brandLabel.primary}</div>
+                          {brandLabel.secondary ? (
+                            <div className="font-myanmar text-xs text-slate-500 dark:text-slate-400">
+                              {brandLabel.secondary}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td data-label="Status">{brand.isActive ? "Active" : "Archived"}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </ResponsiveTableWrapper>
@@ -829,7 +912,7 @@ export default function AdminCatalogPage() {
                   e.preventDefault();
                   createUnitMutation.mutate();
                 }}
-                className="grid gap-4 sm:grid-cols-4 sm:items-end"
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 sm:items-end"
               >
                 <div className="space-y-1.5">
                   <Label htmlFor="unit-code">Code</Label>
@@ -852,7 +935,17 @@ export default function AdminCatalogPage() {
                     onChange={(e) => setNewUnitName(e.target.value)}
                   />
                 </div>
-                <label className="flex items-center gap-2 text-sm text-slate-700">
+                <div className="space-y-1.5">
+                  <Label htmlFor="unit-name-secondary">{t.common.secondaryNameLabel}</Label>
+                  <Input
+                    id="unit-name-secondary"
+                    className="font-myanmar"
+                    placeholder={t.common.secondaryNamePlaceholder}
+                    value={newUnitNameSecondary}
+                    onChange={(e) => setNewUnitNameSecondary(e.target.value)}
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={newUnitAllowsDecimal}
@@ -881,17 +974,27 @@ export default function AdminCatalogPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(unitsQuery.data ?? []).map((unit) => (
-                    <tr key={unit.id}>
-                      <td data-label="Code" className="font-mono text-xs font-semibold">
-                        {unit.code}
-                      </td>
-                      <td data-label="Name">{unit.name}</td>
-                      <td data-label="Precision Rule">
-                        {unit.allowsDecimal ? "Allows decimals (max 4dp)" : "Whole integers only"}
-                      </td>
-                    </tr>
-                  ))}
+                  {(unitsQuery.data ?? []).map((unit) => {
+                    const unitLabel = formatBilingualName(unit.name, unit.nameSecondary);
+                    return (
+                      <tr key={unit.id}>
+                        <td data-label="Code" className="font-mono text-xs font-semibold">
+                          {unit.code}
+                        </td>
+                        <td data-label="Name">
+                          <div className="font-medium">{unitLabel.primary}</div>
+                          {unitLabel.secondary ? (
+                            <div className="font-myanmar text-xs text-slate-500 dark:text-slate-400">
+                              {unitLabel.secondary}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td data-label="Precision Rule">
+                          {unit.allowsDecimal ? "Allows decimals (max 4dp)" : "Whole integers only"}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </ResponsiveTableWrapper>

@@ -33,6 +33,7 @@ function toSupplierDto(supplier: SupplierRecord): SupplierItemDto {
     tenantId: supplier.tenantId,
     code: supplier.code,
     name: supplier.name,
+    nameSecondary: supplier.nameSecondary,
     phone: supplier.phone,
     email: supplier.email,
     address: supplier.address,

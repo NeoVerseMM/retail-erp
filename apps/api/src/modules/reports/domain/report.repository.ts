@@ -139,6 +139,84 @@ export interface LoyaltyReportQueryData {
   }>;
 }
 
+export interface DashboardQueryData {
+  readonly currency: string;
+  readonly currencyScale: number;
+  readonly liveInvoices: {
+    readonly invoiceCount: number;
+    readonly subtotal: string;
+    readonly discountTotal: string;
+    readonly taxTotal: string;
+    readonly grandTotal: string;
+  };
+  readonly returnsSummary: {
+    readonly totalRefundAmount: string;
+    readonly taxRefundAmount: string;
+  };
+  readonly grossCogs: string;
+  readonly returnedCogs: string;
+  readonly collectedPaymentsTotal: string;
+  readonly outstandingAr: string;
+  readonly overdueInvoiceCount: number;
+  readonly outstandingAp: string;
+  readonly operatingExpensesTotal: string;
+  readonly inventoryWacValue: string;
+  readonly lowStockCount: number;
+  readonly pendingPurchaseCount: number;
+  readonly dailySalesRows: ReadonlyArray<{
+    readonly day: string;
+    readonly salesTotal: string;
+  }>;
+  readonly dailyReturnRows: ReadonlyArray<{
+    readonly day: string;
+    readonly returnsTotal: string;
+  }>;
+  readonly dailyPaymentRows: ReadonlyArray<{
+    readonly day: string;
+    readonly amountTotal: string;
+  }>;
+  readonly dailyExpenseRows: ReadonlyArray<{
+    readonly day: string;
+    readonly amountTotal: string;
+  }>;
+  readonly paymentMix: ReadonlyArray<{
+    readonly method: string;
+    readonly amount: string;
+    readonly count: number;
+  }>;
+  readonly topProductSalesRows: ReadonlyArray<{
+    readonly productId: string;
+    readonly sku: string;
+    readonly name: string;
+    readonly nameSecondary: string | null;
+    readonly baseUnitName: string;
+    readonly quantitySold: string;
+    readonly grossRevenue: string;
+    readonly quantityReturned: string;
+    readonly returnedRevenue: string;
+  }>;
+  readonly lowStockItems: ReadonlyArray<{
+    readonly productId: string;
+    readonly branchId: string;
+    readonly branchName: string;
+    readonly sku: string;
+    readonly name: string;
+    readonly nameSecondary: string | null;
+    readonly quantityOnHand: string;
+    readonly reorderLevel: string;
+  }>;
+  readonly recentInvoices: ReadonlyArray<{
+    readonly id: string;
+    readonly invoiceNumber: string;
+    readonly customerName: string;
+    readonly customerNameSecondary: string | null;
+    readonly issuedAt: Date;
+    readonly grandTotal: string;
+    readonly outstandingAmount: string;
+    readonly status: string;
+  }>;
+}
+
 export interface BranchScopeFilter {
   readonly branchId?: string;
   readonly allowedBranchIds?: readonly string[];
@@ -148,6 +226,14 @@ export interface ReportRepositoryPort {
   getTenantCurrencyInfo(
     tenantId: string,
   ): Promise<{ readonly defaultCurrency: string; readonly currencyScale: number }>;
+
+  getDashboardData(input: {
+    readonly tenantId: string;
+    readonly from: Date;
+    readonly to: Date;
+    readonly asOf: Date;
+    readonly branchFilter: BranchScopeFilter;
+  }): Promise<DashboardQueryData>;
 
   getSalesSummaryData(input: {
     readonly tenantId: string;

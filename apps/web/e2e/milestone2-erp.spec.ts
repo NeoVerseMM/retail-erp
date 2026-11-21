@@ -18,15 +18,15 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await page.waitForURL("**/admin");
 
   // 2. Navigate to Staff Directory (/admin/users)
-  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  await page.getByRole("link", { name: "Users & Access", exact: true }).click();
   await page.waitForURL("**/admin/users");
-  await expect(page.getByRole("heading", { name: "Staff Memberships" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Users, Roles & Access Control" })).toBeVisible();
   await expect(page.getByText("owner@pilot-electronics.local").first()).toBeVisible();
 
   // 3. Navigate to Catalog (/admin/catalog), create a product and configure ROLL conversion
-  await page.getByRole("link", { name: "Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Item Master", exact: true }).click();
   await page.waitForURL("**/admin/catalog");
-  await expect(page.getByRole("heading", { name: "Product Catalog" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product Master & Units" })).toBeVisible();
 
   // Wait for units to load in the Base Unit select box, pick MTR (Meter)
   const baseUnitSelect = page.getByLabel("Base Unit", { exact: true });
@@ -62,9 +62,11 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await expect(page.getByText("Saved product unit conversions.")).toBeVisible();
 
   // 4. Navigate to Inventory (/admin/inventory) & submit opening stock for the new SKU
-  await page.getByRole("link", { name: "Inventory", exact: true }).click();
+  await page.getByRole("link", { name: "Inventory Control", exact: true }).click();
   await page.waitForURL("**/admin/inventory");
-  await expect(page.getByRole("heading", { name: /Inventory & Stock Control/i })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Inventory Control & Stock Ledger" }),
+  ).toBeVisible();
 
   const adjProductSelect = page.getByLabel("Product", { exact: true });
   await expect(adjProductSelect.locator("option", { hasText: sku })).toBeAttached();
@@ -87,10 +89,10 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await expect(page.getByRole("cell", { name: "90.0000 MTR" })).toBeVisible();
 
   // 5. Navigate to Purchases (/admin/purchases): create supplier, create Draft PO, receive & pay
-  await page.getByRole("link", { name: "Purchases", exact: true }).click();
+  await page.getByRole("link", { name: "Purchasing & AP", exact: true }).click();
   await page.waitForURL("**/admin/purchases");
   await expect(
-    page.getByRole("heading", { name: /Procurement & Accounts Payable/i }),
+    page.getByRole("heading", { name: "Procurement, Goods Receipts & Suppliers" }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Suppliers & AP" }).click();

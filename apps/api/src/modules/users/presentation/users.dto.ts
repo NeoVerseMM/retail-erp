@@ -20,6 +20,66 @@ import {
 
 const MEMBERSHIP_STATUSES = ["INVITED", "ACTIVE", "SUSPENDED"] as const;
 const UPDATABLE_MEMBERSHIP_STATUSES = ["ACTIVE", "SUSPENDED"] as const;
+const NAVIGATION_LAYOUTS = ["DRAWER", "TOP_MENU", "TILES"] as const;
+const THEME_MODES = ["LIGHT", "DARK", "SYSTEM"] as const;
+const APP_LOCALES = ["EN", "MY"] as const;
+const TABLE_DENSITIES = ["COMFORTABLE", "COMPACT"] as const;
+const WORKSPACE_MODES = ["LIVE", "UAT", "DEMO"] as const;
+
+export class UserPreferencesDto {
+  @ApiProperty({ enum: NAVIGATION_LAYOUTS, example: "DRAWER" })
+  readonly navigationLayout!: (typeof NAVIGATION_LAYOUTS)[number];
+
+  @ApiProperty({ enum: THEME_MODES, example: "LIGHT" })
+  readonly themeMode!: (typeof THEME_MODES)[number];
+
+  @ApiProperty({ enum: APP_LOCALES, example: "EN" })
+  readonly locale!: (typeof APP_LOCALES)[number];
+
+  @ApiProperty({ enum: TABLE_DENSITIES, example: "COMFORTABLE" })
+  readonly tableDensity!: (typeof TABLE_DENSITIES)[number];
+
+  @ApiProperty({ enum: WORKSPACE_MODES, example: "LIVE" })
+  readonly defaultWorkspaceMode!: (typeof WORKSPACE_MODES)[number];
+
+  @ApiProperty({ example: false })
+  readonly sidebarCollapsed!: boolean;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class UpdateUserPreferencesDto {
+  @ApiPropertyOptional({ enum: NAVIGATION_LAYOUTS })
+  @IsOptional()
+  @IsIn(NAVIGATION_LAYOUTS)
+  readonly navigationLayout?: (typeof NAVIGATION_LAYOUTS)[number];
+
+  @ApiPropertyOptional({ enum: THEME_MODES })
+  @IsOptional()
+  @IsIn(THEME_MODES)
+  readonly themeMode?: (typeof THEME_MODES)[number];
+
+  @ApiPropertyOptional({ enum: APP_LOCALES })
+  @IsOptional()
+  @IsIn(APP_LOCALES)
+  readonly locale?: (typeof APP_LOCALES)[number];
+
+  @ApiPropertyOptional({ enum: TABLE_DENSITIES })
+  @IsOptional()
+  @IsIn(TABLE_DENSITIES)
+  readonly tableDensity?: (typeof TABLE_DENSITIES)[number];
+
+  @ApiPropertyOptional({ enum: WORKSPACE_MODES })
+  @IsOptional()
+  @IsIn(WORKSPACE_MODES)
+  readonly defaultWorkspaceMode?: (typeof WORKSPACE_MODES)[number];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  readonly sidebarCollapsed?: boolean;
+}
 
 export class ListUsersQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: MEMBERSHIP_STATUSES })

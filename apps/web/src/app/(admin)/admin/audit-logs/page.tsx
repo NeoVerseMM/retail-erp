@@ -9,12 +9,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function AdminAuditLogsPage() {
   const { hasPermission } = useAuth();
+  const { t } = useI18n();
   const canReadAuditLogs = hasPermission("audit_logs.read");
 
   // Draft vs applied filters so partial UUIDs don't fail DTO validation mid-typing
@@ -83,8 +85,8 @@ export default function AdminAuditLogsPage() {
   if (!canReadAuditLogs) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Immutable Audit Log Explorer
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          {t.pages.auditLogs.title}
         </h1>
         <PermissionDeniedAlert permission="audit_logs.read" />
       </div>
@@ -97,13 +99,10 @@ export default function AdminAuditLogsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Immutable Audit Log Explorer
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          {t.pages.auditLogs.title}
         </h1>
-        <p className="text-sm text-slate-600">
-          Inspect append-only tenant audit events with request correlation IDs and serialized
-          before/after state diffs.
-        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.auditLogs.subtitle}</p>
       </div>
 
       <Card>
@@ -197,24 +196,28 @@ export default function AdminAuditLogsPage() {
                     const isExpanded = expandedId === entry.id;
                     return (
                       <Fragment key={entry.id}>
-                        <tr className="border-b border-slate-100 align-top">
-                          <td className="px-3 py-2 text-xs text-slate-600">
+                        <tr className="border-b border-slate-100 align-top dark:border-slate-800">
+                          <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
                             {new Date(entry.createdAt).toLocaleString()}
                           </td>
-                          <td className="px-3 py-2 font-mono text-xs font-medium text-slate-900">
+                          <td className="px-3 py-2 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
                             {entry.action}
                           </td>
                           <td className="px-3 py-2 text-xs">
-                            <div className="font-medium text-slate-800">{entry.entityType}</div>
-                            <div className="font-mono text-slate-500">{entry.entityId}</div>
+                            <div className="font-medium text-slate-800 dark:text-slate-200">
+                              {entry.entityType}
+                            </div>
+                            <div className="font-mono text-slate-500 dark:text-slate-400">
+                              {entry.entityId}
+                            </div>
                           </td>
                           <td className="px-3 py-2 text-xs">
                             <div>{entry.actorType}</div>
-                            <div className="font-mono text-slate-500">
+                            <div className="font-mono text-slate-500 dark:text-slate-400">
                               {entry.actorId.slice(0, 8)}...
                             </div>
                           </td>
-                          <td className="px-3 py-2 font-mono text-xs text-slate-600">
+                          <td className="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-300">
                             {entry.requestId}
                           </td>
                           <td className="px-3 py-2">
@@ -230,24 +233,24 @@ export default function AdminAuditLogsPage() {
                           </td>
                         </tr>
                         {isExpanded ? (
-                          <tr className="border-b border-slate-200 bg-slate-50">
+                          <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60">
                             <td colSpan={6} className="p-4">
                               <div className="grid gap-4 md:grid-cols-2">
                                 <div>
-                                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500">
+                                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
                                     Old Values
                                   </p>
-                                  <pre className="max-h-64 overflow-auto rounded border border-slate-200 bg-white p-2 font-mono text-xs text-slate-800">
+                                  <pre className="max-h-64 overflow-auto rounded border border-slate-200 bg-white p-2 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
                                     {entry.oldValues
                                       ? JSON.stringify(entry.oldValues, null, 2)
                                       : "null"}
                                   </pre>
                                 </div>
                                 <div>
-                                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500">
+                                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
                                     New Values
                                   </p>
-                                  <pre className="max-h-64 overflow-auto rounded border border-slate-200 bg-white p-2 font-mono text-xs text-slate-800">
+                                  <pre className="max-h-64 overflow-auto rounded border border-slate-200 bg-white p-2 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
                                     {entry.newValues
                                       ? JSON.stringify(entry.newValues, null, 2)
                                       : "null"}

@@ -1,10 +1,11 @@
 import 'package:decimal/decimal.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/di/core_providers.dart';
 import '../../../core/errors/app_failure.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -13,11 +14,11 @@ import '../../auth/presentation/auth_controller.dart';
 import '../domain/staff_models.dart';
 import 'staff_providers.dart';
 
-const List<(String, String)> _adjustmentReasons = <(String, String)>[
-  ('COUNT_CORRECTION', 'Count Correction'),
-  ('DAMAGE', 'Damage'),
-  ('SHRINKAGE', 'Shrinkage'),
-  ('OPENING', 'Opening Balance'),
+const List<String> _adjustmentReasonCodes = <String>[
+  'COUNT_CORRECTION',
+  'DAMAGE',
+  'SHRINKAGE',
+  'OPENING',
 ];
 
 class StaffInventoryScreen extends ConsumerStatefulWidget {
@@ -36,18 +37,28 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
     super.dispose();
   }
 
-  Future<void> _openAdjustSheet(InventoryBalanceItem item, String currency) async {
+  Future<void> _openAdjustSheet(
+    InventoryBalanceItem item,
+    String currency,
+    String? resolvedProductSecondary,
+  ) async {
+    final l10n = context.l10n;
     final adjusted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _StockAdjustSheet(item: item, currency: currency),
+      builder: (_) => _StockAdjustSheet(
+        item: item,
+        currency: currency,
+        productNameSecondary: resolvedProductSecondary,
+      ),
     );
 
     if (adjusted == true && mounted) {
+      invalidateStaffInventoryCache(ref);
       ref.invalidate(staffInventoryProvider);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Updated stock balance for ${item.productName}.')));
+          .showSnackBar(SnackBar(content: Text('${l10n.updatedStockPrefix} ${item.productName}.')));
     }
   }
 
@@ -62,19 +73,29 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
     final selectedBranch = ref.watch(staffSelectedBranchIdProvider);
     final lowStockOnly = ref.watch(staffLowStockOnlyProvider);
     final inventoryAsync = ref.watch(staffInventoryProvider);
+    final loadedProducts = ref.watch(staffProductsProvider).asData?.value ?? const <StaffProduct>[];
+    final productSecondaryById = <String, String?>{
+      for (final p in loadedProducts) p.id: p.nameSecondary,
+    };
+
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
 
     final branches = branchesAsync.asData?.value ?? const <StaffBranch>[];
 
     return RefreshIndicator(
       onRefresh: () async {
+        invalidateStaffInventoryCache(ref);
         ref.invalidate(staffInventoryProvider);
         await ref.read(staffInventoryProvider.future);
       },
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          AppSectionHeader(title: l10n.staffInventoryTitle),
+          const SizedBox(height: AppSpacing.sm),
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,13 +106,28 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
                     initialValue: selectedBranch,
                     isDense: false,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Branch Filter'),
+                    decoration: InputDecoration(labelText: l10n.branchFilterLabel),
                     items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('All Branches')),
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(
+                          l10n.allBranchesLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                       for (final branch in branches)
                         DropdownMenuItem<String?>(
                           value: branch.id,
-                          child: Text('${branch.name} (${branch.code})'),
+                          child: Text(
+                            '${formatInlineBilingual(branch.name, branch.nameSecondary)} (${branch.code})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.withMyanmarSafety(
+                              theme.textTheme.bodyLarge ??
+                                  AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
+                            ),
+                          ),
                         ),
                     ],
                     onChanged: (value) {
@@ -101,8 +137,8 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
                   const SizedBox(height: AppSpacing.md),
                 ],
                 AppTextField(
-                  label: 'Search Inventory',
-                  hintText: 'SKU or product name',
+                  label: l10n.searchInventoryLabel,
+                  hintText: l10n.searchInventoryHint,
                   controller: _searchController,
                   prefixIcon: const Icon(Icons.search),
                   onChanged: (value) =>
@@ -110,7 +146,7 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
                   suffixIcon: _searchController.text.isEmpty
                       ? null
                       : IconButton(
-                          tooltip: 'Clear inventory search',
+                          tooltip: l10n.clearInventorySearchTooltip,
                           onPressed: () {
                             _searchController.clear();
                             ref.read(staffInventorySearchProvider.notifier).setQuery('');
@@ -123,7 +159,7 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
                   spacing: AppSpacing.sm,
                   children: [
                     FilterChip(
-                      label: const Text('Low Stock Only'),
+                      label: Text(l10n.lowStockOnlyLabel),
                       selected: lowStockOnly,
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       onSelected: (selected) {
@@ -137,83 +173,94 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
           inventoryAsync.when(
-            loading: () => const AppLoadingState(message: 'Loading stock balances...'),
+            loading: () => AppLoadingState(message: l10n.loadingStockBalances),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load inventory.',
+              message: err is AppFailure ? err.message : l10n.unableLoadInventory,
               onRetry: () => ref.invalidate(staffInventoryProvider),
             ),
             data: (items) {
               if (items.isEmpty) {
                 return AppEmptyState(
                   icon: Icons.inventory_2_outlined,
-                  title: lowStockOnly ? 'No Low-Stock Items' : 'No Inventory Records',
-                  message: lowStockOnly
-                      ? 'All visible items meet or exceed their reorder threshold.'
-                      : 'No stock items match your current filter.',
+                  title: lowStockOnly ? l10n.noLowStockTitle : l10n.noInventoryTitle,
+                  message: lowStockOnly ? l10n.noLowStockMessage : l10n.noInventoryMessage,
                 );
               }
               return Column(
                 children: [
                   for (final item in items) ...[
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                    Builder(
+                      builder: (context) {
+                        final resolvedSecondary =
+                            item.productNameSecondary ?? productSecondaryById[item.productId];
+                        return AppCard(
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Column(
+                              AppResponsiveHeader(
+                                leading: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(item.productName, style: theme.textTheme.titleMedium),
+                                    AppBilingualName(
+                                      primary: item.productName,
+                                      secondary: resolvedSecondary,
+                                      primaryStyle: theme.textTheme.titleMedium,
+                                    ),
                                     const SizedBox(height: AppSpacing.xs),
                                     Text(
-                                      '${item.sku} • ${item.branchName} (${item.branchCode})',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: colors.textSecondary,
+                                      '${item.sku} • ${formatInlineBilingual(item.branchName, item.branchNameSecondary)} (${item.branchCode})',
+                                      style: AppTypography.withMyanmarSafety(
+                                        theme.textTheme.bodySmall?.copyWith(
+                                              color: colors.textSecondary,
+                                            ) ??
+                                            AppTypography.caption(
+                                              colors.textSecondary,
+                                              myanmar: true,
+                                            ),
                                       ),
                                     ),
                                   ],
                                 ),
+                                trailing: item.isLowStock ? AppStatusBadge.lowStock() : null,
                               ),
-                              if (item.isLowStock) AppStatusBadge.lowStock(),
+                              const SizedBox(height: AppSpacing.sm),
+                              AppKeyValueRow(
+                                label: l10n.onHandLabel,
+                                value:
+                                    '${MoneyFormatter.formatDecimalCompact(item.quantityOnHand)} ${item.baseUnitCode}',
+                                valueStyle: AppTypography.bodyStrong(
+                                  item.isLowStock ? colors.loyalty : colors.textPrimary,
+                                  myanmar: isMyanmar,
+                                ),
+                              ),
+                              AppKeyValueRow(
+                                label: l10n.reorderLevelLabel,
+                                value:
+                                    '${MoneyFormatter.formatDecimalCompact(item.reorderLevel)} ${item.baseUnitCode}',
+                              ),
+                              AppKeyValueRow(
+                                label: l10n.averageCostLabel,
+                                value: MoneyFormatter.formatMoney(
+                                  item.averageCost,
+                                  scale: scale,
+                                  currency: currency,
+                                ),
+                              ),
+                              if (canAdjustStock) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                AppButton(
+                                  label: l10n.adjustStockLabel,
+                                  icon: Icons.tune,
+                                  variant: AppButtonVariant.secondary,
+                                  fullWidth: true,
+                                  onPressed: () =>
+                                      _openAdjustSheet(item, currency, resolvedSecondary),
+                                ),
+                              ],
                             ],
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppKeyValueRow(
-                            label: 'On Hand',
-                            value:
-                                '${MoneyFormatter.formatDecimalCompact(item.quantityOnHand)} ${item.baseUnitCode}',
-                            valueStyle: AppTypography.bodyStrong(
-                              item.isLowStock ? colors.loyalty : colors.textPrimary,
-                            ),
-                          ),
-                          AppKeyValueRow(
-                            label: 'Reorder Level',
-                            value:
-                                '${MoneyFormatter.formatDecimalCompact(item.reorderLevel)} ${item.baseUnitCode}',
-                          ),
-                          AppKeyValueRow(
-                            label: 'Average Cost',
-                            value: MoneyFormatter.formatMoney(
-                              item.averageCost,
-                              scale: scale,
-                              currency: currency,
-                            ),
-                          ),
-                          if (canAdjustStock) ...[
-                            const SizedBox(height: AppSpacing.sm),
-                            AppButton(
-                              label: 'Adjust Stock',
-                              icon: Icons.tune,
-                              variant: AppButtonVariant.secondary,
-                              fullWidth: true,
-                              onPressed: () => _openAdjustSheet(item, currency),
-                            ),
-                          ],
-                        ],
-                      ),
+                        );
+                      },
                     ),
                     const SizedBox(height: AppSpacing.md),
                   ],
@@ -228,10 +275,11 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
 }
 
 class _StockAdjustSheet extends ConsumerStatefulWidget {
-  const _StockAdjustSheet({required this.item, required this.currency});
+  const _StockAdjustSheet({required this.item, required this.currency, this.productNameSecondary});
 
   final InventoryBalanceItem item;
   final String currency;
+  final String? productNameSecondary;
 
   @override
   ConsumerState<_StockAdjustSheet> createState() => _StockAdjustSheetState();
@@ -267,6 +315,7 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
+    final l10n = context.l10n;
     setState(() {
       _isSubmitting = true;
       _sheetError = null;
@@ -299,7 +348,7 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
       if (mounted) {
         setState(() {
           _isSubmitting = false;
-          _sheetError = 'Unable to adjust stock. Please try again.';
+          _sheetError = l10n.unableAdjustStock;
         });
       }
     }
@@ -308,6 +357,7 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    final l10n = context.l10n;
     final padding = EdgeInsets.only(
       left: AppSpacing.lg,
       right: AppSpacing.lg,
@@ -328,14 +378,15 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text(
-                      'Adjust Stock — ${item.productName}',
-                      style: Theme.of(context).textTheme.titleLarge,
+                    child: AppBilingualName(
+                      primary: '${l10n.adjustStockLabel} — ${item.productName}',
+                      secondary: widget.productNameSecondary,
+                      primaryStyle: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Close',
+                  tooltip: l10n.closeTooltip,
                   constraints: const BoxConstraints(
                     minWidth: AppTouchTarget.minSize,
                     minHeight: AppTouchTarget.minSize,
@@ -347,9 +398,17 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              '${item.branchName} (${item.branchCode}) • On hand: ${MoneyFormatter.formatDecimalCompact(item.quantityOnHand)} ${item.baseUnitCode}',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: context.appColors.textSecondary),
+              '${formatInlineBilingual(item.branchName, item.branchNameSecondary)} (${item.branchCode}) • ${l10n.onHandLabel}: ${MoneyFormatter.formatDecimalCompact(item.quantityOnHand)} ${item.baseUnitCode}',
+              style: AppTypography.withMyanmarSafety(
+                Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: context.appColors.textSecondary,
+                      fontFeatures: AppTypography.tabularFeatures,
+                    ) ??
+                    AppTypography.caption(
+                      context.appColors.textSecondary,
+                      myanmar: true,
+                    ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+              ),
             ),
             if (_sheetError != null) ...[
               const SizedBox(height: AppSpacing.md),
@@ -360,10 +419,17 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
               initialValue: _reasonCode,
               isDense: false,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Adjustment Reason'),
+              decoration: InputDecoration(labelText: l10n.adjustmentReasonLabel),
               items: [
-                for (final entry in _adjustmentReasons)
-                  DropdownMenuItem<String>(value: entry.$1, child: Text(entry.$2)),
+                for (final code in _adjustmentReasonCodes)
+                  DropdownMenuItem<String>(
+                    value: code,
+                    child: Text(
+                      l10n.adjustmentReasonLabelFor(code),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
               ],
               onChanged: _isSubmitting
                   ? null
@@ -375,8 +441,8 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Quantity Delta (${item.baseUnitCode})',
-              hintText: 'Use -2 for deduction or 10 for addition',
+              label: '${l10n.quantityDeltaLabel} (${item.baseUnitCode})',
+              hintText: l10n.quantityDeltaHint,
               controller: _deltaController,
               enabled: !_isSubmitting,
               textInputAction: TextInputAction.next,
@@ -387,18 +453,18 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
               validator: (value) {
                 final parsed = MoneyFormatter.tryParse(value);
                 if (parsed == null || parsed == Decimal.zero) {
-                  return 'Enter a non-zero quantity adjustment';
+                  return l10n.nonZeroQtyError;
                 }
                 if (!item.baseUnitAllowsDecimal && !parsed.isInteger) {
-                  return '${item.baseUnitCode} requires whole numbers';
+                  return '${item.baseUnitCode} ${l10n.requiresWholeNumbersError}';
                 }
                 return null;
               },
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Unit Cost (${widget.currency})',
-              hintText: 'Required when adding positive stock',
+              label: '${l10n.unitCostLabel} (${widget.currency})',
+              hintText: l10n.unitCostHint,
               controller: _unitCostController,
               enabled: !_isSubmitting,
               textInputAction: TextInputAction.next,
@@ -408,7 +474,7 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
                 if (delta != null && delta > Decimal.zero) {
                   final cost = MoneyFormatter.tryParse(value);
                   if (cost == null || cost < Decimal.zero) {
-                    return 'Unit cost is required for positive stock adjustments';
+                    return l10n.unitCostPositiveError;
                   }
                 }
                 return null;
@@ -416,8 +482,8 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Notes (Optional)',
-              hintText: 'Shelf recount or damaged packaging',
+              label: l10n.notesOptionalLabel,
+              hintText: l10n.notesAdjustmentHint,
               controller: _notesController,
               enabled: !_isSubmitting,
               textInputAction: TextInputAction.done,
@@ -429,13 +495,13 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
                 final textScale = MediaQuery.textScalerOf(context).scale(1);
                 final stackButtons = textScale > 1.35 || constraints.maxWidth < 360;
                 final cancelBtn = AppButton(
-                  label: 'Cancel',
+                  label: l10n.cancelLabel,
                   variant: AppButtonVariant.secondary,
                   fullWidth: stackButtons,
                   onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
                 );
                 final submitBtn = AppButton(
-                  label: 'Submit',
+                  label: l10n.submitLabel,
                   fullWidth: stackButtons,
                   isLoading: _isSubmitting,
                   onPressed: _submit,

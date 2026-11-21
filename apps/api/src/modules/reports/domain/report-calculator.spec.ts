@@ -4,6 +4,7 @@ import {
   classifyAgingBucket,
   computeApAgingReport,
   computeArAgingReport,
+  computeDashboardSummary,
   computeExpensesReport,
   computeInventoryValuationSummary,
   computeLoyaltyReport,
@@ -179,5 +180,136 @@ describe("report-calculator", () => {
     );
     expect(loy.summary.estimatedNetLiabilityAmount).toBe("1200.0000");
     expect(loy.summary.redeemedInPeriod).toBe("80.0000");
+  });
+
+  it("computes dashboard KPIs, continuous dailyTrend, and net topProducts via exact Decimal arithmetic", () => {
+    const dashboard = computeDashboardSummary(
+      {
+        currency: "MMK",
+        currencyScale: 0,
+        liveInvoices: {
+          invoiceCount: 4,
+          subtotal: "120000.0000",
+          discountTotal: "10000.0000",
+          taxTotal: "0.0000",
+          grandTotal: "110000.0000",
+        },
+        returnsSummary: {
+          totalRefundAmount: "10000.0000",
+          taxRefundAmount: "0.0000",
+        },
+        grossCogs: "70000.0000",
+        returnedCogs: "10000.0000",
+        collectedPaymentsTotal: "85000.0000",
+        outstandingAr: "25000.0000",
+        overdueInvoiceCount: 1,
+        outstandingAp: "40000.0000",
+        operatingExpensesTotal: "15000.0000",
+        inventoryWacValue: "500000.0000",
+        lowStockCount: 2,
+        pendingPurchaseCount: 1,
+        dailySalesRows: [
+          { day: "2026-11-18", salesTotal: "50000.0000" },
+          { day: "2026-11-20", salesTotal: "60000.0000" },
+        ],
+        dailyReturnRows: [{ day: "2026-11-20", returnsTotal: "10000.0000" }],
+        dailyPaymentRows: [{ day: "2026-11-19", amountTotal: "85000.0000" }],
+        dailyExpenseRows: [{ day: "2026-11-18", amountTotal: "15000.0000" }],
+        paymentMix: [{ method: "CASH", amount: "85000.0000", count: 3 }],
+        topProductSalesRows: [
+          {
+            productId: "p1",
+            sku: "CBL-25MM",
+            name: "2.5mm Copper Wire",
+            nameSecondary: "၂.၅ မီလီ ကြေးနီကြိုး",
+            baseUnitName: "Roll",
+            quantitySold: "5.0000",
+            grossRevenue: "80000.0000",
+            quantityReturned: "1.0000",
+            returnedRevenue: "10000.0000",
+          },
+          {
+            productId: "p2",
+            sku: "LED-12W",
+            name: "12W LED Bulb",
+            nameSecondary: "၁၂ ဝပ် မီးလုံး",
+            baseUnitName: "Piece",
+            quantitySold: "10.0000",
+            grossRevenue: "40000.0000",
+            quantityReturned: "0.0000",
+            returnedRevenue: "0.0000",
+          },
+        ],
+        lowStockItems: [
+          {
+            productId: "p2",
+            branchId: "b1",
+            branchName: "Main Branch",
+            sku: "LED-12W",
+            name: "12W LED Bulb",
+            nameSecondary: "၁၂ ဝပ် မီးလုံး",
+            quantityOnHand: "3.0000",
+            reorderLevel: "10.0000",
+          },
+        ],
+        recentInvoices: [
+          {
+            id: "inv-1",
+            invoiceNumber: "INV-2026-00001",
+            customerName: "Ko Min Contractor",
+            customerNameSecondary: "ကိုမင်း ကန်ထရိုက်",
+            issuedAt: new Date("2026-11-20T08:00:00.000Z"),
+            grandTotal: "60000.0000",
+            outstandingAmount: "25000.0000",
+            status: "FINALIZED",
+          },
+        ],
+      },
+      "2026-11-18",
+      "2026-11-20",
+      "b1",
+    );
+
+    expect(dashboard.branchId).toBe("b1");
+    expect(dashboard.kpis).toEqual({
+      netSales: "100000.0000",
+      invoiceCount: 4,
+      collectedPayments: "85000.0000",
+      outstandingAr: "25000.0000",
+      overdueInvoiceCount: 1,
+      outstandingAp: "40000.0000",
+      operatingExpenses: "15000.0000",
+      estimatedGrossProfit: "40000.0000",
+      grossMarginPercent: "40.00",
+      inventoryWacValue: "500000.0000",
+      lowStockCount: 2,
+      pendingPurchaseCount: 1,
+    });
+    expect(dashboard.dailyTrend).toEqual([
+      {
+        date: "2026-11-18",
+        netSales: "50000.0000",
+        collectedPayments: "0.0000",
+        expenses: "15000.0000",
+      },
+      {
+        date: "2026-11-19",
+        netSales: "0.0000",
+        collectedPayments: "85000.0000",
+        expenses: "0.0000",
+      },
+      {
+        date: "2026-11-20",
+        netSales: "50000.0000",
+        collectedPayments: "0.0000",
+        expenses: "0.0000",
+      },
+    ]);
+    expect(dashboard.topProducts[0]).toMatchObject({
+      productId: "p1",
+      quantitySold: "4.0000",
+      netRevenue: "70000.0000",
+    });
+    expect(dashboard.recentInvoices[0]?.issuedAt).toBe("2026-11-20T08:00:00.000Z");
   });
 });

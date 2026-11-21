@@ -154,6 +154,9 @@ export class InventoryBalanceItemDto {
   @ApiProperty({ example: "Main Shop" })
   readonly branchName!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly branchNameSecondary?: string | null;
+
   @ApiProperty({ format: "uuid" })
   readonly productId!: string;
 
@@ -162,6 +165,9 @@ export class InventoryBalanceItemDto {
 
   @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
   readonly productName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly productNameSecondary?: string | null;
 
   @ApiProperty({ format: "uuid" })
   readonly baseUnitId!: string;
@@ -215,6 +221,9 @@ export class InventoryMovementItemDto {
   @ApiProperty({ example: "Main Shop" })
   readonly branchName!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly branchNameSecondary?: string | null;
+
   @ApiProperty({ format: "uuid" })
   readonly productId!: string;
 
@@ -223,6 +232,9 @@ export class InventoryMovementItemDto {
 
   @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
   readonly productName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly productNameSecondary?: string | null;
 
   @ApiProperty({ enum: MOVEMENT_TYPES })
   readonly movementType!: InventoryMovementTypeValue;
@@ -273,6 +285,9 @@ export class StockAdjustmentItemDto {
   @ApiProperty({ example: "Main Shop" })
   readonly branchName!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly branchNameSecondary?: string | null;
+
   @ApiProperty({ format: "uuid" })
   readonly productId!: string;
 
@@ -281,6 +296,9 @@ export class StockAdjustmentItemDto {
 
   @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
   readonly productName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly productNameSecondary?: string | null;
 
   @ApiProperty({ example: "ADJ-2026-00001" })
   readonly adjustmentNumber!: string;

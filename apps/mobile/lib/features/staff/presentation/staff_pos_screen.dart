@@ -1,9 +1,10 @@
 import 'package:decimal/decimal.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_failure.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -79,6 +80,8 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
 
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
 
     final branches = branchesAsync.asData?.value ?? const <StaffBranch>[];
     final customers = customersAsync.asData?.value ?? const <StaffCustomer>[];
@@ -110,6 +113,8 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          AppSectionHeader(title: l10n.staffPosTitle),
+          const SizedBox(height: AppSpacing.sm),
           if (offlineQueue.items.isNotEmpty) ...[
             AppOfflineSyncBanner(
               pendingCount: offlineQueue.items.length,
@@ -122,7 +127,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Queued Offline Checkouts', style: theme.textTheme.titleSmall),
+                  Text(l10n.queuedOfflineCheckoutsTitle, style: theme.textTheme.titleSmall),
                   const SizedBox(height: AppSpacing.xs),
                   for (final queued in offlineQueue.items)
                     Padding(
@@ -133,22 +138,39 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                AppBilingualName(
+                                  primary: queued.customerName,
+                                  secondary: queued.customerNameSecondary,
+                                  primaryStyle: theme.textTheme.bodyMedium,
+                                ),
                                 Text(
-                                  '${queued.customerName} • ${MoneyFormatter.formatMoney(queued.estimatedTotal, scale: scale, currency: currency)}',
-                                  style: theme.textTheme.bodyMedium,
+                                  MoneyFormatter.formatMoney(
+                                    queued.estimatedTotal,
+                                    scale: scale,
+                                    currency: currency,
+                                  ),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.textSecondary,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
                                 ),
                                 if (queued.lastError != null && queued.lastError!.isNotEmpty)
                                   Text(
-                                    'Retry ${queued.retryCount}: ${queued.lastError}',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: colors.danger,
+                                    l10n.retryAttemptLabel(queued.retryCount, queued.lastError!),
+                                    style: AppTypography.withMyanmarSafety(
+                                      theme.textTheme.bodySmall?.copyWith(color: colors.danger) ??
+                                          AppTypography.caption(colors.danger, myanmar: true),
                                     ),
                                   ),
                               ],
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Discard queued checkout for ${queued.customerName}',
+                            tooltip: l10n.discardQueuedCheckoutSemantic(queued.customerName),
+                            constraints: const BoxConstraints(
+                              minWidth: AppTouchTarget.minSize,
+                              minHeight: AppTouchTarget.minSize,
+                            ),
                             onPressed: offlineQueue.isSyncing
                                 ? null
                                 : () => ref
@@ -208,7 +230,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                       runSpacing: AppSpacing.xs,
                       children: [
                         AppButton(
-                          label: 'View Invoice',
+                          label: l10n.viewInvoiceLabel,
                           variant: AppButtonVariant.secondary,
                           icon: Icons.receipt_long_outlined,
                           onPressed: () =>
@@ -230,22 +252,20 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
             const SizedBox(height: AppSpacing.md),
           ],
           if (!canCreateSales) ...[
-            const AppErrorBanner(
-              message: 'Your role has read-only POS visibility (missing sales.create permission).',
-            ),
+            AppErrorBanner(message: l10n.posReadOnlyBanner),
             const SizedBox(height: AppSpacing.md),
           ],
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const AppSectionHeader(title: 'POS Context'),
+                AppSectionHeader(title: l10n.posContextTitle),
                 const SizedBox(height: AppSpacing.sm),
                 if (branchesAsync.isLoading || customersAsync.isLoading)
-                  const AppLoadingState(message: 'Loading branches & customers...')
+                  AppLoadingState(message: l10n.loadingBranchesCustomers)
                 else if (branchesAsync.hasError || customersAsync.hasError)
                   AppErrorBanner(
-                    message: 'Unable to load branch or customer context.',
+                    message: l10n.unableLoadBranchCustomer,
                     onRetry: () {
                       ref.invalidate(staffBranchesProvider);
                       ref.invalidate(staffCustomersProvider);
@@ -257,12 +277,20 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                     initialValue: activeBranch?.id,
                     isDense: false,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Branch'),
+                    decoration: InputDecoration(labelText: l10n.branchLabel),
                     items: [
                       for (final branch in branches)
                         DropdownMenuItem<String>(
                           value: branch.id,
-                          child: Text('${branch.name} (${branch.code})'),
+                          child: Text(
+                            '${formatInlineBilingual(branch.name, branch.nameSecondary)} (${branch.code})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.withMyanmarSafety(
+                              theme.textTheme.bodyLarge ??
+                                  AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
+                            ),
+                          ),
                         ),
                     ],
                     onChanged: branches.isEmpty
@@ -279,15 +307,21 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                     initialValue: activeCustomer?.id,
                     isDense: false,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Customer'),
+                    decoration: InputDecoration(labelText: l10n.customerLabel),
                     items: [
                       for (final customer in customers)
                         DropdownMenuItem<String>(
                           value: customer.id,
                           child: Text(
                             customer.isWalkIn
-                                ? '${customer.name} (Walk-in)'
-                                : '${customer.name} (${customer.code})',
+                                ? '${formatInlineBilingual(customer.name, customer.nameSecondary)} (${l10n.walkInTag})'
+                                : '${formatInlineBilingual(customer.name, customer.nameSecondary)} (${customer.code})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.withMyanmarSafety(
+                              theme.textTheme.bodyLarge ??
+                                  AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
+                            ),
                           ),
                         ),
                     ],
@@ -304,18 +338,18 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          const AppSectionHeader(title: 'Product Catalog'),
+          AppSectionHeader(title: l10n.productCatalogTitle),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
-            label: 'Search Products',
-            hintText: 'SKU, barcode, or item name',
+            label: l10n.searchProductsLabel,
+            hintText: l10n.searchProductsHint,
             controller: _searchController,
             prefixIcon: const Icon(Icons.search),
             onChanged: (value) => ref.read(staffProductSearchProvider.notifier).setQuery(value),
             suffixIcon: _searchController.text.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Clear product search',
+                    tooltip: l10n.clearProductSearchTooltip,
                     onPressed: () {
                       _searchController.clear();
                       ref.read(staffProductSearchProvider.notifier).setQuery('');
@@ -325,17 +359,17 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
           productsAsync.when(
-            loading: () => const AppLoadingState(message: 'Loading products...'),
+            loading: () => AppLoadingState(message: l10n.loadingProducts),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load product catalog.',
+              message: err is AppFailure ? err.message : l10n.unableLoadCatalog,
               onRetry: () => ref.invalidate(staffProductsProvider),
             ),
             data: (products) {
               if (products.isEmpty) {
-                return const AppEmptyState(
+                return AppEmptyState(
                   icon: Icons.inventory_2_outlined,
-                  title: 'No Matching Products',
-                  message: 'Adjust your search query to add items to the cart.',
+                  title: l10n.noMatchingProductsTitle,
+                  message: l10n.noMatchingProductsMessage,
                 );
               }
               final visible = products.take(12).toList(growable: false);
@@ -343,36 +377,36 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                 children: [
                   for (final product in visible) ...[
                     AppCard(
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(product.name, style: theme.textTheme.titleSmall),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  '${product.sku} • ${MoneyFormatter.formatMoney(product.defaultSellingPrice, scale: scale, currency: currency)} / ${product.baseUnitCode}',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ],
+                      child: AppResponsiveHeader(
+                        rowCrossAxisAlignment: CrossAxisAlignment.center,
+                        leading: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppBilingualName(
+                              primary: product.name,
+                              secondary: product.nameSecondary,
+                              primaryStyle: theme.textTheme.titleSmall,
                             ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          AppButton(
-                            label: 'Add',
-                            icon: Icons.add,
-                            variant: AppButtonVariant.secondary,
-                            semanticLabel: 'Add ${product.name} to cart',
-                            onPressed: canCreateSales
-                                ? () => ref
-                                      .read(posCartControllerProvider.notifier)
-                                      .addProduct(product)
-                                : null,
-                          ),
-                        ],
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              '${product.sku} • ${MoneyFormatter.formatMoney(product.defaultSellingPrice, scale: scale, currency: currency)} / ${product.baseUnitCode}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.textSecondary,
+                                fontFeatures: AppTypography.tabularFeatures,
+                              ),
+                            ),
+                          ],
+                        ),
+                        trailing: AppButton(
+                          label: l10n.addButtonLabel,
+                          icon: Icons.add,
+                          variant: AppButtonVariant.secondary,
+                          semanticLabel: l10n.addToCartSemantic(product.name),
+                          onPressed: canCreateSales
+                              ? () =>
+                                    ref.read(posCartControllerProvider.notifier).addProduct(product)
+                              : null,
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -383,8 +417,8 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
           AppSectionHeader(
-            title: 'Active Cart (${cart.lines.length})',
-            actionLabel: cart.lines.isNotEmpty ? 'Clear' : null,
+            title: '${l10n.activeCartTitle} (${cart.lines.length})',
+            actionLabel: cart.lines.isNotEmpty ? l10n.clearLabel : null,
             onActionPressed: cart.lines.isNotEmpty
                 ? () {
                     _notesController.clear();
@@ -394,10 +428,10 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
           ),
           const SizedBox(height: AppSpacing.sm),
           if (cart.lines.isEmpty)
-            const AppEmptyState(
+            AppEmptyState(
               icon: Icons.shopping_cart_outlined,
-              title: 'Cart Is Empty',
-              message: 'Tap Add on a product above to begin a POS checkout.',
+              title: l10n.cartEmptyTitle,
+              message: l10n.cartEmptyMessage,
             )
           else ...[
             for (final line in cart.lines) ...[
@@ -405,28 +439,26 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(line.product.name, style: theme.textTheme.titleSmall),
-                              Text(
-                                '${line.product.sku} • ${line.product.baseUnitCode}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ],
+                    AppResponsiveHeader(
+                      leading: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppBilingualName(
+                            primary: line.product.name,
+                            secondary: line.product.nameSecondary,
+                            primaryStyle: theme.textTheme.titleSmall,
                           ),
-                        ),
-                        AppMoneyText(
-                          amount: _lineTotalFor(cart.preview, line),
-                          currency: currency,
-                          scale: scale,
-                        ),
-                      ],
+                          Text(
+                            '${line.product.sku} • ${line.product.baseUnitCode}',
+                            style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+                          ),
+                        ],
+                      ),
+                      trailing: AppMoneyText(
+                        amount: _lineTotalFor(cart.preview, line),
+                        currency: currency,
+                        scale: scale,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Wrap(
@@ -435,7 +467,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         IconButton(
-                          tooltip: 'Decrease quantity for ${line.product.name}',
+                          tooltip: l10n.decreaseQuantitySemantic(line.product.name),
                           constraints: const BoxConstraints(
                             minWidth: AppTouchTarget.minSize,
                             minHeight: AppTouchTarget.minSize,
@@ -453,15 +485,21 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                           ),
                           onPressed: cart.isSubmitting ? null : () => _editQuantityDialog(line),
                           child: Semantics(
-                            label:
-                                'Edit quantity for ${line.product.name}, ${MoneyFormatter.formatDecimalCompact(line.quantity)} ${line.product.baseUnitCode}',
+                            label: l10n.editQuantitySemantic(
+                              line.product.name,
+                              MoneyFormatter.formatDecimalCompact(line.quantity),
+                              line.product.baseUnitCode,
+                            ),
                             child: ExcludeSemantics(
-                              child: Text(MoneyFormatter.formatDecimalCompact(line.quantity)),
+                              child: Text(
+                                MoneyFormatter.formatDecimalCompact(line.quantity),
+                                style: const TextStyle(fontFeatures: AppTypography.tabularFeatures),
+                              ),
                             ),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Increase quantity for ${line.product.name}',
+                          tooltip: l10n.increaseQuantitySemantic(line.product.name),
                           constraints: const BoxConstraints(
                             minWidth: AppTouchTarget.minSize,
                             minHeight: AppTouchTarget.minSize,
@@ -474,11 +512,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                           icon: const Icon(Icons.add_circle_outline),
                         ),
                         if (_hasInsufficientStock(cart.preview, line.product.id))
-                          const AppStatusBadge(
-                            label: 'LOW STOCK',
-                            icon: Icons.warning_amber_rounded,
-                            tone: AppStatusTone.warning,
-                          ),
+                          AppStatusBadge.lowStock(),
                       ],
                     ),
                   ],
@@ -493,7 +527,9 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text('Checkout Summary', style: theme.textTheme.titleMedium)),
+                      Expanded(
+                        child: Text(l10n.checkoutSummaryTitle, style: theme.textTheme.titleMedium),
+                      ),
                       if (cart.isCalculating)
                         const SizedBox(
                           width: 18,
@@ -505,7 +541,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                   const SizedBox(height: AppSpacing.md),
                   if (cart.preview != null) ...[
                     AppKeyValueRow(
-                      label: 'Catalog Subtotal',
+                      label: l10n.catalogSubtotalLabel,
                       value: MoneyFormatter.formatMoney(
                         cart.preview!.catalogSubtotal,
                         scale: scale,
@@ -514,7 +550,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                     ),
                     if (MoneyFormatter.isGreaterThanZero(cart.preview!.discountTotal))
                       AppKeyValueRow(
-                        label: 'Discount',
+                        label: l10n.discountLabel,
                         value: MoneyFormatter.formatMoney(
                           cart.preview!.discountTotal,
                           scale: scale,
@@ -523,7 +559,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                       ),
                     if (MoneyFormatter.isGreaterThanZero(cart.preview!.taxTotal))
                       AppKeyValueRow(
-                        label: 'Tax',
+                        label: l10n.taxLabel,
                         value: MoneyFormatter.formatMoney(
                           cart.preview!.taxTotal,
                           scale: scale,
@@ -531,17 +567,17 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                         ),
                       ),
                     AppKeyValueRow(
-                      label: 'Authoritative Grand Total',
+                      label: l10n.authoritativeGrandTotalLabel,
                       value: MoneyFormatter.formatMoney(
                         cart.preview!.grandTotal,
                         scale: scale,
                         currency: currency,
                       ),
-                      valueStyle: AppTypography.sectionTitle(colors.primary),
+                      valueStyle: AppTypography.sectionTitle(colors.primary, myanmar: isMyanmar),
                     ),
                   ] else
                     AppKeyValueRow(
-                      label: 'Estimated Subtotal (Syncs on Calculate)',
+                      label: l10n.estimatedSubtotalLabel,
                       value: MoneyFormatter.formatMoney(
                         _estimateCartSubtotal(cart.lines),
                         scale: scale,
@@ -549,7 +585,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                       ),
                     ),
                   const SizedBox(height: AppSpacing.md),
-                  Text('Payment Method', style: theme.textTheme.labelLarge),
+                  Text(l10n.paymentMethodTitle, style: theme.textTheme.labelLarge),
                   const SizedBox(height: AppSpacing.sm),
                   Wrap(
                     spacing: AppSpacing.sm,
@@ -557,7 +593,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                     children: [
                       for (final option in PosPaymentOption.values)
                         ChoiceChip(
-                          label: Text(option.label),
+                          label: Text(option.localizedLabel(l10n)),
                           selected: cart.paymentOption == option,
                           materialTapTargetSize: MaterialTapTargetSize.padded,
                           onSelected: cart.isSubmitting
@@ -570,8 +606,8 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   AppTextField(
-                    label: 'Receipt Notes (Optional)',
-                    hintText: 'Counter note or delivery remark',
+                    label: l10n.receiptNotesOptionalLabel,
+                    hintText: l10n.receiptNotesHint,
                     controller: _notesController,
                     enabled: !cart.isSubmitting,
                     onChanged: (value) =>
@@ -579,7 +615,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AppButton(
-                    label: 'Complete Checkout',
+                    label: l10n.completeCheckoutLabel,
                     icon: Icons.check_circle_outline,
                     fullWidth: true,
                     isLoading: cart.isSubmitting,
@@ -671,13 +707,18 @@ class _QuantityEditDialogState extends State<_QuantityEditDialog> {
   @override
   Widget build(BuildContext context) {
     final line = widget.line;
+    final l10n = context.l10n;
     return AlertDialog(
-      title: Text('Quantity — ${line.product.name}'),
+      title: AppBilingualName(
+        primary: '${l10n.quantityLabel} — ${line.product.name}',
+        secondary: line.product.nameSecondary,
+        primaryStyle: Theme.of(context).textTheme.titleLarge,
+      ),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
           child: AppTextField(
-            label: 'Quantity (${line.product.baseUnitCode})',
+            label: '${l10n.quantityLabel} (${line.product.baseUnitCode})',
             controller: _qtyController,
             autofocus: true,
             textInputAction: TextInputAction.done,
@@ -686,15 +727,15 @@ class _QuantityEditDialogState extends State<_QuantityEditDialog> {
               decimal: line.product.baseUnitAllowsDecimal,
             ),
             helperText: line.product.baseUnitAllowsDecimal
-                ? 'Supports decimals up to 4 places'
-                : 'Whole units only for ${line.product.baseUnitCode}',
+                ? l10n.decimalsHint
+                : '${l10n.wholeUnitsHintPrefix} ${line.product.baseUnitCode}',
             validator: (value) {
               final parsed = MoneyFormatter.tryParse(value);
               if (parsed == null || parsed <= Decimal.zero) {
-                return 'Enter a positive quantity';
+                return l10n.enterPositiveQtyError;
               }
               if (!line.product.baseUnitAllowsDecimal && !parsed.isInteger) {
-                return '${line.product.baseUnitCode} requires whole numbers';
+                return '${line.product.baseUnitCode} ${l10n.requiresWholeNumbersError}';
               }
               return null;
             },
@@ -703,11 +744,11 @@ class _QuantityEditDialogState extends State<_QuantityEditDialog> {
       ),
       actions: [
         AppButton(
-          label: 'Cancel',
+          label: l10n.cancelLabel,
           variant: AppButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        AppButton(label: 'Apply', onPressed: _apply),
+        AppButton(label: l10n.applyLabel, onPressed: _apply),
       ],
     );
   }

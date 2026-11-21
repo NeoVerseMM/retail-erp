@@ -41,6 +41,7 @@ export class PrismaUnitRepository implements UnitRepositoryPort {
     readonly tenantId: string;
     readonly code: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly allowsDecimal: boolean;
   }): Promise<UnitRecord> {
     try {
@@ -51,6 +52,7 @@ export class PrismaUnitRepository implements UnitRepositoryPort {
           tenantId: input.tenantId,
           code: input.code,
           name: input.name,
+          nameSecondary: input.nameSecondary ?? null,
           allowsDecimal: input.allowsDecimal,
         },
       });
@@ -70,6 +72,7 @@ export class PrismaUnitRepository implements UnitRepositoryPort {
     patch: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly allowsDecimal?: boolean;
     },
   ): Promise<UnitRecord> {

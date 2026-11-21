@@ -27,6 +27,7 @@ function toUnitDto(unit: UnitRecord): UnitItemDto {
     tenantId: unit.tenantId,
     code: unit.code,
     name: unit.name,
+    nameSecondary: unit.nameSecondary,
     allowsDecimal: unit.allowsDecimal,
     createdAt: unit.createdAt.toISOString(),
     updatedAt: unit.updatedAt.toISOString(),

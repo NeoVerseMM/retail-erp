@@ -61,6 +61,44 @@ enum AuthAudience {
   @@schema("platform")
 }
 
+enum WorkspaceMode {
+  LIVE
+  UAT
+  DEMO
+
+  @@schema("platform")
+}
+
+enum NavigationLayout {
+  DRAWER
+  TOP_MENU
+  TILES
+
+  @@schema("platform")
+}
+
+enum ThemePreference {
+  LIGHT
+  DARK
+  SYSTEM
+
+  @@schema("platform")
+}
+
+enum AppLocale {
+  EN
+  MY
+
+  @@schema("platform")
+}
+
+enum TableDensity {
+  COMFORTABLE
+  COMPACT
+
+  @@schema("platform")
+}
+
 enum SequenceEntityType {
   INVOICE
   RECEIPT
@@ -270,15 +308,19 @@ enum ExpenseStatus {
 // =============================================================================
 
 model Tenant {
-  id              String       @id @db.Uuid
-  slug            String       @unique @db.VarChar(64)
-  name            String       @db.VarChar(160)
-  status          TenantStatus @default(ACTIVE)
-  defaultCurrency String       @default("MMK") @map("default_currency") @db.VarChar(8)
-  currencyScale   Int          @default(0) @map("currency_scale") @db.SmallInt
-  timezone        String       @default("Asia/Yangon") @db.VarChar(64)
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    String        @id @db.Uuid
+  slug                  String        @unique @db.VarChar(64)
+  name                  String        @db.VarChar(160)
+  nameSecondary         String?       @map("name_secondary") @db.VarChar(160)
+  status                TenantStatus  @default(ACTIVE)
+  workspaceMode         WorkspaceMode @default(LIVE) @map("workspace_mode")
+  organizationGroupSlug String?       @map("organization_group_slug") @db.VarChar(64)
+  isArchivedWorkspace   Boolean       @default(false) @map("is_archived_workspace")
+  defaultCurrency       String        @default("MMK") @map("default_currency") @db.VarChar(8)
+  currencyScale         Int           @default(0) @map("currency_scale") @db.SmallInt
+  timezone              String        @default("Asia/Yangon") @db.VarChar(64)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   memberships               TenantMembership[]
   staffInvitations          StaffInvitation[]
@@ -297,6 +339,7 @@ model Tenant {
   auditLogs                 AuditLog[]
   customers                 Customer[]
   customerUsers             CustomerUser[]
+  customerUserPreferences   CustomerUserPreference[]
   customerRefreshTokens     CustomerRefreshToken[]
   categories                Category[]
   brands                    Brand[]
@@ -331,6 +374,8 @@ model Tenant {
   expenseCategories         ExpenseCategory[]
   expenses                  Expense[]
 
+  @@index([organizationGroupSlug, workspaceMode])
+  @@index([isArchivedWorkspace, status])
   @@map("tenants")
   @@schema("platform")
 }
@@ -349,12 +394,30 @@ model User {
   createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  preference        UserPreference?
   memberships       TenantMembership[]
   staffInvitations  StaffInvitation[]
   platformAuditLogs PlatformAuditLog[]
   authRefreshTokens AuthRefreshToken[]
 
   @@map("users")
+  @@schema("platform")
+}
+
+model UserPreference {
+  userId               String           @id @map("user_id") @db.Uuid
+  navigationLayout     NavigationLayout @default(DRAWER) @map("navigation_layout")
+  themeMode            ThemePreference  @default(LIGHT) @map("theme_mode")
+  locale               AppLocale        @default(EN)
+  tableDensity         TableDensity     @default(COMFORTABLE) @map("table_density")
+  defaultWorkspaceMode WorkspaceMode    @default(LIVE) @map("default_workspace_mode")
+  sidebarCollapsed     Boolean          @default(false) @map("sidebar_collapsed")
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("user_preferences")
   @@schema("platform")
 }
 
@@ -479,22 +542,23 @@ model StaffInvitation {
 // =============================================================================
 
 model Branch {
-  id         String    @id @db.Uuid
-  tenantId   String    @map("tenant_id") @db.Uuid
-  code       String    @db.VarChar(32)
-  name       String    @db.VarChar(160)
-  address    String?   @db.Text
-  phone      String?   @db.VarChar(32)
-  isDefault  Boolean   @default(false) @map("is_default")
-  isActive   Boolean   @default(true) @map("is_active")
-  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String    @id @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  code          String    @db.VarChar(32)
+  name          String    @db.VarChar(160)
+  nameSecondary String?   @map("name_secondary") @db.VarChar(160)
+  address       String?   @db.Text
+  phone         String?   @db.VarChar(32)
+  isDefault     Boolean   @default(false) @map("is_default")
+  isActive      Boolean   @default(true) @map("is_active")
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant             Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  roleAssignments    MembershipRoleAssignment[]
-  numberSequences    NumberSequence[]
-  inventoryBalances  Inventory[]
+  tenant                    Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  roleAssignments           MembershipRoleAssignment[]
+  numberSequences           NumberSequence[]
+  inventoryBalances         Inventory[]
   inventoryMovements        InventoryMovement[]
   stockAdjustments          StockAdjustment[]
   purchases                 Purchase[]
@@ -689,33 +753,36 @@ model AuditLog {
 }
 
 model Customer {
-  id          String    @id @db.Uuid
-  tenantId    String    @map("tenant_id") @db.Uuid
-  code        String    @db.VarChar(64)
-  name        String    @db.VarChar(160)
-  phone       String?   @db.VarChar(32)
-  email       String?   @db.VarChar(255)
-  address     String?   @db.Text
-  creditLimit Decimal?  @map("credit_limit") @db.Decimal(18, 4)
-  isWalkIn    Boolean   @default(false) @map("is_walk_in")
-  isActive    Boolean   @default(true) @map("is_active")
-  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String    @id @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  code          String    @db.VarChar(64)
+  name          String    @db.VarChar(160)
+  nameSecondary String?   @map("name_secondary") @db.VarChar(160)
+  phone         String?   @db.VarChar(32)
+  email         String?   @db.VarChar(255)
+  address       String?   @db.Text
+  creditLimit   Decimal?  @map("credit_limit") @db.Decimal(18, 4)
+  isWalkIn      Boolean   @default(false) @map("is_walk_in")
+  isActive      Boolean   @default(true) @map("is_active")
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  customerUsers   CustomerUser[]
-  sales           Sale[]
-  invoices        Invoice[]
-  payments        Payment[]
-  salesReturns        SalesReturn[]
-  customerCredits     CustomerCredit[]
-  loyaltyAccount      LoyaltyAccount?
-  loyaltyTransactions LoyaltyTransaction[]
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customerUsers           CustomerUser[]
+  customerUserPreferences CustomerUserPreference[]
+  sales                   Sale[]
+  invoices                Invoice[]
+  payments                Payment[]
+  salesReturns            SalesReturn[]
+  customerCredits         CustomerCredit[]
+  loyaltyAccount          LoyaltyAccount?
+  loyaltyTransactions     LoyaltyTransaction[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@index([tenantId, phone])
+  @@index([tenantId, nameSecondary])
   @@index([tenantId, isActive])
   @@map("customers")
   @@schema("business")
@@ -735,14 +802,38 @@ model CustomerUser {
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant        Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  customer      Customer               @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer      Customer                @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  preference    CustomerUserPreference?
   refreshTokens CustomerRefreshToken[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, id, customerId])
   @@unique([tenantId, phone])
   @@index([tenantId, customerId])
   @@map("customer_users")
+  @@schema("business")
+}
+
+model CustomerUserPreference {
+  id             String          @id @db.Uuid
+  tenantId       String          @map("tenant_id") @db.Uuid
+  customerId     String          @map("customer_id") @db.Uuid
+  customerUserId String          @map("customer_user_id") @db.Uuid
+  themeMode      ThemePreference @default(LIGHT) @map("theme_mode")
+  locale         AppLocale       @default(EN)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer     Customer     @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  customerUser CustomerUser @relation(fields: [tenantId, customerUserId, customerId], references: [tenantId, id, customerId], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, customerUserId])
+  @@unique([tenantId, customerUserId, customerId])
+  @@index([tenantId, customerId])
+  @@map("customer_user_preferences")
   @@schema("business")
 }
 
@@ -771,14 +862,15 @@ model CustomerRefreshToken {
 // =============================================================================
 
 model Category {
-  id         String    @id @db.Uuid
-  tenantId   String    @map("tenant_id") @db.Uuid
-  parentId   String?   @map("parent_id") @db.Uuid
-  name       String    @db.VarChar(120)
-  isActive   Boolean   @default(true) @map("is_active")
-  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String    @id @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  parentId      String?   @map("parent_id") @db.Uuid
+  name          String    @db.VarChar(120)
+  nameSecondary String?   @map("name_secondary") @db.VarChar(120)
+  isActive      Boolean   @default(true) @map("is_active")
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   parent   Category?  @relation("CategoryTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
@@ -793,13 +885,14 @@ model Category {
 }
 
 model Brand {
-  id         String    @id @db.Uuid
-  tenantId   String    @map("tenant_id") @db.Uuid
-  name       String    @db.VarChar(120)
-  isActive   Boolean   @default(true) @map("is_active")
-  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String    @id @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  name          String    @db.VarChar(120)
+  nameSecondary String?   @map("name_secondary") @db.VarChar(120)
+  isActive      Boolean   @default(true) @map("is_active")
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   products Product[]
@@ -816,6 +909,7 @@ model Unit {
   tenantId      String   @map("tenant_id") @db.Uuid
   code          String   @db.VarChar(24)
   name          String   @db.VarChar(80)
+  nameSecondary String?  @map("name_secondary") @db.VarChar(80)
   allowsDecimal Boolean  @default(false) @map("allows_decimal")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -841,6 +935,7 @@ model Product {
   sku                 String    @db.VarChar(64)
   barcode             String?   @db.VarChar(128)
   name                String    @db.VarChar(200)
+  nameSecondary       String?   @map("name_secondary") @db.VarChar(200)
   categoryId          String?   @map("category_id") @db.Uuid
   brandId             String?   @map("brand_id") @db.Uuid
   baseUnitId          String    @map("base_unit_id") @db.Uuid
@@ -870,6 +965,7 @@ model Product {
   @@unique([tenantId, id])
   @@unique([tenantId, sku])
   @@index([tenantId, name])
+  @@index([tenantId, nameSecondary])
   @@index([tenantId, categoryId])
   @@index([tenantId, brandId])
   @@index([tenantId, isActive])
@@ -975,6 +1071,7 @@ model Supplier {
   tenantId         String    @map("tenant_id") @db.Uuid
   code             String    @db.VarChar(64)
   name             String    @db.VarChar(160)
+  nameSecondary    String?   @map("name_secondary") @db.VarChar(160)
   phone            String?   @db.VarChar(32)
   email            String?   @db.VarChar(255)
   address          String?   @db.Text
@@ -1198,22 +1295,22 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id                        String   @id @db.Uuid
-  tenantId                  String   @map("tenant_id") @db.Uuid
-  invoiceId                 String   @map("invoice_id") @db.Uuid
-  productId                 String?  @map("product_id") @db.Uuid
-  descriptionSnapshot       String   @map("description_snapshot") @db.VarChar(255)
-  unitId                    String   @map("unit_id") @db.Uuid
-  quantity                  Decimal  @db.Decimal(18, 4)
-  conversionFactor          Decimal  @map("conversion_factor") @db.Decimal(18, 4)
-  baseQuantity              Decimal  @map("base_quantity") @db.Decimal(18, 4)
-  catalogUnitPrice          Decimal  @map("catalog_unit_price") @db.Decimal(18, 4)
-  actualUnitPrice           Decimal  @map("actual_unit_price") @db.Decimal(18, 4)
-  discountAmount            Decimal  @default(0) @map("discount_amount") @db.Decimal(18, 4)
-  taxRate                   Decimal  @default(0) @map("tax_rate") @db.Decimal(5, 2)
-  taxAmount                 Decimal  @default(0) @map("tax_amount") @db.Decimal(18, 4)
-  lineTotal                 Decimal  @map("line_total") @db.Decimal(18, 4)
-  priceOverrideApprovedById String?  @map("price_override_approved_by_id") @db.Uuid
+  id                        String  @id @db.Uuid
+  tenantId                  String  @map("tenant_id") @db.Uuid
+  invoiceId                 String  @map("invoice_id") @db.Uuid
+  productId                 String? @map("product_id") @db.Uuid
+  descriptionSnapshot       String  @map("description_snapshot") @db.VarChar(255)
+  unitId                    String  @map("unit_id") @db.Uuid
+  quantity                  Decimal @db.Decimal(18, 4)
+  conversionFactor          Decimal @map("conversion_factor") @db.Decimal(18, 4)
+  baseQuantity              Decimal @map("base_quantity") @db.Decimal(18, 4)
+  catalogUnitPrice          Decimal @map("catalog_unit_price") @db.Decimal(18, 4)
+  actualUnitPrice           Decimal @map("actual_unit_price") @db.Decimal(18, 4)
+  discountAmount            Decimal @default(0) @map("discount_amount") @db.Decimal(18, 4)
+  taxRate                   Decimal @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount                 Decimal @default(0) @map("tax_amount") @db.Decimal(18, 4)
+  lineTotal                 Decimal @map("line_total") @db.Decimal(18, 4)
+  priceOverrideApprovedById String? @map("price_override_approved_by_id") @db.Uuid
 
   tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   invoice     Invoice           @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
@@ -1360,21 +1457,21 @@ model Receipt {
 }
 
 model SalesReturn {
-  id                  String               @id @db.Uuid
-  tenantId            String               @map("tenant_id") @db.Uuid
-  branchId            String               @map("branch_id") @db.Uuid
-  invoiceId           String               @map("invoice_id") @db.Uuid
-  customerId          String               @map("customer_id") @db.Uuid
-  returnNumber        String               @map("return_number") @db.VarChar(64)
-  reason              String               @db.Text
-  totalRefundAmount   Decimal              @map("total_refund_amount") @db.Decimal(18, 4)
-  arCreditApplied       Decimal              @default(0) @map("ar_credit_applied") @db.Decimal(18, 4)
-  netSettlementAmount   Decimal              @default(0) @map("net_settlement_amount") @db.Decimal(18, 4)
-  loyaltyRefundDeduction Decimal             @default(0) @map("loyalty_refund_deduction") @db.Decimal(18, 4)
-  settlementType        ReturnSettlementType @map("settlement_type")
-  idempotencyKey      String?              @map("idempotency_key") @db.VarChar(128)
-  createdById         String               @map("created_by_id") @db.Uuid
-  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                     String               @id @db.Uuid
+  tenantId               String               @map("tenant_id") @db.Uuid
+  branchId               String               @map("branch_id") @db.Uuid
+  invoiceId              String               @map("invoice_id") @db.Uuid
+  customerId             String               @map("customer_id") @db.Uuid
+  returnNumber           String               @map("return_number") @db.VarChar(64)
+  reason                 String               @db.Text
+  totalRefundAmount      Decimal              @map("total_refund_amount") @db.Decimal(18, 4)
+  arCreditApplied        Decimal              @default(0) @map("ar_credit_applied") @db.Decimal(18, 4)
+  netSettlementAmount    Decimal              @default(0) @map("net_settlement_amount") @db.Decimal(18, 4)
+  loyaltyRefundDeduction Decimal              @default(0) @map("loyalty_refund_deduction") @db.Decimal(18, 4)
+  settlementType         ReturnSettlementType @map("settlement_type")
+  idempotencyKey         String?              @map("idempotency_key") @db.VarChar(128)
+  createdById            String               @map("created_by_id") @db.Uuid
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   branch   Branch            @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -1561,19 +1658,19 @@ model LoyaltyPointLot {
 }
 
 model ImportBatch {
-  id            String            @id @db.Uuid
-  tenantId      String            @map("tenant_id") @db.Uuid
-  importType    ImportBatchType   @map("import_type")
-  attachmentId  String?           @map("attachment_id") @db.Uuid
-  filename      String            @db.VarChar(255)
-  status        ImportBatchStatus @default(PREVIEWED)
-  totalRows     Int               @map("total_rows")
-  validRows     Int               @map("valid_rows")
-  errorSummary  Json?             @map("error_summary")
-  previewData   Json?             @map("preview_data")
-  importedById  String            @map("imported_by_id") @db.Uuid
-  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  committedAt   DateTime?         @map("committed_at") @db.Timestamptz(6)
+  id           String            @id @db.Uuid
+  tenantId     String            @map("tenant_id") @db.Uuid
+  importType   ImportBatchType   @map("import_type")
+  attachmentId String?           @map("attachment_id") @db.Uuid
+  filename     String            @db.VarChar(255)
+  status       ImportBatchStatus @default(PREVIEWED)
+  totalRows    Int               @map("total_rows")
+  validRows    Int               @map("valid_rows")
+  errorSummary Json?             @map("error_summary")
+  previewData  Json?             @map("preview_data")
+  importedById String            @map("imported_by_id") @db.Uuid
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  committedAt  DateTime?         @map("committed_at") @db.Timestamptz(6)
 
   tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   attachment FileAttachment? @relation(fields: [tenantId, attachmentId], references: [tenantId, id], onDelete: Restrict)
@@ -1591,13 +1688,14 @@ model ImportBatch {
 // =============================================================================
 
 model ExpenseCategory {
-  id         String    @id @db.Uuid
-  tenantId   String    @map("tenant_id") @db.Uuid
-  name       String    @db.VarChar(120)
-  isActive   Boolean   @default(true) @map("is_active")
-  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String    @id @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  name          String    @db.VarChar(120)
+  nameSecondary String?   @map("name_secondary") @db.VarChar(120)
+  isActive      Boolean   @default(true) @map("is_active")
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   expenses Expense[]

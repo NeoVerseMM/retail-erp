@@ -1,3 +1,5 @@
+import '../../../core/preferences/preferences_models.dart';
+
 enum AppActorType {
   customer,
   staff,
@@ -14,18 +16,26 @@ enum AppActorType {
 }
 
 class AuthUser {
-  const AuthUser({required this.id, required this.fullName, this.email, this.phone});
+  const AuthUser({
+    required this.id,
+    required this.fullName,
+    this.email,
+    this.phone,
+    this.platformRole,
+  });
 
   final String id;
   final String fullName;
   final String? email;
   final String? phone;
+  final String? platformRole;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
     id: json['id'] as String? ?? '',
     fullName: json['fullName'] as String? ?? '',
     email: json['email'] as String?,
     phone: json['phone'] as String?,
+    platformRole: json['platformRole'] as String?,
   );
 }
 
@@ -38,12 +48,18 @@ class AuthTenant {
     required this.defaultCurrency,
     required this.currencyScale,
     required this.timezone,
+    this.nameSecondary,
+    this.workspaceMode = AppWorkspaceMode.live,
+    this.organizationGroupSlug,
   });
 
   final String id;
   final String slug;
   final String name;
+  final String? nameSecondary;
   final String status;
+  final AppWorkspaceMode workspaceMode;
+  final String? organizationGroupSlug;
   final String defaultCurrency;
   final int currencyScale;
   final String timezone;
@@ -52,7 +68,10 @@ class AuthTenant {
     id: json['id'] as String? ?? '',
     slug: json['slug'] as String? ?? '',
     name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
     status: json['status'] as String? ?? 'ACTIVE',
+    workspaceMode: AppWorkspaceMode.fromApi(json['workspaceMode'] as String?),
+    organizationGroupSlug: json['organizationGroupSlug'] as String?,
     defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
     currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
     timezone: json['timezone'] as String? ?? 'Asia/Yangon',
@@ -65,17 +84,20 @@ class AuthCustomerSummary {
     required this.code,
     required this.name,
     required this.phone,
+    this.nameSecondary,
   });
 
   final String id;
   final String code;
   final String name;
+  final String? nameSecondary;
   final String phone;
 
   factory AuthCustomerSummary.fromJson(Map<String, dynamic> json) => AuthCustomerSummary(
     id: json['id'] as String? ?? '',
     code: json['code'] as String? ?? '',
     name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
     phone: json['phone'] as String? ?? '',
   );
 }
@@ -92,13 +114,19 @@ class StaffMembership {
     required this.timezone,
     required this.isOwner,
     required this.status,
+    this.tenantNameSecondary,
+    this.workspaceMode = AppWorkspaceMode.live,
+    this.organizationGroupSlug,
   });
 
   final String membershipId;
   final String tenantId;
   final String tenantSlug;
   final String tenantName;
+  final String? tenantNameSecondary;
   final String tenantStatus;
+  final AppWorkspaceMode workspaceMode;
+  final String? organizationGroupSlug;
   final String defaultCurrency;
   final int currencyScale;
   final String timezone;
@@ -110,7 +138,10 @@ class StaffMembership {
     tenantId: json['tenantId'] as String? ?? '',
     tenantSlug: json['tenantSlug'] as String? ?? '',
     tenantName: json['tenantName'] as String? ?? '',
+    tenantNameSecondary: json['tenantNameSecondary'] as String?,
     tenantStatus: json['tenantStatus'] as String? ?? 'ACTIVE',
+    workspaceMode: AppWorkspaceMode.fromApi(json['workspaceMode'] as String?),
+    organizationGroupSlug: json['organizationGroupSlug'] as String?,
     defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
     currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
     timezone: json['timezone'] as String? ?? 'Asia/Yangon',
@@ -132,6 +163,8 @@ class AuthSession {
     this.maxDiscountPercent,
     this.memberships = const <StaffMembership>[],
     this.permissions = const <String>[],
+    this.preferences,
+    this.portalPreferences,
   });
 
   final AppActorType actorType;
@@ -145,8 +178,27 @@ class AuthSession {
   final String? maxDiscountPercent;
   final List<StaffMembership> memberships;
   final List<String> permissions;
+  final UserPreferences? preferences;
+  final PortalPreferences? portalPreferences;
 
   bool hasPermission(String code) => permissions.contains(code);
+
+  AuthSession copyWith({UserPreferences? preferences, PortalPreferences? portalPreferences}) =>
+      AuthSession(
+        actorType: actorType,
+        audience: audience,
+        requiresTenantSelection: requiresTenantSelection,
+        user: user,
+        tenant: tenant,
+        customer: customer,
+        branchId: branchId,
+        allowedBranchIds: allowedBranchIds,
+        maxDiscountPercent: maxDiscountPercent,
+        memberships: memberships,
+        permissions: permissions,
+        preferences: preferences ?? this.preferences,
+        portalPreferences: portalPreferences ?? this.portalPreferences,
+      );
 
   factory AuthSession.fromJson(Map<String, dynamic> json) {
     final rawMemberships = json['memberships'] as List<dynamic>? ?? const <dynamic>[];
@@ -155,6 +207,8 @@ class AuthSession {
     final tenantMap = json['tenant'] as Map<String, dynamic>?;
     final customerMap = json['customer'] as Map<String, dynamic>?;
     final userMap = json['user'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final prefsMap = json['preferences'] as Map<String, dynamic>?;
+    final portalPrefsMap = json['portalPreferences'] as Map<String, dynamic>?;
     final actorType = AppActorType.fromApi(json['actorType'] as String? ?? '');
 
     return AuthSession(
@@ -173,6 +227,8 @@ class AuthSession {
           .map(StaffMembership.fromJson)
           .toList(growable: false),
       permissions: rawPermissions.map((e) => e.toString()).toList(growable: false),
+      preferences: prefsMap != null ? UserPreferences.fromJson(prefsMap) : null,
+      portalPreferences: portalPrefsMap != null ? PortalPreferences.fromJson(portalPrefsMap) : null,
     );
   }
 }

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { roundMoney } from "@retail-erp/shared-utils";
+import { buildMyanmarSearchVariants, roundMoney } from "@retail-erp/shared-utils";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type {
@@ -16,6 +16,7 @@ function mapCategory(row: {
   id: string;
   tenantId: string;
   name: string;
+  nameSecondary: string | null;
   isActive: boolean;
   archivedAt: Date | null;
   createdAt: Date;
@@ -25,6 +26,7 @@ function mapCategory(row: {
     id: row.id,
     tenantId: row.tenantId,
     name: row.name,
+    nameSecondary: row.nameSecondary,
     isActive: row.isActive,
     archivedAt: row.archivedAt,
     createdAt: row.createdAt,
@@ -137,11 +139,19 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
     readonly totalItems: number;
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
+    const variants = filter.search ? buildMyanmarSearchVariants(filter.search) : [];
     const where: Prisma.ExpenseCategoryWhereInput = {
       tenantId: filter.tenantId,
       ...(!filter.includeArchived ? { archivedAt: null } : {}),
       ...(filter.isActive !== undefined ? { isActive: filter.isActive } : {}),
-      ...(filter.search ? { name: { contains: filter.search.trim(), mode: "insensitive" } } : {}),
+      ...(variants.length > 0
+        ? {
+            OR: variants.flatMap((variant) => [
+              { name: { contains: variant, mode: "insensitive" } },
+              { nameSecondary: { contains: variant, mode: "insensitive" } },
+            ]),
+          }
+        : {}),
     };
 
     const totalItems = await tx.expenseCategory.count({ where });
@@ -178,6 +188,7 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
     readonly id: string;
     readonly tenantId: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly isActive: boolean;
   }): Promise<ExpenseCategoryRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
@@ -186,6 +197,7 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
         id: input.id,
         tenantId: input.tenantId,
         name: input.name,
+        nameSecondary: input.nameSecondary ?? null,
         isActive: input.isActive,
       },
     });
@@ -197,6 +209,7 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
     id: string,
     patch: {
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly isActive?: boolean;
       readonly archivedAt?: Date | null;
     },
@@ -213,6 +226,7 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
       where: { tenantId_id: { tenantId, id } },
       data: {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.nameSecondary !== undefined ? { nameSecondary: patch.nameSecondary } : {}),
         ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
         ...(patch.archivedAt !== undefined ? { archivedAt: patch.archivedAt } : {}),
       },
@@ -234,6 +248,7 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
       : filter.allowedBranchIds
         ? { branchId: { in: [...filter.allowedBranchIds] } }
         : {};
+    const searchVariants = filter.search ? buildMyanmarSearchVariants(filter.search) : [];
 
     const where: Prisma.ExpenseWhereInput = {
       tenantId: filter.tenantId,
@@ -241,13 +256,14 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
       ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
       ...(filter.status ? { status: filter.status } : {}),
       ...(filter.fromDate || filter.toDate ? { incurredAt: incurredAtFilter } : {}),
-      ...(filter.search
+      ...(searchVariants.length > 0
         ? {
-            OR: [
-              { expenseNumber: { contains: filter.search.trim(), mode: "insensitive" } },
-              { description: { contains: filter.search.trim(), mode: "insensitive" } },
-              { category: { name: { contains: filter.search.trim(), mode: "insensitive" } } },
-            ],
+            OR: searchVariants.flatMap((variant) => [
+              { expenseNumber: { contains: variant, mode: "insensitive" } },
+              { description: { contains: variant, mode: "insensitive" } },
+              { category: { name: { contains: variant, mode: "insensitive" } } },
+              { category: { nameSecondary: { contains: variant, mode: "insensitive" } } },
+            ]),
           }
         : {}),
     };

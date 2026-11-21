@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import {
   addMoney,
   compareDecimal,
+  formatInvoiceDescriptionSnapshot,
   multiplyMoney,
   roundMoney,
   subtractMoney,
@@ -330,13 +331,18 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         ? invRow.quantityOnHand.minus(invRow.reservedQuantity).toFixed(4)
         : "0.0000";
 
+      const bilingualSnapshot = formatInvoiceDescriptionSnapshot(
+        product.name,
+        product.nameSecondary,
+      );
+
       if (!item.unitId || item.unitId === product.baseUnitId) {
         return {
           productId: product.id,
           sku: product.sku,
           unitId: product.baseUnit.id,
           unitCode: product.baseUnit.code,
-          descriptionSnapshot: product.name,
+          descriptionSnapshot: bilingualSnapshot,
           unitAllowsDecimal: product.baseUnit.allowsDecimal,
           conversionFactor: "1.0000",
           catalogUnitPrice: product.defaultSellingPrice.toFixed(4),
@@ -364,7 +370,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         sku: product.sku,
         unitId: conversion.unit.id,
         unitCode: conversion.unit.code,
-        descriptionSnapshot: product.name,
+        descriptionSnapshot: bilingualSnapshot,
         unitAllowsDecimal: conversion.unit.allowsDecimal,
         conversionFactor: factor,
         catalogUnitPrice,
@@ -1533,7 +1539,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       productIds.length > 0
         ? await tx.product.findMany({
             where: { tenantId: input.tenantId, id: { in: productIds } },
-            select: { id: true, name: true, baseUnitId: true },
+            select: { id: true, name: true, nameSecondary: true, baseUnitId: true },
           })
         : [];
     const conversions =
@@ -1584,7 +1590,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
 
       return {
         productId: product.id,
-        productName: product.name,
+        productName: formatInvoiceDescriptionSnapshot(product.name, product.nameSecondary),
         unitId: unit.id,
         unitAllowsDecimal: unit.allowsDecimal,
         conversionFactor,

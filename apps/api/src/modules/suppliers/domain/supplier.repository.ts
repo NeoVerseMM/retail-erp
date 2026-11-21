@@ -3,6 +3,7 @@ export interface SupplierRecord {
   readonly tenantId: string;
   readonly code: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly phone: string | null;
   readonly email: string | null;
   readonly address: string | null;
@@ -34,6 +35,7 @@ export interface SupplierRepositoryPort {
     readonly tenantId: string;
     readonly code: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly phone: string | null;
     readonly email: string | null;
     readonly address: string | null;
@@ -44,6 +46,7 @@ export interface SupplierRepositoryPort {
     patch: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;

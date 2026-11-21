@@ -18,6 +18,7 @@ import {
   formatMoneyDisplay,
 } from "@/components/responsive-table";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type PaymentItem = components["schemas"]["PaymentItemDto"];
@@ -27,6 +28,7 @@ type TabMode = "payments" | "receipts";
 export default function AdminPaymentsPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName, locale, localizeStatus } = useI18n();
   const canReadReceipts = hasPermission("receipts.read");
   const canWritePayment = hasPermission("payments.write");
   const canVoid = hasPermission("invoices.void");
@@ -344,12 +346,11 @@ export default function AdminPaymentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Customer Payments, Allocations &amp; Receipts
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+            {t.pages.payments.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Collect AR settlements across multiple invoices (N:M), manage store overpayments, and
-            print immutable receipts (PAY / RCP).
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {t.pages.payments.subtitle}
           </p>
         </div>
 
@@ -429,7 +430,7 @@ export default function AdminPaymentsPage() {
                       >
                         {customers.map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.code} — {c.name}
+                            {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
                           </option>
                         ))}
                       </select>
@@ -588,7 +589,7 @@ export default function AdminPaymentsPage() {
                             {formatMoneyDisplay(p.unallocatedAmount, currencyScale, currency)}
                           </td>
                           <td data-label="Status" className="text-xs">
-                            {p.status}
+                            {locale === "MY" ? localizeStatus(p.status) : p.status}
                           </td>
                           <td data-label="Actions" className="space-x-1.5 whitespace-nowrap">
                             {p.receiptId ? (

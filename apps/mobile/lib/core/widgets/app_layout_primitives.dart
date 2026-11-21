@@ -3,6 +3,61 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
+/// Renders [leading] and an optional [trailing] widget side-by-side at default
+/// text scales, stacking [trailing] below [leading] at high accessibility
+/// text scales (`> 1.35`) or tight container widths to avoid horizontal squeeze.
+class AppResponsiveHeader extends StatelessWidget {
+  const AppResponsiveHeader({
+    super.key,
+    required this.leading,
+    this.trailing,
+    this.horizontalSpacing = AppSpacing.sm,
+    this.verticalSpacing = AppSpacing.sm,
+    this.minHorizontalWidth = 260,
+    this.rowCrossAxisAlignment = CrossAxisAlignment.start,
+  });
+
+  final Widget leading;
+  final Widget? trailing;
+  final double horizontalSpacing;
+  final double verticalSpacing;
+  final double minHorizontalWidth;
+  final CrossAxisAlignment rowCrossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (trailing == null) {
+      return leading;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(1);
+        final stack = textScale > 1.35 || constraints.maxWidth < minHorizontalWidth;
+        if (stack) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              leading,
+              SizedBox(height: verticalSpacing),
+              trailing!,
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: rowCrossAxisAlignment,
+          children: <Widget>[
+            Expanded(child: leading),
+            SizedBox(width: horizontalSpacing),
+            trailing!,
+          ],
+        );
+      },
+    );
+  }
+}
+
 class AppSectionHeader extends StatelessWidget {
   const AppSectionHeader({super.key, required this.title, this.actionLabel, this.onActionPressed});
 
@@ -13,25 +68,29 @@ class AppSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(title, style: AppTypography.sectionTitle(colors.textPrimary)),
-          ),
+    final isMyanmar = context.isMyanmarLocale;
+    return AppResponsiveHeader(
+      rowCrossAxisAlignment: CrossAxisAlignment.center,
+      verticalSpacing: AppSpacing.xs,
+      leading: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
         ),
-        if (actionLabel != null && onActionPressed != null)
-          TextButton(
-            onPressed: onActionPressed,
-            style: TextButton.styleFrom(
-              foregroundColor: colors.accent,
-              minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            ),
-            child: Text(actionLabel!),
-          ),
-      ],
+      ),
+      trailing: actionLabel != null && onActionPressed != null
+          ? TextButton(
+              onPressed: onActionPressed,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.accent,
+                minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                textStyle: AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
+              ),
+              child: Text(actionLabel!),
+            )
+          : null,
     );
   }
 }
@@ -55,8 +114,11 @@ class AppKeyValueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final resolvedValueStyle = (valueStyle ?? AppTypography.bodyStrong(colors.textPrimary))
-        .copyWith(fontFeatures: AppTypography.tabularFeatures);
+    final isMyanmar = context.isMyanmarLocale;
+    final resolvedValueStyle =
+        (valueStyle ?? AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar)).copyWith(
+          fontFeatures: AppTypography.tabularFeatures,
+        );
 
     return MergeSemantics(
       child: Padding(
@@ -64,7 +126,16 @@ class AppKeyValueRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(flex: 5, child: Text(label, style: AppTypography.body(colors.textSecondary))),
+            Expanded(
+              flex: 5,
+              child: Text(
+                label,
+                style: AppTypography.body(
+                  colors.textSecondary,
+                  myanmar: isMyanmar,
+                ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+              ),
+            ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               flex: 6,

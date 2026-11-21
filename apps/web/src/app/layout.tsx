@@ -1,6 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { I18nProvider } from "@/i18n/i18n-provider";
 import { AuthProvider } from "@/providers/auth-provider";
+import { PreferencesProvider } from "@/providers/preferences-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import "./globals.css";
 
@@ -9,16 +11,24 @@ export const metadata: Metadata = {
   description: "Multi-tenant Retail ERP Administration Web Portal",
 };
 
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+};
+
 interface RootLayoutProps {
   readonly children: ReactNode;
 }
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <html lang="en" data-locale="EN" data-density="COMFORTABLE" suppressHydrationWarning>
+      <body className="min-h-screen antialiased">
         <QueryProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <PreferencesProvider>
+              <I18nProvider>{children}</I18nProvider>
+            </PreferencesProvider>
+          </AuthProvider>
         </QueryProvider>
       </body>
     </html>

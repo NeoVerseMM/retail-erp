@@ -9,10 +9,12 @@ class QueuedCheckoutLine {
     required this.productName,
     required this.unitId,
     required this.quantity,
+    this.productNameSecondary,
   });
 
   final String productId;
   final String productName;
+  final String? productNameSecondary;
   final String unitId;
   final String quantity;
 
@@ -25,6 +27,7 @@ class QueuedCheckoutLine {
   Map<String, Object?> toStorageJson() => <String, Object?>{
     'productId': productId,
     'productName': productName,
+    if (productNameSecondary != null) 'productNameSecondary': productNameSecondary,
     'unitId': unitId,
     'quantity': quantity,
   };
@@ -32,6 +35,7 @@ class QueuedCheckoutLine {
   factory QueuedCheckoutLine.fromJson(Map<String, dynamic> json) => QueuedCheckoutLine(
     productId: json['productId'] as String? ?? '',
     productName: json['productName'] as String? ?? '',
+    productNameSecondary: json['productNameSecondary'] as String?,
     unitId: json['unitId'] as String? ?? '',
     quantity: json['quantity'] as String? ?? '1',
   );
@@ -64,6 +68,7 @@ class QueuedCheckoutItem {
     required this.items,
     required this.payments,
     required this.queuedAtIso,
+    this.customerNameSecondary,
     this.notes,
     this.retryCount = 0,
     this.lastError,
@@ -73,6 +78,7 @@ class QueuedCheckoutItem {
   final String branchId;
   final String customerId;
   final String customerName;
+  final String? customerNameSecondary;
   final String estimatedTotal;
   final List<QueuedCheckoutLine> items;
   final List<QueuedCheckoutPayment> payments;
@@ -95,6 +101,7 @@ class QueuedCheckoutItem {
     'branchId': branchId,
     'customerId': customerId,
     'customerName': customerName,
+    if (customerNameSecondary != null) 'customerNameSecondary': customerNameSecondary,
     'estimatedTotal': estimatedTotal,
     'items': items.map((i) => i.toStorageJson()).toList(growable: false),
     'payments': payments.map((p) => p.toJson()).toList(growable: false),
@@ -109,6 +116,7 @@ class QueuedCheckoutItem {
     branchId: json['branchId'] as String? ?? '',
     customerId: json['customerId'] as String? ?? '',
     customerName: json['customerName'] as String? ?? '',
+    customerNameSecondary: json['customerNameSecondary'] as String?,
     estimatedTotal: json['estimatedTotal'] as String? ?? '0',
     items: (json['items'] as List<dynamic>? ?? const <dynamic>[])
         .map((e) => QueuedCheckoutLine.fromJson(e as Map<String, dynamic>))
@@ -127,6 +135,7 @@ class QueuedCheckoutItem {
     branchId: branchId,
     customerId: customerId,
     customerName: customerName,
+    customerNameSecondary: customerNameSecondary,
     estimatedTotal: estimatedTotal,
     items: items,
     payments: payments,
@@ -181,6 +190,7 @@ class OfflineCheckoutQueue {
     required String estimatedTotal,
     required List<QueuedCheckoutLine> items,
     required List<QueuedCheckoutPayment> payments,
+    String? customerNameSecondary,
     String? idempotencyKey,
     String? notes,
     String? lastError,
@@ -198,6 +208,7 @@ class OfflineCheckoutQueue {
       branchId: branchId,
       customerId: customerId,
       customerName: customerName,
+      customerNameSecondary: customerNameSecondary,
       estimatedTotal: estimatedTotal,
       items: items,
       payments: payments,

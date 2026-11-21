@@ -21,6 +21,24 @@ export abstract class DomainError extends Error {
   }
 }
 
+export class BadRequestDomainError extends DomainError {
+  readonly code: string;
+  readonly statusCode = 400;
+
+  constructor(
+    message: string,
+    code = "BAD_REQUEST",
+    details?: ReadonlyArray<{
+      readonly field?: string;
+      readonly message: string;
+      readonly code?: string;
+    }>,
+  ) {
+    super(message, details);
+    this.code = code;
+  }
+}
+
 export class ValidationDomainError extends DomainError {
   readonly code: string;
   readonly statusCode = 422;

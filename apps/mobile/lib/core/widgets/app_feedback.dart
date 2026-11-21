@@ -1,30 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_button.dart';
 import 'app_card.dart';
 
 class AppLoadingState extends StatelessWidget {
-  const AppLoadingState({super.key, this.message = 'Loading...'});
+  const AppLoadingState({super.key, this.message});
 
-  final String message;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final resolvedMessage = message ?? context.l10n.loadingLabel;
     return Center(
       child: Semantics(
         container: true,
         liveRegion: true,
-        label: message,
+        label: resolvedMessage,
         child: ExcludeSemantics(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               CircularProgressIndicator(color: colors.accent),
               const SizedBox(height: AppSpacing.md),
-              Text(message, style: AppTypography.body(colors.textSecondary)),
+              Text(
+                resolvedMessage,
+                textAlign: TextAlign.center,
+                style: AppTypography.body(colors.textSecondary, myanmar: context.isMyanmarLocale),
+              ),
             ],
           ),
         ),
@@ -52,6 +58,7 @@ class AppEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final isMyanmar = context.isMyanmarLocale;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -67,13 +74,13 @@ class AppEmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.sectionTitle(colors.textPrimary),
+              style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: AppTypography.body(colors.textSecondary),
+              style: AppTypography.body(colors.textSecondary, myanmar: isMyanmar),
             ),
             if (actionLabel != null && onAction != null) ...<Widget>[
               const SizedBox(height: AppSpacing.lg),
@@ -100,6 +107,8 @@ class AppErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
     return AppCard(
       backgroundColor: colors.dangerSoft,
       borderColor: colors.danger,
@@ -116,13 +125,16 @@ class AppErrorBanner extends StatelessWidget {
                 child: Semantics(
                   container: true,
                   liveRegion: true,
-                  child: Text(message, style: AppTypography.bodyStrong(colors.danger)),
+                  child: Text(
+                    message,
+                    style: AppTypography.bodyStrong(colors.danger, myanmar: isMyanmar),
+                  ),
                 ),
               ),
               if (onDismiss != null)
                 IconButton(
                   icon: Icon(Icons.close, size: 18, color: colors.danger),
-                  tooltip: 'Dismiss error',
+                  tooltip: l10n.dismissErrorTooltip,
                   onPressed: onDismiss,
                   constraints: const BoxConstraints(
                     minWidth: AppTouchTarget.minSize,
@@ -133,7 +145,11 @@ class AppErrorBanner extends StatelessWidget {
           ),
           if (onRetry != null) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
-            AppButton(label: 'Retry', variant: AppButtonVariant.secondary, onPressed: onRetry),
+            AppButton(
+              label: l10n.retryLabel,
+              variant: AppButtonVariant.secondary,
+              onPressed: onRetry,
+            ),
           ],
         ],
       ),
@@ -156,6 +172,8 @@ class AppOfflineSyncBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
     final copyBlock = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -169,13 +187,13 @@ class AppOfflineSyncBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '$pendingCount queued offline checkout${pendingCount == 1 ? '' : 's'}',
-                  style: AppTypography.bodyStrong(colors.loyalty),
+                  l10n.queuedOfflineMessage(pendingCount),
+                  style: AppTypography.bodyStrong(colors.loyalty, myanmar: isMyanmar),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Original Idempotency-Key preserved for safe retry.',
-                  style: AppTypography.caption(colors.textSecondary),
+                  l10n.offlineKeyPreservedHint,
+                  style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
                 ),
               ],
             ),
@@ -199,7 +217,7 @@ class AppOfflineSyncBanner extends StatelessWidget {
                 copyBlock,
                 const SizedBox(height: AppSpacing.md),
                 AppButton(
-                  label: 'Sync Now',
+                  label: l10n.syncNowLabel,
                   fullWidth: true,
                   isLoading: isSyncing,
                   onPressed: onSyncPressed,
@@ -211,7 +229,7 @@ class AppOfflineSyncBanner extends StatelessWidget {
             children: <Widget>[
               Expanded(child: copyBlock),
               const SizedBox(width: AppSpacing.sm),
-              AppButton(label: 'Sync Now', isLoading: isSyncing, onPressed: onSyncPressed),
+              AppButton(label: l10n.syncNowLabel, isLoading: isSyncing, onPressed: onSyncPressed),
             ],
           );
         },

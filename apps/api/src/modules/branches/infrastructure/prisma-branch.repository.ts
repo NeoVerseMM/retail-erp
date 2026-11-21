@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
@@ -11,6 +12,7 @@ export class PrismaBranchRepository implements BranchRepositoryPort {
   async listPaginated(filter: {
     readonly allowedBranchIds?: readonly string[];
     readonly isActive?: boolean;
+    readonly search?: string;
     readonly page: number;
     readonly limit: number;
     readonly sortOrder: "asc" | "desc";
@@ -19,9 +21,19 @@ export class PrismaBranchRepository implements BranchRepositoryPort {
     readonly totalItems: number;
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
+    const searchVariants = filter.search ? buildMyanmarSearchVariants(filter.search) : [];
     const where: Prisma.BranchWhereInput = {
       ...(filter.allowedBranchIds ? { id: { in: [...filter.allowedBranchIds] } } : {}),
       ...(filter.isActive !== undefined ? { isActive: filter.isActive } : {}),
+      ...(searchVariants.length > 0
+        ? {
+            OR: searchVariants.flatMap((variant) => [
+              { code: { contains: variant, mode: "insensitive" } },
+              { name: { contains: variant, mode: "insensitive" } },
+              { nameSecondary: { contains: variant, mode: "insensitive" } },
+            ]),
+          }
+        : {}),
     };
 
     const items = await tx.branch.findMany({
@@ -56,6 +68,7 @@ export class PrismaBranchRepository implements BranchRepositoryPort {
     readonly tenantId: string;
     readonly code: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly address?: string | null;
     readonly phone?: string | null;
     readonly isDefault: boolean;
@@ -69,6 +82,7 @@ export class PrismaBranchRepository implements BranchRepositoryPort {
           tenantId: input.tenantId,
           code: input.code,
           name: input.name,
+          nameSecondary: input.nameSecondary ?? null,
           address: input.address ?? null,
           phone: input.phone ?? null,
           isDefault: input.isDefault,
@@ -90,6 +104,7 @@ export class PrismaBranchRepository implements BranchRepositoryPort {
     id: string,
     patch: {
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly address?: string | null;
       readonly phone?: string | null;
       readonly isDefault?: boolean;

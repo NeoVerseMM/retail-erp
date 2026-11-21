@@ -1,13 +1,29 @@
+export interface PortalPreferencesRecord {
+  readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
+  readonly locale: "EN" | "MY";
+  readonly updatedAt: Date;
+}
+
+export interface UpdatePortalPreferencesInput {
+  readonly tenantId: string;
+  readonly customerId: string;
+  readonly customerUserId: string;
+  readonly themeMode?: "LIGHT" | "DARK" | "SYSTEM";
+  readonly locale?: "EN" | "MY";
+}
+
 export interface PortalCustomerProfileRecord {
   readonly customerId: string;
   readonly customerUserId: string;
   readonly tenantId: string;
   readonly tenantSlug: string;
   readonly tenantName: string;
+  readonly tenantNameSecondary: string | null;
   readonly defaultCurrency: string;
   readonly currencyScale: number;
   readonly code: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly phone: string;
   readonly email: string | null;
   readonly address: string | null;
@@ -16,6 +32,7 @@ export interface PortalCustomerProfileRecord {
   readonly loyaltyBalance: string;
   readonly isActive: boolean;
   readonly lastLoginAt: Date | null;
+  readonly preferences: PortalPreferencesRecord;
 }
 
 export interface PortalInvoiceSummaryRecord {
@@ -111,6 +128,8 @@ export interface CustomerPortalRepositoryPort {
     customerId: string,
     customerUserId: string,
   ): Promise<PortalCustomerProfileRecord | null>;
+
+  updateOwnPreferences(input: UpdatePortalPreferencesInput): Promise<PortalPreferencesRecord>;
 
   listOwnInvoices(input: {
     readonly customerId: string;

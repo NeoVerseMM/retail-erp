@@ -15,6 +15,7 @@ import {
   formatMoneyDisplay,
 } from "@/components/responsive-table";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type CustomerItem = components["schemas"]["CustomerItemDto"];
@@ -22,6 +23,7 @@ type CustomerItem = components["schemas"]["CustomerItemDto"];
 export default function AdminCustomersPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName } = useI18n();
   const canRead = hasPermission("customers.read");
   const canWrite = hasPermission("customers.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -33,6 +35,7 @@ export default function AdminCustomersPage() {
   // Create customer form
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [nameSecondary, setNameSecondary] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
@@ -92,6 +95,7 @@ export default function AdminCustomersPage() {
         body: {
           code: code.trim().toUpperCase(),
           name: name.trim(),
+          nameSecondary: nameSecondary.trim() || null,
           phone: phone.trim() || null,
           email: email.trim() || null,
           address: address.trim() || null,
@@ -106,6 +110,7 @@ export default function AdminCustomersPage() {
     onSuccess: (created) => {
       setCode("");
       setName("");
+      setNameSecondary("");
       setPhone("");
       setEmail("");
       setAddress("");
@@ -239,10 +244,11 @@ export default function AdminCustomersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Customers &amp; Accounts Receivable</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Manage credit customers, open AR balances, store credit notes, and Mobile App Customer
-          Portal credentials (Phone + Passcode per OBD-05).
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+          {t.pages.customers.title}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          {t.pages.customers.subtitle}
         </p>
       </div>
 
@@ -290,6 +296,16 @@ export default function AdminCustomersPage() {
                   placeholder="Aung Electrical Contractor"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="cust-name-secondary">{t.common.secondaryNameLabel}</Label>
+                <Input
+                  id="cust-name-secondary"
+                  className="font-myanmar"
+                  placeholder={t.common.secondaryNamePlaceholder}
+                  value={nameSecondary}
+                  onChange={(e) => setNameSecondary(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
@@ -392,95 +408,118 @@ export default function AdminCustomersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {customers.map((customer) => (
-                    <tr key={customer.id}>
-                      <td data-label="Code" className="font-mono text-xs font-semibold">
-                        {customer.code}
-                        {customer.isWalkIn ? (
-                          <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-                            Walk-In
-                          </span>
-                        ) : null}
-                      </td>
-                      <td data-label="Name" className="font-medium text-slate-900">
-                        {customer.name}
-                        {!customer.isActive ? (
-                          <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">
-                            Archived
-                          </span>
-                        ) : null}
-                      </td>
-                      <td data-label="Phone" className="text-xs text-slate-700">
-                        {customer.phone ?? "—"}
-                      </td>
-                      <td data-label="Credit Limit" className="font-mono text-xs">
-                        {customer.creditLimit
-                          ? formatMoneyDisplay(customer.creditLimit, currencyScale, currency)
-                          : "Unrestricted"}
-                      </td>
-                      <td data-label="Open AR" className="font-mono text-xs font-medium">
-                        {formatMoneyDisplay(customer.outstandingArBalance, currencyScale, currency)}
-                      </td>
-                      <td data-label="Store Credit" className="font-mono text-xs">
-                        {formatMoneyDisplay(
-                          customer.availableCreditBalance,
-                          currencyScale,
-                          currency,
-                        )}
-                      </td>
-                      <td data-label="Mobile Portal" className="text-xs">
-                        {customer.isWalkIn ? (
-                          <span className="text-slate-400">N/A</span>
-                        ) : customer.portalAccount ? (
-                          <span
-                            className={
-                              customer.portalAccount.isActive
-                                ? "font-medium text-emerald-700"
-                                : "text-amber-700"
-                            }
-                          >
-                            {customer.portalAccount.phone} (
-                            {customer.portalAccount.isActive ? "Active" : "Disabled"})
-                          </span>
-                        ) : (
-                          <span className="text-slate-500">Not enrolled</span>
-                        )}
-                      </td>
-                      <td data-label="Actions" className="space-x-1.5 whitespace-nowrap">
-                        {!customer.isWalkIn && canWrite ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openPortalModal(customer)}
-                          >
-                            {customer.portalAccount ? "Manage Portal" : "Enable Portal"}
-                          </Button>
-                        ) : null}
-                        {!customer.isWalkIn ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setCreditCustomerId(customer.id)}
-                          >
-                            Credits
-                          </Button>
-                        ) : null}
-                        {!customer.isWalkIn && canWrite ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={toggleArchiveMutation.isPending}
-                            onClick={() => toggleArchiveMutation.mutate(customer)}
-                          >
-                            {customer.isActive ? "Archive" : "Restore"}
-                          </Button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
+                  {customers.map((customer) => {
+                    const custLabel = formatBilingualName(customer.name, customer.nameSecondary);
+                    return (
+                      <tr key={customer.id}>
+                        <td data-label="Code" className="font-mono text-xs font-semibold">
+                          {customer.code}
+                          {customer.isWalkIn ? (
+                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              Walk-In
+                            </span>
+                          ) : null}
+                        </td>
+                        <td
+                          data-label="Name"
+                          className="font-medium text-slate-900 dark:text-slate-100"
+                        >
+                          <div>
+                            {custLabel.primary}
+                            {!customer.isActive ? (
+                              <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                                Archived
+                              </span>
+                            ) : null}
+                          </div>
+                          {custLabel.secondary ? (
+                            <div className="font-myanmar text-xs font-normal text-slate-500 dark:text-slate-400">
+                              {custLabel.secondary}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td
+                          data-label="Phone"
+                          className="text-xs text-slate-700 dark:text-slate-300"
+                        >
+                          {customer.phone ?? "—"}
+                        </td>
+                        <td data-label="Credit Limit" className="tabular-nums font-mono text-xs">
+                          {customer.creditLimit
+                            ? formatMoneyDisplay(customer.creditLimit, currencyScale, currency)
+                            : "Unrestricted"}
+                        </td>
+                        <td
+                          data-label="Open AR"
+                          className="tabular-nums font-mono text-xs font-medium"
+                        >
+                          {formatMoneyDisplay(
+                            customer.outstandingArBalance,
+                            currencyScale,
+                            currency,
+                          )}
+                        </td>
+                        <td data-label="Store Credit" className="tabular-nums font-mono text-xs">
+                          {formatMoneyDisplay(
+                            customer.availableCreditBalance,
+                            currencyScale,
+                            currency,
+                          )}
+                        </td>
+                        <td data-label="Mobile Portal" className="text-xs">
+                          {customer.isWalkIn ? (
+                            <span className="text-slate-400">N/A</span>
+                          ) : customer.portalAccount ? (
+                            <span
+                              className={
+                                customer.portalAccount.isActive
+                                  ? "font-medium text-emerald-700"
+                                  : "text-amber-700"
+                              }
+                            >
+                              {customer.portalAccount.phone} (
+                              {customer.portalAccount.isActive ? "Active" : "Disabled"})
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">Not enrolled</span>
+                          )}
+                        </td>
+                        <td data-label="Actions" className="space-x-1.5 whitespace-nowrap">
+                          {!customer.isWalkIn && canWrite ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openPortalModal(customer)}
+                            >
+                              {customer.portalAccount ? "Manage Portal" : "Enable Portal"}
+                            </Button>
+                          ) : null}
+                          {!customer.isWalkIn ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setCreditCustomerId(customer.id)}
+                            >
+                              Credits
+                            </Button>
+                          ) : null}
+                          {!customer.isWalkIn && canWrite ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={toggleArchiveMutation.isPending}
+                              onClick={() => toggleArchiveMutation.mutate(customer)}
+                            >
+                              {customer.isActive ? "Archive" : "Restore"}
+                            </Button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </ResponsiveTableWrapper>

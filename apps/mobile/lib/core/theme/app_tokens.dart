@@ -229,46 +229,82 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
 
 abstract final class AppTypography {
   static const List<FontFeature> tabularFeatures = <FontFeature>[FontFeature.tabularFigures()];
+  static const List<String> myanmarFontFallback = <String>[
+    'Pyidaungsu',
+    'Noto Sans Myanmar',
+    'Myanmar Sangam MN',
+  ];
+  static const double myanmarLineHeight = 1.6;
 
-  static TextStyle displayHero(Color color) => TextStyle(
+  /// Enforces relaxed Myanmar line height (`>= 1.55`) and Myanmar Unicode font fallback
+  /// so stacked Burmese consonants and diacritics never clip vertically.
+  static TextStyle withMyanmarSafety(TextStyle style, {bool forceLineHeight = true}) {
+    final currentHeight = style.height;
+    final safeHeight =
+        forceLineHeight && (currentHeight == null || currentHeight < myanmarLineHeight)
+        ? myanmarLineHeight
+        : currentHeight;
+    return style.copyWith(height: safeHeight, fontFamilyFallback: myanmarFontFallback);
+  }
+
+  static TextStyle displayHero(Color color, {bool myanmar = false}) => TextStyle(
     fontSize: 28,
-    height: 34 / 28,
+    height: myanmar ? myanmarLineHeight : 34 / 28,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.5,
     color: color,
     fontFeatures: tabularFeatures,
+    fontFamilyFallback: myanmarFontFallback,
   );
 
-  static TextStyle pageTitle(Color color) => TextStyle(
+  static TextStyle pageTitle(Color color, {bool myanmar = false}) => TextStyle(
     fontSize: 20,
-    height: 26 / 20,
+    height: myanmar ? myanmarLineHeight : 26 / 20,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.2,
     color: color,
+    fontFamilyFallback: myanmarFontFallback,
   );
 
-  static TextStyle sectionTitle(Color color) =>
-      TextStyle(fontSize: 16, height: 22 / 16, fontWeight: FontWeight.w600, color: color);
+  static TextStyle sectionTitle(Color color, {bool myanmar = false}) => TextStyle(
+    fontSize: 16,
+    height: myanmar ? myanmarLineHeight : 22 / 16,
+    fontWeight: FontWeight.w600,
+    color: color,
+    fontFamilyFallback: myanmarFontFallback,
+  );
 
-  static TextStyle bodyStrong(Color color) =>
-      TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w600, color: color);
+  static TextStyle bodyStrong(Color color, {bool myanmar = false}) => TextStyle(
+    fontSize: 14,
+    height: myanmar ? myanmarLineHeight : 20 / 14,
+    fontWeight: FontWeight.w600,
+    color: color,
+    fontFamilyFallback: myanmarFontFallback,
+  );
 
-  static TextStyle body(Color color) =>
-      TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w400, color: color);
+  static TextStyle body(Color color, {bool myanmar = false}) => TextStyle(
+    fontSize: 14,
+    height: myanmar ? myanmarLineHeight : 20 / 14,
+    fontWeight: FontWeight.w400,
+    color: color,
+    fontFamilyFallback: myanmarFontFallback,
+  );
 
-  static TextStyle label(Color color) => TextStyle(
+  static TextStyle label(Color color, {bool myanmar = false}) => TextStyle(
     fontSize: 12,
-    height: 16 / 12,
+    height: myanmar ? myanmarLineHeight : 16 / 12,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.2,
     color: color,
+    fontFamilyFallback: myanmarFontFallback,
   );
 
-  static TextStyle caption(Color color) => TextStyle(
+  static TextStyle caption(Color color, {bool myanmar = false}) => TextStyle(
     fontSize: 12,
-    height: 16 / 12,
+    height: myanmar ? myanmarLineHeight : 16 / 12,
     fontWeight: FontWeight.w400,
     letterSpacing: 0.1,
     color: color,
+    fontFamilyFallback: myanmarFontFallback,
   );
 }

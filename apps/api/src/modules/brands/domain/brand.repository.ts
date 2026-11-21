@@ -2,6 +2,7 @@ export interface BrandRecord {
   readonly id: string;
   readonly tenantId: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly isActive: boolean;
   readonly archivedAt: Date | null;
   readonly createdAt: Date;
@@ -9,18 +10,23 @@ export interface BrandRecord {
 }
 
 export interface BrandRepositoryPort {
-  listAll(includeArchived: boolean): Promise<readonly BrandRecord[]>;
+  listAll(filter: {
+    readonly includeArchived: boolean;
+    readonly search?: string;
+  }): Promise<readonly BrandRecord[]>;
   findById(id: string): Promise<BrandRecord | null>;
   create(input: {
     readonly id: string;
     readonly tenantId: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly isActive: boolean;
   }): Promise<BrandRecord>;
   update(
     id: string,
     patch: {
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly isActive?: boolean;
       readonly archivedAt?: Date | null;
     },

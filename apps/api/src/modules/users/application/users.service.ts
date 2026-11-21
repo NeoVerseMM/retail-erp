@@ -30,6 +30,8 @@ import {
   type RoleAssignmentInput,
   type StaffInvitationSummaryRecord,
   type TenantStaffMemberRecord,
+  type UpdateUserPreferencesInput,
+  type UserPreferencesRecord,
   type UsersRepositoryPort,
   type ValidatedRoleDescriptor,
 } from "../domain/users.repository.js";
@@ -568,5 +570,16 @@ export class UsersService {
 
       return updated;
     });
+  }
+
+  async getMyPreferences(userId: string): Promise<UserPreferencesRecord> {
+    return this.usersRepo.getOrCreateUserPreferences(userId);
+  }
+
+  async updateMyPreferences(
+    userId: string,
+    patch: UpdateUserPreferencesInput,
+  ): Promise<UserPreferencesRecord> {
+    return this.usersRepo.updateUserPreferences(userId, patch);
   }
 }

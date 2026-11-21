@@ -12,11 +12,7 @@ import {
 import { Throttle } from "@nestjs/throttler";
 import type { Response } from "express";
 import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
-import {
-  buildCsrfCookieOptions,
-  buildRefreshCookieOptions,
-  getAuthCookieNames,
-} from "../../../common/presentation/cookie.config.js";
+import { getAuthCookieNames } from "../../../common/presentation/cookie.config.js";
 import {
   CurrentPrincipal,
   Public,
@@ -25,7 +21,7 @@ import {
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
-import { type AuthSessionResult, AuthService } from "../application/auth.service.js";
+import { AuthService } from "../application/auth.service.js";
 import {
   AuthMeResponseDto,
   AuthSessionResponseDto,
@@ -35,34 +31,13 @@ import {
   StaffMembershipDto,
   SwitchTenantDto,
 } from "./auth.dto.js";
-
-function isNativeMobileRequest(req: RequestWithContext): boolean {
-  return req.headers["x-client-platform"] === "mobile" && !req.headers["origin"];
-}
-
-function toSessionResponse(
-  session: AuthSessionResult,
-  includeRefreshTokenBody: boolean,
-): AuthSessionResponseDto {
-  return {
-    accessToken: session.accessToken,
-    ...(includeRefreshTokenBody && session.refreshToken
-      ? { refreshToken: session.refreshToken }
-      : {}),
-    expiresInSeconds: session.expiresInSeconds,
-    audience: session.audience,
-    actorType: session.actorType,
-    requiresTenantSelection: session.requiresTenantSelection,
-    user: session.user,
-    tenant: session.tenant,
-    customer: session.customer,
-    ...(session.branchId ? { branchId: session.branchId } : {}),
-    ...(session.allowedBranchIds ? { allowedBranchIds: [...session.allowedBranchIds] } : {}),
-    ...(session.maxDiscountPercent ? { maxDiscountPercent: session.maxDiscountPercent } : {}),
-    memberships: [...session.memberships],
-    permissions: [...session.permissions],
-  };
-}
+import {
+  isNativeMobileRequest,
+  setWebAuthCookies,
+  toAuthMeResponse,
+  toAuthSessionResponse,
+  toStaffMembershipDto,
+} from "./auth-response.helper.js";
 
 @ApiTags("Authentication & Sessions")
 @Controller("auth")
@@ -87,10 +62,10 @@ export class AuthController {
   ): Promise<AuthSessionResponseDto> {
     const session = await this.authService.staffLogin(body);
     if (isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
-      return toSessionResponse(session, true);
+      return toAuthSessionResponse(session, true);
     }
-    this.setWebAuthCookies(res, session);
-    return toSessionResponse(session, false);
+    setWebAuthCookies(this.configService, res, session);
+    return toAuthSessionResponse(session, false);
   }
 
   @ApiBearerAuth()
@@ -102,7 +77,7 @@ export class AuthController {
     @CurrentPrincipal() principal: AuthenticatedPrincipal,
   ): Promise<StaffMembershipDto[]> {
     const rows = await this.authService.listStaffMemberships(principal.actorId);
-    return [...rows];
+    return rows.map(toStaffMembershipDto);
   }
 
   @ApiBearerAuth()
@@ -130,10 +105,10 @@ export class AuthController {
       tenantId: body.tenantId,
     });
     if (isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
-      return toSessionResponse(session, true);
+      return toAuthSessionResponse(session, true);
     }
-    this.setWebAuthCookies(res, session);
-    return toSessionResponse(session, false);
+    setWebAuthCookies(this.configService, res, session);
+    return toAuthSessionResponse(session, false);
   }
 
   @Public()
@@ -146,7 +121,7 @@ export class AuthController {
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   async portalLogin(@Body() body: PortalLoginDto): Promise<AuthSessionResponseDto> {
     const session = await this.authService.portalLogin(body);
-    return toSessionResponse(session, true);
+    return toAuthSessionResponse(session, true);
   }
 
   @Public()
@@ -173,15 +148,15 @@ export class AuthController {
     const session = await this.authService.refreshSession(rawToken);
 
     if (session.actorType === "CUSTOMER") {
-      return toSessionResponse(session, true);
+      return toAuthSessionResponse(session, true);
     }
 
     if (!cookieToken && isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
-      return toSessionResponse(session, true);
+      return toAuthSessionResponse(session, true);
     }
 
-    this.setWebAuthCookies(res, session);
-    return toSessionResponse(session, false);
+    setWebAuthCookies(this.configService, res, session);
+    return toAuthSessionResponse(session, false);
   }
 
   @Public()
@@ -213,34 +188,6 @@ export class AuthController {
   @ApiOkResponse({ type: AuthMeResponseDto })
   async me(@CurrentPrincipal() principal: AuthenticatedPrincipal): Promise<AuthMeResponseDto> {
     const me = await this.authService.getMe(principal);
-    return {
-      actorType: me.actorType,
-      audience: me.audience,
-      user: me.user,
-      tenant: me.tenant,
-      customer: me.customer,
-      ...(me.branchId ? { branchId: me.branchId } : {}),
-      ...(me.allowedBranchIds ? { allowedBranchIds: [...me.allowedBranchIds] } : {}),
-      ...(me.maxDiscountPercent ? { maxDiscountPercent: me.maxDiscountPercent } : {}),
-      memberships: [...me.memberships],
-      permissions: [...me.permissions],
-    };
-  }
-
-  private setWebAuthCookies(res: Response, session: AuthSessionResult): void {
-    if (!session.refreshToken || !session.csrfToken) {
-      return;
-    }
-    const { refreshCookieName, csrfCookieName, secure } = getAuthCookieNames(this.configService);
-    res.cookie(
-      refreshCookieName,
-      session.refreshToken,
-      buildRefreshCookieOptions(secure, session.refreshCookieMaxAgeMs),
-    );
-    res.cookie(
-      csrfCookieName,
-      session.csrfToken,
-      buildCsrfCookieOptions(secure, session.refreshCookieMaxAgeMs),
-    );
+    return toAuthMeResponse(me);
   }
 }

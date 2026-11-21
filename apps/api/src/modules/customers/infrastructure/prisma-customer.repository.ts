@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
@@ -46,17 +47,19 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
     const search = filter.search?.trim();
+    const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
 
     const where: Prisma.CustomerWhereInput = {
       ...(filter.includeArchived ? {} : { archivedAt: null, isActive: true }),
-      ...(search
+      ...(searchVariants.length > 0
         ? {
-            OR: [
-              { code: { contains: search, mode: "insensitive" } },
-              { name: { contains: search, mode: "insensitive" } },
-              { phone: { contains: search, mode: "insensitive" } },
-              { email: { contains: search, mode: "insensitive" } },
-            ],
+            OR: searchVariants.flatMap((variant) => [
+              { code: { contains: variant, mode: "insensitive" } },
+              { name: { contains: variant, mode: "insensitive" } },
+              { nameSecondary: { contains: variant, mode: "insensitive" } },
+              { phone: { contains: variant, mode: "insensitive" } },
+              { email: { contains: variant, mode: "insensitive" } },
+            ]),
           }
         : {}),
     };
@@ -126,6 +129,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
         tenantId: row.tenantId,
         code: row.code,
         name: row.name,
+        nameSecondary: row.nameSecondary,
         phone: row.phone,
         email: row.email,
         address: row.address,
@@ -185,6 +189,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       tenantId: row.tenantId,
       code: row.code,
       name: row.name,
+      nameSecondary: row.nameSecondary,
       phone: row.phone,
       email: row.email,
       address: row.address,
@@ -205,6 +210,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
     readonly tenantId: string;
     readonly code: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly phone: string | null;
     readonly email: string | null;
     readonly address: string | null;
@@ -218,6 +224,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
           tenantId: input.tenantId,
           code: input.code,
           name: input.name,
+          nameSecondary: input.nameSecondary ?? null,
           phone: input.phone,
           email: input.email,
           address: input.address,
@@ -231,6 +238,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
         tenantId: created.tenantId,
         code: created.code,
         name: created.name,
+        nameSecondary: created.nameSecondary,
         phone: created.phone,
         email: created.email,
         address: created.address,
@@ -260,6 +268,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
     patch: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;
@@ -401,6 +410,9 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
   async deletePortalUser(tenantId: string, customerUserId: string): Promise<void> {
     const tx = this.unitOfWork.getActiveTransaction();
     await tx.customerRefreshToken.deleteMany({
+      where: { tenantId, customerUserId },
+    });
+    await tx.customerUserPreference.deleteMany({
       where: { tenantId, customerUserId },
     });
     await tx.customerUser.delete({

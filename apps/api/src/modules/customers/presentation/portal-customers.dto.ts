@@ -7,6 +7,31 @@ import {
 } from "../../../common/presentation/dto/common.dto.js";
 
 const PORTAL_VISIBLE_INVOICE_STATUSES = ["FINALIZED", "MIGRATED", "VOIDED"] as const;
+const PORTAL_THEME_MODES = ["LIGHT", "DARK", "SYSTEM"] as const;
+const PORTAL_LOCALES = ["EN", "MY"] as const;
+
+export class PortalPreferencesDto {
+  @ApiProperty({ enum: PORTAL_THEME_MODES, example: "LIGHT" })
+  readonly themeMode!: (typeof PORTAL_THEME_MODES)[number];
+
+  @ApiProperty({ enum: PORTAL_LOCALES, example: "EN" })
+  readonly locale!: (typeof PORTAL_LOCALES)[number];
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class UpdatePortalPreferencesDto {
+  @ApiPropertyOptional({ enum: PORTAL_THEME_MODES })
+  @IsOptional()
+  @IsIn(PORTAL_THEME_MODES)
+  readonly themeMode?: (typeof PORTAL_THEME_MODES)[number];
+
+  @ApiPropertyOptional({ enum: PORTAL_LOCALES })
+  @IsOptional()
+  @IsIn(PORTAL_LOCALES)
+  readonly locale?: (typeof PORTAL_LOCALES)[number];
+}
 
 export class PortalProfileResponseDto {
   @ApiProperty({ format: "uuid" })
@@ -24,6 +49,9 @@ export class PortalProfileResponseDto {
   @ApiProperty()
   readonly tenantName!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly tenantNameSecondary?: string | null;
+
   @ApiProperty()
   readonly defaultCurrency!: string;
 
@@ -35,6 +63,9 @@ export class PortalProfileResponseDto {
 
   @ApiProperty()
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary?: string | null;
 
   @ApiProperty()
   readonly phone!: string;
@@ -59,6 +90,9 @@ export class PortalProfileResponseDto {
 
   @ApiPropertyOptional({ format: "date-time", nullable: true })
   readonly lastLoginAt!: string | null;
+
+  @ApiProperty({ type: PortalPreferencesDto })
+  readonly preferences!: PortalPreferencesDto;
 }
 
 export class PortalListInvoicesQueryDto extends PaginationQueryDto {

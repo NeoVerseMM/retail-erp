@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
@@ -8,10 +9,24 @@ import type { BrandRecord, BrandRepositoryPort } from "../domain/brand.repositor
 export class PrismaBrandRepository implements BrandRepositoryPort {
   constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
 
-  async listAll(includeArchived: boolean): Promise<readonly BrandRecord[]> {
+  async listAll(filter: {
+    readonly includeArchived: boolean;
+    readonly search?: string;
+  }): Promise<readonly BrandRecord[]> {
     const tx = this.unitOfWork.getActiveTransaction();
+    const variants = filter.search ? buildMyanmarSearchVariants(filter.search) : [];
     return tx.brand.findMany({
-      where: includeArchived ? {} : { archivedAt: null, isActive: true },
+      where: {
+        ...(filter.includeArchived ? {} : { archivedAt: null, isActive: true }),
+        ...(variants.length > 0
+          ? {
+              OR: variants.flatMap((variant) => [
+                { name: { contains: variant, mode: "insensitive" } },
+                { nameSecondary: { contains: variant, mode: "insensitive" } },
+              ]),
+            }
+          : {}),
+      },
       orderBy: [{ name: "asc" }],
     });
   }
@@ -25,6 +40,7 @@ export class PrismaBrandRepository implements BrandRepositoryPort {
     readonly id: string;
     readonly tenantId: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly isActive: boolean;
   }): Promise<BrandRecord> {
     try {
@@ -34,6 +50,7 @@ export class PrismaBrandRepository implements BrandRepositoryPort {
           id: input.id,
           tenantId: input.tenantId,
           name: input.name,
+          nameSecondary: input.nameSecondary ?? null,
           isActive: input.isActive,
         },
       });
@@ -52,6 +69,7 @@ export class PrismaBrandRepository implements BrandRepositoryPort {
     id: string,
     patch: {
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly isActive?: boolean;
       readonly archivedAt?: Date | null;
     },

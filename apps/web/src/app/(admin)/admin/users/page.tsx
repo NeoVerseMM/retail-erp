@@ -13,11 +13,13 @@ import {
   SELECT_FIELD_CLASSNAME,
 } from "@/components/responsive-table";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 export default function AdminUsersPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
+  const { t, locale, localizeStatus } = useI18n();
   const canRead = hasPermission("users.read");
   const canWrite = hasPermission("users.write");
   const canReadRoles = hasPermission("roles.read");
@@ -229,10 +231,10 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Staff Memberships</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Onboard new staff accounts, dispatch consent-based invitations, and manage tenant access.
-        </p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+          {t.pages.users.title}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t.pages.users.subtitle}</p>
       </div>
 
       <div aria-live="polite" className="space-y-2">
@@ -482,7 +484,10 @@ export default function AdminUsersPage() {
                 <tbody>
                   {usersQuery.data?.data.map((member) => (
                     <tr key={member.membershipId}>
-                      <td data-label="Email" className="font-mono text-xs text-slate-800">
+                      <td
+                        data-label="Email"
+                        className="font-mono text-xs text-slate-800 dark:text-slate-200"
+                      >
                         {member.email}
                       </td>
                       <td data-label="Full Name">
@@ -496,7 +501,9 @@ export default function AdminUsersPage() {
                           )
                           .join(", ")}
                       </td>
-                      <td data-label="Status">{member.status}</td>
+                      <td data-label="Status">
+                        {locale === "MY" ? localizeStatus(member.status) : member.status}
+                      </td>
                       {canWrite ? (
                         <td data-label="Actions">
                           {member.isOwner ? (

@@ -8,11 +8,13 @@
 | pnpm           | `10.34.9`                                                        | Run via `npx -y pnpm@10.34.9` or `corepack enable` |
 | PostgreSQL     | `15+` or `16` (`postgres:16-alpine` or Homebrew `postgresql@15`) | Separate `retail_erp_dev` database                 |
 | Docker         | Optional (recommended for Compose parity)                        | Use local PostgreSQL fallback if Docker is absent  |
-| Flutter / Dart | `3.47.5` / `3.13.4` (for `apps/mobile` only)                     | Independent from `pnpm` and Turborepo              |
+| Flutter / Dart | `3.50.1` / `3.14.0` (for `apps/mobile` only)                     | Independent from `pnpm` and Turborepo              |
 
 ---
 
 ## 2. Local Environment Setup
+
+For full local startup instructions (backend, web, mobile, and seeded test accounts), see [LOCAL_RUNNING_GUIDE.md](./LOCAL_RUNNING_GUIDE.md).
 
 ```bash
 # 1. Install JS/TS workspace dependencies
@@ -26,7 +28,7 @@ cp .env.example .env
 docker compose -f infrastructure/docker/docker-compose.dev.yml up -d postgres
 # Option B (Homebrew PostgreSQL on macOS):
 # createdb retail_erp_dev
-# psql -d retail_erp_dev -f infrastructure/database/init/01-init-roles-and-schemas.sql
+# PGHOST=localhost PGUSER=postgres PGDATABASE=retail_erp_dev bash infrastructure/database/init/01-init-roles-and-schemas.sh
 ```
 
 ---

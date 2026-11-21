@@ -1,12 +1,14 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/format/date_formatter.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../auth/presentation/auth_controller.dart';
 import 'portal_providers.dart';
 
 class PortalLoyaltyScreen extends ConsumerWidget {
@@ -15,8 +17,11 @@ class PortalLoyaltyScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loyaltyAsync = ref.watch(portalLoyaltyProvider);
+    final tenant = ref.watch(authControllerProvider).asData?.value?.tenant;
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -26,10 +31,21 @@ class PortalLoyaltyScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          if (tenant != null &&
+              tenant.nameSecondary != null &&
+              tenant.nameSecondary!.trim().isNotEmpty &&
+              tenant.nameSecondary!.trim() != tenant.name.trim()) ...[
+            AppBilingualName(
+              primary: tenant.name,
+              secondary: tenant.nameSecondary,
+              primaryStyle: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           loyaltyAsync.when(
-            loading: () => const AppLoadingState(message: 'Loading loyalty ledger...'),
+            loading: () => AppLoadingState(message: l10n.loadingLoyaltyLedger),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : 'Unable to load loyalty balance.',
+              message: err is AppFailure ? err.message : l10n.unableLoadLoyalty,
               onRetry: () => ref.invalidate(portalLoyaltyProvider),
             ),
             data: (summary) => Column(
@@ -47,17 +63,22 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Text(
-                              'Available Loyalty Balance',
-                              style: AppTypography.label(colors.loyalty),
+                              l10n.availableLoyaltyBalanceLabel,
+                              style: AppTypography.label(colors.loyalty, myanmar: isMyanmar),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        MoneyFormatter.formatPoints(summary.currentBalance),
-                        style: AppTypography.displayHero(colors.textPrimary)
-                            .copyWith(fontFeatures: AppTypography.tabularFeatures),
+                        MoneyFormatter.formatPoints(
+                          summary.currentBalance,
+                          unitLabel: l10n.pointsUnitLabel,
+                        ),
+                        style: AppTypography.displayHero(
+                          colors.textPrimary,
+                          myanmar: isMyanmar,
+                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                       ),
                     ],
                   ),
@@ -68,15 +89,21 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                     final textScale = MediaQuery.textScalerOf(context).scale(1);
                     final stack = textScale > 1.35 || constraints.maxWidth < 360;
                     final earned = AppMetricTile(
-                      label: 'Lifetime Earned',
-                      value: MoneyFormatter.formatPoints(summary.lifetimeEarned),
+                      label: l10n.lifetimeEarnedLabel,
+                      value: MoneyFormatter.formatPoints(
+                        summary.lifetimeEarned,
+                        unitLabel: l10n.pointsUnitLabel,
+                      ),
                       icon: Icons.trending_up,
                       accentColor: colors.success,
                       softBackgroundColor: colors.successSoft,
                     );
                     final redeemed = AppMetricTile(
-                      label: 'Lifetime Redeemed',
-                      value: MoneyFormatter.formatPoints(summary.lifetimeRedeemed),
+                      label: l10n.lifetimeRedeemedLabel,
+                      value: MoneyFormatter.formatPoints(
+                        summary.lifetimeRedeemed,
+                        unitLabel: l10n.pointsUnitLabel,
+                      ),
                       icon: Icons.redeem_outlined,
                       accentColor: colors.accent,
                       softBackgroundColor: colors.accentSoft,
@@ -101,13 +128,13 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                   },
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                const AppSectionHeader(title: 'Points Ledger'),
+                AppSectionHeader(title: l10n.pointsLedgerTitle),
                 const SizedBox(height: AppSpacing.sm),
                 if (summary.transactions.isEmpty)
-                  const AppEmptyState(
+                  AppEmptyState(
                     icon: Icons.stars_outlined,
-                    title: 'No Loyalty Activity Yet',
-                    message: 'Points earned or redeemed from store purchases will appear here.',
+                    title: l10n.noLoyaltyActivityTitle,
+                    message: l10n.noLoyaltyActivityMessage,
                   )
                 else
                   for (final tx in summary.transactions) ...[
@@ -115,18 +142,22 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(child: Text(tx.txType, style: theme.textTheme.titleSmall)),
-                              Text(
-                                MoneyFormatter.formatPoints(tx.pointsDelta, showPlusSign: true),
-                                style: AppTypography.bodyStrong(
-                                  MoneyFormatter.isNegative(tx.pointsDelta)
-                                      ? colors.danger
-                                      : colors.success,
-                                ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                          AppResponsiveHeader(
+                            rowCrossAxisAlignment: CrossAxisAlignment.center,
+                            leading: Text(tx.txType, style: theme.textTheme.titleSmall),
+                            trailing: Text(
+                              MoneyFormatter.formatPoints(
+                                tx.pointsDelta,
+                                showPlusSign: true,
+                                unitLabel: l10n.pointsUnitLabel,
                               ),
-                            ],
+                              style: AppTypography.bodyStrong(
+                                MoneyFormatter.isNegative(tx.pointsDelta)
+                                    ? colors.danger
+                                    : colors.success,
+                                myanmar: isMyanmar,
+                              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                            ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
@@ -135,14 +166,18 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           AppKeyValueRow(
-                            label: 'Balance After',
-                            value: MoneyFormatter.formatPoints(tx.balanceAfter),
+                            label: l10n.balanceAfterLabel,
+                            value: MoneyFormatter.formatPoints(
+                              tx.balanceAfter,
+                              unitLabel: l10n.pointsUnitLabel,
+                            ),
                           ),
                           if (tx.notes != null && tx.notes!.trim().isNotEmpty)
                             Text(
                               tx.notes!,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colors.textSecondary,
+                              style: AppTypography.withMyanmarSafety(
+                                theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
+                                    AppTypography.caption(colors.textSecondary, myanmar: true),
                               ),
                             ),
                         ],

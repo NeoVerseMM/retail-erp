@@ -1,6 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { roundMoney, toDecimal } from "@retail-erp/shared-utils";
 import {
+  PLATFORM_UNIT_OF_WORK_PORT,
+  type PlatformUnitOfWorkPort,
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
@@ -12,7 +15,10 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { type AuthSessionResult, AuthService } from "../../auth/application/auth.service.js";
+import type { DemoWorkspaceResetPreset } from "./duwun-star-workspace-seed.js";
 import {
   type NumberSequenceRecord,
   SETTING_REPOSITORY_PORT,
@@ -151,8 +157,13 @@ function validateAndNormalizeSetting(
 export class SettingsService {
   constructor(
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
+    @Inject(PLATFORM_UNIT_OF_WORK_PORT)
+    private readonly platformUnitOfWork: PlatformUnitOfWorkPort,
     @Inject(SETTING_REPOSITORY_PORT) private readonly settingRepo: SettingRepositoryPort,
     private readonly auditLogsFacade: AuditLogsFacade,
+    private readonly passwordHasher: PasswordHasherService,
+    private readonly authService: AuthService,
+    private readonly configService: ConfigService,
   ) {}
 
   async getSettings(principal: StaffTenantContext): Promise<TenantSettingsSnapshot> {
@@ -349,6 +360,72 @@ export class SettingsService {
       });
 
       return updated;
+    });
+  }
+
+  async resetDemoWorkspace(
+    principal: StaffTenantContext,
+    input: {
+      readonly preset: DemoWorkspaceResetPreset;
+      readonly confirmationText: string;
+    },
+  ): Promise<AuthSessionResult> {
+    const isProd = this.configService.get<string>("NODE_ENV") === "production";
+    const configuredPasscode = this.configService.get<string>("SEED_CUSTOMER_PASSCODE")?.trim();
+    const seedCustomerPasscode = isProd
+      ? configuredPasscode || undefined
+      : configuredPasscode || "246810";
+    const customerPasscodeHash =
+      input.preset === "FULL_DEMO_DATA" && seedCustomerPasscode
+        ? await this.passwordHasher.hashSecret(seedCustomerPasscode)
+        : undefined;
+
+    const rotated = await this.platformUnitOfWork.runInPlatformTransaction(() =>
+      this.settingRepo.rotateWorkspaceInPlatform({
+        oldTenantId: principal.tenantId,
+        callerMembershipId: principal.membershipId,
+        actorId: principal.actorId,
+        preset: input.preset,
+        confirmationText: input.confirmationText,
+        requestId: principal.requestId,
+      }),
+    );
+
+    const priorAssignments = await this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: rotated.oldTenantId,
+        actorId: principal.actorId,
+        requestId: principal.requestId,
+      },
+      () => this.settingRepo.revokeCustomerTokensAndCaptureAssignments(rotated.oldTenantId),
+    );
+
+    await this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: rotated.newTenantId,
+        actorId: principal.actorId,
+        requestId: principal.requestId,
+      },
+      () =>
+        this.settingRepo.seedRotatedWorkspace({
+          oldTenantId: rotated.oldTenantId,
+          newTenantId: rotated.newTenantId,
+          defaultCurrency: rotated.defaultCurrency,
+          currencyScale: rotated.currencyScale,
+          ownerActorId: principal.actorId,
+          preset: input.preset,
+          clonedMemberships: rotated.clonedMemberships,
+          priorAssignments,
+          customerPasscodeHash,
+          requestId: principal.requestId,
+        }),
+    );
+
+    return this.authService.switchStaffTenant({
+      userId: principal.actorId,
+      tenantId: rotated.newTenantId,
     });
   }
 }

@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type ExpenseDto = components["schemas"]["ExpenseDto"];
@@ -82,6 +83,7 @@ async function uploadAndVerifyExpenseReceipt(
 export default function AdminExpensesPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName, locale, localizeStatus } = useI18n();
   const canWriteExpenses = hasPermission("expenses.write");
   const canReadReports = hasPermission("reports.read");
   const canViewExpenses = canWriteExpenses || canReadReports;
@@ -126,6 +128,7 @@ export default function AdminExpensesPage() {
   // Categories tab state
   const [includeArchivedCats, setIncludeArchivedCats] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryNameSecondary, setNewCategoryNameSecondary] = useState("");
   const [newCategoryActive, setNewCategoryActive] = useState(true);
   const [editingCategory, setEditingCategory] = useState<ExpenseCategoryDto | null>(null);
   const [editingCategoryName, setEditingCategoryName] = useState("");
@@ -331,6 +334,7 @@ export default function AdminExpensesPage() {
       const { data, error } = await apiClient.POST("/api/v1/expense-categories", {
         body: {
           name: newCategoryName.trim(),
+          nameSecondary: newCategoryNameSecondary.trim() || null,
           isActive: newCategoryActive,
         },
       });
@@ -341,6 +345,7 @@ export default function AdminExpensesPage() {
     },
     onSuccess: (created) => {
       setNewCategoryName("");
+      setNewCategoryNameSecondary("");
       setNewCategoryActive(true);
       setFeedbackError(null);
       setFeedbackSuccess(`Created expense category "${created.name}".`);
@@ -430,7 +435,9 @@ export default function AdminExpensesPage() {
   if (!canViewExpenses) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Operating Expenses</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          {t.pages.expenses.title}
+        </h1>
         <PermissionDeniedAlert permission="expenses.write or reports.read" />
       </div>
     );
@@ -442,17 +449,16 @@ export default function AdminExpensesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Operating Expenses</h1>
-        <p className="text-sm text-slate-600">
-          Record immutable branch-scoped operating expenses, attach verified supplier bills or
-          receipts, manage expense categories, and perform auditable voids.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          {t.pages.expenses.title}
+        </h1>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.expenses.subtitle}</p>
       </div>
 
       <div
         role="tablist"
         aria-label="Expense management sections"
-        className="flex gap-4 border-b border-slate-200"
+        className="flex gap-4 border-b border-slate-200 dark:border-slate-700"
       >
         <button
           type="button"
@@ -461,8 +467,8 @@ export default function AdminExpensesPage() {
           aria-selected={activeTab === "expenses"}
           className={`relative pb-2.5 text-sm font-medium ${
             activeTab === "expenses"
-              ? "border-b-2 border-slate-900 text-slate-900"
-              : "text-slate-600 hover:text-slate-900"
+              ? "border-b-2 border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           }`}
           onClick={() => setActiveTab("expenses")}
           onKeyDown={(e) => {
@@ -478,8 +484,8 @@ export default function AdminExpensesPage() {
           aria-selected={activeTab === "categories"}
           className={`relative pb-2.5 text-sm font-medium ${
             activeTab === "categories"
-              ? "border-b-2 border-slate-900 text-slate-900"
-              : "text-slate-600 hover:text-slate-900"
+              ? "border-b-2 border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           }`}
           onClick={() => setActiveTab("categories")}
           onKeyDown={(e) => {
@@ -551,7 +557,7 @@ export default function AdminExpensesPage() {
                     >
                       {activeCategories.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}
+                          {formatBilingualName(c.name, c.nameSecondary).combined}
                         </option>
                       ))}
                     </select>
@@ -790,30 +796,35 @@ export default function AdminExpensesPage() {
                     </tr>
                   ) : (
                     expenses.map((exp) => (
-                      <tr key={exp.id} className="border-b border-slate-100 align-top">
-                        <td className="px-3 py-2 font-medium text-slate-900">
+                      <tr
+                        key={exp.id}
+                        className="border-b border-slate-100 align-top dark:border-slate-800"
+                      >
+                        <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
                           <div>{exp.expenseNumber}</div>
                           {exp.description ? (
-                            <p className="text-xs font-normal text-slate-500">{exp.description}</p>
+                            <p className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                              {exp.description}
+                            </p>
                           ) : null}
                         </td>
                         <td className="px-3 py-2">{exp.branchCode}</td>
                         <td className="px-3 py-2">{exp.categoryName}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600">
+                        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
                           {new Date(exp.incurredAt).toLocaleString()}
                         </td>
-                        <td className="px-3 py-2 font-medium text-slate-900">
+                        <td className="tabular-nums px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
                           {formatMoneyDisplay(exp.amount, currencyScale, currency)}
                         </td>
                         <td className="px-3 py-2">
                           <span
                             className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${
                               exp.status === "POSTED"
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-slate-200 text-slate-700"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                             }`}
                           >
-                            {exp.status}
+                            {locale === "MY" ? localizeStatus(exp.status) : exp.status}
                           </span>
                           {exp.voidReason ? (
                             <p className="mt-1 text-xs text-slate-500">Void: {exp.voidReason}</p>
@@ -937,6 +948,18 @@ export default function AdminExpensesPage() {
                     onChange={(e) => setNewCategoryName(e.target.value)}
                   />
                 </div>
+                <div className="min-w-60 flex-1 space-y-1.5">
+                  <Label htmlFor="cat-name-secondary">{t.common.secondaryNameLabel}</Label>
+                  <Input
+                    id="cat-name-secondary"
+                    name="nameSecondary"
+                    maxLength={120}
+                    className="font-myanmar"
+                    placeholder={t.common.secondaryNamePlaceholder}
+                    value={newCategoryNameSecondary}
+                    onChange={(e) => setNewCategoryNameSecondary(e.target.value)}
+                  />
+                </div>
                 <label htmlFor="cat-active" className="flex items-center gap-2 pb-2 text-sm">
                   <input
                     id="cat-active"
@@ -991,105 +1014,118 @@ export default function AdminExpensesPage() {
                       </td>
                     </tr>
                   ) : (
-                    categories.map((cat) => (
-                      <tr key={cat.id} className="border-b border-slate-100">
-                        <td className="px-3 py-2 font-medium text-slate-900">
-                          {editingCategory?.id === cat.id ? (
-                            <div className="flex items-center gap-2">
-                              <Label htmlFor={`edit-cat-${cat.id}`} className="sr-only">
-                                Category name
-                              </Label>
-                              <Input
-                                id={`edit-cat-${cat.id}`}
-                                value={editingCategoryName}
-                                minLength={2}
-                                maxLength={120}
-                                onChange={(e) => setEditingCategoryName(e.target.value)}
-                              />
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled={
-                                  editingCategoryName.trim().length < 2 ||
-                                  updateCategoryMutation.isPending
-                                }
-                                onClick={() =>
-                                  updateCategoryMutation.mutate({
-                                    id: cat.id,
-                                    name: editingCategoryName.trim(),
-                                  })
-                                }
-                              >
-                                Save
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setEditingCategory(null)}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          ) : (
-                            cat.name
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {cat.archivedAt ? "Archived" : cat.isActive ? "Active" : "Inactive"}
-                        </td>
-                        <td className="px-3 py-2 text-xs text-slate-500">
-                          {new Date(cat.createdAt).toLocaleDateString()}
-                        </td>
-                        {canWriteExpenses ? (
-                          <td className="px-3 py-2">
-                            {!cat.archivedAt ? (
-                              <div className="flex flex-wrap gap-2">
+                    categories.map((cat) => {
+                      const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
+                      return (
+                        <tr
+                          key={cat.id}
+                          className="border-b border-slate-100 dark:border-slate-800"
+                        >
+                          <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                            {editingCategory?.id === cat.id ? (
+                              <div className="flex items-center gap-2">
+                                <Label htmlFor={`edit-cat-${cat.id}`} className="sr-only">
+                                  Category name
+                                </Label>
+                                <Input
+                                  id={`edit-cat-${cat.id}`}
+                                  value={editingCategoryName}
+                                  minLength={2}
+                                  maxLength={120}
+                                  onChange={(e) => setEditingCategoryName(e.target.value)}
+                                />
                                 <Button
                                   type="button"
                                   size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setEditingCategory(cat);
-                                    setEditingCategoryName(cat.name);
-                                  }}
-                                >
-                                  Rename
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
+                                  disabled={
+                                    editingCategoryName.trim().length < 2 ||
+                                    updateCategoryMutation.isPending
+                                  }
                                   onClick={() =>
                                     updateCategoryMutation.mutate({
                                       id: cat.id,
-                                      isActive: !cat.isActive,
+                                      name: editingCategoryName.trim(),
                                     })
                                   }
                                 >
-                                  {cat.isActive ? "Deactivate" : "Activate"}
+                                  Save
                                 </Button>
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="ghost"
-                                  onClick={() =>
-                                    updateCategoryMutation.mutate({
-                                      id: cat.id,
-                                      archive: true,
-                                    })
-                                  }
+                                  onClick={() => setEditingCategory(null)}
                                 >
-                                  Archive
+                                  Cancel
                                 </Button>
                               </div>
                             ) : (
-                              <span className="text-xs text-slate-400">Archived</span>
+                              <div>
+                                <div>{catLabel.primary}</div>
+                                {catLabel.secondary ? (
+                                  <div className="font-myanmar text-xs font-normal text-slate-500 dark:text-slate-400">
+                                    {catLabel.secondary}
+                                  </div>
+                                ) : null}
+                              </div>
                             )}
                           </td>
-                        ) : null}
-                      </tr>
-                    ))
+                          <td className="px-3 py-2">
+                            {cat.archivedAt ? "Archived" : cat.isActive ? "Active" : "Inactive"}
+                          </td>
+                          <td className="px-3 py-2 text-xs text-slate-500">
+                            {new Date(cat.createdAt).toLocaleDateString()}
+                          </td>
+                          {canWriteExpenses ? (
+                            <td className="px-3 py-2">
+                              {!cat.archivedAt ? (
+                                <div className="flex flex-wrap gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setEditingCategory(cat);
+                                      setEditingCategoryName(cat.name);
+                                    }}
+                                  >
+                                    Rename
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      updateCategoryMutation.mutate({
+                                        id: cat.id,
+                                        isActive: !cat.isActive,
+                                      })
+                                    }
+                                  >
+                                    {cat.isActive ? "Deactivate" : "Activate"}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      updateCategoryMutation.mutate({
+                                        id: cat.id,
+                                        archive: true,
+                                      })
+                                    }
+                                  >
+                                    Archive
+                                  </Button>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-slate-400">Archived</span>
+                              )}
+                            </td>
+                          ) : null}
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

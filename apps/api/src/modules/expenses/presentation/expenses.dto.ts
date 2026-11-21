@@ -46,6 +46,9 @@ export class ExpenseCategoryDto {
   @ApiProperty({ example: "Rent & Utilities" })
   readonly name!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary!: string | null;
+
   @ApiProperty()
   readonly isActive!: boolean;
 
@@ -97,6 +100,12 @@ export class CreateExpenseCategoryDto {
   @MaxLength(120)
   readonly name!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly nameSecondary?: string | null;
+
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
@@ -111,6 +120,12 @@ export class UpdateExpenseCategoryDto {
   @MinLength(2)
   @MaxLength(120)
   readonly name?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly nameSecondary?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()

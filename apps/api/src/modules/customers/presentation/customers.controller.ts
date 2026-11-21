@@ -67,6 +67,7 @@ function toCustomerDto(customer: CustomerRecord): CustomerItemDto {
     tenantId: customer.tenantId,
     code: customer.code,
     name: customer.name,
+    nameSecondary: customer.nameSecondary,
     phone: customer.phone,
     email: customer.email,
     address: customer.address,

@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { v7 as uuidv7 } from "uuid";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type {
@@ -7,8 +8,10 @@ import type {
   PortalInvoiceDetailRecord,
   PortalInvoiceSummaryRecord,
   PortalLoyaltyLedgerRecord,
+  PortalPreferencesRecord,
   PortalReceiptDetailRecord,
   PortalReceiptSummaryRecord,
+  UpdatePortalPreferencesInput,
 } from "../domain/customer-portal.repository.js";
 
 const PORTAL_VISIBLE_INVOICE_STATUSES = ["FINALIZED", "MIGRATED", "VOIDED"] as const;
@@ -48,6 +51,23 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       where: { customerId },
       select: { currentBalance: true },
     });
+    const pref = await tx.customerUserPreference.upsert({
+      where: {
+        tenantId_customerUserId: {
+          tenantId: user.tenantId,
+          customerUserId: user.id,
+        },
+      },
+      update: {},
+      create: {
+        id: uuidv7(),
+        tenantId: user.tenantId,
+        customerId: user.customerId,
+        customerUserId: user.id,
+        themeMode: "LIGHT",
+        locale: "EN",
+      },
+    });
 
     return {
       customerId: user.customer.id,
@@ -55,10 +75,12 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       tenantId: user.tenantId,
       tenantSlug: user.tenant.slug,
       tenantName: user.tenant.name,
+      tenantNameSecondary: user.tenant.nameSecondary,
       defaultCurrency: user.tenant.defaultCurrency,
       currencyScale: user.tenant.currencyScale,
       code: user.customer.code,
       name: user.customer.name,
+      nameSecondary: user.customer.nameSecondary,
       phone: user.phone,
       email: user.email ?? user.customer.email,
       address: user.customer.address,
@@ -67,6 +89,43 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       loyaltyBalance: loyaltyAccount ? loyaltyAccount.currentBalance.toFixed(4) : "0.0000",
       isActive: user.isActive && user.customer.isActive && user.customer.archivedAt === null,
       lastLoginAt: user.lastLoginAt,
+      preferences: {
+        themeMode: pref.themeMode,
+        locale: pref.locale,
+        updatedAt: pref.updatedAt,
+      },
+    };
+  }
+
+  async updateOwnPreferences(
+    input: UpdatePortalPreferencesInput,
+  ): Promise<PortalPreferencesRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.customerUserPreference.upsert({
+      where: {
+        tenantId_customerUserId: {
+          tenantId: input.tenantId,
+          customerUserId: input.customerUserId,
+        },
+      },
+      update: {
+        ...(input.themeMode !== undefined ? { themeMode: input.themeMode } : {}),
+        ...(input.locale !== undefined ? { locale: input.locale } : {}),
+      },
+      create: {
+        id: uuidv7(),
+        tenantId: input.tenantId,
+        customerId: input.customerId,
+        customerUserId: input.customerUserId,
+        themeMode: input.themeMode ?? "LIGHT",
+        locale: input.locale ?? "EN",
+      },
+    });
+
+    return {
+      themeMode: row.themeMode,
+      locale: row.locale,
+      updatedAt: row.updatedAt,
     };
   }
 

@@ -13,6 +13,7 @@ export interface CustomerRecord {
   readonly tenantId: string;
   readonly code: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly phone: string | null;
   readonly email: string | null;
   readonly address: string | null;
@@ -74,6 +75,7 @@ export interface CustomerRepositoryPort {
     readonly tenantId: string;
     readonly code: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly phone: string | null;
     readonly email: string | null;
     readonly address: string | null;
@@ -84,6 +86,7 @@ export interface CustomerRepositoryPort {
     patch: {
       readonly code?: string;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly phone?: string | null;
       readonly email?: string | null;
       readonly address?: string | null;

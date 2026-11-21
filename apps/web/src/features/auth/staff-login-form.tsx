@@ -104,17 +104,23 @@ export function StaffLoginForm() {
                 onClick={() => void handleSelectTenant(membership.tenantId)}
               >
                 <span className="flex items-center gap-3">
-                  <Store className="h-4 w-4 text-slate-500" />
+                  <Store className="h-4 w-4 text-slate-500 dark:text-slate-400" />
                   <span>
-                    <span className="block font-medium text-slate-900">
+                    <span className="block font-medium text-slate-900 dark:text-slate-100">
                       {membership.tenantName}
                     </span>
-                    <span className="block text-xs text-slate-500">
-                      {membership.tenantSlug} · {membership.defaultCurrency}
+                    {membership.tenantNameSecondary ? (
+                      <span className="font-myanmar block text-xs text-slate-600 dark:text-slate-300">
+                        {membership.tenantNameSecondary}
+                      </span>
+                    ) : null}
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                      {membership.tenantSlug} · {membership.workspaceMode} ·{" "}
+                      {membership.defaultCurrency}
                     </span>
                   </span>
                 </span>
-                <span className="text-xs font-medium text-slate-600">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                   {membership.tenantStatus === "SUSPENDED" ? "Suspended" : "Open"}
                 </span>
               </Button>
@@ -149,8 +155,9 @@ export function StaffLoginForm() {
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
           <div className="space-y-1.5">
             <Label htmlFor="staff-email">Work email</Label>
-            <p id="staff-email-hint" className="text-xs text-slate-500">
-              Use your registered staff admin email (e.g., owner@pilot-electronics.local).
+            <p id="staff-email-hint" className="text-xs text-slate-500 dark:text-slate-400">
+              Use your registered staff admin email (e.g., owner@duwun-star.local or
+              owner@pilot-electronics.local).
             </p>
             <Input
               id="staff-email"
@@ -163,7 +170,10 @@ export function StaffLoginForm() {
               {...register("email")}
             />
             {errors.email?.message ? (
-              <p id="staff-email-error" className="text-xs font-medium text-red-600">
+              <p
+                id="staff-email-error"
+                className="text-xs font-medium text-red-600 dark:text-red-400"
+              >
                 {errors.email.message}
               </p>
             ) : null}
@@ -171,7 +181,7 @@ export function StaffLoginForm() {
 
           <div className="space-y-1.5">
             <Label htmlFor="staff-password">Password</Label>
-            <p id="staff-password-hint" className="text-xs text-slate-500">
+            <p id="staff-password-hint" className="text-xs text-slate-500 dark:text-slate-400">
               Minimum 8 characters. Customer accounts sign in via the mobile app.
             </p>
             <div className="relative">
@@ -188,7 +198,7 @@ export function StaffLoginForm() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="absolute top-1 right-1 h-8 px-2 text-xs text-slate-600"
+                className="absolute top-1 right-1 h-8 px-2 text-xs text-slate-600 dark:text-slate-300"
                 aria-pressed={showPassword}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((prev) => !prev)}
@@ -207,7 +217,10 @@ export function StaffLoginForm() {
               </Button>
             </div>
             {errors.password?.message ? (
-              <p id="staff-password-error" className="text-xs font-medium text-red-600">
+              <p
+                id="staff-password-error"
+                className="text-xs font-medium text-red-600 dark:text-red-400"
+              >
                 {errors.password.message}
               </p>
             ) : null}

@@ -3,6 +3,7 @@ export interface BranchRecord {
   readonly tenantId: string;
   readonly code: string;
   readonly name: string;
+  readonly nameSecondary: string | null;
   readonly address: string | null;
   readonly phone: string | null;
   readonly isDefault: boolean;
@@ -16,6 +17,7 @@ export interface BranchRepositoryPort {
   listPaginated(filter: {
     readonly allowedBranchIds?: readonly string[];
     readonly isActive?: boolean;
+    readonly search?: string;
     readonly page: number;
     readonly limit: number;
     readonly sortOrder: "asc" | "desc";
@@ -30,6 +32,7 @@ export interface BranchRepositoryPort {
     readonly tenantId: string;
     readonly code: string;
     readonly name: string;
+    readonly nameSecondary?: string | null;
     readonly address?: string | null;
     readonly phone?: string | null;
     readonly isDefault: boolean;
@@ -39,6 +42,7 @@ export interface BranchRepositoryPort {
     id: string,
     patch: {
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly address?: string | null;
       readonly phone?: string | null;
       readonly isDefault?: boolean;

@@ -11,6 +11,7 @@ import '../../features/staff/domain/staff_repository.dart';
 import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../offline/offline_checkout_queue.dart';
+import '../preferences/preferences_repository.dart';
 import '../security/token_storage.dart';
 
 /// Mutable callback bridge so [ApiClient] can notify [AuthController] on refresh expiry
@@ -65,4 +66,9 @@ final portalRepositoryProvider = Provider<PortalRepository>((ref) {
 final staffRepositoryProvider = Provider<StaffRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   return RemoteStaffRepository(apiClient: apiClient);
+});
+
+final preferencesRepositoryProvider = Provider<PreferencesRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  return RemotePreferencesRepository(apiClient: apiClient);
 });

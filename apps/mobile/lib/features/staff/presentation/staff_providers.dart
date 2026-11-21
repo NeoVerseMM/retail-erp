@@ -7,8 +7,11 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/di/core_providers.dart';
 import '../../../core/errors/app_failure.dart';
+import '../../../core/format/myanmar_search.dart';
+import '../../../core/l10n/app_l10n.dart';
 import '../../../core/money/money_formatter.dart';
 import '../../../core/offline/offline_checkout_queue.dart';
+import '../../../core/preferences/preferences_controller.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../domain/staff_models.dart';
@@ -24,7 +27,79 @@ enum PosPaymentOption {
 
   final String apiValue;
   final String label;
+
+  String localizedLabel(AppL10n l10n) => l10n.paymentOptionLabel(apiValue);
 }
+
+List<StaffProduct> filterStaffProducts(List<StaffProduct> products, String query) {
+  if (query.trim().isEmpty) {
+    return products;
+  }
+  return products
+      .where(
+        (product) => buildMyanmarSearchMatch(query, <String?>[
+          product.name,
+          product.nameSecondary,
+          product.sku,
+          product.barcode,
+          product.categoryName,
+          product.categoryNameSecondary,
+          product.brandName,
+          product.brandNameSecondary,
+        ]),
+      )
+      .toList(growable: false);
+}
+
+List<InventoryBalanceItem> filterInventoryBalances(
+  List<InventoryBalanceItem> items,
+  String query, {
+  String? branchId,
+  bool lowStockOnly = false,
+  Map<String, StaffProduct> productsById = const <String, StaffProduct>{},
+}) {
+  return items
+      .where((item) {
+        if (branchId != null && branchId.isNotEmpty && item.branchId != branchId) {
+          return false;
+        }
+        if (lowStockOnly && !item.isLowStock) {
+          return false;
+        }
+        if (query.trim().isEmpty) {
+          return true;
+        }
+        final linkedProduct = productsById[item.productId];
+        return buildMyanmarSearchMatch(query, <String?>[
+          item.productName,
+          item.productNameSecondary,
+          linkedProduct?.nameSecondary,
+          item.sku,
+          linkedProduct?.barcode,
+          item.branchName,
+          item.branchNameSecondary,
+          item.branchCode,
+        ]);
+      })
+      .toList(growable: false);
+}
+
+class _StaffCatalogCache {
+  final Map<String, List<StaffProduct>> byScope = <String, List<StaffProduct>>{};
+}
+
+class _StaffInventoryCache {
+  final Map<String, List<InventoryBalanceItem>> byKey = <String, List<InventoryBalanceItem>>{};
+
+  void clearScope(String scopeKey) {
+    byKey.removeWhere((key, _) => key.startsWith('$scopeKey|'));
+  }
+}
+
+final _staffCatalogCacheProvider = Provider<_StaffCatalogCache>((ref) => _StaffCatalogCache());
+final _staffInventoryCacheProvider = Provider<_StaffInventoryCache>(
+  (ref) => _StaffInventoryCache(),
+);
 
 ({String tenantId, String userId})? _scopeFromSession(AuthSession? session) {
   if (session == null || session.actorType != AppActorType.staff) {
@@ -39,8 +114,9 @@ enum PosPaymentOption {
 }
 
 ({String tenantId, String userId})? _activeStaffScope(Ref ref) {
-  final session = ref.watch(authControllerProvider.select((async) => async.asData?.value));
-  return _scopeFromSession(session);
+  return ref.watch(
+    authControllerProvider.select((async) => _scopeFromSession(async.asData?.value)),
+  );
 }
 
 ({String tenantId, String userId})? _readActiveStaffScope(Ref ref) {
@@ -50,6 +126,14 @@ enum PosPaymentOption {
 
 String _staffScopeKey(Ref ref) {
   final scope = _activeStaffScope(ref);
+  if (scope == null) {
+    return 'none';
+  }
+  return '${scope.tenantId}:${scope.userId}';
+}
+
+String _readStaffScopeKey(Ref ref) {
+  final scope = _readActiveStaffScope(ref);
   if (scope == null) {
     return 'none';
   }
@@ -143,9 +227,33 @@ final staffBranchesProvider = FutureProvider.autoDispose<List<StaffBranch>>((ref
 });
 
 final staffProductsProvider = FutureProvider.autoDispose<List<StaffProduct>>((ref) async {
-  _staffScopeKey(ref);
+  final scopeKey = _staffScopeKey(ref);
   final search = ref.watch(staffProductSearchProvider);
-  return ref.read(staffRepositoryProvider).listProducts(search: search);
+  final cache = ref.read(_staffCatalogCacheProvider);
+  final repo = ref.read(staffRepositoryProvider);
+
+  try {
+    final items = await repo.listProducts(search: search);
+    if (search.trim().isEmpty) {
+      cache.byScope[scopeKey] = items;
+      return items;
+    }
+    final filtered = filterStaffProducts(items, search);
+    if (filtered.isNotEmpty) {
+      return filtered;
+    }
+    final cached = cache.byScope[scopeKey];
+    if (cached != null) {
+      return filterStaffProducts(cached, search);
+    }
+    return filtered;
+  } on NetworkFailure {
+    final cached = cache.byScope[scopeKey];
+    if (cached != null) {
+      return filterStaffProducts(cached, search);
+    }
+    rethrow;
+  }
 });
 
 final staffCustomersProvider = FutureProvider.autoDispose<List<StaffCustomer>>((ref) async {
@@ -154,14 +262,70 @@ final staffCustomersProvider = FutureProvider.autoDispose<List<StaffCustomer>>((
 });
 
 final staffInventoryProvider = FutureProvider.autoDispose<List<InventoryBalanceItem>>((ref) async {
-  _staffScopeKey(ref);
+  final scopeKey = _staffScopeKey(ref);
   final branchId = ref.watch(staffSelectedBranchIdProvider);
   final search = ref.watch(staffInventorySearchProvider);
   final lowStockOnly = ref.watch(staffLowStockOnlyProvider);
-  return ref
-      .read(staffRepositoryProvider)
-      .listInventory(branchId: branchId, search: search, lowStockOnly: lowStockOnly);
+  final invCache = ref.read(_staffInventoryCacheProvider);
+  final catalogCache = ref.read(_staffCatalogCacheProvider);
+  final repo = ref.read(staffRepositoryProvider);
+
+  final cacheKey = '$scopeKey|${branchId ?? ''}|$lowStockOnly';
+  final cachedProducts = catalogCache.byScope[scopeKey] ?? const <StaffProduct>[];
+  final productsById = <String, StaffProduct>{for (final p in cachedProducts) p.id: p};
+
+  try {
+    final items = await repo.listInventory(
+      branchId: branchId,
+      search: search,
+      lowStockOnly: lowStockOnly,
+    );
+    if (search.trim().isEmpty) {
+      invCache.byKey[cacheKey] = items;
+      return items;
+    }
+    final filtered = filterInventoryBalances(
+      items,
+      search,
+      branchId: branchId,
+      lowStockOnly: lowStockOnly,
+      productsById: productsById,
+    );
+    if (filtered.isNotEmpty) {
+      return filtered;
+    }
+    final cached = invCache.byKey[cacheKey];
+    if (cached != null) {
+      return filterInventoryBalances(
+        cached,
+        search,
+        branchId: branchId,
+        lowStockOnly: lowStockOnly,
+        productsById: productsById,
+      );
+    }
+    return filtered;
+  } on NetworkFailure {
+    final cached = invCache.byKey[cacheKey];
+    if (cached != null) {
+      return filterInventoryBalances(
+        cached,
+        search,
+        branchId: branchId,
+        lowStockOnly: lowStockOnly,
+        productsById: productsById,
+      );
+    }
+    rethrow;
+  }
 });
+
+void invalidateStaffInventoryCache(WidgetRef ref) {
+  final session = ref.read(authControllerProvider).asData?.value;
+  final scope = _scopeFromSession(session);
+  final scopeKey = scope == null ? 'none' : '${scope.tenantId}:${scope.userId}';
+  ref.read(_staffInventoryCacheProvider).clearScope(scopeKey);
+}
 
 final staffInvoicesProvider = FutureProvider.autoDispose<List<StaffInvoiceSummary>>((ref) async {
   _staffScopeKey(ref);
@@ -234,6 +398,9 @@ class OfflineQueueController extends Notifier<OfflineQueueState> {
       final items = await ref
           .read(offlineQueueProvider)
           .loadAll(tenantId: tenantId, userId: userId);
+      if (!ref.mounted) {
+        return;
+      }
       state = state.copyWith(items: items, clearError: true);
     } catch (_) {
       // Ignore storage initialization failures in transient environments.
@@ -256,6 +423,7 @@ class OfflineQueueController extends Notifier<OfflineQueueState> {
     required String estimatedTotal,
     required List<QueuedCheckoutLine> items,
     required List<QueuedCheckoutPayment> payments,
+    String? customerNameSecondary,
     String? idempotencyKey,
     String? notes,
     String? lastError,
@@ -272,6 +440,7 @@ class OfflineQueueController extends Notifier<OfflineQueueState> {
           branchId: branchId,
           customerId: customerId,
           customerName: customerName,
+          customerNameSecondary: customerNameSecondary,
           estimatedTotal: estimatedTotal,
           items: items,
           payments: payments,
@@ -304,6 +473,7 @@ class OfflineQueueController extends Notifier<OfflineQueueState> {
       return;
     }
 
+    final l10n = AppL10n.forLocale(ref.read(preferencesControllerProvider).locale);
     state = state.copyWith(isSyncing: true, clearError: true, clearStatus: true);
     final queue = ref.read(offlineQueueProvider);
     final repo = ref.read(staffRepositoryProvider);
@@ -341,14 +511,15 @@ class OfflineQueueController extends Notifier<OfflineQueueState> {
           tenantId: scope.tenantId,
           userId: scope.userId,
           idempotencyKey: item.idempotencyKey,
-          errorMessage: 'Unexpected error syncing queued checkout.',
+          errorMessage: l10n.unexpectedQueueSyncError,
         );
-        failureMessage ??= 'Unexpected error syncing queued checkout.';
+        failureMessage ??= l10n.unexpectedQueueSyncError;
       }
     }
 
     final remaining = await queue.loadAll(tenantId: scope.tenantId, userId: scope.userId);
     if (syncedCount > 0) {
+      ref.read(_staffInventoryCacheProvider).clearScope(_readStaffScopeKey(ref));
       ref.invalidate(staffInventoryProvider);
       ref.invalidate(staffInvoicesProvider);
       ref.invalidate(staffReceiptsProvider);
@@ -357,9 +528,7 @@ class OfflineQueueController extends Notifier<OfflineQueueState> {
     state = OfflineQueueState(
       items: remaining,
       isSyncing: false,
-      statusMessage: syncedCount > 0
-          ? 'Synced $syncedCount queued checkout${syncedCount == 1 ? '' : 's'}.'
-          : null,
+      statusMessage: syncedCount > 0 ? l10n.syncedQueuedMessage(syncedCount) : null,
       errorMessage: failureMessage,
     );
   }
@@ -523,9 +692,10 @@ class PosCartController extends Notifier<PosCartState> {
   }
 
   void setLineQuantity(String productId, String rawQuantity) {
+    final l10n = AppL10n.forLocale(ref.read(preferencesControllerProvider).locale);
     final parsed = MoneyFormatter.tryParse(rawQuantity);
     if (parsed == null || parsed <= Decimal.zero) {
-      state = state.copyWith(errorMessage: 'Quantity must be a positive number.');
+      state = state.copyWith(errorMessage: l10n.enterPositiveQtyError);
       return;
     }
     final nextLines = [
@@ -562,6 +732,7 @@ class PosCartController extends Notifier<PosCartState> {
       return;
     }
 
+    final l10n = AppL10n.forLocale(ref.read(preferencesControllerProvider).locale);
     state = state.copyWith(isCalculating: true, clearError: true);
     try {
       final preview = await ref
@@ -579,14 +750,20 @@ class PosCartController extends Notifier<PosCartState> {
                 )
                 .toList(growable: false),
           );
+      if (!ref.mounted) {
+        return;
+      }
       state = state.copyWith(preview: preview, isCalculating: false);
     } on AppFailure catch (failure) {
+      if (!ref.mounted) {
+        return;
+      }
       state = state.copyWith(isCalculating: false, errorMessage: failure.message);
     } catch (_) {
-      state = state.copyWith(
-        isCalculating: false,
-        errorMessage: 'Unable to recalculate cart totals.',
-      );
+      if (!ref.mounted) {
+        return;
+      }
+      state = state.copyWith(isCalculating: false, errorMessage: l10n.unexpectedCartCalcError);
     }
   }
 
@@ -597,8 +774,9 @@ class PosCartController extends Notifier<PosCartState> {
     if (state.isSubmitting || state.lines.isEmpty) {
       return;
     }
+    final l10n = AppL10n.forLocale(ref.read(preferencesControllerProvider).locale);
     if (customer.isWalkIn && state.paymentOption == PosPaymentOption.creditAccount) {
-      state = state.copyWith(errorMessage: 'Walk-in customers must tender payment at checkout.');
+      state = state.copyWith(errorMessage: l10n.walkInMustTenderError);
       return;
     }
 
@@ -660,7 +838,11 @@ class PosCartController extends Notifier<PosCartState> {
       };
 
       final result = await repo.checkout(idempotencyKey: idempotencyKey, payload: payload);
+      if (!ref.mounted) {
+        return;
+      }
 
+      ref.read(_staffInventoryCacheProvider).clearScope(_readStaffScopeKey(ref));
       ref.invalidate(staffInventoryProvider);
       ref.invalidate(staffInvoicesProvider);
       ref.invalidate(staffReceiptsProvider);
@@ -670,7 +852,7 @@ class PosCartController extends Notifier<PosCartState> {
         customerId: customer.id,
         paymentOption: state.paymentOption,
         lastCheckout: result,
-        infoMessage: 'Checkout completed: ${result.invoice.displayNumber}',
+        infoMessage: '${l10n.checkoutCompletedPrefix}: ${result.invoice.displayNumber}',
       );
     } on NetworkFailure catch (failure) {
       final estimatedTotal = state.preview?.grandTotal ?? _estimateFallbackTotal(state.lines);
@@ -690,12 +872,14 @@ class PosCartController extends Notifier<PosCartState> {
             branchId: branch.id,
             customerId: customer.id,
             customerName: customer.name,
+            customerNameSecondary: customer.nameSecondary,
             estimatedTotal: estimatedTotal,
             items: state.lines
                 .map(
                   (line) => QueuedCheckoutLine(
                     productId: line.product.id,
                     productName: line.product.name,
+                    productNameSecondary: line.product.nameSecondary,
                     unitId: line.product.baseUnitId,
                     quantity: line.quantity,
                   ),
@@ -705,20 +889,26 @@ class PosCartController extends Notifier<PosCartState> {
             notes: state.notes.trim().isEmpty ? null : state.notes.trim(),
             lastError: failure.message,
           );
+      if (!ref.mounted) {
+        return;
+      }
 
       state = PosCartState(
         branchId: branch.id,
         customerId: customer.id,
         paymentOption: state.paymentOption,
-        infoMessage: 'Offline mode: checkout saved to retry queue with preserved Idempotency-Key.',
+        infoMessage: l10n.offlineQueuedInfo,
       );
     } on AppFailure catch (failure) {
+      if (!ref.mounted) {
+        return;
+      }
       state = state.copyWith(isSubmitting: false, errorMessage: failure.message);
     } catch (_) {
-      state = state.copyWith(
-        isSubmitting: false,
-        errorMessage: 'Unexpected checkout error. Please try again.',
-      );
+      if (!ref.mounted) {
+        return;
+      }
+      state = state.copyWith(isSubmitting: false, errorMessage: l10n.unexpectedCheckoutError);
     }
   }
 

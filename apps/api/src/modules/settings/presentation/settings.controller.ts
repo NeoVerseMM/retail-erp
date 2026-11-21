@@ -1,5 +1,7 @@
-import { Body, Controller, Get, Patch } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Req, Res } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiForbiddenResponse,
   ApiOkResponse,
@@ -7,6 +9,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
+import type { Response } from "express";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import {
   CurrentPrincipal,
@@ -14,9 +17,20 @@ import {
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
+import { AuthSessionResponseDto } from "../../auth/presentation/auth.dto.js";
+import {
+  isNativeMobileRequest,
+  setWebAuthCookies,
+  toAuthSessionResponse,
+} from "../../auth/presentation/auth-response.helper.js";
 import { SettingsService } from "../application/settings.service.js";
 import type { TenantSettingsSnapshot } from "../domain/setting.repository.js";
-import { TenantSettingsResponseDto, UpdateSettingsDto } from "./settings.dto.js";
+import {
+  ResetDemoWorkspaceDto,
+  TenantSettingsResponseDto,
+  UpdateSettingsDto,
+} from "./settings.dto.js";
 
 function toSnapshotDto(snapshot: TenantSettingsSnapshot): TenantSettingsResponseDto {
   return {
@@ -39,7 +53,10 @@ function toSnapshotDto(snapshot: TenantSettingsSnapshot): TenantSettingsResponse
 @RequireAudience("STAFF")
 @Controller("settings")
 export class SettingsController {
-  constructor(private readonly settingsService: SettingsService) {}
+  constructor(
+    private readonly settingsService: SettingsService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Get()
   @RequirePermissions("settings.read")
@@ -64,5 +81,30 @@ export class SettingsController {
   ): Promise<TenantSettingsResponseDto> {
     const updated = await this.settingsService.updateSettings(principal, body.settings);
     return toSnapshotDto(updated);
+  }
+
+  @Post("demo-workspace/reset")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions("settings.write")
+  @ApiOperation({
+    summary:
+      "Immutably retire a DEMO/UAT workspace, seed a fresh workspace with the canonical slug, and rotate session",
+  })
+  @ApiOkResponse({ type: AuthSessionResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async resetDemoWorkspace(
+    @Req() req: RequestWithContext,
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Body() body: ResetDemoWorkspaceDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthSessionResponseDto> {
+    const session = await this.settingsService.resetDemoWorkspace(principal, body);
+    if (isNativeMobileRequest(req)) {
+      return toAuthSessionResponse(session, true);
+    }
+    setWebAuthCookies(this.configService, res, session);
+    return toAuthSessionResponse(session, false);
   }
 }

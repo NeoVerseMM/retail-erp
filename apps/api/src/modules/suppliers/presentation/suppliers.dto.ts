@@ -50,6 +50,12 @@ export class CreateSupplierDto {
   @MaxLength(160)
   readonly name!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 160 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  readonly nameSecondary?: string | null;
+
   @ApiPropertyOptional({ example: "+959421000001", nullable: true })
   @IsOptional()
   @IsString()
@@ -97,6 +103,12 @@ export class UpdateSupplierDto {
   @MaxLength(160)
   readonly name?: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 160 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  readonly nameSecondary?: string | null;
+
   @ApiPropertyOptional({ example: "+959421000001", nullable: true })
   @IsOptional()
   @IsString()
@@ -141,6 +153,9 @@ export class SupplierItemDto {
 
   @ApiProperty({ example: "Yangon Electrical Wholesale" })
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary!: string | null;
 
   @ApiPropertyOptional({ example: "+959421000001", nullable: true })
   readonly phone!: string | null;

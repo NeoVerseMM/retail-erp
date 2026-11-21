@@ -1,0 +1,66 @@
+import { normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
+import type { AppLocale } from "@/providers/preferences-helpers";
+import { enDictionary } from "./en";
+import { myDictionary } from "./my";
+import type { ErpDictionary } from "./types";
+
+const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }> = {
+  DRAFT: { EN: "Draft", MY: "မူကြမ်း" },
+  FINALIZED: { EN: "Finalized", MY: "အတည်ပြုပြီး" },
+  MIGRATED: { EN: "Historical Migrated", MY: "ယခင်စာရင်းဟောင်း" },
+  VOIDED: { EN: "Voided", MY: "ပယ်ဖျက်ပြီး" },
+  POSTED: { EN: "Posted", MY: "စာရင်းသွင်းပြီး" },
+  REVERSED: { EN: "Reversed", MY: "ပြန်လည်ပယ်ဖျက်ပြီး" },
+  PARTIALLY_RECEIVED: { EN: "Partially Received", MY: "တစ်စိတ်တစ်ပိုင်း လက်ခံပြီး" },
+  RECEIVED: { EN: "Received", MY: "အပြည့်လက်ခံပြီး" },
+  CANCELLED: { EN: "Cancelled", MY: "ပယ်ဖျက်ပြီး" },
+  ACTIVE: { EN: "Active", MY: "အသုံးပြုနေဆဲ" },
+  INVITED: { EN: "Invited", MY: "ဖိတ်ကြားထားသည်" },
+  SUSPENDED: { EN: "Suspended", MY: "ရပ်ဆိုင်းထားသည်" },
+  PREVIEWED: { EN: "Previewed", MY: "စစ်ဆေးပြီး" },
+  COMMITTED: { EN: "Committed", MY: "ထည့်သွင်းပြီး" },
+  LIVE: { EN: "Production (Live)", MY: "ပင်မလုပ်ငန်းခွင် (Live)" },
+  UAT: { EN: "UAT Sandbox", MY: "UAT စမ်းသပ်ခန်း" },
+  DEMO: { EN: "Demo Data", MY: "နမူနာဒေတာ (Demo)" },
+  CASH: { EN: "Cash", MY: "ငွေသား" },
+  BANK_TRANSFER: { EN: "Bank Transfer", MY: "ဘဏ်လွှဲ" },
+  CARD: { EN: "Card", MY: "ကတ်" },
+  CREDIT_NOTE: { EN: "Credit Note", MY: "ခရက်ဒစ်မှတ်စု" },
+  LOYALTY: { EN: "Loyalty Points", MY: "သစ္စာရှိ အမှတ်" },
+  OTHER: { EN: "Other", MY: "အခြား" },
+};
+
+export function getDictionary(locale: AppLocale): ErpDictionary {
+  return locale === "MY" ? myDictionary : enDictionary;
+}
+
+export function localizeStatus(status: string, locale: AppLocale): string {
+  const key = status.trim().toUpperCase();
+  const matched = STATUS_LABELS[key];
+  if (!matched) {
+    return status;
+  }
+  return locale === "MY" ? matched.MY : matched.EN;
+}
+
+export interface BilingualNameDisplay {
+  readonly primary: string;
+  readonly secondary: string | null;
+  readonly combined: string;
+}
+
+export function formatBilingualName(
+  primary: string,
+  secondary?: string | null,
+): BilingualNameDisplay {
+  const cleanPrimary = primary.trim().normalize("NFC");
+  const cleanSecondary = normalizeOptionalBilingualText(secondary) ?? null;
+  const distinctSecondary =
+    cleanSecondary && cleanSecondary !== cleanPrimary ? cleanSecondary : null;
+
+  return {
+    primary: cleanPrimary,
+    secondary: distinctSecondary,
+    combined: distinctSecondary ? `${cleanPrimary} (${distinctSecondary})` : cleanPrimary,
+  };
+}

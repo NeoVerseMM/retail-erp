@@ -37,6 +37,8 @@ export class DateRangeBranchReportQueryDto {
   readonly toDate?: string;
 }
 
+export class DashboardQueryDto extends DateRangeBranchReportQueryDto {}
+
 export class ExpensesReportQueryDto extends DateRangeBranchReportQueryDto {
   @ApiPropertyOptional({ format: "uuid" })
   @IsOptional()
@@ -344,4 +346,86 @@ export class LoyaltyReportResponseDto {
   readonly activeProgram!: LoyaltyProgramOverviewDto | null;
   @ApiProperty({ type: LoyaltyReportSummaryDto }) readonly summary!: LoyaltyReportSummaryDto;
   @ApiProperty({ type: [LoyaltyTopAccountDto] }) readonly topAccounts!: LoyaltyTopAccountDto[];
+}
+
+// --- Executive Dashboard Response DTOs ---
+
+export class DashboardKpisDto {
+  @ApiProperty() readonly netSales!: string;
+  @ApiProperty() readonly invoiceCount!: number;
+  @ApiProperty() readonly collectedPayments!: string;
+  @ApiProperty() readonly outstandingAr!: string;
+  @ApiProperty() readonly overdueInvoiceCount!: number;
+  @ApiProperty() readonly outstandingAp!: string;
+  @ApiProperty() readonly operatingExpenses!: string;
+  @ApiProperty() readonly estimatedGrossProfit!: string;
+  @ApiProperty({ example: "32.50" }) readonly grossMarginPercent!: string;
+  @ApiProperty() readonly inventoryWacValue!: string;
+  @ApiProperty() readonly lowStockCount!: number;
+  @ApiProperty() readonly pendingPurchaseCount!: number;
+}
+
+export class DashboardDailyTrendPointDto {
+  @ApiProperty({ example: "2026-11-20" }) readonly date!: string;
+  @ApiProperty() readonly netSales!: string;
+  @ApiProperty() readonly collectedPayments!: string;
+  @ApiProperty() readonly expenses!: string;
+}
+
+export class DashboardPaymentMixItemDto {
+  @ApiProperty({ example: "CASH" }) readonly method!: string;
+  @ApiProperty() readonly amount!: string;
+  @ApiProperty() readonly count!: number;
+}
+
+export class DashboardTopProductItemDto {
+  @ApiProperty({ format: "uuid" }) readonly productId!: string;
+  @ApiProperty() readonly sku!: string;
+  @ApiProperty() readonly name!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly nameSecondary!: string | null;
+  @ApiProperty() readonly baseUnitName!: string;
+  @ApiProperty() readonly quantitySold!: string;
+  @ApiProperty() readonly netRevenue!: string;
+}
+
+export class DashboardLowStockItemDto {
+  @ApiProperty({ format: "uuid" }) readonly productId!: string;
+  @ApiProperty({ format: "uuid" }) readonly branchId!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty() readonly sku!: string;
+  @ApiProperty() readonly name!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly nameSecondary!: string | null;
+  @ApiProperty() readonly quantityOnHand!: string;
+  @ApiProperty() readonly reorderLevel!: string;
+}
+
+export class DashboardRecentInvoiceItemDto {
+  @ApiProperty({ format: "uuid" }) readonly id!: string;
+  @ApiProperty() readonly invoiceNumber!: string;
+  @ApiProperty() readonly customerName!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly customerNameSecondary!:
+    string | null;
+  @ApiProperty({ format: "date-time" }) readonly issuedAt!: string;
+  @ApiProperty() readonly grandTotal!: string;
+  @ApiProperty() readonly outstandingAmount!: string;
+  @ApiProperty() readonly status!: string;
+}
+
+export class DashboardSummaryResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly fromDate!: string;
+  @ApiProperty() readonly toDate!: string;
+  @ApiPropertyOptional({ format: "uuid" }) readonly branchId?: string;
+  @ApiProperty({ type: DashboardKpisDto }) readonly kpis!: DashboardKpisDto;
+  @ApiProperty({ type: [DashboardDailyTrendPointDto] })
+  readonly dailyTrend!: DashboardDailyTrendPointDto[];
+  @ApiProperty({ type: [DashboardPaymentMixItemDto] })
+  readonly paymentMix!: DashboardPaymentMixItemDto[];
+  @ApiProperty({ type: [DashboardTopProductItemDto] })
+  readonly topProducts!: DashboardTopProductItemDto[];
+  @ApiProperty({ type: [DashboardLowStockItemDto] })
+  readonly lowStockItems!: DashboardLowStockItemDto[];
+  @ApiProperty({ type: [DashboardRecentInvoiceItemDto] })
+  readonly recentInvoices!: DashboardRecentInvoiceItemDto[];
 }

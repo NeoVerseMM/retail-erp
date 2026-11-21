@@ -9,6 +9,13 @@ export class ListBrandsQueryDto {
   @Transform(({ value }) => value === true || value === "true")
   @IsBoolean()
   readonly includeArchived: boolean = false;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(100)
+  readonly search?: string;
 }
 
 export class CreateBrandDto {
@@ -18,6 +25,12 @@ export class CreateBrandDto {
   @MinLength(2)
   @MaxLength(120)
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly nameSecondary?: string | null;
 }
 
 export class UpdateBrandDto {
@@ -28,6 +41,12 @@ export class UpdateBrandDto {
   @MinLength(2)
   @MaxLength(120)
   readonly name?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly nameSecondary?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -44,6 +63,9 @@ export class BrandItemDto {
 
   @ApiProperty({ example: "Philips Lighting" })
   readonly name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly nameSecondary!: string | null;
 
   @ApiProperty()
   readonly isActive!: boolean;

@@ -1,6 +1,6 @@
 # Entity Relationship Diagrams (ERD) — Retail ERP SaaS
 
-**Status:** Stage 5 Remediated Baseline  
+**Status:** Milestone 7 Baseline (Migration `0009`)  
 **Companion Specification:** [DATABASE_DESIGN.md](./DATABASE_DESIGN.md)
 
 > **Reading Guide**: Every table in the `business` schema includes `tenant_id` (`UUID NOT NULL`), exposes `UNIQUE (tenant_id, id)`, and enforces composite foreign keys `(tenant_id, ref_id)` to parent `business` tables.
@@ -13,7 +13,9 @@
 erDiagram
     tenants ||--o{ tenant_memberships : "has members"
     users ||--o{ tenant_memberships : "belongs to"
+    users ||--o| user_preferences : "persists UI/theme/locale"
     users ||--o{ auth_refresh_tokens : "staff/platform sessions"
+    tenants ||--o{ staff_invitations : "invites staff"
     tenants ||--o{ subscriptions : "subscribes"
     subscription_plans ||--o{ subscriptions : "defines tier"
     tenants ||--o{ platform_audit_logs : "audited in"
@@ -30,7 +32,11 @@ erDiagram
         uuid id PK
         string slug UK
         string name
+        string name_secondary
         string status
+        string workspace_mode
+        string organization_group_slug
+        boolean is_archived_workspace
         string default_currency
         int currency_scale
     }
@@ -39,6 +45,15 @@ erDiagram
         string email UK
         string password_hash
         string platform_role
+    }
+    user_preferences {
+        uuid user_id PK_FK
+        string navigation_layout
+        string theme_mode
+        string locale
+        string table_density
+        string default_workspace_mode
+        boolean sidebar_collapsed
     }
     auth_refresh_tokens {
         uuid id PK
@@ -52,6 +67,13 @@ erDiagram
         uuid tenant_id FK
         string name
         decimal max_discount_percent
+    }
+    branches {
+        uuid id PK
+        uuid tenant_id FK
+        string code
+        string name
+        string name_secondary
     }
 ```
 
@@ -78,10 +100,31 @@ erDiagram
         uuid id PK
         uuid tenant_id FK
         string sku
+        string name
+        string name_secondary
         uuid base_unit_id FK
         decimal default_selling_price
         decimal average_cost
         decimal tax_rate
+    }
+    categories {
+        uuid id PK
+        uuid tenant_id FK
+        string name
+        string name_secondary
+    }
+    brands {
+        uuid id PK
+        uuid tenant_id FK
+        string name
+        string name_secondary
+    }
+    units {
+        uuid id PK
+        uuid tenant_id FK
+        string code
+        string name
+        string name_secondary
     }
     product_unit_conversions {
         uuid id PK
@@ -122,6 +165,13 @@ erDiagram
     purchases ||--o{ purchase_payments : "settled by"
     suppliers ||--o{ purchase_payments : "paid to"
 
+    suppliers {
+        uuid id PK
+        uuid tenant_id FK
+        string code
+        string name
+        string name_secondary
+    }
     purchases {
         uuid id PK
         uuid tenant_id FK
@@ -147,11 +197,13 @@ erDiagram
 
 ---
 
-## 4. Customers, Portal Sessions, Sales, Invoices, Payments, Receipts & Returns
+## 4. Customers, Portal Sessions & Preferences, Sales, Invoices, Payments, Receipts & Returns
 
 ```mermaid
 erDiagram
     customers ||--o{ customer_users : "portal login"
+    customers ||--o{ customer_user_preferences : "portal preferences"
+    customer_users ||--o| customer_user_preferences : "theme & EN/MY locale"
     customer_users ||--o{ customer_refresh_tokens : "portal sessions"
     customers ||--o{ sales : "places"
     branches ||--o{ sales : "processes"
@@ -176,6 +228,22 @@ erDiagram
     invoice_items ||--o{ sales_return_items : "reverses line"
     customers ||--o{ customer_credits : "store credit balance"
 
+    customers {
+        uuid id PK
+        uuid tenant_id FK
+        string code
+        string name
+        string name_secondary
+        string phone
+    }
+    customer_user_preferences {
+        uuid id PK
+        uuid tenant_id FK
+        uuid customer_id FK
+        uuid customer_user_id FK
+        string theme_mode
+        string locale
+    }
     invoices {
         uuid id PK
         uuid tenant_id FK
@@ -227,6 +295,12 @@ erDiagram
     tenants ||--o{ idempotency_records : "API idempotency"
     tenants ||--o{ audit_logs : "records actions"
 
+    expense_categories {
+        uuid id PK
+        uuid tenant_id FK
+        string name
+        string name_secondary
+    }
     idempotency_records {
         uuid id PK
         uuid tenant_id FK

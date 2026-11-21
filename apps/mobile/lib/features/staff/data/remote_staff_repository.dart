@@ -18,6 +18,29 @@ class RemoteStaffRepository implements StaffRepository {
   }
 
   @override
+  Future<List<StaffCategory>> listCategories() async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '/api/v1/categories',
+      queryParameters: const <String, Object?>{'page': 1, 'limit': 100, 'sortOrder': 'asc'},
+    );
+    final raw = (response.data?['data'] as List<dynamic>?) ?? const <dynamic>[];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(StaffCategory.fromJson)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<StaffUnit>> listUnits() async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '/api/v1/units',
+      queryParameters: const <String, Object?>{'page': 1, 'limit': 100, 'sortOrder': 'asc'},
+    );
+    final raw = (response.data?['data'] as List<dynamic>?) ?? const <dynamic>[];
+    return raw.whereType<Map<String, dynamic>>().map(StaffUnit.fromJson).toList(growable: false);
+  }
+
+  @override
   Future<List<StaffProduct>> listProducts({String? search}) async {
     final response = await _apiClient.get<Map<String, dynamic>>(
       '/api/v1/products',

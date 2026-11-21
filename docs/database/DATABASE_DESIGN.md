@@ -1,8 +1,8 @@
 # Database Design — Retail ERP SaaS
 
-**Status:** Stage 5 Remediated Baseline  
+**Status:** Milestone 7 Baseline (Migration `0009`)  
 **Database Engine:** PostgreSQL 15+ / 16 (Prisma 7.10.1 with `@prisma/adapter-pg`, `prisma.config.ts`, `dotenv/config`)  
-**Related Docs:** [Multi-Tenant Design](../architecture/MULTI_TENANT_DESIGN.md) · [ERD](./ERD.md) · [ADR-0003](../adr/ADR-0003-shared-database-multi-tenancy-and-postgresql-rls.md) · [ADR-0004](../adr/ADR-0004-decimal-monetary-precision-and-immutable-ledgers.md)
+**Related Docs:** [Multi-Tenant Design](../architecture/MULTI_TENANT_DESIGN.md) · [ERD](./ERD.md) · [ADR-0003](../adr/ADR-0003-shared-database-multi-tenancy-and-postgresql-rls.md) · [ADR-0004](../adr/ADR-0004-decimal-monetary-precision-and-immutable-ledgers.md) · [ADR-0009](../adr/ADR-0009-duwun-star-erp-ux-server-preferences-workspaces-and-i18n.md)
 
 ---
 
@@ -10,8 +10,8 @@
 
 Each environment runs **one isolated PostgreSQL database** (`retail_erp_dev`, `retail_erp_staging`, `retail_erp_prod`, plus `retail_erp_shadow` for local `prisma migrate dev`) partitioned into two logical schemas:
 
-1. **`platform` schema (7 tables)**: SaaS control-plane tables (`tenants`, `users`, `tenant_memberships`, `subscription_plans`, `subscriptions`, `platform_audit_logs`, `auth_refresh_tokens`). **Does not carry tenant RLS.**
-2. **`business` schema (43 tables)**: All tenant-owned operational tables (37 core entities plus `membership_role_assignments`, `sale_items`, `idempotency_records`, `import_batches`, `customer_refresh_tokens`, `customer_credits`, `loyalty_point_lots`). **Every table in `business` MUST carry `tenant_id UUID NOT NULL`**, leading `tenant_id` indexes, `UNIQUE (tenant_id, id)`, composite foreign keys `(tenant_id, ref_id)`, and `FORCE ROW LEVEL SECURITY`.
+1. **`platform` schema (9 tables)**: SaaS control-plane tables (`tenants`, `users`, `user_preferences`, `tenant_memberships`, `subscription_plans`, `subscriptions`, `platform_audit_logs`, `auth_refresh_tokens`, `staff_invitations`). **Does not carry tenant RLS.** Also hosts shared UI preference & workspace enums (`WorkspaceMode`, `NavigationLayout`, `ThemePreference`, `AppLocale`, `TableDensity`).
+2. **`business` schema (46 tables)**: All tenant-owned operational tables (including `membership_role_assignments`, `sale_items`, `discount_override_approvals`, `idempotency_records`, `import_batches`, `customer_user_preferences`, `customer_refresh_tokens`, `customer_credits`, `loyalty_point_lots`, `expense_categories`, `expenses`). **Every table in `business` MUST carry `tenant_id UUID NOT NULL`**, leading `tenant_id` indexes, `UNIQUE (tenant_id, id)`, composite foreign keys `(tenant_id, ref_id)`, and `FORCE ROW LEVEL SECURITY`.
 
 ---
 
@@ -31,25 +31,35 @@ Each environment runs **one isolated PostgreSQL database** (`retail_erp_dev`, `r
 
 ---
 
-## 3. Platform Schema Tables (`platform.*` — 7 Tables)
+## 3. Platform Schema Tables (`platform.*` — 9 Tables)
 
-| Table                 | Key Columns                                                                                                                                                                                           | Purpose & Constraints                                                                             |
-| :-------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| `tenants`             | `id`, `slug` (UNIQUE), `name`, `status` (`TRIAL\|ACTIVE\|PAST_DUE\|SUSPENDED`), `default_currency` (default `'MMK'`), `currency_scale SMALLINT` (default `0`), `timezone`, `created_at`, `updated_at` | Master SaaS tenant directory.                                                                     |
-| `users`               | `id`, `email` (UNIQUE lowercase), `password_hash` (`argon2id`), `full_name`, `phone`, `platform_role` (`NONE\|SUPER_ADMIN`), `mfa_secret_enc` (nullable), `is_active`, `created_at`, `updated_at`     | Global staff/platform identity. Tenant admins cannot mutate shared user credentials cross-tenant. |
-| `tenant_memberships`  | `id`, `tenant_id` (FK -> `tenants`), `user_id` (FK -> `users`), `is_owner`, `status` (`INVITED\|ACTIVE\|SUSPENDED`), `created_at`, `updated_at`                                                       | `UNIQUE (tenant_id, id)` and `UNIQUE (tenant_id, user_id)`.                                       |
-| `subscription_plans`  | `id`, `code` (UNIQUE), `name`, `monthly_price NUMERIC(18,4)`, `max_branches`, `max_users`, `is_active`, `created_at`, `updated_at`                                                                    | Configurable SaaS pricing tiers.                                                                  |
-| `subscriptions`       | `id`, `tenant_id`, `plan_id`, `status` (`TRIAL\|ACTIVE\|PAST_DUE\|SUSPENDED\|CANCELLED`), `starts_at`, `ends_at`, `created_at`, `updated_at`                                                          | Partial unique index ensuring at most one active/trial/past-due subscription per tenant.          |
-| `platform_audit_logs` | `id`, `actor_user_id`, `target_tenant_id`, `action`, `metadata JSONB`, `request_id`, `created_at`                                                                                                     | Append-only audit trail (`INSERT`-only for `retail_erp_app`; `UPDATE`/`DELETE` revoked).          |
-| `auth_refresh_tokens` | `id`, `user_id`, `tenant_id` (nullable pre-switch), `actor_audience` (`STAFF\|PLATFORM`), `token_family_id`, `token_hash` (UNIQUE), `expires_at`, `revoked_at`, `replaced_by_id`, `created_at`        | Staff/Platform rotating refresh tokens with reuse family revocation.                              |
+**Platform UX & Workspace Enums**:
+
+- `WorkspaceMode`: `LIVE | UAT | DEMO`
+- `NavigationLayout`: `DRAWER | TOP_MENU | TILES`
+- `ThemePreference`: `LIGHT | DARK | SYSTEM`
+- `AppLocale`: `EN | MY`
+- `TableDensity`: `COMFORTABLE | COMPACT`
+
+| Table                 | Key Columns                                                                                                                                                                                                                                                                                                                                                          | Purpose & Constraints                                                                                                                              |
+| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenants`             | `id`, `slug` (UNIQUE), `name`, `name_secondary` (`VARCHAR(160)` nullable), `status` (`TRIAL\|ACTIVE\|PAST_DUE\|SUSPENDED`), `workspace_mode` (`LIVE\|UAT\|DEMO`), `organization_group_slug` (`VARCHAR(64)` nullable), `is_archived_workspace`, `default_currency` (default `'MMK'`), `currency_scale SMALLINT` (default `0`), `timezone`, `created_at`, `updated_at` | Master SaaS tenant & isolated workspace directory. Indexes `(organization_group_slug, workspace_mode)` and `(is_archived_workspace, status)`.      |
+| `users`               | `id`, `email` (UNIQUE lowercase), `password_hash` (`argon2id`), `full_name`, `phone`, `platform_role` (`NONE\|SUPER_ADMIN`), `mfa_secret_enc` (nullable), `is_active`, `created_at`, `updated_at`                                                                                                                                                                    | Global staff/platform identity. Tenant admins cannot mutate shared user credentials cross-tenant.                                                  |
+| `user_preferences`    | `user_id` (PK, FK -> `users.id`), `navigation_layout` (default `DRAWER`), `theme_mode` (default `LIGHT`), `locale` (default `EN`), `table_density` (default `COMFORTABLE`), `default_workspace_mode` (default `LIVE`), `sidebar_collapsed`, `created_at`, `updated_at`                                                                                               | Server-persisted Staff/Platform UI, theme, workspace & EN/MY preferences (`SELECT, INSERT, UPDATE` granted to `retail_erp_app`; `DELETE` omitted). |
+| `tenant_memberships`  | `id`, `tenant_id` (FK -> `tenants`), `user_id` (FK -> `users`), `is_owner`, `status` (`INVITED\|ACTIVE\|SUSPENDED`), `created_at`, `updated_at`                                                                                                                                                                                                                      | `UNIQUE (tenant_id, id)` and `UNIQUE (tenant_id, user_id)`.                                                                                        |
+| `subscription_plans`  | `id`, `code` (UNIQUE), `name`, `monthly_price NUMERIC(18,4)`, `max_branches`, `max_users`, `is_active`, `created_at`, `updated_at`                                                                                                                                                                                                                                   | Configurable SaaS pricing tiers.                                                                                                                   |
+| `subscriptions`       | `id`, `tenant_id`, `plan_id`, `status` (`TRIAL\|ACTIVE\|PAST_DUE\|SUSPENDED\|CANCELLED`), `starts_at`, `ends_at`, `created_at`, `updated_at`                                                                                                                                                                                                                         | Partial unique index ensuring at most one active/trial/past-due subscription per tenant.                                                           |
+| `platform_audit_logs` | `id`, `actor_user_id`, `target_tenant_id`, `action`, `metadata JSONB`, `request_id`, `created_at`                                                                                                                                                                                                                                                                    | Append-only audit trail (`INSERT`-only for `retail_erp_app`; `UPDATE`/`DELETE` revoked).                                                           |
+| `auth_refresh_tokens` | `id`, `user_id`, `tenant_id` (nullable pre-switch), `actor_audience` (`STAFF\|PLATFORM`), `token_family_id`, `token_hash` (UNIQUE), `expires_at`, `revoked_at`, `replaced_by_id`, `created_at`                                                                                                                                                                       | Staff/Platform rotating refresh tokens with reuse family revocation.                                                                               |
+| `staff_invitations`   | `id`, `tenant_id`, `email` (lowercase CHECK), `is_owner`, `role_assignments_json`, `token_hash` (UNIQUE), `invited_by_id`, `expires_at`, `accepted_at`, `revoked_at`, `created_at`                                                                                                                                                                                   | Tenant-scoped staff invitation tokens (`SELECT, INSERT, UPDATE` granted to `retail_erp_app`).                                                      |
 
 ---
 
-## 4. Business Schema Tables (`business.*` — 43 Tables)
+## 4. Business Schema Tables (`business.*` — 46 Tables)
 
 ### 4.1 Organization & Tenant RBAC (5 Tables)
 
-- **`branches`**: `id`, `tenant_id`, `code`, `name`, `address`, `phone`, `is_default`, `is_active`, `archived_at`, `created_at`, `updated_at`. Partial unique `(tenant_id) WHERE is_default = true`; `UNIQUE (tenant_id, code)`.
+- **`branches`**: `id`, `tenant_id`, `code`, `name`, `name_secondary` (`VARCHAR(160)` nullable), `address`, `phone`, `is_default`, `is_active`, `archived_at`, `created_at`, `updated_at`. Partial unique `(tenant_id) WHERE is_default = true`; `UNIQUE (tenant_id, code)`.
 - **`roles`**: `id`, `tenant_id`, `name`, `description`, `max_discount_percent NUMERIC(5,2)`, `is_system`, `created_at`, `updated_at`. `CHECK (max_discount_percent BETWEEN 0 AND 100)`.
 - **`permissions`**: `id`, `tenant_id`, `code`, `module`, `description`, `created_at`. `UNIQUE (tenant_id, code)`. Seeded per tenant & backfilled on module releases.
 - **`role_permissions`**: `id`, `tenant_id`, `role_id`, `permission_id`, `created_at`. Composite FKs to `roles` & `permissions`.
@@ -57,10 +67,10 @@ Each environment runs **one isolated PostgreSQL database** (`retail_erp_dev`, `r
 
 ### 4.2 Catalog, Units & Inventory (8 Tables)
 
-- **`categories`**: `id`, `tenant_id`, `parent_id` (nullable self-FK `ON DELETE RESTRICT`), `name`, `is_active`, `archived_at`, `created_at`, `updated_at`.
-- **`brands`**: `id`, `tenant_id`, `name`, `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, name)`.
-- **`units`**: `id`, `tenant_id`, `code`, `name`, `allows_decimal BOOLEAN`, `created_at`, `updated_at`. `UNIQUE (tenant_id, code)`.
-- **`products`**: `id`, `tenant_id`, `sku`, `barcode`, `name`, `category_id`, `brand_id`, `base_unit_id`, `default_selling_price NUMERIC(18,4)`, `average_cost NUMERIC(18,4)`, `tax_rate NUMERIC(5,2)`, `is_tax_exempt BOOLEAN`, `reorder_level NUMERIC(18,4)`, `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, sku)`, partial `UNIQUE (tenant_id, barcode) WHERE barcode IS NOT NULL`, `CHECK (default_selling_price >= 0 AND average_cost >= 0)`.
+- **`categories`**: `id`, `tenant_id`, `parent_id` (nullable self-FK `ON DELETE RESTRICT`), `name`, `name_secondary` (`VARCHAR(120)` nullable), `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE NULLS NOT DISTINCT (tenant_id, parent_id, name)`.
+- **`brands`**: `id`, `tenant_id`, `name`, `name_secondary` (`VARCHAR(120)` nullable), `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, name)`.
+- **`units`**: `id`, `tenant_id`, `code`, `name`, `name_secondary` (`VARCHAR(80)` nullable), `allows_decimal BOOLEAN`, `created_at`, `updated_at`. `UNIQUE (tenant_id, code)`, `CHECK (code = UPPER(code))`.
+- **`products`**: `id`, `tenant_id`, `sku`, `barcode`, `name`, `name_secondary` (`VARCHAR(200)` nullable), `category_id`, `brand_id`, `base_unit_id`, `default_selling_price NUMERIC(18,4)`, `average_cost NUMERIC(18,4)`, `tax_rate NUMERIC(5,2)`, `is_tax_exempt BOOLEAN`, `reorder_level NUMERIC(18,4)`, `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, sku)`, partial `UNIQUE (tenant_id, barcode) WHERE barcode IS NOT NULL`, indexes `(tenant_id, name)` and `(tenant_id, name_secondary)`, `CHECK (default_selling_price >= 0 AND average_cost >= 0)`.
 - **`product_unit_conversions`**: `id`, `tenant_id`, `product_id`, `unit_id`, `factor_to_base NUMERIC(18,4)`, `default_unit_price NUMERIC(18,4)`, `is_default_sale_unit`, `is_default_purchase_unit`, `created_at`, `updated_at`. `CHECK (factor_to_base > 0)`.
 - **`inventory`**: `id`, `tenant_id`, `branch_id`, `product_id`, `quantity_on_hand NUMERIC(18,4)`, `reserved_quantity NUMERIC(18,4)`, `updated_at`. `UNIQUE (tenant_id, branch_id, product_id)`, `CHECK (reserved_quantity >= 0)`. Locked via `SELECT ... FOR UPDATE`.
 - **`inventory_movements`**: `id`, `tenant_id`, `branch_id`, `product_id`, `movement_type` (`PURCHASE_IN|SALE_OUT|RETURN_IN|ADJUSTMENT|OPENING_BALANCE|TRANSFER_OUT|TRANSFER_IN`), `quantity_delta NUMERIC(18,4)`, `balance_after NUMERIC(18,4)`, `unit_cost NUMERIC(18,4)`, `reference_type`, `reference_id`, `actor_id`, `created_at`. **Append-only (`UPDATE`/`DELETE` revoked).**
@@ -68,15 +78,16 @@ Each environment runs **one isolated PostgreSQL database** (`retail_erp_dev`, `r
 
 ### 4.3 Procurement & Suppliers (4 Tables)
 
-- **`suppliers`**: `id`, `tenant_id`, `code`, `name`, `phone`, `email`, `address`, `payment_terms_days INT`, `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, code)`.
+- **`suppliers`**: `id`, `tenant_id`, `code`, `name`, `name_secondary` (`VARCHAR(160)` nullable), `phone`, `email`, `address`, `payment_terms_days INT`, `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, code)`.
 - **`purchases`**: `id`, `tenant_id`, `branch_id`, `supplier_id`, `purchase_number`, `status` (`DRAFT|PARTIALLY_RECEIVED|RECEIVED|CANCELLED`), `purchased_at`, `due_at`, `received_at`, `received_by_id`, `subtotal NUMERIC(18,4)`, `discount_amount NUMERIC(18,4)`, `tax_total NUMERIC(18,4)`, `total_amount NUMERIC(18,4)`, `paid_amount NUMERIC(18,4)`, `outstanding_amount NUMERIC(18,4)`, `created_by_id`, `created_at`, `updated_at`. `CHECK (total_amount >= 0 AND paid_amount >= 0 AND outstanding_amount >= 0 AND paid_amount <= total_amount)`.
 - **`purchase_items`**: `id`, `tenant_id`, `purchase_id`, `product_id`, `unit_id`, `ordered_quantity NUMERIC(18,4)`, `received_quantity NUMERIC(18,4)`, `conversion_factor NUMERIC(18,4)`, `base_quantity NUMERIC(18,4)`, `unit_cost NUMERIC(18,4)`, `tax_amount NUMERIC(18,4)`, `line_total NUMERIC(18,4)`. `CHECK (ordered_quantity > 0 AND received_quantity >= 0 AND unit_cost >= 0)`.
 - **`purchase_payments`**: `id`, `tenant_id`, `purchase_id`, `supplier_id`, `payment_method`, `amount NUMERIC(18,4)`, `paid_at`, `reference_no`, `idempotency_key`, `created_by_id`, `created_at`. `CHECK (amount > 0)`.
 
-### 4.4 Customers, Portal Auth, Sales, Invoices, Payments, Receipts & Returns (14 Tables)
+### 4.4 Customers, Portal Auth & Preferences, Sales, Invoices, Payments, Receipts & Returns (16 Tables)
 
-- **`customers`**: `id`, `tenant_id`, `code`, `name`, `phone`, `email`, `address`, `credit_limit NUMERIC(18,4)`, `is_walk_in`, `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, code)`, partial `UNIQUE (tenant_id) WHERE is_walk_in = true`.
-- **`customer_users`**: `id`, `tenant_id`, `customer_id`, `phone` (normalized NOT NULL), `email` (lowercase optional), `passcode_hash` (`argon2id`), `is_active`, `failed_login_attempts INT`, `locked_until`, `last_login_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, phone)` & partial `UNIQUE (tenant_id, email) WHERE email IS NOT NULL`. Composite FK `(tenant_id, customer_id)` -> `customers`. Supports Mobile Phone + Passcode login (`OBD-05`).
+- **`customers`**: `id`, `tenant_id`, `code`, `name`, `name_secondary` (`VARCHAR(160)` nullable), `phone`, `email`, `address`, `credit_limit NUMERIC(18,4)`, `is_walk_in`, `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, code)`, partial `UNIQUE (tenant_id) WHERE is_walk_in = true`, index `(tenant_id, name_secondary)`.
+- **`customer_users`**: `id`, `tenant_id`, `customer_id`, `phone` (normalized NOT NULL), `email` (lowercase optional), `passcode_hash` (`argon2id`), `is_active`, `failed_login_attempts INT`, `locked_until`, `last_login_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, id, customer_id)`, `UNIQUE (tenant_id, phone)` & partial `UNIQUE (tenant_id, email) WHERE email IS NOT NULL`. Composite FK `(tenant_id, customer_id)` -> `customers`. Supports Mobile Phone + Passcode login (`OBD-05`); credential columns stay strictly non-updatable by `CUSTOMER` RLS sessions.
+- **`customer_user_preferences`**: `id`, `tenant_id`, `customer_id`, `customer_user_id`, `theme_mode` (`ThemePreference` default `'LIGHT'`), `locale` (`AppLocale` default `'EN'`), `created_at`, `updated_at`. `UNIQUE (tenant_id, id)`, `UNIQUE (tenant_id, customer_user_id)`, `UNIQUE (tenant_id, customer_user_id, customer_id)`, index `(tenant_id, customer_id)`. Composite FKs `(tenant_id, customer_id)` -> `customers(tenant_id, id)` and `(tenant_id, customer_user_id, customer_id)` -> `customer_users(tenant_id, id, customer_id)`. **`FORCE ROW LEVEL SECURITY`**: `CUSTOMER` sessions scoped to `tenant_id` AND `customer_id` for `SELECT, INSERT, UPDATE`; `DELETE` restricted to `STAFF | SYSTEM`.
 - **`customer_refresh_tokens`**: `id`, `tenant_id`, `customer_user_id`, `token_family_id`, `token_hash` (UNIQUE), `expires_at`, `revoked_at`, `replaced_by_id`, `created_at`. Composite FK `(tenant_id, customer_user_id)` -> `customer_users`.
 - **`sales`**: `id`, `tenant_id`, `branch_id`, `customer_id`, `sale_number`, `channel` (`POS|BACKOFFICE`), `status` (`DRAFT|COMPLETED|VOIDED`), `sold_at`, `cashier_id`, `idempotency_key`, `created_at`, `updated_at`.
 - **`sale_items`**: `id`, `tenant_id`, `sale_id`, `product_id`, `unit_id`, `quantity NUMERIC(18,4)`, `conversion_factor NUMERIC(18,4)`, `catalog_unit_price NUMERIC(18,4)`, `actual_unit_price NUMERIC(18,4)`, `line_total NUMERIC(18,4)`, `created_at`, `updated_at`. Supports parked/draft POS carts prior to invoice finalization.
@@ -90,14 +101,14 @@ Each environment runs **one isolated PostgreSQL database** (`retail_erp_dev`, `r
 - **`sales_return_items`**: `id`, `tenant_id`, `sales_return_id`, `invoice_item_id`, `product_id`, `unit_id`, `quantity NUMERIC(18,4)`, `conversion_factor NUMERIC(18,4)`, `base_quantity NUMERIC(18,4)`, `unit_price NUMERIC(18,4)`, `tax_refund_amount NUMERIC(18,4)`, `line_total NUMERIC(18,4)`.
 - **`customer_credits`**: `id`, `tenant_id`, `customer_id`, `source_type` (`SALES_RETURN|OVERPAYMENT`), `source_id`, `original_amount NUMERIC(18,4)`, `remaining_amount NUMERIC(18,4)`, `created_at`, `updated_at`. Tracks reusable store-credit / credit-note balances.
 
-### 4.5 Loyalty, Expenses, Operations, Imports, Idempotency & Audit (12 Tables)
+### 4.5 Loyalty, Expenses, Operations, Imports, Idempotency & Audit (13 Tables)
 
 - **`loyalty_programs`**: `id`, `tenant_id`, `name`, `is_active`, `points_currency_ratio NUMERIC(18,4)`, `expiry_days INT`, `created_at`, `updated_at`. Partial `UNIQUE (tenant_id) WHERE is_active = true`.
 - **`loyalty_rules`**: `id`, `tenant_id`, `program_id`, `rule_type` (`EARN_ON_PAID|REDEEM_VALUE|BONUS`), `min_eligible_amount NUMERIC(18,4)`, `points_per_unit NUMERIC(18,4)`, `max_redeem_percent NUMERIC(5,2)`, `is_active`, `created_at`, `updated_at`.
 - **`loyalty_accounts`**: `id`, `tenant_id`, `customer_id`, `program_id`, `current_balance NUMERIC(18,4)`, `lifetime_earned NUMERIC(18,4)`, `lifetime_redeemed NUMERIC(18,4)`, `updated_at`. `UNIQUE (tenant_id, customer_id)`, `UNIQUE (tenant_id, id, customer_id)`.
 - **`loyalty_transactions`**: `id`, `tenant_id`, `account_id`, `customer_id`, `tx_type` (`EARN|REDEEM|EXPIRE|REVERSE|ADJUST`), `points_delta NUMERIC(18,4)`, `balance_after NUMERIC(18,4)`, `reference_type`, `reference_id`, `idempotency_key`, `created_at`. Composite FK `(tenant_id, account_id, customer_id)`. **Append-only (`UPDATE`/`DELETE` revoked).**
 - **`loyalty_point_lots`**: `id`, `tenant_id`, `account_id`, `earn_transaction_id`, `earned_points NUMERIC(18,4)`, `remaining_points NUMERIC(18,4)`, `expires_at`, `created_at`. Enables FIFO redemption and idempotent expiry sweeps.
-- **`expense_categories`**: `id`, `tenant_id`, `name`, `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, name)`.
+- **`expense_categories`**: `id`, `tenant_id`, `name`, `name_secondary` (`VARCHAR(120)` nullable), `is_active`, `archived_at`, `created_at`, `updated_at`. `UNIQUE (tenant_id, name)`.
 - **`expenses`**: `id`, `tenant_id`, `branch_id`, `category_id`, `expense_number`, `status` (`POSTED|VOIDED`), `amount NUMERIC(18,4)`, `incurred_at`, `description`, `attachment_id`, `idempotency_key`, `voided_at`, `voided_by_id`, `void_reason`, `created_by_id`, `created_at`, `updated_at`. Partial `UNIQUE (tenant_id, idempotency_key)`, `CHECK (amount > 0)`, trigger-frozen after posting (only `POSTED -> VOIDED` or initial `attachment_id` link allowed; `DELETE` revoked).
 - **`settings`**: `id`, `tenant_id`, `key`, `value JSONB`, `updated_by_id`, `updated_at`. `UNIQUE (tenant_id, key)`.
 - **`number_sequences`**: `id`, `tenant_id`, `branch_id` (nullable), `entity_type` (`INVOICE|RECEIPT|PAYMENT|SALE|PURCHASE|RETURN|ADJUSTMENT|EXPENSE`), `prefix`, `next_value BIGINT`, `reset_period` (`NONE|YEARLY`), `current_period_key`. `UNIQUE NULLS NOT DISTINCT (tenant_id, branch_id, entity_type, current_period_key)`.
@@ -115,7 +126,8 @@ Exact policy separation across `business.*` (detailed in [MULTI_TENANT_DESIGN.md
 1. **All `business` tables**: `ALTER TABLE ... ENABLE ROW LEVEL SECURITY; ALTER TABLE ... FORCE ROW LEVEL SECURITY;`
 2. **Internal tables**: `FOR ALL` requires `tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid AND NULLIF(current_setting('app.actor_type', true), '') IN ('STAFF', 'SYSTEM')`.
 3. **Portal-readable tables**: Separate `FOR INSERT`/`UPDATE`/`DELETE` requiring `STAFF|SYSTEM`, plus permissive `FOR SELECT` on `tenant_id` paired with `AS RESTRICTIVE FOR SELECT` checking `customers.id`, `customer_id`, or `EXISTS` on `invoices` when `app.actor_type = 'CUSTOMER'`.
-4. **Ledger & Document Immutability**:
+4. **Customer Portal preferences (`business.customer_user_preferences`)**: `SELECT`, `INSERT`, and `UPDATE` allow `STAFF|SYSTEM` within `tenant_id`, OR `CUSTOMER` strictly matching both `tenant_id` AND `customer_id = NULLIF(current_setting('app.current_customer_id', true), '')::uuid` (paired with composite FK `(tenant_id, customer_user_id, customer_id)` to `customer_users` so credential tables stay read-only to `CUSTOMER`); `DELETE` remains restricted to `STAFF|SYSTEM`.
+5. **Ledger & Document Immutability**:
    - `REVOKE UPDATE, DELETE` from `retail_erp_app` on `business.inventory_movements`, `business.loyalty_transactions`, `business.audit_logs`, and `platform.platform_audit_logs`.
    - `BEFORE UPDATE OR DELETE` trigger on `invoices`, `invoice_items`, `invoice_discounts`, `receipts`, `sales_returns`, and `stock_adjustments` blocking mutations to finalized commercial values.
 

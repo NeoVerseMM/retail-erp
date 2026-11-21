@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/core_providers.dart';
 import '../../../core/errors/app_failure.dart';
+import '../../../core/l10n/app_l10n.dart';
+import '../../../core/preferences/preferences_models.dart';
 import '../domain/auth_models.dart';
 
 /// Holds transient inline auth errors so failed sign-ins do not unmount [LoginScreen].
@@ -112,10 +114,29 @@ class AuthController extends AsyncNotifier<AuthSession?> {
   }
 
   void handleSessionExpired() {
+    final current = state.asData?.value;
+    final activeLocale =
+        current?.portalPreferences?.locale ?? current?.preferences?.locale ?? AppLocaleCode.en;
     ref
         .read(authActionErrorProvider.notifier)
-        .setError('Your session expired. Please sign in again.');
+        .setError(AppL10n.forLocale(activeLocale).sessionExpiredMessage);
     state = const AsyncData<AuthSession?>(null);
+  }
+
+  void applySyncedUserPreferences(UserPreferences preferences) {
+    final current = state.asData?.value;
+    if (current == null || current.actorType == AppActorType.customer) {
+      return;
+    }
+    state = AsyncData<AuthSession?>(current.copyWith(preferences: preferences));
+  }
+
+  void applySyncedPortalPreferences(PortalPreferences preferences) {
+    final current = state.asData?.value;
+    if (current == null || current.actorType != AppActorType.customer) {
+      return;
+    }
+    state = AsyncData<AuthSession?>(current.copyWith(portalPreferences: preferences));
   }
 
   void clearError() {

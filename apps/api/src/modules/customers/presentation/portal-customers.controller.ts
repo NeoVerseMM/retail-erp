@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
@@ -24,8 +24,10 @@ import {
   PortalInvoiceDetailDto,
   PortalListInvoicesQueryDto,
   PortalLoyaltyResponseDto,
+  PortalPreferencesDto,
   PortalProfileResponseDto,
   PortalReceiptDetailDto,
+  UpdatePortalPreferencesDto,
 } from "./portal-customers.dto.js";
 
 @ApiTags("Customer Portal")
@@ -47,6 +49,20 @@ export class PortalCustomersController {
     @CurrentPrincipal() principal: CustomerTenantContext,
   ): Promise<PortalProfileResponseDto> {
     return this.portalService.getMe(principal);
+  }
+
+  @Patch("me/preferences")
+  @ApiOperation({
+    summary: "Update server-persisted Customer Portal theme and language preferences",
+  })
+  @ApiOkResponse({ type: PortalPreferencesDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async updatePreferences(
+    @CurrentPrincipal() principal: CustomerTenantContext,
+    @Body() body: UpdatePortalPreferencesDto,
+  ): Promise<PortalPreferencesDto> {
+    return this.portalService.updatePreferences(principal, body);
   }
 
   @Get("invoices")

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/core_providers.dart';
+import '../../../core/l10n/app_l10n.dart';
+import '../../../core/preferences/preferences_controller.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../domain/portal_models.dart';
@@ -17,6 +19,14 @@ enum PortalInvoiceFilter {
   final String label;
   final String? statusParam;
   final bool unpaidOnly;
+
+  String localizedLabel(AppL10n l10n) => switch (this) {
+    PortalInvoiceFilter.all => l10n.filterAll,
+    PortalInvoiceFilter.unpaid => l10n.filterUnpaid,
+    PortalInvoiceFilter.finalized => l10n.filterFinalized,
+    PortalInvoiceFilter.migrated => l10n.filterMigrated,
+    PortalInvoiceFilter.voided => l10n.filterVoided,
+  };
 }
 
 class PortalInvoiceFilterNotifier extends Notifier<PortalInvoiceFilter> {
@@ -34,16 +44,24 @@ final portalInvoiceFilterProvider =
     );
 
 String _portalScopeKey(Ref ref) {
-  final session = ref.watch(authControllerProvider.select((async) => async.asData?.value));
-  if (session == null || session.actorType != AppActorType.customer) {
-    return 'none';
-  }
-  return '${session.tenant?.id ?? ''}:${session.customer?.id ?? ''}';
+  return ref.watch(
+    authControllerProvider.select((async) {
+      final session = async.asData?.value;
+      if (session == null || session.actorType != AppActorType.customer) {
+        return 'none';
+      }
+      return '${session.tenant?.id ?? ''}:${session.customer?.id ?? ''}';
+    }),
+  );
 }
 
 final portalProfileProvider = FutureProvider.autoDispose<PortalProfile>((ref) async {
   _portalScopeKey(ref);
-  return ref.read(portalRepositoryProvider).getProfile();
+  final profile = await ref.read(portalRepositoryProvider).getProfile();
+  if (ref.mounted && profile.preferences != null) {
+    ref.read(preferencesControllerProvider.notifier).hydrateFromPortalProfile(profile.preferences!);
+  }
+  return profile;
 });
 
 final portalInvoicesProvider = FutureProvider.autoDispose<List<PortalInvoiceSummary>>((ref) async {

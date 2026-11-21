@@ -1,5 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { compareDecimal, roundMoney, roundQuantity, toDecimal } from "@retail-erp/shared-utils";
+import {
+  compareDecimal,
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  roundMoney,
+  roundQuantity,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
@@ -99,6 +106,7 @@ export class ProductsService {
       readonly sku: string;
       readonly barcode?: string | null;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly categoryId?: string | null;
       readonly brandId?: string | null;
       readonly baseUnitId: string;
@@ -110,7 +118,8 @@ export class ProductsService {
   ): Promise<ProductDetailRecord> {
     const sku = input.sku.trim();
     const barcode = input.barcode?.trim() ? input.barcode.trim() : null;
-    const name = input.name.trim();
+    const name = normalizeBilingualText(input.name);
+    const nameSecondary = normalizeOptionalBilingualText(input.nameSecondary) ?? null;
     const defaultSellingPrice = normalizeMoney4(input.defaultSellingPrice, "defaultSellingPrice");
     const taxRate = input.taxRate !== undefined ? normalizeTaxRate(input.taxRate) : "0.00";
     const reorderLevel =
@@ -132,6 +141,7 @@ export class ProductsService {
           sku,
           barcode,
           name,
+          nameSecondary,
           categoryId: input.categoryId ?? null,
           brandId: input.brandId ?? null,
           baseUnitId: input.baseUnitId,
@@ -153,6 +163,7 @@ export class ProductsService {
         newValues: {
           sku: created.sku,
           name: created.name,
+          nameSecondary: created.nameSecondary,
           baseUnitId: created.baseUnitId,
           defaultSellingPrice: created.defaultSellingPrice,
         },
@@ -170,6 +181,7 @@ export class ProductsService {
       readonly sku?: string;
       readonly barcode?: string | null;
       readonly name?: string;
+      readonly nameSecondary?: string | null;
       readonly categoryId?: string | null;
       readonly brandId?: string | null;
       readonly baseUnitId?: string;
@@ -212,7 +224,10 @@ export class ProductsService {
           ...(patch.barcode !== undefined
             ? { barcode: patch.barcode?.trim() ? patch.barcode.trim() : null }
             : {}),
-          ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+          ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
+          ...(patch.nameSecondary !== undefined
+            ? { nameSecondary: normalizeOptionalBilingualText(patch.nameSecondary) ?? null }
+            : {}),
           ...(patch.categoryId !== undefined ? { categoryId: patch.categoryId } : {}),
           ...(patch.brandId !== undefined ? { brandId: patch.brandId } : {}),
           ...(patch.baseUnitId !== undefined ? { baseUnitId: patch.baseUnitId } : {}),
@@ -245,12 +260,14 @@ export class ProductsService {
         oldValues: {
           sku: existing.sku,
           name: existing.name,
+          nameSecondary: existing.nameSecondary,
           defaultSellingPrice: existing.defaultSellingPrice,
           isActive: existing.isActive,
         },
         newValues: {
           sku: updated.sku,
           name: updated.name,
+          nameSecondary: updated.nameSecondary,
           defaultSellingPrice: updated.defaultSellingPrice,
           isActive: updated.isActive,
         },

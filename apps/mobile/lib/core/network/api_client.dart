@@ -202,4 +202,16 @@ class ApiClient {
       throw mapDioException(e);
     }
   }
+
+  Future<Response<T>> patch<T>(String path, {Object? data, bool skipAuth = false}) async {
+    try {
+      return await _dio.patch<T>(
+        path,
+        data: data,
+        options: Options(extra: <String, Object?>{'skipAuth': skipAuth}),
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
 }

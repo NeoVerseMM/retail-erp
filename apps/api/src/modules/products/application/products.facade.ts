@@ -1,5 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { compareDecimal, roundMoney, roundQuantity, toDecimal } from "@retail-erp/shared-utils";
+import {
+  compareDecimal,
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  roundMoney,
+  roundQuantity,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
@@ -33,6 +40,7 @@ export class ProductsFacade {
     input: {
       readonly sku: string;
       readonly name: string;
+      readonly nameSecondary?: string | null;
       readonly barcode?: string | null;
       readonly baseUnitId: string;
       readonly categoryId?: string | null;
@@ -45,6 +53,12 @@ export class ProductsFacade {
   ): Promise<{ readonly product: ProductDetailRecord; readonly action: "CREATED" | "UPDATED" }> {
     const sku = input.sku.trim();
     const existing = await this.productRepo.findDetailBySku(principal.tenantId, sku);
+
+    const name = normalizeBilingualText(input.name);
+    const hasNameSecondary = input.nameSecondary !== undefined;
+    const normalizedSecondary = hasNameSecondary
+      ? (normalizeOptionalBilingualText(input.nameSecondary) ?? null)
+      : undefined;
 
     const priceDec = toDecimal(input.defaultSellingPrice);
     if (priceDec.isNegative()) {
@@ -62,7 +76,8 @@ export class ProductsFacade {
 
     if (existing) {
       const updated = await this.productRepo.update(existing.id, {
-        name: input.name.trim(),
+        name,
+        ...(hasNameSecondary ? { nameSecondary: normalizedSecondary } : {}),
         barcode: input.barcode?.trim() ? input.barcode.trim() : null,
         categoryId: input.categoryId ?? existing.categoryId,
         brandId: input.brandId ?? existing.brandId,
@@ -84,6 +99,7 @@ export class ProductsFacade {
         newValues: {
           sku: updated.sku,
           name: updated.name,
+          nameSecondary: updated.nameSecondary,
           defaultSellingPrice: updated.defaultSellingPrice,
         },
         requestId: principal.requestId,
@@ -96,7 +112,8 @@ export class ProductsFacade {
       tenantId: principal.tenantId,
       sku,
       barcode: input.barcode?.trim() ? input.barcode.trim() : null,
-      name: input.name.trim(),
+      name,
+      nameSecondary: normalizedSecondary ?? null,
       categoryId: input.categoryId ?? null,
       brandId: input.brandId ?? null,
       baseUnitId: input.baseUnitId,
@@ -115,6 +132,7 @@ export class ProductsFacade {
       newValues: {
         sku: created.sku,
         name: created.name,
+        nameSecondary: created.nameSecondary,
         defaultSellingPrice: created.defaultSellingPrice,
       },
       requestId: principal.requestId,

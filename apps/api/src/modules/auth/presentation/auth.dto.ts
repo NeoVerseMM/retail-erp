@@ -9,6 +9,10 @@ import {
   MaxLength,
   MinLength,
 } from "class-validator";
+import { PortalPreferencesDto } from "../../customers/presentation/portal-customers.dto.js";
+import { UserPreferencesDto } from "../../users/presentation/users.dto.js";
+
+const WORKSPACE_MODES = ["LIVE", "UAT", "DEMO"] as const;
 
 export class StaffLoginDto {
   @ApiProperty({ example: "owner@pilot-electronics.local" })
@@ -104,8 +108,17 @@ export class AuthTenantDto {
   @ApiProperty({ example: "Pilot Electronics & Electrical Shop" })
   readonly name!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, example: "ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း" })
+  readonly nameSecondary?: string | null;
+
   @ApiProperty({ enum: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] })
   readonly status!: string;
+
+  @ApiProperty({ enum: WORKSPACE_MODES, example: "LIVE" })
+  readonly workspaceMode!: (typeof WORKSPACE_MODES)[number];
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "duwun-star" })
+  readonly organizationGroupSlug?: string | null;
 
   @ApiProperty({ example: "MMK" })
   readonly defaultCurrency!: string;
@@ -144,8 +157,17 @@ export class StaffMembershipDto {
   @ApiProperty({ example: "Pilot Electronics & Electrical Shop" })
   readonly tenantName!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, example: "ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း" })
+  readonly tenantNameSecondary?: string | null;
+
   @ApiProperty({ enum: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] })
   readonly tenantStatus!: string;
+
+  @ApiProperty({ enum: WORKSPACE_MODES, example: "LIVE" })
+  readonly workspaceMode!: (typeof WORKSPACE_MODES)[number];
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "duwun-star" })
+  readonly organizationGroupSlug?: string | null;
 
   @ApiProperty({ example: "MMK" })
   readonly defaultCurrency!: string;
@@ -208,6 +230,12 @@ export class AuthSessionResponseDto {
 
   @ApiProperty({ type: [String] })
   readonly permissions!: string[];
+
+  @ApiPropertyOptional({ type: () => UserPreferencesDto, nullable: true })
+  readonly preferences?: UserPreferencesDto | null;
+
+  @ApiPropertyOptional({ type: () => PortalPreferencesDto, nullable: true })
+  readonly portalPreferences?: PortalPreferencesDto | null;
 }
 
 export class AuthMeResponseDto {
@@ -240,4 +268,10 @@ export class AuthMeResponseDto {
 
   @ApiProperty({ type: [String] })
   readonly permissions!: string[];
+
+  @ApiPropertyOptional({ type: () => UserPreferencesDto, nullable: true })
+  readonly preferences?: UserPreferencesDto | null;
+
+  @ApiPropertyOptional({ type: () => PortalPreferencesDto, nullable: true })
+  readonly portalPreferences?: PortalPreferencesDto | null;
 }

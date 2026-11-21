@@ -15,6 +15,7 @@ import {
   formatMoneyDisplay,
 } from "@/components/responsive-table";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type PurchasesTab = "orders" | "suppliers";
@@ -31,6 +32,7 @@ interface DraftLineRow {
 export default function AdminPurchasesPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
+  const { t, formatBilingualName, locale, localizeStatus } = useI18n();
   const canRead = hasPermission("purchases.read");
   const canWrite = hasPermission("purchases.write");
   const canReadBranches = hasPermission("branches.read");
@@ -48,6 +50,7 @@ export default function AdminPurchasesPage() {
   // Create Supplier state
   const [supCode, setSupCode] = useState("");
   const [supName, setSupName] = useState("");
+  const [supNameSecondary, setSupNameSecondary] = useState("");
   const [supPhone, setSupPhone] = useState("");
   const [supEmail, setSupEmail] = useState("");
   const [supTermsDays, setSupTermsDays] = useState("14");
@@ -172,6 +175,7 @@ export default function AdminPurchasesPage() {
         body: {
           code: supCode.trim().toUpperCase(),
           name: supName.trim(),
+          nameSecondary: supNameSecondary.trim() || null,
           phone: supPhone.trim() || null,
           email: supEmail.trim() || null,
           address: supAddress.trim() || null,
@@ -186,6 +190,7 @@ export default function AdminPurchasesPage() {
     onSuccess: (created) => {
       setSupCode("");
       setSupName("");
+      setSupNameSecondary("");
       setSupPhone("");
       setSupEmail("");
       setSupAddress("");
@@ -388,10 +393,11 @@ export default function AdminPurchasesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Procurement &amp; Accounts Payable</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Manage suppliers, create draft purchase orders, receive stock into inventory, and settle
-            supplier payables.
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+            {t.pages.purchases.title}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {t.pages.purchases.subtitle}
           </p>
         </div>
 
@@ -464,6 +470,16 @@ export default function AdminPurchasesPage() {
                       placeholder="Mandalay Cable Depot"
                       value={supName}
                       onChange={(e) => setSupName(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sup-name-secondary">{t.common.secondaryNameLabel}</Label>
+                    <Input
+                      id="sup-name-secondary"
+                      className="font-myanmar"
+                      placeholder={t.common.secondaryNamePlaceholder}
+                      value={supNameSecondary}
+                      onChange={(e) => setSupNameSecondary(e.target.value)}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -543,19 +559,34 @@ export default function AdminPurchasesPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(suppliersQuery.data?.data ?? []).map((sup) => (
-                      <tr key={sup.id}>
-                        <td data-label="Code" className="font-mono text-xs font-semibold">
-                          {sup.code}
-                        </td>
-                        <td data-label="Supplier">{sup.name}</td>
-                        <td data-label="Phone">{sup.phone ?? "—"}</td>
-                        <td data-label="Terms">{sup.paymentTermsDays} days</td>
-                        <td data-label="Outstanding AP">
-                          {formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency)}
-                        </td>
-                      </tr>
-                    ))}
+                    {(suppliersQuery.data?.data ?? []).map((sup) => {
+                      const supLabel = formatBilingualName(sup.name, sup.nameSecondary);
+                      return (
+                        <tr key={sup.id}>
+                          <td data-label="Code" className="font-mono text-xs font-semibold">
+                            {sup.code}
+                          </td>
+                          <td data-label="Supplier">
+                            <div className="font-medium">{supLabel.primary}</div>
+                            {supLabel.secondary ? (
+                              <div className="font-myanmar text-xs text-slate-500 dark:text-slate-400">
+                                {supLabel.secondary}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td data-label="Phone">{sup.phone ?? "—"}</td>
+                          <td data-label="Terms" className="tabular-nums">
+                            {sup.paymentTermsDays} days
+                          </td>
+                          <td
+                            data-label="Outstanding AP"
+                            className="tabular-nums font-mono text-xs"
+                          >
+                            {formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </ResponsiveTableWrapper>
@@ -649,7 +680,8 @@ export default function AdminPurchasesPage() {
                           >
                             {(productsQuery.data ?? []).map((p) => (
                               <option key={p.id} value={p.id}>
-                                {p.sku} — {p.name} ({p.baseUnitCode})
+                                {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
+                                {p.baseUnitCode})
                               </option>
                             ))}
                           </select>
@@ -834,14 +866,16 @@ export default function AdminPurchasesPage() {
                         <td data-label="Supplier">
                           {po.supplierCode} — {po.supplierName}
                         </td>
-                        <td data-label="Status">{po.status}</td>
-                        <td data-label="Total">
+                        <td data-label="Status">
+                          {locale === "MY" ? localizeStatus(po.status) : po.status}
+                        </td>
+                        <td data-label="Total" className="tabular-nums font-mono text-xs">
                           {formatMoneyDisplay(po.totalAmount, currencyScale, currency)}
                         </td>
-                        <td data-label="Paid">
+                        <td data-label="Paid" className="tabular-nums font-mono text-xs">
                           {formatMoneyDisplay(po.paidAmount, currencyScale, currency)}
                         </td>
-                        <td data-label="Outstanding">
+                        <td data-label="Outstanding" className="tabular-nums font-mono text-xs">
                           {formatMoneyDisplay(po.outstandingAmount, currencyScale, currency)}
                         </td>
                         <td data-label="Inspect">
