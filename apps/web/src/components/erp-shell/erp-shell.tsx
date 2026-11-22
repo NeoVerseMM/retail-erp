@@ -1,137 +1,111 @@
 "use client";
 
-import { ChevronRight, LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { AdminUtilityBar } from "@/components/erp-shell/admin-utility-bar";
+import { CommandPalette } from "@/components/erp-shell/command-palette";
+import { EnvironmentBanner } from "@/components/erp-shell/environment-banner";
+import {
+  findModuleByPathname,
+  getVisibleDomainGroups,
+} from "@/components/erp-shell/erp-navigation";
+import { MobileNavDrawer } from "@/components/erp-shell/mobile-nav-drawer";
+import { TopMenuBar } from "@/components/erp-shell/top-menu-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
-import { AdminUtilityBar } from "./admin-utility-bar";
-import { CommandPalette } from "./command-palette";
-import { EnvironmentBanner } from "./environment-banner";
-import { findModuleByPathname, getVisibleDomainGroups, getVisibleModules } from "./erp-navigation";
 
-interface ErpShellProps {
-  readonly children: ReactNode;
-}
-
-export function ErpShell({ children }: ErpShellProps) {
+export function ErpShell({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
-  const { hasPermission } = useAuth();
-  const { preferences, errorMessage: prefsError, clearError: clearPrefsError } = usePreferences();
+  const { session, hasPermission } = useAuth();
+  const { preferences, errorMessage, clearError } = usePreferences();
   const { t } = useI18n();
-  const [commandOpen, setCommandOpen] = useState(false);
-
-  const visibleDomains = getVisibleDomainGroups(hasPermission);
-  const visibleModules = getVisibleModules(hasPermission);
-  const currentModule = findModuleByPathname(pathname);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   useEffect(() => {
-    function onGlobalKeyDown(event: KeyboardEvent): void {
+    function handleKeyDown(event: KeyboardEvent): void {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setCommandOpen((prev) => !prev);
+        setPaletteOpen((prev) => !prev);
       }
     }
-    window.addEventListener("keydown", onGlobalKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onGlobalKeyDown);
-    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  function isRouteActive(href: string): boolean {
-    if (href === "/admin") {
-      return pathname === "/admin";
-    }
-    return pathname === href || pathname.startsWith(`${href}/`);
+  if (!session?.tenant) {
+    return null;
   }
 
+  const tenant = session.tenant;
+  const domainGroups = getVisibleDomainGroups(hasPermission);
+  const currentModule = findModuleByPathname(pathname);
+  const layout = preferences.navigationLayout;
+  const activeMembership = session.memberships.find(
+    (membership) => membership.tenantId === tenant.id,
+  );
+  const roleLabel = activeMembership?.isOwner ? "Owner" : session.user.fullName;
+
   const breadcrumbs = (
-    <div
-      role="region"
+    <nav
       aria-label={t.shell.breadcrumbsLabel}
-      className="print-hidden mb-4 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300"
+      className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
     >
       <span>{t.domains[currentModule.domain]}</span>
-      <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+      <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="font-semibold text-slate-900 dark:text-slate-100">
         {t.nav[currentModule.key]}
       </span>
-    </div>
+    </nav>
   );
 
-  const preferencesErrorBanner = prefsError ? (
-    <Alert variant="destructive" className="mb-4 flex items-center justify-between gap-4">
+  const prefErrorAlert = errorMessage ? (
+    <Alert variant="destructive" className="mb-4 flex items-center justify-between gap-3">
       <div>
         <AlertTitle>{t.common.preferencesSyncError}</AlertTitle>
-        <AlertDescription>{prefsError}</AlertDescription>
+        <AlertDescription>{errorMessage}</AlertDescription>
       </div>
-      <Button type="button" size="sm" variant="outline" onClick={clearPrefsError}>
+      <Button type="button" variant="outline" size="sm" onClick={clearError}>
         {t.common.dismiss}
       </Button>
     </Alert>
   ) : null;
-
-  const layout = preferences.navigationLayout;
 
   if (layout === "TOP_MENU") {
     return (
       <div
         data-testid="erp-shell"
         data-layout="TOP_MENU"
-        className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+        className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
       >
-        <header className="sticky top-0 z-20 shadow-xs">
-          <EnvironmentBanner />
-          <AdminUtilityBar onOpenCommandPalette={() => setCommandOpen(true)} />
-          <nav
-            aria-label={t.shell.primaryNavLabel}
-            className="border-b border-slate-200 bg-slate-50/95 backdrop-blur-xs dark:border-slate-800 dark:bg-slate-900/95"
-          >
-            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
-              {visibleDomains.map((group) => (
-                <div
-                  key={group.domain}
-                  className="flex flex-wrap items-center gap-1 border-r border-slate-200 pr-3 last:border-r-0 dark:border-slate-700"
-                >
-                  <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    {t.domains[group.domain]}
-                  </span>
-                  {group.modules.map((mod) => {
-                    const active = isRouteActive(mod.href);
-                    const Icon = mod.icon;
-                    return (
-                      <Link
-                        key={mod.key}
-                        href={mod.href}
-                        aria-current={active ? "page" : undefined}
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                          active
-                            ? "border border-slate-300 bg-white font-semibold text-slate-950 shadow-2xs dark:border-sky-500/50 dark:bg-slate-800 dark:text-sky-300"
-                            : "text-slate-700 hover:bg-slate-200/70 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>{t.nav[mod.key]}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </nav>
-        </header>
+        <EnvironmentBanner />
+        <AdminUtilityBar
+          activeModuleKey={currentModule.key}
+          onOpenCommandPalette={() => setPaletteOpen(true)}
+          onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+        />
+        <TopMenuBar domainGroups={domainGroups} activeModuleKey={currentModule.key} />
 
-        <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
           {breadcrumbs}
-          {preferencesErrorBanner}
+          {prefErrorAlert}
           {children}
         </main>
 
-        <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
+        <MobileNavDrawer
+          open={mobileDrawerOpen}
+          onClose={() => setMobileDrawerOpen(false)}
+          domainGroups={domainGroups}
+          activeModuleKey={currentModule.key}
+          tenantName={tenant.name}
+          roleName={roleLabel}
+        />
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       </div>
     );
   }
@@ -141,114 +115,92 @@ export function ErpShell({ children }: ErpShellProps) {
       <div
         data-testid="erp-shell"
         data-layout="TILES"
-        className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+        className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
       >
-        <header className="sticky top-0 z-20 shadow-xs">
-          <EnvironmentBanner />
-          <AdminUtilityBar onOpenCommandPalette={() => setCommandOpen(true)} />
-          <nav
-            aria-label={t.shell.primaryNavLabel}
-            className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-4 py-2 sm:px-6">
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                data-testid="tiles-all-modules-button"
-                className="h-7 gap-1.5 px-2.5 text-xs"
-                onClick={() => setCommandOpen(true)}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.common.allModules}</span>
-              </Button>
-              <div className="flex flex-wrap items-center gap-1">
-                {visibleModules.map((mod) => {
-                  const active = isRouteActive(mod.href);
-                  return (
-                    <Link
-                      key={mod.key}
-                      href={mod.href}
-                      aria-current={active ? "page" : undefined}
-                      className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-                        active
-                          ? "border border-slate-300 bg-white font-semibold text-slate-950 dark:border-sky-500/50 dark:bg-slate-800 dark:text-sky-300"
-                          : "text-slate-700 hover:bg-slate-200/70 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
-                      }`}
-                    >
-                      {t.nav[mod.key]}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          </nav>
-        </header>
+        <EnvironmentBanner />
+        <AdminUtilityBar
+          activeModuleKey={currentModule.key}
+          onOpenCommandPalette={() => setPaletteOpen(true)}
+        />
 
-        <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
           {breadcrumbs}
-          {preferencesErrorBanner}
+          {prefErrorAlert}
           {children}
         </main>
 
-        <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       </div>
     );
   }
 
-  // Default: DRAWER layout (collapsible 6-domain left rail + sticky top utility bar)
+  // Default: DRAWER layout with collapsible desktop sidebar + mobile swipe drawer
   const isCollapsed = preferences.sidebarCollapsed;
 
   return (
     <div
       data-testid="erp-shell"
       data-layout="DRAWER"
-      className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+      className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
     >
-      <header className="sticky top-0 z-20">
-        <EnvironmentBanner />
-        <AdminUtilityBar onOpenCommandPalette={() => setCommandOpen(true)} showSidebarToggle />
-      </header>
-
-      <div className="mx-auto flex max-w-[1600px] flex-col md:flex-row">
+      <EnvironmentBanner />
+      <div className="flex flex-1">
         <aside
           data-testid="erp-drawer-sidebar"
-          data-collapsed={String(isCollapsed)}
-          className={`print-hidden shrink-0 border-b border-slate-200 bg-white transition-[width] duration-150 dark:border-slate-800 dark:bg-slate-900 md:min-h-[calc(100vh-5.5rem)] md:border-r md:border-b-0 ${
-            isCollapsed ? "md:w-[64px]" : "md:w-[260px]"
+          data-collapsed={isCollapsed ? "true" : "false"}
+          className={`hidden shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh dark:border-slate-800 dark:bg-slate-900 ${
+            isCollapsed ? "w-16" : "w-64"
           }`}
         >
+          <div className="flex min-h-14 items-center border-b border-slate-200 px-3 dark:border-slate-800">
+            <Link
+              href="/admin"
+              className={`flex min-w-0 items-center gap-2.5 rounded-md px-1 py-1 text-sm font-semibold text-slate-900 dark:text-slate-100 ${
+                isCollapsed ? "mx-auto justify-center" : ""
+              }`}
+              title={tenant.name}
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white dark:bg-sky-400 dark:text-slate-950">
+                {tenant.name.slice(0, 2).toUpperCase()}
+              </span>
+              {!isCollapsed ? <span className="truncate">{tenant.name}</span> : null}
+            </Link>
+          </div>
+
           <nav
             aria-label={t.shell.primaryNavLabel}
-            className="flex flex-wrap gap-3 p-3 md:flex-col md:gap-4"
+            className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4"
           >
-            {visibleDomains.map((group) => (
+            {domainGroups.map((group) => (
               <div key={group.domain} className="space-y-1">
                 {!isCollapsed ? (
-                  <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <p className="px-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                     {t.domains[group.domain]}
                   </p>
                 ) : null}
-                <ul className="flex flex-wrap gap-1 md:flex-col">
+                <ul className="space-y-0.5">
                   {group.modules.map((mod) => {
-                    const active = isRouteActive(mod.href);
                     const Icon = mod.icon;
+                    const active = mod.key === currentModule.key;
                     return (
                       <li key={mod.key}>
                         <Link
                           href={mod.href}
-                          aria-current={active ? "page" : undefined}
                           title={t.nav[mod.key]}
-                          className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${
-                            isCollapsed ? "md:justify-center md:px-2" : ""
+                          aria-label={isCollapsed ? t.nav[mod.key] : undefined}
+                          aria-current={active ? "page" : undefined}
+                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                            isCollapsed ? "justify-center" : ""
                           } ${
                             active
-                              ? "border-l-2 border-slate-900 bg-slate-100 font-semibold text-slate-950 dark:border-sky-400 dark:bg-slate-800 dark:text-sky-300"
-                              : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                              ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                              : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                           }`}
                         >
-                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span className={isCollapsed ? "md:sr-only" : ""}>{t.nav[mod.key]}</span>
+                          <Icon className="size-4 shrink-0" aria-hidden="true" />
+                          <span className={isCollapsed ? "sr-only" : "truncate"}>
+                            {t.nav[mod.key]}
+                          </span>
                         </Link>
                       </li>
                     );
@@ -257,16 +209,38 @@ export function ErpShell({ children }: ErpShellProps) {
               </div>
             ))}
           </nav>
+
+          {!isCollapsed && activeMembership ? (
+            <div className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              <p className="truncate font-medium text-slate-700 dark:text-slate-200">{roleLabel}</p>
+              <p className="truncate">{session.user.email}</p>
+            </div>
+          ) : null}
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6">
-          {breadcrumbs}
-          {preferencesErrorBanner}
-          {children}
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AdminUtilityBar
+            activeModuleKey={currentModule.key}
+            onOpenCommandPalette={() => setPaletteOpen(true)}
+            onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+          />
+          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
+            {breadcrumbs}
+            {prefErrorAlert}
+            {children}
+          </main>
+        </div>
       </div>
 
-      <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
+      <MobileNavDrawer
+        open={mobileDrawerOpen}
+        onClose={() => setMobileDrawerOpen(false)}
+        domainGroups={domainGroups}
+        activeModuleKey={currentModule.key}
+        tenantName={tenant.name}
+        roleName={roleLabel}
+      />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

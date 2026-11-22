@@ -44,8 +44,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
   // Alternate search query uses \u101d (Myanmar consonant Wa in ဓူဝံကြယ်)
   const alternateWaQuery = `ဓူ\u101dံကြယ် စမ်းသပ် ကြေးကြိုး ${uniqueSuffix}`;
   const secondaryEnglishName = `Duwun Star Test Cable ${uniqueSuffix}`;
-
-  await resetDuwunOwnerPreferences(apiRequest);
+  let preferencesRestoredInUi = false;
 
   try {
     // 1. Sign in as owner@duwun-star.local -> verify Duwun Star + Burmese branding + LIVE guardrails
@@ -57,8 +56,8 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.waitForURL("**/admin");
 
     await expect(page.getByRole("heading", { name: "Executive Dashboard" })).toBeVisible();
-    await expect(page.getByText("Duwun Star", { exact: true })).toBeVisible();
-    await expect(page.getByText(/ဓူ၀ံကြယ် လျှပ်စစ်နှင.* အီလက်ထရောနစ် ပစ္စည်းဆိုင်/)).toBeVisible();
+    await expect(page.getByText("Duwun Star", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/ဓူ၀ံကြယ် လျှပ်စစ်နှင.* အီလက်ထရောနစ် ပစ္စည်းဆိုင်/).first()).toBeVisible();
 
     const envBanner = page.getByTestId("workspace-environment-banner");
     await expect(envBanner).toHaveAttribute("data-workspace-mode", "LIVE");
@@ -150,6 +149,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByTestId("erp-shell")).toHaveAttribute("data-layout", "DRAWER");
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
     await expect(page.getByRole("heading", { name: "Executive Dashboard" })).toBeVisible();
+    preferencesRestoredInUi = true;
 
     // 4. Switch workspace from duwun-star (LIVE) to duwun-star-demo (DEMO), verify amber DEMO banner & Dashboard KPIs, then trigger Reset Demo Data
     const wsSelect = page.getByTestId("header-workspace-switcher");
@@ -173,7 +173,9 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.getByTestId("reset-confirmation-input").fill("RESET DEMO");
     await page.getByTestId("confirm-reset-workspace-button").click();
 
-    await expect(page.getByText("Workspace rotated cleanly and session refreshed.")).toBeVisible();
+    await expect(
+      page.getByText("Workspace rotated cleanly and session refreshed.").first(),
+    ).toBeVisible();
     await expect(envBanner).toHaveAttribute("data-workspace-mode", "DEMO");
     await expect(page.getByTestId("kpi-card-net-sales")).toBeVisible();
     await expect(page.getByText("DW-CBL-25").first()).toBeVisible();
@@ -183,7 +185,11 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.waitForURL("**/admin/catalog");
     await expect(page.getByRole("heading", { name: "Product Master & Units" })).toBeVisible();
 
-    const baseUnitSelect = page.getByLabel("Base Unit", { exact: true });
+    await page.getByTestId("catalog-new-product-button").click();
+    const createProdDrawer = page.getByTestId("catalog-create-product-drawer");
+    await expect(createProdDrawer).toBeVisible();
+
+    const baseUnitSelect = createProdDrawer.getByLabel("Base Unit", { exact: true });
     await expect(baseUnitSelect.locator("option", { hasText: "PCS" })).toBeAttached();
     const pcsVal = await baseUnitSelect.evaluate((el) => {
       const select = el as HTMLSelectElement;
@@ -191,12 +197,15 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     });
     await baseUnitSelect.selectOption(pcsVal);
 
-    await page.getByLabel("SKU", { exact: true }).fill(sku);
-    await page.getByLabel("Product name", { exact: true }).fill(primaryBurmeseName);
-    await page.getByLabel("Secondary Name (Burmese / English)").fill(secondaryEnglishName);
-    await page.getByLabel(/Selling price/i).fill("15000");
-    await page.getByRole("button", { name: "Create Product" }).click();
-    await expect(page.getByText(`Created product ${sku}`)).toBeVisible();
+    await createProdDrawer.getByLabel("SKU", { exact: true }).fill(sku);
+    await createProdDrawer.getByLabel("Product name", { exact: true }).fill(primaryBurmeseName);
+    await createProdDrawer
+      .getByLabel("Secondary Name (Burmese / English)")
+      .fill(secondaryEnglishName);
+    await createProdDrawer.getByLabel(/Selling price/i).fill("15000");
+    await createProdDrawer.getByRole("button", { name: "Create Product", exact: true }).click();
+    await expect(page.getByText(`Created product ${sku}`).first()).toBeVisible();
+    await expect(createProdDrawer).not.toBeVisible();
 
     // Search by alternate ဝ (\u101d) spelling in Catalog
     await page.getByLabel("Search products", { exact: true }).fill(alternateWaQuery);
@@ -206,18 +215,23 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     // Add opening stock in Inventory & verify alternate ဝ (\u101d) search
     await page.getByRole("link", { name: "Inventory Control", exact: true }).click();
     await page.waitForURL("**/admin/inventory");
-    const adjProductSelect = page.getByLabel("Product", { exact: true });
+    await page.getByTestId("inventory-adjust-stock-button").click();
+    const adjustDrawer = page.getByTestId("inventory-adjust-drawer");
+    await expect(adjustDrawer).toBeVisible();
+
+    const adjProductSelect = adjustDrawer.getByLabel("Product", { exact: true });
     await expect(adjProductSelect.locator("option", { hasText: sku })).toBeAttached();
     const targetProdVal = await adjProductSelect.evaluate((el, targetSku) => {
       const select = el as HTMLSelectElement;
       return Array.from(select.options).find((o) => o.text.startsWith(targetSku))?.value ?? "";
     }, sku);
     await adjProductSelect.selectOption(targetProdVal);
-    await page.getByLabel("Reason", { exact: true }).selectOption("OPENING");
-    await page.getByLabel("Quantity delta", { exact: true }).fill("10");
-    await page.getByLabel(/Unit cost in selected unit/i).fill("10000");
-    await page.getByRole("button", { name: "Submit Adjustment" }).click();
-    await expect(page.getByText(/Recorded ADJ-/)).toBeVisible();
+    await adjustDrawer.getByLabel("Reason", { exact: true }).selectOption("OPENING");
+    await adjustDrawer.getByLabel("Quantity delta", { exact: true }).fill("10");
+    await adjustDrawer.getByLabel(/Unit cost in selected unit/i).fill("10000");
+    await adjustDrawer.getByRole("button", { name: "Submit Adjustment" }).click();
+    await expect(page.getByText(/Recorded ADJ-/).first()).toBeVisible();
+    await expect(adjustDrawer).not.toBeVisible();
 
     await page.getByLabel("Search SKU or product", { exact: true }).fill(alternateWaQuery);
     await expect(page.getByRole("cell", { name: sku, exact: true })).toBeVisible();
@@ -233,14 +247,14 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
 
     await page.getByLabel("Qty #1", { exact: true }).fill("2");
     await page.getByRole("button", { name: "Calculate Totals" }).click();
-    await expect(page.getByText("30000 MMK").first()).toBeVisible();
+    await expect(page.getByText("30,000 MMK").first()).toBeVisible();
 
     await page.getByLabel("Tender amount #1", { exact: true }).fill("30000");
     await page.getByRole("button", { name: "Complete Checkout" }).click();
 
     await expect(page.getByRole("heading", { name: /Receipt RCP-/ })).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByText(/Completed sale SAL-/)).toBeVisible();
+    await expect(page.getByText(/Completed sale SAL-/).first()).toBeVisible();
 
     // Inspect finalized invoice and assert bilingual descriptionSnapshot ("${name} / ${nameSecondary}")
     await page.getByRole("link", { name: "Sales Invoices", exact: true }).click();
@@ -251,8 +265,14 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(firstInvoiceRow).toBeVisible();
     await firstInvoiceRow.getByRole("button", { name: "Inspect" }).click();
 
-    await expect(page.getByText(`${primaryBurmeseName} / ${secondaryEnglishName}`)).toBeVisible();
+    const inspectorDrawer = page.getByTestId("invoices-inspector-drawer");
+    await expect(inspectorDrawer).toBeVisible();
+    await expect(
+      inspectorDrawer.getByText(`${primaryBurmeseName} / ${secondaryEnglishName}`),
+    ).toBeVisible();
   } finally {
-    await resetDuwunOwnerPreferences(apiRequest);
+    if (!preferencesRestoredInUi) {
+      await resetDuwunOwnerPreferences(apiRequest);
+    }
   }
 });

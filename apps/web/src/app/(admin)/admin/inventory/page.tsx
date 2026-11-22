@@ -1,28 +1,40 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpDown, Sliders } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import {
+  EmptyState,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
+import {
+  PermissionDeniedAlert,
+  ResponsiveTableWrapper,
+  SELECT_FIELD_CLASSNAME,
+} from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-  formatMoneyDisplay,
-} from "@/components/responsive-table";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
+import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
+import { useToast } from "@/providers/toast-provider";
 
 type AdjustmentReason = "OPENING" | "COUNT_CORRECTION" | "DAMAGE" | "SHRINKAGE";
 
 export default function AdminInventoryPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, formatBilingualName } = useI18n();
+  const { t, localizeStatus, formatBilingualName } = useI18n();
+  const { pushToast } = useToast();
+
   const canRead = hasPermission("inventory.read");
   const canAdjust = hasPermission("inventory.adjust");
   const canReadBranches = hasPermission("branches.read");
@@ -33,6 +45,7 @@ export default function AdminInventoryPage() {
   const [branchFilter, setBranchFilter] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [adjustDrawerOpen, setAdjustDrawerOpen] = useState(false);
 
   const [adjBranchId, setAdjBranchId] = useState("");
   const [adjProductId, setAdjProductId] = useState("");
@@ -161,28 +174,25 @@ export default function AdminInventoryPage() {
       setQuantityDelta("");
       setUnitCost("");
       setNotes("");
+      setAdjustDrawerOpen(false);
       setFeedbackError(null);
-      setFeedbackSuccess(
-        `Recorded ${created.adjustmentNumber} (${created.quantityDelta} ${created.sku}).`,
-      );
+      const message = `Recorded ${created.adjustmentNumber} (${created.quantityDelta} ${created.sku}).`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory-movements"] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to submit stock adjustment.");
+      setFeedbackError(err instanceof Error ? err.message : "Adjustment failed.");
     },
   });
 
-  function handleAdjustSubmit(event: FormEvent<HTMLFormElement>): void {
+  function handleAdjustmentSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
     setFeedbackSuccess(null);
-    if (!effectiveAdjBranchId || !effectiveAdjProductId || !quantityDelta.trim()) {
-      setFeedbackError("Branch, product, and quantity delta are required.");
-      return;
-    }
     adjustMutation.mutate();
   }
 
@@ -190,238 +200,153 @@ export default function AdminInventoryPage() {
     return <PermissionDeniedAlert permission="inventory.read" />;
   }
 
+  const balances = inventoryQuery.data?.data ?? [];
+  const movements = movementsQuery.data?.data ?? [];
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
-          {t.pages.inventory.title}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          {t.pages.inventory.subtitle}
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={t.domains.supplyChain}
+        title={t.pages.inventory.title}
+        subtitle={t.pages.inventory.subtitle}
+        actions={
+          canAdjust ? (
+            <Button
+              type="button"
+              size="sm"
+              data-testid="inventory-adjust-stock-button"
+              onClick={() => setAdjustDrawerOpen(true)}
+              className="gap-1.5"
+            >
+              <Sliders className="size-4" aria-hidden="true" />
+              <span>{t.actions.adjustStock}</span>
+            </Button>
+          ) : null
+        }
+      />
 
-      <div aria-live="polite" className="space-y-2">
-        {feedbackError ? (
-          <Alert variant="destructive">
-            <AlertTitle>Inventory operation failed</AlertTitle>
-            <AlertDescription>{feedbackError}</AlertDescription>
-          </Alert>
-        ) : null}
-        {feedbackSuccess ? (
-          <Alert>
-            <AlertTitle>Stock updated</AlertTitle>
-            <AlertDescription>{feedbackSuccess}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
-
-      {canAdjust ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Record Stock Adjustment / Opening Balance</CardTitle>
-            <CardDescription>
-              Inbound quantities require unit cost to maintain exact Weighted Average Cost (OBD-04).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleAdjustSubmit} className="grid gap-4 md:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="adj-branch">Branch</Label>
-                <select
-                  id="adj-branch"
-                  className={SELECT_FIELD_CLASSNAME}
-                  value={effectiveAdjBranchId}
-                  onChange={(e) => setAdjBranchId(e.target.value)}
-                >
-                  {(branchesQuery.data ?? []).map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {branch.code} — {branch.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="adj-product">Product</Label>
-                <select
-                  id="adj-product"
-                  className={SELECT_FIELD_CLASSNAME}
-                  value={effectiveAdjProductId}
-                  onChange={(e) => {
-                    setAdjProductId(e.target.value);
-                    setAdjUnitId("");
-                  }}
-                >
-                  {(productsQuery.data ?? []).map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.sku} —{" "}
-                      {formatBilingualName(product.name, product.nameSecondary).combined} (
-                      {product.baseUnitCode})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="adj-unit">Measurement Unit</Label>
-                <select
-                  id="adj-unit"
-                  className={SELECT_FIELD_CLASSNAME}
-                  value={adjUnitId}
-                  onChange={(e) => setAdjUnitId(e.target.value)}
-                >
-                  <option value="">
-                    {selectedProductDetailQuery.data
-                      ? `${selectedProductDetailQuery.data.baseUnitCode} (Base)`
-                      : "Base unit"}
-                  </option>
-                  {(selectedProductDetailQuery.data?.unitConversions ?? []).map((conv) => (
-                    <option key={conv.unitId} value={conv.unitId}>
-                      {conv.unitCode} (× {conv.factorToBase})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="adj-reason">Reason</Label>
-                <select
-                  id="adj-reason"
-                  className={SELECT_FIELD_CLASSNAME}
-                  value={reasonCode}
-                  onChange={(e) => setReasonCode(e.target.value as AdjustmentReason)}
-                >
-                  <option value="OPENING">Opening Stock</option>
-                  <option value="COUNT_CORRECTION">Count Correction</option>
-                  <option value="DAMAGE">Damage</option>
-                  <option value="SHRINKAGE">Shrinkage</option>
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="adj-qty">Quantity delta</Label>
-                <Input
-                  id="adj-qty"
-                  type="text"
-                  inputMode="decimal"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder="90 or -2"
-                  value={quantityDelta}
-                  onChange={(e) => setQuantityDelta(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="adj-cost">Unit cost in selected unit ({currency})</Label>
-                <Input
-                  id="adj-cost"
-                  type="text"
-                  inputMode="decimal"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder="500 (required for inbound)"
-                  value={unitCost}
-                  onChange={(e) => setUnitCost(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor="adj-notes">Notes (optional)</Label>
-                <Input
-                  id="adj-notes"
-                  placeholder="Initial shelf inventory count"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                />
-              </div>
-              <div className="flex items-end">
-                <Button type="submit" disabled={adjustMutation.isPending}>
-                  {adjustMutation.isPending ? "Recording..." : "Submit Adjustment"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+      {feedbackError ? (
+        <Alert variant="destructive">
+          <AlertTitle>Adjustment failed</AlertTitle>
+          <AlertDescription>{feedbackError}</AlertDescription>
+        </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle id="inventory-balances-heading" className="text-base">
-            Branch Stock Balances
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <search className="grid gap-3 sm:grid-cols-3 sm:items-end">
-            <div className="space-y-1">
-              <Label htmlFor="inv-search">Search SKU or product</Label>
-              <Input
-                id="inv-search"
-                type="search"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="Search SKU, barcode, name..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="inv-branch-filter">Branch</Label>
-              <select
-                id="inv-branch-filter"
-                className={SELECT_FIELD_CLASSNAME}
-                value={branchFilter}
-                onChange={(e) => setBranchFilter(e.target.value)}
-              >
-                <option value="">All accessible branches</option>
-                {(branchesQuery.data ?? []).map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.code} — {branch.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+      {feedbackSuccess ? (
+        <Alert>
+          <AlertTitle>Stock updated</AlertTitle>
+          <AlertDescription>{feedbackSuccess}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <FilterToolbar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchInputId="inv-search"
+        searchLabel="Search SKU or product"
+        searchPlaceholder="Filter balances by SKU or product name..."
+        summaryText={`${inventoryQuery.data?.meta.totalItems ?? balances.length} SKUs`}
+        filters={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Label htmlFor="inv-branch-filter" className="sr-only">
+              Branch
+            </Label>
+            <select
+              id="inv-branch-filter"
+              aria-label="Branch"
+              className={`${SELECT_FIELD_CLASSNAME} w-44`}
+              value={branchFilter}
+              onChange={(event) => setBranchFilter(event.target.value)}
+            >
+              <option value="">{t.common.allBranches}</option>
+              {(branchesQuery.data ?? []).map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.code} — {branch.name}
+                </option>
+              ))}
+            </select>
+
+            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={lowStockOnly}
-                onChange={(e) => setLowStockOnly(e.target.checked)}
+                onChange={(event) => setLowStockOnly(event.target.checked)}
               />
-              Low-stock alerts only
+              <span>Low stock only</span>
             </label>
-          </search>
+          </div>
+        }
+      />
 
+      <Card>
+        <CardHeader>
+          <CardTitle id="stock-balances-heading" className="text-base">
+            Stock Balances
+          </CardTitle>
+          <CardDescription>
+            Showing {balances.length} of {inventoryQuery.data?.meta.totalItems ?? 0} branch SKU
+            records.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
           {inventoryQuery.isLoading ? (
-            <p className="text-sm text-slate-600">Loading stock balances...</p>
+            <TableSkeleton rows={6} columns={6} label={t.actions.loading} />
+          ) : balances.length === 0 ? (
+            <EmptyState
+              title={t.emptyStates.noRecords}
+              description={t.emptyStates.tryDifferentFilter}
+              actionLabel={canAdjust ? t.actions.adjustStock : undefined}
+              onAction={canAdjust ? () => setAdjustDrawerOpen(true) : undefined}
+            />
           ) : (
-            <ResponsiveTableWrapper headingId="inventory-balances-heading">
+            <ResponsiveTableWrapper headingId="stock-balances-heading" mode="scroll">
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th scope="col">Branch</th>
-                    <th scope="col">SKU</th>
-                    <th scope="col">Product</th>
-                    <th scope="col">On Hand</th>
-                    <th scope="col">Reorder</th>
-                    <th scope="col">WAC Cost</th>
+                    <th>{t.table.branch}</th>
+                    <th>{t.table.sku}</th>
+                    <th>{t.table.name}</th>
+                    <th>On Hand</th>
+                    <th>Reorder</th>
+                    <th>WAC Cost</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {inventoryQuery.data?.data.map((bal) => (
+                  {balances.map((bal) => (
                     <tr key={bal.id}>
-                      <td data-label="Branch">{bal.branchCode}</td>
-                      <td data-label="SKU" className="font-mono text-xs font-semibold">
+                      <td
+                        data-label={t.table.branch}
+                        className="font-mono text-xs whitespace-nowrap"
+                      >
+                        {bal.branchCode}
+                      </td>
+                      <td
+                        data-label={t.table.sku}
+                        className="font-mono text-xs font-semibold whitespace-nowrap"
+                      >
                         {bal.sku}
                       </td>
-                      <td data-label="Product">{bal.productName}</td>
-                      <td data-label="On Hand">
-                        {bal.quantityOnHand} {bal.baseUnitCode}
-                        {bal.isLowStock ? (
-                          <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
-                            Low
+                      <td data-label={t.table.name}>{bal.productName}</td>
+                      <td data-label="On Hand" className="whitespace-nowrap">
+                        <div className="flex flex-wrap items-center gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
+                          <span>
+                            {bal.quantityOnHand} {bal.baseUnitCode}
                           </span>
-                        ) : null}
+                          {bal.isLowStock ? (
+                            <StatusBadge status="LOW_STOCK" label={localizeStatus("LOW_STOCK")} />
+                          ) : null}
+                        </div>
                       </td>
-                      <td data-label="Reorder">
+                      <td
+                        data-label="Reorder"
+                        className="font-mono text-xs whitespace-nowrap tabular-nums"
+                      >
                         {bal.reorderLevel} {bal.baseUnitCode}
                       </td>
-                      <td data-label="WAC Cost">
+                      <td
+                        data-label="WAC Cost"
+                        className="font-mono whitespace-nowrap tabular-nums"
+                      >
                         {formatMoneyDisplay(bal.averageCost, currencyScale, currency)}
                       </td>
                     </tr>
@@ -435,45 +360,74 @@ export default function AdminInventoryPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle id="inventory-movements-heading" className="text-base">
-            Immutable Stock Movement Ledger
+          <CardTitle id="stock-movements-heading" className="flex items-center gap-2 text-base">
+            <ArrowUpDown className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+            <span>Recent Stock Movements Ledger</span>
           </CardTitle>
+          <CardDescription>
+            Immutable inventory ledger entries ordered newest first.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {movementsQuery.isLoading ? (
-            <p className="text-sm text-slate-600">Loading movements...</p>
+            <TableSkeleton rows={5} columns={7} label={t.actions.loading} />
+          ) : movements.length === 0 ? (
+            <EmptyState title={t.common.noData} />
           ) : (
-            <ResponsiveTableWrapper headingId="inventory-movements-heading">
+            <ResponsiveTableWrapper headingId="stock-movements-heading" mode="scroll">
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th scope="col">Timestamp</th>
-                    <th scope="col">Branch</th>
-                    <th scope="col">Product</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Delta</th>
-                    <th scope="col">Balance After</th>
-                    <th scope="col">Unit Cost</th>
+                    <th>{t.table.date}</th>
+                    <th>{t.table.branch}</th>
+                    <th>{t.table.name}</th>
+                    <th>Type</th>
+                    <th>Delta</th>
+                    <th>Balance After</th>
+                    <th>Unit Cost</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {movementsQuery.data?.data.map((mov) => (
+                  {movements.map((mov) => (
                     <tr key={mov.id}>
-                      <td data-label="Timestamp" className="text-xs text-slate-600">
+                      <td
+                        data-label={t.table.date}
+                        className="text-xs text-slate-600 dark:text-slate-300"
+                      >
                         {new Date(mov.createdAt).toLocaleString()}
                       </td>
-                      <td data-label="Branch">{mov.branchCode}</td>
-                      <td data-label="Product">
-                        {mov.sku} — {mov.productName}
+                      <td
+                        data-label={t.table.branch}
+                        className="font-mono text-xs whitespace-nowrap"
+                      >
+                        {mov.branchCode}
                       </td>
-                      <td data-label="Type">{mov.movementType}</td>
-                      <td data-label="Delta" className="font-mono text-xs">
+                      <td data-label={t.table.name}>
+                        <span className="font-mono text-xs whitespace-nowrap">{mov.sku}</span> —{" "}
+                        {mov.productName}
+                      </td>
+                      <td data-label="Type">
+                        <StatusBadge
+                          status={mov.movementType}
+                          label={localizeStatus(mov.movementType)}
+                        />
+                      </td>
+                      <td
+                        data-label="Delta"
+                        className="font-mono text-xs whitespace-nowrap tabular-nums"
+                      >
                         {mov.quantityDelta}
                       </td>
-                      <td data-label="Balance After" className="font-mono text-xs">
+                      <td
+                        data-label="Balance After"
+                        className="font-mono text-xs whitespace-nowrap tabular-nums"
+                      >
                         {mov.balanceAfter}
                       </td>
-                      <td data-label="Unit Cost">
+                      <td
+                        data-label="Unit Cost"
+                        className="font-mono whitespace-nowrap tabular-nums"
+                      >
                         {formatMoneyDisplay(mov.unitCost, currencyScale, currency)}
                       </td>
                     </tr>
@@ -484,6 +438,134 @@ export default function AdminInventoryPage() {
           )}
         </CardContent>
       </Card>
+
+      <SlideOverDrawer
+        open={adjustDrawerOpen}
+        onClose={() => setAdjustDrawerOpen(false)}
+        title="Post Stock Adjustment"
+        description="Record opening stock (required unit cost), count corrections, or damage deductions in any converted packaging unit."
+        testId="inventory-adjust-drawer"
+        size="lg"
+      >
+        <form onSubmit={handleAdjustmentSubmit} className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="adj-branch">Branch</Label>
+            <select
+              id="adj-branch"
+              className={SELECT_FIELD_CLASSNAME}
+              value={effectiveAdjBranchId}
+              onChange={(event) => setAdjBranchId(event.target.value)}
+              required
+            >
+              {(branchesQuery.data ?? []).map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.code} — {branch.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="adj-product">Product</Label>
+            <select
+              id="adj-product"
+              className={SELECT_FIELD_CLASSNAME}
+              value={effectiveAdjProductId}
+              onChange={(event) => {
+                setAdjProductId(event.target.value);
+                setAdjUnitId("");
+              }}
+              required
+            >
+              {(productsQuery.data ?? []).map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.sku} —{" "}
+                  {formatBilingualName(product.name, product.nameSecondary).combined} (
+                  {product.baseUnitCode})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="adj-unit">Measurement Unit</Label>
+            <select
+              id="adj-unit"
+              className={SELECT_FIELD_CLASSNAME}
+              value={adjUnitId}
+              onChange={(event) => setAdjUnitId(event.target.value)}
+            >
+              <option value="">
+                {selectedProductDetailQuery.data
+                  ? `${selectedProductDetailQuery.data.baseUnitCode} (Base)`
+                  : "Base unit"}
+              </option>
+              {(selectedProductDetailQuery.data?.unitConversions ?? []).map((conv) => (
+                <option key={conv.unitId} value={conv.unitId}>
+                  {conv.unitCode} (× {conv.factorToBase})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="adj-reason">Reason</Label>
+            <select
+              id="adj-reason"
+              className={SELECT_FIELD_CLASSNAME}
+              value={reasonCode}
+              onChange={(event) => setReasonCode(event.target.value as AdjustmentReason)}
+            >
+              <option value="OPENING">Opening Stock</option>
+              <option value="COUNT_CORRECTION">Count Correction</option>
+              <option value="DAMAGE">Damage Deduction</option>
+              <option value="SHRINKAGE">Shrinkage</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="adj-qty">Quantity delta</Label>
+            <Input
+              id="adj-qty"
+              value={quantityDelta}
+              onChange={(event) => setQuantityDelta(event.target.value)}
+              placeholder="e.g., 5 or -2"
+              className="font-mono tabular-nums"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="adj-cost">Unit cost in selected unit ({currency})</Label>
+            <Input
+              id="adj-cost"
+              value={unitCost}
+              onChange={(event) => setUnitCost(event.target.value)}
+              placeholder="Required for positive increase"
+              className="font-mono tabular-nums"
+            />
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="adj-notes">Notes (optional)</Label>
+            <Input
+              id="adj-notes"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Initial physical shelf audit"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
+            <Button type="button" variant="ghost" onClick={() => setAdjustDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" disabled={adjustMutation.isPending}>
+              {adjustMutation.isPending ? "Posting..." : "Submit Adjustment"}
+            </Button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </div>
   );
 }

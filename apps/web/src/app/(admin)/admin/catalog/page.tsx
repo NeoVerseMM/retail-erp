@@ -1,28 +1,40 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Boxes, Layers, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import {
+  EmptyState,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
+import {
+  PermissionDeniedAlert,
+  ResponsiveTableWrapper,
+  SELECT_FIELD_CLASSNAME,
+} from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-  formatMoneyDisplay,
-} from "@/components/responsive-table";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
+import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
+import { useToast } from "@/providers/toast-provider";
 
-type CatalogTab = "products" | "categories" | "brands" | "units";
+type CatalogTab = "products" | "taxonomy";
 
-export default function AdminCatalogPage() {
-  const queryClient = useQueryClient();
+export default function CatalogPage() {
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName } = useI18n();
+  const { pushToast } = useToast();
+  const queryClient = useQueryClient();
+
   const canRead = hasPermission("products.read");
   const canWrite = hasPermission("products.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -31,9 +43,10 @@ export default function AdminCatalogPage() {
   const [activeTab, setActiveTab] = useState<CatalogTab>("products");
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
 
-  // Create Product state
+  // Create Product Form state
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
   const [productName, setProductName] = useState("");
@@ -45,12 +58,12 @@ export default function AdminCatalogPage() {
   const [taxRate, setTaxRate] = useState("0.00");
   const [reorderLevel, setReorderLevel] = useState("10.0000");
 
-  // Conversion editor state
+  // Packaging Unit Conversion Form state
   const [convUnitId, setConvUnitId] = useState("");
   const [convFactor, setConvFactor] = useState("");
   const [convPrice, setConvPrice] = useState("");
 
-  // Categories / Brands / Units forms
+  // Taxonomy Form state
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryNameSecondary, setNewCategoryNameSecondary] = useState("");
   const [newBrandName, setNewBrandName] = useState("");
@@ -123,7 +136,7 @@ export default function AdminCatalogPage() {
 
   const productDetailQuery = useQuery({
     queryKey: ["product-detail", selectedProductId],
-    enabled: canRead && Boolean(selectedProductId),
+    enabled: Boolean(selectedProductId) && canRead,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/products/{id}", {
         params: { path: { id: selectedProductId! } },
@@ -165,10 +178,13 @@ export default function AdminCatalogPage() {
       setProductName("");
       setProductNameSecondary("");
       setDefaultSellingPrice("");
+      setCreateDrawerOpen(false);
       setFeedbackError(null);
-      setFeedbackSuccess(`Created product ${created.sku} — ${created.name}.`);
-      setSelectedProductId(created.id);
+      const message = `Created product ${created.sku} — ${created.name}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["products-pos"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -176,11 +192,12 @@ export default function AdminCatalogPage() {
     },
   });
 
-  const addConversionMutation = useMutation({
+  const saveConversionMutation = useMutation({
     mutationFn: async () => {
-      if (!productDetailQuery.data) {
-        throw new Error("Select a product first.");
+      if (!productDetailQuery.data || !convUnitId || !convFactor.trim()) {
+        throw new Error("Select a conversion unit and enter factor to base.");
       }
+
       const existing = productDetailQuery.data.unitConversions.map((entry) => ({
         unitId: entry.unitId,
         factorToBase: entry.factorToBase,
@@ -214,7 +231,9 @@ export default function AdminCatalogPage() {
       setConvFactor("");
       setConvPrice("");
       setFeedbackError(null);
-      setFeedbackSuccess("Saved product unit conversions.");
+      const message = "Saved product unit conversions.";
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["product-detail", selectedProductId] });
     },
     onError: (err) => {
@@ -240,7 +259,9 @@ export default function AdminCatalogPage() {
       setNewCategoryName("");
       setNewCategoryNameSecondary("");
       setFeedbackError(null);
-      setFeedbackSuccess(`Created category "${created.name}".`);
+      const message = `Created category "${created.name}".`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (err) => {
@@ -266,7 +287,9 @@ export default function AdminCatalogPage() {
       setNewBrandName("");
       setNewBrandNameSecondary("");
       setFeedbackError(null);
-      setFeedbackSuccess(`Created brand "${created.name}".`);
+      const message = `Created brand "${created.name}".`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["brands"] });
     },
     onError: (err) => {
@@ -296,7 +319,9 @@ export default function AdminCatalogPage() {
       setNewUnitNameSecondary("");
       setNewUnitAllowsDecimal(false);
       setFeedbackError(null);
-      setFeedbackSuccess(`Created unit "${created.code}" (${created.name}).`);
+      const message = `Created measurement unit ${created.code} (${created.name}).`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["units"] });
     },
     onError: (err) => {
@@ -305,283 +330,182 @@ export default function AdminCatalogPage() {
     },
   });
 
-  function handleCreateProductSubmit(event: FormEvent<HTMLFormElement>): void {
+  function handleCreateProduct(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
     setFeedbackSuccess(null);
-    if (!sku.trim() || !productName.trim() || !effectiveBaseUnitId || !defaultSellingPrice.trim()) {
-      setFeedbackError("SKU, product name, base unit, and default selling price are required.");
-      return;
-    }
     createProductMutation.mutate();
+  }
+
+  function handleSaveConversion(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    saveConversionMutation.mutate();
   }
 
   if (!canRead) {
     return <PermissionDeniedAlert permission="products.read" />;
   }
 
+  const products = productsQuery.data?.data ?? [];
+  const categories = categoriesQuery.data ?? [];
+  const brands = brandsQuery.data ?? [];
+  const units = unitsQuery.data ?? [];
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
-            {t.pages.catalog.title}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            {t.pages.catalog.subtitle}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {(["products", "categories", "brands", "units"] as const).map((tab) => (
-            <Button
-              key={tab}
-              type="button"
-              size="sm"
-              variant={activeTab === tab ? "default" : "outline"}
-              onClick={() => setActiveTab(tab)}
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={t.domains.supplyChain}
+        title={t.pages.catalog.title}
+        subtitle={t.pages.catalog.subtitle}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Catalog sections"
+              className="flex items-center rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
             >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </Button>
-          ))}
-        </div>
-      </div>
+              <button
+                type="button"
+                aria-pressed={activeTab === "products"}
+                onClick={() => setActiveTab("products")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  activeTab === "products"
+                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                }`}
+              >
+                <Boxes className="size-3.5" aria-hidden="true" />
+                <span>{t.pos.productCatalog}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeTab === "taxonomy"}
+                onClick={() => setActiveTab("taxonomy")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  activeTab === "taxonomy"
+                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                }`}
+              >
+                <Layers className="size-3.5" aria-hidden="true" />
+                <span>{t.actions.manageTaxonomy}</span>
+              </button>
+            </div>
 
-      <div aria-live="polite" className="space-y-2">
-        {feedbackError ? (
-          <Alert variant="destructive">
-            <AlertTitle>Catalog error</AlertTitle>
-            <AlertDescription>{feedbackError}</AlertDescription>
-          </Alert>
-        ) : null}
-        {feedbackSuccess ? (
-          <Alert>
-            <AlertTitle>Saved</AlertTitle>
-            <AlertDescription>{feedbackSuccess}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
+            {canWrite ? (
+              <Button
+                type="button"
+                size="sm"
+                data-testid="catalog-new-product-button"
+                onClick={() => setCreateDrawerOpen(true)}
+                className="gap-1.5"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                <span>{t.actions.newProduct}</span>
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+
+      {feedbackError ? (
+        <Alert variant="destructive">
+          <AlertTitle>Catalog action failed</AlertTitle>
+          <AlertDescription>{feedbackError}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {feedbackSuccess ? (
+        <Alert>
+          <AlertTitle>Success</AlertTitle>
+          <AlertDescription>{feedbackSuccess}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {activeTab === "products" ? (
-        <div className="space-y-6">
-          {canWrite ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Add Product</CardTitle>
-                <CardDescription>
-                  Create an electrical or retail SKU with exact decimal pricing and base unit rules.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleCreateProductSubmit} className="grid gap-4 md:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-sku">SKU</Label>
-                    <Input
-                      id="prod-sku"
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      placeholder="WIRE-4MM"
-                      value={sku}
-                      onChange={(e) => setSku(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-name">Product name</Label>
-                    <Input
-                      id="prod-name"
-                      placeholder="THW Copper Wire 4.0mm"
-                      value={productName}
-                      onChange={(e) => setProductName(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-name-secondary">{t.common.secondaryNameLabel}</Label>
-                    <Input
-                      id="prod-name-secondary"
-                      className="font-myanmar"
-                      placeholder={t.common.secondaryNamePlaceholder}
-                      value={productNameSecondary}
-                      onChange={(e) => setProductNameSecondary(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-barcode">Barcode (optional)</Label>
-                    <Input
-                      id="prod-barcode"
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      placeholder="88500001234"
-                      value={barcode}
-                      onChange={(e) => setBarcode(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-category">Category</Label>
-                    <select
-                      id="prod-category"
-                      className={SELECT_FIELD_CLASSNAME}
-                      value={categoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                    >
-                      <option value="">Uncategorized</option>
-                      {(categoriesQuery.data ?? []).map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-brand">Brand</Label>
-                    <select
-                      id="prod-brand"
-                      className={SELECT_FIELD_CLASSNAME}
-                      value={brandId}
-                      onChange={(e) => setBrandId(e.target.value)}
-                    >
-                      <option value="">No brand</option>
-                      {(brandsQuery.data ?? []).map((brand) => (
-                        <option key={brand.id} value={brand.id}>
-                          {brand.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-base-unit">Base Unit</Label>
-                    <select
-                      id="prod-base-unit"
-                      className={SELECT_FIELD_CLASSNAME}
-                      value={effectiveBaseUnitId}
-                      onChange={(e) => setBaseUnitId(e.target.value)}
-                    >
-                      {(unitsQuery.data ?? []).map((unit) => (
-                        <option key={unit.id} value={unit.id}>
-                          {unit.code} — {unit.name} ({unit.allowsDecimal ? "Decimal" : "Integer"})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-price">Selling price ({currency})</Label>
-                    <Input
-                      id="prod-price"
-                      type="text"
-                      inputMode="decimal"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      placeholder="950"
-                      value={defaultSellingPrice}
-                      onChange={(e) => setDefaultSellingPrice(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-tax">Tax rate (%)</Label>
-                    <Input
-                      id="prod-tax"
-                      type="text"
-                      inputMode="decimal"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={taxRate}
-                      onChange={(e) => setTaxRate(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="prod-reorder">Reorder level (base unit)</Label>
-                    <Input
-                      id="prod-reorder"
-                      type="text"
-                      inputMode="decimal"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={reorderLevel}
-                      onChange={(e) => setReorderLevel(e.target.value)}
-                    />
-                  </div>
-                  <div className="md:col-span-3">
-                    <Button type="submit" disabled={createProductMutation.isPending}>
-                      {createProductMutation.isPending ? "Creating..." : "Create Product"}
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          ) : null}
+        <div className="space-y-4">
+          <FilterToolbar
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchInputId="product-search"
+            searchLabel="Search products"
+            searchPlaceholder="Filter by SKU, name, Burmese name, or barcode"
+            summaryText={`${productsQuery.data?.meta.totalItems ?? products.length} items`}
+            filters={
+              <div className="flex items-center gap-2">
+                <Label htmlFor="product-category-filter" className="sr-only">
+                  Filter by category
+                </Label>
+                <select
+                  id="product-category-filter"
+                  aria-label="Filter by category"
+                  className={`${SELECT_FIELD_CLASSNAME} w-48`}
+                  value={categoryFilter}
+                  onChange={(event) => setCategoryFilter(event.target.value)}
+                >
+                  <option value="">All categories</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {formatBilingualName(cat.name, cat.nameSecondary).combined}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            }
+          />
 
           <Card>
             <CardHeader>
-              <CardTitle id="products-table-heading" className="text-base">
-                Products
+              <CardTitle id="product-catalog-heading" className="text-base">
+                {t.pos.productCatalog}
               </CardTitle>
               <CardDescription>
-                Select a product row to inspect or configure multi-unit conversions.
+                Showing {products.length} of {productsQuery.data?.meta.totalItems ?? 0} catalog
+                items.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <search className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <Label htmlFor="product-search">Search products</Label>
-                  <Input
-                    id="product-search"
-                    type="search"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    placeholder="Search SKU, barcode, or name..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="product-category-filter">Filter by category</Label>
-                  <select
-                    id="product-category-filter"
-                    className={SELECT_FIELD_CLASSNAME}
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                  >
-                    <option value="">All categories</option>
-                    {(categoriesQuery.data ?? []).map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </search>
-
+            <CardContent>
               {productsQuery.isLoading ? (
-                <p className="text-sm text-slate-600">Loading products...</p>
+                <TableSkeleton rows={6} columns={6} label={t.actions.loading} />
+              ) : products.length === 0 ? (
+                <EmptyState
+                  title={t.emptyStates.noRecords}
+                  description={t.emptyStates.tryDifferentFilter}
+                  actionLabel={canWrite ? t.actions.newProduct : undefined}
+                  onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
+                />
               ) : (
-                <ResponsiveTableWrapper headingId="products-table-heading">
+                <ResponsiveTableWrapper headingId="product-catalog-heading" mode="scroll">
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th scope="col">SKU</th>
-                        <th scope="col">Product</th>
-                        <th scope="col">Base Unit</th>
-                        <th scope="col">Selling Price</th>
-                        <th scope="col">WAC Cost</th>
-                        <th scope="col">Conversions</th>
+                        <th>{t.table.sku}</th>
+                        <th>{t.table.name}</th>
+                        <th>{t.table.unit}</th>
+                        <th>{t.table.price}</th>
+                        <th>WAC Cost</th>
+                        <th>{t.table.actions}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {productsQuery.data?.data.map((product) => {
+                      {products.map((product) => {
                         const prodLabel = formatBilingualName(product.name, product.nameSecondary);
                         return (
                           <tr key={product.id}>
-                            <td data-label="SKU" className="font-mono text-xs font-semibold">
+                            <td
+                              data-label={t.table.sku}
+                              className="font-mono text-xs font-semibold whitespace-nowrap"
+                            >
                               {product.sku}
                             </td>
-                            <td data-label="Product">
+                            <td data-label={t.table.name}>
                               <div className="font-medium text-slate-900 dark:text-slate-100">
                                 {prodLabel.primary}
                               </div>
                               {prodLabel.secondary ? (
-                                <div className="font-myanmar text-xs text-slate-600 dark:text-slate-300">
+                                <div className="text-xs text-slate-600 dark:text-slate-300">
                                   {prodLabel.secondary}
                                 </div>
                               ) : null}
@@ -590,13 +514,13 @@ export default function AdminCatalogPage() {
                                 {product.brandName ?? "No brand"}
                               </div>
                             </td>
-                            <td data-label="Base Unit">
+                            <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
                               {product.baseUnitCode} (
                               {product.baseUnitAllowsDecimal ? "Decimal" : "Integer"})
                             </td>
                             <td
-                              data-label="Selling Price"
-                              className="tabular-nums font-mono text-xs"
+                              data-label={t.table.price}
+                              className="font-mono font-semibold whitespace-nowrap tabular-nums"
                             >
                               {formatMoneyDisplay(
                                 product.defaultSellingPrice,
@@ -604,17 +528,20 @@ export default function AdminCatalogPage() {
                                 currency,
                               )}
                             </td>
-                            <td data-label="WAC Cost" className="tabular-nums font-mono text-xs">
+                            <td
+                              data-label="WAC Cost"
+                              className="font-mono text-xs whitespace-nowrap tabular-nums"
+                            >
                               {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
                             </td>
-                            <td data-label="Conversions">
+                            <td data-label={t.table.actions}>
                               <Button
                                 type="button"
                                 size="sm"
                                 variant={selectedProductId === product.id ? "default" : "outline"}
                                 onClick={() => setSelectedProductId(product.id)}
                               >
-                                {selectedProductId === product.id ? "Selected" : "Manage Units"}
+                                {selectedProductId === product.id ? "Inspecting" : "Manage Units"}
                               </Button>
                             </td>
                           </tr>
@@ -626,381 +553,533 @@ export default function AdminCatalogPage() {
               )}
             </CardContent>
           </Card>
-
-          {productDetailQuery.data ? (
-            <Card>
-              <CardHeader>
-                <CardTitle id="conversions-table-heading" className="text-base">
-                  Unit Conversions — {productDetailQuery.data.sku} ({productDetailQuery.data.name})
-                </CardTitle>
-                <CardDescription>
-                  Base unit: {productDetailQuery.data.baseUnitCode}. Each conversion states how many
-                  base units equal 1 conversion unit.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <ResponsiveTableWrapper headingId="conversions-table-heading">
-                  <table className="responsive-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Unit</th>
-                        <th scope="col">Factor to Base</th>
-                        <th scope="col">Optional Unit Price</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {productDetailQuery.data.unitConversions.length === 0 ? (
-                        <tr>
-                          <td data-label="Info" colSpan={3} className="text-slate-500">
-                            No secondary unit conversions configured yet.
-                          </td>
-                        </tr>
-                      ) : (
-                        productDetailQuery.data.unitConversions.map((conv) => (
-                          <tr key={conv.id}>
-                            <td data-label="Unit">
-                              {conv.unitCode} — {conv.unitName}
-                            </td>
-                            <td data-label="Factor to Base">
-                              {conv.factorToBase} {productDetailQuery.data.baseUnitCode}
-                            </td>
-                            <td data-label="Optional Unit Price">
-                              {conv.defaultUnitPrice
-                                ? formatMoneyDisplay(conv.defaultUnitPrice, currencyScale, currency)
-                                : "Derived from base"}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </ResponsiveTableWrapper>
-
-                {canWrite ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      addConversionMutation.mutate();
-                    }}
-                    className="grid gap-4 sm:grid-cols-4 sm:items-end"
-                  >
-                    <div className="space-y-1.5">
-                      <Label htmlFor="conv-unit">Alternate Unit</Label>
-                      <select
-                        id="conv-unit"
-                        className={SELECT_FIELD_CLASSNAME}
-                        value={convUnitId}
-                        onChange={(e) => setConvUnitId(e.target.value)}
-                      >
-                        <option value="">Select unit...</option>
-                        {(unitsQuery.data ?? [])
-                          .filter((u) => u.id !== productDetailQuery.data.baseUnitId)
-                          .map((u) => (
-                            <option key={u.id} value={u.id}>
-                              {u.code} — {u.name}
-                            </option>
-                          ))}
-                      </select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="conv-factor">
-                        Factor to {productDetailQuery.data.baseUnitCode}
-                      </Label>
-                      <Input
-                        id="conv-factor"
-                        type="text"
-                        inputMode="decimal"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        placeholder="90"
-                        value={convFactor}
-                        onChange={(e) => setConvFactor(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="conv-price">Unit price (optional)</Label>
-                      <Input
-                        id="conv-price"
-                        type="text"
-                        inputMode="decimal"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        placeholder="85000"
-                        value={convPrice}
-                        onChange={(e) => setConvPrice(e.target.value)}
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={
-                        !convUnitId || !convFactor.trim() || addConversionMutation.isPending
-                      }
-                    >
-                      Save Conversion
-                    </Button>
-                  </form>
-                ) : null}
-              </CardContent>
-            </Card>
-          ) : null}
         </div>
-      ) : null}
-
-      {activeTab === "categories" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle id="categories-heading" className="text-base">
-              Product Categories
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {canWrite ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  createCategoryMutation.mutate();
-                }}
-                className="flex flex-wrap items-end gap-3"
-              >
-                <div className="space-y-1.5">
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Categories</CardTitle>
+              <CardDescription>
+                Group products for catalog search and POS reporting.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {canWrite ? (
+                <form
+                  className="space-y-2.5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    createCategoryMutation.mutate();
+                  }}
+                >
                   <Label htmlFor="cat-name">Category name</Label>
                   <Input
                     id="cat-name"
-                    placeholder="Switches & Sockets"
                     value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    onChange={(event) => setNewCategoryName(event.target.value)}
+                    placeholder="e.g., Electrical Breakers"
+                    required
                   />
-                </div>
-                <div className="space-y-1.5">
                   <Label htmlFor="cat-name-secondary">{t.common.secondaryNameLabel}</Label>
                   <Input
                     id="cat-name-secondary"
-                    className="font-myanmar"
-                    placeholder={t.common.secondaryNamePlaceholder}
                     value={newCategoryNameSecondary}
-                    onChange={(e) => setNewCategoryNameSecondary(e.target.value)}
+                    onChange={(event) => setNewCategoryNameSecondary(event.target.value)}
+                    placeholder={t.common.secondaryNamePlaceholder}
                   />
-                </div>
-                <Button
-                  type="submit"
-                  disabled={!newCategoryName.trim() || createCategoryMutation.isPending}
-                >
-                  Add Category
-                </Button>
-              </form>
-            ) : null}
+                  <Button type="submit" size="sm" disabled={createCategoryMutation.isPending}>
+                    Add Category
+                  </Button>
+                </form>
+              ) : null}
 
-            <ResponsiveTableWrapper headingId="categories-heading">
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(categoriesQuery.data ?? []).map((cat) => {
-                    const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
-                    return (
-                      <tr key={cat.id}>
-                        <td data-label="Name">
-                          <div className="font-medium">{catLabel.primary}</div>
-                          {catLabel.secondary ? (
-                            <div className="font-myanmar text-xs text-slate-500 dark:text-slate-400">
-                              {catLabel.secondary}
+              <h3 id="categories-heading" className="sr-only">
+                Categories
+              </h3>
+              <ResponsiveTableWrapper headingId="categories-heading" mode="scroll">
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th>{t.table.name}</th>
+                      <th>{t.table.status}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {categories.map((cat) => {
+                      const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
+                      return (
+                        <tr key={cat.id}>
+                          <td data-label={t.table.name}>
+                            <div className="font-medium text-slate-900 dark:text-slate-100">
+                              {catLabel.primary}
                             </div>
-                          ) : null}
-                        </td>
-                        <td data-label="Status">{cat.isActive ? "Active" : "Archived"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
-          </CardContent>
-        </Card>
-      ) : null}
+                            {catLabel.secondary ? (
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {catLabel.secondary}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td data-label={t.table.status}>
+                            <StatusBadge status="ACTIVE" label={t.common.active} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
+            </CardContent>
+          </Card>
 
-      {activeTab === "brands" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle id="brands-heading" className="text-base">
-              Product Brands
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {canWrite ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  createBrandMutation.mutate();
-                }}
-                className="flex flex-wrap items-end gap-3"
-              >
-                <div className="space-y-1.5">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Brands</CardTitle>
+              <CardDescription>Track hardware and supplier brands.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {canWrite ? (
+                <form
+                  className="space-y-2.5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    createBrandMutation.mutate();
+                  }}
+                >
                   <Label htmlFor="brand-name">Brand name</Label>
                   <Input
                     id="brand-name"
-                    placeholder="Panasonic"
                     value={newBrandName}
-                    onChange={(e) => setNewBrandName(e.target.value)}
+                    onChange={(event) => setNewBrandName(event.target.value)}
+                    placeholder="e.g., Schneider Electric"
+                    required
                   />
-                </div>
-                <div className="space-y-1.5">
                   <Label htmlFor="brand-name-secondary">{t.common.secondaryNameLabel}</Label>
                   <Input
                     id="brand-name-secondary"
-                    className="font-myanmar"
-                    placeholder={t.common.secondaryNamePlaceholder}
                     value={newBrandNameSecondary}
-                    onChange={(e) => setNewBrandNameSecondary(e.target.value)}
+                    onChange={(event) => setNewBrandNameSecondary(event.target.value)}
+                    placeholder={t.common.secondaryNamePlaceholder}
                   />
-                </div>
-                <Button
-                  type="submit"
-                  disabled={!newBrandName.trim() || createBrandMutation.isPending}
-                >
-                  Add Brand
-                </Button>
-              </form>
-            ) : null}
+                  <Button type="submit" size="sm" disabled={createBrandMutation.isPending}>
+                    Add Brand
+                  </Button>
+                </form>
+              ) : null}
 
-            <ResponsiveTableWrapper headingId="brands-heading">
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(brandsQuery.data ?? []).map((brand) => {
-                    const brandLabel = formatBilingualName(brand.name, brand.nameSecondary);
-                    return (
-                      <tr key={brand.id}>
-                        <td data-label="Name">
-                          <div className="font-medium">{brandLabel.primary}</div>
-                          {brandLabel.secondary ? (
-                            <div className="font-myanmar text-xs text-slate-500 dark:text-slate-400">
-                              {brandLabel.secondary}
+              <h3 id="brands-heading" className="sr-only">
+                Brands
+              </h3>
+              <ResponsiveTableWrapper headingId="brands-heading" mode="scroll">
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th>{t.table.name}</th>
+                      <th>{t.table.status}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {brands.map((brand) => {
+                      const brandLabel = formatBilingualName(brand.name, brand.nameSecondary);
+                      return (
+                        <tr key={brand.id}>
+                          <td data-label={t.table.name}>
+                            <div className="font-medium text-slate-900 dark:text-slate-100">
+                              {brandLabel.primary}
                             </div>
-                          ) : null}
-                        </td>
-                        <td data-label="Status">{brand.isActive ? "Active" : "Archived"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
-          </CardContent>
-        </Card>
-      ) : null}
+                            {brandLabel.secondary ? (
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {brandLabel.secondary}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td data-label={t.table.status}>
+                            <StatusBadge status="ACTIVE" label={t.common.active} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
+            </CardContent>
+          </Card>
 
-      {activeTab === "units" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle id="units-heading" className="text-base">
-              Measurement Units (OBD-03)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {canWrite ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  createUnitMutation.mutate();
-                }}
-                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 sm:items-end"
-              >
-                <div className="space-y-1.5">
-                  <Label htmlFor="unit-code">Code</Label>
-                  <Input
-                    id="unit-code"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    placeholder="COIL"
-                    value={newUnitCode}
-                    onChange={(e) => setNewUnitCode(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="unit-name">Name</Label>
-                  <Input
-                    id="unit-name"
-                    placeholder="Wire Coil"
-                    value={newUnitName}
-                    onChange={(e) => setNewUnitName(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Measurement Units</CardTitle>
+              <CardDescription>Integer or decimal UOMs used across stock and POS.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {canWrite ? (
+                <form
+                  className="space-y-2.5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    createUnitMutation.mutate();
+                  }}
+                >
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="unit-code">Code</Label>
+                      <Input
+                        id="unit-code"
+                        value={newUnitCode}
+                        onChange={(event) => setNewUnitCode(event.target.value)}
+                        placeholder="ROLL"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="unit-name">Name</Label>
+                      <Input
+                        id="unit-name"
+                        value={newUnitName}
+                        onChange={(event) => setNewUnitName(event.target.value)}
+                        placeholder="Roll"
+                        required
+                      />
+                    </div>
+                  </div>
                   <Label htmlFor="unit-name-secondary">{t.common.secondaryNameLabel}</Label>
                   <Input
                     id="unit-name-secondary"
-                    className="font-myanmar"
-                    placeholder={t.common.secondaryNamePlaceholder}
                     value={newUnitNameSecondary}
-                    onChange={(e) => setNewUnitNameSecondary(e.target.value)}
+                    onChange={(event) => setNewUnitNameSecondary(event.target.value)}
+                    placeholder={t.common.secondaryNamePlaceholder}
                   />
-                </div>
-                <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={newUnitAllowsDecimal}
-                    onChange={(e) => setNewUnitAllowsDecimal(e.target.checked)}
-                  />
-                  Allows fractional quantities
-                </label>
-                <Button
-                  type="submit"
-                  disabled={
-                    !newUnitCode.trim() || !newUnitName.trim() || createUnitMutation.isPending
-                  }
-                >
-                  Add Unit
-                </Button>
-              </form>
-            ) : null}
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={newUnitAllowsDecimal}
+                      onChange={(event) => setNewUnitAllowsDecimal(event.target.checked)}
+                    />
+                    Allow fractional quantities (e.g., 1.5000 meters)
+                  </label>
+                  <Button type="submit" size="sm" disabled={createUnitMutation.isPending}>
+                    Add Unit
+                  </Button>
+                </form>
+              ) : null}
 
-            <ResponsiveTableWrapper headingId="units-heading">
+              <h3 id="units-heading" className="sr-only">
+                Measurement Units
+              </h3>
+              <ResponsiveTableWrapper headingId="units-heading" mode="scroll">
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th>{t.table.code}</th>
+                      <th>{t.table.name}</th>
+                      <th>Precision</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {units.map((unit) => {
+                      const unitLabel = formatBilingualName(unit.name, unit.nameSecondary);
+                      return (
+                        <tr key={unit.id}>
+                          <td data-label={t.table.code} className="font-mono text-xs font-semibold">
+                            {unit.code}
+                          </td>
+                          <td data-label={t.table.name}>
+                            <div className="font-medium text-slate-900 dark:text-slate-100">
+                              {unitLabel.primary}
+                            </div>
+                            {unitLabel.secondary ? (
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {unitLabel.secondary}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td data-label="Precision" className="text-xs">
+                            {unit.allowsDecimal ? "Decimal" : "Integer"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Create Product Drawer */}
+      <SlideOverDrawer
+        open={createDrawerOpen}
+        onClose={() => setCreateDrawerOpen(false)}
+        title="Create Product"
+        description="Define SKU, bilingual display names, base inventory unit, selling price, and reorder threshold."
+        testId="catalog-create-product-drawer"
+        size="lg"
+      >
+        <form onSubmit={handleCreateProduct} className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-sku">SKU</Label>
+            <Input
+              id="prod-sku"
+              value={sku}
+              onChange={(event) => setSku(event.target.value)}
+              placeholder="CBL-2.5MM"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-name">Product name</Label>
+            <Input
+              id="prod-name"
+              value={productName}
+              onChange={(event) => setProductName(event.target.value)}
+              placeholder="2.5mm Copper Cable"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-name-secondary">{t.common.secondaryNameLabel}</Label>
+            <Input
+              id="prod-name-secondary"
+              value={productNameSecondary}
+              onChange={(event) => setProductNameSecondary(event.target.value)}
+              placeholder={t.common.secondaryNamePlaceholder}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-barcode">Barcode (optional)</Label>
+            <Input
+              id="prod-barcode"
+              value={barcode}
+              onChange={(event) => setBarcode(event.target.value)}
+              placeholder="8850001000250"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-category">Category</Label>
+            <select
+              id="prod-category"
+              className={SELECT_FIELD_CLASSNAME}
+              value={categoryId}
+              onChange={(event) => setCategoryId(event.target.value)}
+            >
+              <option value="">Uncategorized</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {formatBilingualName(cat.name, cat.nameSecondary).combined}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-brand">Brand</Label>
+            <select
+              id="prod-brand"
+              className={SELECT_FIELD_CLASSNAME}
+              value={brandId}
+              onChange={(event) => setBrandId(event.target.value)}
+            >
+              <option value="">No brand</option>
+              {brands.map((brand) => (
+                <option key={brand.id} value={brand.id}>
+                  {formatBilingualName(brand.name, brand.nameSecondary).combined}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-base-unit">Base Unit</Label>
+            <select
+              id="prod-base-unit"
+              className={SELECT_FIELD_CLASSNAME}
+              value={effectiveBaseUnitId}
+              onChange={(event) => setBaseUnitId(event.target.value)}
+              required
+            >
+              {units.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.code} — {formatBilingualName(unit.name, unit.nameSecondary).combined}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-price">Selling price ({currency})</Label>
+            <Input
+              id="prod-price"
+              value={defaultSellingPrice}
+              onChange={(event) => setDefaultSellingPrice(event.target.value)}
+              placeholder="850"
+              className="font-mono tabular-nums"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-tax">Tax rate (%)</Label>
+            <Input
+              id="prod-tax"
+              value={taxRate}
+              onChange={(event) => setTaxRate(event.target.value)}
+              placeholder="0.00"
+              className="font-mono tabular-nums"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-reorder">Reorder level (base unit)</Label>
+            <Input
+              id="prod-reorder"
+              value={reorderLevel}
+              onChange={(event) => setReorderLevel(event.target.value)}
+              placeholder="10.0000"
+              className="font-mono tabular-nums"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
+            <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" disabled={createProductMutation.isPending}>
+              {createProductMutation.isPending ? "Creating..." : "Create Product"}
+            </Button>
+          </div>
+        </form>
+      </SlideOverDrawer>
+
+      {/* Unit Conversions Drawer */}
+      <SlideOverDrawer
+        open={Boolean(selectedProductId)}
+        onClose={() => setSelectedProductId(null)}
+        title={
+          productDetailQuery.data
+            ? `Unit Conversions — ${productDetailQuery.data.sku}`
+            : "Unit Conversions"
+        }
+        description={
+          productDetailQuery.data
+            ? `${productDetailQuery.data.name} (Base Unit: ${productDetailQuery.data.baseUnitCode})`
+            : undefined
+        }
+        testId="catalog-unit-conversions-drawer"
+        size="lg"
+      >
+        {productDetailQuery.data ? (
+          <div className="space-y-5">
+            <h3 id="conversions-heading" className="sr-only">
+              Packaging Unit Conversions
+            </h3>
+            <ResponsiveTableWrapper headingId="conversions-heading" mode="scroll">
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th scope="col">Code</th>
-                    <th scope="col">Name</th>
-                    <th scope="col">Precision Rule</th>
+                    <th>{t.table.unit}</th>
+                    <th>Factor to Base</th>
+                    <th>Optional Unit Price</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(unitsQuery.data ?? []).map((unit) => {
-                    const unitLabel = formatBilingualName(unit.name, unit.nameSecondary);
-                    return (
-                      <tr key={unit.id}>
-                        <td data-label="Code" className="font-mono text-xs font-semibold">
-                          {unit.code}
+                  {productDetailQuery.data.unitConversions.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="text-slate-600 dark:text-slate-300">
+                        No secondary packaging conversions configured yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    productDetailQuery.data.unitConversions.map((conv) => (
+                      <tr key={conv.id}>
+                        <td data-label={t.table.unit}>
+                          {conv.unitCode} — {conv.unitName}
                         </td>
-                        <td data-label="Name">
-                          <div className="font-medium">{unitLabel.primary}</div>
-                          {unitLabel.secondary ? (
-                            <div className="font-myanmar text-xs text-slate-500 dark:text-slate-400">
-                              {unitLabel.secondary}
-                            </div>
-                          ) : null}
+                        <td
+                          data-label="Factor to Base"
+                          className="font-mono whitespace-nowrap tabular-nums"
+                        >
+                          {conv.factorToBase} {productDetailQuery.data.baseUnitCode}
                         </td>
-                        <td data-label="Precision Rule">
-                          {unit.allowsDecimal ? "Allows decimals (max 4dp)" : "Whole integers only"}
+                        <td
+                          data-label="Optional Unit Price"
+                          className="font-mono whitespace-nowrap tabular-nums"
+                        >
+                          {conv.defaultUnitPrice
+                            ? formatMoneyDisplay(conv.defaultUnitPrice, currencyScale, currency)
+                            : "Derived from base"}
                         </td>
                       </tr>
-                    );
-                  })}
+                    ))
+                  )}
                 </tbody>
               </table>
             </ResponsiveTableWrapper>
-          </CardContent>
-        </Card>
-      ) : null}
+
+            {canWrite ? (
+              <form
+                onSubmit={handleSaveConversion}
+                className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-950/60"
+              >
+                <div className="space-y-1">
+                  <Label htmlFor="conv-unit">Alternate Unit</Label>
+                  <select
+                    id="conv-unit"
+                    className={SELECT_FIELD_CLASSNAME}
+                    value={convUnitId}
+                    onChange={(event) => setConvUnitId(event.target.value)}
+                    required
+                  >
+                    <option value="">Select unit...</option>
+                    {units
+                      .filter((u) => u.id !== productDetailQuery.data.baseUnitId)
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.code} — {u.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="conv-factor">
+                    1 Alternate = ? {productDetailQuery.data.baseUnitCode}
+                  </Label>
+                  <Input
+                    id="conv-factor"
+                    value={convFactor}
+                    onChange={(event) => setConvFactor(event.target.value)}
+                    placeholder="90.0000"
+                    className="font-mono tabular-nums"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="conv-price">Unit price (optional)</Label>
+                  <Input
+                    id="conv-price"
+                    value={convPrice}
+                    onChange={(event) => setConvPrice(event.target.value)}
+                    placeholder="72000"
+                    className="font-mono tabular-nums"
+                  />
+                </div>
+
+                <div className="flex justify-end sm:col-span-3">
+                  <Button type="submit" disabled={saveConversionMutation.isPending}>
+                    {saveConversionMutation.isPending ? "Saving..." : "Save Unit Conversion"}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+          </div>
+        ) : (
+          <TableSkeleton rows={3} columns={3} label={t.actions.loading} />
+        )}
+      </SlideOverDrawer>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { PageHeader } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -328,12 +329,11 @@ export default function AdminImportsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-          {t.pages.imports.title}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.imports.subtitle}</p>
-      </div>
+      <PageHeader
+        eyebrow={t.domains.admin}
+        title={t.pages.imports.title}
+        subtitle={t.pages.imports.subtitle}
+      />
 
       <div
         role="tablist"
@@ -446,13 +446,13 @@ export default function AdminImportsPage() {
             </form>
 
             {previewBatch ? (
-              <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-4">
+              <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                       Preview: {previewBatch.filename} ({previewBatch.status})
                     </p>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
                       Valid rows: {previewBatch.validRows} / {previewBatch.totalRows} · Errors:{" "}
                       {previewBatch.errorSummary.length}
                     </p>
@@ -472,7 +472,7 @@ export default function AdminImportsPage() {
                   <ResponsiveTableWrapper headingId="import-errors-heading">
                     <table className="w-full text-left text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-500">
+                        <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="py-1.5 pr-3">Row #</th>
                           <th className="py-1.5 pr-3">Column</th>
                           <th className="py-1.5">Error</th>
@@ -505,7 +505,7 @@ export default function AdminImportsPage() {
             <CardContent>
               <ResponsiveTableWrapper headingId="import-batches-heading">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400">
                     <tr>
                       <th className="px-3 py-2">Filename</th>
                       <th className="px-3 py-2">Dataset</th>
@@ -517,7 +517,10 @@ export default function AdminImportsPage() {
                   <tbody className="divide-y divide-slate-200">
                     {batches.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-3 py-4 text-center text-slate-500">
+                        <td
+                          colSpan={5}
+                          className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                        >
                           No import batches yet.
                         </td>
                       </tr>
@@ -648,8 +651,8 @@ export default function AdminImportsPage() {
                   </div>
                 </div>
 
-                <fieldset className="space-y-3 rounded-md border border-slate-200 p-4">
-                  <legend className="px-1 text-xs font-semibold uppercase text-slate-600">
+                <fieldset className="space-y-3 rounded-md border border-slate-200 p-4 dark:border-slate-700">
+                  <legend className="px-1 text-xs font-semibold uppercase text-slate-600 dark:text-slate-300">
                     Historical Line Item (Catalog Product Optional)
                   </legend>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -735,7 +738,7 @@ export default function AdminImportsPage() {
                   </div>
                 </fieldset>
 
-                <div className="flex flex-wrap items-end gap-3 rounded-md border border-slate-200 p-4">
+                <div className="flex flex-wrap items-end gap-3 rounded-md border border-slate-200 p-4 dark:border-slate-700">
                   <div className="space-y-1.5">
                     <Label htmlFor="hist-receipt">
                       Scanned Paper Receipt (optional PDF/PNG/JPEG/WebP)

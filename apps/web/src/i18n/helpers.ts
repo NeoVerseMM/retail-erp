@@ -28,6 +28,18 @@ const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }
   CREDIT_NOTE: { EN: "Credit Note", MY: "ခရက်ဒစ်မှတ်စု" },
   LOYALTY: { EN: "Loyalty Points", MY: "သစ္စာရှိ အမှတ်" },
   OTHER: { EN: "Other", MY: "အခြား" },
+  PAID: { EN: "Paid", MY: "ပေးချေပြီး" },
+  PARTIALLY_PAID: { EN: "Partially Paid", MY: "တစ်စိတ်တစ်ပိုင်း ပေးချေပြီး" },
+  UNPAID: { EN: "Unpaid", MY: "မပေးချေရသေးပါ" },
+  OVERDUE: { EN: "Overdue", MY: "ရက်လွန်" },
+  ORDERED: { EN: "Ordered", MY: "မှာယူပြီး" },
+  COMPLETED: { EN: "Completed", MY: "ပြီးမြောက်ပြီး" },
+  OPEN: { EN: "Open", MY: "ဖွင့်ထားသည်" },
+  PARKED: { EN: "Parked", MY: "ခေတ္တသိမ်းထားသည်" },
+  INACTIVE: { EN: "Inactive", MY: "အသုံးမပြုပါ" },
+  LOW_STOCK: { EN: "Low Stock", MY: "လက်ကျန်နည်း" },
+  OUT_OF_STOCK: { EN: "Out of Stock", MY: "လက်ကျန်ပြတ်" },
+  FAILED: { EN: "Failed", MY: "မအောင်မြင်ပါ" },
 };
 
 export function getDictionary(locale: AppLocale): ErpDictionary {

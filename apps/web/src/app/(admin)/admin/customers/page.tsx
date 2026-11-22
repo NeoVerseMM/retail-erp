@@ -1,29 +1,38 @@
 "use client";
 
-import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { components } from "@retail-erp/api-client";
+import { UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import {
+  EmptyState,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
+import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  formatMoneyDisplay,
-} from "@/components/responsive-table";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
+import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
+import { useToast } from "@/providers/toast-provider";
 
 type CustomerItem = components["schemas"]["CustomerItemDto"];
 
-export default function AdminCustomersPage() {
+export default function CustomersPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName } = useI18n();
+  const { pushToast } = useToast();
+
   const canRead = hasPermission("customers.read");
   const canWrite = hasPermission("customers.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -31,6 +40,7 @@ export default function AdminCustomersPage() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
 
   // Create customer form
   const [code, setCode] = useState("");
@@ -41,7 +51,7 @@ export default function AdminCustomersPage() {
   const [address, setAddress] = useState("");
   const [creditLimit, setCreditLimit] = useState("");
 
-  // Selected customer for Portal Access modal & Credits inspection
+  // Portal Access modal & Credits inspection
   const [portalTarget, setPortalTarget] = useState<CustomerItem | null>(null);
   const [portalPhone, setPortalPhone] = useState("");
   const [portalEmail, setPortalEmail] = useState("");
@@ -77,7 +87,7 @@ export default function AdminCustomersPage() {
 
   const creditsQuery = useQuery({
     queryKey: ["customer-credits", creditCustomerId],
-    enabled: canRead && Boolean(creditCustomerId),
+    enabled: Boolean(creditCustomerId) && canRead,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/customers/{id}/credits", {
         params: { path: { id: creditCustomerId! } },
@@ -115,9 +125,13 @@ export default function AdminCustomersPage() {
       setEmail("");
       setAddress("");
       setCreditLimit("");
+      setCreateDrawerOpen(false);
       setFeedbackError(null);
-      setFeedbackSuccess(`Created customer ${created.code} — ${created.name}.`);
+      const message = `Created customer ${created.code} — ${created.name}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["customers-pos"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -138,7 +152,9 @@ export default function AdminCustomersPage() {
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setFeedbackSuccess(`${updated.code} marked ${updated.isActive ? "active" : "archived"}.`);
+      const message = `${updated.code} marked ${updated.isActive ? "active" : "archived"}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
     },
     onError: (err) => {
@@ -186,37 +202,17 @@ export default function AdminCustomersPage() {
       setPortalTarget(null);
       setPortalPasscode("");
       setFeedbackError(null);
-      setFeedbackSuccess(`Saved Mobile Portal access for ${targetCode} (Phone: ${account.phone}).`);
+      const message = `Saved Mobile Portal access for ${targetCode} (${account.phone}).`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to update portal access.");
+      setFeedbackError(err instanceof Error ? err.message : "Portal access save failed.");
     },
   });
 
-  const revokePortalMutation = useMutation({
-    mutationFn: async (customerId: string) => {
-      const { error } = await apiClient.DELETE("/api/v1/customers/{id}/portal-access", {
-        params: { path: { id: customerId } },
-      });
-      if (error) {
-        throw new Error(extractApiErrorMessage(error, "Unable to revoke portal access."));
-      }
-    },
-    onSuccess: () => {
-      setPortalTarget(null);
-      setFeedbackError(null);
-      setFeedbackSuccess("Revoked customer Mobile Portal credentials.");
-      void queryClient.invalidateQueries({ queryKey: ["customers"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to revoke portal access.");
-    },
-  });
-
-  function openPortalModal(customer: CustomerItem): void {
+  function openPortalDialog(customer: CustomerItem): void {
     setPortalTarget(customer);
     setPortalPhone(customer.portalAccount?.phone ?? customer.phone ?? "");
     setPortalEmail(customer.portalAccount?.email ?? customer.email ?? "");
@@ -224,8 +220,8 @@ export default function AdminCustomersPage() {
     setPortalPasscode("");
   }
 
-  function handleCreateSubmit(e: FormEvent<HTMLFormElement>): void {
-    e.preventDefault();
+  function handleCreateSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!code.trim() || !name.trim()) {
@@ -242,169 +238,93 @@ export default function AdminCustomersPage() {
   const customers = customersQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
-          {t.pages.customers.title}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          {t.pages.customers.subtitle}
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={t.domains.crm}
+        title={t.pages.customers.title}
+        subtitle={t.pages.customers.subtitle}
+        actions={
+          canWrite ? (
+            <Button
+              type="button"
+              size="sm"
+              data-testid="customers-new-button"
+              onClick={() => setCreateDrawerOpen(true)}
+              className="gap-1.5"
+            >
+              <UserPlus className="size-4" aria-hidden="true" />
+              <span>{t.actions.newCustomer}</span>
+            </Button>
+          ) : null
+        }
+      />
 
-      <div aria-live="polite" className="space-y-2">
-        {feedbackError ? (
-          <Alert variant="destructive">
-            <AlertTitle>Customer operation failed</AlertTitle>
-            <AlertDescription>{feedbackError}</AlertDescription>
-          </Alert>
-        ) : null}
-        {feedbackSuccess ? (
-          <Alert>
-            <AlertTitle>Saved</AlertTitle>
-            <AlertDescription>{feedbackSuccess}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
-
-      {canWrite ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Add Customer</CardTitle>
-            <CardDescription>
-              Create named contractors or retail buyers with optional credit limits.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreateSubmit} className="grid gap-4 md:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="cust-code">Customer code</Label>
-                <Input
-                  id="cust-code"
-                  autoCorrect="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  placeholder="CUST-0002"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cust-name">Customer name</Label>
-                <Input
-                  id="cust-name"
-                  placeholder="Aung Electrical Contractor"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cust-name-secondary">{t.common.secondaryNameLabel}</Label>
-                <Input
-                  id="cust-name-secondary"
-                  className="font-myanmar"
-                  placeholder={t.common.secondaryNamePlaceholder}
-                  value={nameSecondary}
-                  onChange={(e) => setNameSecondary(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cust-phone">Customer phone</Label>
-                <Input
-                  id="cust-phone"
-                  placeholder="09250000002"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cust-email">Email (optional)</Label>
-                <Input
-                  id="cust-email"
-                  type="email"
-                  placeholder="contractor@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cust-credit-limit">Credit limit ({currency}, optional)</Label>
-                <Input
-                  id="cust-credit-limit"
-                  inputMode="decimal"
-                  placeholder="500000"
-                  value={creditLimit}
-                  onChange={(e) => setCreditLimit(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cust-address">Address (optional)</Label>
-                <Input
-                  id="cust-address"
-                  placeholder="Sanchaung Township, Yangon"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                />
-              </div>
-              <div className="md:col-span-3">
-                <Button type="submit" disabled={createCustomerMutation.isPending}>
-                  {createCustomerMutation.isPending ? "Saving..." : "Create Customer"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+      {feedbackError ? (
+        <Alert variant="destructive">
+          <AlertTitle>Customer action error</AlertTitle>
+          <AlertDescription>{feedbackError}</AlertDescription>
+        </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader className="flex flex-wrap items-center justify-between gap-4 sm:flex-row">
-          <div>
-            <CardTitle id="customers-table-heading" className="text-base">
-              Customer Directory
-            </CardTitle>
-            <CardDescription>Live open AR balances and available store credits</CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Label htmlFor="cust-search" className="sr-only">
-              Search customers
-            </Label>
-            <Input
-              id="cust-search"
-              placeholder="Search code, name, or phone..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-56"
+      {feedbackSuccess ? (
+        <Alert>
+          <AlertTitle>Success</AlertTitle>
+          <AlertDescription>{feedbackSuccess}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <FilterToolbar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchInputId="cust-search"
+        searchLabel="Search customers"
+        searchPlaceholder="Filter by customer code, name, or phone..."
+        summaryText={`${customers.length} customers`}
+        filters={
+          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={includeArchived}
+              onChange={(event) => setIncludeArchived(event.target.checked)}
             />
-            <label className="flex items-center gap-2 text-xs text-slate-600">
-              <input
-                type="checkbox"
-                checked={includeArchived}
-                onChange={(e) => setIncludeArchived(e.target.checked)}
-              />
-              Show archived
-            </label>
-          </div>
+            <span>Include archived</span>
+          </label>
+        }
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle id="customers-table-heading" className="text-base">
+            Customer Accounts
+          </CardTitle>
+          <CardDescription>
+            Monitor credit ceilings, outstanding AR balances, store credit balances, and Mobile
+            Customer Portal credentials.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {customersQuery.isLoading ? (
-            <p className="text-sm text-slate-600">Loading customers...</p>
-          ) : customersQuery.isError ? (
-            <p className="text-sm text-red-700">{customersQuery.error.message}</p>
+            <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
           ) : customers.length === 0 ? (
-            <p className="text-sm text-slate-600">No customers matched your search.</p>
+            <EmptyState
+              title={t.emptyStates.noRecords}
+              description={t.emptyStates.tryDifferentFilter}
+              actionLabel={canWrite ? t.actions.newCustomer : undefined}
+              onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
+            />
           ) : (
-            <ResponsiveTableWrapper headingId="customers-table-heading">
+            <ResponsiveTableWrapper headingId="customers-table-heading" mode="scroll">
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th scope="col">Code</th>
-                    <th scope="col">Name</th>
-                    <th scope="col">Phone</th>
-                    <th scope="col">Credit Limit</th>
-                    <th scope="col">Open AR</th>
-                    <th scope="col">Store Credit</th>
-                    <th scope="col">Mobile Portal</th>
-                    <th scope="col">Actions</th>
+                    <th>{t.table.code}</th>
+                    <th>{t.table.name}</th>
+                    <th>{t.table.phone}</th>
+                    <th>Credit Limit</th>
+                    <th>Open AR</th>
+                    <th>Store Credit</th>
+                    <th>Mobile Portal</th>
+                    <th>{t.table.actions}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -412,8 +332,11 @@ export default function AdminCustomersPage() {
                     const custLabel = formatBilingualName(customer.name, customer.nameSecondary);
                     return (
                       <tr key={customer.id}>
-                        <td data-label="Code" className="font-mono text-xs font-semibold">
-                          {customer.code}
+                        <td
+                          data-label={t.table.code}
+                          className="font-mono text-xs font-semibold whitespace-nowrap"
+                        >
+                          <span>{customer.code}</span>
                           {customer.isWalkIn ? (
                             <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                               Walk-In
@@ -421,37 +344,38 @@ export default function AdminCustomersPage() {
                           ) : null}
                         </td>
                         <td
-                          data-label="Name"
+                          data-label={t.table.name}
                           className="font-medium text-slate-900 dark:text-slate-100"
                         >
-                          <div>
-                            {custLabel.primary}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span>{custLabel.primary}</span>
                             {!customer.isActive ? (
-                              <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-                                Archived
-                              </span>
+                              <StatusBadge status="ARCHIVED" label="Archived" />
                             ) : null}
                           </div>
                           {custLabel.secondary ? (
-                            <div className="font-myanmar text-xs font-normal text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
                               {custLabel.secondary}
                             </div>
                           ) : null}
                         </td>
                         <td
-                          data-label="Phone"
-                          className="text-xs text-slate-700 dark:text-slate-300"
+                          data-label={t.table.phone}
+                          className="font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {customer.phone ?? "—"}
                         </td>
-                        <td data-label="Credit Limit" className="tabular-nums font-mono text-xs">
+                        <td
+                          data-label="Credit Limit"
+                          className="font-mono text-xs whitespace-nowrap tabular-nums"
+                        >
                           {customer.creditLimit
                             ? formatMoneyDisplay(customer.creditLimit, currencyScale, currency)
                             : "Unrestricted"}
                         </td>
                         <td
                           data-label="Open AR"
-                          className="tabular-nums font-mono text-xs font-medium"
+                          className="font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(
                             customer.outstandingArBalance,
@@ -459,7 +383,10 @@ export default function AdminCustomersPage() {
                             currency,
                           )}
                         </td>
-                        <td data-label="Store Credit" className="tabular-nums font-mono text-xs">
+                        <td
+                          data-label="Store Credit"
+                          className="font-mono text-xs whitespace-nowrap tabular-nums"
+                        >
                           {formatMoneyDisplay(
                             customer.availableCreditBalance,
                             currencyScale,
@@ -468,54 +395,55 @@ export default function AdminCustomersPage() {
                         </td>
                         <td data-label="Mobile Portal" className="text-xs">
                           {customer.isWalkIn ? (
-                            <span className="text-slate-400">N/A</span>
+                            <span className="text-slate-400 dark:text-slate-500">N/A</span>
                           ) : customer.portalAccount ? (
-                            <span
-                              className={
-                                customer.portalAccount.isActive
-                                  ? "font-medium text-emerald-700"
-                                  : "text-amber-700"
-                              }
-                            >
-                              {customer.portalAccount.phone} (
-                              {customer.portalAccount.isActive ? "Active" : "Disabled"})
-                            </span>
+                            <div className="flex flex-col gap-1">
+                              <StatusBadge
+                                status={customer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED"}
+                                label={customer.portalAccount.isActive ? "Active" : "Suspended"}
+                              />
+                              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                {customer.portalAccount.phone}
+                              </span>
+                            </div>
                           ) : (
-                            <span className="text-slate-500">Not enrolled</span>
+                            <span className="text-slate-500 dark:text-slate-400">Not enabled</span>
                           )}
                         </td>
-                        <td data-label="Actions" className="space-x-1.5 whitespace-nowrap">
-                          {!customer.isWalkIn && canWrite ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openPortalModal(customer)}
-                            >
-                              {customer.portalAccount ? "Manage Portal" : "Enable Portal"}
-                            </Button>
-                          ) : null}
-                          {!customer.isWalkIn ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setCreditCustomerId(customer.id)}
-                            >
-                              Credits
-                            </Button>
-                          ) : null}
-                          {!customer.isWalkIn && canWrite ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              disabled={toggleArchiveMutation.isPending}
-                              onClick={() => toggleArchiveMutation.mutate(customer)}
-                            >
-                              {customer.isActive ? "Archive" : "Restore"}
-                            </Button>
-                          ) : null}
+                        <td data-label={t.table.actions}>
+                          <div className="flex flex-wrap gap-1.5">
+                            {!customer.isWalkIn && canWrite ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openPortalDialog(customer)}
+                              >
+                                {customer.portalAccount ? "Manage Portal" : "Enable Portal"}
+                              </Button>
+                            ) : null}
+                            {!customer.isWalkIn ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setCreditCustomerId(customer.id)}
+                              >
+                                Credits
+                              </Button>
+                            ) : null}
+                            {!customer.isWalkIn && canWrite ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={toggleArchiveMutation.isPending}
+                                onClick={() => toggleArchiveMutation.mutate(customer)}
+                              >
+                                {customer.isActive ? "Archive" : "Restore"}
+                              </Button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -527,21 +455,114 @@ export default function AdminCustomersPage() {
         </CardContent>
       </Card>
 
+      {/* Create Customer Slide-Over Drawer */}
+      <SlideOverDrawer
+        open={createDrawerOpen}
+        onClose={() => setCreateDrawerOpen(false)}
+        title="Create Customer"
+        description="Register a contractor, retail account, or credit customer with optional AR limit."
+        testId="customers-create-drawer"
+        size="lg"
+      >
+        <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="cust-code">Customer code</Label>
+            <Input
+              id="cust-code"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="CUST-300"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cust-name">Customer name</Label>
+            <Input
+              id="cust-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Golden Star Builders"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cust-name-secondary">{t.common.secondaryNameLabel}</Label>
+            <Input
+              id="cust-name-secondary"
+              value={nameSecondary}
+              onChange={(event) => setNameSecondary(event.target.value)}
+              placeholder={t.common.secondaryNamePlaceholder}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cust-phone">Customer phone</Label>
+            <Input
+              id="cust-phone"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="09400000010"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cust-email">Email (optional)</Label>
+            <Input
+              id="cust-email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="accounts@contractor.mm"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cust-limit">Credit limit ({currency})</Label>
+            <Input
+              id="cust-limit"
+              value={creditLimit}
+              onChange={(event) => setCreditLimit(event.target.value)}
+              placeholder="Leave empty for unrestricted"
+              className="font-mono tabular-nums"
+            />
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="cust-address">Address (optional)</Label>
+            <Input
+              id="cust-address"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              placeholder="No. 45, Kabar Aye Pagoda Rd, Yangon"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
+            <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" disabled={createCustomerMutation.isPending}>
+              {createCustomerMutation.isPending ? "Creating..." : "Create Customer"}
+            </Button>
+          </div>
+        </form>
+      </SlideOverDrawer>
+
+      {/* Mobile Portal Access Modal */}
       <ModalDialog
         open={Boolean(portalTarget)}
-        onClose={() => {
-          setPortalTarget(null);
-          setPortalPasscode("");
-        }}
+        onClose={() => setPortalTarget(null)}
         title={
           portalTarget ? `Mobile Portal Access — ${portalTarget.code}` : "Mobile Portal Access"
         }
-        description="Configure Phone + Passcode login for the Flutter Mobile Customer Portal (OBD-05)."
+        description="Provision or update Customer Portal Phone + Passcode login for the mobile app."
       >
         {portalTarget ? (
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
+            onSubmit={(event) => {
+              event.preventDefault();
               savePortalMutation.mutate();
             }}
             className="space-y-4"
@@ -553,9 +574,11 @@ export default function AdminCustomersPage() {
                 autoFocus
                 placeholder="09250000002"
                 value={portalPhone}
-                onChange={(e) => setPortalPhone(e.target.value)}
+                onChange={(event) => setPortalPhone(event.target.value)}
+                required
               />
             </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="portal-passcode">
                 {portalTarget.portalAccount
@@ -566,66 +589,47 @@ export default function AdminCustomersPage() {
                 id="portal-passcode"
                 type="password"
                 inputMode="numeric"
-                autoComplete="off"
-                placeholder="246810"
+                placeholder="e.g., 246810"
                 value={portalPasscode}
-                onChange={(e) => setPortalPasscode(e.target.value)}
+                onChange={(event) => setPortalPasscode(event.target.value)}
+                required={!portalTarget.portalAccount}
               />
             </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="portal-email">Portal email (optional)</Label>
               <Input
                 id="portal-email"
                 type="email"
                 value={portalEmail}
-                onChange={(e) => setPortalEmail(e.target.value)}
+                onChange={(event) => setPortalEmail(event.target.value)}
               />
             </div>
+
             {portalTarget.portalAccount ? (
-              <label className="flex items-center gap-2 text-sm text-slate-700">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={portalActive}
-                  onChange={(e) => setPortalActive(e.target.checked)}
+                  onChange={(event) => setPortalActive(event.target.checked)}
                 />
-                Portal login active
+                <span>Portal login active</span>
               </label>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              {portalTarget.portalAccount ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={revokePortalMutation.isPending}
-                  onClick={() => revokePortalMutation.mutate(portalTarget.id)}
-                >
-                  Revoke Access
-                </Button>
-              ) : (
-                <span />
-              )}
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setPortalTarget(null);
-                    setPortalPasscode("");
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={savePortalMutation.isPending}>
-                  {savePortalMutation.isPending ? "Saving..." : "Save Portal Access"}
-                </Button>
-              </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="ghost" onClick={() => setPortalTarget(null)}>
+                {t.common.cancel}
+              </Button>
+              <Button type="submit" disabled={savePortalMutation.isPending}>
+                {savePortalMutation.isPending ? "Saving..." : "Save Portal Access"}
+              </Button>
             </div>
           </form>
         ) : null}
       </ModalDialog>
 
+      {/* Store Credits Inspection Modal */}
       <ModalDialog
         open={Boolean(creditCustomerId)}
         onClose={() => setCreditCustomerId(null)}
@@ -633,35 +637,37 @@ export default function AdminCustomersPage() {
         description="Available credit notes usable as CREDIT_NOTE tenders."
       >
         {creditsQuery.isLoading ? (
-          <p className="text-sm text-slate-600">Loading credit ledger...</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">Loading credit ledger...</p>
         ) : creditsQuery.isError ? (
-          <p className="text-sm text-red-700">{creditsQuery.error.message}</p>
+          <p className="text-sm text-rose-700 dark:text-rose-400">{creditsQuery.error.message}</p>
         ) : (creditsQuery.data?.length ?? 0) === 0 ? (
-          <p className="text-sm text-slate-600">No store credits or overpayments recorded.</p>
+          <EmptyState title="No active store credits for this customer." />
         ) : (
-          <ul className="space-y-2 text-sm">
+          <div className="space-y-2.5">
             {creditsQuery.data!.map((credit) => (
-              <li
+              <div
                 key={credit.id}
-                className="flex items-center justify-between rounded-md border border-slate-200 p-3"
+                className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
               >
                 <div>
-                  <p className="font-medium text-slate-900">{credit.sourceType}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="font-medium text-slate-900 dark:text-slate-100">
+                    {credit.sourceType}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Issued {new Date(credit.createdAt).toLocaleDateString()}
                   </p>
                 </div>
-                <div className="text-right font-mono text-xs">
-                  <p className="font-semibold text-slate-900">
+                <div className="text-right font-mono tabular-nums">
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">
                     Remaining: {formatMoneyDisplay(credit.remainingAmount, currencyScale, currency)}
                   </p>
-                  <p className="text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Original: {formatMoneyDisplay(credit.originalAmount, currencyScale, currency)}
                   </p>
                 </div>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </ModalDialog>
     </div>

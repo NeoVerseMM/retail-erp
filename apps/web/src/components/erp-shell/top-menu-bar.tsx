@@ -1,0 +1,258 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useId, useRef, type CSSProperties } from "react";
+import { ChevronDown } from "lucide-react";
+import type { ErpDomainGroup } from "@/components/erp-shell/erp-navigation";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { DomainKey, ModuleKey } from "@/i18n/types";
+
+interface TopMenuBarProps {
+  readonly domainGroups: readonly ErpDomainGroup[];
+  readonly activeModuleKey: ModuleKey;
+}
+
+type AnchorButtonStyle = CSSProperties & { anchorName?: string };
+type AnchorPopoverStyle = CSSProperties & { positionAnchor?: string };
+
+export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
+  const { t } = useI18n();
+  const baseId = useId();
+  const hoverOpenedRef = useRef<DomainKey | null>(null);
+  const pinnedRef = useRef<DomainKey | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const triggerRefs = useRef<Partial<Record<DomainKey, HTMLButtonElement | null>>>({});
+  const popoverRefs = useRef<Partial<Record<DomainKey, HTMLUListElement | null>>>({});
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearPendingClose = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const positionPopoverFallback = useCallback((domain: DomainKey) => {
+    const trigger = triggerRefs.current[domain];
+    const popover = popoverRefs.current[domain];
+    if (!trigger || !popover) {
+      return;
+    }
+    if (
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("position-area", "block-end")
+    ) {
+      popover.style.top = "";
+      popover.style.left = "";
+      popover.style.position = "";
+      popover.style.margin = "";
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    const estimatedWidth = 240;
+    const clampedLeft = Math.max(8, Math.min(rect.left, window.innerWidth - estimatedWidth - 8));
+    popover.style.position = "fixed";
+    popover.style.margin = "0";
+    popover.style.top = `${Math.round(rect.bottom + 6)}px`;
+    popover.style.left = `${Math.round(clampedLeft)}px`;
+  }, []);
+
+  const hideAllPopovers = useCallback((except?: DomainKey) => {
+    for (const [key, pop] of Object.entries(popoverRefs.current)) {
+      if (!pop || key === except) {
+        continue;
+      }
+      try {
+        if (pop.matches(":popover-open")) {
+          pop.hidePopover();
+        }
+      } catch {
+        // Ignore if unsupported.
+      }
+    }
+  }, []);
+
+  const handleMouseEnterGroup = useCallback(
+    (domain: DomainKey) => {
+      clearPendingClose();
+      const pop = popoverRefs.current[domain];
+      if (!pop || typeof pop.showPopover !== "function") {
+        return;
+      }
+      hideAllPopovers(domain);
+      try {
+        if (!pop.matches(":popover-open")) {
+          positionPopoverFallback(domain);
+          hoverOpenedRef.current = domain;
+          pop.showPopover();
+        }
+      } catch {
+        // Ignore browser support edge cases.
+      }
+    },
+    [clearPendingClose, hideAllPopovers, positionPopoverFallback],
+  );
+
+  const scheduleClosePreview = useCallback(
+    (domain: DomainKey) => {
+      clearPendingClose();
+      closeTimerRef.current = window.setTimeout(() => {
+        if (pinnedRef.current === domain) {
+          return;
+        }
+        const pop = popoverRefs.current[domain];
+        if (!pop || typeof pop.hidePopover !== "function") {
+          return;
+        }
+        try {
+          if (pop.matches(":popover-open")) {
+            pop.hidePopover();
+          }
+        } catch {
+          // Ignore.
+        }
+        if (hoverOpenedRef.current === domain) {
+          hoverOpenedRef.current = null;
+        }
+      }, 120);
+    },
+    [clearPendingClose],
+  );
+
+  const executiveGroup = domainGroups.find((group) => group.domain === "executive");
+  const dropdownGroups = domainGroups.filter((group) => group.domain !== "executive");
+
+  return (
+    <div
+      data-testid="erp-top-menu-bar"
+      className="hidden border-b border-slate-200 bg-white px-4 py-1.5 print-hidden lg:block dark:border-slate-800 dark:bg-slate-900"
+    >
+      <nav aria-label={t.shell.primaryNavLabel} className="flex flex-wrap items-center gap-1.5">
+        {executiveGroup?.modules.map((mod) => {
+          const Icon = mod.icon;
+          const active = mod.key === activeModuleKey;
+          return (
+            <Link
+              key={mod.key}
+              href={mod.href}
+              aria-current={active ? "page" : undefined}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                active
+                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                  : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              }`}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span>{t.nav[mod.key]}</span>
+            </Link>
+          );
+        })}
+
+        {dropdownGroups.map((group) => {
+          const popoverId = `${baseId}-${group.domain}-menu`;
+          const anchorName = `--erp-topmenu-${group.domain}`;
+          const containsActive = group.modules.some((mod) => mod.key === activeModuleKey);
+
+          const buttonStyle: AnchorButtonStyle = { anchorName };
+          const popoverStyle: AnchorPopoverStyle = { positionAnchor: anchorName };
+
+          return (
+            <div
+              key={group.domain}
+              className="relative"
+              onMouseEnter={() => handleMouseEnterGroup(group.domain)}
+              onMouseLeave={() => scheduleClosePreview(group.domain)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  pinnedRef.current = null;
+                  scheduleClosePreview(group.domain);
+                }
+              }}
+            >
+              <button
+                ref={(el) => {
+                  triggerRefs.current[group.domain] = el;
+                }}
+                type="button"
+                popoverTarget={popoverId}
+                style={buttonStyle}
+                onClick={(event) => {
+                  positionPopoverFallback(group.domain);
+                  if (
+                    hoverOpenedRef.current === group.domain &&
+                    pinnedRef.current !== group.domain
+                  ) {
+                    event.preventDefault();
+                    pinnedRef.current = group.domain;
+                    hoverOpenedRef.current = null;
+                    return;
+                  }
+                  pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  containsActive
+                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                    : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                }`}
+              >
+                <span>{t.domains[group.domain]}</span>
+                <ChevronDown className="size-3.5 opacity-75" aria-hidden="true" />
+              </button>
+
+              <ul
+                ref={(el) => {
+                  popoverRefs.current[group.domain] = el;
+                }}
+                id={popoverId}
+                popover="auto"
+                data-erp-popover="true"
+                style={popoverStyle}
+                onMouseEnter={clearPendingClose}
+                onMouseLeave={() => scheduleClosePreview(group.domain)}
+                className="min-w-56 space-y-0.5"
+              >
+                {group.modules.map((mod) => {
+                  const Icon = mod.icon;
+                  const active = mod.key === activeModuleKey;
+                  return (
+                    <li key={mod.key}>
+                      <Link
+                        href={mod.href}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => {
+                          pinnedRef.current = null;
+                          hoverOpenedRef.current = null;
+                          try {
+                            popoverRefs.current[group.domain]?.hidePopover?.();
+                          } catch {
+                            // Ignore if already closed.
+                          }
+                        }}
+                        className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                          active
+                            ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                            : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        <span>{t.nav[mod.key]}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

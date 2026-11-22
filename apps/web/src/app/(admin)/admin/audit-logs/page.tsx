@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState, type FormEvent } from "react";
+import { PageHeader } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -98,12 +99,11 @@ export default function AdminAuditLogsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-          {t.pages.auditLogs.title}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.auditLogs.subtitle}</p>
-      </div>
+      <PageHeader
+        eyebrow={t.domains.admin}
+        title={t.pages.auditLogs.title}
+        subtitle={t.pages.auditLogs.subtitle}
+      />
 
       <Card>
         <CardHeader>
@@ -173,7 +173,7 @@ export default function AdminAuditLogsPage() {
           <ResponsiveTableWrapper headingId="audit-logs-heading">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                   <th className="px-3 py-2">Timestamp</th>
                   <th className="px-3 py-2">Action</th>
                   <th className="px-3 py-2">Entity</th>
@@ -185,7 +185,10 @@ export default function AdminAuditLogsPage() {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                    <td
+                      colSpan={6}
+                      className="px-3 py-6 text-center text-slate-500 dark:text-slate-400"
+                    >
                       {auditQuery.isLoading
                         ? "Loading audit events..."
                         : "No audit log entries match the selected filter."}
@@ -269,7 +272,7 @@ export default function AdminAuditLogsPage() {
           </ResponsiveTableWrapper>
 
           {meta && meta.totalPages > 1 ? (
-            <div className="flex items-center justify-between text-xs text-slate-600">
+            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
               <span>
                 Page {meta.page} of {meta.totalPages} ({meta.totalItems} events)
               </span>

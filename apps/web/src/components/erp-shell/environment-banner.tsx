@@ -1,147 +1,99 @@
 "use client";
 
-import { AlertTriangle, FlaskConical, RotateCcw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { FlaskConical, RotateCcw, ShieldCheck } from "lucide-react";
+import { DemoResetDialog } from "@/components/erp-shell/demo-reset-dialog";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
-import { DemoResetDialog } from "./demo-reset-dialog";
+import { useToast } from "@/providers/toast-provider";
 
-export function EnvironmentBanner() {
-  const { session, hasPermission, switchTenant } = useAuth();
+export function LiveWorkspaceBadge() {
+  const { session } = useAuth();
   const { t } = useI18n();
-  const [resetOpen, setResetOpen] = useState(false);
-  const [bannerFeedback, setBannerFeedback] = useState<string | null>(null);
-  const [isSwitching, setIsSwitching] = useState(false);
 
-  const tenant = session?.tenant;
-  if (!tenant) {
+  if (!session?.tenant || session.tenant.workspaceMode !== "LIVE") {
     return null;
   }
 
-  const activeMembership = session.memberships.find((m) => m.tenantId === tenant.id);
-  const canResetSandbox =
-    tenant.workspaceMode !== "LIVE" &&
-    Boolean(activeMembership?.isOwner) &&
-    hasPermission("settings.write");
-
-  const otherMemberships = session.memberships.filter(
-    (m) => m.tenantId !== tenant.id && m.status === "ACTIVE" && m.tenantStatus !== "SUSPENDED",
+  return (
+    <span
+      data-testid="workspace-environment-banner"
+      data-workspace-mode="LIVE"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
+      title={`${t.shell.banners.LIVE} · ${session.tenant.slug}`}
+    >
+      <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="max-w-[96px] truncate sm:max-w-none">{t.shell.banners.LIVE}</span>
+    </span>
   );
+}
 
-  async function handleQuickSwitch(tenantId: string): Promise<void> {
-    setIsSwitching(true);
-    try {
-      await switchTenant(tenantId);
-    } finally {
-      setIsSwitching(false);
-    }
+export function EnvironmentBanner() {
+  const { session, hasPermission } = useAuth();
+  const { t } = useI18n();
+  const { pushToast } = useToast();
+  const [resetOpen, setResetOpen] = useState(false);
+
+  if (!session?.tenant) {
+    return null;
   }
 
+  const tenant = session.tenant;
   if (tenant.workspaceMode === "LIVE") {
-    return (
-      <div
-        data-testid="workspace-environment-banner"
-        data-workspace-mode="LIVE"
-        className="print-hidden border-b border-emerald-200 bg-emerald-50/80 px-4 py-1.5 text-xs text-emerald-950 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200"
-      >
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className="inline-flex h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400"
-              aria-hidden="true"
-            />
-            <ShieldCheck
-              className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300"
-              aria-hidden="true"
-            />
-            <span className="font-semibold">{t.shell.banners.LIVE}</span>
-            <span className="text-emerald-800/80 dark:text-emerald-300/80">· {tenant.slug}</span>
-          </div>
-          {bannerFeedback ? <span className="font-medium">{bannerFeedback}</span> : null}
-        </div>
-      </div>
-    );
+    return null;
   }
 
+  const canResetDemo = hasPermission("settings.write");
   const isDemo = tenant.workspaceMode === "DEMO";
 
   return (
     <>
       <div
+        role="region"
+        aria-label={t.shell.workspaceSwitcherLabel}
         data-testid="workspace-environment-banner"
         data-workspace-mode={tenant.workspaceMode}
-        className={`print-hidden border-b px-4 py-2 text-xs ${
+        className={`flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-1 text-xs font-medium print-hidden ${
           isDemo
-            ? "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700/70 dark:bg-amber-950/60 dark:text-amber-100"
-            : "border-indigo-300 bg-indigo-50 text-indigo-950 dark:border-indigo-700/70 dark:bg-indigo-950/60 dark:text-indigo-100"
+            ? "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-100"
+            : "border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950/70 dark:text-sky-100"
         }`}
       >
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-medium">
-            {isDemo ? (
-              <AlertTriangle
-                className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
-                aria-hidden="true"
-              />
-            ) : (
-              <FlaskConical
-                className="h-4 w-4 shrink-0 text-indigo-700 dark:text-indigo-300"
-                aria-hidden="true"
-              />
-            )}
-            <span>{isDemo ? t.shell.banners.DEMO : t.shell.banners.UAT}</span>
-            {bannerFeedback ? (
-              <span className="rounded bg-white/70 px-2 py-0.5 text-[11px] font-semibold dark:bg-slate-900/70">
-                {bannerFeedback}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {otherMemberships.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {otherMemberships.map((m) => (
-                  <Button
-                    key={m.tenantId}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={isSwitching}
-                    className="h-7 px-2 text-xs"
-                    onClick={() => void handleQuickSwitch(m.tenantId)}
-                  >
-                    {m.workspaceMode}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
-
-            {canResetSandbox ? (
-              <Button
-                type="button"
-                size="sm"
-                variant={isDemo ? "default" : "outline"}
-                data-testid="banner-reset-demo-button"
-                className="h-7 gap-1.5 px-2.5 text-xs"
-                onClick={() => setResetOpen(true)}
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {isDemo ? t.shell.banners.resetDemoButton : t.shell.banners.resetUatButton}
-                </span>
-              </Button>
-            ) : null}
-          </div>
+        <div className="flex min-w-0 items-center gap-2">
+          <FlaskConical className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate font-semibold">
+            {isDemo ? t.shell.banners.DEMO : t.shell.banners.UAT}
+          </span>
+          <span className="hidden opacity-75 sm:inline">· {tenant.slug}</span>
         </div>
+
+        {canResetDemo ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="banner-reset-demo-button"
+            className="h-6 border-current/25 bg-white/80 px-2.5 text-[11px] font-medium hover:bg-white dark:bg-slate-900/75 dark:hover:bg-slate-900"
+            onClick={() => setResetOpen(true)}
+          >
+            <RotateCcw className="size-3" aria-hidden="true" />
+            <span>{isDemo ? t.shell.banners.resetDemoButton : t.shell.banners.resetUatButton}</span>
+          </Button>
+        ) : null}
       </div>
 
-      {canResetSandbox ? (
+      {canResetDemo ? (
         <DemoResetDialog
           open={resetOpen}
           onClose={() => setResetOpen(false)}
           workspaceMode={tenant.workspaceMode}
-          onSuccess={(msg) => setBannerFeedback(msg)}
+          onSuccess={(message) =>
+            pushToast({
+              title: message,
+              variant: "success",
+            })
+          }
         />
       ) : null}
     </>

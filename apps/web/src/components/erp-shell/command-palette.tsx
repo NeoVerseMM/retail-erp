@@ -2,9 +2,10 @@
 
 import { ArrowRight, Building2, Globe, LayoutGrid, Moon, Search, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useNativeModalDialog } from "@/components/ui/use-native-modal-dialog";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -26,8 +27,6 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const router = useRouter();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const headingId = useId();
   const { session, hasPermission, switchTenant } = useAuth();
   const { preferences, updatePreferences } = usePreferences();
   const { t } = useI18n();
@@ -35,17 +34,21 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
+  const {
+    dialogRef,
+    headingId,
+    handleDialogClose,
+    handlePointerDown,
+    handlePointerUp,
+    closedByProps,
+  } = useNativeModalDialog({
+    open,
+    onClose: () => {
+      setQuery("");
+      setActiveIndex(0);
+      onClose();
+    },
+  });
 
   const commands = useMemo<readonly CommandItem[]>(() => {
     const modules = getVisibleModules(hasPermission).map<CommandItem>((mod) => ({
@@ -171,18 +174,6 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   const boundedActiveIndex = filtered.length === 0 ? 0 : Math.min(activeIndex, filtered.length - 1);
 
-  function handleDialogClose(): void {
-    const dialog = dialogRef.current;
-    if (dialog) {
-      dialog.returnValue = "";
-    }
-    setQuery("");
-    setActiveIndex(0);
-    if (open) {
-      onClose();
-    }
-  }
-
   function renderIcon(icon: CommandItem["icon"]) {
     switch (icon) {
       case "layout":
@@ -207,8 +198,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       ref={dialogRef}
       aria-labelledby={headingId}
       onClose={handleDialogClose}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
       data-testid="command-palette-dialog"
-      className="max-w-xl"
+      className="erp-modal max-w-xl"
+      {...closedByProps}
     >
       <div className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-700">

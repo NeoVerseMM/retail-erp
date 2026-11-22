@@ -33,10 +33,14 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await page.getByRole("tab", { name: "Expense Categories" }).click();
   await page.getByLabel("Category Name").fill(categoryName);
   await page.getByRole("button", { name: "Add Category" }).click();
-  await expect(page.getByText(`Created expense category "${categoryName}".`)).toBeVisible();
+  await expect(page.getByText(`Created expense category "${categoryName}".`).first()).toBeVisible();
 
   await page.getByRole("tab", { name: "Operating Expenses" }).click();
-  const catSelect = page.locator("#exp-category");
+  await page.getByTestId("expenses-record-button").click();
+  const recordExpenseDrawer = page.getByTestId("expenses-record-drawer");
+  await expect(recordExpenseDrawer).toBeVisible();
+
+  const catSelect = recordExpenseDrawer.locator("#exp-category");
   await expect(catSelect.locator("option", { hasText: categoryName })).toBeAttached();
   const targetCatVal = await catSelect.evaluate((el, name) => {
     const select = el as HTMLSelectElement;
@@ -44,35 +48,40 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   }, categoryName);
   await catSelect.selectOption(targetCatVal);
 
-  await page.locator("#exp-receipt-file").setInputFiles({
+  await recordExpenseDrawer.locator("#exp-receipt-file").setInputFiles({
     name: `bill-${uniqueSuffix}.png`,
     mimeType: "image/png",
     buffer: minimalPngBuffer,
   });
-  await page.getByRole("button", { name: "Upload & Verify Receipt" }).click();
-  await expect(page.getByText(/Verified receipt attached: bill-/)).toBeVisible();
+  await recordExpenseDrawer.getByRole("button", { name: "Upload & Verify Receipt" }).click();
+  await expect(recordExpenseDrawer.getByText(/Verified receipt attached: bill-/)).toBeVisible();
 
-  await page.getByLabel(/Amount \(/).fill("45000");
-  await page.getByLabel(/Description/).fill(`Van delivery ${uniqueSuffix}`);
-  await page.getByRole("button", { name: "Record Expense" }).click();
-  await expect(page.getByText(/Recorded expense EXP-.*\(45000 MMK\)/)).toBeVisible();
+  await recordExpenseDrawer.getByLabel(/Amount \(/).fill("45000");
+  await recordExpenseDrawer.getByLabel(/Description/).fill(`Van delivery ${uniqueSuffix}`);
+  await recordExpenseDrawer.getByRole("button", { name: "Record Expense", exact: true }).click();
+  await expect(page.getByText(/Recorded expense EXP-.*\(45,000 MMK\)/).first()).toBeVisible();
+  await expect(recordExpenseDrawer).not.toBeVisible();
 
   const postedRow = page.locator("tr", { hasText: `Van delivery ${uniqueSuffix}` });
-  await expect(postedRow).toContainText("POSTED");
+  await expect(postedRow).toContainText(/Posted/i);
   await expect(postedRow).toContainText(`bill-${uniqueSuffix}.png`);
 
-  // Record second expense and void it auditably
-  await page.getByLabel(/Amount \(/).fill("12000");
-  await page.getByLabel(/Description/).fill(`Voidable charge ${uniqueSuffix}`);
-  await page.getByRole("button", { name: "Record Expense" }).click();
-  await expect(page.getByText(/Recorded expense EXP-.*\(12000 MMK\)/)).toBeVisible();
+  // Record second expense via slide-over drawer and void it auditably
+  await page.getByTestId("expenses-record-button").click();
+  await expect(recordExpenseDrawer).toBeVisible();
+  await recordExpenseDrawer.locator("#exp-category").selectOption(targetCatVal);
+  await recordExpenseDrawer.getByLabel(/Amount \(/).fill("12000");
+  await recordExpenseDrawer.getByLabel(/Description/).fill(`Voidable charge ${uniqueSuffix}`);
+  await recordExpenseDrawer.getByRole("button", { name: "Record Expense", exact: true }).click();
+  await expect(page.getByText(/Recorded expense EXP-.*\(12,000 MMK\)/).first()).toBeVisible();
+  await expect(recordExpenseDrawer).not.toBeVisible();
 
   const voidableRow = page.locator("tr", { hasText: `Voidable charge ${uniqueSuffix}` });
   await voidableRow.getByRole("button", { name: "Void", exact: true }).click();
   await page.getByLabel(/Void Reason/).fill(`Duplicate entry test ${uniqueSuffix}`);
   await page.getByRole("button", { name: "Confirm Void" }).click();
-  await expect(page.getByText(/Voided expense EXP-/)).toBeVisible();
-  await expect(voidableRow).toContainText("VOIDED");
+  await expect(page.getByText(/Voided expense EXP-/).first()).toBeVisible();
+  await expect(voidableRow).toContainText(/Voided/i);
 
   // 3. /admin/reports -> Verify all 6 report tabs render & Expenses report reflects posted spend
   await page
@@ -95,7 +104,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expect(page.getByText("Supplier Payable Aging")).toBeVisible();
 
   await page.getByRole("tab", { name: "Expenses" }).click();
-  await expect(page.locator("tr", { hasText: categoryName })).toContainText("45000 MMK");
+  await expect(page.locator("tr", { hasText: categoryName })).toContainText("45,000 MMK");
 
   await page.getByRole("tab", { name: "Loyalty" }).click();
   await expect(page.getByText("Estimated Point Liability")).toBeVisible();
@@ -112,7 +121,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
 
   await page.getByLabel(/Receipt Footer Note/).fill(`Pilot Footer ${uniqueSuffix}`);
   await page.getByRole("button", { name: "Save Settings" }).click();
-  await expect(page.getByText("Saved tenant configuration settings.")).toBeVisible();
+  await expect(page.getByText("Saved tenant configuration settings.").first()).toBeVisible();
 
   const expenseSeqRow = page
     .getByRole("region", { name: /Document Number Sequences/i })
@@ -120,7 +129,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expenseSeqRow.getByRole("button", { name: "Configure" }).click();
   await page.getByLabel("Reset Policy").selectOption("YEARLY");
   await page.getByRole("button", { name: "Update Sequence" }).click();
-  await expect(page.getByText(/Updated EXPENSE sequence/)).toBeVisible();
+  await expect(page.getByText(/Updated EXPENSE sequence/).first()).toBeVisible();
 
   await page.getByLabel("Filter roles or permission codes").fill("Owner");
   await expect(

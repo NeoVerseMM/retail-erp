@@ -15,9 +15,10 @@ test("Staff Admin ERP login, workspace verification, branches view, and sign-out
   await page.waitForURL("**/admin");
   await expect(page.getByRole("heading", { name: "Executive Dashboard" })).toBeVisible();
   await expect(
-    page.getByText("Pilot Electronics & Electrical Shop", { exact: true }),
+    page.getByText("Pilot Electronics & Electrical Shop", { exact: true }).first(),
   ).toBeVisible();
-  await expect(page.getByText("MMK (0 decimals)")).toBeVisible();
+  await expect(page.getByText("(0 decimals)")).toBeVisible();
+  await expect(page.getByText("· Asia/Yangon")).toBeVisible();
 
   await page.getByRole("link", { name: "Branches & Locations", exact: true }).click();
   await page.waitForURL("**/admin/branches");

@@ -41,7 +41,9 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   await expect(page.getByText(/Valid rows: 1 \/ 1/)).toBeVisible();
 
   await page.getByRole("button", { name: "Commit Import Batch" }).click();
-  await expect(page.getByText(/Committed batch .* 1 record\(s\) applied atomically/)).toBeVisible();
+  await expect(
+    page.getByText(/Committed batch .* 1 record\(s\) applied atomically/).first(),
+  ).toBeVisible();
   await expect(page.locator("tr", { hasText: `customers-${uniqueSuffix}.csv` })).toContainText(
     "COMMITTED",
   );
@@ -68,7 +70,7 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
     buffer: minimalPngBuffer,
   });
   await page.getByRole("button", { name: "Upload & Verify Receipt" }).click();
-  await expect(page.getByText(/Attached & verified/)).toBeVisible();
+  await expect(page.getByText(/Attached & verified/).first()).toBeVisible();
 
   await page.getByLabel("Original Paper Invoice #").fill(paperInvoiceNo);
   await page.getByLabel("Pre-Go-Live Paid", { exact: false }).fill("3000");
@@ -78,7 +80,9 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
 
   await page.getByRole("button", { name: "Migrate Historical Invoice" }).click();
   await expect(
-    page.getByText(new RegExp(`Migrated paper invoice ${paperInvoiceNo}.*status: MIGRATED`)),
+    page
+      .getByText(new RegExp(`Migrated paper invoice ${paperInvoiceNo}.*status: MIGRATED`))
+      .first(),
   ).toBeVisible();
 
   // 4. Configure Loyalty Program, Rules & Manual Point Adjustment on /admin/loyalty
@@ -90,11 +94,13 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
 
   await page.getByLabel("Program name").fill("Pilot Electrical Loyalty");
   await page.getByLabel(/Point currency value/i).fill("100");
-  await page.getByRole("button", { name: "Save Loyalty Program" }).click();
-  await expect(page.getByText(/Saved loyalty program "Pilot Electrical Loyalty"/)).toBeVisible();
+  await page.getByRole("button", { name: "Save Program Settings" }).click();
+  await expect(
+    page.getByText(/Saved loyalty program "Pilot Electrical Loyalty"/).first(),
+  ).toBeVisible();
 
-  await page.getByRole("button", { name: "Add Rule" }).click();
-  await expect(page.getByText(/Created EARN_ON_PAID rule/)).toBeVisible();
+  await page.getByRole("button", { name: "Create Rule" }).click();
+  await expect(page.getByText(/Created EARN_ON_PAID rule/).first()).toBeVisible();
 
   const loyaltyCustSelect = page.locator("#loyalty-customer");
   await expect(
@@ -104,6 +110,6 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
 
   await page.getByLabel("Points delta", { exact: false }).fill("50");
   await page.getByLabel("Adjustment reason").fill("Opening loyalty bonus");
-  await page.getByRole("button", { name: "Adjust Points" }).click();
-  await expect(page.getByText(/Adjusted loyalty balance by 50\.0000 points/)).toBeVisible();
+  await page.getByRole("button", { name: "Apply Points Adjustment" }).click();
+  await expect(page.getByText(/Adjusted loyalty balance by 50\.0000 points/).first()).toBeVisible();
 });

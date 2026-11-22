@@ -21,6 +21,7 @@ const DEFAULT_STAFF_PREFERENCES = {
 const SEEDED_E2E_ACCOUNTS = [
   { email: "owner@pilot-electronics.local", tenantSlug: "pilot-electronics" },
   { email: "owner@duwun-star.local", tenantSlug: "duwun-star" },
+  { email: "manager@duwun-star.local", tenantSlug: "duwun-star" },
 ] as const;
 
 export default async function globalSetup(): Promise<void> {
@@ -30,7 +31,7 @@ export default async function globalSetup(): Promise<void> {
 
   try {
     for (const account of SEEDED_E2E_ACCOUNTS) {
-      const loginRes = await apiContext.post(`${apiBaseUrl}/api/v1/auth/staff/login`, {
+      let loginRes = await apiContext.post(`${apiBaseUrl}/api/v1/auth/staff/login`, {
         data: {
           email: account.email,
           password,
@@ -38,6 +39,19 @@ export default async function globalSetup(): Promise<void> {
           tenantSlug: account.tenantSlug,
         },
       });
+      if (loginRes.status() === 429) {
+        const retryAfterSec = Number.parseInt(loginRes.headers()["retry-after"] ?? "15", 10);
+        const waitMs = (Number.isFinite(retryAfterSec) ? Math.min(retryAfterSec, 60) : 15) * 1000;
+        await new Promise((resolve) => setTimeout(resolve, waitMs + 500));
+        loginRes = await apiContext.post(`${apiBaseUrl}/api/v1/auth/staff/login`, {
+          data: {
+            email: account.email,
+            password,
+            surface: "staff",
+            tenantSlug: account.tenantSlug,
+          },
+        });
+      }
       if (!loginRes.ok()) {
         throw new Error(
           `E2E globalSetup failed to authenticate ${account.email} (${loginRes.status()}): ${await loginRes.text()}`,

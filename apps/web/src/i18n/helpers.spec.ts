@@ -146,7 +146,15 @@ describe("ERP I18n dictionaries and bilingual helpers", () => {
     expect(localizeStatus("FINALIZED", "MY")).toBe("အတည်ပြုပြီး");
     expect(localizeStatus("DEMO", "EN")).toBe("Demo Data");
     expect(localizeStatus("DEMO", "MY")).toBe("နမူနာဒေတာ (Demo)");
+    expect(localizeStatus("PAID", "EN")).toBe("Paid");
+    expect(localizeStatus("OVERDUE", "MY")).toBe("ရက်လွန်");
+    expect(localizeStatus("PARKED", "EN")).toBe("Parked");
     expect(localizeStatus("UNKNOWN_CODE", "MY")).toBe("UNKNOWN_CODE");
+
+    expect(getDictionary("EN").shell.viewDisplayButton).toBe("View & Display");
+    expect(getDictionary("MY").pos.completeCheckout.length).toBeGreaterThan(0);
+    expect(getDictionary("EN").actions.newProduct).toBe("New Product");
+    expect(getDictionary("EN").table.sku).toBe("SKU");
   });
 
   it("formats bilingual primary and secondary names without duplicating identical labels", () => {

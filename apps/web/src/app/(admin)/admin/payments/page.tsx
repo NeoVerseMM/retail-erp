@@ -1,34 +1,57 @@
 "use client";
 
-import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { compareDecimal } from "@retail-erp/shared-utils";
+import type { components } from "@retail-erp/api-client";
+import { CreditCard, Receipt } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import {
+  EmptyState,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
+import { ReceiptPrintDialog } from "@/components/receipt-print-dialog";
+import {
+  PermissionDeniedAlert,
+  ResponsiveTableWrapper,
+  SELECT_FIELD_CLASSNAME,
+} from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { ReceiptPrintDialog } from "@/components/receipt-print-dialog";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-  formatMoneyDisplay,
-} from "@/components/responsive-table";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useI18n } from "@/i18n/i18n-provider";
+import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
+import { useToast } from "@/providers/toast-provider";
 
 type PaymentItem = components["schemas"]["PaymentItemDto"];
 type PayMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
 type TabMode = "payments" | "receipts";
 
-export default function AdminPaymentsPage() {
+function isPositiveAmount(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return false;
+  }
+  try {
+    return compareDecimal(trimmed, "0") > 0;
+  } catch {
+    return false;
+  }
+}
+
+export default function PaymentsPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, formatBilingualName, locale, localizeStatus } = useI18n();
+  const { t, formatBilingualName, localizeStatus } = useI18n();
+  const { pushToast } = useToast();
+
   const canReadReceipts = hasPermission("receipts.read");
   const canWritePayment = hasPermission("payments.write");
   const canVoid = hasPermission("invoices.void");
@@ -71,8 +94,9 @@ export default function AdminPaymentsPage() {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
-      if (error || !data)
+      if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+      }
       return data.data;
     },
   });
@@ -103,7 +127,7 @@ export default function AdminPaymentsPage() {
     payCustomerId || customers.find((c) => !c.isWalkIn)?.id || customers[0]?.id || "";
   const selectedCustomer = customers.find((c) => c.id === effectiveCustomerId);
 
-  const paymentLoyaltyQuery = useQuery({
+  const loyaltyAccountQuery = useQuery({
     queryKey: ["loyalty-account", effectiveCustomerId],
     enabled:
       canReadReceipts &&
@@ -143,7 +167,7 @@ export default function AdminPaymentsPage() {
     },
   });
 
-  const targetCustomerOpenInvoicesQuery = useQuery({
+  const allocateInvoicesQuery = useQuery({
     queryKey: ["allocate-target-invoices", allocateTarget?.customerId],
     enabled: canReadReceipts && canReadInvoices && Boolean(allocateTarget),
     queryFn: async () => {
@@ -179,8 +203,9 @@ export default function AdminPaymentsPage() {
           },
         },
       });
-      if (error || !data)
+      if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "Failed to load payments."));
+      }
       return data;
     },
   });
@@ -199,8 +224,9 @@ export default function AdminPaymentsPage() {
           },
         },
       });
-      if (error || !data)
+      if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "Failed to load receipts."));
+      }
       return data;
     },
   });
@@ -209,7 +235,7 @@ export default function AdminPaymentsPage() {
     mutationFn: async () => {
       const allocations = Object.entries(allocByInvoice)
         .map(([invoiceId, amount]) => ({ invoiceId, amount: amount.trim() }))
-        .filter((entry) => entry.amount.length > 0 && Number(entry.amount) > 0);
+        .filter((entry) => isPositiveAmount(entry.amount));
 
       const { data, error } = await apiClient.POST("/api/v1/payments", {
         params: { header: { "Idempotency-Key": crypto.randomUUID() } },
@@ -234,9 +260,9 @@ export default function AdminPaymentsPage() {
       setPayNotes("");
       setAllocByInvoice({});
       setFeedbackError(null);
-      setFeedbackSuccess(
-        `Recorded ${created.paymentNumber} (Receipt ${created.receiptNumber ?? "issued"}).`,
-      );
+      const message = `Recorded ${created.paymentNumber} (Receipt ${created.receiptNumber ?? "issued"}).`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       if (created.receiptId) {
         setPrintReceiptId(created.receiptId);
       }
@@ -254,10 +280,12 @@ export default function AdminPaymentsPage() {
 
   const allocateMutation = useMutation({
     mutationFn: async () => {
-      if (!allocateTarget) throw new Error("No payment selected.");
+      if (!allocateTarget) {
+        throw new Error("No payment selected.");
+      }
       const allocations = Object.entries(extraAllocByInvoice)
         .map(([invoiceId, amount]) => ({ invoiceId, amount: amount.trim() }))
-        .filter((entry) => entry.amount.length > 0 && Number(entry.amount) > 0);
+        .filter((entry) => isPositiveAmount(entry.amount));
 
       if (allocations.length === 0) {
         throw new Error("Enter an allocation amount for at least one invoice.");
@@ -279,26 +307,28 @@ export default function AdminPaymentsPage() {
       setAllocateTarget(null);
       setExtraAllocByInvoice({});
       setFeedbackError(null);
-      setFeedbackSuccess(
-        `Allocated ${updated.paymentNumber}. Remaining unallocated: ${formatMoneyDisplay(
-          updated.unallocatedAmount,
-          currencyScale,
-          currency,
-        )}.`,
-      );
+      const message = `Allocated ${updated.paymentNumber}. Remaining unallocated: ${formatMoneyDisplay(
+        updated.unallocatedAmount,
+        currencyScale,
+        currency,
+      )}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["payments"] });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["customer-open-invoices"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to allocate payment.");
+      setFeedbackError(err instanceof Error ? err.message : "Allocation failed.");
     },
   });
 
   const reverseMutation = useMutation({
     mutationFn: async () => {
-      if (!reverseTarget) throw new Error("No payment selected.");
+      if (!reverseTarget) {
+        throw new Error("No payment selected.");
+      }
       const { data, error } = await apiClient.POST("/api/v1/payments/{id}/reverse", {
         params: {
           path: { id: reverseTarget.id },
@@ -315,22 +345,28 @@ export default function AdminPaymentsPage() {
       setReverseTarget(null);
       setReverseReason("");
       setFeedbackError(null);
-      setFeedbackSuccess(`Reversed payment ${reversed.paymentNumber}.`);
+      const message = `Reversed ${reversed.paymentNumber} and reopened allocated invoices.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["payments"] });
       void queryClient.invalidateQueries({ queryKey: ["receipts"] });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["customer-open-invoices"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to reverse payment.");
+      setFeedbackError(err instanceof Error ? err.message : "Reversal failed.");
     },
   });
 
-  function handleRecordPaymentSubmit(e: FormEvent<HTMLFormElement>): void {
-    e.preventDefault();
+  function handleRecordPaymentSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
     setFeedbackError(null);
     setFeedbackSuccess(null);
+    if (!effectiveBranchId || !effectiveCustomerId || !payAmount.trim()) {
+      setFeedbackError("Branch, customer, and payment amount are required.");
+      return;
+    }
     createPaymentMutation.mutate();
   }
 
@@ -339,64 +375,77 @@ export default function AdminPaymentsPage() {
   }
 
   const openInvoices = openInvoicesQuery.data ?? [];
+  const allocateInvoices = allocateInvoicesQuery.data ?? [];
   const payments = paymentsQuery.data?.data ?? [];
   const receipts = receiptsQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
-            {t.pages.payments.title}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            {t.pages.payments.subtitle}
-          </p>
-        </div>
-
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={activeTab === "payments" ? "default" : "outline"}
-            onClick={() => setActiveTab("payments")}
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={t.domains.sales}
+        title={t.pages.payments.title}
+        subtitle={t.pages.payments.subtitle}
+        actions={
+          <div
+            role="tablist"
+            aria-label="Payment and receipt tabs"
+            className="flex items-center rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
           >
-            Payments &amp; Allocations
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={activeTab === "receipts" ? "default" : "outline"}
-            onClick={() => setActiveTab("receipts")}
-          >
-            Receipts Archive
-          </Button>
-        </div>
-      </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "payments"}
+              onClick={() => setActiveTab("payments")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                activeTab === "payments"
+                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              }`}
+            >
+              <CreditCard className="size-3.5" aria-hidden="true" />
+              <span>Payments</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "receipts"}
+              onClick={() => setActiveTab("receipts")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                activeTab === "receipts"
+                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              }`}
+            >
+              <Receipt className="size-3.5" aria-hidden="true" />
+              <span>Receipts</span>
+            </button>
+          </div>
+        }
+      />
 
-      <div aria-live="polite" className="space-y-2">
-        {feedbackError ? (
-          <Alert variant="destructive">
-            <AlertTitle>Payment Error</AlertTitle>
-            <AlertDescription>{feedbackError}</AlertDescription>
-          </Alert>
-        ) : null}
-        {feedbackSuccess ? (
-          <Alert>
-            <AlertTitle>Saved</AlertTitle>
-            <AlertDescription>{feedbackSuccess}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
+      {feedbackError ? (
+        <Alert variant="destructive">
+          <AlertTitle>Payment error</AlertTitle>
+          <AlertDescription>{feedbackError}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {feedbackSuccess ? (
+        <Alert>
+          <AlertTitle>Success</AlertTitle>
+          <AlertDescription>{feedbackSuccess}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {activeTab === "payments" ? (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {canWritePayment ? (
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Record Customer Payment</CardTitle>
                 <CardDescription>
-                  Allocate across one or more open invoices, or leave remainder as customer credit.
+                  Collect cash, bank transfer, card, store credit notes, or loyalty points and
+                  allocate against open invoices.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -408,7 +457,7 @@ export default function AdminPaymentsPage() {
                         id="pay-branch"
                         className={SELECT_FIELD_CLASSNAME}
                         value={effectiveBranchId}
-                        onChange={(e) => setPayBranchId(e.target.value)}
+                        onChange={(event) => setPayBranchId(event.target.value)}
                       >
                         {branches.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -417,14 +466,15 @@ export default function AdminPaymentsPage() {
                         ))}
                       </select>
                     </div>
+
                     <div className="space-y-1.5">
                       <Label htmlFor="pay-customer">Payment Customer</Label>
                       <select
                         id="pay-customer"
                         className={SELECT_FIELD_CLASSNAME}
                         value={effectiveCustomerId}
-                        onChange={(e) => {
-                          setPayCustomerId(e.target.value);
+                        onChange={(event) => {
+                          setPayCustomerId(event.target.value);
                           setAllocByInvoice({});
                         }}
                       >
@@ -435,31 +485,31 @@ export default function AdminPaymentsPage() {
                         ))}
                       </select>
                     </div>
+
                     <div className="space-y-1.5">
                       <Label htmlFor="pay-method">Payment method</Label>
                       <select
                         id="pay-method"
                         className={SELECT_FIELD_CLASSNAME}
                         value={payMethod}
-                        onChange={(e) => setPayMethod(e.target.value as PayMethod)}
+                        onChange={(event) => setPayMethod(event.target.value as PayMethod)}
                       >
                         <option value="CASH">Cash</option>
                         <option value="BANK_TRANSFER">Bank Transfer</option>
                         <option value="CARD">Card</option>
-                        <option value="CREDIT_NOTE">Apply Credit Note</option>
-                        <option value="LOYALTY" disabled={selectedCustomer?.isWalkIn ?? false}>
-                          Redeem Loyalty Points
-                        </option>
+                        <option value="CREDIT_NOTE">Credit Note</option>
+                        <option value="LOYALTY">Loyalty Points</option>
                         <option value="OTHER">Other</option>
                       </select>
-                      {paymentLoyaltyQuery.data?.programActive ? (
-                        <p className="text-xs text-slate-500">
-                          Loyalty balance: {paymentLoyaltyQuery.data.currentBalance} pts (1 pt ={" "}
-                          {paymentLoyaltyQuery.data.pointsCurrencyRatio} {currency}, max{" "}
-                          {paymentLoyaltyQuery.data.maxRedeemPercent}%)
+                      {selectedCustomer && !selectedCustomer.isWalkIn ? (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {loyaltyAccountQuery.data?.programActive
+                            ? `Loyalty balance: ${loyaltyAccountQuery.data.currentBalance} pts`
+                            : "Standard credit/AR settlement"}
                         </p>
                       ) : null}
                     </div>
+
                     <div className="space-y-1.5">
                       <Label htmlFor="pay-amount">Payment amount ({currency})</Label>
                       <Input
@@ -467,46 +517,50 @@ export default function AdminPaymentsPage() {
                         inputMode="decimal"
                         placeholder="50000"
                         value={payAmount}
-                        onChange={(e) => setPayAmount(e.target.value)}
+                        onChange={(event) => setPayAmount(event.target.value)}
+                        className="font-mono tabular-nums"
+                        required
                       />
                     </div>
+
                     <div className="space-y-1.5">
                       <Label htmlFor="pay-ref">Reference no (optional)</Label>
                       <Input
                         id="pay-ref"
                         placeholder="KBZ-88421"
                         value={payReference}
-                        onChange={(e) => setPayReference(e.target.value)}
+                        onChange={(event) => setPayReference(event.target.value)}
                       />
                     </div>
+
                     <div className="space-y-1.5">
                       <Label htmlFor="pay-notes">Payment notes (optional)</Label>
                       <Input
                         id="pay-notes"
                         placeholder="Monthly AR settlement"
                         value={payNotes}
-                        onChange={(e) => setPayNotes(e.target.value)}
+                        onChange={(event) => setPayNotes(event.target.value)}
                       />
                     </div>
                   </div>
 
                   {openInvoices.length > 0 ? (
-                    <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                      <p className="mb-2 text-xs font-semibold uppercase text-slate-600">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950">
+                      <p className="mb-2.5 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
                         Open Invoices for Allocation
                       </p>
                       <div className="space-y-2">
                         {openInvoices.map((inv) => (
                           <div
                             key={inv.id}
-                            className="grid items-center gap-2 sm:grid-cols-3 text-xs"
+                            className="grid items-center gap-2 text-xs sm:grid-cols-3"
                           >
                             <div className="sm:col-span-2">
-                              <span className="font-mono font-semibold text-slate-900">
+                              <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                                 {inv.invoiceNumber ?? inv.id}
                               </span>{" "}
                               — Outstanding:{" "}
-                              <span className="font-mono font-medium">
+                              <span className="font-mono font-medium tabular-nums">
                                 {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
                               </span>
                             </div>
@@ -515,12 +569,13 @@ export default function AdminPaymentsPage() {
                               inputMode="decimal"
                               placeholder="0"
                               value={allocByInvoice[inv.id] ?? ""}
-                              onChange={(e) =>
+                              onChange={(event) =>
                                 setAllocByInvoice((prev) => ({
                                   ...prev,
-                                  [inv.id]: e.target.value,
+                                  [inv.id]: event.target.value,
                                 }))
                               }
+                              className="font-mono tabular-nums"
                             />
                           </div>
                         ))}
@@ -536,97 +591,115 @@ export default function AdminPaymentsPage() {
             </Card>
           ) : null}
 
+          <FilterToolbar
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchInputId="payments-search"
+            searchLabel="Search payments or receipts"
+            searchPlaceholder="Payment #, receipt #, or customer..."
+            summaryText={`${payments.length} payments`}
+          />
+
           <Card>
-            <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
-              <div>
-                <CardTitle id="payments-table-heading" className="text-base">
-                  Customer Payments
-                </CardTitle>
-              </div>
-              <Input
-                aria-label="Search payment number or customer"
-                placeholder="Search PAY- or customer..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-56"
-              />
+            <CardHeader>
+              <CardTitle id="payments-table-heading" className="text-base">
+                Customer Payment Ledger
+              </CardTitle>
+              <CardDescription>
+                Posted payments generate printable receipts and update invoice balances in real
+                time.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {paymentsQuery.isLoading ? (
-                <p className="text-sm text-slate-600">Loading payments...</p>
+                <TableSkeleton rows={5} columns={7} label={t.actions.loading} />
               ) : payments.length === 0 ? (
-                <p className="text-sm text-slate-600">No payments recorded yet.</p>
+                <EmptyState title={t.emptyStates.noRecords} />
               ) : (
-                <ResponsiveTableWrapper headingId="payments-table-heading">
+                <ResponsiveTableWrapper headingId="payments-table-heading" mode="scroll">
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th scope="col">Payment #</th>
-                        <th scope="col">Customer</th>
-                        <th scope="col">Method</th>
-                        <th scope="col">Amount</th>
-                        <th scope="col">Unallocated</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Actions</th>
+                        <th>Payment #</th>
+                        <th>{t.table.customer}</th>
+                        <th>{t.table.method}</th>
+                        <th>{t.table.amount}</th>
+                        <th>Unallocated</th>
+                        <th>{t.table.status}</th>
+                        <th>{t.table.actions}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {payments.map((p) => (
                         <tr key={p.id}>
-                          <td data-label="Payment #" className="font-mono text-xs font-semibold">
+                          <td
+                            data-label="Payment #"
+                            className="font-mono text-xs font-semibold whitespace-nowrap"
+                          >
                             {p.paymentNumber}
                           </td>
-                          <td data-label="Customer" className="text-xs">
+                          <td data-label={t.table.customer} className="text-xs">
                             {p.customerName}
                           </td>
-                          <td data-label="Method" className="text-xs">
-                            {p.paymentMethod}
+                          <td data-label={t.table.method} className="text-xs whitespace-nowrap">
+                            {localizeStatus(p.paymentMethod)}
                           </td>
-                          <td data-label="Amount" className="font-mono text-xs">
+                          <td
+                            data-label={t.table.amount}
+                            className="font-mono text-xs whitespace-nowrap tabular-nums"
+                          >
                             {formatMoneyDisplay(p.amount, currencyScale, currency)}
                           </td>
-                          <td data-label="Unallocated" className="font-mono text-xs">
+                          <td
+                            data-label="Unallocated"
+                            className="font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
+                          >
                             {formatMoneyDisplay(p.unallocatedAmount, currencyScale, currency)}
                           </td>
-                          <td data-label="Status" className="text-xs">
-                            {locale === "MY" ? localizeStatus(p.status) : p.status}
+                          <td data-label={t.table.status}>
+                            <StatusBadge status={p.status} label={localizeStatus(p.status)} />
                           </td>
-                          <td data-label="Actions" className="space-x-1.5 whitespace-nowrap">
-                            {p.receiptId ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setPrintReceiptId(p.receiptId ?? null)}
-                              >
-                                Receipt
-                              </Button>
-                            ) : null}
-                            {p.status === "POSTED" &&
-                            compareDecimal(p.unallocatedAmount, "0") > 0 &&
-                            canWritePayment ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setAllocateTarget(p);
-                                  setExtraAllocByInvoice({});
-                                }}
-                              >
-                                Allocate
-                              </Button>
-                            ) : null}
-                            {p.status === "POSTED" && canVoid ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setReverseTarget(p)}
-                              >
-                                Reverse
-                              </Button>
-                            ) : null}
+                          <td data-label={t.table.actions}>
+                            <div className="flex flex-wrap gap-1.5">
+                              {p.receiptId ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setPrintReceiptId(p.receiptId ?? null)}
+                                >
+                                  Receipt
+                                </Button>
+                              ) : null}
+                              {p.status === "POSTED" &&
+                              compareDecimal(p.unallocatedAmount, "0") > 0 &&
+                              canWritePayment ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setAllocateTarget(p);
+                                    setExtraAllocByInvoice({});
+                                  }}
+                                >
+                                  Allocate
+                                </Button>
+                              ) : null}
+                              {p.status === "POSTED" && canVoid ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => {
+                                    setReverseTarget(p);
+                                    setReverseReason("");
+                                  }}
+                                >
+                                  Reverse
+                                </Button>
+                              ) : null}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -638,111 +711,135 @@ export default function AdminPaymentsPage() {
           </Card>
         </div>
       ) : (
-        <Card>
-          <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
-            <div>
+        <div className="space-y-4">
+          <FilterToolbar
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchInputId="receipts-search"
+            searchLabel="Search receipts"
+            searchPlaceholder="Receipt #, payment #, or customer..."
+            summaryText={`${receipts.length} receipts`}
+          />
+
+          <Card>
+            <CardHeader>
               <CardTitle id="receipts-table-heading" className="text-base">
-                Payment Receipts Archive
+                Issued Receipts
               </CardTitle>
-              <CardDescription>Immutable payment confirmation receipts</CardDescription>
-            </div>
-            <Input
-              aria-label="Search receipt number"
-              placeholder="Search RCP-..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-56"
-            />
-          </CardHeader>
-          <CardContent>
-            {receiptsQuery.isLoading ? (
-              <p className="text-sm text-slate-600">Loading receipts...</p>
-            ) : receipts.length === 0 ? (
-              <p className="text-sm text-slate-600">No receipts found.</p>
-            ) : (
-              <ResponsiveTableWrapper headingId="receipts-table-heading">
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Receipt #</th>
-                      <th scope="col">Payment #</th>
-                      <th scope="col">Customer</th>
-                      <th scope="col">Method</th>
-                      <th scope="col">Amount</th>
-                      <th scope="col">Issued At</th>
-                      <th scope="col">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {receipts.map((rcp) => (
-                      <tr key={rcp.id}>
-                        <td data-label="Receipt #" className="font-mono text-xs font-semibold">
-                          {rcp.receiptNumber}
-                        </td>
-                        <td data-label="Payment #" className="font-mono text-xs">
-                          {rcp.paymentNumber}
-                        </td>
-                        <td data-label="Customer" className="text-xs">
-                          {rcp.customerName}
-                        </td>
-                        <td data-label="Method" className="text-xs">
-                          {rcp.paymentMethod}
-                        </td>
-                        <td data-label="Amount" className="font-mono text-xs font-medium">
-                          {formatMoneyDisplay(rcp.amount, currencyScale, currency)}
-                        </td>
-                        <td data-label="Issued At" className="text-xs text-slate-600">
-                          {new Date(rcp.issuedAt).toLocaleString()}
-                        </td>
-                        <td data-label="Action">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setPrintReceiptId(rcp.id)}
-                          >
-                            View / Print
-                          </Button>
-                        </td>
+              <CardDescription>
+                Open any receipt to preview or print the thermal/A4 receipt layout.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {receiptsQuery.isLoading ? (
+                <TableSkeleton rows={5} columns={7} label={t.actions.loading} />
+              ) : receipts.length === 0 ? (
+                <EmptyState title={t.emptyStates.noRecords} />
+              ) : (
+                <ResponsiveTableWrapper headingId="receipts-table-heading" mode="scroll">
+                  <table className="responsive-table">
+                    <thead>
+                      <tr>
+                        <th>Receipt #</th>
+                        <th>Payment #</th>
+                        <th>{t.table.customer}</th>
+                        <th>{t.table.method}</th>
+                        <th>{t.table.amount}</th>
+                        <th>Issued At</th>
+                        <th>{t.table.actions}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
-            )}
-          </CardContent>
-        </Card>
+                    </thead>
+                    <tbody>
+                      {receipts.map((rcp) => (
+                        <tr key={rcp.id}>
+                          <td
+                            data-label="Receipt #"
+                            className="font-mono text-xs font-semibold whitespace-nowrap"
+                          >
+                            {rcp.receiptNumber}
+                          </td>
+                          <td
+                            data-label="Payment #"
+                            className="font-mono text-xs whitespace-nowrap"
+                          >
+                            {rcp.paymentNumber}
+                          </td>
+                          <td data-label={t.table.customer} className="text-xs">
+                            {rcp.customerName}
+                          </td>
+                          <td data-label={t.table.method} className="text-xs whitespace-nowrap">
+                            {localizeStatus(rcp.paymentMethod)}
+                          </td>
+                          <td
+                            data-label={t.table.amount}
+                            className="font-mono text-xs whitespace-nowrap tabular-nums"
+                          >
+                            {formatMoneyDisplay(rcp.amount, currencyScale, currency)}
+                          </td>
+                          <td
+                            data-label="Issued At"
+                            className="text-xs whitespace-nowrap text-slate-600 dark:text-slate-300"
+                          >
+                            {new Date(rcp.issuedAt).toLocaleString()}
+                          </td>
+                          <td data-label={t.table.actions}>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setPrintReceiptId(rcp.id)}
+                            >
+                              Print / View
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       )}
 
+      {/* Allocate Unallocated Payment Modal */}
       <ModalDialog
         open={Boolean(allocateTarget)}
         onClose={() => setAllocateTarget(null)}
-        title={
-          allocateTarget
-            ? `Allocate Unallocated Credit — ${allocateTarget.paymentNumber}`
-            : "Allocate Payment"
-        }
+        title={`Allocate ${allocateTarget?.paymentNumber ?? ""}`}
         description={
           allocateTarget
-            ? `Unallocated available: ${formatMoneyDisplay(allocateTarget.unallocatedAmount, currencyScale, currency)}`
+            ? `Unallocated balance: ${formatMoneyDisplay(
+                allocateTarget.unallocatedAmount,
+                currencyScale,
+                currency,
+              )}`
             : undefined
         }
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            allocateMutation.mutate();
-          }}
-          className="space-y-4"
-        >
-          {(targetCustomerOpenInvoicesQuery.data ?? []).length === 0 ? (
-            <p className="text-sm text-slate-600">No open invoices for this customer.</p>
-          ) : (
+        {allocateInvoicesQuery.isLoading ? (
+          <TableSkeleton rows={3} columns={2} label={t.actions.loading} />
+        ) : allocateInvoices.length === 0 ? (
+          <EmptyState title="No open invoices for this customer." />
+        ) : (
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              allocateMutation.mutate();
+            }}
+          >
             <div className="space-y-2">
-              {targetCustomerOpenInvoicesQuery.data!.map((inv) => (
-                <div key={inv.id} className="grid items-center gap-2 sm:grid-cols-3 text-xs">
+              {allocateInvoices.map((inv) => (
+                <div
+                  key={inv.id}
+                  className="grid items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs sm:grid-cols-3 dark:border-slate-700 dark:bg-slate-950"
+                >
                   <div className="sm:col-span-2">
-                    <span className="font-mono font-semibold">{inv.invoiceNumber ?? inv.id}</span>{" "}
+                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                      {inv.invoiceNumber ?? inv.id}
+                    </span>{" "}
                     (Open: {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)})
                   </div>
                   <Input
@@ -750,42 +847,42 @@ export default function AdminPaymentsPage() {
                     inputMode="decimal"
                     placeholder="0"
                     value={extraAllocByInvoice[inv.id] ?? ""}
-                    onChange={(e) =>
+                    onChange={(event) =>
                       setExtraAllocByInvoice((prev) => ({
                         ...prev,
-                        [inv.id]: e.target.value,
+                        [inv.id]: event.target.value,
                       }))
                     }
+                    className="font-mono tabular-nums"
                   />
                 </div>
               ))}
             </div>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setAllocateTarget(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={allocateMutation.isPending}>
-              {allocateMutation.isPending ? "Allocating..." : "Apply Allocation"}
-            </Button>
-          </div>
-        </form>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setAllocateTarget(null)}>
+                {t.common.cancel}
+              </Button>
+              <Button type="submit" disabled={allocateMutation.isPending}>
+                {allocateMutation.isPending ? "Allocating..." : "Apply Allocation"}
+              </Button>
+            </div>
+          </form>
+        )}
       </ModalDialog>
 
+      {/* Reverse Payment Modal */}
       <ModalDialog
         open={Boolean(reverseTarget)}
         onClose={() => setReverseTarget(null)}
-        title={
-          reverseTarget ? `Reverse Payment ${reverseTarget.paymentNumber}?` : "Reverse Payment"
-        }
-        description="Reversing restores open AR balances on allocated invoices and cancels unspent overpayment credits."
+        title={`Reverse Payment ${reverseTarget?.paymentNumber ?? ""}`}
+        description="Reversing creates a compensating ledger reversal and reopens allocated invoices."
       >
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
             reverseMutation.mutate();
           }}
-          className="space-y-4"
         >
           <div className="space-y-1.5">
             <Label htmlFor="reverse-payment-reason">Reversal reason</Label>
@@ -793,20 +890,16 @@ export default function AdminPaymentsPage() {
               id="reverse-payment-reason"
               placeholder="Duplicate transfer entry"
               value={reverseReason}
-              onChange={(e) => setReverseReason(e.target.value)}
+              onChange={(event) => setReverseReason(event.target.value)}
+              required
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              autoFocus
-              onClick={() => setReverseTarget(null)}
-            >
-              Cancel
+            <Button type="button" variant="outline" onClick={() => setReverseTarget(null)}>
+              {t.common.cancel}
             </Button>
             <Button type="submit" variant="destructive" disabled={reverseMutation.isPending}>
-              {reverseMutation.isPending ? "Reversing..." : "Confirm Reversal"}
+              {reverseMutation.isPending ? "Reversing..." : "Confirm Reverse"}
             </Button>
           </div>
         </form>

@@ -3,6 +3,7 @@
 import type { components } from "@retail-erp/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { PageHeader } from "@/components/erp-ui";
 import {
   PermissionDeniedAlert,
   ResponsiveTableWrapper,
@@ -312,12 +313,11 @@ export default function AdminReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-          {t.pages.reports.title}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.reports.subtitle}</p>
-      </div>
+      <PageHeader
+        eyebrow={t.domains.finance}
+        title={t.pages.reports.title}
+        subtitle={t.pages.reports.subtitle}
+      />
 
       <div
         role="tablist"
@@ -472,7 +472,7 @@ export default function AdminReportsPage() {
                   <ResponsiveTableWrapper headingId="sales-payments-heading">
                     <table className="w-full border-collapse text-left text-sm">
                       <thead>
-                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="px-3 py-2">Method</th>
                           <th className="px-3 py-2">Count</th>
                           <th className="px-3 py-2">Total</th>
@@ -481,16 +481,26 @@ export default function AdminReportsPage() {
                       <tbody>
                         {salesQuery.data.paymentsByMethod.length === 0 ? (
                           <tr>
-                            <td colSpan={3} className="px-3 py-4 text-center text-slate-500">
+                            <td
+                              colSpan={3}
+                              className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            >
                               No customer payments in selected period.
                             </td>
                           </tr>
                         ) : (
                           salesQuery.data.paymentsByMethod.map((pm) => (
-                            <tr key={pm.paymentMethod} className="border-b border-slate-100">
-                              <td className="px-3 py-2 font-medium">{pm.paymentMethod}</td>
-                              <td className="px-3 py-2">{pm.count}</td>
-                              <td className="px-3 py-2">
+                            <tr
+                              key={pm.paymentMethod}
+                              className="border-b border-slate-100 dark:border-slate-800"
+                            >
+                              <td className="px-3 py-2 font-medium whitespace-nowrap">
+                                {pm.paymentMethod}
+                              </td>
+                              <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                                {pm.count}
+                              </td>
+                              <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                                 {formatMoneyDisplay(
                                   pm.totalAmount,
                                   salesQuery.data.currencyScale,
@@ -514,7 +524,7 @@ export default function AdminReportsPage() {
                   <ResponsiveTableWrapper headingId="sales-top-products-heading">
                     <table className="w-full border-collapse text-left text-sm">
                       <thead>
-                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="px-3 py-2">SKU</th>
                           <th className="px-3 py-2">Product</th>
                           <th className="px-3 py-2">Net Qty</th>
@@ -524,17 +534,27 @@ export default function AdminReportsPage() {
                       <tbody>
                         {salesQuery.data.topProducts.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="px-3 py-4 text-center text-slate-500">
+                            <td
+                              colSpan={4}
+                              className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            >
                               No product sales in selected period.
                             </td>
                           </tr>
                         ) : (
                           salesQuery.data.topProducts.map((tp) => (
-                            <tr key={tp.productId} className="border-b border-slate-100">
-                              <td className="px-3 py-2 font-mono text-xs">{tp.sku}</td>
+                            <tr
+                              key={tp.productId}
+                              className="border-b border-slate-100 dark:border-slate-800"
+                            >
+                              <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                                {tp.sku}
+                              </td>
                               <td className="px-3 py-2">{tp.productName}</td>
-                              <td className="px-3 py-2">{tp.netBaseQuantity}</td>
-                              <td className="px-3 py-2 font-medium">
+                              <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
+                                {tp.netBaseQuantity}
+                              </td>
+                              <td className="px-3 py-2 font-mono font-medium whitespace-nowrap tabular-nums">
                                 {formatMoneyDisplay(
                                   tp.netSalesAmount,
                                   salesQuery.data.currencyScale,
@@ -559,7 +579,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="sales-daily-heading">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Date</th>
                         <th className="px-3 py-2">Invoices</th>
                         <th className="px-3 py-2">Gross Sales</th>
@@ -570,30 +590,38 @@ export default function AdminReportsPage() {
                     <tbody>
                       {salesQuery.data.dailySeries.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="px-3 py-4 text-center text-slate-500">
+                          <td
+                            colSpan={5}
+                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                          >
                             No daily activity in selected date range.
                           </td>
                         </tr>
                       ) : (
                         salesQuery.data.dailySeries.map((day) => (
-                          <tr key={day.date} className="border-b border-slate-100">
-                            <td className="px-3 py-2 font-medium">{day.date}</td>
-                            <td className="px-3 py-2">{day.invoiceCount}</td>
-                            <td className="px-3 py-2">
+                          <tr
+                            key={day.date}
+                            className="border-b border-slate-100 dark:border-slate-800"
+                          >
+                            <td className="px-3 py-2 font-medium whitespace-nowrap">{day.date}</td>
+                            <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                              {day.invoiceCount}
+                            </td>
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 day.salesTotal,
                                 salesQuery.data.currencyScale,
                                 salesQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 day.returnsTotal,
                                 salesQuery.data.currencyScale,
                                 salesQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2 font-medium">
+                            <td className="px-3 py-2 font-mono font-medium whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 day.netSalesTotal,
                                 salesQuery.data.currencyScale,
@@ -610,7 +638,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : salesQuery.isLoading ? (
-          <p className="text-sm text-slate-500">Loading sales summary...</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Loading sales summary...</p>
         ) : null}
       </div>
 
@@ -733,7 +761,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="rep-inv-table-heading">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Branch</th>
                         <th className="px-3 py-2">SKU</th>
                         <th className="px-3 py-2">Product</th>
@@ -747,7 +775,10 @@ export default function AdminReportsPage() {
                     <tbody>
                       {inventoryQuery.data.data.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="px-3 py-4 text-center text-slate-500">
+                          <td
+                            colSpan={8}
+                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                          >
                             No inventory items match the selected filter.
                           </td>
                         </tr>
@@ -755,40 +786,48 @@ export default function AdminReportsPage() {
                         inventoryQuery.data.data.map((row) => (
                           <tr
                             key={`${row.branchId}-${row.productId}`}
-                            className="border-b border-slate-100"
+                            className="border-b border-slate-100 dark:border-slate-800"
                           >
-                            <td className="px-3 py-2">{row.branchCode}</td>
-                            <td className="px-3 py-2 font-mono text-xs">{row.sku}</td>
+                            <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                              {row.branchCode}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                              {row.sku}
+                            </td>
                             <td className="px-3 py-2">
                               <div>{row.productName}</div>
                               {row.categoryName ? (
-                                <p className="text-xs text-slate-500">{row.categoryName}</p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  {row.categoryName}
+                                </p>
                               ) : null}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {row.quantityOnHand} {row.baseUnitCode}
                             </td>
-                            <td className="px-3 py-2">{row.availableQuantity}</td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
+                              {row.availableQuantity}
+                            </td>
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 row.averageCost,
                                 inventoryQuery.data.currencyScale,
                                 inventoryQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2 font-medium">
+                            <td className="px-3 py-2 font-mono font-medium whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 row.stockValue,
                                 inventoryQuery.data.currencyScale,
                                 inventoryQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                               <span
                                 className={
                                   row.isLowStock
-                                    ? "rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
-                                    : "text-xs text-slate-600"
+                                    ? "rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+                                    : "text-xs text-slate-600 dark:text-slate-300"
                                 }
                               >
                                 {row.isLowStock ? `LOW (<= ${row.reorderLevel})` : row.reorderLevel}
@@ -802,7 +841,7 @@ export default function AdminReportsPage() {
                 </ResponsiveTableWrapper>
 
                 {inventoryQuery.data.meta.totalPages > 1 ? (
-                  <div className="flex items-center justify-between text-xs text-slate-600">
+                  <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                     <span>
                       Page {inventoryQuery.data.meta.page} of {inventoryQuery.data.meta.totalPages}
                     </span>
@@ -832,7 +871,9 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : inventoryQuery.isLoading ? (
-          <p className="text-sm text-slate-500">Loading inventory valuation...</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Loading inventory valuation...
+          </p>
         ) : null}
       </div>
 
@@ -909,7 +950,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="rep-ar-table-heading">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Customer</th>
                         <th className="px-3 py-2">Open Inv</th>
                         <th className="px-3 py-2">Current</th>
@@ -923,53 +964,61 @@ export default function AdminReportsPage() {
                     <tbody>
                       {arQuery.data.customers.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="px-3 py-4 text-center text-slate-500">
+                          <td
+                            colSpan={8}
+                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                          >
                             No open customer receivables as of {arQuery.data.asOfDate}.
                           </td>
                         </tr>
                       ) : (
                         arQuery.data.customers.map((c) => (
-                          <tr key={c.customerId} className="border-b border-slate-100">
+                          <tr
+                            key={c.customerId}
+                            className="border-b border-slate-100 dark:border-slate-800"
+                          >
                             <td className="px-3 py-2 font-medium">
                               {c.customerCode} — {c.customerName}
                             </td>
-                            <td className="px-3 py-2">{c.openInvoiceCount}</td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                              {c.openInvoiceCount}
+                            </td>
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.current,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.days1To30,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.days31To60,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.days61To90,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.days90Plus,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2 font-semibold">
+                            <td className="px-3 py-2 font-mono font-semibold whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.totalOutstanding,
                                 arQuery.data.currencyScale,
@@ -986,7 +1035,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : arQuery.isLoading ? (
-          <p className="text-sm text-slate-500">Loading AR aging...</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Loading AR aging...</p>
         ) : null}
       </div>
 
@@ -1052,7 +1101,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="rep-ap-table-heading">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Supplier</th>
                         <th className="px-3 py-2">Terms</th>
                         <th className="px-3 py-2">Open POs</th>
@@ -1067,54 +1116,64 @@ export default function AdminReportsPage() {
                     <tbody>
                       {apQuery.data.suppliers.length === 0 ? (
                         <tr>
-                          <td colSpan={9} className="px-3 py-4 text-center text-slate-500">
+                          <td
+                            colSpan={9}
+                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                          >
                             No open supplier payables as of {apQuery.data.asOfDate}.
                           </td>
                         </tr>
                       ) : (
                         apQuery.data.suppliers.map((s) => (
-                          <tr key={s.supplierId} className="border-b border-slate-100">
+                          <tr
+                            key={s.supplierId}
+                            className="border-b border-slate-100 dark:border-slate-800"
+                          >
                             <td className="px-3 py-2 font-medium">
                               {s.supplierCode} — {s.supplierName}
                             </td>
-                            <td className="px-3 py-2">{s.paymentTermsDays}d</td>
-                            <td className="px-3 py-2">{s.openPurchaseCount}</td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                              {s.paymentTermsDays}d
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                              {s.openPurchaseCount}
+                            </td>
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.current,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.days1To30,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.days31To60,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.days61To90,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.days90Plus,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="px-3 py-2 font-semibold">
+                            <td className="px-3 py-2 font-mono font-semibold whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.totalOutstanding,
                                 apQuery.data.currencyScale,
@@ -1131,7 +1190,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : apQuery.isLoading ? (
-          <p className="text-sm text-slate-500">Loading AP aging...</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Loading AP aging...</p>
         ) : null}
       </div>
 
@@ -1245,7 +1304,7 @@ export default function AdminReportsPage() {
                   <ResponsiveTableWrapper headingId="rep-exp-cat-heading">
                     <table className="w-full border-collapse text-left text-sm">
                       <thead>
-                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="px-3 py-2">Category</th>
                           <th className="px-3 py-2">Count</th>
                           <th className="px-3 py-2">Total</th>
@@ -1255,23 +1314,33 @@ export default function AdminReportsPage() {
                       <tbody>
                         {expensesQuery.data.byCategory.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="px-3 py-4 text-center text-slate-500">
+                            <td
+                              colSpan={4}
+                              className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            >
                               No posted expenses in period.
                             </td>
                           </tr>
                         ) : (
                           expensesQuery.data.byCategory.map((c) => (
-                            <tr key={c.categoryId} className="border-b border-slate-100">
+                            <tr
+                              key={c.categoryId}
+                              className="border-b border-slate-100 dark:border-slate-800"
+                            >
                               <td className="px-3 py-2 font-medium">{c.categoryName}</td>
-                              <td className="px-3 py-2">{c.expenseCount}</td>
-                              <td className="px-3 py-2">
+                              <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                                {c.expenseCount}
+                              </td>
+                              <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                                 {formatMoneyDisplay(
                                   c.totalAmount,
                                   expensesQuery.data.currencyScale,
                                   expensesQuery.data.currency,
                                 )}
                               </td>
-                              <td className="px-3 py-2">{c.sharePercent}%</td>
+                              <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
+                                {c.sharePercent}%
+                              </td>
                             </tr>
                           ))
                         )}
@@ -1289,7 +1358,7 @@ export default function AdminReportsPage() {
                   <ResponsiveTableWrapper headingId="rep-exp-branch-heading">
                     <table className="w-full border-collapse text-left text-sm">
                       <thead>
-                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="px-3 py-2">Branch / Month</th>
                           <th className="px-3 py-2">Count</th>
                           <th className="px-3 py-2">Total</th>
@@ -1297,12 +1366,17 @@ export default function AdminReportsPage() {
                       </thead>
                       <tbody>
                         {expensesQuery.data.byBranch.map((b) => (
-                          <tr key={b.branchId} className="border-b border-slate-100">
+                          <tr
+                            key={b.branchId}
+                            className="border-b border-slate-100 dark:border-slate-800"
+                          >
                             <td className="px-3 py-2 font-medium">
                               {b.branchCode} — {b.branchName}
                             </td>
-                            <td className="px-3 py-2">{b.expenseCount}</td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                              {b.expenseCount}
+                            </td>
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 b.totalAmount,
                                 expensesQuery.data.currencyScale,
@@ -1312,10 +1386,17 @@ export default function AdminReportsPage() {
                           </tr>
                         ))}
                         {expensesQuery.data.byMonth.map((m) => (
-                          <tr key={m.month} className="border-b border-slate-100 bg-slate-50/70">
-                            <td className="px-3 py-2 font-mono text-xs">{m.month}</td>
-                            <td className="px-3 py-2">{m.expenseCount}</td>
-                            <td className="px-3 py-2">
+                          <tr
+                            key={m.month}
+                            className="border-b border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40"
+                          >
+                            <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                              {m.month}
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                              {m.expenseCount}
+                            </td>
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 m.totalAmount,
                                 expensesQuery.data.currencyScale,
@@ -1332,7 +1413,7 @@ export default function AdminReportsPage() {
             </div>
           </>
         ) : expensesQuery.isLoading ? (
-          <p className="text-sm text-slate-500">Loading expenses report...</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Loading expenses report...</p>
         ) : null}
       </div>
 
@@ -1416,7 +1497,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="rep-loy-top-heading">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Customer</th>
                         <th className="px-3 py-2">Current Balance</th>
                         <th className="px-3 py-2">Lifetime Earned</th>
@@ -1426,19 +1507,31 @@ export default function AdminReportsPage() {
                     <tbody>
                       {loyaltyQuery.data.topAccounts.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="px-3 py-4 text-center text-slate-500">
+                          <td
+                            colSpan={4}
+                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                          >
                             No customer loyalty accounts found.
                           </td>
                         </tr>
                       ) : (
                         loyaltyQuery.data.topAccounts.map((acc) => (
-                          <tr key={acc.customerId} className="border-b border-slate-100">
+                          <tr
+                            key={acc.customerId}
+                            className="border-b border-slate-100 dark:border-slate-800"
+                          >
                             <td className="px-3 py-2 font-medium">
                               {acc.customerCode} — {acc.customerName}
                             </td>
-                            <td className="px-3 py-2 font-semibold">{acc.currentBalance} pts</td>
-                            <td className="px-3 py-2">{acc.lifetimeEarned}</td>
-                            <td className="px-3 py-2">{acc.lifetimeRedeemed}</td>
+                            <td className="px-3 py-2 font-mono font-semibold whitespace-nowrap tabular-nums">
+                              {acc.currentBalance} pts
+                            </td>
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
+                              {acc.lifetimeEarned}
+                            </td>
+                            <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
+                              {acc.lifetimeRedeemed}
+                            </td>
                           </tr>
                         ))
                       )}
@@ -1449,7 +1542,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : loyaltyQuery.isLoading ? (
-          <p className="text-sm text-slate-500">Loading loyalty report...</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Loading loyalty report...</p>
         ) : null}
       </div>
     </div>

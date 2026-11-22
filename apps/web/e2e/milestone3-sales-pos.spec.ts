@@ -20,45 +20,62 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   // 2. Seed a fresh product + opening stock quickly via Catalog + Inventory so stock never hits 0 across repeated runs
   await page.getByRole("link", { name: "Item Master", exact: true }).click();
   await page.waitForURL("**/admin/catalog");
-  const baseUnitSelect = page.getByLabel("Base Unit", { exact: true });
+  await page.getByTestId("catalog-new-product-button").click();
+  const createProdDrawer = page.getByTestId("catalog-create-product-drawer");
+  await expect(createProdDrawer).toBeVisible();
+
+  const baseUnitSelect = createProdDrawer.getByLabel("Base Unit", { exact: true });
   await expect(baseUnitSelect.locator("option", { hasText: "PCS" })).toBeAttached();
   const pcsVal = await baseUnitSelect.evaluate((el) => {
     const select = el as HTMLSelectElement;
     return Array.from(select.options).find((o) => o.text.startsWith("PCS"))?.value ?? "";
   });
   await baseUnitSelect.selectOption(pcsVal);
-  await page.getByLabel("SKU", { exact: true }).fill(sku);
-  await page.getByLabel("Product name", { exact: true }).fill(`LED Floodlight ${uniqueSuffix}`);
-  await page.getByLabel(/Selling price/i).fill("10000");
-  await page.getByRole("button", { name: "Create Product" }).click();
-  await expect(page.getByText(`Created product ${sku}`)).toBeVisible();
+  await createProdDrawer.getByLabel("SKU", { exact: true }).fill(sku);
+  await createProdDrawer
+    .getByLabel("Product name", { exact: true })
+    .fill(`LED Floodlight ${uniqueSuffix}`);
+  await createProdDrawer.getByLabel(/Selling price/i).fill("10000");
+  await createProdDrawer.getByRole("button", { name: "Create Product", exact: true }).click();
+  await expect(page.getByText(`Created product ${sku}`).first()).toBeVisible();
+  await expect(createProdDrawer).not.toBeVisible();
 
   await page.getByRole("link", { name: "Inventory Control", exact: true }).click();
   await page.waitForURL("**/admin/inventory");
-  const adjProductSelect = page.getByLabel("Product", { exact: true });
+  await page.getByTestId("inventory-adjust-stock-button").click();
+  const adjustDrawer = page.getByTestId("inventory-adjust-drawer");
+  await expect(adjustDrawer).toBeVisible();
+
+  const adjProductSelect = adjustDrawer.getByLabel("Product", { exact: true });
   await expect(adjProductSelect.locator("option", { hasText: sku })).toBeAttached();
   const targetProdVal = await adjProductSelect.evaluate((el, targetSku) => {
     const select = el as HTMLSelectElement;
     return Array.from(select.options).find((o) => o.text.startsWith(targetSku))?.value ?? "";
   }, sku);
   await adjProductSelect.selectOption(targetProdVal);
-  await page.getByLabel("Reason", { exact: true }).selectOption("OPENING");
-  await page.getByLabel("Quantity delta", { exact: true }).fill("20");
-  await page.getByLabel(/Unit cost in selected unit/i).fill("6000");
-  await page.getByRole("button", { name: "Submit Adjustment" }).click();
-  await expect(page.getByText(/Recorded ADJ-/)).toBeVisible();
+  await adjustDrawer.getByLabel("Reason", { exact: true }).selectOption("OPENING");
+  await adjustDrawer.getByLabel("Quantity delta", { exact: true }).fill("20");
+  await adjustDrawer.getByLabel(/Unit cost in selected unit/i).fill("6000");
+  await adjustDrawer.getByRole("button", { name: "Submit Adjustment", exact: true }).click();
+  await expect(page.getByText(/Recorded ADJ-/).first()).toBeVisible();
+  await expect(adjustDrawer).not.toBeVisible();
 
   // 3. Create Customer & Provision Mobile Customer Portal Credentials (/admin/customers)
   await page.getByRole("link", { name: "Customers", exact: true }).click();
   await page.waitForURL("**/admin/customers");
   await expect(page.getByRole("heading", { name: "Customer Directory & Credit" })).toBeVisible();
 
-  await page.getByLabel("Customer code", { exact: true }).fill(custCode);
-  await page.getByLabel("Customer name", { exact: true }).fill(custName);
-  await page.getByLabel("Customer phone", { exact: true }).fill(custPhone);
-  await page.getByLabel(/Credit limit/i).fill("500000");
-  await page.getByRole("button", { name: "Create Customer" }).click();
-  await expect(page.getByText(`Created customer ${custCode} — ${custName}.`)).toBeVisible();
+  await page.getByTestId("customers-new-button").click();
+  const createCustDrawer = page.getByTestId("customers-create-drawer");
+  await expect(createCustDrawer).toBeVisible();
+
+  await createCustDrawer.getByLabel("Customer code", { exact: true }).fill(custCode);
+  await createCustDrawer.getByLabel("Customer name", { exact: true }).fill(custName);
+  await createCustDrawer.getByLabel("Customer phone", { exact: true }).fill(custPhone);
+  await createCustDrawer.getByLabel(/Credit limit/i).fill("500000");
+  await createCustDrawer.getByRole("button", { name: "Create Customer", exact: true }).click();
+  await expect(page.getByText(`Created customer ${custCode} — ${custName}.`).first()).toBeVisible();
+  await expect(createCustDrawer).not.toBeVisible();
 
   const custRow = page.locator("tr", { hasText: custCode });
   await custRow.getByRole("button", { name: "Enable Portal" }).click();
@@ -67,7 +84,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   ).toBeVisible();
   await page.getByLabel(/passcode/i).fill("246810");
   await page.getByRole("button", { name: "Save Portal Access" }).click();
-  await expect(page.getByText(`Saved Mobile Portal access for ${custCode}`)).toBeVisible();
+  await expect(page.getByText(`Saved Mobile Portal access for ${custCode}`).first()).toBeVisible();
 
   // 4. POS Counter Checkout (/admin/pos) with flexible unit pricing + partial cash payment -> Printable Receipt dialog
   await page.getByRole("link", { name: "Point of Sale", exact: true }).click();
@@ -89,7 +106,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await page.getByLabel("Qty #1", { exact: true }).fill("3");
   await page.getByLabel("Actual unit price", { exact: true }).fill("9500");
   await page.getByRole("button", { name: "Calculate Totals" }).click();
-  await expect(page.getByText("28500 MMK").first()).toBeVisible();
+  await expect(page.getByText("28,500 MMK").first()).toBeVisible();
 
   await page.getByLabel("Tender amount #1", { exact: true }).fill("10000");
   await page.getByRole("button", { name: "Complete Checkout" }).click();
@@ -97,7 +114,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   // Receipt modal appears automatically for the upfront partial cash payment
   await expect(page.getByRole("heading", { name: /Receipt RCP-/ })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText(/Completed sale SAL-/)).toBeVisible();
+  await expect(page.getByText(/Completed sale SAL-/).first()).toBeVisible();
 
   // 5. Inspect Finalized Invoice & Issue Partial Sales Return (/admin/invoices)
   await page.getByRole("link", { name: "Sales Invoices", exact: true }).click();
@@ -107,14 +124,20 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   const invRow = page.locator("tr", { hasText: custName }).first();
   await expect(invRow).toBeVisible();
   await invRow.getByRole("button", { name: "Inspect" }).click();
-  await expect(page.getByText(/Open AR: 18500 MMK/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Issue Sales Return" }).click();
+  const inspectorDrawer = page.getByTestId("invoices-inspector-drawer");
+  await expect(inspectorDrawer).toBeVisible();
+  await expect(inspectorDrawer.getByText(/Open AR: 18,500 MMK/)).toBeVisible();
+
+  await inspectorDrawer.getByRole("button", { name: "Issue Sales Return" }).click();
   await page.getByLabel(/Return qty/i).fill("1");
   await page.getByLabel("Return reason", { exact: true }).fill("1 floodlight damaged in transit");
   await page.getByRole("button", { name: "Submit Sales Return" }).click();
-  await expect(page.getByText(/Issued sales return RET-/)).toBeVisible();
-  await expect(page.getByText(/Open AR: 9000 MMK/)).toBeVisible();
+  await expect(page.getByText(/Issued sales return RET-/).first()).toBeVisible();
+  await expect(inspectorDrawer.getByText(/Open AR: 9,000 MMK/)).toBeVisible();
+
+  await inspectorDrawer.getByRole("button", { name: /^Close / }).click();
+  await expect(inspectorDrawer).not.toBeVisible();
 
   // 6. Settle Remaining Open AR Balance & Inspect Printable Receipt (/admin/payments)
   await page.getByRole("link", { name: "Receipts & AR", exact: true }).click();
@@ -134,5 +157,5 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
 
   await expect(page.getByRole("heading", { name: /Receipt RCP-/ })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText(/Recorded PAY-/)).toBeVisible();
+  await expect(page.getByText(/Recorded PAY-/).first()).toBeVisible();
 });

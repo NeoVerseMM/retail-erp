@@ -1,34 +1,50 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MailPlus, UserPlus, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  EmptyState,
+  FilterToolbar,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
 import {
   PermissionDeniedAlert,
   ResponsiveTableWrapper,
   SELECT_FIELD_CLASSNAME,
 } from "@/components/responsive-table";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
+import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
+import { useToast } from "@/providers/toast-provider";
 
-export default function AdminUsersPage() {
+type UserStatusFilter = "" | "INVITED" | "ACTIVE" | "SUSPENDED";
+
+export default function UsersPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
-  const { t, locale, localizeStatus } = useI18n();
+  const { t, localizeStatus } = useI18n();
+  const { pushToast } = useToast();
+
   const canRead = hasPermission("users.read");
   const canWrite = hasPermission("users.write");
   const canReadRoles = hasPermission("roles.read");
   const canReadBranches = hasPermission("branches.read");
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"" | "INVITED" | "ACTIVE" | "SUSPENDED">("");
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("");
+  const [addDrawerOpen, setAddDrawerOpen] = useState(false);
+  const [inviteDrawerOpen, setInviteDrawerOpen] = useState(false);
 
-  // New user state
+  // Add staff form
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -36,7 +52,7 @@ export default function AdminUsersPage() {
   const [roleId, setRoleId] = useState("");
   const [branchId, setBranchId] = useState("");
 
-  // Invite existing user state
+  // Invite form
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRoleId, setInviteRoleId] = useState("");
   const [inviteBranchId, setInviteBranchId] = useState("");
@@ -84,18 +100,18 @@ export default function AdminUsersPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/roles");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load tenant roles."));
+        throw new Error(extractApiErrorMessage(error, "Failed to load roles."));
       }
       return data;
     },
   });
 
   const branchesQuery = useQuery({
-    queryKey: ["branches-options"],
+    queryKey: ["branches"],
     enabled: canRead && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
-        params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
+        params: { query: { page: 1, limit: 50, sortOrder: "asc" } },
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
@@ -114,7 +130,7 @@ export default function AdminUsersPage() {
           email: email.trim().toLowerCase(),
           fullName: fullName.trim(),
           ...(phone.trim() ? { phone: phone.trim() } : {}),
-          password: password,
+          password,
           isOwner: false,
           roleAssignments: [
             {
@@ -134,8 +150,11 @@ export default function AdminUsersPage() {
       setFullName("");
       setPhone("");
       setPassword("");
+      setAddDrawerOpen(false);
       setFeedbackError(null);
-      setFeedbackSuccess(`Added ${created.email} (${created.status}).`);
+      const message = `Added ${created.email} (${created.status}).`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
     },
     onError: (err) => {
@@ -165,8 +184,11 @@ export default function AdminUsersPage() {
     },
     onSuccess: (created) => {
       setInviteEmail("");
+      setInviteDrawerOpen(false);
       setFeedbackError(null);
-      setFeedbackSuccess(`Invitation dispatched to ${created.email}.`);
+      const message = `Invitation dispatched to ${created.email}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["user-invitations"] });
     },
     onError: (err) => {
@@ -191,7 +213,9 @@ export default function AdminUsersPage() {
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setFeedbackSuccess(`Updated ${updated.email} to ${updated.status}.`);
+      const message = `Updated ${updated.email} to ${updated.status}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
     },
     onError: (err) => {
@@ -200,25 +224,27 @@ export default function AdminUsersPage() {
     },
   });
 
-  function handleCreateSubmit(event: FormEvent<HTMLFormElement>): void {
+  function handleCreateStaff(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
     setFeedbackSuccess(null);
-    if (!email.trim() || fullName.trim().length < 2 || password.length < 10 || !effectiveRoleId) {
-      setFeedbackError(
-        "Email, full name (min 2 chars), password (min 10 chars), and role are required.",
-      );
+    if (!email.trim() || !fullName.trim() || !password) {
+      setFeedbackError("Email, full name, and initial password are required.");
+      return;
+    }
+    if (!effectiveRoleId) {
+      setFeedbackError("Please select a role for this staff member.");
       return;
     }
     createUserMutation.mutate();
   }
 
-  function handleInviteSubmit(event: FormEvent<HTMLFormElement>): void {
+  function handleSendInvite(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!inviteEmail.trim() || !effectiveInviteRoleId) {
-      setFeedbackError("Invite email and role assignment are required.");
+      setFeedbackError("Invitee email and role are required.");
       return;
     }
     inviteMutation.mutate();
@@ -228,286 +254,153 @@ export default function AdminUsersPage() {
     return <PermissionDeniedAlert permission="users.read" />;
   }
 
+  const members = usersQuery.data?.data ?? [];
+  const pendingInvites = (invitationsQuery.data ?? []).filter((inv) => inv.status === "PENDING");
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
-          {t.pages.users.title}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t.pages.users.subtitle}</p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={t.domains.admin}
+        title={t.pages.users.title}
+        subtitle={t.pages.users.subtitle}
+        actions={
+          canWrite ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="users-invite-button"
+                onClick={() => setInviteDrawerOpen(true)}
+                className="gap-1.5"
+              >
+                <MailPlus className="size-4" aria-hidden="true" />
+                <span>Send Invitation</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                data-testid="users-add-button"
+                onClick={() => setAddDrawerOpen(true)}
+                className="gap-1.5"
+              >
+                <UserPlus className="size-4" aria-hidden="true" />
+                <span>{t.actions.addStaff}</span>
+              </Button>
+            </div>
+          ) : null
+        }
+      />
 
-      <div aria-live="polite" className="space-y-2">
-        {feedbackError ? (
-          <Alert variant="destructive">
-            <AlertTitle>Staff operation error</AlertTitle>
-            <AlertDescription>{feedbackError}</AlertDescription>
-          </Alert>
-        ) : null}
-        {feedbackSuccess ? (
-          <Alert>
-            <AlertTitle>Updated</AlertTitle>
-            <AlertDescription>{feedbackSuccess}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
-
-      {canWrite ? (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Create New Staff Account</CardTitle>
-              <CardDescription>
-                Provisions a new platform staff user bound to your tenant.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="staff-email">Work email</Label>
-                  <Input
-                    id="staff-email"
-                    type="email"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    placeholder="cashier@pilot-electronics.local"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="staff-name">Full name</Label>
-                  <Input
-                    id="staff-name"
-                    placeholder="Aye Chan"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="staff-phone">Phone (optional)</Label>
-                  <Input
-                    id="staff-phone"
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="09420000111"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="staff-password">Initial password</Label>
-                  <Input
-                    id="staff-password"
-                    type="password"
-                    placeholder="Minimum 10 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="staff-role">Role</Label>
-                  <select
-                    id="staff-role"
-                    className={SELECT_FIELD_CLASSNAME}
-                    value={effectiveRoleId}
-                    onChange={(e) => setRoleId(e.target.value)}
-                  >
-                    {(rolesQuery.data ?? []).map((role) => (
-                      <option key={role.id} value={role.id}>
-                        {role.name} (Max {role.maxDiscountPercent}% disc.)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="staff-branch">Branch restriction</Label>
-                  <select
-                    id="staff-branch"
-                    className={SELECT_FIELD_CLASSNAME}
-                    value={branchId}
-                    onChange={(e) => setBranchId(e.target.value)}
-                  >
-                    <option value="">All tenant branches</option>
-                    {(branchesQuery.data ?? []).map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.code} — {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  <Button type="submit" disabled={createUserMutation.isPending}>
-                    {createUserMutation.isPending ? "Saving..." : "Add Staff Member"}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Invite Existing Platform User</CardTitle>
-              <CardDescription>
-                Sends a single-use consent invitation without revealing external account profiles.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <form onSubmit={handleInviteSubmit} className="grid gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="invite-email">Invitee email</Label>
-                  <Input
-                    id="invite-email"
-                    type="email"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    placeholder="manager@another-shop.local"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="invite-role">Role</Label>
-                    <select
-                      id="invite-role"
-                      className={SELECT_FIELD_CLASSNAME}
-                      value={effectiveInviteRoleId}
-                      onChange={(e) => setInviteRoleId(e.target.value)}
-                    >
-                      {(rolesQuery.data ?? []).map((role) => (
-                        <option key={role.id} value={role.id}>
-                          {role.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="invite-branch">Branch restriction</Label>
-                    <select
-                      id="invite-branch"
-                      className={SELECT_FIELD_CLASSNAME}
-                      value={inviteBranchId}
-                      onChange={(e) => setInviteBranchId(e.target.value)}
-                    >
-                      <option value="">All tenant branches</option>
-                      {(branchesQuery.data ?? []).map((branch) => (
-                        <option key={branch.id} value={branch.id}>
-                          {branch.code} — {branch.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <Button type="submit" variant="outline" disabled={inviteMutation.isPending}>
-                    {inviteMutation.isPending ? "Sending..." : "Send Invitation"}
-                  </Button>
-                </div>
-              </form>
-
-              {(invitationsQuery.data ?? []).length > 0 ? (
-                <div className="border-t border-slate-200 pt-3 text-xs text-slate-600">
-                  Recent invitations:{" "}
-                  {(invitationsQuery.data ?? [])
-                    .slice(0, 3)
-                    .map((inv) => `${inv.email} (${inv.status})`)
-                    .join(" · ")}
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-        </div>
+      {feedbackError ? (
+        <Alert variant="destructive">
+          <AlertTitle>Staff update failed</AlertTitle>
+          <AlertDescription>{feedbackError}</AlertDescription>
+        </Alert>
       ) : null}
+
+      {feedbackSuccess ? (
+        <Alert>
+          <AlertTitle>Success</AlertTitle>
+          <AlertDescription>{feedbackSuccess}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {pendingInvites.length > 0 ? (
+        <Alert>
+          <AlertTitle>Pending Invitations ({pendingInvites.length})</AlertTitle>
+          <AlertDescription>
+            {pendingInvites.map((inv) => `${inv.email} (${inv.status})`).join(" · ")}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <FilterToolbar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchInputId="staff-search"
+        searchLabel="Search staff"
+        searchPlaceholder="Search email or name..."
+        summaryText={`${usersQuery.data?.meta.totalItems ?? members.length} staff members`}
+        filters={
+          <div className="flex items-center gap-2">
+            <Label htmlFor="staff-status-filter" className="sr-only">
+              Status
+            </Label>
+            <select
+              id="staff-status-filter"
+              aria-label="Status"
+              className={`${SELECT_FIELD_CLASSNAME} w-40`}
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as UserStatusFilter)}
+            >
+              <option value="">All statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INVITED">Invited</option>
+              <option value="SUSPENDED">Suspended</option>
+            </select>
+          </div>
+        }
+      />
 
       <Card>
         <CardHeader>
-          <CardTitle id="staff-directory-heading" className="text-base">
-            Tenant Staff Directory
+          <CardTitle id="staff-table-heading" className="flex items-center gap-2 text-base">
+            <Users className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+            <span>Tenant Staff Directory</span>
           </CardTitle>
-          <CardDescription>Search by name or email, or filter by membership state.</CardDescription>
+          <CardDescription>
+            Role assignments, branch restrictions, and active membership status.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <search className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1">
-              <Label htmlFor="staff-search">Search staff</Label>
-              <Input
-                id="staff-search"
-                type="search"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="Search email or name..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="staff-status-filter">Status</Label>
-              <select
-                id="staff-status-filter"
-                className={SELECT_FIELD_CLASSNAME}
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as "" | "INVITED" | "ACTIVE" | "SUSPENDED")
-                }
-              >
-                <option value="">All statuses</option>
-                <option value="ACTIVE">Active</option>
-                <option value="INVITED">Invited</option>
-                <option value="SUSPENDED">Suspended</option>
-              </select>
-            </div>
-          </search>
-
+        <CardContent>
           {usersQuery.isLoading ? (
-            <p className="text-sm text-slate-600">Loading staff directory...</p>
-          ) : usersQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>Failed to load staff</AlertTitle>
-              <AlertDescription>{usersQuery.error.message}</AlertDescription>
-            </Alert>
+            <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
+          ) : members.length === 0 ? (
+            <EmptyState
+              title={t.emptyStates.noRecords}
+              description={t.emptyStates.tryDifferentFilter}
+              actionLabel={canWrite ? t.actions.addStaff : undefined}
+              onAction={canWrite ? () => setAddDrawerOpen(true) : undefined}
+            />
           ) : (
-            <ResponsiveTableWrapper headingId="staff-directory-heading">
+            <ResponsiveTableWrapper headingId="staff-table-heading" mode="scroll">
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th scope="col">Email</th>
-                    <th scope="col">Full Name</th>
-                    <th scope="col">Roles</th>
-                    <th scope="col">Status</th>
-                    {canWrite ? <th scope="col">Actions</th> : null}
+                    <th>{t.table.email}</th>
+                    <th>{t.table.name}</th>
+                    <th>{t.table.role}</th>
+                    <th>{t.table.status}</th>
+                    {canWrite ? <th>{t.table.actions}</th> : null}
                   </tr>
                 </thead>
                 <tbody>
-                  {usersQuery.data?.data.map((member) => (
+                  {members.map((member) => (
                     <tr key={member.membershipId}>
-                      <td
-                        data-label="Email"
-                        className="font-mono text-xs text-slate-800 dark:text-slate-200"
-                      >
+                      <td data-label={t.table.email} className="font-mono text-xs">
                         {member.email}
                       </td>
-                      <td data-label="Full Name">
+                      <td data-label={t.table.name} className="font-medium">
                         {member.fullName}
                         {member.isOwner ? " (Owner)" : ""}
                       </td>
-                      <td data-label="Roles">
+                      <td data-label={t.table.role} className="text-xs">
                         {member.roleAssignments
                           .map((r) =>
                             r.branchCode ? `${r.roleName} @ ${r.branchCode}` : r.roleName,
                           )
                           .join(", ")}
                       </td>
-                      <td data-label="Status">
-                        {locale === "MY" ? localizeStatus(member.status) : member.status}
+                      <td data-label={t.table.status}>
+                        <StatusBadge status={member.status} label={localizeStatus(member.status)} />
                       </td>
                       {canWrite ? (
-                        <td data-label="Actions">
+                        <td data-label={t.table.actions}>
                           {member.isOwner ? (
-                            <span className="text-xs text-slate-500">Protected</span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              Protected
+                            </span>
                           ) : member.status === "ACTIVE" ? (
                             <Button
                               type="button"
@@ -549,6 +442,175 @@ export default function AdminUsersPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Add Staff Drawer */}
+      <SlideOverDrawer
+        open={addDrawerOpen}
+        onClose={() => setAddDrawerOpen(false)}
+        title="Add Staff Member"
+        description="Provision a new active team member with scoped RBAC role and optional branch lock."
+        testId="users-add-drawer"
+      >
+        <form onSubmit={handleCreateStaff} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="staff-email">Work email</Label>
+            <Input
+              id="staff-email"
+              type="email"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="cashier.north@shop.local"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="staff-name">Full name</Label>
+            <Input
+              id="staff-name"
+              placeholder="Aye Chan"
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="staff-phone">Phone (optional)</Label>
+            <Input
+              id="staff-phone"
+              placeholder="09400001122"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="staff-password">Initial password</Label>
+            <Input
+              id="staff-password"
+              type="password"
+              placeholder="Minimum 10 chars, mixed case + symbol"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="staff-role">Role</Label>
+            <select
+              id="staff-role"
+              className={SELECT_FIELD_CLASSNAME}
+              value={effectiveRoleId}
+              onChange={(event) => setRoleId(event.target.value)}
+            >
+              {(rolesQuery.data ?? []).map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.name} (Max {role.maxDiscountPercent}% disc.)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="staff-branch">Branch restriction</Label>
+            <select
+              id="staff-branch"
+              className={SELECT_FIELD_CLASSNAME}
+              value={branchId}
+              onChange={(event) => setBranchId(event.target.value)}
+            >
+              <option value="">All tenant branches</option>
+              {(branchesQuery.data ?? []).map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.code} — {branch.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setAddDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" disabled={createUserMutation.isPending}>
+              {createUserMutation.isPending ? "Saving..." : "Add Staff Member"}
+            </Button>
+          </div>
+        </form>
+      </SlideOverDrawer>
+
+      {/* Invite Existing User Drawer */}
+      <SlideOverDrawer
+        open={inviteDrawerOpen}
+        onClose={() => setInviteDrawerOpen(false)}
+        title="Invite Existing Platform User"
+        description="Send a single-use consent invitation without revealing external account profiles."
+        testId="users-invite-drawer"
+      >
+        <form onSubmit={handleSendInvite} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-email">Invitee email</Label>
+            <Input
+              id="invite-email"
+              type="email"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="manager@another-shop.local"
+              value={inviteEmail}
+              onChange={(event) => setInviteEmail(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-role">Role</Label>
+            <select
+              id="invite-role"
+              className={SELECT_FIELD_CLASSNAME}
+              value={effectiveInviteRoleId}
+              onChange={(event) => setInviteRoleId(event.target.value)}
+            >
+              {(rolesQuery.data ?? []).map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-branch">Branch restriction</Label>
+            <select
+              id="invite-branch"
+              className={SELECT_FIELD_CLASSNAME}
+              value={inviteBranchId}
+              onChange={(event) => setInviteBranchId(event.target.value)}
+            >
+              <option value="">All tenant branches</option>
+              {(branchesQuery.data ?? []).map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.code} — {branch.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setInviteDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" disabled={inviteMutation.isPending}>
+              {inviteMutation.isPending ? "Sending..." : "Send Invitation"}
+            </Button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { I18nProvider } from "@/i18n/i18n-provider";
 import { AuthProvider } from "@/providers/auth-provider";
 import { PreferencesProvider } from "@/providers/preferences-provider";
 import { QueryProvider } from "@/providers/query-provider";
+import { ToastProvider } from "@/providers/toast-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <QueryProvider>
           <AuthProvider>
             <PreferencesProvider>
-              <I18nProvider>{children}</I18nProvider>
+              <I18nProvider>
+                <ToastProvider>{children}</ToastProvider>
+              </I18nProvider>
             </PreferencesProvider>
           </AuthProvider>
         </QueryProvider>

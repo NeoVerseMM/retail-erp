@@ -4,6 +4,7 @@ import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, RotateCcw, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { PageHeader } from "@/components/erp-ui";
 import { DemoResetDialog } from "@/components/erp-shell/demo-reset-dialog";
 import { ResponsiveTableWrapper, SELECT_FIELD_CLASSNAME } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -331,11 +332,58 @@ export default function AdminSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-          {t.pages.settings.title}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">{t.pages.settings.subtitle}</p>
+      <PageHeader
+        eyebrow={t.domains.admin}
+        title={t.pages.settings.title}
+        subtitle={t.pages.settings.subtitle}
+      />
+
+      <div
+        role="region"
+        aria-label="Settings sections"
+        className="flex flex-wrap items-center gap-2"
+      >
+        <a
+          href="#settings-preferences"
+          data-erp-control="true"
+          className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          {t.settings.personalPreferencesTitle}
+        </a>
+        <a
+          href="#settings-workspaces"
+          data-erp-control="true"
+          className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          {t.settings.workspacesTitle}
+        </a>
+        {canReadSettings ? (
+          <>
+            <a
+              href="#settings-fiscal"
+              data-erp-control="true"
+              className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Fiscal &amp; Operational
+            </a>
+            <a
+              href="#settings-sequences"
+              data-erp-control="true"
+              className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Number Sequences
+            </a>
+          </>
+        ) : null}
+        {canReadRoles ? (
+          <a
+            href="#settings-roles"
+            data-erp-control="true"
+            className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            RBAC Roles
+          </a>
+        ) : null}
       </div>
 
       {feedbackError ? (
@@ -352,7 +400,7 @@ export default function AdminSettingsPage() {
       ) : null}
 
       {/* 1. My Personal ERP Preferences (Accessible to ALL authenticated staff) */}
-      <Card data-testid="personal-preferences-card">
+      <Card id="settings-preferences" data-testid="personal-preferences-card">
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle>{t.settings.personalPreferencesTitle}</CardTitle>
@@ -468,7 +516,7 @@ export default function AdminSettingsPage() {
       </Card>
 
       {/* 2. Environment Workspaces & Demo Reset */}
-      <Card data-testid="workspaces-card">
+      <Card id="settings-workspaces" data-testid="workspaces-card">
         <CardHeader>
           <CardTitle>{t.settings.workspacesTitle}</CardTitle>
           <CardDescription>{t.settings.workspacesDesc}</CardDescription>
@@ -601,7 +649,7 @@ export default function AdminSettingsPage() {
 
       {canReadSettings ? (
         <>
-          <Card>
+          <Card id="settings-fiscal">
             <CardHeader>
               <CardTitle>Tenant Financial &amp; Operational Settings</CardTitle>
               <CardDescription>
@@ -745,7 +793,7 @@ export default function AdminSettingsPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card id="settings-sequences">
             <CardHeader>
               <CardTitle id="number-sequences-heading">
                 Document Number Sequences (OBD-10)
@@ -834,7 +882,7 @@ export default function AdminSettingsPage() {
       ) : null}
 
       {canReadRoles ? (
-        <Card>
+        <Card id="settings-roles">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle id="roles-overview-heading">RBAC Roles &amp; Discount Ceilings</CardTitle>
