@@ -37,10 +37,10 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const VARIANT_STYLES: Record<ToastVariant, string> = {
-  success: "border-emerald-300/80 dark:border-emerald-500/45",
-  info: "border-blue-300/80 dark:border-blue-500/45",
-  warning: "border-amber-300/80 dark:border-amber-500/45",
-  error: "border-rose-300/80 dark:border-rose-500/45",
+  success: "border-[var(--status-success-border)]",
+  info: "border-[var(--status-info-border)]",
+  warning: "border-[var(--status-warning-border)]",
+  error: "border-[var(--status-danger-border)]",
 };
 
 function ToastIcon({ variant }: { readonly variant: ToastVariant }) {
@@ -48,28 +48,28 @@ function ToastIcon({ variant }: { readonly variant: ToastVariant }) {
     case "success":
       return (
         <CheckCircle2
-          className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+          className="mt-0.5 size-4 shrink-0 text-[var(--status-success-fg)]"
           aria-hidden="true"
         />
       );
     case "warning":
       return (
         <TriangleAlert
-          className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400"
+          className="mt-0.5 size-4 shrink-0 text-[var(--status-warning-fg)]"
           aria-hidden="true"
         />
       );
     case "error":
       return (
         <XCircle
-          className="mt-0.5 size-4 shrink-0 text-rose-700 dark:text-rose-400"
+          className="mt-0.5 size-4 shrink-0 text-[var(--status-danger-fg)]"
           aria-hidden="true"
         />
       );
     default:
       return (
         <Info
-          className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-400"
+          className="mt-0.5 size-4 shrink-0 text-[var(--accent-interactive)]"
           aria-hidden="true"
         />
       );
@@ -198,7 +198,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
         {toasts.map((item) => (
           <div
             key={item.id}
-            className={`erp-toast-card erp-glass-elevated flex items-start justify-between gap-2.5 rounded-xl border p-3 text-[var(--text-primary)] ${VARIANT_STYLES[item.variant]}`}
+            className={`erp-toast-card erp-surface-elevated flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] border p-3 text-[var(--text-primary)] ${VARIANT_STYLES[item.variant]}`}
             data-testid={`erp-toast-${item.variant}`}
           >
             <div className="flex min-w-0 items-start gap-2.5">
@@ -206,9 +206,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
               <div className="min-w-0">
                 <p className="text-sm font-semibold">{item.title}</p>
                 {item.description ? (
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                    {item.description}
-                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{item.description}</p>
                 ) : null}
               </div>
             </div>
@@ -216,7 +214,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
               type="button"
               onClick={() => dismissToast(item.id)}
               aria-label={`Dismiss notification: ${item.title}`}
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
             >
               <X className="size-4" aria-hidden="true" />
             </button>

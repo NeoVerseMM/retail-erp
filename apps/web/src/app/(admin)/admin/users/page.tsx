@@ -538,7 +538,7 @@ function UsersPageContent() {
             <Card>
               <CardHeader>
                 <CardTitle id="staff-table-heading" className="flex items-center gap-2 text-base">
-                  <Users className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                  <Users className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
                   <span>Tenant Staff Directory</span>
                 </CardTitle>
                 <CardDescription>
@@ -603,7 +603,7 @@ function UsersPageContent() {
                               {canReadRoles ? (
                                 <td
                                   data-label={sp.accessSummaryHeader}
-                                  className="text-xs tabular-nums text-slate-600 dark:text-slate-300"
+                                  className="text-xs tabular-nums text-[var(--text-secondary)]"
                                 >
                                   {accessSummary
                                     ? `${accessSummary.permissionCodes.length} ${sp.permissionCountSuffix} · ${sp.maxDiscountPrefix} ${accessSummary.maxDiscountPercent}%`
@@ -644,7 +644,7 @@ function UsersPageContent() {
 
                                     {canWriteUsers ? (
                                       member.isOwner ? (
-                                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                                        <span className="text-xs text-[var(--text-muted)]">
                                           {sp.protectedLabel}
                                         </span>
                                       ) : isSelf ? null : member.status === "ACTIVE" ? (
@@ -719,7 +719,7 @@ function UsersPageContent() {
                 <div>
                   <CardTitle id="roles-table-heading" className="flex items-center gap-2 text-base">
                     <ShieldCheck
-                      className="size-4 text-blue-600 dark:text-blue-400"
+                      className="size-4 text-[var(--accent-interactive)]"
                       aria-hidden="true"
                     />
                     <span>{sp.rolesDirectoryTitle}</span>
@@ -773,11 +773,11 @@ function UsersPageContent() {
                           return (
                             <tr key={role.id}>
                               <td data-label={t.table.role}>
-                                <div className="font-medium text-slate-900 dark:text-slate-100">
+                                <div className="font-medium text-[var(--text-primary)]">
                                   {role.name}
                                 </div>
                                 {role.description ? (
-                                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  <p className="text-xs text-[var(--text-muted)]">
                                     {role.description}
                                   </p>
                                 ) : null}
@@ -801,7 +801,7 @@ function UsersPageContent() {
                               </td>
                               <td data-label="Permissions">
                                 <div className="space-y-1">
-                                  <span className="text-xs font-semibold text-slate-700 tabular-nums dark:text-slate-200">
+                                  <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
                                     {role.permissionCodes.length}
                                     {permissionsCatalog.length > 0
                                       ? ` / ${permissionsCatalog.length}`
@@ -812,13 +812,13 @@ function UsersPageContent() {
                                     {previewCodes.map((code) => (
                                       <span
                                         key={code}
-                                        className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                        className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
                                       >
                                         {code}
                                       </span>
                                     ))}
                                     {remainingCount > 0 ? (
-                                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                      <span className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                                         +{remainingCount} more
                                       </span>
                                     ) : null}
@@ -829,7 +829,7 @@ function UsersPageContent() {
                                 <div className="flex flex-wrap items-center gap-2">
                                   {ownerRole ? (
                                     <>
-                                      <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                                      <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
                                         <Lock className="size-3" aria-hidden="true" />
                                         {sp.protectedLabel}
                                       </span>

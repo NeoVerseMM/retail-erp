@@ -124,6 +124,13 @@ describe("ERP I18n dictionaries and bilingual helpers", () => {
         h1My: "ဆိုင်အချက်အလက်နှင့် စနစ်ဆက်တင်များ",
       },
       {
+        key: "designSystem",
+        navEn: "Design System",
+        navMy: "ဒီဇိုင်းစနစ်",
+        h1En: "Design System",
+        h1My: "ဒီဇိုင်းစနစ် (Design System)",
+      },
+      {
         key: "profile",
         navEn: "My Profile & Password",
         navMy: "ကိုယ်ရေးအချက်အလက်နှင့် စကားဝှက်",

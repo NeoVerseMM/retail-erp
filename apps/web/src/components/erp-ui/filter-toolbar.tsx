@@ -26,7 +26,7 @@ export function FilterToolbar({
   const inputId = searchInputId ?? generatedId;
 
   return (
-    <div className="erp-glass-card flex flex-col gap-2 rounded-xl px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+    <div className="erp-surface-card flex flex-col gap-2 rounded-[var(--radius-card)] px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         {onSearchChange !== undefined ? (
           <search aria-label={searchLabel} className="relative min-w-[200px] flex-1 sm:max-w-xs">
@@ -34,7 +34,7 @@ export function FilterToolbar({
               {searchLabel}
             </label>
             <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
               aria-hidden="true"
             />
             <input
@@ -43,14 +43,14 @@ export function FilterToolbar({
               value={searchValue ?? ""}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder={searchPlaceholder}
-              className="min-h-8 h-8 w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-input)] pr-7 pl-8 text-xs text-slate-900 backdrop-blur-xs transition-colors placeholder:text-slate-400 hover:border-blue-500/60 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none sm:text-[13px] dark:text-slate-100 dark:placeholder:text-slate-400 dark:hover:border-blue-400/60 dark:focus-visible:ring-blue-400"
+              className="min-h-8 h-8 w-full rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] pr-7 pl-8 text-xs text-[var(--text-primary)] transition-colors placeholder:text-[var(--text-muted)] hover:border-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:text-[13px]"
             />
             {searchValue ? (
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
                 aria-label="Clear search"
-                className="absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-slate-500 transition-colors hover:bg-blue-500/10 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-blue-400/15 dark:hover:text-slate-100"
+                className="absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               >
                 <X className="size-3.5" aria-hidden="true" />
               </button>
@@ -62,7 +62,7 @@ export function FilterToolbar({
 
       <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
         {summaryText ? (
-          <span className="erp-glass-subtle rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-700 tabular-nums dark:text-slate-200">
+          <span className="erp-surface-subtle rounded-[var(--radius-control-web)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
             {summaryText}
           </span>
         ) : null}

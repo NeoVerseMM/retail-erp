@@ -53,14 +53,11 @@ export function ModalDialog({
       <div className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
           <div className="min-w-0">
-            <h2
-              id={headingId}
-              className="text-base font-semibold text-slate-900 dark:text-slate-100"
-            >
+            <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
               {title}
             </h2>
             {description ? (
-              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{description}</p>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{description}</p>
             ) : null}
           </div>
           <Button

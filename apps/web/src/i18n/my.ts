@@ -43,6 +43,7 @@ export const myDictionary: ErpDictionary = {
     users: "ဝန်ထမ်းနှင့် လုပ်ပိုင်ခွင့်",
     imports: "Excel စာရင်းသွင်းခြင်း",
     settings: "ဆိုင်ဆက်တင်များ",
+    designSystem: "ဒီဇိုင်းစနစ်",
     profile: "ကိုယ်ရေးအချက်အလက်နှင့် စကားဝှက်",
     auditLogs: "လုပ်ဆောင်ချက် မှတ်တမ်း",
   },
@@ -107,6 +108,10 @@ export const myDictionary: ErpDictionary = {
     settings: {
       title: "ဆိုင်အချက်အလက်နှင့် စနစ်ဆက်တင်များ",
       subtitle: "ဆိုင်တံဆိပ်နှင့် ပြေစာအချက်အလက်၊ KBZPay/WavePay ဖုန်းနံပါတ်၊ ကိုယ်ပိုင်ဆက်တင်နှင့် လုပ်ငန်းခွင်များ။",
+    },
+    designSystem: {
+      title: "ဒီဇိုင်းစနစ် (Design System)",
+      subtitle: "Web နှင့် Mobile အတွက် တူညီသော အရောင်တိုကင်များ၊ စာလုံးအရွယ်အစား၊ UI အစိတ်အပိုင်းများနှင့် အသုံးပြုပုံလမ်းညွှန်။",
     },
     profile: {
       title: "ကိုယ်ရေးအချက်အလက်နှင့် စကားဝှက်",
@@ -537,13 +542,10 @@ export const myDictionary: ErpDictionary = {
     savingRole: "သိမ်းဆည်းနေသည်...",
     staffAccessEditTitle: "ဝန်ထမ်း ခွင့်ပြုချက်နှင့် ရာထူး ပြင်ဆင်မည်",
     staffAccessViewTitle: "ဝန်ထမ်း ခွင့်ပြုချက် အကျဉ်းချုပ်",
-    staffAccessDesc:
-      "ရာထူးများ၊ ဆိုင်ခွဲကန့်သတ်ချက်များ သတ်မှတ်ပြီး ရရှိမည့် လုပ်ပိုင်ခွင့်များကို စစ်ဆေးပါ။",
-    selfPrivilegeLockedAlert:
-      "သင့်ကိုယ်ပိုင် ရာထူးသတ်မှတ်ချက် သို့မဟုတ် Owner အဆင့်ကို ဤနေရာမှ ပြောင်းလဲ၍မရပါ။",
+    staffAccessDesc: "ရာထူးများ၊ ဆိုင်ခွဲကန့်သတ်ချက်များ သတ်မှတ်ပြီး ရရှိမည့် လုပ်ပိုင်ခွင့်များကို စစ်ဆေးပါ။",
+    selfPrivilegeLockedAlert: "သင့်ကိုယ်ပိုင် ရာထူးသတ်မှတ်ချက် သို့မဟုတ် Owner အဆင့်ကို ဤနေရာမှ ပြောင်းလဲ၍မရပါ။",
     ownerProtectedAlert: "Owner အကောင့်တစ်ခု၏ ရာထူးနှင့် အခွင့်အရေးများကို ဆိုင်ရှင် (Owner) သာ ပြင်ဆင်နိုင်ပါသည်။",
-    readOnlyAccessAlert:
-      "ကြည့်ရှုခွင့်သာ ရှိပါသည်။ ပြင်ဆင်ရန် ဝန်ထမ်းစီမံခန့်ခွဲခွင့် (users.write) လိုအပ်ပါသည်။",
+    readOnlyAccessAlert: "ကြည့်ရှုခွင့်သာ ရှိပါသည်။ ပြင်ဆင်ရန် ဝန်ထမ်းစီမံခန့်ခွဲခွင့် (users.write) လိုအပ်ပါသည်။",
     roleAssignmentsLegend: "ရာထူးနှင့် ဆိုင်ခွဲ သတ်မှတ်ချက်များ",
     roleAssignmentRoleLabel: "ရာထူး",
     roleAssignmentBranchLabel: "ဆိုင်ခွဲ ကန့်သတ်ချက်",
@@ -551,8 +553,7 @@ export const myDictionary: ErpDictionary = {
     removeAssignment: "ဖယ်ရှားမည်",
     addAssignment: "ရာထူးထပ်ထည့်မည်",
     ownerPrivilegeCheckbox: "ဆိုင်ရှင် (Owner) အခွင့်အရေး ပေးမည် (ကန့်သတ်ချက်မရှိ)",
-    ownerPrivilegeHint:
-      "Owner များသည် ဆိုင်ခွဲအားလုံး၊ ဆက်တင်များနှင့် ဝန်ထမ်းခွင့်ပြုချက်အားလုံးကို စီမံခန့်ခွဲနိုင်ပါသည်။",
+    ownerPrivilegeHint: "Owner များသည် ဆိုင်ခွဲအားလုံး၊ ဆက်တင်များနှင့် ဝန်ထမ်းခွင့်ပြုချက်အားလုံးကို စီမံခန့်ခွဲနိုင်ပါသည်။",
     effectiveAccessTitle: "လက်ရှိ ရရှိမည့် ခွင့်ပြုချက် အကြိုမြင်ကွင်း",
     effectiveScopeAllBranches: "ဆိုင်ခွဲအားလုံး",
     effectiveScopeRestrictedPrefix: "ကန့်သတ်ထားသော ဆိုင်ခွဲများ:",

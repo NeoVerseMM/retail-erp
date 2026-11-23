@@ -106,14 +106,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: colors.primary,
+                            color: colors.accentSoft,
+                            border: Border.all(color: colors.border),
                             borderRadius: BorderRadius.circular(AppRadius.control),
                           ),
-                          child: Icon(
-                            Icons.storefront_outlined,
-                            color: colors.onPrimary,
-                            size: 24,
-                          ),
+                          child: Icon(Icons.storefront_outlined, color: colors.accent, size: 24),
                         ),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
@@ -125,10 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 child: Text(
                                   l10n.appTitle,
                                   style: AppTypography.withMyanmarSafety(
-                                    AppTypography.pageTitle(
-                                      colors.textPrimary,
-                                      myanmar: isMyanmar,
-                                    ),
+                                    AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
                                   ),
                                 ),
                               ),
@@ -138,10 +132,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ? l10n.customerPortalSignIn
                                     : l10n.staffMobileWorkspace,
                                 style: AppTypography.withMyanmarSafety(
-                                  AppTypography.bodyStrong(
-                                    colors.accent,
-                                    myanmar: isMyanmar,
-                                  ),
+                                  AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
                                 ),
                               ),
                               const SizedBox(height: 1),

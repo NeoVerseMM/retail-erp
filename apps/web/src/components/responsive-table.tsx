@@ -47,4 +47,4 @@ export function PermissionDeniedAlert({
 }
 
 export const SELECT_FIELD_CLASSNAME =
-  "erp-select inline-block min-h-8 h-8 w-full truncate rounded-md border border-[var(--border-default)] bg-[var(--bg-input)] pl-2.5 pr-7 py-1 text-xs sm:text-[13px] leading-normal text-slate-900 backdrop-blur-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-100 dark:focus-visible:ring-blue-400";
+  "erp-select inline-block min-h-8 h-8 w-full truncate rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] pl-2.5 pr-7 py-1 text-xs sm:text-[13px] leading-normal text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50";

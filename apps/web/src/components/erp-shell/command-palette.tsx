@@ -177,19 +177,19 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   function renderIcon(icon: CommandItem["icon"]) {
     switch (icon) {
       case "layout":
-        return <LayoutGrid className="h-4 w-4 text-slate-500 dark:text-slate-400" />;
+        return <LayoutGrid className="h-4 w-4 text-[var(--text-muted)]" />;
       case "theme":
         return preferences.themeMode === "DARK" ? (
-          <Moon className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+          <Moon className="h-4 w-4 text-[var(--text-muted)]" />
         ) : (
-          <Sun className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+          <Sun className="h-4 w-4 text-[var(--text-muted)]" />
         );
       case "locale":
-        return <Globe className="h-4 w-4 text-slate-500 dark:text-slate-400" />;
+        return <Globe className="h-4 w-4 text-[var(--text-muted)]" />;
       case "workspace":
-        return <Building2 className="h-4 w-4 text-slate-500 dark:text-slate-400" />;
+        return <Building2 className="h-4 w-4 text-[var(--text-muted)]" />;
       default:
-        return <ArrowRight className="h-4 w-4 text-slate-500 dark:text-slate-400" />;
+        return <ArrowRight className="h-4 w-4 text-[var(--text-muted)]" />;
     }
   }
 
@@ -207,8 +207,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       <div className="space-y-2.5 p-3">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
           <div className="flex items-center gap-2">
-            <Search className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-            <h2 id={headingId} className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <Search className="h-4 w-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+            <h2 id={headingId} className="text-sm font-semibold text-[var(--text-primary)]">
               {t.shell.commandPaletteTitle}
             </h2>
           </div>
@@ -251,9 +251,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           }}
         />
 
-        <div className="erp-glass-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-md">
+        <div className="erp-surface-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-[var(--radius-control-web)]">
           {filtered.length === 0 ? (
-            <p className="p-3 text-center text-xs text-slate-500 dark:text-slate-400">
+            <p className="p-3 text-center text-xs text-[var(--text-muted)]">
               {t.shell.commandPaletteEmpty}
             </p>
           ) : (
@@ -268,26 +268,22 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   onMouseEnter={() => setActiveIndex(idx)}
                   className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[13px] transition-colors ${
                     isSelected
-                      ? "bg-blue-600/12 text-blue-950 dark:bg-blue-500/20 dark:text-blue-50"
-                      : "bg-transparent text-slate-800 hover:bg-blue-500/8 dark:text-slate-200 dark:hover:bg-blue-400/12"
+                      ? "bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
+                      : "bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
                   }`}
                 >
                   <span className="flex items-center gap-2">
                     {renderIcon(item.icon)}
                     <span className="font-medium">{item.label}</span>
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {item.category}
-                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)]">{item.category}</span>
                 </button>
               );
             })
           )}
         </div>
 
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          {t.shell.commandPaletteHint}
-        </p>
+        <p className="text-[11px] text-[var(--text-muted)]">{t.shell.commandPaletteHint}</p>
       </div>
     </dialog>
   );

@@ -18,6 +18,7 @@
     "@radix-ui/react-label": "2.1.17",
     "@radix-ui/react-slot": "1.5.0",
     "@retail-erp/api-client": "workspace:*",
+    "@retail-erp/design-tokens": "workspace:*",
     "@retail-erp/shared-utils": "workspace:*",
     "@tanstack/react-query": "5.108.1",
     "class-variance-authority": "0.7.1",

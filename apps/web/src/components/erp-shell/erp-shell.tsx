@@ -54,13 +54,11 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   const breadcrumbs = (
     <nav
       aria-label={t.shell.breadcrumbsLabel}
-      className="mb-2 flex flex-wrap items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400"
+      className="mb-2 flex flex-wrap items-center gap-1 text-[11px] text-[var(--text-muted)]"
     >
       <span>{t.domains[currentModule.domain]}</span>
       <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
-      <span className="font-semibold text-blue-700 dark:text-blue-400">
-        {t.nav[currentModule.key]}
-      </span>
+      <span className="font-semibold text-[var(--text-primary)]">{t.nav[currentModule.key]}</span>
     </nav>
   );
 
@@ -150,19 +148,19 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
         <aside
           data-testid="erp-drawer-sidebar"
           data-collapsed={isCollapsed ? "true" : "false"}
-          className={`erp-glass-sidebar hidden shrink-0 flex-col border-r transition-[width] duration-200 print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
+          className={`erp-surface-sidebar hidden shrink-0 flex-col border-r transition-[width] duration-150 print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
             isCollapsed ? "w-14" : "w-56"
           }`}
         >
           <div className="flex min-h-12 items-center border-b border-[var(--border-subtle)] px-2.5">
             <Link
               href="/admin"
-              className={`flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-xs font-semibold text-slate-900 sm:text-[13px] dark:text-slate-100 ${
+              className={`flex min-w-0 items-center gap-2 rounded-[var(--radius-control-web)] px-1 py-1 text-xs font-semibold text-[var(--text-primary)] sm:text-[13px] ${
                 isCollapsed ? "mx-auto justify-center" : ""
               }`}
               title={tenant.name}
             >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-[11px] font-bold text-white shadow-[0_2px_8px_rgba(37,99,235,0.35)]">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-primary)] text-[11px] font-bold text-[var(--accent-primary-ink)]">
                 {tenant.name.slice(0, 2).toUpperCase()}
               </span>
               {!isCollapsed ? <span className="truncate">{tenant.name}</span> : null}
@@ -176,7 +174,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             {domainGroups.map((group) => (
               <div key={group.domain} className="space-y-0.5">
                 {!isCollapsed ? (
-                  <p className="px-2 pb-0.5 text-[10px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                  <p className="px-2 pb-0.5 text-[11px] font-medium text-[var(--text-muted)]">
                     {t.domains[group.domain]}
                   </p>
                 ) : null}
@@ -191,22 +189,22 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                           title={t.nav[mod.key]}
                           aria-label={isCollapsed ? t.nav[mod.key] : undefined}
                           aria-current={active ? "page" : undefined}
-                          className={`relative flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${
+                          className={`relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-[13px] transition-colors ${
                             isCollapsed ? "justify-center" : ""
                           } ${
                             active
-                              ? "bg-blue-600/12 font-semibold text-blue-800 ring-1 ring-blue-600/25 dark:bg-blue-500/18 dark:text-blue-200 dark:ring-blue-400/30"
-                              : "font-medium text-slate-700 hover:bg-blue-500/8 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-blue-400/12 dark:hover:text-white"
+                              ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
+                              : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                           }`}
                         >
                           {active ? (
                             <span
                               aria-hidden="true"
-                              className="absolute inset-y-1.5 start-0.5 w-[3px] rounded-full bg-blue-600 dark:bg-blue-400"
+                              className="absolute inset-y-1.5 start-0.5 w-[2.5px] rounded-full bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
                             />
                           ) : null}
                           <Icon
-                            className={`size-4 shrink-0 ${active ? "text-blue-600 dark:text-blue-400" : ""}`}
+                            className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                             aria-hidden="true"
                           />
                           <span className={isCollapsed ? "sr-only" : "truncate"}>
@@ -227,12 +225,12 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                 href="/admin/profile"
                 data-testid="sidebar-user-profile-link"
                 title={t.shell.myProfileLinkLabel}
-                className="block rounded-lg px-2 py-1.5 text-xs text-slate-500 transition-colors hover:bg-blue-500/10 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-blue-400/12 dark:hover:text-slate-100"
+                className="block rounded-[var(--radius-control-web)] px-2 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               >
-                <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                <p className="truncate font-semibold text-[var(--text-primary)]">
                   {session.user.fullName}
                 </p>
-                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="truncate text-[11px] text-[var(--text-muted)]">
                   {roleLabel} · {session.user.email}
                 </p>
               </Link>

@@ -227,35 +227,35 @@ export default function MyProfilePage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <UserCircle className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <UserCircle className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
               <span>{p.personalCardTitle}</span>
             </CardTitle>
             <CardDescription>{p.personalCardDesc}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="erp-glass-subtle grid grid-cols-1 gap-2.5 rounded-lg p-3 text-xs sm:grid-cols-2">
+            <div className="erp-surface-subtle grid grid-cols-1 gap-2.5 rounded-lg p-3 text-xs sm:grid-cols-2">
               <div className="min-w-0 sm:col-span-2">
-                <p className="font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
                   {p.emailLabel}
                 </p>
-                <p className="mt-1 font-mono break-words text-slate-900 dark:text-slate-100">
+                <p className="mt-1 font-mono break-words text-[var(--text-primary)]">
                   {serverProfile?.email ?? session?.user.email ?? "-"}
                 </p>
               </div>
               <div className="min-w-0">
-                <p className="font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
                   {p.roleLabel}
                 </p>
-                <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-blue-500/35 bg-blue-500/12 px-2 py-0.5 font-semibold whitespace-nowrap text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/20 dark:text-blue-200">
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2 py-0.5 font-semibold whitespace-nowrap text-[var(--accent-interactive)]">
                   <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
                   <span>{roleDisplay}</span>
                 </span>
               </div>
               <div className="min-w-0">
-                <p className="font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
                   {p.workspaceLabel}
                 </p>
-                <span className="erp-glass-subtle mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 font-medium text-slate-800 dark:text-slate-100">
+                <span className="erp-surface-subtle mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 font-medium text-[var(--text-primary)]">
                   <Store className="size-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{activeTenant?.name ?? "-"}</span>
                 </span>
@@ -340,7 +340,7 @@ export default function MyProfilePage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <KeyRound className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
               <span>{p.securityCardTitle}</span>
             </CardTitle>
             <CardDescription>{p.securityCardDesc}</CardDescription>
@@ -388,7 +388,7 @@ export default function MyProfilePage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="absolute top-1 right-1 h-8 px-2 text-xs text-slate-600 dark:text-slate-300"
+                    className="absolute top-1 right-1 h-8 px-2 text-xs text-[var(--text-secondary)]"
                     aria-pressed={showCurrentPassword}
                     aria-label={showCurrentPassword ? t.auth.hidePassword : t.auth.showPassword}
                     onClick={() => setShowCurrentPassword((prev) => !prev)}
@@ -405,7 +405,7 @@ export default function MyProfilePage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="new-password">{p.newPasswordLabel}</Label>
-                <p id="new-password-hint" className="text-xs text-slate-500 dark:text-slate-400">
+                <p id="new-password-hint" className="text-xs text-[var(--text-muted)]">
                   {p.passwordRuleHint}
                 </p>
                 <div className="relative">
@@ -430,7 +430,7 @@ export default function MyProfilePage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="absolute top-1 right-1 h-8 px-2 text-xs text-slate-600 dark:text-slate-300"
+                    className="absolute top-1 right-1 h-8 px-2 text-xs text-[var(--text-secondary)]"
                     aria-pressed={showNewPassword}
                     aria-label={showNewPassword ? t.auth.hidePassword : t.auth.showPassword}
                     onClick={() => setShowNewPassword((prev) => !prev)}
@@ -468,7 +468,7 @@ export default function MyProfilePage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="absolute top-1 right-1 h-8 px-2 text-xs text-slate-600 dark:text-slate-300"
+                    className="absolute top-1 right-1 h-8 px-2 text-xs text-[var(--text-secondary)]"
                     aria-pressed={showConfirmPassword}
                     aria-label={showConfirmPassword ? t.auth.hidePassword : t.auth.showPassword}
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
@@ -503,13 +503,13 @@ export default function MyProfilePage() {
             <CardTitle className="text-base">{p.quickPreferencesTitle}</CardTitle>
             <CardDescription>{p.quickPreferencesDesc}</CardDescription>
           </div>
-          <span className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+          <span className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
             {isSavingPreferences ? t.settings.savingPreferences : t.settings.preferencesSaved}
           </span>
         </CardHeader>
         <CardContent className="grid gap-3.5 md:grid-cols-3">
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
               {t.shell.layoutLabel}
             </p>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t.shell.layoutLabel}>
@@ -525,8 +525,8 @@ export default function MyProfilePage() {
                     onClick={() => void updatePreferences({ navigationLayout: opt.value })}
                     className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
                       active
-                        ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:border-blue-500 dark:bg-blue-500 dark:text-white"
-                        : "border-[var(--border-subtle)] bg-white/45 text-slate-700 hover:border-blue-500/35 hover:bg-blue-500/8 dark:bg-slate-900/35 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
                     }`}
                   >
                     <Icon className="size-4" aria-hidden="true" />
@@ -538,7 +538,7 @@ export default function MyProfilePage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
               {t.shell.themeLabel}
             </p>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t.shell.themeLabel}>
@@ -554,8 +554,8 @@ export default function MyProfilePage() {
                     onClick={() => void updatePreferences({ themeMode: opt.value })}
                     className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
                       active
-                        ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:border-blue-500 dark:bg-blue-500 dark:text-white"
-                        : "border-[var(--border-subtle)] bg-white/45 text-slate-700 hover:border-blue-500/35 hover:bg-blue-500/8 dark:bg-slate-900/35 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
                     }`}
                   >
                     <Icon className="size-4" aria-hidden="true" />
@@ -567,7 +567,7 @@ export default function MyProfilePage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
               {t.shell.localeLabel}
             </p>
             <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={t.shell.localeLabel}>
@@ -578,8 +578,8 @@ export default function MyProfilePage() {
                 onClick={() => void updatePreferences({ locale: "EN" })}
                 className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                   preferences.locale === "EN"
-                    ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:border-blue-500 dark:bg-blue-500 dark:text-white"
-                    : "border-[var(--border-subtle)] bg-white/45 text-slate-700 hover:border-blue-500/35 hover:bg-blue-500/8 dark:bg-slate-900/35 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
                 }`}
               >
                 {preferences.locale === "EN" ? (
@@ -594,8 +594,8 @@ export default function MyProfilePage() {
                 onClick={() => void updatePreferences({ locale: "MY" })}
                 className={`font-myanmar flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs leading-relaxed font-semibold transition-colors ${
                   preferences.locale === "MY"
-                    ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:border-blue-500 dark:bg-blue-500 dark:text-white"
-                    : "border-[var(--border-subtle)] bg-white/45 text-slate-700 hover:border-blue-500/35 hover:bg-blue-500/8 dark:bg-slate-900/35 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
                 }`}
               >
                 {preferences.locale === "MY" ? (

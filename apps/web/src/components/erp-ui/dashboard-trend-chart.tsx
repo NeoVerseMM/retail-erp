@@ -68,7 +68,7 @@ export function DashboardTrendChart({
 
   if (data.length === 0) {
     return (
-      <p className="erp-glass-subtle rounded-lg border border-dashed px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-300">
+      <p className="erp-surface-subtle rounded-[var(--radius-control)] border border-dashed px-4 py-6 text-center text-xs text-[var(--text-secondary)]">
         {emptyLabel}
       </p>
     );
@@ -94,20 +94,20 @@ export function DashboardTrendChart({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
         <div className="flex items-center gap-3.5">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="inline-block size-2 rounded-xs bg-blue-600 dark:bg-blue-400" />
+            <span className="inline-block size-2 rounded-xs bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]" />
             {salesLabel}
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="inline-block size-2 rounded-xs bg-amber-500 dark:bg-amber-400" />
+            <span className="inline-block size-2 rounded-xs bg-[var(--status-warning-fg)]" />
             {expensesLabel}
           </span>
         </div>
 
         {activePoint ? (
-          <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">
+          <span className="font-medium text-[var(--text-primary)] tabular-nums">
             {activePoint.date}: {formatMoneyDisplay(activePoint.netSales, scale, currency)}
             {activePoint.expenses
               ? ` · ${expensesLabel}: ${formatMoneyDisplay(activePoint.expenses, scale, currency)}`
@@ -116,9 +116,9 @@ export function DashboardTrendChart({
         ) : null}
       </div>
 
-      <div className="erp-glass-subtle rounded-lg px-2.5 pt-2 pb-1.5">
+      <div className="erp-surface-subtle rounded-[var(--radius-control)] px-2.5 pt-2 pb-1.5">
         <div className="mb-1 flex items-center justify-end">
-          <span className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+          <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
             Max: {maxLabel}
           </span>
         </div>
@@ -153,21 +153,19 @@ export function DashboardTrendChart({
                 title={summary}
                 aria-label={summary}
                 className={`erp-chart-bar group relative z-10 flex h-full min-w-0 flex-1 items-end justify-center gap-0.5 rounded-t px-px transition-colors focus-visible:outline-none ${
-                  isSelected
-                    ? "bg-blue-500/15 dark:bg-blue-500/20"
-                    : "hover:bg-blue-500/10 dark:hover:bg-blue-400/10"
+                  isSelected ? "bg-[var(--accent-soft-bg)]" : "hover:bg-[var(--accent-soft-bg)]"
                 }`}
               >
                 <div
                   style={{ height: `${salesHeight}%` }}
-                  className={`w-full max-w-2.5 rounded-t-xs bg-blue-600 transition-opacity group-hover:opacity-90 dark:bg-blue-400 ${
+                  className={`w-full max-w-2.5 rounded-t-xs bg-[var(--accent-primary)] transition-opacity group-hover:opacity-85 dark:bg-[var(--accent-interactive)] ${
                     salesHeight === "0" ? "opacity-0" : ""
                   }`}
                 />
                 {point.expenses !== undefined ? (
                   <div
                     style={{ height: `${expenseHeight}%` }}
-                    className={`w-full max-w-2.5 rounded-t-xs bg-amber-500 transition-opacity group-hover:opacity-90 dark:bg-amber-400 ${
+                    className={`w-full max-w-2.5 rounded-t-xs bg-[var(--status-warning-fg)] opacity-85 transition-opacity group-hover:opacity-100 ${
                       expenseHeight === "0" ? "opacity-0" : ""
                     }`}
                   />
@@ -179,7 +177,7 @@ export function DashboardTrendChart({
 
         <div
           aria-hidden="true"
-          className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-600 tabular-nums dark:text-slate-300"
+          className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[var(--text-muted)] tabular-nums"
         >
           {tickIndices.map((idx) => {
             const point = data[idx];

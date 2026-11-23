@@ -268,7 +268,7 @@ export default function AdminInventoryPage() {
               ))}
             </select>
 
-            <label className="erp-glass-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
+            <label className="erp-surface-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
               <input
                 type="checkbox"
                 checked={lowStockOnly}
@@ -370,7 +370,7 @@ export default function AdminInventoryPage() {
             id="stock-movements-heading"
             className="flex items-center gap-2 text-sm sm:text-base"
           >
-            <ArrowUpDown className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <ArrowUpDown className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
             <span>Recent Stock Movements Ledger</span>
           </CardTitle>
           <CardDescription>
@@ -401,7 +401,7 @@ export default function AdminInventoryPage() {
                     <tr key={mov.id}>
                       <td
                         data-label={t.table.date}
-                        className="text-xs text-slate-600 dark:text-slate-300"
+                        className="text-xs text-[var(--text-secondary)]"
                       >
                         {new Date(mov.createdAt).toLocaleString()}
                       </td>

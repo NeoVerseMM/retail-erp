@@ -461,7 +461,7 @@ export default function AdminExpensesPage() {
             <div
               role="tablist"
               aria-label="Expense views"
-              className="erp-glass-subtle flex items-center rounded-lg p-0.5"
+              className="erp-surface-subtle flex items-center rounded-lg p-0.5"
             >
               <button
                 type="button"
@@ -470,8 +470,8 @@ export default function AdminExpensesPage() {
                 onClick={() => setActiveTab("expenses")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "expenses"
-                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Receipt className="size-3.5" aria-hidden="true" />
@@ -484,8 +484,8 @@ export default function AdminExpensesPage() {
                 onClick={() => setActiveTab("categories")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "categories"
-                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <FolderTree className="size-3.5" aria-hidden="true" />
@@ -668,11 +668,11 @@ export default function AdminExpensesPage() {
                       {expenses.map((exp) => (
                         <tr key={exp.id}>
                           <td data-label="Expense #">
-                            <div className="font-mono text-xs font-semibold whitespace-nowrap text-slate-900 dark:text-slate-100">
+                            <div className="font-mono text-xs font-semibold whitespace-nowrap text-[var(--text-primary)]">
                               {exp.expenseNumber}
                             </div>
                             {exp.description ? (
-                              <div className="text-xs text-slate-600 dark:text-slate-300">
+                              <div className="text-xs text-[var(--text-secondary)]">
                                 {exp.description}
                               </div>
                             ) : null}
@@ -686,7 +686,7 @@ export default function AdminExpensesPage() {
                           <td data-label={t.table.category}>{exp.categoryName}</td>
                           <td
                             data-label="Incurred At"
-                            className="text-xs whitespace-nowrap text-slate-600 dark:text-slate-300"
+                            className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                           >
                             {new Date(exp.incurredAt).toLocaleString()}
                           </td>
@@ -699,7 +699,7 @@ export default function AdminExpensesPage() {
                           <td data-label={t.table.status}>
                             <StatusBadge status={exp.status} label={localizeStatus(exp.status)} />
                             {exp.voidReason ? (
-                              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                              <p className="mt-1 text-xs text-[var(--text-muted)]">
                                 Void: {exp.voidReason}
                               </p>
                             ) : null}
@@ -731,7 +731,7 @@ export default function AdminExpensesPage() {
                                 Attach Receipt
                               </Button>
                             ) : (
-                              <span className="text-xs text-slate-500 dark:text-slate-400">—</span>
+                              <span className="text-xs text-[var(--text-muted)]">—</span>
                             )}
                           </td>
                           <td data-label={t.table.actions}>
@@ -748,7 +748,7 @@ export default function AdminExpensesPage() {
                                 Void
                               </Button>
                             ) : (
-                              <span className="text-xs text-slate-500 dark:text-slate-400">—</span>
+                              <span className="text-xs text-[var(--text-muted)]">—</span>
                             )}
                           </td>
                         </tr>
@@ -759,7 +759,7 @@ export default function AdminExpensesPage() {
               )}
 
               {meta && meta.totalPages > 1 ? (
-                <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+                <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <span>
                     Page {meta.page} of {meta.totalPages} ({meta.totalItems} total)
                   </span>
@@ -826,7 +826,7 @@ export default function AdminExpensesPage() {
                       placeholder={t.common.secondaryNamePlaceholder}
                     />
                   </div>
-                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+                  <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
                     <input
                       type="checkbox"
                       checked={newCategoryActive}
@@ -852,7 +852,7 @@ export default function AdminExpensesPage() {
                   Rename, activate/deactivate, or archive unused buckets.
                 </CardDescription>
               </div>
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+              <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
                 <input
                   type="checkbox"
                   checked={includeArchivedCats}
@@ -913,11 +913,11 @@ export default function AdminExpensesPage() {
                               </form>
                             ) : (
                               <div>
-                                <div className="font-medium text-slate-900 dark:text-slate-100">
+                                <div className="font-medium text-[var(--text-primary)]">
                                   {catLabel.primary}
                                 </div>
                                 {catLabel.secondary ? (
-                                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                                  <div className="text-xs text-[var(--text-muted)]">
                                     {catLabel.secondary}
                                   </div>
                                 ) : null}
@@ -936,7 +936,7 @@ export default function AdminExpensesPage() {
                           </td>
                           <td
                             data-label={t.table.date}
-                            className="text-xs text-slate-600 dark:text-slate-300"
+                            className="text-xs text-[var(--text-secondary)]"
                           >
                             {new Date(cat.createdAt).toLocaleDateString()}
                           </td>
@@ -979,7 +979,7 @@ export default function AdminExpensesPage() {
                                 </Button>
                               </div>
                             ) : (
-                              <span className="text-xs text-slate-500 dark:text-slate-400">—</span>
+                              <span className="text-xs text-[var(--text-muted)]">—</span>
                             )}
                           </td>
                         </tr>
@@ -1071,7 +1071,7 @@ export default function AdminExpensesPage() {
             />
           </div>
 
-          <div className="erp-glass-subtle space-y-2 rounded-xl p-3 sm:col-span-2">
+          <div className="erp-surface-subtle space-y-2 rounded-xl p-3 sm:col-span-2">
             <Label htmlFor="exp-receipt-file">Receipt Image / PDF (optional)</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Input

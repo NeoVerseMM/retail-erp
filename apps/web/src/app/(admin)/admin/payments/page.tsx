@@ -389,7 +389,7 @@ export default function PaymentsPage() {
           <div
             role="tablist"
             aria-label="Payment and receipt tabs"
-            className="erp-glass-subtle flex items-center rounded-lg p-0.5"
+            className="erp-surface-subtle flex items-center rounded-lg p-0.5"
           >
             <button
               type="button"
@@ -398,8 +398,8 @@ export default function PaymentsPage() {
               onClick={() => setActiveTab("payments")}
               className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 activeTab === "payments"
-                  ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                  : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
+                  ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
               }`}
             >
               <CreditCard className="size-3.5" aria-hidden="true" />
@@ -412,8 +412,8 @@ export default function PaymentsPage() {
               onClick={() => setActiveTab("receipts")}
               className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 activeTab === "receipts"
-                  ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                  : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
+                  ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
               }`}
             >
               <Receipt className="size-3.5" aria-hidden="true" />
@@ -502,7 +502,7 @@ export default function PaymentsPage() {
                         <option value="OTHER">{localizeStatus("OTHER")}</option>
                       </select>
                       {selectedCustomer && !selectedCustomer.isWalkIn ? (
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-[var(--text-muted)]">
                           {loyaltyAccountQuery.data?.programActive
                             ? `Loyalty balance: ${loyaltyAccountQuery.data.currentBalance} pts`
                             : "Standard credit/AR settlement"}
@@ -545,8 +545,8 @@ export default function PaymentsPage() {
                   </div>
 
                   {openInvoices.length > 0 ? (
-                    <div className="erp-glass-subtle rounded-xl p-3">
-                      <p className="mb-2.5 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                    <div className="erp-surface-subtle rounded-xl p-3">
+                      <p className="mb-2.5 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
                         Open Invoices for Allocation
                       </p>
                       <div className="space-y-2">
@@ -556,7 +556,7 @@ export default function PaymentsPage() {
                             className="grid items-center gap-2 text-xs sm:grid-cols-3"
                           >
                             <div className="sm:col-span-2">
-                              <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                              <span className="font-mono font-semibold text-[var(--text-primary)]">
                                 {inv.invoiceNumber ?? inv.id}
                               </span>{" "}
                               — Outstanding:{" "}
@@ -778,7 +778,7 @@ export default function PaymentsPage() {
                           </td>
                           <td
                             data-label="Issued At"
-                            className="text-xs whitespace-nowrap text-slate-600 dark:text-slate-300"
+                            className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                           >
                             {new Date(rcp.issuedAt).toLocaleString()}
                           </td>
@@ -834,10 +834,10 @@ export default function PaymentsPage() {
               {allocateInvoices.map((inv) => (
                 <div
                   key={inv.id}
-                  className="erp-glass-subtle grid items-center gap-2 rounded-lg p-2.5 text-xs sm:grid-cols-3"
+                  className="erp-surface-subtle grid items-center gap-2 rounded-lg p-2.5 text-xs sm:grid-cols-3"
                 >
                   <div className="sm:col-span-2">
-                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="font-mono font-semibold text-[var(--text-primary)]">
                       {inv.invoiceNumber ?? inv.id}
                     </span>{" "}
                     (Open: {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)})

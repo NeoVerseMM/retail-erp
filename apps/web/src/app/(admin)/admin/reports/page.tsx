@@ -51,15 +51,13 @@ function KpiTile({
   readonly hint?: string;
 }) {
   return (
-    <div className="erp-glass-subtle rounded-lg border-t-2 border-t-blue-500/70 p-2.5 dark:border-t-blue-400/70">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        {label}
-      </p>
-      <p className="tabular-nums mt-0.5 text-base font-semibold text-slate-900 sm:text-lg dark:text-slate-50">
+    <div className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5">
+      <p className="text-[11px] font-medium text-[var(--text-muted)]">{label}</p>
+      <p className="tabular-nums mt-0.5 text-base font-semibold text-[var(--text-primary)] sm:text-lg">
         {value}
       </p>
       {hint ? (
-        <p className="tabular-nums mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>
+        <p className="tabular-nums mt-0.5 text-[11px] text-[var(--text-muted)]">{hint}</p>
       ) : null}
     </div>
   );
@@ -296,7 +294,7 @@ export default function AdminReportsPage() {
   if (!canReadReports) {
     return (
       <div className="space-y-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
           {t.pages.reports.title}
         </h1>
         <PermissionDeniedAlert permission="reports.read" />
@@ -469,7 +467,7 @@ export default function AdminReportsPage() {
                   <ResponsiveTableWrapper headingId="sales-payments-heading">
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
-                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                        <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                           <th className="px-3 py-2">Method</th>
                           <th className="px-3 py-2">Count</th>
                           <th className="px-3 py-2">Total</th>
@@ -480,7 +478,7 @@ export default function AdminReportsPage() {
                           <tr>
                             <td
                               colSpan={3}
-                              className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                              className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
                               No customer payments in selected period.
                             </td>
@@ -489,7 +487,7 @@ export default function AdminReportsPage() {
                           salesQuery.data.paymentsByMethod.map((pm) => (
                             <tr
                               key={pm.paymentMethod}
-                              className="border-b border-slate-100 dark:border-slate-800"
+                              className="border-b border-[var(--border-subtle)]"
                             >
                               <td className="px-3 py-2 font-medium whitespace-nowrap">
                                 {pm.paymentMethod}
@@ -521,7 +519,7 @@ export default function AdminReportsPage() {
                   <ResponsiveTableWrapper headingId="sales-top-products-heading">
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
-                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                        <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                           <th className="px-3 py-2">SKU</th>
                           <th className="px-3 py-2">Product</th>
                           <th className="px-3 py-2">Net Qty</th>
@@ -533,7 +531,7 @@ export default function AdminReportsPage() {
                           <tr>
                             <td
                               colSpan={4}
-                              className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                              className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
                               No product sales in selected period.
                             </td>
@@ -542,7 +540,7 @@ export default function AdminReportsPage() {
                           salesQuery.data.topProducts.map((tp) => (
                             <tr
                               key={tp.productId}
-                              className="border-b border-slate-100 dark:border-slate-800"
+                              className="border-b border-[var(--border-subtle)]"
                             >
                               <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
                                 {tp.sku}
@@ -576,7 +574,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="sales-daily-heading">
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                         <th className="px-3 py-2">Date</th>
                         <th className="px-3 py-2">Invoices</th>
                         <th className="px-3 py-2">Gross Sales</th>
@@ -589,17 +587,14 @@ export default function AdminReportsPage() {
                         <tr>
                           <td
                             colSpan={5}
-                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
                             No daily activity in selected date range.
                           </td>
                         </tr>
                       ) : (
                         salesQuery.data.dailySeries.map((day) => (
-                          <tr
-                            key={day.date}
-                            className="border-b border-slate-100 dark:border-slate-800"
-                          >
+                          <tr key={day.date} className="border-b border-[var(--border-subtle)]">
                             <td className="px-3 py-2 font-medium whitespace-nowrap">{day.date}</td>
                             <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                               {day.invoiceCount}
@@ -635,7 +630,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : salesQuery.isLoading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading sales summary...</p>
+          <p className="text-sm text-[var(--text-muted)]">Loading sales summary...</p>
         ) : null}
       </div>
 
@@ -761,7 +756,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="rep-inv-table-heading">
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                         <th className="px-3 py-2">Branch</th>
                         <th className="px-3 py-2">SKU</th>
                         <th className="px-3 py-2">Product</th>
@@ -777,7 +772,7 @@ export default function AdminReportsPage() {
                         <tr>
                           <td
                             colSpan={8}
-                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
                             No inventory items match the selected filter.
                           </td>
@@ -786,7 +781,7 @@ export default function AdminReportsPage() {
                         inventoryQuery.data.data.map((row) => (
                           <tr
                             key={`${row.branchId}-${row.productId}`}
-                            className="border-b border-slate-100 dark:border-slate-800"
+                            className="border-b border-[var(--border-subtle)]"
                           >
                             <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
                               {row.branchCode}
@@ -797,7 +792,7 @@ export default function AdminReportsPage() {
                             <td className="px-3 py-2">
                               <div>{row.productName}</div>
                               {row.categoryName ? (
-                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                <p className="text-xs text-[var(--text-muted)]">
                                   {row.categoryName}
                                 </p>
                               ) : null}
@@ -831,7 +826,7 @@ export default function AdminReportsPage() {
                                 className={
                                   row.isLowStock
                                     ? "rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
-                                    : "text-xs text-slate-600 dark:text-slate-300"
+                                    : "text-xs text-[var(--text-secondary)]"
                                 }
                               >
                                 {row.isLowStock
@@ -847,7 +842,7 @@ export default function AdminReportsPage() {
                 </ResponsiveTableWrapper>
 
                 {inventoryQuery.data.meta.totalPages > 1 ? (
-                  <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+                  <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                     <span>
                       Page {inventoryQuery.data.meta.page} of {inventoryQuery.data.meta.totalPages}
                     </span>
@@ -877,9 +872,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : inventoryQuery.isLoading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Loading inventory valuation...
-          </p>
+          <p className="text-sm text-[var(--text-muted)]">Loading inventory valuation...</p>
         ) : null}
       </div>
 
@@ -956,7 +949,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="rep-ar-table-heading">
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                         <th className="px-3 py-2">Customer</th>
                         <th className="px-3 py-2">Open Inv</th>
                         <th className="px-3 py-2">Current</th>
@@ -972,17 +965,14 @@ export default function AdminReportsPage() {
                         <tr>
                           <td
                             colSpan={8}
-                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
                             No open customer receivables as of {arQuery.data.asOfDate}.
                           </td>
                         </tr>
                       ) : (
                         arQuery.data.customers.map((c) => (
-                          <tr
-                            key={c.customerId}
-                            className="border-b border-slate-100 dark:border-slate-800"
-                          >
+                          <tr key={c.customerId} className="border-b border-[var(--border-subtle)]">
                             <td className="px-3 py-2 font-medium">
                               {c.customerCode} — {c.customerName}
                             </td>
@@ -1041,7 +1031,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : arQuery.isLoading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading AR aging...</p>
+          <p className="text-sm text-[var(--text-muted)]">Loading AR aging...</p>
         ) : null}
       </div>
 
@@ -1107,7 +1097,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="rep-ap-table-heading">
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                         <th className="px-3 py-2">Supplier</th>
                         <th className="px-3 py-2">Terms</th>
                         <th className="px-3 py-2">Open POs</th>
@@ -1124,17 +1114,14 @@ export default function AdminReportsPage() {
                         <tr>
                           <td
                             colSpan={9}
-                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
                             No open supplier payables as of {apQuery.data.asOfDate}.
                           </td>
                         </tr>
                       ) : (
                         apQuery.data.suppliers.map((s) => (
-                          <tr
-                            key={s.supplierId}
-                            className="border-b border-slate-100 dark:border-slate-800"
-                          >
+                          <tr key={s.supplierId} className="border-b border-[var(--border-subtle)]">
                             <td className="px-3 py-2 font-medium">
                               {s.supplierCode} — {s.supplierName}
                             </td>
@@ -1196,7 +1183,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : apQuery.isLoading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading AP aging...</p>
+          <p className="text-sm text-[var(--text-muted)]">Loading AP aging...</p>
         ) : null}
       </div>
 
@@ -1310,7 +1297,7 @@ export default function AdminReportsPage() {
                   <ResponsiveTableWrapper headingId="rep-exp-cat-heading">
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
-                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                        <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                           <th className="px-3 py-2">Category</th>
                           <th className="px-3 py-2">Count</th>
                           <th className="px-3 py-2">Total</th>
@@ -1322,7 +1309,7 @@ export default function AdminReportsPage() {
                           <tr>
                             <td
                               colSpan={4}
-                              className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                              className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
                               No posted expenses in period.
                             </td>
@@ -1331,7 +1318,7 @@ export default function AdminReportsPage() {
                           expensesQuery.data.byCategory.map((c) => (
                             <tr
                               key={c.categoryId}
-                              className="border-b border-slate-100 dark:border-slate-800"
+                              className="border-b border-[var(--border-subtle)]"
                             >
                               <td className="px-3 py-2 font-medium">{c.categoryName}</td>
                               <td className="px-3 py-2 whitespace-nowrap tabular-nums">
@@ -1364,7 +1351,7 @@ export default function AdminReportsPage() {
                   <ResponsiveTableWrapper headingId="rep-exp-branch-heading">
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
-                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                        <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                           <th className="px-3 py-2">Branch / Month</th>
                           <th className="px-3 py-2">Count</th>
                           <th className="px-3 py-2">Total</th>
@@ -1372,10 +1359,7 @@ export default function AdminReportsPage() {
                       </thead>
                       <tbody>
                         {expensesQuery.data.byBranch.map((b) => (
-                          <tr
-                            key={b.branchId}
-                            className="border-b border-slate-100 dark:border-slate-800"
-                          >
+                          <tr key={b.branchId} className="border-b border-[var(--border-subtle)]">
                             <td className="px-3 py-2 font-medium">
                               {b.branchCode} — {b.branchName}
                             </td>
@@ -1394,7 +1378,7 @@ export default function AdminReportsPage() {
                         {expensesQuery.data.byMonth.map((m) => (
                           <tr
                             key={m.month}
-                            className="border-b border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40"
+                            className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]"
                           >
                             <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
                               {m.month}
@@ -1419,7 +1403,7 @@ export default function AdminReportsPage() {
             </div>
           </>
         ) : expensesQuery.isLoading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading expenses report...</p>
+          <p className="text-sm text-[var(--text-muted)]">Loading expenses report...</p>
         ) : null}
       </div>
 
@@ -1503,7 +1487,7 @@ export default function AdminReportsPage() {
                 <ResponsiveTableWrapper headingId="rep-loy-top-heading">
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
-                      <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      <tr className="border-b border-[var(--border-default)] text-xs text-[var(--text-muted)]">
                         <th className="px-3 py-2">Customer</th>
                         <th className="px-3 py-2">Current Balance</th>
                         <th className="px-3 py-2">Lifetime Earned</th>
@@ -1515,7 +1499,7 @@ export default function AdminReportsPage() {
                         <tr>
                           <td
                             colSpan={4}
-                            className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
+                            className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
                             No customer loyalty accounts found.
                           </td>
@@ -1524,7 +1508,7 @@ export default function AdminReportsPage() {
                         loyaltyQuery.data.topAccounts.map((acc) => (
                           <tr
                             key={acc.customerId}
-                            className="border-b border-slate-100 dark:border-slate-800"
+                            className="border-b border-[var(--border-subtle)]"
                           >
                             <td className="px-3 py-2 font-medium">
                               {acc.customerCode} — {acc.customerName}
@@ -1548,7 +1532,7 @@ export default function AdminReportsPage() {
             </Card>
           </>
         ) : loyaltyQuery.isLoading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading loyalty report...</p>
+          <p className="text-sm text-[var(--text-muted)]">Loading loyalty report...</p>
         ) : null}
       </div>
     </div>

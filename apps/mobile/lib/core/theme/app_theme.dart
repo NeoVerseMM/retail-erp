@@ -69,7 +69,9 @@ abstract final class AppTheme {
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: colors.accentSoft,
-        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
         height: isMyanmar ? 72 : 62,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
@@ -150,7 +152,10 @@ abstract final class AppTheme {
         fillColor: colors.surfaceSubtle,
         constraints: const BoxConstraints(minHeight: AppTouchTarget.minSize),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: AppTouchTarget.minSize),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 42,
+          minHeight: AppTouchTarget.minSize,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
           borderSide: BorderSide(color: colors.border),

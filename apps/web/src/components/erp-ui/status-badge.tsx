@@ -4,6 +4,7 @@ export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral";
 
 const TONE_MAP: Record<string, StatusTone> = {
   COMPLETED: "success",
+  FINALIZED: "success",
   PAID: "success",
   POSTED: "success",
   RECEIVED: "success",
@@ -12,6 +13,7 @@ const TONE_MAP: Record<string, StatusTone> = {
   SETTLED: "success",
   APPROVED: "success",
   LIVE: "info",
+  MIGRATED: "info",
   OPEN: "info",
   ORDERED: "info",
   UAT: "info",
@@ -23,6 +25,7 @@ const TONE_MAP: Record<string, StatusTone> = {
   PARKED: "warning",
   LOW_STOCK: "warning",
   OVERDUE: "danger",
+  REVERSED: "danger",
   VOIDED: "danger",
   CANCELLED: "danger",
   RETURNED: "danger",
@@ -37,14 +40,14 @@ const TONE_MAP: Record<string, StatusTone> = {
 
 const TONE_CLASSES: Record<StatusTone, string> = {
   success:
-    "border-emerald-300/80 bg-emerald-50/85 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200",
+    "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]",
   warning:
-    "border-amber-300/80 bg-amber-50/85 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200",
+    "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]",
   danger:
-    "border-rose-300/80 bg-rose-50/85 text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200",
-  info: "border-blue-300/80 bg-blue-50/85 text-blue-900 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-blue-200",
+    "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]",
+  info: "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-fg)]",
   neutral:
-    "border-slate-300/80 bg-slate-100/85 text-slate-800 dark:border-slate-600/50 dark:bg-slate-700/35 dark:text-slate-200",
+    "border-[var(--status-neutral-border)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]",
 };
 
 function ToneIcon({ tone }: { readonly tone: StatusTone }) {
@@ -76,7 +79,7 @@ export function StatusBadge({ status, label, tone, className = "" }: StatusBadge
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] leading-tight font-semibold whitespace-nowrap backdrop-blur-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] dark:shadow-none ${TONE_CLASSES[resolvedTone]} ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] leading-tight font-semibold whitespace-nowrap ${TONE_CLASSES[resolvedTone]} ${className}`.trim()}
     >
       {normalized === "INACTIVE" || normalized === "ARCHIVED" ? (
         <MinusCircle className="size-3 shrink-0" aria-hidden="true" />

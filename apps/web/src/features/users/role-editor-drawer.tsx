@@ -292,10 +292,7 @@ function RoleEditorForm({
               {fieldErrors.maxDiscountPercent}
             </p>
           ) : (
-            <p
-              id="role-editor-discount-hint"
-              className="text-xs text-slate-500 dark:text-slate-400"
-            >
+            <p id="role-editor-discount-hint" className="text-xs text-[var(--text-muted)]">
               {sp.maxDiscountHint}
             </p>
           )}
@@ -334,7 +331,7 @@ function RoleEditorForm({
 
       <section className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+          <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
             {selectedSet.size} / {permissions.length} {sp.permissionsSelectedSummary}
           </p>
           {!isReadOnly ? (
@@ -360,7 +357,7 @@ function RoleEditorForm({
           </Label>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--text-muted)]"
               aria-hidden="true"
             />
             <Input
@@ -376,9 +373,9 @@ function RoleEditorForm({
         </div>
 
         {permissionsLoading ? (
-          <p className="py-4 text-sm text-slate-500 dark:text-slate-400">{t.actions.loading}</p>
+          <p className="py-4 text-sm text-[var(--text-muted)]">{t.actions.loading}</p>
         ) : groupedDomains.length === 0 ? (
-          <p className="rounded-md border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <p className="rounded-md border border-dashed border-[var(--border-default)] p-4 text-center text-sm text-[var(--text-muted)]">
             {sp.noMatchingPermissions}
           </p>
         ) : (
@@ -395,13 +392,13 @@ function RoleEditorForm({
                 <fieldset
                   key={group.key}
                   data-testid={`perm-group-${group.key}`}
-                  className="rounded-lg erp-glass-subtle p-2.5"
+                  className="rounded-lg erp-surface-subtle p-2.5"
                 >
-                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-700 uppercase dark:text-slate-200">
+                  <legend className="px-1 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
                     {groupLabel}
                   </legend>
 
-                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2 dark:border-slate-800">
+                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
                     <div className="flex items-center gap-2.5">
                       <input
                         id={groupToggleId}
@@ -418,12 +415,12 @@ function RoleEditorForm({
                       />
                       <label
                         htmlFor={groupToggleId}
-                        className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-medium text-slate-700 dark:text-slate-200"
+                        className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-medium text-[var(--text-secondary)]"
                       >
                         {sp.groupSelectAllPrefix} {groupLabel}
                       </label>
                     </div>
-                    <span className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                    <span className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
                       {selectedInGroup} / {groupCodes.length}
                     </span>
                   </div>
@@ -435,7 +432,7 @@ function RoleEditorForm({
                       return (
                         <div
                           key={perm.code}
-                          className="flex items-start gap-2.5 rounded-md px-2 py-1 hover:bg-blue-500/8 dark:hover:bg-blue-400/12"
+                          className="flex items-start gap-2.5 rounded-md px-2 py-1 hover:bg-[var(--bg-surface-muted)]"
                         >
                           <input
                             id={inputId}
@@ -450,10 +447,10 @@ function RoleEditorForm({
                             htmlFor={inputId}
                             className="flex min-h-[44px] flex-1 cursor-pointer flex-col justify-center py-1 text-xs"
                           >
-                            <span className="font-medium text-slate-900 dark:text-slate-100">
+                            <span className="font-medium text-[var(--text-primary)]">
                               {perm.description}
                             </span>
-                            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
                               {perm.code}
                             </span>
                           </label>

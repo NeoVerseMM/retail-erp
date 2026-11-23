@@ -261,8 +261,10 @@ export default function AdminDashboardPage() {
           </span>
         }
         badge={
-          <span className="erp-glass-subtle inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
-            <span className="font-mono font-semibold">{tenant.defaultCurrency}</span>
+          <span className="erp-surface-subtle inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="font-mono font-semibold text-[var(--text-primary)]">
+              {tenant.defaultCurrency}
+            </span>
             <span>({tenant.currencyScale} decimals)</span>
             <span className="hidden opacity-75 sm:inline">· {tenant.timezone}</span>
           </span>
@@ -273,7 +275,7 @@ export default function AdminDashboardPage() {
               <div
                 role="group"
                 aria-label="Date range"
-                className="erp-glass-subtle flex items-center rounded-lg p-0.5"
+                className="erp-surface-subtle flex items-center rounded-[var(--radius-control-web)] p-0.5"
               >
                 {(["7D", "30D", "MTD"] as const).map((preset) => {
                   const presetLabel =
@@ -290,10 +292,10 @@ export default function AdminDashboardPage() {
                       data-testid={`dashboard-range-${preset}`}
                       aria-pressed={active}
                       onClick={() => setDatePreset(preset)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      className={`rounded-[var(--radius-control-web)] px-2.5 py-1 text-xs font-medium transition-colors ${
                         active
-                          ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                          : "text-slate-600 hover:bg-blue-500/10 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-blue-400/15 dark:hover:text-white"
+                          ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                       }`}
                     >
                       {presetLabel}
@@ -303,7 +305,7 @@ export default function AdminDashboardPage() {
               </div>
 
               {canReadBranches ? (
-                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
                   <span className="sr-only">{t.dashboard.branchFilter}</span>
                   <select
                     aria-label={t.dashboard.branchFilter}
@@ -340,10 +342,10 @@ export default function AdminDashboardPage() {
                 {Array.from({ length: 6 }, (_, idx) => (
                   <Card key={`kpi-skel-${idx}`} variant="metric">
                     <CardHeader className="px-3 pt-2.5 pb-1">
-                      <div className="h-3 w-20 animate-pulse rounded bg-slate-200/75 dark:bg-slate-800/75" />
+                      <div className="h-3 w-20 animate-pulse rounded bg-[var(--border-subtle)]" />
                     </CardHeader>
                     <CardContent className="px-3 pb-2.5">
-                      <div className="h-6 w-28 animate-pulse rounded bg-slate-200/75 dark:bg-slate-800/75" />
+                      <div className="h-6 w-28 animate-pulse rounded bg-[var(--bg-surface-muted)]" />
                     </CardContent>
                   </Card>
                 ))}
@@ -357,58 +359,52 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-6">
                 {kpiCards.map((kpi) => {
                   const Icon = kpi.icon;
-                  const topAccentClass =
+                  const exceptionAccentClass =
                     kpi.tone === "danger"
-                      ? "border-t-rose-600 dark:border-t-rose-400"
+                      ? "border-s-[3px] border-s-[var(--status-danger-solid)]"
                       : kpi.tone === "warning"
-                        ? "border-t-amber-600 dark:border-t-amber-400"
-                        : kpi.tone === "positive"
-                          ? "border-t-emerald-600 dark:border-t-emerald-400"
-                          : "border-t-blue-600 dark:border-t-blue-400";
-                  const iconBoxClass =
+                        ? "border-s-[3px] border-s-[var(--status-warning-fg)]"
+                        : "";
+                  const iconToneClass =
                     kpi.tone === "danger"
-                      ? "bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                      ? "text-[var(--status-danger-fg)]"
                       : kpi.tone === "warning"
-                        ? "bg-amber-500/12 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
-                        : kpi.tone === "positive"
-                          ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                          : "bg-blue-500/12 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300";
+                        ? "text-[var(--status-warning-fg)]"
+                        : "text-[var(--text-muted)]";
                   const valueToneClass =
                     kpi.tone === "danger"
-                      ? "text-rose-700 dark:text-rose-300"
-                      : "text-slate-900 dark:text-slate-100";
+                      ? "text-[var(--status-danger-fg)]"
+                      : "text-[var(--text-primary)]";
                   const hintToneClass =
                     kpi.tone === "danger"
-                      ? "font-medium text-rose-700 dark:text-rose-300"
+                      ? "font-medium text-[var(--status-danger-fg)]"
                       : kpi.tone === "warning"
-                        ? "font-medium text-amber-800 dark:text-amber-300"
-                        : "text-slate-600 dark:text-slate-300";
+                        ? "font-medium text-[var(--status-warning-fg)]"
+                        : "text-[var(--text-muted)]";
 
                   return (
                     <Link
                       key={kpi.id}
                       href={kpi.href}
                       data-testid={`kpi-card-${kpi.id}`}
-                      className="group block rounded-xl focus-visible:outline-none"
+                      className="group block rounded-[var(--radius-card)] focus-visible:outline-none"
                     >
                       <Card
                         variant="metric"
-                        className={`h-full transition-[border-color,box-shadow] group-hover:border-blue-500/50 group-hover:shadow-md dark:group-hover:border-blue-400/60 ${topAccentClass}`}
+                        className={`h-full transition-[border-color] group-hover:border-[var(--border-default)] ${exceptionAccentClass}`}
                       >
                         <CardHeader className="flex flex-row items-center justify-between gap-1.5 space-y-0 px-3 pt-2.5 pb-1">
                           <div className="flex min-w-0 items-center gap-1.5">
-                            <span
-                              className={`inline-flex size-5 shrink-0 items-center justify-center rounded-md ${iconBoxClass}`}
+                            <Icon
+                              className={`size-3.5 shrink-0 ${iconToneClass}`}
                               aria-hidden="true"
-                            >
-                              <Icon className="size-3" />
-                            </span>
-                            <CardDescription className="line-clamp-2 text-[11px] leading-snug font-medium">
+                            />
+                            <CardDescription className="line-clamp-2 text-[11px] leading-snug font-medium text-[var(--text-secondary)]">
                               {kpi.label}
                             </CardDescription>
                           </div>
                           <ArrowUpRight
-                            className="size-3.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-600 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-blue-400"
+                            className="size-3.5 shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
                             aria-hidden="true"
                           />
                         </CardHeader>
@@ -430,10 +426,7 @@ export default function AdminDashboardPage() {
                 <Card className="xl:col-span-2">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-                      <TrendingUp
-                        className="size-4 text-blue-600 dark:text-blue-400"
-                        aria-hidden="true"
-                      />
+                      <TrendingUp className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                       {t.dashboard.sections.dailyTrendTitle}
                     </CardTitle>
                     <CardDescription>{t.dashboard.sections.dailyTrendDesc}</CardDescription>
@@ -454,10 +447,7 @@ export default function AdminDashboardPage() {
                 <Card variant="worklist">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-                      <BarChart3
-                        className="size-4 text-blue-600 dark:text-blue-400"
-                        aria-hidden="true"
-                      />
+                      <BarChart3 className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                       {t.dashboard.sections.paymentMixTitle}
                     </CardTitle>
                     <CardDescription>{t.dashboard.sections.paymentMixDesc}</CardDescription>
@@ -471,17 +461,17 @@ export default function AdminDashboardPage() {
                         return (
                           <div key={item.method} className="space-y-1">
                             <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="font-medium text-slate-800 dark:text-slate-200">
+                              <span className="font-medium text-[var(--text-secondary)]">
                                 {localizeStatus(item.method)} ({item.count})
                               </span>
-                              <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                                 {formatMoneyDisplay(item.amount, currencyScale, currency)}
                               </span>
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800/80">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
                               <div
                                 style={{ width: `${widthPct}%` }}
-                                className="h-full rounded-full bg-blue-600 dark:bg-blue-400"
+                                className="h-full rounded-full bg-[var(--accent-teal)]"
                               />
                             </div>
                           </div>
@@ -522,15 +512,15 @@ export default function AdminDashboardPage() {
                               return (
                                 <tr key={prod.productId}>
                                   <td data-label={t.table.name} className="min-w-[10rem]">
-                                    <div className="font-medium text-slate-900 dark:text-slate-100">
+                                    <div className="font-medium text-[var(--text-primary)]">
                                       {label.primary}
                                     </div>
                                     {label.secondary ? (
-                                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                                      <div className="text-xs text-[var(--text-muted)]">
                                         {label.secondary}
                                       </div>
                                     ) : null}
-                                    <div className="erp-glass-subtle mt-0.5 inline-block rounded px-1.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-slate-700 dark:text-slate-300">
+                                    <div className="erp-surface-subtle mt-0.5 inline-block rounded px-1.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-[var(--text-secondary)]">
                                       {prod.sku}
                                     </div>
                                   </td>
@@ -567,14 +557,14 @@ export default function AdminDashboardPage() {
                       className="flex items-center gap-2 text-base"
                     >
                       <AlertTriangle
-                        className="size-4 text-amber-600 dark:text-amber-400"
+                        className="size-4 text-[var(--status-warning-fg)]"
                         aria-hidden="true"
                       />
                       {t.dashboard.sections.lowStockTitle}
                     </CardTitle>
                     <Link
                       href="/admin/inventory"
-                      className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+                      className="text-xs font-medium text-[var(--accent-interactive)] hover:underline"
                     >
                       {t.dashboard.sections.viewInventory}
                     </Link>
@@ -606,16 +596,16 @@ export default function AdminDashboardPage() {
                                     {item.branchName}
                                   </td>
                                   <td data-label={t.table.name}>
-                                    <div className="font-medium text-slate-900 dark:text-slate-100">
+                                    <div className="font-medium text-[var(--text-primary)]">
                                       {label.primary}
                                     </div>
-                                    <div className="font-mono text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">
+                                    <div className="font-mono text-xs whitespace-nowrap text-[var(--text-muted)]">
                                       {item.sku}
                                     </div>
                                   </td>
                                   <td
                                     data-label={t.table.stock}
-                                    className="text-right font-mono text-xs font-semibold whitespace-nowrap text-amber-700 tabular-nums dark:text-amber-400"
+                                    className="text-right font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums"
                                   >
                                     {formatQuantityDisplay(item.quantityOnHand, quantityScale)}
                                   </td>
@@ -642,15 +632,12 @@ export default function AdminDashboardPage() {
                     id="dash-recent-invoices-heading"
                     className="flex items-center gap-2 text-sm sm:text-base"
                   >
-                    <Receipt
-                      className="size-4 text-blue-600 dark:text-blue-400"
-                      aria-hidden="true"
-                    />
+                    <Receipt className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                     {t.dashboard.sections.recentInvoicesTitle}
                   </CardTitle>
                   <Link
                     href="/admin/invoices"
-                    className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+                    className="text-xs font-medium text-[var(--accent-interactive)] hover:underline"
                   >
                     {t.dashboard.sections.viewAllInvoices}
                   </Link>
@@ -685,24 +672,24 @@ export default function AdminDashboardPage() {
                                 >
                                   <Link
                                     href="/admin/invoices"
-                                    className="text-blue-700 hover:underline dark:text-blue-400"
+                                    className="text-[var(--accent-interactive)] hover:underline"
                                   >
                                     {inv.invoiceNumber}
                                   </Link>
                                 </td>
                                 <td data-label={t.table.customer}>
-                                  <div className="font-medium text-slate-900 dark:text-slate-100">
+                                  <div className="font-medium text-[var(--text-primary)]">
                                     {customerLabel.primary}
                                   </div>
                                   {customerLabel.secondary ? (
-                                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                                    <div className="text-xs text-[var(--text-muted)]">
                                       {customerLabel.secondary}
                                     </div>
                                   ) : null}
                                 </td>
                                 <td
                                   data-label={t.table.date}
-                                  className="text-xs whitespace-nowrap text-slate-600 dark:text-slate-300"
+                                  className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                                 >
                                   {new Date(inv.issuedAt).toLocaleDateString()}
                                 </td>
@@ -753,7 +740,7 @@ export default function AdminDashboardPage() {
                 className="flex items-center gap-2 text-base"
               >
                 <ShoppingCart
-                  className="size-4 text-blue-600 dark:text-blue-400"
+                  className="size-4 text-[var(--accent-interactive)]"
                   aria-hidden="true"
                 />
                 <span>{t.dashboard.sections.quickLaunchpadTitle}</span>
@@ -765,30 +752,27 @@ export default function AdminDashboardPage() {
                 {hasPermission("sales.create") ? (
                   <Link
                     href="/admin/pos"
-                    className="erp-glass-subtle group flex flex-col justify-between rounded-xl border border-blue-500/30 border-s-4 border-s-blue-600 p-3.5 transition-[border-color,background-color,box-shadow] hover:border-blue-500 hover:bg-blue-500/10 md:col-span-6 dark:border-blue-400/30 dark:border-s-blue-400 dark:hover:border-blue-400 dark:hover:bg-blue-500/15"
+                    className="erp-surface-subtle group flex flex-col justify-between rounded-[var(--radius-card)] border border-[var(--border-subtle)] border-s-[3px] border-s-[var(--accent-primary)] p-3.5 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--accent-soft-bg)] md:col-span-6 dark:border-s-[var(--accent-interactive)]"
                   >
                     <div className="space-y-2">
                       <span
-                        className="inline-flex size-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs"
+                        className="inline-flex size-8 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                         aria-hidden="true"
                       >
                         <ShoppingCart className="size-4" />
                       </span>
                       <div className="space-y-0.5">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                           {t.dashboard.sections.openPosAction}
                         </h3>
-                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                           {t.pages.pos.subtitle}
                         </p>
                       </div>
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-xs font-semibold text-blue-700 dark:text-blue-400">
+                    <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-xs font-semibold text-[var(--accent-interactive)]">
                       <span>{t.nav.pos}</span>
-                      <ArrowUpRight
-                        className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
-                        aria-hidden="true"
-                      />
+                      <ArrowUpRight className="size-4" aria-hidden="true" />
                     </div>
                   </Link>
                 ) : null}
@@ -803,26 +787,26 @@ export default function AdminDashboardPage() {
                   {hasPermission("customers.read") ? (
                     <Link
                       href="/admin/customers"
-                      className="erp-glass-subtle group flex items-start justify-between gap-2.5 rounded-xl p-3 transition-[border-color,background-color] hover:border-blue-500/50 hover:bg-blue-500/8 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/12"
+                      className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
                     >
                       <div className="flex min-w-0 items-start gap-2.5">
                         <span
-                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/12 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400"
+                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                           aria-hidden="true"
                         >
                           <Users className="size-4" />
                         </span>
                         <div className="min-w-0">
-                          <h3 className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
+                          <h3 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
                             {t.dashboard.sections.openCustomersAction}
                           </h3>
-                          <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300">
+                          <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-[var(--text-secondary)]">
                             {t.pages.customers.subtitle}
                           </p>
                         </div>
                       </div>
                       <ArrowUpRight
-                        className="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-600 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-blue-400"
+                        className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
                         aria-hidden="true"
                       />
                     </Link>
@@ -830,26 +814,26 @@ export default function AdminDashboardPage() {
 
                   <Link
                     href="/admin/profile"
-                    className="erp-glass-subtle group flex items-start justify-between gap-2.5 rounded-xl p-3 transition-[border-color,background-color] hover:border-blue-500/50 hover:bg-blue-500/8 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/12"
+                    className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
                   >
                     <div className="flex min-w-0 items-start gap-2.5">
                       <span
-                        className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                        className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                         aria-hidden="true"
                       >
                         <UserCircle className="size-4" />
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
+                        <h3 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
                           {t.dashboard.sections.openProfileAction}
                         </h3>
-                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300">
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-[var(--text-secondary)]">
                           {t.pages.profile.subtitle}
                         </p>
                       </div>
                     </div>
                     <ArrowUpRight
-                      className="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-600 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-blue-400"
+                      className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
                       aria-hidden="true"
                     />
                   </Link>
@@ -878,17 +862,17 @@ export default function AdminDashboardPage() {
                         <Link
                           key={mod.key}
                           href={mod.href}
-                          className="erp-glass-subtle group flex items-start gap-2.5 rounded-lg p-2.5 transition-colors hover:border-blue-500/50 hover:bg-blue-500/8 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/12"
+                          className="erp-surface-subtle group flex items-start gap-2.5 rounded-[var(--radius-control-web)] p-2.5 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
                         >
                           <Icon
-                            className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-400"
+                            className="mt-0.5 size-4 shrink-0 text-[var(--accent-interactive)]"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-slate-900 sm:text-[13px] dark:text-slate-100">
+                            <p className="text-xs font-semibold text-[var(--text-primary)] sm:text-[13px]">
                               {t.nav[mod.key]}
                             </p>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--text-secondary)]">
                               {t.pages[mod.key].subtitle}
                             </p>
                           </div>
@@ -911,11 +895,11 @@ export default function AdminDashboardPage() {
           <div>
             <h2
               id="tiles-launchpad-heading"
-              className="text-base font-semibold text-slate-900 dark:text-slate-100"
+              className="text-base font-semibold text-[var(--text-primary)]"
             >
               {t.dashboard.sections.moduleTilesTitle}
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-[var(--text-secondary)]">
               {t.dashboard.sections.moduleTilesDesc}
             </p>
           </div>
@@ -923,7 +907,7 @@ export default function AdminDashboardPage() {
           <div className="space-y-3.5">
             {domainGroups.map((group) => (
               <div key={group.domain} className="space-y-1.5">
-                <h3 className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <h3 className="text-xs font-medium text-[var(--text-muted)]">
                   {t.domains[group.domain]}
                 </h3>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -935,23 +919,23 @@ export default function AdminDashboardPage() {
                         key={mod.key}
                         href={mod.href}
                         data-testid={`module-tile-${mod.key}`}
-                        className="erp-glass-card group flex flex-col justify-between rounded-xl p-3 transition-all hover:border-blue-500/70 hover:shadow-md dark:hover:border-blue-400/70"
+                        className="erp-surface-card group flex flex-col justify-between rounded-[var(--radius-card)] p-3 transition-colors hover:border-[var(--border-default)]"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <span className="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-700 transition-colors group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-500/15 dark:text-blue-300 dark:group-hover:bg-blue-600 dark:group-hover:text-white">
+                          <span className="flex size-8 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-colors group-hover:bg-[var(--accent-soft-bg)] group-hover:text-[var(--accent-interactive)]">
                             <Icon className="size-4" aria-hidden="true" />
                           </span>
                           {badgeInfo && badgeInfo.count > 0 ? (
-                            <span className="rounded-full border border-amber-300/80 bg-amber-50/85 px-2 py-0.5 text-[11px] font-semibold text-amber-900 tabular-nums dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+                            <span className="rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
                               {badgeInfo.count}
                             </span>
                           ) : null}
                         </div>
                         <div className="mt-2">
-                          <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                          <p className="text-[13px] font-semibold text-[var(--text-primary)]">
                             {t.nav[mod.key]}
                           </p>
-                          <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">
+                          <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--text-secondary)]">
                             {t.pages[mod.key].subtitle}
                           </p>
                         </div>

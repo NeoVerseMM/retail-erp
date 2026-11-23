@@ -86,7 +86,7 @@ export default function AdminAuditLogsPage() {
   if (!canReadAuditLogs) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
           {t.pages.auditLogs.title}
         </h1>
         <PermissionDeniedAlert permission="audit_logs.read" />
@@ -173,7 +173,7 @@ export default function AdminAuditLogsPage() {
           <ResponsiveTableWrapper headingId="audit-logs-heading">
             <table className="responsive-table dashboard-compact-table">
               <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                   <th className="px-3 py-2">Timestamp</th>
                   <th className="px-3 py-2">Action</th>
                   <th className="px-3 py-2">Entity</th>
@@ -185,10 +185,7 @@ export default function AdminAuditLogsPage() {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={6}
-                      className="px-3 py-6 text-center text-slate-500 dark:text-slate-400"
-                    >
+                    <td colSpan={6} className="px-3 py-6 text-center text-[var(--text-muted)]">
                       {auditQuery.isLoading
                         ? "Loading audit events..."
                         : "No audit log entries match the selected filter."}
@@ -200,27 +197,27 @@ export default function AdminAuditLogsPage() {
                     return (
                       <Fragment key={entry.id}>
                         <tr className="border-b border-[var(--border-subtle)] align-top">
-                          <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+                          <td className="px-3 py-2 text-xs text-[var(--text-secondary)]">
                             {new Date(entry.createdAt).toLocaleString()}
                           </td>
-                          <td className="px-3 py-2 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
+                          <td className="px-3 py-2 font-mono text-xs font-medium text-[var(--text-primary)]">
                             {entry.action}
                           </td>
                           <td className="px-3 py-2 text-xs">
-                            <div className="font-medium text-slate-800 dark:text-slate-200">
+                            <div className="font-medium text-[var(--text-primary)]">
                               {entry.entityType}
                             </div>
-                            <div className="font-mono text-slate-500 dark:text-slate-400">
+                            <div className="font-mono text-[var(--text-muted)]">
                               {entry.entityId}
                             </div>
                           </td>
                           <td className="px-3 py-2 text-xs">
                             <div>{entry.actorType}</div>
-                            <div className="font-mono text-slate-500 dark:text-slate-400">
+                            <div className="font-mono text-[var(--text-muted)]">
                               {entry.actorId.slice(0, 8)}...
                             </div>
                           </td>
-                          <td className="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-300">
+                          <td className="px-3 py-2 font-mono text-xs text-[var(--text-secondary)]">
                             {entry.requestId}
                           </td>
                           <td className="px-3 py-2">
@@ -236,24 +233,24 @@ export default function AdminAuditLogsPage() {
                           </td>
                         </tr>
                         {isExpanded ? (
-                          <tr className="border-b border-[var(--border-subtle)] bg-blue-500/[0.04] dark:bg-blue-950/20">
+                          <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]">
                             <td colSpan={6} className="p-3">
                               <div className="grid gap-3 md:grid-cols-2">
                                 <div>
-                                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
+                                  <p className="mb-1 text-xs font-semibold uppercase text-[var(--text-muted)]">
                                     Old Values
                                   </p>
-                                  <pre className="erp-glass-subtle max-h-56 overflow-auto rounded p-2 font-mono text-xs text-slate-800 dark:text-slate-200">
+                                  <pre className="erp-surface-subtle max-h-56 overflow-auto rounded p-2 font-mono text-xs text-[var(--text-primary)]">
                                     {entry.oldValues
                                       ? JSON.stringify(entry.oldValues, null, 2)
                                       : "null"}
                                   </pre>
                                 </div>
                                 <div>
-                                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
+                                  <p className="mb-1 text-xs font-semibold uppercase text-[var(--text-muted)]">
                                     New Values
                                   </p>
-                                  <pre className="erp-glass-subtle max-h-56 overflow-auto rounded p-2 font-mono text-xs text-slate-800 dark:text-slate-200">
+                                  <pre className="erp-surface-subtle max-h-56 overflow-auto rounded p-2 font-mono text-xs text-[var(--text-primary)]">
                                     {entry.newValues
                                       ? JSON.stringify(entry.newValues, null, 2)
                                       : "null"}
@@ -272,7 +269,7 @@ export default function AdminAuditLogsPage() {
           </ResponsiveTableWrapper>
 
           {meta && meta.totalPages > 1 ? (
-            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
               <span>
                 Page {meta.page} of {meta.totalPages} ({meta.totalItems} events)
               </span>

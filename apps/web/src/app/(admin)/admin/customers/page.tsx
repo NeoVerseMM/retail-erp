@@ -281,7 +281,7 @@ export default function CustomersPage() {
         searchPlaceholder="Filter by customer code, name, or phone..."
         summaryText={`${customers.length} customers`}
         filters={
-          <label className="erp-glass-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
+          <label className="erp-surface-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
             <input
               type="checkbox"
               checked={includeArchived}
@@ -338,14 +338,14 @@ export default function CustomersPage() {
                         >
                           <span>{customer.code}</span>
                           {customer.isWalkIn ? (
-                            <span className="erp-glass-subtle ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:text-slate-200">
+                            <span className="erp-surface-subtle ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                               Walk-In
                             </span>
                           ) : null}
                         </td>
                         <td
                           data-label={t.table.name}
-                          className="font-medium text-slate-900 dark:text-slate-100"
+                          className="font-medium text-[var(--text-primary)]"
                         >
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span>{custLabel.primary}</span>
@@ -354,7 +354,7 @@ export default function CustomersPage() {
                             ) : null}
                           </div>
                           {custLabel.secondary ? (
-                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-[var(--text-muted)]">
                               {custLabel.secondary}
                             </div>
                           ) : null}
@@ -395,19 +395,19 @@ export default function CustomersPage() {
                         </td>
                         <td data-label="Mobile Portal" className="text-xs">
                           {customer.isWalkIn ? (
-                            <span className="text-slate-400 dark:text-slate-500">N/A</span>
+                            <span className="text-[var(--text-muted)]">N/A</span>
                           ) : customer.portalAccount ? (
                             <div className="flex flex-col gap-1">
                               <StatusBadge
                                 status={customer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED"}
                                 label={customer.portalAccount.isActive ? "Active" : "Suspended"}
                               />
-                              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                              <span className="font-mono text-[11px] text-[var(--text-muted)]">
                                 {customer.portalAccount.phone}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-slate-500 dark:text-slate-400">Not enabled</span>
+                            <span className="text-[var(--text-muted)]">Not enabled</span>
                           )}
                         </td>
                         <td data-label={t.table.actions}>
@@ -607,7 +607,7 @@ export default function CustomersPage() {
             </div>
 
             {portalTarget.portalAccount ? (
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+              <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
                 <input
                   type="checkbox"
                   checked={portalActive}
@@ -637,7 +637,7 @@ export default function CustomersPage() {
         description="Available credit notes usable as CREDIT_NOTE tenders."
       >
         {creditsQuery.isLoading ? (
-          <p className="text-sm text-slate-600 dark:text-slate-300">Loading credit ledger...</p>
+          <p className="text-sm text-[var(--text-secondary)]">Loading credit ledger...</p>
         ) : creditsQuery.isError ? (
           <p className="text-sm text-rose-700 dark:text-rose-400">{creditsQuery.error.message}</p>
         ) : (creditsQuery.data?.length ?? 0) === 0 ? (
@@ -647,21 +647,19 @@ export default function CustomersPage() {
             {creditsQuery.data!.map((credit) => (
               <div
                 key={credit.id}
-                className="erp-glass-subtle flex items-center justify-between rounded-lg px-3 py-2 text-xs sm:text-[13px]"
+                className="erp-surface-subtle flex items-center justify-between rounded-lg px-3 py-2 text-xs sm:text-[13px]"
               >
                 <div>
-                  <p className="font-medium text-slate-900 dark:text-slate-100">
-                    {credit.sourceType}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="font-medium text-[var(--text-primary)]">{credit.sourceType}</p>
+                  <p className="text-xs text-[var(--text-muted)]">
                     Issued {new Date(credit.createdAt).toLocaleDateString()}
                   </p>
                 </div>
                 <div className="text-right font-mono tabular-nums">
-                  <p className="font-semibold text-slate-900 dark:text-slate-100">
+                  <p className="font-semibold text-[var(--text-primary)]">
                     Remaining: {formatMoneyDisplay(credit.remainingAmount, currencyScale, currency)}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-[var(--text-muted)]">
                     Original: {formatMoneyDisplay(credit.originalAmount, currencyScale, currency)}
                   </p>
                 </div>

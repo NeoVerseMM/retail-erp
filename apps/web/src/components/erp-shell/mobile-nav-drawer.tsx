@@ -148,18 +148,18 @@ export function MobileNavDrawer({
         <div ref={panelRef} className="nav-drawer-panel flex flex-col">
           <div className="flex items-start justify-between gap-2.5 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                 {tenantName}
               </p>
               {roleName ? (
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">{roleName}</p>
+                <p className="truncate text-xs text-[var(--text-muted)]">{roleName}</p>
               ) : null}
             </div>
             <button
               type="button"
               onClick={dismissDrawer}
               aria-label={t.shell.closeNavMenu}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -170,7 +170,7 @@ export function MobileNavDrawer({
               <nav aria-label={t.shell.primaryNavLabel} className="flex-1 space-y-3.5 px-2.5 py-3">
                 {domainGroups.map((group) => (
                   <div key={group.domain} className="space-y-0.5">
-                    <p className="px-2 pb-0.5 text-[10px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                    <p className="px-2 pb-0.5 text-[11px] font-medium text-[var(--text-muted)]">
                       {t.domains[group.domain]}
                     </p>
                     <ul className="space-y-0.5">
@@ -183,20 +183,20 @@ export function MobileNavDrawer({
                               href={mod.href}
                               aria-current={active ? "page" : undefined}
                               onClick={() => dialogRef.current?.close("navigate")}
-                              className={`relative flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${
+                              className={`relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-[13px] transition-colors ${
                                 active
-                                  ? "bg-blue-600/12 font-semibold text-blue-800 ring-1 ring-blue-600/25 dark:bg-blue-500/18 dark:text-blue-200 dark:ring-blue-400/30"
-                                  : "font-medium text-slate-700 hover:bg-blue-500/8 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-blue-400/12 dark:hover:text-white"
+                                  ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
+                                  : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                               }`}
                             >
                               {active ? (
                                 <span
                                   aria-hidden="true"
-                                  className="absolute inset-y-1.5 start-0.5 w-[3px] rounded-full bg-blue-600 dark:bg-blue-400"
+                                  className="absolute inset-y-1.5 start-0.5 w-[2.5px] rounded-full bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
                                 />
                               ) : null}
                               <Icon
-                                className={`size-4 shrink-0 ${active ? "text-blue-600 dark:text-blue-400" : ""}`}
+                                className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                                 aria-hidden="true"
                               />
                               <span className="truncate">{t.nav[mod.key]}</span>
@@ -214,18 +214,18 @@ export function MobileNavDrawer({
                   href="/admin/profile"
                   data-testid="mobile-user-profile-link"
                   onClick={() => dialogRef.current?.close("navigate")}
-                  className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-blue-500/10 dark:hover:bg-blue-400/15"
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--bg-surface-muted)]"
                 >
                   <UserCircle
-                    className="size-5 shrink-0 text-blue-600 dark:text-blue-400"
+                    className="size-5 shrink-0 text-[var(--accent-interactive)]"
                     aria-hidden="true"
                   />
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">
                       {userName || roleName || t.nav.profile}
                     </span>
                     {userEmail ? (
-                      <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="block truncate text-[11px] text-[var(--text-muted)]">
                         {userEmail}
                       </span>
                     ) : null}

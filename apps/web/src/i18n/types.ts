@@ -14,6 +14,7 @@ export type ModuleKey =
   | "users"
   | "imports"
   | "settings"
+  | "designSystem"
   | "profile"
   | "auditLogs";
 

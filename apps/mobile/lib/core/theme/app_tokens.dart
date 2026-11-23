@@ -1,70 +1,79 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Core design system tokens matching `apps/mobile/DESIGN.md`.
+part 'app_tokens.g.dart';
+
+/// Core design system tokens generated from `packages/design-tokens/src/tokens.ts`
+/// and matching `apps/mobile/DESIGN.md`.
 abstract final class AppSpacing {
-  static const double xs = 4;
-  static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 16;
-  static const double xl = 20;
-  static const double xxl = 24;
-  static const double xxxl = 32;
+  static const double xs = GeneratedDesignTokens.spaceXs;
+  static const double sm = GeneratedDesignTokens.spaceSm;
+  static const double md = GeneratedDesignTokens.spaceMd;
+  static const double lg = GeneratedDesignTokens.spaceLg;
+  static const double xl = GeneratedDesignTokens.spaceXl;
+  static const double xxl = GeneratedDesignTokens.spaceXxl;
+  static const double xxxl = GeneratedDesignTokens.spaceXxxl;
 }
 
 abstract final class AppRadius {
-  static const double badge = 999;
-  static const double metricIcon = 10;
-  static const double control = 12;
-  static const double card = 14;
-  static const double sheet = 22;
+  static const double badge = GeneratedDesignTokens.radiusBadge;
+  static const double metricIcon = GeneratedDesignTokens.radiusMetricIcon;
+  static const double control = GeneratedDesignTokens.radiusControl;
+  static const double card = GeneratedDesignTokens.radiusCard;
+  static const double sheet = GeneratedDesignTokens.radiusSheet;
 }
 
 abstract final class AppTouchTarget {
-  static const double minSize = 48;
+  static const double minSize = GeneratedDesignTokens.touchTargetMinSize;
+}
+
+abstract final class AppMotion {
+  static const Duration fast = GeneratedDesignTokens.motionFast;
+  static const Duration normal = GeneratedDesignTokens.motionNormal;
+  static const Duration slow = GeneratedDesignTokens.motionSlow;
 }
 
 abstract final class AppPalette {
-  // Light tokens — Crisp cool-tinted mobile surfaces + Modern Electric Blue primary
-  static const Color lightCanvas = Color(0xFFF3F6FB);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceSubtle = Color(0xFFEBF1F8);
-  static const Color lightBorder = Color(0xFFE2E8F2);
-  static const Color lightControlBorder = Color(0xFF6E7D91);
-  static const Color lightPrimary = Color(0xFF2563EB);
-  static const Color lightOnPrimary = Color(0xFFFFFFFF);
-  static const Color lightAccent = Color(0xFF1D4ED8);
-  static const Color lightAccentSoft = Color(0xFFE8F0FE);
-  static const Color lightLoyalty = Color(0xFF92400E);
-  static const Color lightLoyaltySoft = Color(0xFFFEF3C7);
-  static const Color lightSuccess = Color(0xFF047857);
-  static const Color lightSuccessSoft = Color(0xFFECFDF5);
-  static const Color lightDanger = Color(0xFFC81E1E);
-  static const Color lightOnDanger = Color(0xFFFFFFFF);
-  static const Color lightDangerSoft = Color(0xFFFEF2F2);
-  static const Color lightTextPrimary = Color(0xFF0B1220);
-  static const Color lightTextSecondary = Color(0xFF475569);
-  static const Color lightTextMuted = Color(0xFF526071);
+  // Light tokens — Cool Mist surfaces + Royal Indigo primary
+  static const Color lightCanvas = GeneratedDesignTokens.lightCanvas;
+  static const Color lightSurface = GeneratedDesignTokens.lightSurface;
+  static const Color lightSurfaceSubtle = GeneratedDesignTokens.lightSurfaceSubtle;
+  static const Color lightBorder = GeneratedDesignTokens.lightBorder;
+  static const Color lightControlBorder = GeneratedDesignTokens.lightControlBorder;
+  static const Color lightPrimary = GeneratedDesignTokens.lightPrimary;
+  static const Color lightOnPrimary = GeneratedDesignTokens.lightOnPrimary;
+  static const Color lightAccent = GeneratedDesignTokens.lightAccent;
+  static const Color lightAccentSoft = GeneratedDesignTokens.lightAccentSoft;
+  static const Color lightLoyalty = GeneratedDesignTokens.lightLoyalty;
+  static const Color lightLoyaltySoft = GeneratedDesignTokens.lightLoyaltySoft;
+  static const Color lightSuccess = GeneratedDesignTokens.lightSuccess;
+  static const Color lightSuccessSoft = GeneratedDesignTokens.lightSuccessSoft;
+  static const Color lightDanger = GeneratedDesignTokens.lightDanger;
+  static const Color lightOnDanger = GeneratedDesignTokens.lightOnDanger;
+  static const Color lightDangerSoft = GeneratedDesignTokens.lightDangerSoft;
+  static const Color lightTextPrimary = GeneratedDesignTokens.lightTextPrimary;
+  static const Color lightTextSecondary = GeneratedDesignTokens.lightTextSecondary;
+  static const Color lightTextMuted = GeneratedDesignTokens.lightTextMuted;
 
-  // Dark tokens — 3-Tier Midnight Navy depth + Luminous Blue accent
-  static const Color darkCanvas = Color(0xFF070B14);
-  static const Color darkSurface = Color(0xFF101829);
-  static const Color darkSurfaceSubtle = Color(0xFF19243B);
-  static const Color darkBorder = Color(0xFF24324D);
-  static const Color darkControlBorder = Color(0xFF4B6082);
-  static const Color darkPrimary = Color(0xFF2563EB);
-  static const Color darkOnPrimary = Color(0xFFFFFFFF);
-  static const Color darkAccent = Color(0xFF60A5FA);
-  static const Color darkAccentSoft = Color(0xFF162A4F);
-  static const Color darkLoyalty = Color(0xFFFBBF24);
-  static const Color darkLoyaltySoft = Color(0xFF362106);
-  static const Color darkSuccess = Color(0xFF34D399);
-  static const Color darkSuccessSoft = Color(0xFF083529);
-  static const Color darkDanger = Color(0xFFF87171);
-  static const Color darkOnDanger = Color(0xFF0B1220);
-  static const Color darkDangerSoft = Color(0xFF3D1218);
-  static const Color darkTextPrimary = Color(0xFFF1F5F9);
-  static const Color darkTextSecondary = Color(0xFFCBD5E1);
-  static const Color darkTextMuted = Color(0xFF94A3B8);
+  // Dark tokens — 3-Tier Deep Slate depth + Periwinkle Sky accent
+  static const Color darkCanvas = GeneratedDesignTokens.darkCanvas;
+  static const Color darkSurface = GeneratedDesignTokens.darkSurface;
+  static const Color darkSurfaceSubtle = GeneratedDesignTokens.darkSurfaceSubtle;
+  static const Color darkBorder = GeneratedDesignTokens.darkBorder;
+  static const Color darkControlBorder = GeneratedDesignTokens.darkControlBorder;
+  static const Color darkPrimary = GeneratedDesignTokens.darkPrimary;
+  static const Color darkOnPrimary = GeneratedDesignTokens.darkOnPrimary;
+  static const Color darkAccent = GeneratedDesignTokens.darkAccent;
+  static const Color darkAccentSoft = GeneratedDesignTokens.darkAccentSoft;
+  static const Color darkLoyalty = GeneratedDesignTokens.darkLoyalty;
+  static const Color darkLoyaltySoft = GeneratedDesignTokens.darkLoyaltySoft;
+  static const Color darkSuccess = GeneratedDesignTokens.darkSuccess;
+  static const Color darkSuccessSoft = GeneratedDesignTokens.darkSuccessSoft;
+  static const Color darkDanger = GeneratedDesignTokens.darkDanger;
+  static const Color darkOnDanger = GeneratedDesignTokens.darkOnDanger;
+  static const Color darkDangerSoft = GeneratedDesignTokens.darkDangerSoft;
+  static const Color darkTextPrimary = GeneratedDesignTokens.darkTextPrimary;
+  static const Color darkTextSecondary = GeneratedDesignTokens.darkTextSecondary;
+  static const Color darkTextMuted = GeneratedDesignTokens.darkTextMuted;
 }
 
 @immutable
@@ -234,7 +243,7 @@ abstract final class AppTypography {
     'Noto Sans Myanmar',
     'Myanmar Sangam MN',
   ];
-  static const double myanmarLineHeight = 1.6;
+  static const double myanmarLineHeight = GeneratedDesignTokens.myanmarLineHeight;
 
   /// Enforces relaxed Myanmar line height (`>= 1.55`) and Myanmar Unicode font fallback
   /// so stacked Burmese consonants and diacritics never clip vertically.

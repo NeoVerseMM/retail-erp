@@ -43,6 +43,7 @@ export const enDictionary: ErpDictionary = {
     users: "Staff & Permissions",
     imports: "Excel / CSV Import",
     settings: "Shop Settings",
+    designSystem: "Design System",
     profile: "My Profile & Password",
     auditLogs: "Activity Log",
   },
@@ -119,6 +120,11 @@ export const enDictionary: ErpDictionary = {
       title: "Shop Profile & System Settings",
       subtitle:
         "Customize shop receipt branding, KBZPay/WavePay receivers, personal preferences, isolated workspaces, and fiscal policies.",
+    },
+    designSystem: {
+      title: "Design System",
+      subtitle:
+        "Shared foundations, design tokens, accessible components, and cross-platform governance for Web and Mobile.",
     },
     profile: {
       title: "My Profile & Security",
@@ -543,8 +549,7 @@ export const enDictionary: ErpDictionary = {
     roleDrawerCreateDesc:
       "Define a tailored role with a maximum POS discount ceiling and explicit permissions.",
     roleDrawerEditTitle: "Edit Role Permissions",
-    roleDrawerEditDesc:
-      "Adjust granted permissions and maximum POS discount limit for this role.",
+    roleDrawerEditDesc: "Adjust granted permissions and maximum POS discount limit for this role.",
     roleDrawerViewTitle: "Inspect Role Permissions",
     roleDrawerViewDesc: "Review granted permissions and POS discount ceiling in read-only mode.",
     ownerRoleProtectedAlert:
@@ -573,8 +578,7 @@ export const enDictionary: ErpDictionary = {
       "Assign one or more roles, optional branch restrictions, and review effective permissions.",
     selfPrivilegeLockedAlert:
       "You cannot change your own role assignments or owner status from this screen.",
-    ownerProtectedAlert:
-      "Only a shop Owner can modify an Owner account's roles or privileges.",
+    ownerProtectedAlert: "Only a shop Owner can modify an Owner account's roles or privileges.",
     readOnlyAccessAlert:
       "Viewing in read-only mode. Staff write permission is required to modify assignments.",
     roleAssignmentsLegend: "Role & Branch Assignments",

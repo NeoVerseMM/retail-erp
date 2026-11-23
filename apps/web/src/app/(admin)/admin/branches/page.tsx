@@ -362,7 +362,7 @@ export default function AdminBranchesPage() {
       <Card>
         <CardHeader>
           <CardTitle id="branches-heading" className="flex items-center gap-2 text-base">
-            <Building2 className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <Building2 className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
             <span>Branches ({totalCount})</span>
           </CardTitle>
           <CardDescription>
@@ -407,32 +407,29 @@ export default function AdminBranchesPage() {
                           {branch.code}
                         </td>
                         <td data-label={t.table.name}>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                          <div className="font-medium text-[var(--text-primary)]">
                             {label.primary}
                           </div>
                           {label.secondary ? (
-                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-[var(--text-muted)]">
                               {label.secondary}
                             </div>
                           ) : null}
                         </td>
                         <td
                           data-label={t.table.phone}
-                          className="font-mono text-xs whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300"
+                          className="font-mono text-xs whitespace-nowrap tabular-nums text-[var(--text-secondary)]"
                         >
                           {branch.phone ?? "—"}
                         </td>
-                        <td
-                          data-label="Address"
-                          className="text-xs text-slate-600 dark:text-slate-300"
-                        >
+                        <td data-label="Address" className="text-xs text-[var(--text-secondary)]">
                           {branch.address ?? "—"}
                         </td>
                         <td data-label="Default">
                           {branch.isDefault ? (
                             <StatusBadge status="ACTIVE" label="Default" />
                           ) : (
-                            <span className="text-xs text-slate-500 dark:text-slate-400">No</span>
+                            <span className="text-xs text-[var(--text-muted)]">No</span>
                           )}
                         </td>
                         <td data-label={t.table.status}>
@@ -565,13 +562,13 @@ export default function AdminBranchesPage() {
             />
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+          <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
             <input
               id="branch-is-default"
               type="checkbox"
               checked={createIsDefault}
               onChange={(event) => setCreateIsDefault(event.target.checked)}
-              className="size-4 rounded border-slate-300 text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-slate-600 dark:text-blue-400 dark:focus-visible:ring-blue-400"
+              className="erp-checkbox"
             />
             <span>Set as default branch</span>
           </label>
@@ -642,13 +639,13 @@ export default function AdminBranchesPage() {
           </div>
 
           {editingBranch && editingBranch.isActive && !editingBranch.isDefault ? (
-            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
               <input
                 id="edit-branch-is-default"
                 type="checkbox"
                 checked={editIsDefault}
                 onChange={(event) => setEditIsDefault(event.target.checked)}
-                className="size-4 rounded border-slate-300 text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-slate-600 dark:text-blue-400 dark:focus-visible:ring-blue-400"
+                className="erp-checkbox"
               />
               <span>Set as default branch</span>
             </label>
@@ -677,7 +674,7 @@ export default function AdminBranchesPage() {
         testId="branches-delete-modal"
       >
         <div className="space-y-3">
-          <p className="text-sm text-slate-600 dark:text-slate-300">
+          <p className="text-sm text-[var(--text-secondary)]">
             If this branch already has shop records or transaction history, permanent deletion will
             be blocked to protect audit and ledger integrity; you can deactivate it instead.
           </p>

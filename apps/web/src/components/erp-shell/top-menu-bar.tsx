@@ -133,7 +133,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
   return (
     <div
       data-testid="erp-top-menu-bar"
-      className="erp-glass-bar hidden border-b px-3 py-1 print-hidden lg:block"
+      className="erp-surface-bar hidden border-b px-3 py-1 print-hidden lg:block"
     >
       <nav aria-label={t.shell.primaryNavLabel} className="flex flex-wrap items-center gap-1">
         {executiveGroup?.modules.map((mod) => {
@@ -144,10 +144,10 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
               key={mod.key}
               href={mod.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control-web)] px-2.5 py-1 text-[13px] font-medium transition-colors ${
                 active
-                  ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                  : "text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                  ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -197,10 +197,10 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                   }
                   pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control-web)] px-2.5 py-1 text-[13px] font-medium transition-colors ${
                   containsActive
-                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                    : "text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <span>{t.domains[group.domain]}</span>
@@ -236,10 +236,10 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                             // Ignore if already closed.
                           }
                         }}
-                        className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+                        className={`flex items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
                           active
-                            ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                            : "text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                            ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
+                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         <Icon className="size-4 shrink-0" aria-hidden="true" />

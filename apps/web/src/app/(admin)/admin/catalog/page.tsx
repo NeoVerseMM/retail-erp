@@ -373,7 +373,7 @@ export default function CatalogPage() {
             <div
               role="group"
               aria-label="Catalog sections"
-              className="erp-glass-subtle flex items-center rounded-lg p-0.5"
+              className="erp-surface-subtle flex items-center rounded-lg p-0.5"
             >
               <button
                 type="button"
@@ -382,8 +382,8 @@ export default function CatalogPage() {
                 onClick={() => setActiveTab("products")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "products"
-                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Boxes className="size-3.5" aria-hidden="true" />
@@ -396,8 +396,8 @@ export default function CatalogPage() {
                 onClick={() => setActiveTab("taxonomy")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "taxonomy"
-                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Layers className="size-3.5" aria-hidden="true" />
@@ -441,11 +441,11 @@ export default function CatalogPage() {
           aria-label={t.pos.productCatalog}
           className="space-y-3"
         >
-          <div className="flex flex-col gap-0.5 border-l-2 border-blue-600 pl-2.5 dark:border-blue-400">
-            <h2 className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
+          <div className="flex flex-col gap-0.5 border-l-2 border-[var(--accent-primary)] pl-2.5 dark:border-[var(--accent-interactive)]">
+            <h2 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
               Find and maintain products
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-[var(--text-secondary)]">
               Search the active catalog first; manage packaging units only for the selected product.
             </p>
           </div>
@@ -481,17 +481,17 @@ export default function CatalogPage() {
 
           {hasActiveProductFilters ? (
             <div
-              className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200"
+              className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]"
               aria-label="Active product filters"
             >
               <span className="font-medium">Active filters:</span>
               {searchTerm.trim() ? (
-                <span className="erp-glass-subtle rounded-full px-2 py-0.5">
+                <span className="erp-surface-subtle rounded-full px-2 py-0.5">
                   Search: {searchTerm.trim()}
                 </span>
               ) : null}
               {activeCategory ? (
-                <span className="erp-glass-subtle rounded-full px-2 py-0.5">
+                <span className="erp-surface-subtle rounded-full px-2 py-0.5">
                   Category:{" "}
                   {formatBilingualName(activeCategory.name, activeCategory.nameSecondary).combined}
                 </span>
@@ -499,7 +499,7 @@ export default function CatalogPage() {
               <button
                 type="button"
                 onClick={clearProductFilters}
-                className="font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-blue-400 dark:focus-visible:ring-blue-400"
+                className="font-medium text-[var(--accent-interactive)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
               >
                 Clear all
               </button>
@@ -551,15 +551,15 @@ export default function CatalogPage() {
                               {product.sku}
                             </td>
                             <td data-label={t.table.name}>
-                              <div className="font-medium text-slate-900 dark:text-slate-100">
+                              <div className="font-medium text-[var(--text-primary)]">
                                 {prodLabel.primary}
                               </div>
                               {prodLabel.secondary ? (
-                                <div className="text-xs text-slate-600 dark:text-slate-300">
+                                <div className="text-xs text-[var(--text-secondary)]">
                                   {prodLabel.secondary}
                                 </div>
                               ) : null}
-                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                              <div className="text-xs text-[var(--text-muted)]">
                                 {product.categoryName ?? "Uncategorized"} ·{" "}
                                 {product.brandName ?? "No brand"}
                               </div>
@@ -607,10 +607,10 @@ export default function CatalogPage() {
       ) : (
         <section id="catalog-setup-panel" aria-label="Catalog setup" className="space-y-3">
           <div className="max-w-3xl space-y-0.5">
-            <h2 className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
+            <h2 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
               Catalog setup
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-[var(--text-secondary)]">
               Define shared categories, brands, and measurement units before using them in products.
             </p>
           </div>
@@ -669,11 +669,11 @@ export default function CatalogPage() {
                         return (
                           <tr key={cat.id}>
                             <td data-label={t.table.name}>
-                              <div className="font-medium text-slate-900 dark:text-slate-100">
+                              <div className="font-medium text-[var(--text-primary)]">
                                 {catLabel.primary}
                               </div>
                               {catLabel.secondary ? (
-                                <div className="text-xs text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-[var(--text-muted)]">
                                   {catLabel.secondary}
                                 </div>
                               ) : null}
@@ -742,11 +742,11 @@ export default function CatalogPage() {
                         return (
                           <tr key={brand.id}>
                             <td data-label={t.table.name}>
-                              <div className="font-medium text-slate-900 dark:text-slate-100">
+                              <div className="font-medium text-[var(--text-primary)]">
                                 {brandLabel.primary}
                               </div>
                               {brandLabel.secondary ? (
-                                <div className="text-xs text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-[var(--text-muted)]">
                                   {brandLabel.secondary}
                                 </div>
                               ) : null}
@@ -808,7 +808,7 @@ export default function CatalogPage() {
                       onChange={(event) => setNewUnitNameSecondary(event.target.value)}
                       placeholder={t.common.secondaryNamePlaceholder}
                     />
-                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+                    <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
                       <input
                         type="checkbox"
                         checked={newUnitAllowsDecimal}
@@ -846,11 +846,11 @@ export default function CatalogPage() {
                               {unit.code}
                             </td>
                             <td data-label={t.table.name}>
-                              <div className="font-medium text-slate-900 dark:text-slate-100">
+                              <div className="font-medium text-[var(--text-primary)]">
                                 {unitLabel.primary}
                               </div>
                               {unitLabel.secondary ? (
-                                <div className="text-xs text-slate-500 dark:text-slate-400">
+                                <div className="text-xs text-[var(--text-muted)]">
                                   {unitLabel.secondary}
                                 </div>
                               ) : null}
@@ -1052,7 +1052,7 @@ export default function CatalogPage() {
                 <tbody>
                   {productDetailQuery.data.unitConversions.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="text-slate-600 dark:text-slate-300">
+                      <td colSpan={3} className="text-[var(--text-secondary)]">
                         No secondary packaging conversions configured yet.
                       </td>
                     </tr>
@@ -1090,7 +1090,7 @@ export default function CatalogPage() {
             {canWrite ? (
               <form
                 onSubmit={handleSaveConversion}
-                className="erp-glass-subtle grid gap-2.5 rounded-xl p-3 sm:grid-cols-3"
+                className="erp-surface-subtle grid gap-2.5 rounded-xl p-3 sm:grid-cols-3"
               >
                 <div className="space-y-1">
                   <Label htmlFor="conv-unit">Alternate Unit</Label>

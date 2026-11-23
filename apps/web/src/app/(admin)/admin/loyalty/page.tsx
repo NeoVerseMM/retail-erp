@@ -3,7 +3,7 @@
 import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Gift, Sparkles } from "lucide-react";
+import { Award, Clock, Gift } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { EmptyState, PageHeader, StatusBadge, TableSkeleton } from "@/components/erp-ui";
 import {
@@ -279,7 +279,7 @@ export default function AdminLoyaltyPage() {
               onClick={() => expireSweepMutation.mutate()}
               className="gap-1.5"
             >
-              <Sparkles className="size-4" aria-hidden="true" />
+              <Clock className="size-4" aria-hidden="true" />
               <span>{expireSweepMutation.isPending ? "Sweeping..." : "Run Expiry Sweep"}</span>
             </Button>
           ) : null
@@ -304,7 +304,7 @@ export default function AdminLoyaltyPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <Award className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <Award className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
               <span>Program Configuration</span>
             </CardTitle>
             <CardDescription>
@@ -351,7 +351,7 @@ export default function AdminLoyaltyPage() {
               </div>
 
               <div className="flex flex-wrap gap-4 pt-1">
-                <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
+                <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
                   <input
                     type="checkbox"
                     checked={programActive}
@@ -361,7 +361,7 @@ export default function AdminLoyaltyPage() {
                   <span>Program active</span>
                 </label>
 
-                <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
+                <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
                   <input
                     type="checkbox"
                     checked={allowNegativeClawback}
@@ -384,7 +384,7 @@ export default function AdminLoyaltyPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <Gift className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <Gift className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
               <span>Add Earn / Redeem Rule</span>
             </CardTitle>
             <CardDescription>
@@ -440,7 +440,7 @@ export default function AdminLoyaltyPage() {
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
+                <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
                   <input
                     type="checkbox"
                     checked={ruleActive}
@@ -490,7 +490,7 @@ export default function AdminLoyaltyPage() {
                       <th
                         scope="row"
                         data-label="Rule Type"
-                        className="font-medium text-slate-900 dark:text-slate-100"
+                        className="font-medium text-[var(--text-primary)]"
                       >
                         {r.ruleType}
                       </th>
@@ -560,20 +560,20 @@ export default function AdminLoyaltyPage() {
               </select>
             </div>
 
-            <div className="erp-glass-subtle rounded-xl p-2.5">
-              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            <div className="erp-surface-subtle rounded-xl p-2.5">
+              <p className="text-[11px] font-medium text-[var(--text-secondary)]">
                 Current Balance
               </p>
-              <p className="font-mono text-base font-bold text-blue-700 tabular-nums dark:text-blue-400">
+              <p className="font-mono text-base font-bold text-[var(--accent-interactive)] tabular-nums">
                 {account?.currentBalance ?? "0.0000"} pts
               </p>
             </div>
 
-            <div className="erp-glass-subtle rounded-xl p-2.5">
-              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            <div className="erp-surface-subtle rounded-xl p-2.5">
+              <p className="text-[11px] font-medium text-[var(--text-secondary)]">
                 Lifetime Earned / Redeemed
               </p>
-              <p className="font-mono text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-slate-100">
+              <p className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums sm:text-sm">
                 +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}{" "}
                 pts
               </p>
@@ -583,7 +583,7 @@ export default function AdminLoyaltyPage() {
           {canManageLoyalty && effectiveCustomerId ? (
             <form
               onSubmit={handleAdjustPoints}
-              className="erp-glass-subtle grid gap-2.5 rounded-xl p-3 sm:grid-cols-3"
+              className="erp-surface-subtle grid gap-2.5 rounded-xl p-3 sm:grid-cols-3"
             >
               <div className="space-y-1">
                 <Label htmlFor="adjust-delta">Points delta (+ or -)</Label>
@@ -637,7 +637,7 @@ export default function AdminLoyaltyPage() {
                       <th
                         scope="row"
                         data-label="Type"
-                        className="font-medium text-slate-900 dark:text-slate-100"
+                        className="font-medium text-[var(--text-primary)]"
                       >
                         {tx.txType}
                       </th>
@@ -655,7 +655,7 @@ export default function AdminLoyaltyPage() {
                       </td>
                       <td
                         data-label={t.table.date}
-                        className="text-xs text-slate-600 dark:text-slate-300"
+                        className="text-xs text-[var(--text-secondary)]"
                       >
                         {new Date(tx.createdAt).toLocaleString()}
                       </td>

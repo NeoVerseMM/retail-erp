@@ -13,3 +13,4 @@ This directory captures durable architectural decisions for **Retail ERP SaaS**.
 | [ADR-0007](./ADR-0007-verified-technology-versions-and-prisma-7.md)                | Verified Technology Versions, Native ESM, and Prisma 7 Driver Adapter                                       | Accepted               |
 | [ADR-0008](./ADR-0008-web-admin-only-and-mobile-customer-portal.md)                | Admin-Only Next.js Web Portal & Mobile-Only Customer Portal (`OBD-05`)                                      | Accepted               |
 | [ADR-0009](./ADR-0009-duwun-star-erp-ux-server-preferences-workspaces-and-i18n.md) | Duwun Star Enterprise ERP UX Shells, Server-Persisted Preferences, Isolated Workspaces & EN/MY Localization | Accepted               |
+| [ADR-0010](./ADR-0010-unified-cross-platform-design-system-and-tokens.md)          | Unified Cross-Platform Design System & Token Pipeline (`@retail-erp/design-tokens`)                         | Accepted               |

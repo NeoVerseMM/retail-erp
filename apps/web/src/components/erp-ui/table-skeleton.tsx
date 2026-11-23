@@ -10,7 +10,11 @@ export function TableSkeleton({
   label = "Loading table data...",
 }: TableSkeletonProps) {
   return (
-    <div role="status" aria-label={label} className="erp-glass-card overflow-hidden rounded-xl">
+    <div
+      role="status"
+      aria-label={label}
+      className="erp-surface-card overflow-hidden rounded-[var(--radius-card)]"
+    >
       <div className="border-b border-[var(--border-subtle)] bg-[var(--table-header-bg)] px-3 py-2">
         <div
           className="grid gap-2.5"
@@ -19,7 +23,7 @@ export function TableSkeleton({
           {Array.from({ length: columns }, (_, colIdx) => (
             <div
               key={`head-${colIdx}`}
-              className="h-3 animate-pulse rounded bg-slate-300/70 dark:bg-slate-700/70"
+              className="h-3 animate-pulse rounded bg-[var(--border-subtle)]"
             />
           ))}
         </div>
@@ -34,7 +38,7 @@ export function TableSkeleton({
             {Array.from({ length: columns }, (_, colIdx) => (
               <div
                 key={`cell-${rowIdx}-${colIdx}`}
-                className="h-3.5 animate-pulse rounded bg-slate-200/75 dark:bg-slate-800/75"
+                className="h-3.5 animate-pulse rounded bg-[var(--bg-surface-muted)]"
               />
             ))}
           </div>

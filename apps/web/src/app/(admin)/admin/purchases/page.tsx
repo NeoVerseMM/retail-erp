@@ -425,7 +425,7 @@ export default function PurchasesPage() {
             <div
               role="group"
               aria-label="Purchasing views"
-              className="erp-glass-subtle flex items-center rounded-lg p-0.5"
+              className="erp-surface-subtle flex items-center rounded-lg p-0.5"
             >
               <button
                 type="button"
@@ -433,8 +433,8 @@ export default function PurchasesPage() {
                 onClick={() => setActiveTab("orders")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "orders"
-                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <ClipboardList className="size-3.5" aria-hidden="true" />
@@ -446,8 +446,8 @@ export default function PurchasesPage() {
                 onClick={() => setActiveTab("suppliers")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "suppliers"
-                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Building2 className="size-3.5" aria-hidden="true" />
@@ -541,11 +541,11 @@ export default function PurchasesPage() {
                             {sup.code}
                           </td>
                           <td data-label={t.table.name}>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">
+                            <div className="font-medium text-[var(--text-primary)]">
                               {supLabel.primary}
                             </div>
                             {supLabel.secondary ? (
-                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                              <div className="text-xs text-[var(--text-muted)]">
                                 {supLabel.secondary}
                               </div>
                             ) : null}
@@ -860,7 +860,7 @@ export default function PurchasesPage() {
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <span className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
                 Order Line Items
               </span>
               <Button
@@ -887,7 +887,7 @@ export default function PurchasesPage() {
             {draftLines.map((line, idx) => (
               <div
                 key={line.key}
-                className="erp-glass-subtle grid gap-2.5 rounded-xl p-2.5 sm:grid-cols-12"
+                className="erp-surface-subtle grid gap-2.5 rounded-xl p-2.5 sm:grid-cols-12"
               >
                 <div className="space-y-1 sm:col-span-5">
                   <Label htmlFor={`po-line-prod-${line.key}`}>Product #{idx + 1}</Label>
@@ -1020,7 +1020,7 @@ export default function PurchasesPage() {
       >
         {detail ? (
           <div className="space-y-3.5">
-            <div className="erp-glass-subtle flex flex-wrap items-center justify-between gap-2.5 rounded-xl p-3">
+            <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2.5 rounded-xl p-3">
               <StatusBadge status={detail.status} label={localizeStatus(detail.status)} />
               <div className="flex flex-wrap gap-4 text-xs font-mono tabular-nums">
                 <span>
@@ -1043,7 +1043,7 @@ export default function PurchasesPage() {
             <div className="space-y-2.5">
               <h3
                 id="po-detail-lines-heading"
-                className="text-sm font-semibold text-slate-900 dark:text-slate-100"
+                className="text-sm font-semibold text-[var(--text-primary)]"
               >
                 Line Items & Goods Receiving
               </h3>
@@ -1151,9 +1151,9 @@ export default function PurchasesPage() {
                   event.preventDefault();
                   paymentMutation.mutate();
                 }}
-                className="erp-glass-subtle space-y-2.5 rounded-xl p-3"
+                className="erp-surface-subtle space-y-2.5 rounded-xl p-3"
               >
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                   Supplier Accounts Payable Settlement
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-3">

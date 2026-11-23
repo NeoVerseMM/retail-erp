@@ -6,13 +6,13 @@ export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-4xl flex-col justify-center gap-5 px-4 py-8">
       <div className="space-y-2">
-        <p className="text-xs font-semibold tracking-wider text-blue-700 uppercase dark:text-blue-400">
+        <p className="text-xs font-medium text-[var(--accent-interactive)]">
           Duwun Star Shop ERP · ဓူဝံကြယ် ဆိုင်စီမံခန့်ခွဲမှု စနစ်
         </p>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-50">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
           Electrical &amp; Electronics Retail &amp; Wholesale ERP
         </h1>
-        <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+        <p className="max-w-2xl text-sm text-[var(--text-secondary)]">
           Manage branches, inventory, suppliers, POS counter sales, invoices, KBZPay/WavePay
           receipts, expenses, and financial reports across your retail and wholesale branches.
         </p>

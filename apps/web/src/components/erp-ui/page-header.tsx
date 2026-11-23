@@ -13,22 +13,18 @@ export function PageHeader({ title, subtitle, eyebrow, badge, actions, titleId }
   return (
     <header className="flex flex-col gap-2.5 border-b border-[var(--border-subtle)] pb-2.5 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-0.5">
-        {eyebrow ? (
-          <p className="text-[11px] font-semibold tracking-[0.08em] text-blue-700 uppercase dark:text-blue-400">
-            {eyebrow}
-          </p>
-        ) : null}
+        {eyebrow ? <p className="text-xs font-medium text-[var(--text-muted)]">{eyebrow}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
           <h1
             id={titleId}
-            className="text-lg font-semibold tracking-tight text-slate-900 sm:text-xl dark:text-slate-100"
+            className="text-lg font-semibold tracking-tight text-[var(--text-primary)] sm:text-xl"
           >
             {title}
           </h1>
           {badge}
         </div>
         {subtitle ? (
-          <p className="max-w-3xl text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="max-w-3xl text-xs leading-relaxed text-[var(--text-secondary)]">
             {subtitle}
           </p>
         ) : null}

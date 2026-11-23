@@ -434,13 +434,13 @@ export default function AdminImportsPage() {
             </form>
 
             {previewBatch ? (
-              <div className="erp-glass-subtle space-y-2.5 rounded-lg p-3">
+              <div className="erp-surface-subtle space-y-2.5 rounded-lg p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
                       Preview: {previewBatch.filename} ({previewBatch.status})
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       Valid rows: {previewBatch.validRows} / {previewBatch.totalRows} · Errors:{" "}
                       {previewBatch.errorSummary.length}
                     </p>
@@ -505,20 +505,14 @@ export default function AdminImportsPage() {
                   <tbody>
                     {batches.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={5}
-                          className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
-                        >
+                        <td colSpan={5} className="px-3 py-4 text-center text-[var(--text-muted)]">
                           No import batches yet.
                         </td>
                       </tr>
                     ) : (
                       batches.map((b) => (
                         <tr key={b.id}>
-                          <th
-                            scope="row"
-                            className="font-medium text-slate-900 dark:text-slate-100"
-                          >
+                          <th scope="row" className="font-medium text-[var(--text-primary)]">
                             {b.filename}
                           </th>
                           <td>{b.importType}</td>
@@ -637,8 +631,8 @@ export default function AdminImportsPage() {
                   </div>
                 </div>
 
-                <fieldset className="erp-glass-subtle space-y-2.5 rounded-md p-3">
-                  <legend className="px-1 text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300">
+                <fieldset className="erp-surface-subtle space-y-2.5 rounded-md p-3">
+                  <legend className="px-1 text-[11px] font-semibold uppercase text-[var(--text-secondary)]">
                     Historical Line Item (Catalog Product Optional)
                   </legend>
                   <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
@@ -724,7 +718,7 @@ export default function AdminImportsPage() {
                   </div>
                 </fieldset>
 
-                <div className="erp-glass-subtle flex flex-wrap items-end gap-2.5 rounded-md p-3">
+                <div className="erp-surface-subtle flex flex-wrap items-end gap-2.5 rounded-md p-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="hist-receipt">
                       Scanned Paper Receipt (optional PDF/PNG/JPEG/WebP)

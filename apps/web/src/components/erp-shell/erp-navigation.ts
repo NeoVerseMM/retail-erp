@@ -8,6 +8,7 @@ import {
   Gift,
   LayoutDashboard,
   Package,
+  Palette,
   Receipt,
   Settings,
   ShieldCheck,
@@ -144,6 +145,13 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
     icon: Settings,
     // Always visible so every authenticated staff member can configure personal preferences.
     isAllowed: () => true,
+  },
+  {
+    key: "designSystem",
+    href: "/admin/design-system",
+    domain: "admin",
+    icon: Palette,
+    isAllowed: (hasPermission) => hasPermission("settings.read"),
   },
   {
     key: "profile",

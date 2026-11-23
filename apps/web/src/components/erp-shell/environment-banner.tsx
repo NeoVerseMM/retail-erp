@@ -20,7 +20,7 @@ export function LiveWorkspaceBadge() {
     <span
       data-testid="workspace-environment-banner"
       data-workspace-mode="LIVE"
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300/80 bg-emerald-50/85 px-2 py-0.5 text-[11px] font-semibold text-emerald-900 backdrop-blur-xs sm:gap-1.5 sm:px-2 sm:text-[11px] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-success-fg)] sm:gap-1.5 sm:px-2 sm:text-[11px]"
       title={`${t.shell.banners.LIVE} · ${session.tenant.slug}`}
     >
       <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
@@ -55,10 +55,10 @@ export function EnvironmentBanner() {
         aria-label={t.shell.workspaceSwitcherLabel}
         data-testid="workspace-environment-banner"
         data-workspace-mode={tenant.workspaceMode}
-        className={`flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-0.5 text-[11px] font-medium backdrop-blur-md print-hidden ${
+        className={`flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-0.5 text-[11px] font-medium print-hidden ${
           isDemo
-            ? "border-amber-300/80 bg-amber-50/85 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/60 dark:text-amber-100"
-            : "border-blue-300/80 bg-blue-50/85 text-blue-950 dark:border-blue-500/40 dark:bg-blue-950/60 dark:text-blue-100"
+            ? "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+            : "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"
         }`}
       >
         <div className="flex min-w-0 items-center gap-1.5">
@@ -75,7 +75,7 @@ export function EnvironmentBanner() {
             variant="outline"
             size="sm"
             data-testid="banner-reset-demo-button"
-            className="min-h-6 h-6 border-current/25 bg-white/80 px-2 text-[11px] font-medium hover:bg-white dark:bg-slate-900/75 dark:hover:bg-slate-900"
+            className="min-h-6 h-6 border-current/25 bg-[var(--bg-surface)] px-2 text-[11px] font-medium hover:bg-[var(--bg-surface-muted)]"
             onClick={() => setResetOpen(true)}
           >
             <RotateCcw className="size-3" aria-hidden="true" />

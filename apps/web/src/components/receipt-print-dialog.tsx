@@ -49,75 +49,75 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
       description={detail ? `${detail.tenantName} — ${detail.branchName}` : undefined}
     >
       {!canReadReceipts ? (
-        <p className="text-sm text-red-700 dark:text-red-300">{r.missingPermissionText}</p>
+        <p className="text-sm text-[var(--status-danger-fg)]">{r.missingPermissionText}</p>
       ) : receiptQuery.isLoading ? (
-        <p className="text-sm text-slate-600 dark:text-slate-300">{r.loadingText}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{r.loadingText}</p>
       ) : receiptQuery.isError ? (
-        <p className="text-sm text-red-700 dark:text-red-300">{receiptQuery.error.message}</p>
+        <p className="text-sm text-[var(--status-danger-fg)]">{receiptQuery.error.message}</p>
       ) : detail ? (
         <div
           data-testid="receipt-print-sheet"
-          className="receipt-print-sheet space-y-3 text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 print:text-slate-900"
+          className="receipt-print-sheet space-y-3 text-xs sm:text-[13px] text-[var(--text-primary)] print:text-black"
         >
-          <div className="rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60 print:border-slate-300 print:bg-white">
+          <div className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4 print:border-neutral-300 print:bg-white">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-0.5">
-                <p className="text-base font-bold text-slate-900 dark:text-slate-50 print:text-slate-900">
+                <p className="text-base font-bold text-[var(--text-primary)] print:text-black">
                   {detail.tenantName}
                 </p>
                 {detail.tenantNameSecondary ? (
-                  <p className="font-myanmar text-xs font-semibold text-slate-700 dark:text-slate-200 print:text-slate-800">
+                  <p className="font-myanmar text-xs font-semibold text-[var(--text-secondary)] print:text-black">
                     {detail.tenantNameSecondary}
                   </p>
                 ) : null}
                 {detail.shopTagline?.trim() &&
                 !areEquivalentBilingualLabels(detail.shopTagline, detail.tenantNameSecondary) ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                  <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                     {detail.shopTagline}
                   </p>
                 ) : null}
                 {detail.receiptHeaderNote ? (
-                  <p className="mt-1 inline-block rounded bg-white/80 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-900/70 dark:text-slate-200 print:bg-slate-100 print:text-slate-800">
+                  <p className="mt-1 inline-block rounded bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] print:bg-neutral-100 print:text-neutral-800">
                     {detail.receiptHeaderNote}
                   </p>
                 ) : null}
-                <p className="pt-1 text-xs font-medium text-slate-700 dark:text-slate-300 print:text-slate-700">
+                <p className="pt-1 text-xs font-medium text-[var(--text-secondary)] print:text-neutral-700">
                   {detail.branchCode} — {detail.branchName}
                 </p>
                 {displayAddress ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                  <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                     {displayAddress}
                   </p>
                 ) : null}
                 {displayPhone ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                  <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                     Tel: {displayPhone}
                   </p>
                 ) : null}
                 {detail.shopTaxId ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                  <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                     Reg / Tax: {detail.shopTaxId}
                   </p>
                 ) : null}
                 {detail.shopFacebookPage ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                  <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                     {detail.shopFacebookPage}
                   </p>
                 ) : null}
               </div>
 
               <div className="text-right">
-                <p className="font-mono font-semibold text-slate-900 dark:text-slate-50 print:text-slate-900">
+                <p className="font-mono font-semibold text-[var(--text-primary)] print:text-black">
                   {detail.receiptNumber}
                 </p>
-                <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                   {r.paymentLabel}: {detail.paymentNumber}
                 </p>
-                <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                   {new Date(detail.issuedAt).toLocaleString()}
                 </p>
                 {detail.paymentStatus === "REVERSED" ? (
-                  <span className="mt-1 inline-block rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800 dark:bg-red-950/70 dark:text-red-200">
+                  <span className="mt-1 inline-block rounded bg-[var(--status-danger-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)]">
                     {r.reversedTag}
                   </span>
                 ) : null}
@@ -127,39 +127,37 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
 
           <div className="grid gap-2 sm:grid-cols-2">
             <div>
-              <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                {r.customerLabel}
-              </p>
-              <p className="font-medium text-slate-900 dark:text-slate-100 print:text-slate-900">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">{r.customerLabel}</p>
+              <p className="font-medium text-[var(--text-primary)] print:text-black">
                 {detail.customerCode} — {detail.customerName}
               </p>
               {detail.customerPhone ? (
-                <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                   {detail.customerPhone}
                 </p>
               ) : null}
             </div>
             <div className="sm:text-right">
-              <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">
                 {r.paymentMethodLabel}
               </p>
-              <p className="font-medium text-slate-900 dark:text-slate-100 print:text-slate-900">
+              <p className="font-medium text-[var(--text-primary)] print:text-black">
                 {localizeStatus(detail.paymentMethod)}
               </p>
               {detail.referenceNo ? (
-                <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+                <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                   {r.referenceLabel}: {detail.referenceNo}
                 </p>
               ) : null}
             </div>
           </div>
 
-          <div className="border-t border-b border-[var(--border-subtle)] py-2.5 print:border-slate-300">
-            <p className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+          <div className="border-t border-b border-[var(--border-subtle)] py-2.5 print:border-neutral-300">
+            <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
               {r.allocatedInvoicesLabel}
             </p>
             {detail.allocatedInvoices.length === 0 ? (
-              <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+              <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
                 {r.unallocatedCreditNote}
               </p>
             ) : (
@@ -186,7 +184,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
             )}
           </div>
 
-          <div className="flex items-center justify-between text-base font-bold text-slate-900 dark:text-slate-50 print:text-slate-900">
+          <div className="flex items-center justify-between text-base font-bold text-[var(--text-primary)] print:text-black">
             <span>{r.totalPaidLabel}</span>
             <span className="font-mono tabular-nums">
               {formatMoneyDisplay(detail.amount, detail.currencyScale, detail.defaultCurrency)}
@@ -194,8 +192,8 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
           </div>
 
           {hasWallets ? (
-            <div className="rounded-md border border-slate-200 bg-slate-50/70 p-2.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200 print:border-slate-300 print:bg-white print:text-slate-800">
-              <p className="mb-1 flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100 print:text-slate-900">
+            <div className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-2.5 text-xs text-[var(--text-secondary)] print:border-neutral-300 print:bg-white print:text-black">
+              <p className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--text-primary)] print:text-black">
                 <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{r.walletReceiverHeading}</span>
               </p>
@@ -217,12 +215,12 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
           ) : null}
 
           {detail.notes ? (
-            <p className="text-xs text-slate-600 dark:text-slate-300 print:text-slate-700">
+            <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
               {r.notesLabel}: {detail.notes}
             </p>
           ) : null}
           {detail.footerNote ? (
-            <p className="border-t border-slate-200 pt-2 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400 print:border-slate-300 print:text-slate-700">
+            <p className="border-t border-[var(--border-subtle)] pt-2 text-center text-xs text-[var(--text-muted)] print:border-neutral-300 print:text-neutral-700">
               {detail.footerNote}
             </p>
           ) : null}

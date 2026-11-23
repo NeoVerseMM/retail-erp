@@ -8,17 +8,16 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const cardVariantClasses: Record<CardVariant, string> = {
-  surface: "erp-glass-card rounded-xl text-[var(--text-primary)]",
-  metric:
-    "erp-glass-card rounded-xl border-t-2 border-t-blue-600 text-[var(--text-primary)] dark:border-t-blue-400",
-  worklist: "erp-glass-card rounded-xl text-[var(--text-primary)]",
-  form: "erp-glass-card rounded-xl border-[var(--border-default)] text-[var(--text-primary)]",
-  inspector: "erp-glass-subtle rounded-xl text-[var(--text-primary)]",
+  surface: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
+  metric: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
+  worklist: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
+  form: "erp-surface-card rounded-[var(--radius-card)] border-[var(--border-default)] text-[var(--text-primary)]",
+  inspector: "erp-surface-subtle rounded-[var(--radius-card)] text-[var(--text-primary)]",
   warning:
-    "rounded-xl border border-amber-300/80 bg-amber-50/80 text-[var(--text-primary)] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-md dark:border-amber-500/40 dark:bg-amber-950/40 dark:shadow-none",
+    "rounded-[var(--radius-card)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--text-primary)]",
 };
 
-/** Semantic ERP surfaces prevent visually identical generic card grids. */
+/** Semantic ERP surfaces distinguish worklists, KPI summaries, forms, and warnings cleanly. */
 export function Card({ className, variant = "surface", ...props }: CardProps) {
   return (
     <div className={cn(cardVariantClasses[variant], className)} data-variant={variant} {...props} />
@@ -33,7 +32,7 @@ export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHead
   return (
     <h2
       className={cn(
-        "text-sm font-semibold leading-snug tracking-tight text-slate-900 sm:text-base dark:text-slate-100",
+        "text-sm font-semibold leading-snug tracking-tight text-[var(--text-primary)] sm:text-base",
         className,
       )}
       {...props}
@@ -45,7 +44,7 @@ export function CardDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-xs text-slate-600 dark:text-slate-300", className)} {...props} />;
+  return <p className={cn("text-xs text-[var(--text-secondary)]", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

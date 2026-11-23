@@ -6,7 +6,7 @@ import '../theme/app_tokens.dart';
 enum AppButtonVariant { primary, secondary, destructive, ghost }
 
 /// Shared `DESIGN.md` button enforcing >= 48 dp accessible tap targets,
-/// `12 dp` corners, compact density option, and accessible loading feedback.
+/// `8 dp` corners, compact density option, and accessible loading feedback.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -51,10 +51,7 @@ class AppButton extends StatelessWidget {
             ),
           ),
           SizedBox(width: iconGap),
-        ] else if (icon != null) ...<Widget>[
-          Icon(icon, size: iconSize),
-          SizedBox(width: iconGap),
-        ],
+        ] else if (icon != null) ...<Widget>[Icon(icon, size: iconSize), SizedBox(width: iconGap)],
         Flexible(child: Text(label, textAlign: TextAlign.center, softWrap: true)),
       ],
     );
@@ -69,9 +66,7 @@ class AppButton extends StatelessWidget {
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control));
     final minSize = compact
         ? (fullWidth ? const Size(double.infinity, 38) : const Size(AppTouchTarget.minSize, 36))
-        : (fullWidth
-              ? const Size(double.infinity, 46)
-              : const Size(AppTouchTarget.minSize, 44));
+        : (fullWidth ? const Size(double.infinity, 46) : const Size(AppTouchTarget.minSize, 44));
     final buttonPadding = compact
         ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
         : const EdgeInsets.symmetric(horizontal: 14, vertical: 10);

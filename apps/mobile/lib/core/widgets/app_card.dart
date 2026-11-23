@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// Shared card surface implementing `DESIGN.md`: `surface` background,
-/// `1 dp` hairline border, `14 dp` radius, optional leading accent stripe,
+/// `1 dp` hairline border, `10 dp` radius, optional leading accent stripe,
 /// and accessible tap surface.
 class AppCard extends StatelessWidget {
   const AppCard({

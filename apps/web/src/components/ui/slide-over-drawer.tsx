@@ -59,16 +59,13 @@ export function SlideOverDrawer({
       {...closedByProps}
     >
       <div className="flex min-h-full flex-col">
-        <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-3 backdrop-blur-md">
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-3">
           <div className="min-w-0">
-            <h2
-              id={headingId}
-              className="text-base font-semibold text-slate-900 dark:text-slate-100"
-            >
+            <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
               {title}
             </h2>
             {description ? (
-              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{description}</p>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{description}</p>
             ) : null}
           </div>
           <Button
@@ -86,7 +83,7 @@ export function SlideOverDrawer({
         <div className="flex-1 px-4 py-3.5">{children}</div>
 
         {footer ? (
-          <footer className="sticky bottom-0 z-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-3 backdrop-blur-md">
+          <footer className="sticky bottom-0 z-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-3">
             {footer}
           </footer>
         ) : null}

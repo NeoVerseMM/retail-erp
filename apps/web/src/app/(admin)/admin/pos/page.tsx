@@ -900,7 +900,7 @@ export default function PosPage() {
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                   <ShoppingCart
-                    className="size-4 text-blue-600 dark:text-blue-400"
+                    className="size-4 text-[var(--accent-interactive)]"
                     aria-hidden="true"
                   />
                   {t.pos.quickPickGrid}
@@ -913,7 +913,7 @@ export default function PosPage() {
                     {t.pos.searchProductsPlaceholder}
                   </label>
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
                     aria-hidden="true"
                   />
                   <Input
@@ -934,8 +934,8 @@ export default function PosPage() {
                       onClick={() => setSelectedCategoryId("ALL")}
                       className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                         selectedCategoryId === "ALL"
-                          ? "border-blue-600 bg-blue-600 text-white shadow-xs dark:border-blue-500 dark:bg-blue-600 dark:text-white"
-                          : "border-[var(--border-subtle)] bg-white/60 text-slate-700 hover:bg-blue-500/10 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                       }`}
                     >
                       {t.pos.allCategories}
@@ -948,8 +948,8 @@ export default function PosPage() {
                         onClick={() => setSelectedCategoryId(cat.id)}
                         className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                           selectedCategoryId === cat.id
-                            ? "border-blue-600 bg-blue-600 text-white shadow-xs dark:border-blue-500 dark:bg-blue-600 dark:text-white"
-                            : "border-[var(--border-subtle)] bg-white/60 text-slate-700 hover:bg-blue-500/10 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         {cat.name}
@@ -987,38 +987,38 @@ export default function PosPage() {
                           key={prod.id}
                           type="button"
                           onClick={() => handleQuickPickProduct(prod)}
-                          className={`group flex flex-col justify-between rounded-xl border p-2.5 text-start backdrop-blur-xs transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                          className={`group flex flex-col justify-between rounded-[var(--radius-card)] border p-2.5 text-start transition-[border-color,background-color] duration-120 ease-out motion-reduce:transition-none ${
                             isInCart
-                              ? "border-blue-600 bg-blue-500/10 ring-1 ring-blue-600/25 dark:border-blue-400 dark:bg-blue-500/18 dark:ring-blue-400/30"
-                              : "border-[var(--border-subtle)] bg-white/65 hover:border-blue-500/60 hover:bg-blue-500/8 dark:bg-slate-900/45 dark:hover:border-blue-400/60 dark:hover:bg-blue-500/12"
+                              ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
                           }`}
                         >
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-start justify-between gap-1">
-                              <span className="erp-glass-subtle inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                              <span className="erp-surface-subtle inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
                                 {prod.sku}
                               </span>
                               {isInCart ? (
                                 <span
                                   data-testid={`pos-incart-pill-${prod.id}`}
-                                  className="inline-flex shrink-0 items-center rounded-full border border-blue-400/70 bg-blue-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-900 tabular-nums dark:border-blue-400/50 dark:bg-blue-500/25 dark:text-blue-100"
+                                  className="inline-flex shrink-0 items-center rounded-full border border-[var(--accent-soft-border)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-interactive)] tabular-nums"
                                 >
                                   {t.pos.inCartBadge} ({inCartQtyDisplay})
                                 </span>
                               ) : null}
                             </div>
-                            <p className="line-clamp-2 text-xs leading-snug font-semibold text-slate-900 dark:text-slate-100">
+                            <p className="line-clamp-2 text-xs leading-snug font-semibold text-[var(--text-primary)]">
                               {label.primary}
                             </p>
                             {label.secondary ? (
-                              <p className="font-myanmar line-clamp-1 text-[11px] text-slate-600 dark:text-slate-300">
+                              <p className="font-myanmar line-clamp-1 text-[11px] text-[var(--text-secondary)]">
                                 {label.secondary}
                               </p>
                             ) : null}
                           </div>
 
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[var(--border-subtle)] pt-1.5">
-                            <span className="erp-glass-subtle rounded px-1.5 py-0.5 font-mono text-[11px] font-bold text-blue-700 tabular-nums dark:text-blue-300">
+                            <span className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
                               {formatMoneyDisplay(
                                 prod.defaultSellingPrice,
                                 currencyScale,
@@ -1032,7 +1032,7 @@ export default function PosPage() {
                                     ? "text-rose-700 dark:text-rose-300"
                                     : isLowStock
                                       ? "text-amber-700 dark:text-amber-300"
-                                      : "text-slate-600 dark:text-slate-300"
+                                      : "text-[var(--text-secondary)]"
                                 }`}
                               >
                                 {t.table.stock}: {availableDisplay}{" "}
@@ -1087,7 +1087,7 @@ export default function PosPage() {
                 const effectiveUnitId = row.unitId || prod?.baseUnitId || "";
 
                 return (
-                  <div key={row.key} className="erp-glass-subtle space-y-2 rounded-xl p-2.5">
+                  <div key={row.key} className="erp-surface-subtle space-y-2 rounded-xl p-2.5">
                     {/* Tier 1: Product Selection + Remove */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-1">
@@ -1116,7 +1116,7 @@ export default function PosPage() {
                           ))}
                         </select>
                         {prod?.nameSecondary && prod.nameSecondary !== prod.name ? (
-                          <p className="font-myanmar text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="font-myanmar text-[11px] text-[var(--text-muted)]">
                             {prod.nameSecondary}
                           </p>
                         ) : null}
@@ -1335,7 +1335,7 @@ export default function PosPage() {
                       })}
                     </select>
                     {selectedCustomer && !selectedCustomer.isWalkIn ? (
-                      <p className="erp-glass-subtle inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                      <p className="erp-surface-subtle inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                         {posLoyaltyQuery.data?.programActive
                           ? `Loyalty: ${posLoyaltyQuery.data.currentBalance} pts (max ${posLoyaltyQuery.data.maxRedeemPercent}%)`
                           : "Partial / credit settlement allowed"}
@@ -1377,7 +1377,7 @@ export default function PosPage() {
               {/* Zone 2: Discount Summary & Server Totals Box */}
               <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
                 {normalizedDiscount ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-300/70 bg-blue-500/10 px-2.5 py-1 text-xs text-blue-900 dark:border-blue-400/35 dark:bg-blue-500/15 dark:text-blue-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control-web)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1 text-xs text-[var(--accent-interactive)]">
                     <span className="font-medium">
                       {t.pos.invoiceDiscount}:{" "}
                       {normalizedDiscount.discountType === "PERCENTAGE"
@@ -1395,14 +1395,14 @@ export default function PosPage() {
                 ) : null}
 
                 {preview ? (
-                  <div className="erp-glass-subtle space-y-1.5 rounded-xl p-2.5 text-xs sm:text-[13px]">
-                    <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                  <div className="erp-surface-subtle space-y-1.5 rounded-xl p-2.5 text-xs sm:text-[13px]">
+                    <div className="flex justify-between gap-2 text-[var(--text-secondary)]">
                       <span>{t.pos.catalogSubtotal}</span>
                       <span className="font-mono whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(preview.catalogSubtotal, currencyScale, currency)}
                       </span>
                     </div>
-                    <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                    <div className="flex justify-between gap-2 text-[var(--text-secondary)]">
                       <span>{t.pos.linePriceAdjustments}</span>
                       <span className="font-mono whitespace-nowrap tabular-nums">
                         -
@@ -1413,25 +1413,25 @@ export default function PosPage() {
                         )}
                       </span>
                     </div>
-                    <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                    <div className="flex justify-between gap-2 text-[var(--text-secondary)]">
                       <span>{t.pos.invoiceDiscount}</span>
                       <span className="font-mono whitespace-nowrap tabular-nums">
                         -{formatMoneyDisplay(preview.discountTotal, currencyScale, currency)}
                       </span>
                     </div>
-                    <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                    <div className="flex justify-between gap-2 text-[var(--text-secondary)]">
                       <span>{t.pos.tax}</span>
                       <span className="font-mono whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(preview.taxTotal, currencyScale, currency)}
                       </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-base font-bold text-slate-900 dark:text-slate-100">
+                    <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-base font-bold text-[var(--text-primary)]">
                       <span>{t.pos.grandTotal}</span>
-                      <span className="font-mono text-lg whitespace-nowrap text-blue-700 tabular-nums dark:text-blue-400">
+                      <span className="font-mono text-lg whitespace-nowrap text-[var(--accent-interactive)] tabular-nums">
                         {formatMoneyDisplay(preview.grandTotal, currencyScale, currency)}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="text-[11px] text-[var(--text-secondary)]">
                       {t.pos.effectiveDiscount}: {preview.effectiveDiscountPercent}% (
                       {t.pos.roleCapLabel}: {preview.callerMaxDiscountPercent}%)
                     </div>
@@ -1469,7 +1469,7 @@ export default function PosPage() {
                     ) : null}
                   </div>
                 ) : (
-                  <p className="erp-glass-subtle rounded-lg border-dashed p-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="erp-surface-subtle rounded-lg border-dashed p-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                     {t.pos.previewPlaceholderPrompt}
                   </p>
                 )}
@@ -1478,9 +1478,9 @@ export default function PosPage() {
               {/* Zone 3: Payment Chips + Tenders + Wallet Receiver */}
               <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
                     <CreditCard
-                      className="size-3.5 shrink-0 text-blue-600 dark:text-blue-400"
+                      className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
                       aria-hidden="true"
                     />
                     <span>{t.pos.tenders}</span>
@@ -1527,8 +1527,8 @@ export default function PosPage() {
                         onClick={() => handleSelectQuickPayChip(method)}
                         className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-xs leading-snug font-semibold transition-colors ${
                           active
-                            ? "border-blue-600 bg-blue-600 text-white shadow-xs dark:border-blue-500 dark:bg-blue-600 dark:text-white"
-                            : "border-[var(--border-subtle)] bg-white/60 text-slate-700 hover:bg-blue-500/10 dark:bg-slate-900/50 dark:text-slate-200 dark:hover:bg-blue-400/15"
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         {t.pos.quickPayChips[method]}
@@ -1541,13 +1541,13 @@ export default function PosPage() {
                 {hasWalletTender && (shopProfile?.kbzPayPhone || shopProfile?.wavePayPhone) ? (
                   <div
                     data-testid="pos-wallet-receiver-box"
-                    className="rounded-lg border border-blue-300/70 bg-blue-50/75 p-2.5 text-xs text-blue-950 backdrop-blur-xs dark:border-blue-500/35 dark:bg-blue-950/45 dark:text-blue-100"
+                    className="rounded-[var(--radius-control)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] p-2.5 text-xs text-[var(--text-primary)]"
                   >
-                    <p className="flex items-center gap-1.5 font-semibold">
+                    <p className="flex items-center gap-1.5 font-semibold text-[var(--accent-interactive)]">
                       <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>{t.pos.walletReceiverTitle}</span>
                     </p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-blue-800 dark:text-blue-200">
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
                       {t.pos.walletReceiverHint}
                     </p>
                     <div className="mt-1.5 grid gap-1 sm:grid-cols-2">
@@ -1571,7 +1571,7 @@ export default function PosPage() {
                   <div
                     key={tender.key}
                     onFocus={() => setActiveTenderKey(tender.key)}
-                    className="erp-glass-subtle space-y-2 rounded-lg p-2.5"
+                    className="erp-surface-subtle space-y-2 rounded-lg p-2.5"
                   >
                     {/* Row A: Payment Method (+ Remove button if multiple lines) */}
                     <div className="flex items-end gap-2">
@@ -1682,15 +1682,15 @@ export default function PosPage() {
                 {/* Zone 4: Live Paid Total, Change Due, or Balance Due */}
                 <div
                   data-testid="pos-tender-settlement-summary"
-                  className={`space-y-1 rounded-xl border px-3 py-2 text-xs backdrop-blur-xs ${
+                  className={`space-y-1 rounded-[var(--radius-card)] border px-3 py-2 text-xs ${
                     settlementSummary.changeDue || settlementSummary.isSettledExact
-                      ? "border-emerald-300/80 bg-emerald-50/80 dark:border-emerald-500/40 dark:bg-emerald-950/40"
+                      ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
                       : settlementSummary.balanceDue
-                        ? "border-amber-300/80 bg-amber-50/80 dark:border-amber-500/40 dark:bg-amber-950/40"
-                        : "border-[var(--border-subtle)] bg-white/50 dark:bg-slate-900/50"
+                        ? "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-200">
+                  <div className="flex items-center justify-between text-[var(--text-secondary)]">
                     <span className="font-medium">{t.pos.paidTotal}</span>
                     <span className="font-mono text-sm font-semibold tabular-nums">
                       {formatMoneyDisplay(settlementSummary.paidTotal, currencyScale, currency)}

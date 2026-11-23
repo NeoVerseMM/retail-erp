@@ -424,7 +424,7 @@ export default function InvoicesPage() {
               <option value="VOIDED">Voided</option>
             </select>
 
-            <label className="erp-glass-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
+            <label className="erp-surface-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
               <input
                 type="checkbox"
                 checked={unpaidOnly}
@@ -485,11 +485,11 @@ export default function InvoicesPage() {
                           {inv.invoiceNumber ?? "(DRAFT)"}
                         </td>
                         <td data-label={t.table.customer}>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                          <div className="font-medium text-[var(--text-primary)]">
                             {custLabel.primary}
                           </div>
                           {custLabel.secondary ? (
-                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                            <div className="text-xs text-[var(--text-muted)]">
                               {custLabel.secondary}
                             </div>
                           ) : null}
@@ -589,7 +589,7 @@ export default function InvoicesPage() {
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <span className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
                 Line Items
               </span>
               <Button
@@ -616,7 +616,7 @@ export default function InvoicesPage() {
             {draftLines.map((line, idx) => (
               <div
                 key={line.key}
-                className="erp-glass-subtle grid gap-2 rounded-xl p-2.5 sm:grid-cols-12"
+                className="erp-surface-subtle grid gap-2 rounded-xl p-2.5 sm:grid-cols-12"
               >
                 <div className="space-y-1 sm:col-span-5">
                   <Label htmlFor={`draft-prod-${line.key}`}>Product #{idx + 1}</Label>
@@ -735,7 +735,7 @@ export default function InvoicesPage() {
           <EmptyState title="No invoice selected." />
         ) : (
           <div className="space-y-3.5 text-xs sm:text-[13px]">
-            <div className="erp-glass-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl p-3">
+            <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl p-3">
               <StatusBadge
                 status={selectedDetail.status}
                 label={localizeStatus(selectedDetail.status)}
@@ -751,39 +751,39 @@ export default function InvoicesPage() {
                 <span>
                   Tax: {formatMoneyDisplay(selectedDetail.taxTotal, currencyScale, currency)}
                 </span>
-                <span className="font-bold text-slate-900 dark:text-slate-100">
+                <span className="font-bold text-[var(--text-primary)]">
                   Total: {formatMoneyDisplay(selectedDetail.grandTotal, currencyScale, currency)}
                 </span>
               </div>
             </div>
 
-            <div className="erp-glass-subtle rounded-lg px-3 py-2 font-mono text-xs tabular-nums">
+            <div className="erp-surface-subtle rounded-lg px-3 py-2 font-mono text-xs tabular-nums">
               Paid: {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} |{" "}
               Returned: {formatMoneyDisplay(selectedDetail.returnedTotal, currencyScale, currency)}{" "}
               |{" "}
-              <strong className="text-blue-700 dark:text-blue-400">
+              <strong className="text-[var(--accent-interactive)]">
                 Open AR:{" "}
                 {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
               </strong>
             </div>
 
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
                 Line Items
               </h3>
-              <ul className="erp-glass-subtle divide-y divide-[var(--border-subtle)] rounded-xl">
+              <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-xl">
                 {selectedDetail.items.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
                     <div>
-                      <p className="font-medium text-slate-900 dark:text-slate-100">
+                      <p className="font-medium text-[var(--text-primary)]">
                         {item.descriptionSnapshot}
                       </p>
-                      <p className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                      <p className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
                         {formatQuantityDisplay(item.quantity, quantityScale, item.unitCode)} @{" "}
                         {item.actualUnitPrice} (Catalog: {item.catalogUnitPrice})
                       </p>
                     </div>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                    <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
                       {formatMoneyDisplay(item.lineTotal, currencyScale, currency)}
                     </span>
                   </li>
@@ -793,10 +793,10 @@ export default function InvoicesPage() {
 
             {selectedDetail.returns.length > 0 ? (
               <div>
-                <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
                   Sales Returns
                 </h3>
-                <ul className="erp-glass-subtle space-y-1.5 rounded-xl p-2.5 text-xs">
+                <ul className="erp-surface-subtle space-y-1.5 rounded-xl p-2.5 text-xs">
                   {selectedDetail.returns.map((ret) => (
                     <li key={ret.id} className="flex items-center justify-between">
                       <span className="font-mono font-medium">
@@ -811,7 +811,7 @@ export default function InvoicesPage() {
               </div>
             ) : null}
 
-            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
               {selectedDetail.status === "DRAFT" && canFinalize ? (
                 <Button
                   type="button"
@@ -909,13 +909,13 @@ export default function InvoicesPage() {
               {returnTarget.items.map((item) => (
                 <div
                   key={item.id}
-                  className="erp-glass-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg p-2.5"
+                  className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg p-2.5"
                 >
                   <div>
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
                       {item.descriptionSnapshot}
                     </p>
-                    <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                    <p className="font-mono text-xs text-[var(--text-muted)]">
                       Sold: {formatQuantityDisplay(item.quantity, quantityScale, item.unitCode)}
                     </p>
                   </div>
