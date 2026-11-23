@@ -92,11 +92,12 @@ class _PosContextPickerSheet extends ConsumerWidget {
     final selectedCustomerId = cart.customerId ?? initialCustomerId;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, bottomPadding),
+      padding: EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, bottomPadding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const AppSheetDragHandle(),
           Row(
             children: [
               Expanded(
@@ -339,11 +340,12 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
 
     return SelectionArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, bottomPadding),
+        padding: EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, bottomPadding),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const AppSheetDragHandle(),
             Row(
               children: [
                 Expanded(
@@ -472,16 +474,16 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
                   message: l10n.cartEmptyMessage,
                 ),
             ] else ...[
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               AppSectionHeader(
                 title: '${l10n.activeCartTitle} (${cart.lines.length})',
                 actionLabel: l10n.clearLabel,
                 onActionPressed: cart.isSubmitting ? null : _confirmClearCart,
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 6),
               for (final line in cart.lines) ...[
                 AppCard(
-                  padding: const EdgeInsets.all(AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -508,14 +510,15 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
                           scale: scale,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: 4),
                       Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
+                        spacing: 4,
+                        runSpacing: 2,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           IconButton(
                             tooltip: l10n.decreaseQuantitySemantic(line.product.name),
+                            padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
                               minWidth: AppTouchTarget.minSize,
                               minHeight: AppTouchTarget.minSize,
@@ -525,13 +528,17 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
                                 : () => ref
                                       .read(posCartControllerProvider.notifier)
                                       .decrementLine(line.product.id),
-                            icon: const Icon(Icons.remove_circle_outline),
+                            icon: const Icon(Icons.remove_circle_outline, size: 20),
                           ),
                           OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(
-                                AppTouchTarget.minSize,
-                                AppTouchTarget.minSize,
+                              minimumSize: const Size(44, 34),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              side: BorderSide(color: colors.border),
+                              backgroundColor: colors.surfaceSubtle,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(AppRadius.control),
                               ),
                             ),
                             onPressed: cart.isSubmitting
@@ -555,6 +562,7 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
                           ),
                           IconButton(
                             tooltip: l10n.increaseQuantitySemantic(line.product.name),
+                            padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
                               minWidth: AppTouchTarget.minSize,
                               minHeight: AppTouchTarget.minSize,
@@ -564,7 +572,7 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
                                 : () => ref
                                       .read(posCartControllerProvider.notifier)
                                       .incrementLine(line.product.id),
-                            icon: const Icon(Icons.add_circle_outline),
+                            icon: const Icon(Icons.add_circle_outline, size: 20),
                           ),
                           if (_hasInsufficientStock(cart.preview, line.product.id))
                             AppStatusBadge.lowStock(),
@@ -573,10 +581,11 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 6),
               ],
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 6),
               AppCard(
+                padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -599,7 +608,7 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.sm),
                     if (cart.preview != null) ...[
                       AppKeyValueRow(
                         label: l10n.catalogSubtotalLabel,
@@ -638,7 +647,7 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
                             currency: currency,
                           ),
                           valueStyle: AppTypography.sectionTitle(
-                            colors.primary,
+                            colors.accent,
                             myanmar: isMyanmar,
                           ),
                         ),

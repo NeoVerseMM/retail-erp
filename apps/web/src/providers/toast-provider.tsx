@@ -37,13 +37,10 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const VARIANT_STYLES: Record<ToastVariant, string> = {
-  success:
-    "border-emerald-300 bg-white text-slate-900 dark:border-emerald-700 dark:bg-slate-900 dark:text-slate-100",
-  info: "border-sky-300 bg-white text-slate-900 dark:border-sky-700 dark:bg-slate-900 dark:text-slate-100",
-  warning:
-    "border-amber-300 bg-white text-slate-900 dark:border-amber-700 dark:bg-slate-900 dark:text-slate-100",
-  error:
-    "border-rose-300 bg-white text-slate-900 dark:border-rose-700 dark:bg-slate-900 dark:text-slate-100",
+  success: "border-emerald-300/80 dark:border-emerald-500/45",
+  info: "border-blue-300/80 dark:border-blue-500/45",
+  warning: "border-amber-300/80 dark:border-amber-500/45",
+  error: "border-rose-300/80 dark:border-rose-500/45",
 };
 
 function ToastIcon({ variant }: { readonly variant: ToastVariant }) {
@@ -72,7 +69,7 @@ function ToastIcon({ variant }: { readonly variant: ToastVariant }) {
     default:
       return (
         <Info
-          className="mt-0.5 size-4 shrink-0 text-sky-700 dark:text-sky-400"
+          className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-400"
           aria-hidden="true"
         />
       );
@@ -201,7 +198,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
         {toasts.map((item) => (
           <div
             key={item.id}
-            className={`erp-toast-card flex items-start justify-between gap-3 rounded-xl border p-3.5 shadow-lg ${VARIANT_STYLES[item.variant]}`}
+            className={`erp-toast-card erp-glass-elevated flex items-start justify-between gap-2.5 rounded-xl border p-3 text-[var(--text-primary)] ${VARIANT_STYLES[item.variant]}`}
             data-testid={`erp-toast-${item.variant}`}
           >
             <div className="flex min-w-0 items-start gap-2.5">

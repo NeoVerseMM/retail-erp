@@ -32,7 +32,7 @@ class PortalOverviewScreen extends ConsumerWidget {
         ]);
       },
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, AppSpacing.md),
         children: [
           profileAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingOverview),
@@ -43,6 +43,7 @@ class PortalOverviewScreen extends ConsumerWidget {
             data: (profile) {
               final hasBalance = MoneyFormatter.isGreaterThanZero(profile.outstandingArBalance);
               final isMyanmar = context.isMyanmarLocale;
+              final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
               final heroAccent = hasBalance ? colors.danger : colors.success;
               final heroBackground = hasBalance ? colors.dangerSoft : colors.successSoft;
               final hasCreditLimit =
@@ -52,8 +53,10 @@ class PortalOverviewScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AppCard(
+                    padding: const EdgeInsets.all(14),
                     backgroundColor: heroBackground,
                     borderColor: heroAccent.withValues(alpha: 0.4),
+                    accentStripeColor: heroAccent,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -62,8 +65,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                           leading: Text(
                             l10n.outstandingBalanceLabel,
                             style: AppTypography.withMyanmarSafety(
-                              theme.textTheme.labelLarge?.copyWith(color: heroAccent) ??
-                                  AppTypography.label(heroAccent, myanmar: isMyanmar),
+                              AppTypography.label(heroAccent, myanmar: isMyanmar),
                               forceLineHeight: isMyanmar,
                             ),
                           ),
@@ -75,7 +77,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                             tone: hasBalance ? AppStatusTone.danger : AppStatusTone.success,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
+                        const SizedBox(height: 6),
                         Text(
                           MoneyFormatter.formatMoney(
                             profile.outstandingArBalance,
@@ -84,20 +86,20 @@ class PortalOverviewScreen extends ConsumerWidget {
                           ),
                           style: AppTypography.displayHero(heroAccent, myanmar: isMyanmar),
                         ),
-                        const SizedBox(height: AppSpacing.xs),
+                        const SizedBox(height: 2),
                         Text(
                           hasBalance ? l10n.reviewUnpaidInvoicesHint : l10n.allSettledHint,
                           style: AppTypography.withMyanmarSafety(
-                            theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary) ??
-                                AppTypography.body(colors.textSecondary, myanmar: isMyanmar),
+                            AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
                             forceLineHeight: isMyanmar,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.md),
+                        const SizedBox(height: 10),
                         AppButton(
                           label: hasBalance ? l10n.reviewInvoicesAction : l10n.viewInvoicesAction,
                           icon: Icons.receipt_long_outlined,
                           variant: AppButtonVariant.primary,
+                          compact: !isLargeText,
                           onPressed: () {
                             ref
                                 .read(portalInvoiceFilterProvider.notifier)
@@ -110,11 +112,11 @@ class PortalOverviewScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: 8),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final textScale = MediaQuery.textScalerOf(context).scale(1);
-                      final stackMetrics = textScale > 1.35 || constraints.maxWidth < 360;
+                      final stackMetrics = textScale > 1.35 || constraints.maxWidth < 340;
 
                       final loyaltyTile = AppMetricTile(
                         label: l10n.loyaltyPointsLabel,
@@ -141,15 +143,15 @@ class PortalOverviewScreen extends ConsumerWidget {
                           currency: profile.defaultCurrency,
                         ),
                         icon: Icons.credit_score_outlined,
-                        accentColor: colors.primary,
-                        softBackgroundColor: colors.surfaceSubtle,
+                        accentColor: colors.accent,
+                        softBackgroundColor: colors.accentSoft,
                       );
 
                       if (stackMetrics) {
                         return Column(
                           children: [
                             loyaltyTile,
-                            const SizedBox(height: AppSpacing.md),
+                            const SizedBox(height: 8),
                             creditTile,
                           ],
                         );
@@ -158,14 +160,15 @@ class PortalOverviewScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(child: loyaltyTile),
-                          const SizedBox(width: AppSpacing.md),
+                          const SizedBox(width: 8),
                           Expanded(child: creditTile),
                         ],
                       );
                     },
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: 8),
                   AppCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -176,14 +179,18 @@ class PortalOverviewScreen extends ConsumerWidget {
                               AppBilingualName(
                                 primary: profile.name,
                                 secondary: profile.nameSecondary,
-                                primaryStyle: theme.textTheme.titleLarge,
+                                primaryStyle: AppTypography.sectionTitle(
+                                  colors.textPrimary,
+                                  myanmar: true,
+                                ),
                               ),
-                              const SizedBox(height: AppSpacing.xs),
+                              const SizedBox(height: 2),
                               Text(
                                 '${profile.code} • ${profile.phone}',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colors.textSecondary,
-                                ),
+                                style: AppTypography.caption(
+                                  colors.textSecondary,
+                                  myanmar: isMyanmar,
+                                ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                               ),
                             ],
                           ),
@@ -198,7 +205,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                         if (profile.tenantNameSecondary != null &&
                             profile.tenantNameSecondary!.trim().isNotEmpty &&
                             profile.tenantNameSecondary!.trim() != profile.tenantName.trim()) ...[
-                          const Divider(height: AppSpacing.lg),
+                          const Divider(height: 14),
                           AppBilingualName(
                             primary: profile.tenantName,
                             secondary: profile.tenantNameSecondary,
@@ -217,13 +224,13 @@ class PortalOverviewScreen extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: 10),
           AppSectionHeader(
             title: l10n.recentInvoicesTitle,
             actionLabel: l10n.viewAllLabel,
             onActionPressed: () => context.go('/portal/invoices'),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 6),
           invoicesAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingRecentInvoices),
             error: (err, _) => AppErrorBanner(
@@ -240,56 +247,78 @@ class PortalOverviewScreen extends ConsumerWidget {
               }
               final currency = profileAsync.asData?.value.defaultCurrency ?? 'MMK';
               final scale = profileAsync.asData?.value.currencyScale ?? 0;
-              final recent = invoices.take(4).toList(growable: false);
+              final recent = invoices.take(5).toList(growable: false);
+              final isMyanmar = context.isMyanmarLocale;
+              final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
 
               return Column(
                 children: [
                   for (final invoice in recent) ...[
-                    AppCard(
-                      semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
-                      onTap: () => context.push('/portal/invoices/${invoice.id}'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppResponsiveHeader(
-                            rowCrossAxisAlignment: CrossAxisAlignment.center,
-                            leading: Text(
-                              invoice.displayNumber,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            trailing: AppStatusBadge.invoiceStatus(invoice.status),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            DateFormatter.formatDate(invoice.issuedAt),
-                            style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppKeyValueRow(
-                            label: l10n.totalLabel,
-                            value: MoneyFormatter.formatMoney(
-                              invoice.grandTotal,
-                              scale: scale,
-                              currency: currency,
-                            ),
-                          ),
-                          if (MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount))
-                            AppKeyValueRow(
-                              label: l10n.remainingDueLabel,
-                              value: MoneyFormatter.formatMoney(
-                                invoice.outstandingAmount,
-                                scale: scale,
-                                currency: currency,
+                    Builder(
+                      builder: (context) {
+                        final hasDue = MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount);
+                        return AppCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          accentStripeColor: hasDue ? colors.danger : null,
+                          semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
+                          onTap: () => context.push('/portal/invoices/${invoice.id}'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppResponsiveHeader(
+                                rowCrossAxisAlignment: CrossAxisAlignment.center,
+                                leading: Text(
+                                  invoice.displayNumber,
+                                  style: AppTypography.bodyStrong(
+                                    colors.textPrimary,
+                                    myanmar: isMyanmar,
+                                  ),
+                                ),
+                                trailing: AppMoneyText(
+                                  amount: invoice.grandTotal,
+                                  currency: currency,
+                                  scale: scale,
+                                  style: AppTypography.sectionTitle(
+                                    colors.textPrimary,
+                                    myanmar: isMyanmar,
+                                  ).copyWith(fontWeight: FontWeight.w700),
+                                ),
                               ),
-                              valueStyle: AppTypography.bodyStrong(
-                                colors.danger,
-                                myanmar: context.isMyanmarLocale,
+                              const SizedBox(height: 4),
+                              AppResponsiveHeader(
+                                rowCrossAxisAlignment: CrossAxisAlignment.end,
+                                leading: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      DateFormatter.formatDate(invoice.issuedAt),
+                                      style: AppTypography.caption(
+                                        colors.textSecondary,
+                                        myanmar: isMyanmar,
+                                      ),
+                                    ),
+                                    if (hasDue) ...[
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        '${l10n.remainingDueLabel}: ${MoneyFormatter.formatMoney(invoice.outstandingAmount, scale: scale, currency: currency)}',
+                                        style: AppTypography.label(
+                                          colors.danger,
+                                          myanmar: isMyanmar,
+                                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                trailing: isLargeText
+                                    ? AppStatusBadge.invoiceStatus(invoice.status)
+                                    : AppStatusBadge.invoiceStatus(invoice.status),
                               ),
-                            ),
-                        ],
-                      ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: 6),
                   ],
                 ],
               );

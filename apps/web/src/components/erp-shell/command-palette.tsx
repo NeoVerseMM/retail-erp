@@ -204,10 +204,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       className="erp-modal max-w-xl"
       {...closedByProps}
     >
-      <div className="space-y-3 p-4">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-700">
+      <div className="space-y-2.5 p-3">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
           <div className="flex items-center gap-2">
-            <Search className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+            <Search className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
             <h2 id={headingId} className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {t.shell.commandPaletteTitle}
             </h2>
@@ -251,9 +251,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           }}
         />
 
-        <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+        <div className="erp-glass-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-md">
           {filtered.length === 0 ? (
-            <p className="p-4 text-center text-sm text-slate-500 dark:text-slate-400">
+            <p className="p-3 text-center text-xs text-slate-500 dark:text-slate-400">
               {t.shell.commandPaletteEmpty}
             </p>
           ) : (
@@ -266,17 +266,17 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   data-testid={`command-item-${item.id}`}
                   onClick={() => void item.run()}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm transition-colors ${
+                  className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[13px] transition-colors ${
                     isSelected
-                      ? "bg-slate-100 text-slate-950 dark:bg-slate-800 dark:text-slate-50"
-                      : "bg-transparent text-slate-800 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/60"
+                      ? "bg-blue-600/12 text-blue-950 dark:bg-blue-500/20 dark:text-blue-50"
+                      : "bg-transparent text-slate-800 hover:bg-blue-500/8 dark:text-slate-200 dark:hover:bg-blue-400/12"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex items-center gap-2">
                     {renderIcon(item.icon)}
                     <span className="font-medium">{item.label}</span>
                   </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     {item.category}
                   </span>
                 </button>
@@ -285,7 +285,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           )}
         </div>
 
-        <p className="text-xs text-slate-500 dark:text-slate-400">{t.shell.commandPaletteHint}</p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          {t.shell.commandPaletteHint}
+        </p>
       </div>
     </dialog>
   );

@@ -21,27 +21,27 @@ Every screen serves an identifiable retail task, not a visual trend. A user must
 
 | Token Name           | Role                                          | Light Mode | Dark Mode |
 | :------------------- | :-------------------------------------------- | :--------- | :-------- |
-| `canvas`             | Root `Scaffold` background                    | `#F8FAFC`  | `#0B1120` |
-| `surface`            | Elevated card & sheet background              | `#FFFFFF`  | `#111827` |
-| `surfaceSubtle`      | Summary band / filter bar / secondary fill    | `#F1F5F9`  | `#1E293B` |
-| `border`             | `1 dp` hairline card & divider border         | `#E2E8F0`  | `#1F2937` |
-| `controlBorder`      | Interactive input, chip, dropdown & button border | `#768496` | `#64748B` |
-| `primary`            | Brand Slate-Navy headers, active nav, primary CTA | `#0F172A` | `#F8FAFC` |
-| `onPrimary`          | Text/icon on `primary` fill                   | `#FFFFFF`  | `#0F172A` |
-| `accent`             | Interactive links, active segments, secondary CTA | `#1D4ED8` | `#60A5FA` |
-| `accentSoft`         | Subtle highlight tint for selected states     | `#EFF6FF`  | `#172554` |
-| `loyalty` / `warning`| Loyalty points, low-stock warnings, offline banner | `#92400E` | `#F59E0B` |
-| `loyaltySoft`        | Warning / Loyalty badge fill                  | `#FEF3C7`  | `#451A03` |
+| `canvas`             | Tier 0 Root `Scaffold` background             | `#F3F6FB`  | `#070B14` |
+| `surface`            | Tier 1 Elevated card, nav & sheet background  | `#FFFFFF`  | `#101829` |
+| `surfaceSubtle`      | Tier 2 Summary band, search bar, metric strip | `#EBF1F8`  | `#19243B` |
+| `border`             | `1 dp` hairline card & divider border         | `#E2E8F2`  | `#24324D` |
+| `controlBorder`      | Interactive input, chip, dropdown & button border | `#6E7D91` | `#4B6082` |
+| `primary`            | Modern Electric Blue primary CTA & brand badge | `#2563EB` | `#2563EB` |
+| `onPrimary`          | Text/icon on `primary` fill                   | `#FFFFFF`  | `#FFFFFF` |
+| `accent`             | Interactive links, active nav, selected chips, totals | `#1D4ED8` | `#60A5FA` |
+| `accentSoft`         | Subtle highlight tint for selected states     | `#E8F0FE`  | `#162A4F` |
+| `loyalty` / `warning`| Loyalty points, low-stock warnings, offline banner | `#92400E` | `#FBBF24` |
+| `loyaltySoft`        | Warning / Loyalty badge fill                  | `#FEF3C7`  | `#362106` |
 | `success`            | Paid / Finalized / Restored status            | `#047857`  | `#34D399` |
-| `successSoft`        | Success badge fill                            | `#ECFDF5`  | `#064E3B` |
-| `danger`             | Overdue, Voided, Destructive CTA, validation error | `#B91C1C` | `#F87171` |
-| `onDanger`           | Text/icon on `danger` destructive CTA fill    | `#FFFFFF`  | `#0F172A` |
-| `dangerSoft`         | Error banner & destructive badge fill         | `#FEF2F2`  | `#450A0A` |
-| `textPrimary`        | Headings, primary values, ledger numbers      | `#0F172A`  | `#F8FAFC` |
+| `successSoft`        | Success badge fill                            | `#ECFDF5`  | `#083529` |
+| `danger`             | Overdue, Voided, Destructive CTA, validation error | `#C81E1E` | `#F87171` |
+| `onDanger`           | Text/icon on `danger` destructive CTA fill    | `#FFFFFF`  | `#0B1220` |
+| `dangerSoft`         | Error banner & destructive badge fill         | `#FEF2F2`  | `#3D1218` |
+| `textPrimary`        | Headings, primary values, ledger numbers      | `#0B1220`  | `#F1F5F9` |
 | `textSecondary`      | Subtitles, field labels, metadata             | `#475569`  | `#CBD5E1` |
 | `textMuted`          | Captions, timestamps, empty-state hints       | `#526071`  | `#94A3B8` |
 
-> Contrast verification: `#475569` on `#FFFFFF` (`7.58:1`), `#526071` on `#F1F5F9` (`5.86:1`), `#92400E` on `#FEF3C7` (`6.37:1`), `#047857` on `#ECFDF5` (`5.21:1`), `#B91C1C` on `#FEF2F2` (`5.91:1`), `#768496` on `#FFFFFF` (`3.81:1` >= 3.0:1 non-text border).
+> Contrast verification: `#FFFFFF` on `#2563EB` (`5.17:1` AA), `#1D4ED8` on `#FFFFFF` (`6.70:1` AA), `#60A5FA` on `#101829` (`6.77:1` AA), `#60A5FA` on `#162A4F` (`5.61:1` AA), `#475569` on `#FFFFFF` (`7.58:1` AA), `#CBD5E1` on `#101829` (`11.8:1` AA), `#94A3B8` on `#19243B` (`5.17:1` AA), `#92400E` on `#FEF3C7` (`6.37:1` AA), `#FBBF24` on `#362106` (`9.2:1` AA).
 
 ---
 
@@ -55,28 +55,33 @@ Every screen serves an identifiable retail task, not a visual trend. A user must
 
 | Token          | Size / Line Height | Weight      | Tracking | Usage                                   |
 | :------------- | :----------------- | :---------- | :------- | :-------------------------------------- |
-| `displayHero`  | `28 / 34 sp`       | `w700`      | `-0.5`   | KPI hero balance (`125,000 MMK`)        |
-| `pageTitle`    | `20 / 26 sp`       | `w700`      | `-0.2`   | App bar & screen titles                 |
-| `sectionTitle` | `16 / 22 sp`       | `w600`      | `0`      | Card titles & `AppSectionHeader`        |
-| `bodyStrong`   | `14 / 20 sp`       | `w600`      | `0`      | Row titles, invoice `#`, SKUs           |
-| `body`         | `14 / 20 sp`       | `w400`      | `0`      | Standard copy & descriptions            |
-| `label`        | `12 / 16 sp`       | `w600`      | `0.2`    | Input labels, chips, status pills       |
-| `caption`      | `12 / 16 sp`       | `w400`      | `0.1`    | Timestamps, branch codes, subtitles     |
+| `displayHero`  | `24 / 30 sp`       | `w700`      | `-0.5`   | KPI hero balance (`125,000 MMK`)        |
+| `pageTitle`    | `18 / 23 sp`       | `w700`      | `-0.25`  | App bar & screen titles                 |
+| `sectionTitle` | `15 / 20 sp`       | `w600`      | `-0.1`   | Card titles & `AppSectionHeader`        |
+| `bodyStrong`   | `13.5 / 18 sp`     | `w600`      | `0`      | Row titles, invoice `#`, SKUs           |
+| `body`         | `13.5 / 18 sp`     | `w400`      | `0`      | Standard copy & descriptions            |
+| `label`        | `11.5 / 15 sp`     | `w600`      | `0.15`   | Input labels, chips, status pills       |
+| `caption`      | `11.5 / 15 sp`     | `w400`      | `0.05`   | Timestamps, branch codes, subtitles     |
 
 > In `MY` locale (`AppLocaleCode.my`) and bilingual master-data cells, line height scales cleanly to `1.6` (`>= 1.55`) while keeping `FontFeature.tabularFigures()` intact on numeric cells.
 
 ---
 
-## 4. Spacing, Radii & Layout Grid
+## 4. Spacing, Radii & Mobile-Native High-Density Layout Grid
 
 - **Spacing Scale (`AppSpacing`)**: `xs = 4`, `sm = 8`, `md = 12`, `lg = 16`, `xl = 20`, `xxl = 24`, `xxxl = 32` (all multiples of `4 dp`).
 - **Corner Radii (`AppRadius`)**:
-  - Cards & Sheets: `12 dp` (bottom sheets top corners `20 dp`)
-  - Buttons & Inputs: `10 dp`
-  - Metric Icon Containers: `8 dp`
+  - Cards & Sheets: `14 dp` (bottom sheets top corners `22 dp`)
+  - Buttons & Inputs: `12 dp`
+  - Metric Icon Containers: `10 dp`
   - Status Pills / Filter Chips: `999 dp`
-- **Screen Padding**: Standard `16 dp` horizontal scroll margin (`20 dp` on compact auth card interiors). Vertical section gap `16 dp`; item list gap `12 dp`.
-- **Navigation Shell**: Both Customer Portal (`Overview`, `Invoices`, `Receipts`, `Loyalty`) and Staff Mobile (`POS`, `Stock`, `Invoices`, `Receipts`) share a Material 3 `NavigationBar` (`height: 80`, `selectedIndex`, crisp icons + short always-visible labels).
+- **Screen Padding & Density**: Standard `12 dp` horizontal mobile list margin (`14 dp` on auth form card interiors). Vertical section gap `8–10 dp`; high-density item list gap `6–8 dp`.
+- **High-Density Mobile Patterns**:
+  - **POS**: 1-line compact Branch/Customer strip + label-free search input (`Semantics`-labeled) + compact catalog rows with inline price/SKU and sticky floating cart bar.
+  - **Stock**: Inline filter toolbar (search input + side-by-side branch dropdown & `Low Stock Only` chip at default scale) + compact 3-column metrics strip (`On Hand`, `Reorder`, `Avg Cost`) falling back to key-value rows at `> 1.35x` scale.
+  - **Invoices & Receipts**: Compact 2-line fintech transaction rows with right-aligned bold tabular totals, status micro-badges, leading payment-method icon tile (receipts), and `accentStripeColor` cues for due/low-stock/in-cart items.
+  - **Bottom Sheets**: `AppSheetDragHandle` top affordance with `10 dp` top sheet inset.
+- **Navigation Shell**: Both Customer Portal (`Overview`, `Invoices`, `Receipts`, `Loyalty`) and Staff Mobile (`POS`, `Stock`, `Invoices`, `Receipts`) share a compact top-bordered Material 3 `NavigationBar` (`height: 62` EN / `72` MY, crisp `22 dp` icons + always-visible labels) and compact `56–58 dp` base AppBar.
 
 ---
 
@@ -86,20 +91,21 @@ No feature screen may invent bespoke card shells, custom buttons, unstyled text 
 
 | Component              | File                      | Contract & Behavior                                                                                       |
 | :--------------------- | :------------------------ | :-------------------------------------------------------------------------------------------------------- |
-| `AppCard`              | `app_card.dart`           | `surface` fill, `1 dp` `border` outline, `12 dp` radius, optional `onTap` InkWell (`>= 48dp` target).     |
-| `AppButton`            | `app_button.dart`         | `primary`, `secondary`, `destructive`, `ghost` variants; `minHeight: 48 dp`; built-in `isLoading` spinner.|
-| `AppTextField`         | `app_text_field.dart`     | Explicit top `Label` text + accessible `InputDecoration`, `10 dp` radius, prefix/suffix icon slots, error text. |
-| `AppStatusBadge`       | `app_status_badge.dart`   | Always pairs a semantic `IconData` + text label (`FINALIZED`, `MIGRATED`, `VOIDED`, `POSTED`, `LOW STOCK`, `LIVE`, `UAT`, `DEMO`).|
-| `AppBilingualName`     | `app_bilingual_name.dart` | Renders primary `name` + optional muted `nameSecondary` with `height >= 1.55` Myanmar fallback & `2.0x` scale wrap safety.|
-| `PreferencesSheet`     | `preferences_sheet.dart`  | Accessible bottom sheet (`>= 48dp` targets) for server-persisted `LIGHT`/`DARK`/`SYSTEM` theme & `EN`/`MY` language.|
-| `AppMetricTile`        | `app_money_metric.dart`   | Compact KPI card displaying label, tabular hero value (often via `AppMoneyText`), optional hint & accent bar.|
-| `AppMoneyText`         | `app_money_metric.dart`   | Formats raw decimal string cleanly with `FontFeature.tabularFigures()`, minus sign handling, and currency code.|
-| `AppSectionHeader`     | `app_layout_primitives.dart` | Left `sectionTitle` + optional right `TextButton` (`minHeight: 48 dp`) for "View All" / actions.          |
-| `AppKeyValueRow`       | `app_layout_primitives.dart` | Two-column responsive ledger row (label left, tabular value right, safe wrapping at `2.0x` font scale).  |
-| `AppEmptyState`        | `app_feedback.dart`       | Centered icon badge, clear headline, actionable guidance, optional `AppButton` retry/reset action.        |
-| `AppErrorBanner`       | `app_feedback.dart`       | High-contrast `dangerSoft` card with error icon, message from `AppFailure`, and `Retry` action.           |
-| `AppOfflineSyncBanner` | `app_feedback.dart`       | High-visibility `loyaltySoft` banner displaying queued offline POS checkout count + 1-tap `Sync Pending`. |
-| `AppLoadingState`      | `app_feedback.dart`       | Clean centered spinner + screen-reader `Semantics(label: ...)` progress label.                            |
+| `AppCard`              | `app_card.dart`           | `surface` fill, `1 dp` `border` outline, `14 dp` radius, `12x10 dp` default padding, optional leading `accentStripeColor`, optional `onTap` InkWell (`>= 48dp` target). |
+| `AppButton`            | `app_button.dart`         | `primary`, `secondary`, `destructive`, `ghost` variants; optional `compact` density; `MaterialTapTargetSize.padded` (`>= 48dp` tap target); `12 dp` corners; built-in `isLoading` spinner. |
+| `AppTextField`         | `app_text_field.dart`     | Explicit semantic label + optional visible top label (`showVisibleLabel`), dense filled `surfaceSubtle` input, `12 dp` radius, prefix/suffix icon slots, error text. |
+| `AppStatusBadge`       | `app_status_badge.dart`   | Compact pill pairing semantic `IconData` + text label (`FINALIZED`, `MIGRATED`, `VOIDED`, `POSTED`, `LOW STOCK`, `LIVE`, `UAT`, `DEMO`). |
+| `AppBilingualName`     | `app_bilingual_name.dart` | Renders primary `name` + optional muted `nameSecondary` with `height >= 1.55` Myanmar fallback & `2.0x` scale wrap safety. |
+| `PreferencesSheet`     | `preferences_sheet.dart`  | Accessible bottom sheet with drag handle (`>= 48dp` targets) for server-persisted `LIGHT`/`DARK`/`SYSTEM` theme & `EN`/`MY` language. |
+| `AppMetricTile`        | `app_money_metric.dart`   | Compact KPI card (`10 dp` padding) displaying icon badge, label, tabular hero value, and optional hint. |
+| `AppMoneyText`         | `app_money_metric.dart`   | Formats raw decimal string cleanly with `FontFeature.tabularFigures()`, minus sign handling, and currency code. |
+| `AppSectionHeader`     | `app_layout_primitives.dart` | Left `sectionTitle` + optional right `TextButton` (`padded` tap target) for "View All" / actions. |
+| `AppSheetDragHandle`   | `app_layout_primitives.dart` | Centered `36x4 dp` visual drag indicator for bottom sheets (`ExcludeSemantics`). |
+| `AppKeyValueRow`       | `app_layout_primitives.dart` | Two-column responsive ledger row (`2 dp` vertical padding) with tabular numerals safe at `2.0x` font scale. |
+| `AppEmptyState`        | `app_feedback.dart`       | Centered icon badge, clear headline, actionable guidance, optional `AppButton` retry/reset action. |
+| `AppErrorBanner`       | `app_feedback.dart`       | High-contrast `dangerSoft` card with error icon, message from `AppFailure`, and `Retry` action. |
+| `AppOfflineSyncBanner` | `app_feedback.dart`       | High-visibility `loyaltySoft` banner displaying queued offline POS checkout count + compact 1-tap `Sync Now`. |
+| `AppLoadingState`      | `app_feedback.dart`       | Clean centered spinner + screen-reader `Semantics(label: ...)` progress label. |
 
 ---
 

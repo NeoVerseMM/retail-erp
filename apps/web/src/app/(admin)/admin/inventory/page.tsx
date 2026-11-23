@@ -206,7 +206,7 @@ export default function AdminInventoryPage() {
   const movements = movementsQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.supplyChain}
         title={t.pages.inventory.title}
@@ -268,7 +268,7 @@ export default function AdminInventoryPage() {
               ))}
             </select>
 
-            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <label className="erp-glass-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={lowStockOnly}
@@ -366,8 +366,11 @@ export default function AdminInventoryPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle id="stock-movements-heading" className="flex items-center gap-2 text-base">
-            <ArrowUpDown className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+          <CardTitle
+            id="stock-movements-heading"
+            className="flex items-center gap-2 text-sm sm:text-base"
+          >
+            <ArrowUpDown className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
             <span>Recent Stock Movements Ledger</span>
           </CardTitle>
           <CardDescription>
@@ -453,7 +456,7 @@ export default function AdminInventoryPage() {
         testId="inventory-adjust-drawer"
         size="lg"
       >
-        <form onSubmit={handleAdjustmentSubmit} className="grid gap-4 sm:grid-cols-2">
+        <form onSubmit={handleAdjustmentSubmit} className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="adj-branch">Branch</Label>
             <select

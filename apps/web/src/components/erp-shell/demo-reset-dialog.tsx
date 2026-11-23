@@ -69,7 +69,7 @@ export function DemoResetDialog({ open, onClose, workspaceMode, onSuccess }: Dem
       description={t.settings.resetModalDesc}
       testId="demo-reset-dialog"
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
         {errorMessage ? (
           <Alert variant="destructive">
             <AlertTitle>Reset blocked</AlertTitle>

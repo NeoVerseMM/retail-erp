@@ -13,10 +13,10 @@ abstract final class AppSpacing {
 
 abstract final class AppRadius {
   static const double badge = 999;
-  static const double metricIcon = 8;
-  static const double control = 10;
-  static const double card = 12;
-  static const double sheet = 20;
+  static const double metricIcon = 10;
+  static const double control = 12;
+  static const double card = 14;
+  static const double sheet = 22;
 }
 
 abstract final class AppTouchTarget {
@@ -24,45 +24,45 @@ abstract final class AppTouchTarget {
 }
 
 abstract final class AppPalette {
-  // Light tokens
-  static const Color lightCanvas = Color(0xFFF8FAFC);
+  // Light tokens — Crisp cool-tinted mobile surfaces + Modern Electric Blue primary
+  static const Color lightCanvas = Color(0xFFF3F6FB);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceSubtle = Color(0xFFF1F5F9);
-  static const Color lightBorder = Color(0xFFE2E8F0);
-  static const Color lightControlBorder = Color(0xFF768496);
-  static const Color lightPrimary = Color(0xFF0F172A);
+  static const Color lightSurfaceSubtle = Color(0xFFEBF1F8);
+  static const Color lightBorder = Color(0xFFE2E8F2);
+  static const Color lightControlBorder = Color(0xFF6E7D91);
+  static const Color lightPrimary = Color(0xFF2563EB);
   static const Color lightOnPrimary = Color(0xFFFFFFFF);
   static const Color lightAccent = Color(0xFF1D4ED8);
-  static const Color lightAccentSoft = Color(0xFFEFF6FF);
+  static const Color lightAccentSoft = Color(0xFFE8F0FE);
   static const Color lightLoyalty = Color(0xFF92400E);
   static const Color lightLoyaltySoft = Color(0xFFFEF3C7);
   static const Color lightSuccess = Color(0xFF047857);
   static const Color lightSuccessSoft = Color(0xFFECFDF5);
-  static const Color lightDanger = Color(0xFFB91C1C);
+  static const Color lightDanger = Color(0xFFC81E1E);
   static const Color lightOnDanger = Color(0xFFFFFFFF);
   static const Color lightDangerSoft = Color(0xFFFEF2F2);
-  static const Color lightTextPrimary = Color(0xFF0F172A);
+  static const Color lightTextPrimary = Color(0xFF0B1220);
   static const Color lightTextSecondary = Color(0xFF475569);
   static const Color lightTextMuted = Color(0xFF526071);
 
-  // Dark tokens
-  static const Color darkCanvas = Color(0xFF0B1120);
-  static const Color darkSurface = Color(0xFF111827);
-  static const Color darkSurfaceSubtle = Color(0xFF1E293B);
-  static const Color darkBorder = Color(0xFF1F2937);
-  static const Color darkControlBorder = Color(0xFF64748B);
-  static const Color darkPrimary = Color(0xFFF8FAFC);
-  static const Color darkOnPrimary = Color(0xFF0F172A);
+  // Dark tokens — 3-Tier Midnight Navy depth + Luminous Blue accent
+  static const Color darkCanvas = Color(0xFF070B14);
+  static const Color darkSurface = Color(0xFF101829);
+  static const Color darkSurfaceSubtle = Color(0xFF19243B);
+  static const Color darkBorder = Color(0xFF24324D);
+  static const Color darkControlBorder = Color(0xFF4B6082);
+  static const Color darkPrimary = Color(0xFF2563EB);
+  static const Color darkOnPrimary = Color(0xFFFFFFFF);
   static const Color darkAccent = Color(0xFF60A5FA);
-  static const Color darkAccentSoft = Color(0xFF172554);
-  static const Color darkLoyalty = Color(0xFFF59E0B);
-  static const Color darkLoyaltySoft = Color(0xFF451A03);
+  static const Color darkAccentSoft = Color(0xFF162A4F);
+  static const Color darkLoyalty = Color(0xFFFBBF24);
+  static const Color darkLoyaltySoft = Color(0xFF362106);
   static const Color darkSuccess = Color(0xFF34D399);
-  static const Color darkSuccessSoft = Color(0xFF064E3B);
+  static const Color darkSuccessSoft = Color(0xFF083529);
   static const Color darkDanger = Color(0xFFF87171);
-  static const Color darkOnDanger = Color(0xFF0F172A);
-  static const Color darkDangerSoft = Color(0xFF450A0A);
-  static const Color darkTextPrimary = Color(0xFFF8FAFC);
+  static const Color darkOnDanger = Color(0xFF0B1220);
+  static const Color darkDangerSoft = Color(0xFF3D1218);
+  static const Color darkTextPrimary = Color(0xFFF1F5F9);
   static const Color darkTextSecondary = Color(0xFFCBD5E1);
   static const Color darkTextMuted = Color(0xFF94A3B8);
 }
@@ -248,8 +248,8 @@ abstract final class AppTypography {
   }
 
   static TextStyle displayHero(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 28,
-    height: myanmar ? myanmarLineHeight : 34 / 28,
+    fontSize: 24,
+    height: myanmar ? myanmarLineHeight : 30 / 24,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.5,
     color: color,
@@ -258,52 +258,53 @@ abstract final class AppTypography {
   );
 
   static TextStyle pageTitle(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 20,
-    height: myanmar ? myanmarLineHeight : 26 / 20,
+    fontSize: 18,
+    height: myanmar ? myanmarLineHeight : 23 / 18,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
     color: color,
     fontFamilyFallback: myanmarFontFallback,
   );
 
   static TextStyle sectionTitle(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 16,
-    height: myanmar ? myanmarLineHeight : 22 / 16,
+    fontSize: 15,
+    height: myanmar ? myanmarLineHeight : 20 / 15,
     fontWeight: FontWeight.w600,
+    letterSpacing: -0.1,
     color: color,
     fontFamilyFallback: myanmarFontFallback,
   );
 
   static TextStyle bodyStrong(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 14,
-    height: myanmar ? myanmarLineHeight : 20 / 14,
+    fontSize: 13.5,
+    height: myanmar ? myanmarLineHeight : 18 / 13.5,
     fontWeight: FontWeight.w600,
     color: color,
     fontFamilyFallback: myanmarFontFallback,
   );
 
   static TextStyle body(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 14,
-    height: myanmar ? myanmarLineHeight : 20 / 14,
+    fontSize: 13.5,
+    height: myanmar ? myanmarLineHeight : 18 / 13.5,
     fontWeight: FontWeight.w400,
     color: color,
     fontFamilyFallback: myanmarFontFallback,
   );
 
   static TextStyle label(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 12,
-    height: myanmar ? myanmarLineHeight : 16 / 12,
+    fontSize: 11.5,
+    height: myanmar ? myanmarLineHeight : 15 / 11.5,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
     color: color,
     fontFamilyFallback: myanmarFontFallback,
   );
 
   static TextStyle caption(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 12,
-    height: myanmar ? myanmarLineHeight : 16 / 12,
+    fontSize: 11.5,
+    height: myanmar ? myanmarLineHeight : 15 / 11.5,
     fontWeight: FontWeight.w400,
-    letterSpacing: 0.1,
+    letterSpacing: 0.05,
     color: color,
     fontFamilyFallback: myanmarFontFallback,
   );

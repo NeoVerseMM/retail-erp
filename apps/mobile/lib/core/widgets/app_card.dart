@@ -4,17 +4,19 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// Shared card surface implementing `DESIGN.md`: `surface` background,
-/// `1 dp` hairline border, `12 dp` radius, and optional accessible tap surface.
+/// `1 dp` hairline border, `14 dp` radius, optional leading accent stripe,
+/// and accessible tap surface.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     this.margin,
     this.onTap,
     this.semanticLabel,
     this.backgroundColor,
     this.borderColor,
+    this.accentStripeColor,
   });
 
   final Widget child;
@@ -24,6 +26,7 @@ class AppCard extends StatelessWidget {
   final String? semanticLabel;
   final Color? backgroundColor;
   final Color? borderColor;
+  final Color? accentStripeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +37,21 @@ class AppCard extends StatelessWidget {
       side: BorderSide(color: borderColor ?? colors.border, width: 1),
     );
 
-    final inner = Padding(padding: padding, child: child);
+    Widget inner = Padding(padding: padding, child: child);
+    if (accentStripeColor != null) {
+      inner = Stack(
+        children: <Widget>[
+          inner,
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 3.5,
+            child: ExcludeSemantics(child: ColoredBox(color: accentStripeColor!)),
+          ),
+        ],
+      );
+    }
 
     Widget content = Material(
       color: backgroundColor ?? colors.surface,

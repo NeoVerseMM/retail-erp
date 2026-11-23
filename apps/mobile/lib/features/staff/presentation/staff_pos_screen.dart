@@ -100,12 +100,14 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
     final customersAsync = ref.watch(staffCustomersProvider);
     final categoriesAsync = ref.watch(staffCategoriesProvider);
     final selectedCategoryId = ref.watch(staffSelectedCategoryIdProvider);
+    final searchQuery = ref.watch(staffProductSearchProvider);
     final productsAsync = ref.watch(staffProductsProvider);
     final cart = ref.watch(posCartControllerProvider);
     final offlineQueue = ref.watch(offlineQueueControllerProvider);
 
     final colors = context.appColors;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
 
@@ -135,53 +137,75 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
     // At large accessibility text scales, render the cart summary inline below
     // the catalog so it never competes as a persistent overlay over content.
     final showStickyCartBar = cart.lines.isNotEmpty && !isLargeText;
+    final contextSummary = [
+      if (activeBranch != null) activeBranch.name,
+      if (activeCustomer != null)
+        activeCustomer.isWalkIn
+            ? '${formatInlineBilingual(activeCustomer.name, activeCustomer.nameSecondary)} (${l10n.walkInTag})'
+            : formatInlineBilingual(activeCustomer.name, activeCustomer.nameSecondary),
+    ].join(' • ');
 
     Widget buildCartSummaryBar({required bool elevated}) {
-      return AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-        borderColor: colors.primary.withValues(alpha: elevated ? 0.28 : 0.22),
-        backgroundColor: colors.surface,
-        child: AppResponsiveHeader(
-          minHorizontalWidth: 320,
-          rowCrossAxisAlignment: CrossAxisAlignment.center,
-          leading: Semantics(
-            container: true,
-            liveRegion: true,
-            label:
-                '${l10n.cartBarItemCountLabel(cart.lines.length)}, ${MoneyFormatter.formatMoney(cartTotal, scale: scale, currency: currency)}',
-            child: ExcludeSemantics(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.cartBarItemCountLabel(cart.lines.length),
-                    style: AppTypography.withMyanmarSafety(
-                      theme.textTheme.labelLarge?.copyWith(color: colors.textSecondary) ??
-                          AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
-                      forceLineHeight: isMyanmar,
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          boxShadow: elevated
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.10),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
+        ),
+        child: AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          borderColor: colors.accent.withValues(alpha: elevated ? 0.55 : 0.35),
+          backgroundColor: colors.surface,
+          child: AppResponsiveHeader(
+            minHorizontalWidth: 300,
+            rowCrossAxisAlignment: CrossAxisAlignment.center,
+            leading: Semantics(
+              container: true,
+              liveRegion: true,
+              label:
+                  '${l10n.cartBarItemCountLabel(cart.lines.length)}, ${MoneyFormatter.formatMoney(cartTotal, scale: scale, currency: currency)}',
+              child: ExcludeSemantics(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.cartBarItemCountLabel(cart.lines.length),
+                      style: AppTypography.withMyanmarSafety(
+                        AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                        forceLineHeight: isMyanmar,
+                      ),
                     ),
-                  ),
-                  AppMoneyText(
-                    amount: cartTotal,
-                    currency: currency,
-                    scale: scale,
-                    style: AppTypography.sectionTitle(
-                      colors.textPrimary,
-                      myanmar: isMyanmar,
-                    ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                  ),
-                ],
+                    AppMoneyText(
+                      amount: cartTotal,
+                      currency: currency,
+                      scale: scale,
+                      style: AppTypography.sectionTitle(colors.accent, myanmar: isMyanmar)
+                          .copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTypography.tabularFeatures,
+                          ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          trailing: AppButton(
-            label: l10n.reviewAndCheckoutLabel,
-            icon: Icons.shopping_cart_checkout_outlined,
-            onPressed: () => _openCheckoutSheet(
-              canCreateSales: canCreateSales,
-              activeBranch: activeBranch,
-              activeCustomer: activeCustomer,
+            trailing: AppButton(
+              label: l10n.reviewAndCheckoutLabel,
+              icon: Icons.shopping_cart_checkout_outlined,
+              compact: true,
+              onPressed: () => _openCheckoutSheet(
+                canCreateSales: canCreateSales,
+                activeBranch: activeBranch,
+                activeCustomer: activeCustomer,
+              ),
             ),
           ),
         ),
@@ -202,23 +226,22 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
           child: ListView(
             controller: _scrollController,
             padding: EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.lg,
-              showStickyCartBar ? 112 : AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              showStickyCartBar ? 88 : AppSpacing.md,
             ),
             children: [
-              AppSectionHeader(title: l10n.staffPosTitle),
-              const SizedBox(height: AppSpacing.sm),
               if (offlineQueue.items.isNotEmpty) ...[
                 AppOfflineSyncBanner(
                   pendingCount: offlineQueue.items.length,
                   isSyncing: offlineQueue.isSyncing,
                   onSyncPressed: () => ref.read(offlineQueueControllerProvider.notifier).syncAll(),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 6),
                 AppCard(
                   backgroundColor: colors.surfaceSubtle,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -226,7 +249,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                       const SizedBox(height: AppSpacing.xs),
                       for (final queued in offlineQueue.items)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                          padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Row(
                             children: [
                               Expanded(
@@ -284,12 +307,13 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
               ],
               if (offlineQueue.statusMessage != null) ...[
                 AppCard(
                   backgroundColor: colors.successSoft,
                   borderColor: colors.success.withValues(alpha: 0.35),
+                  padding: const EdgeInsets.all(10),
                   child: Semantics(
                     container: true,
                     liveRegion: true,
@@ -299,19 +323,20 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
               ],
               if (offlineQueue.errorMessage != null) ...[
                 AppErrorBanner(
                   message: offlineQueue.errorMessage!,
                   onRetry: () => ref.read(offlineQueueControllerProvider.notifier).syncAll(),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
               ],
               if (cart.infoMessage != null) ...[
                 AppCard(
                   backgroundColor: colors.successSoft,
                   borderColor: colors.success.withValues(alpha: 0.35),
+                  padding: const EdgeInsets.all(10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -324,7 +349,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                         ),
                       ),
                       if (cart.lastCheckout != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
+                        const SizedBox(height: AppSpacing.xs),
                         Wrap(
                           spacing: AppSpacing.sm,
                           runSpacing: AppSpacing.xs,
@@ -332,6 +357,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                             AppButton(
                               label: l10n.viewInvoiceLabel,
                               variant: AppButtonVariant.secondary,
+                              compact: true,
                               icon: Icons.receipt_long_outlined,
                               onPressed: () =>
                                   context.push('/staff/invoices/${cart.lastCheckout!.invoice.id}'),
@@ -342,24 +368,21 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
               ],
               if (cart.errorMessage != null) ...[
                 AppErrorBanner(
                   message: cart.errorMessage!,
                   onRetry: () => ref.read(posCartControllerProvider.notifier).recalculate(),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
               ],
               if (!canCreateSales) ...[
                 AppErrorBanner(message: l10n.posReadOnlyBanner),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
               ],
               AppCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 backgroundColor: colors.surfaceSubtle,
                 child: branchesAsync.isLoading || customersAsync.isLoading
                     ? AppLoadingState(message: l10n.loadingBranchesCustomers)
@@ -371,7 +394,8 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                           ref.invalidate(staffCustomersProvider);
                         },
                       )
-                    : AppResponsiveHeader(
+                    : isLargeText
+                    ? AppResponsiveHeader(
                         minHorizontalWidth: 320,
                         rowCrossAxisAlignment: CrossAxisAlignment.center,
                         leading: Column(
@@ -380,29 +404,15 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                             Text(
                               l10n.branchAndCustomerLabel,
                               style: AppTypography.withMyanmarSafety(
-                                theme.textTheme.labelSmall?.copyWith(color: colors.textSecondary) ??
-                                    AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                                AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
                                 forceLineHeight: isMyanmar,
                               ),
                             ),
-                            const SizedBox(height: AppSpacing.xs),
+                            const SizedBox(height: 2),
                             Text(
-                              [
-                                if (activeBranch != null) activeBranch.name,
-                                if (activeCustomer != null)
-                                  activeCustomer.isWalkIn
-                                      ? '${formatInlineBilingual(activeCustomer.name, activeCustomer.nameSecondary)} (${l10n.walkInTag})'
-                                      : formatInlineBilingual(
-                                          activeCustomer.name,
-                                          activeCustomer.nameSecondary,
-                                        ),
-                              ].join(' • '),
+                              contextSummary,
                               style: AppTypography.withMyanmarSafety(
-                                theme.textTheme.titleSmall ??
-                                    AppTypography.bodyStrong(
-                                      colors.textPrimary,
-                                      myanmar: isMyanmar,
-                                    ),
+                                AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
                               ),
                             ),
                           ],
@@ -411,6 +421,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                           label: l10n.changeContextLabel,
                           icon: Icons.tune_outlined,
                           variant: AppButtonVariant.secondary,
+                          compact: true,
                           onPressed: branches.isEmpty && customers.isEmpty
                               ? null
                               : () => showPosContextPickerSheet(
@@ -421,18 +432,54 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                                   activeCustomer: activeCustomer,
                                 ),
                         ),
+                      )
+                    : Row(
+                        children: [
+                          Icon(Icons.storefront_outlined, size: 16, color: colors.accent),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Semantics(
+                              label: '${l10n.branchAndCustomerLabel}: $contextSummary',
+                              child: ExcludeSemantics(
+                                child: Text(
+                                  contextSummary,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.withMyanmarSafety(
+                                    AppTypography.label(colors.textPrimary, myanmar: isMyanmar),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          AppButton(
+                            label: l10n.changeContextLabel,
+                            icon: Icons.tune_outlined,
+                            variant: AppButtonVariant.ghost,
+                            compact: true,
+                            onPressed: branches.isEmpty && customers.isEmpty
+                                ? null
+                                : () => showPosContextPickerSheet(
+                                    context,
+                                    branches: branches,
+                                    customers: customers,
+                                    activeBranch: activeBranch,
+                                    activeCustomer: activeCustomer,
+                                  ),
+                          ),
+                        ],
                       ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              AppSectionHeader(title: l10n.productCatalogTitle),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 6),
               AppTextField(
                 label: l10n.searchProductsLabel,
+                showVisibleLabel: false,
                 hintText: l10n.searchProductsHint,
                 controller: _searchController,
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search, size: 18),
                 onChanged: (value) => ref.read(staffProductSearchProvider.notifier).setQuery(value),
-                suffixIcon: _searchController.text.isEmpty
+                suffixIcon: searchQuery.isEmpty && _searchController.text.isEmpty
                     ? null
                     : IconButton(
                         tooltip: l10n.clearProductSearchTooltip,
@@ -440,11 +487,11 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                           _searchController.clear();
                           ref.read(staffProductSearchProvider.notifier).setQuery('');
                         },
-                        icon: const Icon(Icons.clear),
+                        icon: const Icon(Icons.clear, size: 18),
                       ),
               ),
               if (categories.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 6),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -454,8 +501,10 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                         label: Text(
                           l10n.allCategoriesFilter,
                           style: AppTypography.withMyanmarSafety(
-                            theme.textTheme.labelMedium ??
-                                AppTypography.caption(colors.textPrimary, myanmar: isMyanmar),
+                            AppTypography.label(
+                              selectedCategoryId == null ? colors.accent : colors.textPrimary,
+                              myanmar: isMyanmar,
+                            ),
                             forceLineHeight: isMyanmar,
                           ),
                         ),
@@ -463,15 +512,19 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                         onSelected: (_) =>
                             ref.read(staffSelectedCategoryIdProvider.notifier).select(null),
                       ),
-                      const SizedBox(width: AppSpacing.xs),
+                      const SizedBox(width: 6),
                       for (final category in categories) ...[
                         FilterChip(
                           materialTapTargetSize: MaterialTapTargetSize.padded,
                           label: Text(
                             formatInlineBilingual(category.name, category.nameSecondary),
                             style: AppTypography.withMyanmarSafety(
-                              theme.textTheme.labelMedium ??
-                                  AppTypography.caption(colors.textPrimary, myanmar: true),
+                              AppTypography.label(
+                                selectedCategoryId == category.id
+                                    ? colors.accent
+                                    : colors.textPrimary,
+                                myanmar: true,
+                              ),
                             ),
                           ),
                           selected: selectedCategoryId == category.id,
@@ -479,13 +532,13 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                               .read(staffSelectedCategoryIdProvider.notifier)
                               .select(selectedCategoryId == category.id ? null : category.id),
                         ),
-                        const SizedBox(width: AppSpacing.xs),
+                        const SizedBox(width: 6),
                       ],
                     ],
                   ),
                 ),
               ],
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 8),
               productsAsync.when(
                 loading: () => AppLoadingState(message: l10n.loadingProducts),
                 error: (err, _) => AppErrorBanner(
@@ -500,7 +553,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                       message: l10n.noMatchingProductsMessage,
                     );
                   }
-                  final visible = products.take(12).toList(growable: false);
+                  final visible = products.take(24).toList(growable: false);
                   return Column(
                     children: [
                       for (final product in visible) ...[
@@ -521,14 +574,14 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
                               .incrementLine(product.id),
                           onEditQuantity: (line) => showQuantityEditDialog(context, ref, line),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
+                        const SizedBox(height: 6),
                       ],
                     ],
                   );
                 },
               ),
               if (cart.lines.isNotEmpty && isLargeText) ...[
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
                 buildCartSummaryBar(elevated: false),
               ],
             ],
@@ -539,7 +592,7 @@ class _StaffPosScreenState extends ConsumerState<StaffPosScreen> {
             alignment: Alignment.bottomCenter,
             child: SafeArea(
               top: false,
-              minimum: const EdgeInsets.all(AppSpacing.md),
+              minimum: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
               child: buildCartSummaryBar(elevated: true),
             ),
           ),
@@ -577,12 +630,15 @@ class _CatalogProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.appColors;
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     final isInCart = cartLine != null;
 
     return AppCard(
-      borderColor: isInCart ? colors.accent : null,
-      backgroundColor: isInCart ? colors.accentSoft.withValues(alpha: 0.25) : null,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      accentStripeColor: isInCart ? colors.accent : null,
+      borderColor: isInCart ? colors.accent.withValues(alpha: 0.65) : null,
+      backgroundColor: isInCart ? colors.accentSoft.withValues(alpha: isDark ? 0.45 : 0.35) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -594,14 +650,33 @@ class _CatalogProductCard extends StatelessWidget {
                 AppBilingualName(
                   primary: product.name,
                   secondary: product.nameSecondary,
-                  primaryStyle: theme.textTheme.titleSmall,
+                  primaryStyle: AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
+                  secondaryStyle: AppTypography.caption(colors.textMuted, myanmar: true),
+                  primaryMaxLines: isLargeText ? null : 2,
+                  secondaryMaxLines: isLargeText ? null : 1,
+                  overflow: isLargeText ? null : TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${product.sku} • ${MoneyFormatter.formatMoney(product.defaultSellingPrice, scale: scale, currency: currency)} / ${product.baseUnitCode}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.textSecondary,
-                    fontFeatures: AppTypography.tabularFeatures,
+                const SizedBox(height: 2),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: MoneyFormatter.formatMoney(
+                          product.defaultSellingPrice,
+                          scale: scale,
+                          currency: currency,
+                        ),
+                        style: AppTypography.bodyStrong(
+                          colors.accent,
+                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                      ),
+                      TextSpan(
+                        text: ' / ${product.baseUnitCode} • ${product.sku}',
+                        style: AppTypography.caption(
+                          colors.textMuted,
+                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -618,29 +693,38 @@ class _CatalogProductCard extends StatelessWidget {
                     label: l10n.addButtonLabel,
                     icon: Icons.add,
                     variant: AppButtonVariant.secondary,
+                    compact: true,
                     semanticLabel: l10n.addToCartSemantic(product.name),
                     onPressed: canCreateSales ? onAdd : null,
                   ),
           ),
           if (cartLine != null) ...[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 4),
             Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
+              spacing: 4,
+              runSpacing: 2,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 IconButton(
                   tooltip: l10n.decreaseQuantitySemantic(product.name),
+                  padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
                     minWidth: AppTouchTarget.minSize,
                     minHeight: AppTouchTarget.minSize,
                   ),
                   onPressed: isSubmitting || !canCreateSales ? null : onDecrement,
-                  icon: const Icon(Icons.remove_circle_outline),
+                  icon: const Icon(Icons.remove_circle_outline, size: 20),
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
+                    minimumSize: const Size(44, 34),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    side: BorderSide(color: colors.border),
+                    backgroundColor: colors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                    ),
                   ),
                   onPressed: isSubmitting || !canCreateSales
                       ? null
@@ -654,19 +738,22 @@ class _CatalogProductCard extends StatelessWidget {
                     child: ExcludeSemantics(
                       child: Text(
                         MoneyFormatter.formatDecimalCompact(cartLine!.quantity),
-                        style: const TextStyle(fontFeatures: AppTypography.tabularFeatures),
+                        style: AppTypography.bodyStrong(
+                          colors.textPrimary,
+                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                       ),
                     ),
                   ),
                 ),
                 IconButton(
                   tooltip: l10n.increaseQuantitySemantic(product.name),
+                  padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
                     minWidth: AppTouchTarget.minSize,
                     minHeight: AppTouchTarget.minSize,
                   ),
                   onPressed: isSubmitting || !canCreateSales ? null : onIncrement,
-                  icon: const Icon(Icons.add_circle_outline),
+                  icon: const Icon(Icons.add_circle_outline, size: 20),
                 ),
               ],
             ),

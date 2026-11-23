@@ -29,14 +29,14 @@ abstract final class AppTheme {
       primary: colors.primary,
       onPrimary: colors.onPrimary,
       secondary: colors.accent,
-      onSecondary: isDark ? AppPalette.darkOnPrimary : Colors.white,
+      onSecondary: isDark ? AppPalette.darkOnDanger : Colors.white,
       error: colors.danger,
       onError: colors.onDanger,
       surface: colors.surface,
       onSurface: colors.textPrimary,
       surfaceContainerHighest: colors.surfaceSubtle,
       outline: colors.controlBorder,
-      outlineVariant: colors.controlBorder,
+      outlineVariant: colors.border,
     );
 
     return ThemeData(
@@ -61,6 +61,7 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
+        titleSpacing: 14,
         titleTextStyle: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
         shape: Border(bottom: BorderSide(color: colors.border, width: 1)),
       ),
@@ -68,19 +69,20 @@ abstract final class AppTheme {
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: colors.accentSoft,
-        height: isMyanmar ? 92 : 80,
+        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        height: isMyanmar ? 72 : 62,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
           if (states.contains(WidgetState.selected)) {
-            return IconThemeData(color: colors.accent, size: 24);
+            return IconThemeData(color: colors.accent, size: 22);
           }
-          return IconThemeData(color: colors.textSecondary, size: 24);
+          return IconThemeData(color: colors.textMuted, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
           if (states.contains(WidgetState.selected)) {
             return AppTypography.label(colors.accent, myanmar: isMyanmar);
           }
-          return AppTypography.caption(colors.textSecondary, myanmar: isMyanmar);
+          return AppTypography.caption(colors.textMuted, myanmar: isMyanmar);
         }),
       ),
       chipTheme: ChipThemeData(
@@ -96,13 +98,16 @@ abstract final class AppTheme {
         secondarySelectedColor: colors.accentSoft,
         checkmarkColor: colors.accent,
         deleteIconColor: colors.textSecondary,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.badge)),
         side: WidgetStateBorderSide.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return BorderSide(color: colors.accent, width: 2.0);
+            return BorderSide(color: colors.accent, width: 1.5);
           }
-          return BorderSide(color: colors.controlBorder);
+          return BorderSide(
+            color: isDark ? colors.border : colors.controlBorder.withValues(alpha: 0.55),
+          );
         }),
         labelStyle: AppTypography.label(colors.textPrimary, myanmar: isMyanmar).copyWith(
           color: WidgetStateColor.resolveWith((states) {
@@ -114,21 +119,45 @@ abstract final class AppTheme {
         ),
         secondaryLabelStyle: AppTypography.label(colors.accent, myanmar: isMyanmar),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(WidgetState.selected)) {
+              return colors.accentSoft;
+            }
+            return colors.surfaceSubtle;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(WidgetState.selected)) {
+              return colors.accent;
+            }
+            return colors.textPrimary;
+          }),
+          side: WidgetStatePropertyAll(BorderSide(color: colors.border)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
+          ),
+          textStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
+            final fg = states.contains(WidgetState.selected) ? colors.accent : colors.textPrimary;
+            return AppTypography.label(fg, myanmar: isMyanmar);
+          }),
+        ),
+      ),
       dividerTheme: DividerThemeData(color: colors.border, thickness: 1, space: 1),
       inputDecorationTheme: InputDecorationTheme(
+        isDense: true,
         filled: true,
-        fillColor: colors.surface,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.md,
-        ),
+        fillColor: colors.surfaceSubtle,
+        constraints: const BoxConstraints(minHeight: AppTouchTarget.minSize),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: AppTouchTarget.minSize),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: BorderSide(color: colors.controlBorder),
+          borderSide: BorderSide(color: colors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: BorderSide(color: colors.controlBorder),
+          borderSide: BorderSide(color: colors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
@@ -149,6 +178,26 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          side: BorderSide(color: colors.border),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isDark ? colors.surfaceSubtle : colors.textPrimary,
+        contentTextStyle: AppTypography.body(
+          isDark ? colors.textPrimary : colors.onPrimary,
+          myanmar: isMyanmar,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          side: isDark ? BorderSide(color: colors.border) : BorderSide.none,
         ),
       ),
       textTheme: TextTheme(

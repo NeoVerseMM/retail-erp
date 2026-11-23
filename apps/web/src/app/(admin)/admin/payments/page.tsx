@@ -380,7 +380,7 @@ export default function PaymentsPage() {
   const receipts = receiptsQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.sales}
         title={t.pages.payments.title}
@@ -389,17 +389,17 @@ export default function PaymentsPage() {
           <div
             role="tablist"
             aria-label="Payment and receipt tabs"
-            className="flex items-center rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
+            className="erp-glass-subtle flex items-center rounded-lg p-0.5"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "payments"}
               onClick={() => setActiveTab("payments")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 activeTab === "payments"
-                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                  : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
               }`}
             >
               <CreditCard className="size-3.5" aria-hidden="true" />
@@ -410,10 +410,10 @@ export default function PaymentsPage() {
               role="tab"
               aria-selected={activeTab === "receipts"}
               onClick={() => setActiveTab("receipts")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 activeTab === "receipts"
-                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                  : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
               }`}
             >
               <Receipt className="size-3.5" aria-hidden="true" />
@@ -438,19 +438,19 @@ export default function PaymentsPage() {
       ) : null}
 
       {activeTab === "payments" ? (
-        <div className="space-y-5">
+        <div className="space-y-3">
           {canWritePayment ? (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Record Customer Payment</CardTitle>
+                <CardTitle className="text-sm sm:text-base">Record Customer Payment</CardTitle>
                 <CardDescription>
                   Collect cash, bank transfer, card, store credit notes, or loyalty points and
                   allocate against open invoices.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleRecordPaymentSubmit} className="space-y-4">
-                  <div className="grid gap-4 md:grid-cols-3">
+                <form onSubmit={handleRecordPaymentSubmit} className="space-y-3">
+                  <div className="grid gap-3 md:grid-cols-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="pay-branch">Branch</Label>
                       <select
@@ -545,7 +545,7 @@ export default function PaymentsPage() {
                   </div>
 
                   {openInvoices.length > 0 ? (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950">
+                    <div className="erp-glass-subtle rounded-xl p-3">
                       <p className="mb-2.5 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
                         Open Invoices for Allocation
                       </p>
@@ -711,7 +711,7 @@ export default function PaymentsPage() {
           </Card>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <FilterToolbar
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
@@ -834,7 +834,7 @@ export default function PaymentsPage() {
               {allocateInvoices.map((inv) => (
                 <div
                   key={inv.id}
-                  className="grid items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs sm:grid-cols-3 dark:border-slate-700 dark:bg-slate-950"
+                  className="erp-glass-subtle grid items-center gap-2 rounded-lg p-2.5 text-xs sm:grid-cols-3"
                 >
                   <div className="sm:col-span-2">
                     <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">

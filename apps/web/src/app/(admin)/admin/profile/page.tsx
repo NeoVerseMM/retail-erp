@@ -215,25 +215,25 @@ export default function MyProfilePage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.admin}
         title={t.pages.profile.title}
         subtitle={t.pages.profile.subtitle}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+      <div className="grid gap-3.5 lg:grid-cols-2 lg:items-start">
         {/* Card 1: Personal Information */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <UserCircle className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+              <UserCircle className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               <span>{p.personalCardTitle}</span>
             </CardTitle>
             <CardDescription>{p.personalCardDesc}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-900/60">
+          <CardContent className="space-y-3">
+            <div className="erp-glass-subtle grid grid-cols-1 gap-2.5 rounded-lg p-3 text-xs sm:grid-cols-2">
               <div className="min-w-0 sm:col-span-2">
                 <p className="font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   {p.emailLabel}
@@ -246,7 +246,7 @@ export default function MyProfilePage() {
                 <p className="font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   {p.roleLabel}
                 </p>
-                <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2.5 py-0.5 font-semibold whitespace-nowrap text-sky-900 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-200">
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-blue-500/35 bg-blue-500/12 px-2 py-0.5 font-semibold whitespace-nowrap text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/20 dark:text-blue-200">
                   <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
                   <span>{roleDisplay}</span>
                 </span>
@@ -255,7 +255,7 @@ export default function MyProfilePage() {
                 <p className="font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   {p.workspaceLabel}
                 </p>
-                <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 py-0.5 font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                <span className="erp-glass-subtle mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 font-medium text-slate-800 dark:text-slate-100">
                   <Store className="size-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{activeTenant?.name ?? "-"}</span>
                 </span>
@@ -340,7 +340,7 @@ export default function MyProfilePage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+              <KeyRound className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               <span>{p.securityCardTitle}</span>
             </CardTitle>
             <CardDescription>{p.securityCardDesc}</CardDescription>
@@ -503,11 +503,11 @@ export default function MyProfilePage() {
             <CardTitle className="text-base">{p.quickPreferencesTitle}</CardTitle>
             <CardDescription>{p.quickPreferencesDesc}</CardDescription>
           </div>
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-200">
             {isSavingPreferences ? t.settings.savingPreferences : t.settings.preferencesSaved}
           </span>
         </CardHeader>
-        <CardContent className="grid gap-5 md:grid-cols-3">
+        <CardContent className="grid gap-3.5 md:grid-cols-3">
           <div className="space-y-2">
             <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
               {t.shell.layoutLabel}
@@ -525,8 +525,8 @@ export default function MyProfilePage() {
                     onClick={() => void updatePreferences({ navigationLayout: opt.value })}
                     className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
                       active
-                        ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                        : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:border-blue-500 dark:bg-blue-500 dark:text-white"
+                        : "border-[var(--border-subtle)] bg-white/45 text-slate-700 hover:border-blue-500/35 hover:bg-blue-500/8 dark:bg-slate-900/35 dark:text-slate-200 dark:hover:bg-blue-400/15"
                     }`}
                   >
                     <Icon className="size-4" aria-hidden="true" />
@@ -554,8 +554,8 @@ export default function MyProfilePage() {
                     onClick={() => void updatePreferences({ themeMode: opt.value })}
                     className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
                       active
-                        ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                        : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:border-blue-500 dark:bg-blue-500 dark:text-white"
+                        : "border-[var(--border-subtle)] bg-white/45 text-slate-700 hover:border-blue-500/35 hover:bg-blue-500/8 dark:bg-slate-900/35 dark:text-slate-200 dark:hover:bg-blue-400/15"
                     }`}
                   >
                     <Icon className="size-4" aria-hidden="true" />
@@ -578,8 +578,8 @@ export default function MyProfilePage() {
                 onClick={() => void updatePreferences({ locale: "EN" })}
                 className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                   preferences.locale === "EN"
-                    ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                    : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:border-blue-500 dark:bg-blue-500 dark:text-white"
+                    : "border-[var(--border-subtle)] bg-white/45 text-slate-700 hover:border-blue-500/35 hover:bg-blue-500/8 dark:bg-slate-900/35 dark:text-slate-200 dark:hover:bg-blue-400/15"
                 }`}
               >
                 {preferences.locale === "EN" ? (
@@ -594,8 +594,8 @@ export default function MyProfilePage() {
                 onClick={() => void updatePreferences({ locale: "MY" })}
                 className={`font-myanmar flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs leading-relaxed font-semibold transition-colors ${
                   preferences.locale === "MY"
-                    ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                    : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    ? "border-blue-600 bg-blue-600 text-white shadow-sm shadow-blue-600/20 dark:border-blue-500 dark:bg-blue-500 dark:text-white"
+                    : "border-[var(--border-subtle)] bg-white/45 text-slate-700 hover:border-blue-500/35 hover:bg-blue-500/8 dark:bg-slate-900/35 dark:text-slate-200 dark:hover:bg-blue-400/15"
                 }`}
               >
                 {preferences.locale === "MY" ? (

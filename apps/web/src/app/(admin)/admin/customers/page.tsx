@@ -238,7 +238,7 @@ export default function CustomersPage() {
   const customers = customersQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.crm}
         title={t.pages.customers.title}
@@ -281,7 +281,7 @@ export default function CustomersPage() {
         searchPlaceholder="Filter by customer code, name, or phone..."
         summaryText={`${customers.length} customers`}
         filters={
-          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <label className="erp-glass-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
             <input
               type="checkbox"
               checked={includeArchived}
@@ -338,7 +338,7 @@ export default function CustomersPage() {
                         >
                           <span>{customer.code}</span>
                           {customer.isWalkIn ? (
-                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            <span className="erp-glass-subtle ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:text-slate-200">
                               Walk-In
                             </span>
                           ) : null}
@@ -464,7 +464,7 @@ export default function CustomersPage() {
         testId="customers-create-drawer"
         size="lg"
       >
-        <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
+        <form onSubmit={handleCreateSubmit} className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="cust-code">Customer code</Label>
             <Input
@@ -565,7 +565,7 @@ export default function CustomersPage() {
               event.preventDefault();
               savePortalMutation.mutate();
             }}
-            className="space-y-4"
+            className="space-y-3"
           >
             <div className="space-y-1.5">
               <Label htmlFor="portal-phone">Portal phone number</Label>
@@ -647,7 +647,7 @@ export default function CustomersPage() {
             {creditsQuery.data!.map((credit) => (
               <div
                 key={credit.id}
-                className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="erp-glass-subtle flex items-center justify-between rounded-lg px-3 py-2 text-xs sm:text-[13px]"
               >
                 <div>
                   <p className="font-medium text-slate-900 dark:text-slate-100">

@@ -155,11 +155,12 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
 
     return SelectionArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, bottomPadding),
+        padding: EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, bottomPadding),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            const AppSheetDragHandle(),
             Row(
               children: <Widget>[
                 Expanded(

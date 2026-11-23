@@ -133,9 +133,9 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
   return (
     <div
       data-testid="erp-top-menu-bar"
-      className="hidden border-b border-slate-200 bg-white px-4 py-1.5 print-hidden lg:block dark:border-slate-800 dark:bg-slate-900"
+      className="erp-glass-bar hidden border-b px-3 py-1 print-hidden lg:block"
     >
-      <nav aria-label={t.shell.primaryNavLabel} className="flex flex-wrap items-center gap-1.5">
+      <nav aria-label={t.shell.primaryNavLabel} className="flex flex-wrap items-center gap-1">
         {executiveGroup?.modules.map((mod) => {
           const Icon = mod.icon;
           const active = mod.key === activeModuleKey;
@@ -144,13 +144,13 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
               key={mod.key}
               href={mod.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-medium transition-colors ${
                 active
-                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                  : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                  : "text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
               }`}
             >
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t.nav[mod.key]}</span>
             </Link>
           );
@@ -197,10 +197,10 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                   }
                   pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-medium transition-colors ${
                   containsActive
-                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                    : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                    : "text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <span>{t.domains[group.domain]}</span>
@@ -217,7 +217,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                 style={popoverStyle}
                 onMouseEnter={clearPendingClose}
                 onMouseLeave={() => scheduleClosePreview(group.domain)}
-                className="min-w-56 space-y-0.5"
+                className="min-w-52 space-y-0.5"
               >
                 {group.modules.map((mod) => {
                   const Icon = mod.icon;
@@ -236,10 +236,10 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                             // Ignore if already closed.
                           }
                         }}
-                        className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                        className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
                           active
-                            ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                            : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                            ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                            : "text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
                         }`}
                       >
                         <Icon className="size-4 shrink-0" aria-hidden="true" />

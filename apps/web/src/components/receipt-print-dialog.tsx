@@ -57,7 +57,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
       ) : detail ? (
         <div
           data-testid="receipt-print-sheet"
-          className="receipt-print-sheet space-y-4 text-sm text-slate-800 dark:text-slate-200 print:text-slate-900"
+          className="receipt-print-sheet space-y-3 text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 print:text-slate-900"
         >
           <div className="rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60 print:border-slate-300 print:bg-white">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -154,7 +154,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
             </div>
           </div>
 
-          <div className="border-t border-b border-slate-200 py-3 dark:border-slate-700 print:border-slate-300">
+          <div className="border-t border-b border-[var(--border-subtle)] py-2.5 print:border-slate-300">
             <p className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
               {r.allocatedInvoicesLabel}
             </p>

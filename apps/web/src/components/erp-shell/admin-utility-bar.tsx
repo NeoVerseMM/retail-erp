@@ -115,8 +115,8 @@ export function AdminUtilityBar({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-3 backdrop-blur-sm sm:px-4 print-hidden dark:border-slate-800 dark:bg-slate-900/95">
-      <div className="flex min-h-14 items-center justify-between gap-2">
+    <header className="erp-glass-bar sticky top-0 z-30 border-b px-3 sm:px-4 print-hidden">
+      <div className="flex min-h-12 items-center justify-between gap-2">
         {/* Left cluster: menu trigger / collapse / single TILES nav + tenant identity */}
         <div
           data-testid="header-left-cluster"
@@ -168,10 +168,10 @@ export function AdminUtilityBar({
                 href="/admin"
                 data-testid="tiles-all-modules-button"
                 aria-current={activeModuleKey === "dashboard" ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                   activeModuleKey === "dashboard"
-                    ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                    : "border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                    ? "border-blue-600 bg-blue-600 text-white shadow-xs dark:border-blue-500 dark:bg-blue-600 dark:text-white"
+                    : "border-[var(--border-subtle)] bg-white/70 text-slate-800 hover:bg-blue-500/10 dark:bg-slate-900/60 dark:text-slate-100 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
@@ -187,13 +187,13 @@ export function AdminUtilityBar({
 
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
             <span
-              className={`min-w-0 truncate text-sm font-semibold text-slate-900 sm:max-w-[220px] dark:text-slate-100 ${
+              className={`min-w-0 truncate text-xs font-semibold text-slate-900 sm:max-w-[220px] sm:text-[13px] dark:text-slate-100 ${
                 isDrawer && !preferences.sidebarCollapsed ? "lg:hidden" : ""
               }`}
             >
               {tenant.name}
             </span>
-            <span className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 2xl:inline dark:bg-slate-800 dark:text-slate-300">
+            <span className="erp-glass-subtle hidden rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 2xl:inline dark:text-slate-200">
               {tenant.defaultCurrency}
             </span>
             <LiveWorkspaceBadge />
@@ -212,11 +212,11 @@ export function AdminUtilityBar({
             data-testid="command-palette-trigger"
             onClick={onOpenCommandPalette}
             aria-label={t.shell.commandPaletteTitle}
-            className="min-h-8 gap-1.5 px-2.5 text-xs leading-snug 2xl:gap-2.5"
+            className="min-h-7 gap-1.5 px-2 text-xs leading-snug 2xl:gap-2"
           >
             <Search className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="hidden 2xl:inline">{t.shell.commandPaletteButton}</span>
-            <kbd className="hidden rounded border border-slate-300 bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-600 2xl:inline dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <kbd className="erp-glass-subtle hidden rounded px-1 py-0.5 font-mono text-[10px] text-slate-600 2xl:inline dark:text-slate-300">
               ⌘K
             </kbd>
           </Button>
@@ -234,7 +234,7 @@ export function AdminUtilityBar({
                     void switchTenant(nextId);
                   }
                 }}
-                className="erp-select inline-block h-9 w-36 truncate rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 text-xs leading-normal font-medium text-slate-900 shadow-xs focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:outline-none lg:w-44 2xl:w-48 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus-visible:ring-sky-400"
+                className="erp-select inline-block min-h-8 h-8 w-36 truncate rounded-md border border-[var(--border-default)] bg-[var(--bg-input)] py-1 pr-7 pl-2.5 text-xs leading-normal font-medium text-slate-900 backdrop-blur-xs focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none lg:w-44 2xl:w-48 dark:text-slate-100 dark:focus-visible:ring-blue-400"
               >
                 {activeMemberships.map((membership) => (
                   <option key={membership.tenantId} value={membership.tenantId}>
@@ -249,10 +249,10 @@ export function AdminUtilityBar({
             href="/admin/profile"
             data-testid="header-user-profile-link"
             title={t.shell.myProfileLinkLabel}
-            className="hidden max-w-[160px] items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 2xl:inline-flex dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="hidden max-w-[160px] items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-blue-500/10 hover:text-slate-900 2xl:inline-flex dark:text-slate-200 dark:hover:bg-blue-400/15 dark:hover:text-white"
           >
             <UserCircle
-              className="size-3.5 shrink-0 text-slate-500 dark:text-slate-400"
+              className="size-3.5 shrink-0 text-blue-600 dark:text-blue-400"
               aria-hidden="true"
             />
             <span className="truncate">{session.user.fullName || session.user.email}</span>
@@ -270,11 +270,11 @@ export function AdminUtilityBar({
               onClick={syncViewPopoverFallback}
               data-testid="header-view-display-trigger"
               aria-label={t.shell.viewDisplayButton}
-              className="min-h-8 gap-1.5 px-2.5 text-xs leading-snug"
+              className="min-h-7 gap-1.5 px-2 text-xs leading-snug"
             >
               <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t.shell.viewDisplayButton}</span>
-              <span className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 md:inline dark:bg-slate-800 dark:text-slate-200">
+              <span className="hidden rounded bg-blue-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 md:inline dark:bg-blue-500/20 dark:text-blue-300">
                 {preferences.locale === "MY" ? "မြန်မာ" : "EN"}
               </span>
               <ChevronDown className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
@@ -288,13 +288,13 @@ export function AdminUtilityBar({
               data-erp-popover-align="end"
               style={popoverStyle}
               data-testid="header-view-display-popover"
-              className="w-72 max-w-[calc(100vw-1rem)] space-y-3.5 p-3.5"
+              className="w-72 max-w-[calc(100vw-1rem)] space-y-2.5 p-3"
             >
               {activeMemberships.length > 1 ? (
-                <div className="space-y-1.5 md:hidden">
+                <div className="space-y-1 md:hidden">
                   <label
                     htmlFor="popover-workspace-select"
-                    className="block text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400"
+                    className="block text-[10px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400"
                   >
                     {t.shell.workspaceSwitcherLabel}
                   </label>
@@ -314,7 +314,7 @@ export function AdminUtilityBar({
                         // Ignore if already closed.
                       }
                     }}
-                    className="erp-select inline-block h-9 w-full truncate rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 text-xs leading-normal font-medium text-slate-900 shadow-xs focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus-visible:ring-sky-400"
+                    className="erp-select inline-block min-h-8 h-8 w-full truncate rounded-md border border-[var(--border-default)] bg-[var(--bg-input)] py-1 pr-7 pl-2.5 text-xs leading-normal font-medium text-slate-900 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none dark:text-slate-100 dark:focus-visible:ring-blue-400"
                   >
                     {activeMemberships.map((membership) => (
                       <option key={membership.tenantId} value={membership.tenantId}>
@@ -328,8 +328,8 @@ export function AdminUtilityBar({
                 </div>
               ) : null}
 
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <div className="space-y-1">
+                <p className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   {t.shell.layoutLabel}
                 </p>
                 <div className="grid grid-cols-3 gap-1">
@@ -351,10 +351,10 @@ export function AdminUtilityBar({
                             // Ignore if already closed.
                           }
                         }}
-                        className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-center text-[11px] leading-tight font-medium ${
+                        className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors ${
                           active
-                            ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                            : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                            ? "border-blue-600 bg-blue-600 text-white shadow-xs dark:border-blue-500 dark:bg-blue-600 dark:text-white"
+                            : "border-[var(--border-subtle)] text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
                         }`}
                       >
                         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -365,8 +365,8 @@ export function AdminUtilityBar({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <div className="space-y-1">
+                <p className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   {t.shell.themeLabel}
                 </p>
                 <div className="grid grid-cols-3 gap-1">
@@ -381,10 +381,10 @@ export function AdminUtilityBar({
                         aria-pressed={active}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ themeMode: opt.value })}
-                        className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-center text-[11px] leading-tight font-medium ${
+                        className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors ${
                           active
-                            ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                            : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                            ? "border-blue-600 bg-blue-600 text-white shadow-xs dark:border-blue-500 dark:bg-blue-600 dark:text-white"
+                            : "border-[var(--border-subtle)] text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
                         }`}
                       >
                         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -395,8 +395,8 @@ export function AdminUtilityBar({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <div className="space-y-1">
+                <p className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   {t.shell.localeLabel}
                 </p>
                 <div className="grid grid-cols-2 gap-1">
@@ -406,10 +406,10 @@ export function AdminUtilityBar({
                     aria-pressed={preferences.locale === "EN"}
                     disabled={isSaving}
                     onClick={() => void updatePreferences({ locale: "EN" })}
-                    className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-semibold ${
+                    className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${
                       preferences.locale === "EN"
-                        ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                        : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        ? "border-blue-600 bg-blue-600 text-white shadow-xs dark:border-blue-500 dark:bg-blue-600 dark:text-white"
+                        : "border-[var(--border-subtle)] text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
                     }`}
                   >
                     {preferences.locale === "EN" ? (
@@ -423,10 +423,10 @@ export function AdminUtilityBar({
                     aria-pressed={preferences.locale === "MY"}
                     disabled={isSaving}
                     onClick={() => void updatePreferences({ locale: "MY" })}
-                    className={`font-myanmar flex min-h-8 items-center justify-center gap-1 rounded-md border px-2.5 py-1.5 text-xs leading-relaxed font-semibold ${
+                    className={`font-myanmar flex min-h-7 items-center justify-center gap-1 rounded-md border px-2.5 py-1 text-xs leading-relaxed font-semibold transition-colors ${
                       preferences.locale === "MY"
-                        ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
-                        : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        ? "border-blue-600 bg-blue-600 text-white shadow-xs dark:border-blue-500 dark:bg-blue-600 dark:text-white"
+                        : "border-[var(--border-subtle)] text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
                     }`}
                   >
                     {preferences.locale === "MY" ? (
@@ -447,16 +447,16 @@ export function AdminUtilityBar({
                     // Ignore if already closed.
                   }
                 }}
-                className="flex items-center justify-between gap-2 rounded-md border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 2xl:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-blue-500/10 2xl:hidden dark:text-slate-200 dark:hover:bg-blue-400/15"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <UserCircle
-                    className="size-4 shrink-0 text-slate-500 dark:text-slate-400"
+                    className="size-4 shrink-0 text-blue-600 dark:text-blue-400"
                     aria-hidden="true"
                   />
                   <span className="truncate">{session.user.fullName || session.user.email}</span>
                 </span>
-                <span className="shrink-0 text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+                <span className="shrink-0 text-[11px] font-semibold text-blue-700 dark:text-blue-400">
                   {t.shell.myProfileLinkLabel}
                 </span>
               </Link>
@@ -470,7 +470,7 @@ export function AdminUtilityBar({
             data-testid="sign-out-button"
             onClick={() => void logout()}
             aria-label={t.common.signOut}
-            className="gap-1.5 px-2.5 text-xs"
+            className="gap-1.5 px-2 text-xs"
           >
             <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">{t.common.signOut}</span>

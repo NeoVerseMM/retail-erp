@@ -90,13 +90,37 @@ class AppSectionHeader extends StatelessWidget {
               onPressed: onActionPressed,
               style: TextButton.styleFrom(
                 foregroundColor: colors.accent,
-                minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                minimumSize: const Size(AppTouchTarget.minSize, 36),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 0),
                 textStyle: AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
               ),
               child: Text(actionLabel!),
             )
           : null,
+    );
+  }
+}
+
+/// Visual bottom-sheet drag handle excluded from screen-reader traversal.
+class AppSheetDragHandle extends StatelessWidget {
+  const AppSheetDragHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return ExcludeSemantics(
+      child: Center(
+        child: Container(
+          width: 36,
+          height: 4,
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: colors.border,
+            borderRadius: BorderRadius.circular(AppRadius.badge),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -109,7 +133,7 @@ class AppKeyValueRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueStyle,
-    this.padding = const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    this.padding = const EdgeInsets.symmetric(vertical: 2),
   });
 
   static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');

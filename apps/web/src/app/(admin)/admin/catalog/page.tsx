@@ -363,27 +363,27 @@ export default function CatalogPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.supplyChain}
         title={t.pages.catalog.title}
         subtitle={t.pages.catalog.subtitle}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="group"
               aria-label="Catalog sections"
-              className="flex items-center rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
+              className="erp-glass-subtle flex items-center rounded-lg p-0.5"
             >
               <button
                 type="button"
                 aria-pressed={activeTab === "products"}
                 aria-controls="catalog-products-panel"
                 onClick={() => setActiveTab("products")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "products"
-                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <Boxes className="size-3.5" aria-hidden="true" />
@@ -394,10 +394,10 @@ export default function CatalogPage() {
                 aria-pressed={activeTab === "taxonomy"}
                 aria-controls="catalog-setup-panel"
                 onClick={() => setActiveTab("taxonomy")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "taxonomy"
-                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <Layers className="size-3.5" aria-hidden="true" />
@@ -439,13 +439,13 @@ export default function CatalogPage() {
         <section
           id="catalog-products-panel"
           aria-label={t.pos.productCatalog}
-          className="space-y-4"
+          className="space-y-3"
         >
-          <div className="flex flex-col gap-1 border-l-2 border-slate-900 pl-3 dark:border-sky-400">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="flex flex-col gap-0.5 border-l-2 border-blue-600 pl-2.5 dark:border-blue-400">
+            <h2 className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
               Find and maintain products
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Search the active catalog first; manage packaging units only for the selected product.
             </p>
           </div>
@@ -464,7 +464,7 @@ export default function CatalogPage() {
                 <select
                   id="product-category-filter"
                   aria-label="Filter by category"
-                  className={`${SELECT_FIELD_CLASSNAME} w-48`}
+                  className={`${SELECT_FIELD_CLASSNAME} w-44`}
                   value={categoryFilter}
                   onChange={(event) => setCategoryFilter(event.target.value)}
                 >
@@ -481,17 +481,17 @@ export default function CatalogPage() {
 
           {hasActiveProductFilters ? (
             <div
-              className="flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-slate-200"
+              className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200"
               aria-label="Active product filters"
             >
               <span className="font-medium">Active filters:</span>
               {searchTerm.trim() ? (
-                <span className="rounded-full border border-slate-300 bg-slate-50 px-2 py-1 dark:border-slate-700 dark:bg-slate-900">
+                <span className="erp-glass-subtle rounded-full px-2 py-0.5">
                   Search: {searchTerm.trim()}
                 </span>
               ) : null}
               {activeCategory ? (
-                <span className="rounded-full border border-slate-300 bg-slate-50 px-2 py-1 dark:border-slate-700 dark:bg-slate-900">
+                <span className="erp-glass-subtle rounded-full px-2 py-0.5">
                   Category:{" "}
                   {formatBilingualName(activeCategory.name, activeCategory.nameSecondary).combined}
                 </span>
@@ -499,7 +499,7 @@ export default function CatalogPage() {
               <button
                 type="button"
                 onClick={clearProductFilters}
-                className="font-medium text-sky-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 dark:text-sky-400 dark:focus-visible:ring-sky-400"
+                className="font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-blue-400 dark:focus-visible:ring-blue-400"
               >
                 Clear all
               </button>
@@ -605,24 +605,24 @@ export default function CatalogPage() {
           </Card>
         </section>
       ) : (
-        <section id="catalog-setup-panel" aria-label="Catalog setup" className="space-y-4">
-          <div className="max-w-3xl space-y-1">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        <section id="catalog-setup-panel" aria-label="Catalog setup" className="space-y-3">
+          <div className="max-w-3xl space-y-0.5">
+            <h2 className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
               Catalog setup
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Define shared categories, brands, and measurement units before using them in products.
             </p>
           </div>
-          <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid gap-3 lg:grid-cols-3">
             <Card variant="form">
               <CardHeader>
-                <CardTitle className="text-base">Categories</CardTitle>
+                <CardTitle className="text-sm sm:text-base">Categories</CardTitle>
                 <CardDescription>
                   Group products for catalog search and POS reporting.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-3">
                 {canWrite ? (
                   <form
                     className="space-y-2.5"
@@ -692,10 +692,10 @@ export default function CatalogPage() {
 
             <Card variant="form">
               <CardHeader>
-                <CardTitle className="text-base">Brands</CardTitle>
+                <CardTitle className="text-sm sm:text-base">Brands</CardTitle>
                 <CardDescription>Track hardware and supplier brands.</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-3">
                 {canWrite ? (
                   <form
                     className="space-y-2.5"
@@ -765,12 +765,12 @@ export default function CatalogPage() {
 
             <Card variant="form">
               <CardHeader>
-                <CardTitle className="text-base">Measurement Units</CardTitle>
+                <CardTitle className="text-sm sm:text-base">Measurement Units</CardTitle>
                 <CardDescription>
                   Integer or decimal UOMs used across stock and POS.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-3">
                 {canWrite ? (
                   <form
                     className="space-y-2.5"
@@ -879,7 +879,7 @@ export default function CatalogPage() {
         testId="catalog-create-product-drawer"
         size="lg"
       >
-        <form onSubmit={handleCreateProduct} className="grid gap-4 sm:grid-cols-2">
+        <form onSubmit={handleCreateProduct} className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="prod-sku">SKU</Label>
             <Input
@@ -1036,7 +1036,7 @@ export default function CatalogPage() {
         size="lg"
       >
         {productDetailQuery.data ? (
-          <div className="space-y-5">
+          <div className="space-y-3">
             <h3 id="conversions-heading" className="sr-only">
               Packaging Unit Conversions
             </h3>
@@ -1090,7 +1090,7 @@ export default function CatalogPage() {
             {canWrite ? (
               <form
                 onSubmit={handleSaveConversion}
-                className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-950/60"
+                className="erp-glass-subtle grid gap-2.5 rounded-xl p-3 sm:grid-cols-3"
               >
                 <div className="space-y-1">
                   <Label htmlFor="conv-unit">Alternate Unit</Label>

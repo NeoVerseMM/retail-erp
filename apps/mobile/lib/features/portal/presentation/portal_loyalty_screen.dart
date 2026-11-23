@@ -29,7 +29,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
         await ref.read(portalLoyaltyProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
         children: [
           if (tenant != null &&
               tenant.nameSecondary != null &&
@@ -40,7 +40,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
               secondary: tenant.nameSecondary,
               primaryStyle: theme.textTheme.titleSmall,
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 6),
           ],
           loyaltyAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingLoyaltyLedger),
@@ -52,15 +52,17 @@ class PortalLoyaltyScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppCard(
+                  padding: const EdgeInsets.all(14),
                   backgroundColor: colors.loyaltySoft,
-                  borderColor: colors.loyalty.withValues(alpha: 0.25),
+                  borderColor: colors.loyalty.withValues(alpha: 0.3),
+                  accentStripeColor: colors.loyalty,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.stars_rounded, color: colors.loyalty, size: 24),
-                          const SizedBox(width: AppSpacing.sm),
+                          Icon(Icons.stars_rounded, color: colors.loyalty, size: 20),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               l10n.availableLoyaltyBalanceLabel,
@@ -69,7 +71,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: 6),
                       Text(
                         MoneyFormatter.formatPoints(
                           summary.currentBalance,
@@ -83,11 +85,11 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 8),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final textScale = MediaQuery.textScalerOf(context).scale(1);
-                    final stack = textScale > 1.35 || constraints.maxWidth < 360;
+                    final stack = textScale > 1.35 || constraints.maxWidth < 340;
                     final earned = AppMetricTile(
                       label: l10n.lifetimeEarnedLabel,
                       value: MoneyFormatter.formatPoints(
@@ -112,7 +114,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                       return Column(
                         children: [
                           earned,
-                          const SizedBox(height: AppSpacing.md),
+                          const SizedBox(height: 8),
                           redeemed,
                         ],
                       );
@@ -121,15 +123,15 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: earned),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: 8),
                         Expanded(child: redeemed),
                       ],
                     );
                   },
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: 10),
                 AppSectionHeader(title: l10n.pointsLedgerTitle),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 6),
                 if (summary.transactions.isEmpty)
                   AppEmptyState(
                     icon: Icons.stars_outlined,
@@ -138,52 +140,72 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                   )
                 else
                   for (final tx in summary.transactions) ...[
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppResponsiveHeader(
-                            rowCrossAxisAlignment: CrossAxisAlignment.center,
-                            leading: Text(tx.txType, style: theme.textTheme.titleSmall),
-                            trailing: Text(
-                              MoneyFormatter.formatPoints(
-                                tx.pointsDelta,
-                                showPlusSign: true,
-                                unitLabel: l10n.pointsUnitLabel,
+                    Builder(
+                      builder: (context) {
+                        final isNeg = MoneyFormatter.isNegative(tx.pointsDelta);
+                        return AppCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          accentStripeColor: isNeg ? colors.danger : colors.success,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppResponsiveHeader(
+                                rowCrossAxisAlignment: CrossAxisAlignment.center,
+                                leading: Text(
+                                  tx.txType,
+                                  style: AppTypography.bodyStrong(
+                                    colors.textPrimary,
+                                    myanmar: isMyanmar,
+                                  ),
+                                ),
+                                trailing: Text(
+                                  MoneyFormatter.formatPoints(
+                                    tx.pointsDelta,
+                                    showPlusSign: true,
+                                    unitLabel: l10n.pointsUnitLabel,
+                                  ),
+                                  style: AppTypography.bodyStrong(
+                                    isNeg ? colors.danger : colors.success,
+                                    myanmar: isMyanmar,
+                                  ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                                ),
                               ),
-                              style: AppTypography.bodyStrong(
-                                MoneyFormatter.isNegative(tx.pointsDelta)
-                                    ? colors.danger
-                                    : colors.success,
-                                myanmar: isMyanmar,
-                              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            '${tx.referenceType} • ${DateFormatter.formatDateTime(tx.createdAt)}',
-                            style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          AppKeyValueRow(
-                            label: l10n.balanceAfterLabel,
-                            value: MoneyFormatter.formatPoints(
-                              tx.balanceAfter,
-                              unitLabel: l10n.pointsUnitLabel,
-                            ),
-                          ),
-                          if (tx.notes != null && tx.notes!.trim().isNotEmpty)
-                            Text(
-                              tx.notes!,
-                              style: AppTypography.withMyanmarSafety(
-                                theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
-                                    AppTypography.caption(colors.textSecondary, myanmar: true),
+                              const SizedBox(height: 3),
+                              AppResponsiveHeader(
+                                rowCrossAxisAlignment: CrossAxisAlignment.center,
+                                leading: Text(
+                                  '${tx.referenceType} • ${DateFormatter.formatDateTime(tx.createdAt)}',
+                                  style: AppTypography.caption(
+                                    colors.textSecondary,
+                                    myanmar: isMyanmar,
+                                  ),
+                                ),
+                                trailing: Text(
+                                  '${l10n.balanceAfterLabel}: ${MoneyFormatter.formatPoints(tx.balanceAfter, unitLabel: l10n.pointsUnitLabel)}',
+                                  style: AppTypography.caption(
+                                    colors.textMuted,
+                                    myanmar: isMyanmar,
+                                  ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
+                              if (tx.notes != null && tx.notes!.trim().isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  tx.notes!,
+                                  style: AppTypography.withMyanmarSafety(
+                                    AppTypography.caption(
+                                      colors.textSecondary,
+                                      myanmar: true,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: 6),
                   ],
               ],
             ),

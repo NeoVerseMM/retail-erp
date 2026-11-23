@@ -120,17 +120,17 @@ class AppStatusBadge extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.badge),
-        border: Border.all(color: fg.withValues(alpha: 0.35), width: 1),
+        border: Border.all(color: fg.withValues(alpha: 0.28), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: AppSpacing.xs),
+          Icon(icon, size: 12, color: fg),
+          const SizedBox(width: 3),
           Flexible(
             child: Text(
               resolvedLabel,

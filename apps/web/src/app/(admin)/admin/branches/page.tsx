@@ -304,7 +304,7 @@ export default function AdminBranchesPage() {
     setDefaultMutation.isPending || toggleStatusMutation.isPending || deleteMutation.isPending;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.admin}
         title={t.pages.branches.title}
@@ -362,7 +362,7 @@ export default function AdminBranchesPage() {
       <Card>
         <CardHeader>
           <CardTitle id="branches-heading" className="flex items-center gap-2 text-base">
-            <Building2 className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+            <Building2 className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
             <span>Branches ({totalCount})</span>
           </CardTitle>
           <CardDescription>
@@ -512,7 +512,7 @@ export default function AdminBranchesPage() {
         description="Create an additional shop counter or warehouse location."
         testId="branches-create-drawer"
       >
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
+        <form onSubmit={handleCreateSubmit} className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="branch-code">Code</Label>
             <Input
@@ -571,7 +571,7 @@ export default function AdminBranchesPage() {
               type="checkbox"
               checked={createIsDefault}
               onChange={(event) => setCreateIsDefault(event.target.checked)}
-              className="size-4 rounded border-slate-300 text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-700 dark:border-slate-600"
+              className="size-4 rounded border-slate-300 text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-slate-600 dark:text-blue-400 dark:focus-visible:ring-blue-400"
             />
             <span>Set as default branch</span>
           </label>
@@ -594,7 +594,7 @@ export default function AdminBranchesPage() {
         description="Update branch details, contact phone, address, or default counter assignment."
         testId="branches-edit-drawer"
       >
-        <form onSubmit={handleEditSubmit} className="space-y-4">
+        <form onSubmit={handleEditSubmit} className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="edit-branch-code">Code</Label>
             <Input id="edit-branch-code" value={editingBranch?.code ?? ""} disabled />
@@ -648,7 +648,7 @@ export default function AdminBranchesPage() {
                 type="checkbox"
                 checked={editIsDefault}
                 onChange={(event) => setEditIsDefault(event.target.checked)}
-                className="size-4 rounded border-slate-300 text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-700 dark:border-slate-600"
+                className="size-4 rounded border-slate-300 text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-slate-600 dark:text-blue-400 dark:focus-visible:ring-blue-400"
               />
               <span>Set as default branch</span>
             </label>
@@ -676,7 +676,7 @@ export default function AdminBranchesPage() {
         }
         testId="branches-delete-modal"
       >
-        <div className="space-y-4">
+        <div className="space-y-3">
           <p className="text-sm text-slate-600 dark:text-slate-300">
             If this branch already has shop records or transaction history, permanent deletion will
             be blocked to protect audit and ledger integrity; you can deactivate it instead.

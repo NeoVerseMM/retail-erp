@@ -53,7 +53,7 @@ function RoleDeleteDialogBody({
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {errorMessage ? (
         <Alert variant="destructive" role="alert">
           <AlertTitle>Cannot delete role</AlertTitle>

@@ -5,8 +5,8 @@ import '../theme/app_tokens.dart';
 
 enum AppButtonVariant { primary, secondary, destructive, ghost }
 
-/// Shared `DESIGN.md` button enforcing >= 48 dp height, `10 dp` corners, and
-/// accessible loading feedback.
+/// Shared `DESIGN.md` button enforcing >= 48 dp accessible tap targets,
+/// `12 dp` corners, compact density option, and accessible loading feedback.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -16,6 +16,7 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.isLoading = false,
     this.fullWidth = false,
+    this.compact = false,
     this.semanticLabel,
   });
 
@@ -25,6 +26,7 @@ class AppButton extends StatelessWidget {
   final IconData? icon;
   final bool isLoading;
   final bool fullWidth;
+  final bool compact;
   final String? semanticLabel;
 
   @override
@@ -32,6 +34,8 @@ class AppButton extends StatelessWidget {
     final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
     final effectivePressed = isLoading ? null : onPressed;
+    final iconSize = compact ? 16.0 : 18.0;
+    final iconGap = compact ? 6.0 : AppSpacing.sm;
 
     final Widget content = Row(
       mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
@@ -39,17 +43,17 @@ class AppButton extends StatelessWidget {
       children: <Widget>[
         if (isLoading) ...<Widget>[
           SizedBox(
-            width: 18,
-            height: 18,
+            width: iconSize,
+            height: iconSize,
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor: AlwaysStoppedAnimation<Color>(_foregroundFor(colors)),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          SizedBox(width: iconGap),
         ] else if (icon != null) ...<Widget>[
-          Icon(icon, size: 18),
-          const SizedBox(width: AppSpacing.sm),
+          Icon(icon, size: iconSize),
+          SizedBox(width: iconGap),
         ],
         Flexible(child: Text(label, textAlign: TextAlign.center, softWrap: true)),
       ],
@@ -63,9 +67,14 @@ class AppButton extends StatelessWidget {
           );
 
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control));
-    final minSize = fullWidth
-        ? const Size(double.infinity, AppTouchTarget.minSize)
-        : const Size(AppTouchTarget.minSize, AppTouchTarget.minSize);
+    final minSize = compact
+        ? (fullWidth ? const Size(double.infinity, 38) : const Size(AppTouchTarget.minSize, 36))
+        : (fullWidth
+              ? const Size(double.infinity, 46)
+              : const Size(AppTouchTarget.minSize, 44));
+    final buttonPadding = compact
+        ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+        : const EdgeInsets.symmetric(horizontal: 14, vertical: 10);
 
     return switch (variant) {
       AppButtonVariant.primary => FilledButton(
@@ -74,9 +83,12 @@ class AppButton extends StatelessWidget {
           backgroundColor: colors.primary,
           foregroundColor: colors.onPrimary,
           minimumSize: minSize,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
           shape: shape,
-          textStyle: AppTypography.bodyStrong(colors.onPrimary, myanmar: isMyanmar),
+          textStyle: compact
+              ? AppTypography.label(colors.onPrimary, myanmar: isMyanmar)
+              : AppTypography.bodyStrong(colors.onPrimary, myanmar: isMyanmar),
         ),
         child: buttonChild,
       ),
@@ -84,12 +96,15 @@ class AppButton extends StatelessWidget {
         onPressed: effectivePressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.textPrimary,
-          backgroundColor: colors.surface,
-          side: BorderSide(color: colors.controlBorder),
+          backgroundColor: colors.surfaceSubtle,
+          side: BorderSide(color: colors.border),
           minimumSize: minSize,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
           shape: shape,
-          textStyle: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
+          textStyle: compact
+              ? AppTypography.label(colors.textPrimary, myanmar: isMyanmar)
+              : AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
         ),
         child: buttonChild,
       ),
@@ -99,9 +114,12 @@ class AppButton extends StatelessWidget {
           backgroundColor: colors.danger,
           foregroundColor: colors.onDanger,
           minimumSize: minSize,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
           shape: shape,
-          textStyle: AppTypography.bodyStrong(colors.onDanger, myanmar: isMyanmar),
+          textStyle: compact
+              ? AppTypography.label(colors.onDanger, myanmar: isMyanmar)
+              : AppTypography.bodyStrong(colors.onDanger, myanmar: isMyanmar),
         ),
         child: buttonChild,
       ),
@@ -110,9 +128,14 @@ class AppButton extends StatelessWidget {
         style: TextButton.styleFrom(
           foregroundColor: colors.accent,
           minimumSize: minSize,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: compact
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+              : const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
           shape: shape,
-          textStyle: AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
+          textStyle: compact
+              ? AppTypography.label(colors.accent, myanmar: isMyanmar)
+              : AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
         ),
         child: buttonChild,
       ),

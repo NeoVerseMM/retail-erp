@@ -201,26 +201,26 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
   return (
     <main
       {...localeWrapperProps}
-      className={`flex min-h-screen flex-col items-center justify-center bg-[var(--bg-canvas)] px-4 py-10 ${
+      className={`flex min-h-screen flex-col items-center justify-center bg-transparent px-4 py-6 ${
         loginLocale === "MY" ? "font-myanmar" : ""
       }`}
     >
-      <div className="mb-6 flex w-full max-w-lg flex-col items-center gap-3 text-center">
+      <div className="mb-4 flex w-full max-w-md flex-col items-center gap-2.5 text-center">
         {/* Pre-login tactile Language Toggle (React state + URL param only, zero localStorage) */}
         <div
           role="group"
           aria-label={dict.shell.localeLabel}
-          className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1 shadow-xs dark:border-slate-700 dark:bg-slate-900"
+          className="erp-glass-card inline-flex items-center rounded-lg p-0.5"
         >
           <button
             type="button"
             data-testid="login-locale-EN"
             aria-pressed={loginLocale === "EN"}
             onClick={() => setLoginLocale("EN")}
-            className={`inline-flex min-h-8 items-center gap-1 rounded-md px-3 py-1 text-xs leading-snug font-semibold transition-colors ${
+            className={`inline-flex min-h-7 items-center gap-1 rounded-md px-2.5 py-1 text-xs leading-snug font-semibold transition-colors ${
               loginLocale === "EN"
-                ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                : "text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
             }`}
           >
             {loginLocale === "EN" ? <Check className="size-3" aria-hidden="true" /> : null}
@@ -231,10 +231,10 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
             data-testid="login-locale-MY"
             aria-pressed={loginLocale === "MY"}
             onClick={() => setLoginLocale("MY")}
-            className={`font-myanmar inline-flex min-h-8 items-center gap-1 rounded-md px-3 py-1 text-xs leading-relaxed font-semibold transition-colors ${
+            className={`font-myanmar inline-flex min-h-7 items-center gap-1 rounded-md px-2.5 py-1 text-xs leading-relaxed font-semibold transition-colors ${
               loginLocale === "MY"
-                ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                : "text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 dark:hover:bg-blue-400/15"
             }`}
           >
             {loginLocale === "MY" ? <Check className="size-3" aria-hidden="true" /> : null}
@@ -243,17 +243,17 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
         </div>
 
         <div>
-          <p className="text-xs font-semibold tracking-wider text-sky-700 uppercase dark:text-sky-400">
+          <p className="text-[11px] font-semibold tracking-wider text-blue-700 uppercase dark:text-blue-400">
             {a.brandSubtitle}
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-50">
+          <h1 className="mt-0.5 text-xl font-bold text-slate-900 sm:text-2xl dark:text-slate-50">
             {a.brandTitle}
           </h1>
         </div>
       </div>
 
       {session?.requiresTenantSelection ? (
-        <Card className="w-full max-w-lg">
+        <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle>{a.selectWorkspaceTitle}</CardTitle>
             <CardDescription>
@@ -261,7 +261,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
               {a.selectWorkspaceDesc}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-2.5">
             {serverError ? (
               <Alert variant="destructive" role="alert">
                 <AlertTitle>{a.workspaceErrorTitle}</AlertTitle>
@@ -275,12 +275,12 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   key={membership.membershipId}
                   type="button"
                   variant="outline"
-                  className="flex h-auto w-full items-center justify-between px-4 py-3 text-left"
+                  className="flex h-auto w-full items-center justify-between px-3 py-2.5 text-left"
                   disabled={switchingTenantId !== null || membership.tenantStatus === "SUSPENDED"}
                   onClick={() => void handleSelectTenant(membership.tenantId)}
                 >
-                  <span className="flex items-center gap-3">
-                    <Store className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+                  <span className="flex items-center gap-2.5">
+                    <Store className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                     <span>
                       <span className="block font-medium text-slate-900 dark:text-slate-100">
                         {membership.tenantName}
@@ -290,13 +290,13 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                           {membership.tenantNameSecondary}
                         </span>
                       ) : null}
-                      <span className="block text-xs text-slate-500 dark:text-slate-400">
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                         {membership.tenantSlug} · {membership.workspaceMode} ·{" "}
                         {membership.defaultCurrency}
                       </span>
                     </span>
                   </span>
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-medium text-blue-700 dark:text-blue-400">
                     {membership.tenantStatus === "SUSPENDED" ? a.suspendedStatus : a.openWorkspace}
                   </span>
                 </Button>
@@ -305,23 +305,23 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
           </CardContent>
         </Card>
       ) : (
-        <Card className="w-full max-w-lg shadow-sm">
+        <Card className="w-full max-w-md">
           {/* Interactive Role Mode Switcher (Admin/Owner vs Staff/Cashier) */}
-          <div className="border-b border-slate-200 p-3 dark:border-slate-800">
+          <div className="border-b border-[var(--border-subtle)] p-2.5">
             <div
               role="group"
               aria-label={a.modeGroupLabel}
-              className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
             >
               <button
                 type="button"
                 data-testid="login-mode-admin"
                 aria-pressed={mode === "admin"}
                 onClick={() => handleSelectMode("admin")}
-                className={`relative flex min-h-[60px] flex-col items-start rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
+                className={`relative flex min-h-[52px] flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors ${
                   mode === "admin"
-                    ? "border-slate-900 border-b-4 bg-slate-900 text-white dark:border-sky-400 dark:bg-slate-800 dark:text-slate-50"
-                    : "border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:bg-slate-800"
+                    ? "border-blue-600 border-b-4 bg-blue-600 text-white shadow-sm dark:border-blue-400 dark:bg-blue-600/90 dark:text-white"
+                    : "border-[var(--border-subtle)] bg-white/55 text-slate-700 hover:bg-blue-500/10 dark:bg-slate-900/45 dark:text-slate-200 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <span className="flex w-full items-center justify-between gap-1.5 text-xs leading-snug font-bold">
@@ -334,9 +334,9 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   ) : null}
                 </span>
                 <span
-                  className={`mt-1.5 text-xs leading-relaxed ${
+                  className={`mt-1 text-[11px] leading-snug ${
                     mode === "admin"
-                      ? "text-slate-200 dark:text-slate-300"
+                      ? "text-blue-100 dark:text-blue-100"
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
@@ -349,10 +349,10 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 data-testid="login-mode-staff"
                 aria-pressed={mode === "staff"}
                 onClick={() => handleSelectMode("staff")}
-                className={`relative flex min-h-[60px] flex-col items-start rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
+                className={`relative flex min-h-[52px] flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors ${
                   mode === "staff"
-                    ? "border-sky-800 border-b-4 bg-sky-800 text-white dark:border-sky-400 dark:bg-sky-950/90 dark:text-sky-50"
-                    : "border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:bg-slate-800"
+                    ? "border-blue-600 border-b-4 bg-blue-600 text-white shadow-sm dark:border-blue-400 dark:bg-blue-600/90 dark:text-white"
+                    : "border-[var(--border-subtle)] bg-white/55 text-slate-700 hover:bg-blue-500/10 dark:bg-slate-900/45 dark:text-slate-200 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <span className="flex w-full items-center justify-between gap-1.5 text-xs leading-snug font-bold">
@@ -365,9 +365,9 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   ) : null}
                 </span>
                 <span
-                  className={`mt-1.5 text-xs leading-relaxed ${
+                  className={`mt-1 text-[11px] leading-snug ${
                     mode === "staff"
-                      ? "text-sky-100 dark:text-slate-300"
+                      ? "text-blue-100 dark:text-blue-100"
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
@@ -394,7 +394,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 variant="destructive"
                 role="alert"
                 data-testid="cashier-on-admin-alert"
-                className="mb-4 space-y-2.5"
+                className="mb-3 space-y-2"
               >
                 <div>
                   <AlertTitle>{a.cashierOnAdminTitle}</AlertTitle>
@@ -418,16 +418,16 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
             ) : null}
 
             {serverError ? (
-              <Alert variant="destructive" role="alert" className="mb-4">
+              <Alert variant="destructive" role="alert" className="mb-3">
                 <AlertTitle>{a.signInFailedTitle}</AlertTitle>
                 <AlertDescription>{serverError}</AlertDescription>
               </Alert>
             ) : null}
 
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-              <div className="space-y-1.5">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5">
+              <div className="space-y-1">
                 <Label htmlFor="staff-email">{a.workEmailLabel}</Label>
-                <p id="staff-email-hint" className="text-xs text-slate-500 dark:text-slate-400">
+                <p id="staff-email-hint" className="text-[11px] text-slate-500 dark:text-slate-400">
                   {a.workEmailHint}
                 </p>
                 <Input
@@ -453,9 +453,12 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 ) : null}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <Label htmlFor="staff-password">{a.passwordLabel}</Label>
-                <p id="staff-password-hint" className="text-xs text-slate-500 dark:text-slate-400">
+                <p
+                  id="staff-password-hint"
+                  className="text-[11px] text-slate-500 dark:text-slate-400"
+                >
                   {a.passwordHint}
                 </p>
                 <div className="relative">
@@ -476,7 +479,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="absolute top-1 right-1 h-8 px-2 text-xs text-slate-600 dark:text-slate-300"
+                    className="absolute top-0.5 right-0.5 h-7 px-2 text-xs text-slate-600 dark:text-slate-300"
                     aria-pressed={showPassword}
                     aria-label={showPassword ? a.hidePassword : a.showPassword}
                     aria-describedby="staff-password-toggle-warning"
@@ -506,7 +509,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
               <Button
                 type="submit"
                 data-testid="login-submit-button"
-                className="min-h-[44px] w-full"
+                className="min-h-[40px] w-full"
                 disabled={isSubmitting}
               >
                 {isSubmitting

@@ -40,9 +40,9 @@ class StaffInvoicesScreen extends ConsumerWidget {
     final currency = tenant?.defaultCurrency ?? 'MMK';
     final scale = tenant?.currencyScale ?? 0;
     final colors = context.appColors;
-    final theme = Theme.of(context);
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -50,14 +50,14 @@ class StaffInvoicesScreen extends ConsumerWidget {
         await ref.read(staffInvoicesProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 for (var i = 0; i < _staffInvoiceFilterStatuses.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  if (i > 0) const SizedBox(width: 6),
                   FilterChip(
                     label: Text(_filterLabel(l10n, _staffInvoiceFilterStatuses[i])),
                     selected: activeStatus == _staffInvoiceFilterStatuses[i],
@@ -72,7 +72,7 @@ class StaffInvoicesScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 8),
           invoicesAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingTenantInvoices),
             error: (err, _) => AppErrorBanner(
@@ -90,64 +90,97 @@ class StaffInvoicesScreen extends ConsumerWidget {
               return Column(
                 children: [
                   for (final invoice in invoices) ...[
-                    AppCard(
-                      semanticLabel: '${l10n.staffNavInvoices} ${invoice.displayNumber}',
-                      onTap: () => context.push('/staff/invoices/${invoice.id}'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppResponsiveHeader(
-                            rowCrossAxisAlignment: CrossAxisAlignment.center,
-                            leading: Text(
-                              invoice.displayNumber,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            trailing: AppStatusBadge.invoiceStatus(invoice.status),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          AppBilingualName(
-                            primary: '${invoice.customerName} (${invoice.customerCode})',
-                            secondary: invoice.customerNameSecondary,
-                            primaryStyle: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                            secondaryStyle: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.textMuted,
-                            ),
-                          ),
-                          Text(
-                            '${formatInlineBilingual(invoice.branchName, invoice.branchNameSecondary)} (${invoice.branchCode}) • ${DateFormatter.formatDateTime(invoice.issuedAt)}',
-                            style: AppTypography.withMyanmarSafety(
-                              theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
-                                  AppTypography.caption(colors.textMuted, myanmar: true),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppKeyValueRow(
-                            label: l10n.grandTotalLabel,
-                            value: MoneyFormatter.formatMoney(
-                              invoice.grandTotal,
-                              scale: scale,
-                              currency: currency,
-                            ),
-                          ),
-                          if (MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount))
-                            AppKeyValueRow(
-                              label: l10n.outstandingDueLabel,
-                              value: MoneyFormatter.formatMoney(
-                                invoice.outstandingAmount,
-                                scale: scale,
-                                currency: currency,
+                    Builder(
+                      builder: (context) {
+                        final hasDue = MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount);
+                        return AppCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          accentStripeColor: hasDue ? colors.danger : null,
+                          semanticLabel: '${l10n.staffNavInvoices} ${invoice.displayNumber}',
+                          onTap: () => context.push('/staff/invoices/${invoice.id}'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppResponsiveHeader(
+                                rowCrossAxisAlignment: CrossAxisAlignment.center,
+                                leading: Text(
+                                  invoice.displayNumber,
+                                  style: AppTypography.bodyStrong(
+                                    colors.textPrimary,
+                                    myanmar: isMyanmar,
+                                  ),
+                                ),
+                                trailing: AppMoneyText(
+                                  amount: invoice.grandTotal,
+                                  currency: currency,
+                                  scale: scale,
+                                  style: AppTypography.sectionTitle(
+                                    colors.textPrimary,
+                                    myanmar: isMyanmar,
+                                  ).copyWith(fontWeight: FontWeight.w700),
+                                ),
                               ),
-                              valueStyle: AppTypography.bodyStrong(
-                                colors.danger,
-                                myanmar: isMyanmar,
+                              const SizedBox(height: 4),
+                              AppResponsiveHeader(
+                                rowCrossAxisAlignment: CrossAxisAlignment.end,
+                                leading: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AppBilingualName(
+                                      primary: '${invoice.customerName} (${invoice.customerCode})',
+                                      secondary: invoice.customerNameSecondary,
+                                      primaryStyle: AppTypography.caption(
+                                        colors.textSecondary,
+                                        myanmar: true,
+                                      ),
+                                      secondaryStyle: AppTypography.caption(
+                                        colors.textMuted,
+                                        myanmar: true,
+                                      ),
+                                      primaryMaxLines: isLargeText ? null : 1,
+                                      secondaryMaxLines: isLargeText ? null : 1,
+                                      overflow: isLargeText ? null : TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      '${formatInlineBilingual(invoice.branchName, invoice.branchNameSecondary)} (${invoice.branchCode}) • ${DateFormatter.formatDateTime(invoice.issuedAt)}',
+                                      maxLines: isLargeText ? null : 1,
+                                      overflow: isLargeText ? null : TextOverflow.ellipsis,
+                                      style: AppTypography.withMyanmarSafety(
+                                        AppTypography.caption(
+                                          colors.textMuted,
+                                          myanmar: true,
+                                        ).copyWith(fontSize: 11),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                trailing: Column(
+                                  crossAxisAlignment: isLargeText
+                                      ? CrossAxisAlignment.start
+                                      : CrossAxisAlignment.end,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AppStatusBadge.invoiceStatus(invoice.status),
+                                    if (hasDue) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '${l10n.outstandingDueLabel}: ${MoneyFormatter.formatMoney(invoice.outstandingAmount, scale: scale, currency: currency)}',
+                                        style: AppTypography.label(
+                                          colors.danger,
+                                          myanmar: isMyanmar,
+                                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: 6),
                   ],
                 ],
               );
@@ -188,7 +221,7 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
             ),
           ),
           data: (detail) => ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             children: [
               AppCard(
                 child: Column(
@@ -285,9 +318,9 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.md),
               AppSectionHeader(title: l10n.lineItemsTitle),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 6),
               if (detail.items.isEmpty)
                 AppEmptyState(
                   icon: Icons.list_alt_outlined,
@@ -299,7 +332,7 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < detail.items.length; i++) ...[
-                        if (i > 0) const Divider(height: AppSpacing.lg),
+                        if (i > 0) const Divider(height: 14),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

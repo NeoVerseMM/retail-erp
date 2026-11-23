@@ -72,6 +72,7 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
     final branchesAsync = ref.watch(staffBranchesProvider);
     final selectedBranch = ref.watch(staffSelectedBranchIdProvider);
     final lowStockOnly = ref.watch(staffLowStockOnlyProvider);
+    final searchQuery = ref.watch(staffInventorySearchProvider);
     final inventoryAsync = ref.watch(staffInventoryProvider);
     final loadedProducts = ref.watch(staffProductsProvider).asData?.value ?? const <StaffProduct>[];
     final productSecondaryById = <String, String?>{
@@ -82,8 +83,61 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
 
     final branches = branchesAsync.asData?.value ?? const <StaffBranch>[];
+
+    Widget buildBranchDropdown({required bool compact}) {
+      final dropdown = DropdownButtonFormField<String?>(
+        key: ValueKey<String?>('inv-branch-$selectedBranch'),
+        initialValue: selectedBranch,
+        isDense: true,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: compact ? null : l10n.branchFilterLabel,
+          prefixIcon: compact ? const Icon(Icons.store_outlined, size: 16) : null,
+          constraints: const BoxConstraints(minHeight: AppTouchTarget.minSize),
+          contentPadding: compact
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
+              : null,
+        ),
+        items: [
+          DropdownMenuItem<String?>(
+            value: null,
+            child: Text(l10n.allBranchesLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          for (final branch in branches)
+            DropdownMenuItem<String?>(
+              value: branch.id,
+              child: Text(
+                '${formatInlineBilingual(branch.name, branch.nameSecondary)} (${branch.code})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.withMyanmarSafety(
+                  theme.textTheme.bodyMedium ??
+                      AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
+                ),
+              ),
+            ),
+        ],
+        onChanged: (value) {
+          ref.read(staffSelectedBranchIdProvider.notifier).select(value);
+        },
+      );
+      if (!compact) {
+        return dropdown;
+      }
+      return Semantics(label: l10n.branchFilterLabel, container: true, child: dropdown);
+    }
+
+    final lowStockChip = FilterChip(
+      label: Text(l10n.lowStockOnlyLabel),
+      selected: lowStockOnly,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      onSelected: (selected) {
+        ref.read(staffLowStockOnlyProvider.notifier).setLowStockOnly(selected);
+      },
+    );
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -92,86 +146,43 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
         await ref.read(staffInventoryProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
         children: [
-          AppSectionHeader(title: l10n.staffInventoryTitle),
-          const SizedBox(height: AppSpacing.sm),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (branches.isNotEmpty) ...[
-                  DropdownButtonFormField<String?>(
-                    key: ValueKey<String?>('inv-branch-$selectedBranch'),
-                    initialValue: selectedBranch,
-                    isDense: false,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: l10n.branchFilterLabel),
-                    items: [
-                      DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text(
-                          l10n.allBranchesLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      for (final branch in branches)
-                        DropdownMenuItem<String?>(
-                          value: branch.id,
-                          child: Text(
-                            '${formatInlineBilingual(branch.name, branch.nameSecondary)} (${branch.code})',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.withMyanmarSafety(
-                              theme.textTheme.bodyLarge ??
-                                  AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
-                            ),
-                          ),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      ref.read(staffSelectedBranchIdProvider.notifier).select(value);
+          AppTextField(
+            label: l10n.searchInventoryLabel,
+            showVisibleLabel: false,
+            hintText: l10n.searchInventoryHint,
+            controller: _searchController,
+            prefixIcon: const Icon(Icons.search, size: 18),
+            onChanged: (value) => ref.read(staffInventorySearchProvider.notifier).setQuery(value),
+            suffixIcon: searchQuery.isEmpty && _searchController.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: l10n.clearInventorySearchTooltip,
+                    onPressed: () {
+                      _searchController.clear();
+                      ref.read(staffInventorySearchProvider.notifier).setQuery('');
                     },
+                    icon: const Icon(Icons.clear, size: 18),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-                AppTextField(
-                  label: l10n.searchInventoryLabel,
-                  hintText: l10n.searchInventoryHint,
-                  controller: _searchController,
-                  prefixIcon: const Icon(Icons.search),
-                  onChanged: (value) =>
-                      ref.read(staffInventorySearchProvider.notifier).setQuery(value),
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: l10n.clearInventorySearchTooltip,
-                          onPressed: () {
-                            _searchController.clear();
-                            ref.read(staffInventorySearchProvider.notifier).setQuery('');
-                          },
-                          icon: const Icon(Icons.clear),
-                        ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  children: [
-                    FilterChip(
-                      label: Text(l10n.lowStockOnlyLabel),
-                      selected: lowStockOnly,
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
-                      onSelected: (selected) {
-                        ref.read(staffLowStockOnlyProvider.notifier).setLowStockOnly(selected);
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: 6),
+          if (branches.isNotEmpty && !isLargeText)
+            Row(
+              children: [
+                Expanded(child: buildBranchDropdown(compact: true)),
+                const SizedBox(width: 8),
+                lowStockChip,
+              ],
+            )
+          else ...[
+            if (branches.isNotEmpty) ...[
+              buildBranchDropdown(compact: false),
+              const SizedBox(height: 6),
+            ],
+            Wrap(spacing: AppSpacing.sm, children: [lowStockChip]),
+          ],
+          const SizedBox(height: 8),
           inventoryAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingStockBalances),
             error: (err, _) => AppErrorBanner(
@@ -193,7 +204,19 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
                       builder: (context) {
                         final resolvedSecondary =
                             item.productNameSecondary ?? productSecondaryById[item.productId];
+                        final onHandText =
+                            '${MoneyFormatter.formatDecimalCompact(item.quantityOnHand)} ${item.baseUnitCode}';
+                        final reorderText =
+                            '${MoneyFormatter.formatDecimalCompact(item.reorderLevel)} ${item.baseUnitCode}';
+                        final avgCostText = MoneyFormatter.formatMoney(
+                          item.averageCost,
+                          scale: scale,
+                          currency: currency,
+                        );
+
                         return AppCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          accentStripeColor: item.isLowStock ? colors.loyalty : null,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -204,55 +227,97 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
                                     AppBilingualName(
                                       primary: item.productName,
                                       secondary: resolvedSecondary,
-                                      primaryStyle: theme.textTheme.titleMedium,
+                                      primaryStyle: AppTypography.bodyStrong(
+                                        colors.textPrimary,
+                                        myanmar: true,
+                                      ),
+                                      secondaryStyle: AppTypography.caption(
+                                        colors.textMuted,
+                                        myanmar: true,
+                                      ),
                                     ),
-                                    const SizedBox(height: AppSpacing.xs),
+                                    const SizedBox(height: 2),
                                     Text(
                                       '${item.sku} • ${formatInlineBilingual(item.branchName, item.branchNameSecondary)} (${item.branchCode})',
+                                      maxLines: isLargeText ? null : 1,
+                                      overflow: isLargeText ? null : TextOverflow.ellipsis,
                                       style: AppTypography.withMyanmarSafety(
-                                        theme.textTheme.bodySmall?.copyWith(
-                                              color: colors.textSecondary,
-                                            ) ??
-                                            AppTypography.caption(
-                                              colors.textSecondary,
-                                              myanmar: true,
-                                            ),
+                                        AppTypography.caption(colors.textSecondary, myanmar: true),
                                       ),
                                     ),
                                   ],
                                 ),
                                 trailing: item.isLowStock ? AppStatusBadge.lowStock() : null,
                               ),
-                              const SizedBox(height: AppSpacing.sm),
-                              AppKeyValueRow(
-                                label: l10n.onHandLabel,
-                                value:
-                                    '${MoneyFormatter.formatDecimalCompact(item.quantityOnHand)} ${item.baseUnitCode}',
-                                valueStyle: AppTypography.bodyStrong(
-                                  item.isLowStock ? colors.loyalty : colors.textPrimary,
-                                  myanmar: isMyanmar,
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceSubtle,
+                                  borderRadius: BorderRadius.circular(AppRadius.metricIcon),
                                 ),
-                              ),
-                              AppKeyValueRow(
-                                label: l10n.reorderLevelLabel,
-                                value:
-                                    '${MoneyFormatter.formatDecimalCompact(item.reorderLevel)} ${item.baseUnitCode}',
-                              ),
-                              AppKeyValueRow(
-                                label: l10n.averageCostLabel,
-                                value: MoneyFormatter.formatMoney(
-                                  item.averageCost,
-                                  scale: scale,
-                                  currency: currency,
-                                ),
+                                child: isLargeText
+                                    ? Column(
+                                        children: [
+                                          AppKeyValueRow(
+                                            label: l10n.onHandLabel,
+                                            value: onHandText,
+                                            valueStyle: AppTypography.bodyStrong(
+                                              item.isLowStock
+                                                  ? colors.loyalty
+                                                  : colors.textPrimary,
+                                              myanmar: isMyanmar,
+                                            ),
+                                          ),
+                                          AppKeyValueRow(
+                                            label: l10n.reorderLevelLabel,
+                                            value: reorderText,
+                                          ),
+                                          AppKeyValueRow(
+                                            label: l10n.averageCostLabel,
+                                            value: avgCostText,
+                                          ),
+                                        ],
+                                      )
+                                    : Row(
+                                        children: [
+                                          Expanded(
+                                            child: _InventoryMetricCell(
+                                              label: l10n.onHandLabel,
+                                              value: onHandText,
+                                              valueColor: item.isLowStock
+                                                  ? colors.loyalty
+                                                  : colors.textPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: _InventoryMetricCell(
+                                              label: l10n.reorderLevelLabel,
+                                              value: reorderText,
+                                              valueColor: colors.textPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: _InventoryMetricCell(
+                                              label: l10n.averageCostLabel,
+                                              value: avgCostText,
+                                              valueColor: colors.textPrimary,
+                                              alignEnd: true,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                               ),
                               if (canAdjustStock) ...[
-                                const SizedBox(height: AppSpacing.sm),
+                                const SizedBox(height: 6),
                                 AppButton(
                                   label: l10n.adjustStockLabel,
                                   icon: Icons.tune,
                                   variant: AppButtonVariant.secondary,
                                   fullWidth: true,
+                                  compact: true,
                                   onPressed: () =>
                                       _openAdjustSheet(item, currency, resolvedSecondary),
                                 ),
@@ -262,11 +327,61 @@ class _StaffInventoryScreenState extends ConsumerState<StaffInventoryScreen> {
                         );
                       },
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: 8),
                   ],
                 ],
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InventoryMetricCell extends StatelessWidget {
+  const _InventoryMetricCell({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+    this.alignEnd = false,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isMyanmar = context.isMyanmarLocale;
+    final alignment = alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start;
+    final textAlign = alignEnd ? TextAlign.end : TextAlign.start;
+
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: alignment,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: textAlign,
+            style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar)
+                .copyWith(fontSize: 10.5),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: textAlign,
+            style: AppTypography.label(valueColor, myanmar: isMyanmar).copyWith(
+              fontSize: 12.5,
+              fontFeatures: AppTypography.tabularFeatures,
+            ),
           ),
         ],
       ),
@@ -361,7 +476,7 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
     final padding = EdgeInsets.only(
       left: AppSpacing.lg,
       right: AppSpacing.lg,
-      top: AppSpacing.lg,
+      top: 10,
       bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
     );
     return SingleChildScrollView(
@@ -372,6 +487,7 @@ class _StockAdjustSheetState extends ConsumerState<_StockAdjustSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const AppSheetDragHandle(),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

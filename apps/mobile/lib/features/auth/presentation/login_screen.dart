@@ -79,7 +79,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final colors = context.appColors;
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
@@ -91,334 +90,338 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AppSpacing.md),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: AppCard(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              borderRadius: BorderRadius.circular(AppRadius.card),
-                            ),
-                            child: Icon(
-                              Icons.storefront_outlined,
-                              color: colors.onPrimary,
-                              size: 26,
-                            ),
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            borderRadius: BorderRadius.circular(AppRadius.control),
                           ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Semantics(
-                                  header: true,
-                                  child: Text(
-                                    l10n.appTitle,
-                                    style: AppTypography.withMyanmarSafety(
-                                      theme.textTheme.headlineMedium ??
-                                          AppTypography.displayHero(
-                                            colors.textPrimary,
-                                            myanmar: isMyanmar,
-                                          ),
+                          child: Icon(
+                            Icons.storefront_outlined,
+                            color: colors.onPrimary,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  l10n.appTitle,
+                                  style: AppTypography.withMyanmarSafety(
+                                    AppTypography.pageTitle(
+                                      colors.textPrimary,
+                                      myanmar: isMyanmar,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _mode == _LoginMode.customer
-                                      ? l10n.customerPortalSignIn
-                                      : l10n.staffMobileWorkspace,
-                                  style: AppTypography.withMyanmarSafety(
-                                    theme.textTheme.bodyMedium?.copyWith(
-                                          color: colors.textSecondary,
-                                        ) ??
-                                        AppTypography.body(
-                                          colors.textSecondary,
-                                          myanmar: isMyanmar,
-                                        ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                _mode == _LoginMode.customer
+                                    ? l10n.customerPortalSignIn
+                                    : l10n.staffMobileWorkspace,
+                                style: AppTypography.withMyanmarSafety(
+                                  AppTypography.bodyStrong(
+                                    colors.accent,
+                                    myanmar: isMyanmar,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  l10n.loginBrandSubtitle,
-                                  style: AppTypography.withMyanmarSafety(
-                                    theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
-                                        AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const PreferencesAppBarButton(),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          ChoiceChip(
-                            tooltip: l10n.languageEnglish,
-                            avatar: Icon(
-                              activeLocale == AppLocaleCode.en
-                                  ? Icons.check_circle
-                                  : Icons.translate_outlined,
-                              size: 18,
-                              color: activeLocale == AppLocaleCode.en
-                                  ? colors.accent
-                                  : colors.textSecondary,
-                            ),
-                            label: Text(
-                              'EN',
-                              style: AppTypography.withMyanmarSafety(
-                                AppTypography.label(
-                                  activeLocale == AppLocaleCode.en
-                                      ? colors.accent
-                                      : colors.textPrimary,
-                                  myanmar: true,
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                l10n.loginBrandSubtitle,
+                                style: AppTypography.withMyanmarSafety(
+                                  AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
                                 ),
                               ),
-                            ),
-                            selected: activeLocale == AppLocaleCode.en,
-                            showCheckmark: false,
-                            materialTapTargetSize: MaterialTapTargetSize.padded,
-                            onSelected: isBusy
-                                ? null
-                                : (_) => ref
-                                      .read(preferencesControllerProvider.notifier)
-                                      .updatePreferences(locale: AppLocaleCode.en),
+                            ],
                           ),
-                          ChoiceChip(
-                            tooltip: l10n.languageMyanmar,
-                            avatar: Icon(
-                              activeLocale == AppLocaleCode.my
-                                  ? Icons.check_circle
-                                  : Icons.translate_outlined,
-                              size: 18,
-                              color: activeLocale == AppLocaleCode.my
-                                  ? colors.accent
-                                  : colors.textSecondary,
-                            ),
-                            label: Text(
-                              'မြန်မာ',
-                              style: AppTypography.withMyanmarSafety(
-                                AppTypography.label(
-                                  activeLocale == AppLocaleCode.my
-                                      ? colors.accent
-                                      : colors.textPrimary,
-                                  myanmar: true,
-                                ),
+                        ),
+                        const PreferencesAppBarButton(),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        ChoiceChip(
+                          tooltip: l10n.languageEnglish,
+                          avatar: Icon(
+                            activeLocale == AppLocaleCode.en
+                                ? Icons.check_circle
+                                : Icons.translate_outlined,
+                            size: 16,
+                            color: activeLocale == AppLocaleCode.en
+                                ? colors.accent
+                                : colors.textSecondary,
+                          ),
+                          label: Text(
+                            'EN',
+                            style: AppTypography.withMyanmarSafety(
+                              AppTypography.label(
+                                activeLocale == AppLocaleCode.en
+                                    ? colors.accent
+                                    : colors.textPrimary,
+                                myanmar: true,
                               ),
                             ),
-                            selected: activeLocale == AppLocaleCode.my,
-                            showCheckmark: false,
-                            materialTapTargetSize: MaterialTapTargetSize.padded,
-                            onSelected: isBusy
-                                ? null
-                                : (_) => ref
-                                      .read(preferencesControllerProvider.notifier)
-                                      .updatePreferences(locale: AppLocaleCode.my),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      SegmentedButton<_LoginMode>(
-                        showSelectedIcon: false,
-                        style: SegmentedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          tapTargetSize: MaterialTapTargetSize.padded,
+                          selected: activeLocale == AppLocaleCode.en,
+                          showCheckmark: false,
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onSelected: isBusy
+                              ? null
+                              : (_) => ref
+                                    .read(preferencesControllerProvider.notifier)
+                                    .updatePreferences(locale: AppLocaleCode.en),
                         ),
-                        segments: [
-                          ButtonSegment<_LoginMode>(
-                            value: _LoginMode.customer,
-                            icon: const Icon(Icons.person_outline, size: 18),
-                            label: Text(l10n.customerRoleTab),
+                        ChoiceChip(
+                          tooltip: l10n.languageMyanmar,
+                          avatar: Icon(
+                            activeLocale == AppLocaleCode.my
+                                ? Icons.check_circle
+                                : Icons.translate_outlined,
+                            size: 16,
+                            color: activeLocale == AppLocaleCode.my
+                                ? colors.accent
+                                : colors.textSecondary,
                           ),
-                          ButtonSegment<_LoginMode>(
-                            value: _LoginMode.staff,
-                            icon: const Icon(Icons.badge_outlined, size: 18),
-                            label: Text(l10n.staffRoleTab),
-                          ),
-                        ],
-                        selected: <_LoginMode>{_mode},
-                        onSelectionChanged: isBusy
-                            ? null
-                            : (selection) {
-                                if (selection.isNotEmpty) {
-                                  _switchMode(selection.first);
-                                }
-                              },
-                      ),
-                      if (actionError != null && actionError.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.lg),
-                        AppErrorBanner(
-                          message: actionError,
-                          onDismiss: () => ref.read(authControllerProvider.notifier).clearError(),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        AppButton(
-                          label: l10n.viewErrorLogsAndServerSettings,
-                          icon: Icons.bug_report_outlined,
-                          variant: AppButtonVariant.secondary,
-                          fullWidth: true,
-                          onPressed: () => showDiagnosticsSheet(context),
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.lg),
-                      if (_mode == _LoginMode.customer) ...[
-                        AppTextField(
-                          label: l10n.shopCodeLabel,
-                          hintText: l10n.shopCodeHint,
-                          controller: _tenantSlugController,
-                          enabled: !isBusy,
-                          prefixIcon: const Icon(Icons.store_outlined),
-                          textInputAction: TextInputAction.next,
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return l10n.shopCodeRequired;
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppTextField(
-                          label: l10n.phoneNumberLabel,
-                          hintText: l10n.phoneNumberHint,
-                          controller: _phoneController,
-                          enabled: !isBusy,
-                          keyboardType: TextInputType.phone,
-                          textInputAction: TextInputAction.next,
-                          prefixIcon: const Icon(Icons.phone_outlined),
-                          autofillHints: const [AutofillHints.telephoneNumber],
-                          validator: (value) {
-                            final trimmed = value?.trim() ?? '';
-                            if (trimmed.length < 6) {
-                              return l10n.phoneInvalidError;
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppTextField(
-                          label: l10n.passcodeLabel,
-                          hintText: l10n.passcodeHint,
-                          controller: _passcodeController,
-                          enabled: !isBusy,
-                          obscureText: _obscureSecret,
-                          keyboardType: TextInputType.number,
-                          textInputAction: TextInputAction.done,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          prefixIcon: const Icon(Icons.pin_outlined),
-                          suffixIcon: IconButton(
-                            tooltip: _obscureSecret
-                                ? l10n.showPasscodeTooltip
-                                : l10n.hidePasscodeTooltip,
-                            onPressed: () {
-                              setState(() {
-                                _obscureSecret = !_obscureSecret;
-                              });
-                            },
-                            icon: Icon(
-                              _obscureSecret
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+                          label: Text(
+                            'မြန်မာ',
+                            style: AppTypography.withMyanmarSafety(
+                              AppTypography.label(
+                                activeLocale == AppLocaleCode.my
+                                    ? colors.accent
+                                    : colors.textPrimary,
+                                myanmar: true,
+                              ),
                             ),
                           ),
-                          onFieldSubmitted: (_) => _submit(),
-                          validator: (value) {
-                            final trimmed = value?.trim() ?? '';
-                            if (trimmed.length < 4) {
-                              return l10n.passcodeInvalidError;
-                            }
-                            return null;
-                          },
-                        ),
-                      ] else ...[
-                        AppTextField(
-                          label: l10n.workEmailLabel,
-                          hintText: l10n.workEmailHint,
-                          controller: _emailController,
-                          enabled: !isBusy,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          prefixIcon: const Icon(Icons.email_outlined),
-                          autofillHints: const [AutofillHints.email],
-                          validator: (value) {
-                            final trimmed = value?.trim() ?? '';
-                            if (trimmed.isEmpty || !trimmed.contains('@')) {
-                              return l10n.workEmailInvalidError;
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppTextField(
-                          label: l10n.passwordLabel,
-                          hintText: l10n.passwordHint,
-                          controller: _passwordController,
-                          enabled: !isBusy,
-                          obscureText: _obscureSecret,
-                          textInputAction: TextInputAction.next,
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          autofillHints: const [AutofillHints.password],
-                          suffixIcon: IconButton(
-                            tooltip: _obscureSecret
-                                ? l10n.showPasswordTooltip
-                                : l10n.hidePasswordTooltip,
-                            onPressed: () {
-                              setState(() {
-                                _obscureSecret = !_obscureSecret;
-                              });
-                            },
-                            icon: Icon(
-                              _obscureSecret
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return l10n.passwordRequiredError;
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppTextField(
-                          label: l10n.shopCodeOptionalLabel,
-                          hintText: l10n.shopCodeOptionalHint,
-                          controller: _tenantSlugController,
-                          enabled: !isBusy,
-                          textInputAction: TextInputAction.done,
-                          prefixIcon: const Icon(Icons.store_outlined),
-                          onFieldSubmitted: (_) => _submit(),
+                          selected: activeLocale == AppLocaleCode.my,
+                          showCheckmark: false,
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onSelected: isBusy
+                              ? null
+                              : (_) => ref
+                                    .read(preferencesControllerProvider.notifier)
+                                    .updatePreferences(locale: AppLocaleCode.my),
                         ),
                       ],
-                      const SizedBox(height: AppSpacing.xl),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    SegmentedButton<_LoginMode>(
+                      showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
+                      segments: [
+                        ButtonSegment<_LoginMode>(
+                          value: _LoginMode.customer,
+                          icon: const Icon(Icons.person_outline, size: 18),
+                          label: Text(l10n.customerRoleTab),
+                        ),
+                        ButtonSegment<_LoginMode>(
+                          value: _LoginMode.staff,
+                          icon: const Icon(Icons.badge_outlined, size: 18),
+                          label: Text(l10n.staffRoleTab),
+                        ),
+                      ],
+                      selected: <_LoginMode>{_mode},
+                      onSelectionChanged: isBusy
+                          ? null
+                          : (selection) {
+                              if (selection.isNotEmpty) {
+                                _switchMode(selection.first);
+                              }
+                            },
+                    ),
+                    if (actionError != null && actionError.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      AppErrorBanner(
+                        message: actionError,
+                        onDismiss: () => ref.read(authControllerProvider.notifier).clearError(),
+                      ),
+                      const SizedBox(height: 6),
                       AppButton(
-                        label: _mode == _LoginMode.customer
-                            ? l10n.signInCustomerPortal
-                            : l10n.signInStaffMode,
-                        icon: Icons.login,
-                        isLoading: isBusy,
+                        label: l10n.viewErrorLogsAndServerSettings,
+                        icon: Icons.bug_report_outlined,
+                        variant: AppButtonVariant.secondary,
+                        compact: true,
                         fullWidth: true,
-                        onPressed: _submit,
+                        onPressed: () => showDiagnosticsSheet(context),
                       ),
                     ],
-                  ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_mode == _LoginMode.customer) ...[
+                            AppTextField(
+                              label: l10n.shopCodeLabel,
+                              hintText: l10n.shopCodeHint,
+                              controller: _tenantSlugController,
+                              enabled: !isBusy,
+                              prefixIcon: const Icon(Icons.store_outlined, size: 18),
+                              textInputAction: TextInputAction.next,
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return l10n.shopCodeRequired;
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            AppTextField(
+                              label: l10n.phoneNumberLabel,
+                              hintText: l10n.phoneNumberHint,
+                              controller: _phoneController,
+                              enabled: !isBusy,
+                              keyboardType: TextInputType.phone,
+                              textInputAction: TextInputAction.next,
+                              prefixIcon: const Icon(Icons.phone_outlined, size: 18),
+                              autofillHints: const [AutofillHints.telephoneNumber],
+                              validator: (value) {
+                                final trimmed = value?.trim() ?? '';
+                                if (trimmed.length < 6) {
+                                  return l10n.phoneInvalidError;
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            AppTextField(
+                              label: l10n.passcodeLabel,
+                              hintText: l10n.passcodeHint,
+                              controller: _passcodeController,
+                              enabled: !isBusy,
+                              obscureText: _obscureSecret,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.done,
+                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                              prefixIcon: const Icon(Icons.pin_outlined, size: 18),
+                              suffixIcon: IconButton(
+                                tooltip: _obscureSecret
+                                    ? l10n.showPasscodeTooltip
+                                    : l10n.hidePasscodeTooltip,
+                                onPressed: () {
+                                  setState(() {
+                                    _obscureSecret = !_obscureSecret;
+                                  });
+                                },
+                                icon: Icon(
+                                  _obscureSecret
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 18,
+                                ),
+                              ),
+                              onFieldSubmitted: (_) => _submit(),
+                              validator: (value) {
+                                final trimmed = value?.trim() ?? '';
+                                if (trimmed.length < 4) {
+                                  return l10n.passcodeInvalidError;
+                                }
+                                return null;
+                              },
+                            ),
+                          ] else ...[
+                            AppTextField(
+                              label: l10n.workEmailLabel,
+                              hintText: l10n.workEmailHint,
+                              controller: _emailController,
+                              enabled: !isBusy,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              prefixIcon: const Icon(Icons.email_outlined, size: 18),
+                              autofillHints: const [AutofillHints.email],
+                              validator: (value) {
+                                final trimmed = value?.trim() ?? '';
+                                if (trimmed.isEmpty || !trimmed.contains('@')) {
+                                  return l10n.workEmailInvalidError;
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            AppTextField(
+                              label: l10n.passwordLabel,
+                              hintText: l10n.passwordHint,
+                              controller: _passwordController,
+                              enabled: !isBusy,
+                              obscureText: _obscureSecret,
+                              textInputAction: TextInputAction.next,
+                              prefixIcon: const Icon(Icons.lock_outline, size: 18),
+                              autofillHints: const [AutofillHints.password],
+                              suffixIcon: IconButton(
+                                tooltip: _obscureSecret
+                                    ? l10n.showPasswordTooltip
+                                    : l10n.hidePasswordTooltip,
+                                onPressed: () {
+                                  setState(() {
+                                    _obscureSecret = !_obscureSecret;
+                                  });
+                                },
+                                icon: Icon(
+                                  _obscureSecret
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 18,
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return l10n.passwordRequiredError;
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            AppTextField(
+                              label: l10n.shopCodeOptionalLabel,
+                              hintText: l10n.shopCodeOptionalHint,
+                              controller: _tenantSlugController,
+                              enabled: !isBusy,
+                              textInputAction: TextInputAction.done,
+                              prefixIcon: const Icon(Icons.store_outlined, size: 18),
+                              onFieldSubmitted: (_) => _submit(),
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.md),
+                          AppButton(
+                            label: _mode == _LoginMode.customer
+                                ? l10n.signInCustomerPortal
+                                : l10n.signInStaffMode,
+                            icon: Icons.login,
+                            isLoading: isBusy,
+                            fullWidth: true,
+                            onPressed: _submit,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

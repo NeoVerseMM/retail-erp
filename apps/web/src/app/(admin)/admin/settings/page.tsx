@@ -504,7 +504,7 @@ export default function AdminSettingsPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5">
       <PageHeader
         eyebrow={t.domains.admin}
         title={t.pages.settings.title}
@@ -514,26 +514,26 @@ export default function AdminSettingsPage() {
       <div
         role="region"
         aria-label="Settings sections"
-        className="flex flex-wrap items-center gap-2"
+        className="erp-glass-card flex flex-wrap items-center gap-1.5 rounded-xl px-2.5 py-2"
       >
         <a
           href="#settings-shop-profile"
           data-erp-control="true"
-          className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-300"
         >
           {sp.jumpLabel}
         </a>
         <a
           href="#settings-preferences"
           data-erp-control="true"
-          className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-300"
         >
           {t.settings.personalPreferencesTitle}
         </a>
         <a
           href="#settings-workspaces"
           data-erp-control="true"
-          className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-300"
         >
           {t.settings.workspacesTitle}
         </a>
@@ -542,14 +542,14 @@ export default function AdminSettingsPage() {
             <a
               href="#settings-fiscal"
               data-erp-control="true"
-              className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-300"
             >
               Fiscal &amp; Operational
             </a>
             <a
               href="#settings-sequences"
               data-erp-control="true"
-              className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-300"
             >
               Number Sequences
             </a>
@@ -559,7 +559,7 @@ export default function AdminSettingsPage() {
           <a
             href="#settings-roles"
             data-erp-control="true"
-            className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-300"
           >
             Staff Roles
           </a>
@@ -583,14 +583,14 @@ export default function AdminSettingsPage() {
       <Card id="settings-shop-profile" data-testid="shop-profile-card">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Store className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+            <Store className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
             <span>{sp.cardTitle}</span>
           </CardTitle>
           <CardDescription>{sp.cardDesc}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-3.5">
           {!canWriteSettings ? (
-            <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <p className="erp-glass-subtle rounded-md px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
               {sp.readOnlyHint}
             </p>
           ) : null}
@@ -601,17 +601,17 @@ export default function AdminSettingsPage() {
               <AlertDescription>{shopProfileQuery.error.message}</AlertDescription>
             </Alert>
           ) : (
-            <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
+            <div className="grid gap-3.5 xl:grid-cols-12 xl:items-start">
               <form
                 data-testid="shop-profile-form"
                 onSubmit={handleSaveShopProfileSubmit}
-                className="space-y-5 xl:col-span-8"
+                className="space-y-3 xl:col-span-8"
               >
-                <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-800">
-                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                <fieldset className="erp-glass-subtle space-y-2 rounded-lg p-3">
+                  <legend className="px-1 text-[11px] font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
                     {sp.identityGroupTitle}
                   </legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="shop-name">{sp.nameLabel}</Label>
                       <Input
@@ -675,11 +675,11 @@ export default function AdminSettingsPage() {
                   </div>
                 </fieldset>
 
-                <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-800">
-                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                <fieldset className="erp-glass-subtle space-y-2 rounded-lg p-3">
+                  <legend className="px-1 text-[11px] font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
                     {sp.contactGroupTitle}
                   </legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="shop-phone">{sp.phoneLabel}</Label>
                       <Input
@@ -750,11 +750,11 @@ export default function AdminSettingsPage() {
                   </div>
                 </fieldset>
 
-                <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-800">
-                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                <fieldset className="erp-glass-subtle space-y-2 rounded-lg p-3">
+                  <legend className="px-1 text-[11px] font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
                     {sp.walletsGroupTitle}
                   </legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-2.5 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="shop-kbzpay-phone">{sp.kbzPayPhoneLabel}</Label>
                       <Input
@@ -812,11 +812,11 @@ export default function AdminSettingsPage() {
                   </div>
                 </fieldset>
 
-                <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-800">
-                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                <fieldset className="erp-glass-subtle space-y-2 rounded-lg p-3">
+                  <legend className="px-1 text-[11px] font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
                     {sp.receiptNotesGroupTitle}
                   </legend>
-                  <div className="grid gap-3">
+                  <div className="grid gap-2.5">
                     <div className="space-y-1.5">
                       <Label htmlFor="shop-receipt-header">{sp.receiptHeaderNoteLabel}</Label>
                       <Input
@@ -861,12 +861,12 @@ export default function AdminSettingsPage() {
               {/* Compact Live Receipt Header Preview */}
               <div
                 data-testid="shop-receipt-preview"
-                className="rounded-xl border border-slate-300 bg-slate-50 p-4 text-xs shadow-xs xl:col-span-4 dark:border-slate-700 dark:bg-slate-900"
+                className="erp-glass-subtle rounded-xl p-3 text-xs xl:col-span-4"
               >
-                <p className="mb-3 font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <p className="mb-2 font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   {sp.previewTitle}
                 </p>
-                <div className="space-y-2 rounded-lg border border-dashed border-slate-300 bg-white p-3.5 text-center text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                <div className="space-y-1.5 rounded-lg border border-dashed border-[var(--border-default)] bg-white/75 p-3 text-center text-slate-800 backdrop-blur-xs dark:bg-slate-950/65 dark:text-slate-100">
                   <p className="text-sm font-bold text-slate-900 dark:text-slate-50">
                     {shopName || "Duwun Star"}
                   </p>
@@ -880,7 +880,7 @@ export default function AdminSettingsPage() {
                     <p className="text-[11px] text-slate-600 dark:text-slate-300">{shopTagline}</p>
                   ) : null}
                   {shopReceiptHeaderNote ? (
-                    <p className="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <p className="erp-glass-subtle rounded px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
                       {shopReceiptHeaderNote}
                     </p>
                   ) : null}
@@ -891,7 +891,7 @@ export default function AdminSettingsPage() {
                     {shopFacebookPage ? <p>{shopFacebookPage}</p> : null}
                   </div>
                   {shopKbzPayPhone || shopWavePayPhone ? (
-                    <div className="mt-2 border-t border-slate-200 pt-2 text-left text-[11px] dark:border-slate-800">
+                    <div className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-left text-[11px]">
                       <p className="font-semibold text-slate-700 dark:text-slate-200">
                         {sp.previewWalletHeading}
                       </p>
@@ -910,7 +910,7 @@ export default function AdminSettingsPage() {
                     </div>
                   ) : null}
                   {shopReceiptFooterNote ? (
-                    <p className="mt-2 border-t border-slate-200 pt-2 text-[11px] italic text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    <p className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] italic text-slate-500 dark:text-slate-400">
                       {shopReceiptFooterNote}
                     </p>
                   ) : null}
@@ -928,12 +928,12 @@ export default function AdminSettingsPage() {
             <CardTitle>{t.settings.personalPreferencesTitle}</CardTitle>
             <CardDescription>{t.settings.personalPreferencesDesc}</CardDescription>
           </div>
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span className="erp-glass-subtle inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
             {isSaving ? t.settings.savingPreferences : t.settings.preferencesSaved}
           </span>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+        <CardContent className="space-y-3">
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1.5">
               <Label htmlFor="pref-nav-layout">{t.settings.navigationLayoutLabel}</Label>
               <select
@@ -1043,31 +1043,33 @@ export default function AdminSettingsPage() {
           <CardTitle>{t.settings.workspacesTitle}</CardTitle>
           <CardDescription>{t.settings.workspacesDesc}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-3 md:grid-cols-3">
+        <CardContent className="space-y-3.5">
+          <div className="grid gap-2.5 md:grid-cols-3">
             {(session?.memberships ?? [])
               .filter((m) => m.status === "ACTIVE" && m.tenantStatus !== "SUSPENDED")
               .map((membership) => {
                 const isCurrent = membership.tenantId === activeTenant?.id;
                 const badgeClass =
                   membership.workspaceMode === "DEMO"
-                    ? "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200"
+                    ? "bg-amber-500/15 text-amber-900 dark:text-amber-200"
                     : membership.workspaceMode === "UAT"
-                      ? "bg-indigo-100 text-indigo-900 dark:bg-indigo-900/50 dark:text-indigo-200"
-                      : "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200";
+                      ? "bg-blue-500/15 text-blue-900 dark:text-blue-200"
+                      : "bg-emerald-500/15 text-emerald-900 dark:text-emerald-200";
                 return (
                   <div
                     key={membership.membershipId}
                     data-testid={`workspace-card-${membership.tenantSlug}`}
-                    className={`flex flex-col justify-between rounded-lg border p-4 ${
+                    className={`flex flex-col justify-between rounded-lg border p-3 backdrop-blur-xs ${
                       isCurrent
-                        ? "border-slate-900 bg-slate-50/70 dark:border-sky-400 dark:bg-slate-800/60"
-                        : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+                        ? "border-blue-600 bg-blue-500/10 ring-1 ring-blue-600/20 dark:border-blue-400 dark:bg-blue-500/15 dark:ring-blue-400/25"
+                        : "border-[var(--border-subtle)] bg-white/55 dark:bg-slate-900/45"
                     }`}
                   >
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`rounded px-2 py-0.5 text-xs font-semibold ${badgeClass}`}>
+                        <span
+                          className={`rounded px-2 py-0.5 text-[11px] font-semibold ${badgeClass}`}
+                        >
                           {localizeStatus(membership.workspaceMode)}
                         </span>
                         {membership.isOwner ? (
@@ -1076,7 +1078,7 @@ export default function AdminSettingsPage() {
                           </span>
                         ) : null}
                       </div>
-                      <p className="font-semibold text-slate-900 dark:text-slate-50">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                         {membership.tenantName}
                       </p>
                       {membership.tenantNameSecondary ? (
@@ -1084,11 +1086,11 @@ export default function AdminSettingsPage() {
                           {membership.tenantNameSecondary}
                         </p>
                       ) : null}
-                      <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                      <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                         {membership.tenantSlug} · {membership.defaultCurrency}
                       </p>
                     </div>
-                    <div className="mt-4">
+                    <div className="mt-2.5">
                       {isCurrent ? (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1114,14 +1116,14 @@ export default function AdminSettingsPage() {
               })}
           </div>
 
-          <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
-            <h3 className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="border-t border-[var(--border-subtle)] pt-3">
+            <h3 className="mb-1.5 text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
               {t.settings.resetSectionTitle}
             </h3>
             {activeTenant?.workspaceMode === "LIVE" ? (
               <div
                 data-testid="live-workspace-reset-lock"
-                className="flex items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200"
+                className="erp-glass-subtle flex items-center gap-2 rounded-md p-2.5 text-xs text-slate-700 sm:text-sm dark:text-slate-200"
               >
                 <Lock
                   className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400"
@@ -1130,8 +1132,8 @@ export default function AdminSettingsPage() {
                 <span>{t.settings.liveResetBlockedNotice}</span>
               </div>
             ) : canResetSandbox ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-700/70 dark:bg-amber-950/40">
-                <p className="text-sm text-amber-950 dark:text-amber-100">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-amber-300/80 bg-amber-50/75 p-2.5 backdrop-blur-xs dark:border-amber-500/40 dark:bg-amber-950/45">
+                <p className="text-xs text-amber-950 sm:text-sm dark:text-amber-100">
                   {activeTenant?.workspaceMode === "UAT"
                     ? t.shell.banners.UAT
                     : t.shell.banners.DEMO}
@@ -1187,8 +1189,8 @@ export default function AdminSettingsPage() {
                   <AlertDescription>{settingsQuery.error.message}</AlertDescription>
                 </Alert>
               ) : (
-                <form method="post" onSubmit={handleSaveSettingsSubmit} className="space-y-4">
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+                <form method="post" onSubmit={handleSaveSettingsSubmit} className="space-y-3">
+                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
                     <div className="space-y-1.5">
                       <Label htmlFor="set-currency">Default Currency (ISO-4217)</Label>
                       <Input
@@ -1507,7 +1509,7 @@ export default function AdminSettingsPage() {
                                 {role.permissionCodes.map((code) => (
                                   <span
                                     key={code}
-                                    className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                    className="erp-glass-subtle rounded px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:text-slate-200"
                                   >
                                     {code}
                                   </span>
@@ -1569,7 +1571,7 @@ export default function AdminSettingsPage() {
         title={`Configure ${editingSeq?.entityType ?? ""} Sequence`}
         description="Next sequence value can only increase or stay unchanged; lowering past issued counters is blocked server-side."
       >
-        <form onSubmit={handleSequenceSubmit} className="space-y-4">
+        <form onSubmit={handleSequenceSubmit} className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="seq-prefix">Prefix</Label>
             <Input

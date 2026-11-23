@@ -25,10 +25,10 @@ class PortalShellScreen extends ConsumerWidget {
     final scaleFactor = MediaQuery.textScalerOf(context).scale(1);
     // AppBar clamps title text scaling at 1.34; scale two-line toolbar height accordingly.
     final effectiveTitleScale = scaleFactor.clamp(1.0, 1.34);
+    final colors = context.appColors;
     final hasSubtitle = customerName != null && customerName.isNotEmpty;
-    final toolbarHeight = hasSubtitle
-        ? (64.0 * effectiveTitleScale).ceilToDouble()
-        : kToolbarHeight;
+    final baseHeight = hasSubtitle ? (isMyanmar ? 58.0 : 56.0) : 52.0;
+    final toolbarHeight = (baseHeight * effectiveTitleScale).ceilToDouble();
 
     return Scaffold(
       appBar: AppBar(
@@ -42,16 +42,17 @@ class PortalShellScreen extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.withMyanmarSafety(
-                Theme.of(context).appBarTheme.titleTextStyle ??
-                    AppTypography.pageTitle(context.appColors.textPrimary, myanmar: isMyanmar),
+                AppTypography.sectionTitle(
+                  colors.textPrimary,
+                  myanmar: isMyanmar,
+                ).copyWith(fontSize: 16.5, fontWeight: FontWeight.w700),
               ),
             ),
-            if (customerName != null && customerName.isNotEmpty)
+            if (hasSubtitle)
               Text(
                 customerName,
                 style: AppTypography.withMyanmarSafety(
-                  Theme.of(context).textTheme.bodySmall ??
-                      AppTypography.caption(context.appColors.textSecondary, myanmar: isMyanmar),
+                  AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -76,7 +77,7 @@ class PortalShellScreen extends ConsumerWidget {
           children: [
             if (prefsError != null && prefsError.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
                 child: AppErrorBanner(
                   message: prefsError,
                   onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
@@ -86,33 +87,36 @@ class PortalShellScreen extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: l10n.portalNavOverview,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.receipt_long_outlined),
-            selectedIcon: const Icon(Icons.receipt_long),
-            label: l10n.portalNavInvoices,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.payments_outlined),
-            selectedIcon: const Icon(Icons.payments),
-            label: l10n.portalNavReceipts,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.stars_outlined),
-            selectedIcon: const Icon(Icons.stars),
-            label: l10n.portalNavLoyalty,
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.border))),
+        child: NavigationBar(
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: (index) {
+            navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
+          },
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home),
+              label: l10n.portalNavOverview,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.receipt_long_outlined),
+              selectedIcon: const Icon(Icons.receipt_long),
+              label: l10n.portalNavInvoices,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.payments_outlined),
+              selectedIcon: const Icon(Icons.payments),
+              label: l10n.portalNavReceipts,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.stars_outlined),
+              selectedIcon: const Icon(Icons.stars),
+              label: l10n.portalNavLoyalty,
+            ),
+          ],
+        ),
       ),
     );
   }

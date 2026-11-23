@@ -264,7 +264,7 @@ export default function AdminLoyaltyPage() {
   const account = accountQuery.data;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.crm}
         title={t.pages.loyalty.title}
@@ -300,11 +300,11 @@ export default function AdminLoyaltyPage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Award className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+              <Award className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               <span>Program Configuration</span>
             </CardTitle>
             <CardDescription>
@@ -313,8 +313,8 @@ export default function AdminLoyaltyPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSaveProgram} className="space-y-4">
-              <div className="space-y-1.5">
+            <form onSubmit={handleSaveProgram} className="space-y-3">
+              <div className="space-y-1">
                 <Label htmlFor="program-name">Program name</Label>
                 <Input
                   id="program-name"
@@ -326,7 +326,7 @@ export default function AdminLoyaltyPage() {
                 />
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="program-ratio">Point currency value ({currency} / pt)</Label>
                   <Input
@@ -383,8 +383,8 @@ export default function AdminLoyaltyPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Gift className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+              <Gift className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               <span>Add Earn / Redeem Rule</span>
             </CardTitle>
             <CardDescription>
@@ -393,8 +393,8 @@ export default function AdminLoyaltyPage() {
           </CardHeader>
           <CardContent>
             {canManageLoyalty ? (
-              <form onSubmit={handleCreateRule} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+              <form onSubmit={handleCreateRule} className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="rule-type">Rule type</Label>
                     <select
@@ -542,9 +542,9 @@ export default function AdminLoyaltyPage() {
             Inspect immutable point ledger history and issue manual adjustments.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
+        <CardContent className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
               <Label htmlFor="loyalty-customer">Select Customer</Label>
               <select
                 id="loyalty-customer"
@@ -560,20 +560,20 @@ export default function AdminLoyaltyPage() {
               </select>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-              <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            <div className="erp-glass-subtle rounded-xl p-2.5">
+              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
                 Current Balance
               </p>
-              <p className="font-mono text-lg font-bold text-slate-900 tabular-nums dark:text-slate-100">
+              <p className="font-mono text-base font-bold text-blue-700 tabular-nums dark:text-blue-400">
                 {account?.currentBalance ?? "0.0000"} pts
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-              <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            <div className="erp-glass-subtle rounded-xl p-2.5">
+              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
                 Lifetime Earned / Redeemed
               </p>
-              <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+              <p className="font-mono text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-slate-100">
                 +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}{" "}
                 pts
               </p>
@@ -583,7 +583,7 @@ export default function AdminLoyaltyPage() {
           {canManageLoyalty && effectiveCustomerId ? (
             <form
               onSubmit={handleAdjustPoints}
-              className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-950/60"
+              className="erp-glass-subtle grid gap-2.5 rounded-xl p-3 sm:grid-cols-3"
             >
               <div className="space-y-1">
                 <Label htmlFor="adjust-delta">Points delta (+ or -)</Label>

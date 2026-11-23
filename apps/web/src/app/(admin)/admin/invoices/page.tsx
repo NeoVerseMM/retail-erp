@@ -363,7 +363,7 @@ export default function InvoicesPage() {
   const selectedDetail = invoiceDetailQuery.data;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.sales}
         title={t.pages.invoices.title}
@@ -424,7 +424,7 @@ export default function InvoicesPage() {
               <option value="VOIDED">Voided</option>
             </select>
 
-            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <label className="erp-glass-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={unpaidOnly}
@@ -539,7 +539,7 @@ export default function InvoicesPage() {
         size="lg"
       >
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
             createDraftMutation.mutate();
@@ -616,7 +616,7 @@ export default function InvoicesPage() {
             {draftLines.map((line, idx) => (
               <div
                 key={line.key}
-                className="grid gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-950/60"
+                className="erp-glass-subtle grid gap-2 rounded-xl p-2.5 sm:grid-cols-12"
               >
                 <div className="space-y-1 sm:col-span-5">
                   <Label htmlFor={`draft-prod-${line.key}`}>Product #{idx + 1}</Label>
@@ -734,8 +734,8 @@ export default function InvoicesPage() {
         ) : !selectedDetail ? (
           <EmptyState title="No invoice selected." />
         ) : (
-          <div className="space-y-5 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="space-y-3.5 text-xs sm:text-[13px]">
+            <div className="erp-glass-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl p-3">
               <StatusBadge
                 status={selectedDetail.status}
                 label={localizeStatus(selectedDetail.status)}
@@ -757,26 +757,23 @@ export default function InvoicesPage() {
               </div>
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-xs tabular-nums dark:border-slate-800 dark:bg-slate-950">
+            <div className="erp-glass-subtle rounded-lg px-3 py-2 font-mono text-xs tabular-nums">
               Paid: {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} |{" "}
               Returned: {formatMoneyDisplay(selectedDetail.returnedTotal, currencyScale, currency)}{" "}
               |{" "}
-              <strong className="text-sky-700 dark:text-sky-400">
+              <strong className="text-blue-700 dark:text-blue-400">
                 Open AR:{" "}
                 {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
               </strong>
             </div>
 
             <div>
-              <h3 className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                 Line Items
               </h3>
-              <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950">
+              <ul className="erp-glass-subtle divide-y divide-[var(--border-subtle)] rounded-xl">
                 {selectedDetail.items.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5"
-                  >
+                  <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
                     <div>
                       <p className="font-medium text-slate-900 dark:text-slate-100">
                         {item.descriptionSnapshot}
@@ -796,10 +793,10 @@ export default function InvoicesPage() {
 
             {selectedDetail.returns.length > 0 ? (
               <div>
-                <h3 className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   Sales Returns
                 </h3>
-                <ul className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950">
+                <ul className="erp-glass-subtle space-y-1.5 rounded-xl p-2.5 text-xs">
                   {selectedDetail.returns.map((ret) => (
                     <li key={ret.id} className="flex items-center justify-between">
                       <span className="font-mono font-medium">
@@ -912,7 +909,7 @@ export default function InvoicesPage() {
               {returnTarget.items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-950"
+                  className="erp-glass-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg p-2.5"
                 >
                   <div>
                     <p className="text-sm font-medium text-slate-900 dark:text-slate-100">

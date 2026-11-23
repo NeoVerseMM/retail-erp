@@ -68,7 +68,7 @@ export function DashboardTrendChart({
 
   if (data.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+      <p className="erp-glass-subtle rounded-lg border border-dashed px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-300">
         {emptyLabel}
       </p>
     );
@@ -93,15 +93,15 @@ export function DashboardTrendChart({
   const maxLabel = formatMoneyDisplay(maxDecimal.toFixed(scale), scale, currency);
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3.5">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="inline-block size-2.5 rounded-xs bg-sky-600 dark:bg-sky-400" />
+            <span className="inline-block size-2 rounded-xs bg-blue-600 dark:bg-blue-400" />
             {salesLabel}
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="inline-block size-2.5 rounded-xs bg-amber-500 dark:bg-amber-400" />
+            <span className="inline-block size-2 rounded-xs bg-amber-500 dark:bg-amber-400" />
             {expensesLabel}
           </span>
         </div>
@@ -116,7 +116,7 @@ export function DashboardTrendChart({
         ) : null}
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 pt-2.5 pb-2 dark:border-slate-800 dark:bg-slate-950/60">
+      <div className="erp-glass-subtle rounded-lg px-2.5 pt-2 pb-1.5">
         <div className="mb-1 flex items-center justify-end">
           <span className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
             Max: {maxLabel}
@@ -124,13 +124,13 @@ export function DashboardTrendChart({
         </div>
 
         <div
-          className="relative flex h-44 w-full items-end gap-0.5 overflow-hidden border-b border-slate-300 dark:border-slate-700"
+          className="relative flex h-36 w-full items-end gap-0.5 overflow-hidden border-b border-[var(--border-default)]"
           role="img"
           aria-label={title}
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-slate-300/75 dark:border-slate-700/75"
+            className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-[var(--border-subtle)]"
           />
 
           {data.map((point, index) => {
@@ -154,13 +154,13 @@ export function DashboardTrendChart({
                 aria-label={summary}
                 className={`erp-chart-bar group relative z-10 flex h-full min-w-0 flex-1 items-end justify-center gap-0.5 rounded-t px-px transition-colors focus-visible:outline-none ${
                   isSelected
-                    ? "bg-sky-100/70 dark:bg-sky-950/60"
-                    : "hover:bg-slate-200/50 dark:hover:bg-slate-800/60"
+                    ? "bg-blue-500/15 dark:bg-blue-500/20"
+                    : "hover:bg-blue-500/10 dark:hover:bg-blue-400/10"
                 }`}
               >
                 <div
                   style={{ height: `${salesHeight}%` }}
-                  className={`w-full max-w-2.5 rounded-t-xs bg-sky-600 transition-opacity group-hover:opacity-90 dark:bg-sky-400 ${
+                  className={`w-full max-w-2.5 rounded-t-xs bg-blue-600 transition-opacity group-hover:opacity-90 dark:bg-blue-400 ${
                     salesHeight === "0" ? "opacity-0" : ""
                   }`}
                 />
@@ -179,7 +179,7 @@ export function DashboardTrendChart({
 
         <div
           aria-hidden="true"
-          className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-600 tabular-nums dark:text-slate-300"
+          className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-600 tabular-nums dark:text-slate-300"
         >
           {tickIndices.map((idx) => {
             const point = data[idx];

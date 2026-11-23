@@ -10,35 +10,31 @@ export function TableSkeleton({
   label = "Loading table data...",
 }: TableSkeletonProps) {
   return (
-    <div
-      role="status"
-      aria-label={label}
-      className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-    >
-      <div className="border-b border-slate-200 bg-slate-100 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/80">
+    <div role="status" aria-label={label} className="erp-glass-card overflow-hidden rounded-xl">
+      <div className="border-b border-[var(--border-subtle)] bg-[var(--table-header-bg)] px-3 py-2">
         <div
-          className="grid gap-3"
+          className="grid gap-2.5"
           style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
         >
           {Array.from({ length: columns }, (_, colIdx) => (
             <div
               key={`head-${colIdx}`}
-              className="h-3.5 animate-pulse rounded bg-slate-300/80 dark:bg-slate-700"
+              className="h-3 animate-pulse rounded bg-slate-300/70 dark:bg-slate-700/70"
             />
           ))}
         </div>
       </div>
-      <div className="divide-y divide-slate-200 dark:divide-slate-800">
+      <div className="divide-y divide-[var(--border-subtle)]">
         {Array.from({ length: rows }, (_, rowIdx) => (
           <div
             key={`row-${rowIdx}`}
-            className="grid gap-3 px-4 py-3.5"
+            className="grid gap-2.5 px-3 py-2"
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           >
             {Array.from({ length: columns }, (_, colIdx) => (
               <div
                 key={`cell-${rowIdx}-${colIdx}`}
-                className="h-4 animate-pulse rounded bg-slate-200/80 dark:bg-slate-800"
+                className="h-3.5 animate-pulse rounded bg-slate-200/75 dark:bg-slate-800/75"
               />
             ))}
           </div>

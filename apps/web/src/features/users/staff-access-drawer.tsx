@@ -164,9 +164,7 @@ function StaffAccessForm({
     key: string,
     patch: Partial<Pick<EditableAssignmentRow, "roleId" | "branchId">>,
   ): void {
-    setAssignments((prev) =>
-      prev.map((row) => (row.key === key ? { ...row, ...patch } : row)),
-    );
+    setAssignments((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -193,12 +191,12 @@ function StaffAccessForm({
   const title = `${isReadOnly ? sp.staffAccessViewTitle : sp.staffAccessEditTitle} — ${member.fullName}`;
 
   return (
-    <form aria-labelledby={formHeadingId} onSubmit={handleSubmit} className="space-y-5">
+    <form aria-labelledby={formHeadingId} onSubmit={handleSubmit} className="space-y-3.5">
       <h3 id={formHeadingId} className="sr-only">
         {title}
       </h3>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+      <div className="erp-glass-subtle rounded-lg px-3 py-2 text-xs">
         <p className="font-semibold text-slate-900 dark:text-slate-100">{member.fullName}</p>
         <p className="font-mono text-slate-500 dark:text-slate-400">{member.email}</p>
       </div>
@@ -230,7 +228,7 @@ function StaffAccessForm({
         </Alert>
       ) : null}
 
-      <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-700">
+      <fieldset className="space-y-3 erp-glass-subtle rounded-lg p-3">
         <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
           {sp.roleAssignmentsLegend}
         </legend>
@@ -242,7 +240,7 @@ function StaffAccessForm({
             return (
               <div
                 key={row.key}
-                className="space-y-2.5 rounded-md border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950"
+                className="space-y-2 rounded-md border border-[var(--border-subtle)] bg-white/60 p-2.5 dark:bg-slate-950/50"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
@@ -319,7 +317,7 @@ function StaffAccessForm({
       </fieldset>
 
       {callerIsOwner && !isSelf ? (
-        <div className="rounded-lg border border-slate-200 p-3.5 dark:border-slate-700">
+        <div className="erp-glass-subtle rounded-lg p-3">
           <div className="flex items-start gap-2.5">
             <input
               id="staff-access-is-owner"
@@ -351,7 +349,7 @@ function StaffAccessForm({
 
       <section
         data-testid="staff-effective-access-preview"
-        className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/60"
+        className="erp-glass-subtle space-y-2 rounded-lg p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-semibold tracking-wider text-slate-700 uppercase dark:text-slate-200">
@@ -375,7 +373,7 @@ function StaffAccessForm({
           {effectiveAccess.permissionCodes.map((code) => (
             <span
               key={code}
-              className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700 ring-1 ring-slate-200 dark:bg-slate-950 dark:text-slate-200 dark:ring-slate-700"
+              className="erp-glass-subtle rounded px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:text-slate-200"
             >
               {code}
             </span>
@@ -396,7 +394,7 @@ function StaffAccessForm({
         ) : null}
       </section>
 
-      <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+      <div className="flex justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
         <Button type="button" variant="outline" onClick={onClose}>
           {isReadOnly ? t.common.close : t.common.cancel}
         </Button>

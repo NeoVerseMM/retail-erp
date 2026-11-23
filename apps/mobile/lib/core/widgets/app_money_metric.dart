@@ -68,21 +68,21 @@ class AppMetricTile extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
               Container(
-                padding: const EdgeInsets.all(AppSpacing.xs + 2),
+                padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
                   color: bg,
                   borderRadius: BorderRadius.circular(AppRadius.metricIcon),
                 ),
-                child: Icon(icon, size: 18, color: fg),
+                child: Icon(icon, size: 15, color: fg),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   label,
@@ -91,7 +91,7 @@ class AppMetricTile extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 6),
           Text(
             value,
             style: AppTypography.pageTitle(
@@ -100,7 +100,7 @@ class AppMetricTile extends StatelessWidget {
             ).copyWith(fontFeatures: AppTypography.tabularFeatures),
           ),
           if (hint != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: 2),
             Text(hint!, style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar)),
           ],
         ],

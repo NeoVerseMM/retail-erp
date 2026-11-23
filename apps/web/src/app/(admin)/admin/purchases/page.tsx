@@ -415,26 +415,26 @@ export default function PurchasesPage() {
   const detail = purchaseDetailQuery.data;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.supplyChain}
         title={t.pages.purchases.title}
         subtitle={t.pages.purchases.subtitle}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="group"
               aria-label="Purchasing views"
-              className="flex items-center rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
+              className="erp-glass-subtle flex items-center rounded-lg p-0.5"
             >
               <button
                 type="button"
                 aria-pressed={activeTab === "orders"}
                 onClick={() => setActiveTab("orders")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "orders"
-                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <ClipboardList className="size-3.5" aria-hidden="true" />
@@ -444,10 +444,10 @@ export default function PurchasesPage() {
                 type="button"
                 aria-pressed={activeTab === "suppliers"}
                 onClick={() => setActiveTab("suppliers")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "suppliers"
-                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <Building2 className="size-3.5" aria-hidden="true" />
@@ -575,7 +575,7 @@ export default function PurchasesPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <FilterToolbar
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
@@ -712,7 +712,7 @@ export default function PurchasesPage() {
         testId="purchases-create-supplier-drawer"
       >
         <form
-          className="grid gap-4 sm:grid-cols-2"
+          className="grid gap-3 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
             createSupplierMutation.mutate();
@@ -804,8 +804,8 @@ export default function PurchasesPage() {
         testId="purchases-create-po-drawer"
         size="lg"
       >
-        <form onSubmit={handleCreatePoSubmit} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <form onSubmit={handleCreatePoSubmit} className="space-y-3">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="po-branch">Receiving Branch</Label>
               <select
@@ -887,7 +887,7 @@ export default function PurchasesPage() {
             {draftLines.map((line, idx) => (
               <div
                 key={line.key}
-                className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-950/60"
+                className="erp-glass-subtle grid gap-2.5 rounded-xl p-2.5 sm:grid-cols-12"
               >
                 <div className="space-y-1 sm:col-span-5">
                   <Label htmlFor={`po-line-prod-${line.key}`}>Product #{idx + 1}</Label>
@@ -1019,8 +1019,8 @@ export default function PurchasesPage() {
         size="lg"
       >
         {detail ? (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="space-y-3.5">
+            <div className="erp-glass-subtle flex flex-wrap items-center justify-between gap-2.5 rounded-xl p-3">
               <StatusBadge status={detail.status} label={localizeStatus(detail.status)} />
               <div className="flex flex-wrap gap-4 text-xs font-mono tabular-nums">
                 <span>
@@ -1151,7 +1151,7 @@ export default function PurchasesPage() {
                   event.preventDefault();
                   paymentMutation.mutate();
                 }}
-                className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60"
+                className="erp-glass-subtle space-y-2.5 rounded-xl p-3"
               >
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Supplier Accounts Payable Settlement

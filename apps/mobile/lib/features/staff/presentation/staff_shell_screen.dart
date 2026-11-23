@@ -29,8 +29,8 @@ class StaffShellScreen extends ConsumerWidget {
     final scaleFactor = MediaQuery.textScalerOf(context).scale(1);
     // AppBar clamps title text scaling at 1.34; always reserve two-line height for tenant + staff subtitle.
     final effectiveTitleScale = scaleFactor.clamp(1.0, 1.34);
-    final isLiveWorkspace = tenant == null || tenant.workspaceMode == AppWorkspaceMode.live;
-    final toolbarHeight = ((isLiveWorkspace ? 68.0 : 64.0) * effectiveTitleScale).ceilToDouble();
+    final baseHeight = isMyanmar ? 58.0 : 56.0;
+    final toolbarHeight = (baseHeight * effectiveTitleScale).ceilToDouble();
 
     final Color bannerBg = switch (tenant?.workspaceMode ?? AppWorkspaceMode.live) {
       AppWorkspaceMode.live => colors.surfaceSubtle,
@@ -50,8 +50,10 @@ class StaffShellScreen extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.withMyanmarSafety(
-                Theme.of(context).appBarTheme.titleTextStyle ??
-                    AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
+                AppTypography.sectionTitle(
+                  colors.textPrimary,
+                  myanmar: isMyanmar,
+                ).copyWith(fontSize: 16.5, fontWeight: FontWeight.w700),
               ),
             ),
             Row(
@@ -88,8 +90,7 @@ class StaffShellScreen extends ConsumerWidget {
                   child: Text(
                     '$staffName • ${l10n.staffModeLabel}',
                     style: AppTypography.withMyanmarSafety(
-                      Theme.of(context).textTheme.bodySmall ??
-                          AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                      AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -129,7 +130,7 @@ class StaffShellScreen extends ConsumerWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
+                  horizontal: AppSpacing.md,
                   vertical: AppSpacing.xs,
                 ),
                 decoration: BoxDecoration(
@@ -143,7 +144,7 @@ class StaffShellScreen extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         '${tenant.slug} • ${l10n.workspaceDescription(tenant.workspaceMode)}',
-                        maxLines: 2,
+                        maxLines: scaleFactor > 1.35 ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.withMyanmarSafety(
                           AppTypography.label(colors.textPrimary, myanmar: isMyanmar),
@@ -155,7 +156,7 @@ class StaffShellScreen extends ConsumerWidget {
               ),
             if (prefsError != null && prefsError.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
                 child: AppErrorBanner(
                   message: prefsError,
                   onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
@@ -165,33 +166,36 @@ class StaffShellScreen extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.point_of_sale_outlined),
-            selectedIcon: const Icon(Icons.point_of_sale),
-            label: l10n.staffNavPos,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.inventory_2_outlined),
-            selectedIcon: const Icon(Icons.inventory_2),
-            label: l10n.staffNavStock,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.receipt_long_outlined),
-            selectedIcon: const Icon(Icons.receipt_long),
-            label: l10n.staffNavInvoices,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.payments_outlined),
-            selectedIcon: const Icon(Icons.payments),
-            label: l10n.staffNavReceipts,
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.border))),
+        child: NavigationBar(
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: (index) {
+            navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
+          },
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.point_of_sale_outlined),
+              selectedIcon: const Icon(Icons.point_of_sale),
+              label: l10n.staffNavPos,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.inventory_2_outlined),
+              selectedIcon: const Icon(Icons.inventory_2),
+              label: l10n.staffNavStock,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.receipt_long_outlined),
+              selectedIcon: const Icon(Icons.receipt_long),
+              label: l10n.staffNavInvoices,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.payments_outlined),
+              selectedIcon: const Icon(Icons.payments),
+              label: l10n.staffNavReceipts,
+            ),
+          ],
+        ),
       ),
     );
   }

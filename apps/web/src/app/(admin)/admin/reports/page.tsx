@@ -51,13 +51,15 @@ function KpiTile({
   readonly hint?: string;
 }) {
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-      <p className="text-xs uppercase text-slate-500 dark:text-slate-400">{label}</p>
-      <p className="tabular-nums mt-1 text-lg font-semibold text-slate-900 dark:text-slate-50">
+    <div className="erp-glass-subtle rounded-lg border-t-2 border-t-blue-500/70 p-2.5 dark:border-t-blue-400/70">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        {label}
+      </p>
+      <p className="tabular-nums mt-0.5 text-base font-semibold text-slate-900 sm:text-lg dark:text-slate-50">
         {value}
       </p>
       {hint ? (
-        <p className="tabular-nums mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+        <p className="tabular-nums mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>
       ) : null}
     </div>
   );
@@ -85,7 +87,7 @@ function AgingSummaryCards({
   ];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
       {items.map((item) => (
         <KpiTile key={item.label} label={item.label} value={item.value} />
       ))}
@@ -293,7 +295,7 @@ export default function AdminReportsPage() {
 
   if (!canReadReports) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
           {t.pages.reports.title}
         </h1>
@@ -315,18 +317,14 @@ export default function AdminReportsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.finance}
         title={t.pages.reports.title}
         subtitle={t.pages.reports.subtitle}
       />
 
-      <div
-        role="tablist"
-        aria-label="Business report views"
-        className="flex flex-wrap gap-4 border-b border-slate-200 dark:border-slate-700"
-      >
+      <div role="tablist" aria-label="Business report views" className="erp-tablist">
         {REPORT_TABS.map((tab, idx) => (
           <button
             key={tab.id}
@@ -334,11 +332,7 @@ export default function AdminReportsPage() {
             role="tab"
             id={`tab-report-${tab.id}`}
             aria-selected={activeTab === tab.id}
-            className={`relative pb-2.5 text-sm font-medium ${
-              activeTab === tab.id
-                ? "border-b-2 border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-            }`}
+            className="erp-tab"
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(e) => handleTabKeyDown(idx, e.key)}
           >
@@ -352,7 +346,7 @@ export default function AdminReportsPage() {
         role="tabpanel"
         aria-labelledby="tab-report-sales"
         hidden={activeTab !== "sales"}
-        className="space-y-6"
+        className="space-y-3"
       >
         <Card>
           <CardHeader>
@@ -466,14 +460,14 @@ export default function AdminReportsPage() {
               </Alert>
             ) : null}
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid gap-3 lg:grid-cols-2">
               <Card>
                 <CardHeader>
                   <CardTitle id="sales-payments-heading">Payments by Method</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ResponsiveTableWrapper headingId="sales-payments-heading">
-                    <table className="w-full border-collapse text-left text-sm">
+                    <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="px-3 py-2">Method</th>
@@ -525,7 +519,7 @@ export default function AdminReportsPage() {
                 </CardHeader>
                 <CardContent>
                   <ResponsiveTableWrapper headingId="sales-top-products-heading">
-                    <table className="w-full border-collapse text-left text-sm">
+                    <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="px-3 py-2">SKU</th>
@@ -580,7 +574,7 @@ export default function AdminReportsPage() {
               </CardHeader>
               <CardContent>
                 <ResponsiveTableWrapper headingId="sales-daily-heading">
-                  <table className="w-full border-collapse text-left text-sm">
+                  <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Date</th>
@@ -650,7 +644,7 @@ export default function AdminReportsPage() {
         role="tabpanel"
         aria-labelledby="tab-report-inventory"
         hidden={activeTab !== "inventory"}
-        className="space-y-6"
+        className="space-y-3"
       >
         <Card>
           <CardHeader>
@@ -765,7 +759,7 @@ export default function AdminReportsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <ResponsiveTableWrapper headingId="rep-inv-table-heading">
-                  <table className="w-full border-collapse text-left text-sm">
+                  <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Branch</th>
@@ -894,7 +888,7 @@ export default function AdminReportsPage() {
         role="tabpanel"
         aria-labelledby="tab-report-ar"
         hidden={activeTab !== "ar"}
-        className="space-y-6"
+        className="space-y-3"
       >
         <Card>
           <CardHeader>
@@ -960,7 +954,7 @@ export default function AdminReportsPage() {
               </CardHeader>
               <CardContent>
                 <ResponsiveTableWrapper headingId="rep-ar-table-heading">
-                  <table className="w-full border-collapse text-left text-sm">
+                  <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Customer</th>
@@ -1056,7 +1050,7 @@ export default function AdminReportsPage() {
         role="tabpanel"
         aria-labelledby="tab-report-ap"
         hidden={activeTab !== "ap"}
-        className="space-y-6"
+        className="space-y-3"
       >
         <Card>
           <CardHeader>
@@ -1111,7 +1105,7 @@ export default function AdminReportsPage() {
               </CardHeader>
               <CardContent>
                 <ResponsiveTableWrapper headingId="rep-ap-table-heading">
-                  <table className="w-full border-collapse text-left text-sm">
+                  <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Supplier</th>
@@ -1211,7 +1205,7 @@ export default function AdminReportsPage() {
         role="tabpanel"
         aria-labelledby="tab-report-expenses"
         hidden={activeTab !== "expenses"}
-        className="space-y-6"
+        className="space-y-3"
       >
         <Card>
           <CardHeader>
@@ -1307,14 +1301,14 @@ export default function AdminReportsPage() {
               />
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid gap-3 lg:grid-cols-2">
               <Card>
                 <CardHeader>
                   <CardTitle id="rep-exp-cat-heading">By Category</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ResponsiveTableWrapper headingId="rep-exp-cat-heading">
-                    <table className="w-full border-collapse text-left text-sm">
+                    <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="px-3 py-2">Category</th>
@@ -1368,7 +1362,7 @@ export default function AdminReportsPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <ResponsiveTableWrapper headingId="rep-exp-branch-heading">
-                    <table className="w-full border-collapse text-left text-sm">
+                    <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                           <th className="px-3 py-2">Branch / Month</th>
@@ -1434,7 +1428,7 @@ export default function AdminReportsPage() {
         role="tabpanel"
         aria-labelledby="tab-report-loyalty"
         hidden={activeTab !== "loyalty"}
-        className="space-y-6"
+        className="space-y-3"
       >
         <Card>
           <CardHeader>
@@ -1507,7 +1501,7 @@ export default function AdminReportsPage() {
               </CardHeader>
               <CardContent>
                 <ResponsiveTableWrapper headingId="rep-loy-top-heading">
-                  <table className="w-full border-collapse text-left text-sm">
+                  <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         <th className="px-3 py-2">Customer</th>

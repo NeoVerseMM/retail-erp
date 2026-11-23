@@ -451,27 +451,27 @@ export default function AdminExpensesPage() {
   const meta = expensesQuery.data?.meta;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.finance}
         title={t.pages.expenses.title}
         subtitle={t.pages.expenses.subtitle}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="tablist"
               aria-label="Expense views"
-              className="flex items-center rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
+              className="erp-glass-subtle flex items-center rounded-lg p-0.5"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === "expenses"}
                 onClick={() => setActiveTab("expenses")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "expenses"
-                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <Receipt className="size-3.5" aria-hidden="true" />
@@ -482,10 +482,10 @@ export default function AdminExpensesPage() {
                 role="tab"
                 aria-selected={activeTab === "categories"}
                 onClick={() => setActiveTab("categories")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   activeTab === "categories"
-                    ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                    : "text-slate-600 hover:bg-blue-500/10 dark:text-slate-300 dark:hover:bg-blue-400/15"
                 }`}
               >
                 <FolderTree className="size-3.5" aria-hidden="true" />
@@ -524,7 +524,7 @@ export default function AdminExpensesPage() {
       ) : null}
 
       {activeTab === "expenses" ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <FilterToolbar
             searchValue={filterSearch}
             onSearchChange={(val) => {
@@ -639,7 +639,7 @@ export default function AdminExpensesPage() {
                 Posted disbursements feed P&amp;L and branch expense reports immediately.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-3">
               {expensesQuery.isLoading ? (
                 <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
               ) : expenses.length === 0 ? (
@@ -789,7 +789,7 @@ export default function AdminExpensesPage() {
           </Card>
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid gap-3 lg:grid-cols-3">
           {canWriteExpenses ? (
             <Card>
               <CardHeader>
@@ -1002,7 +1002,7 @@ export default function AdminExpensesPage() {
         testId="expenses-record-drawer"
         size="lg"
       >
-        <form onSubmit={handleCreateExpenseSubmit} className="grid gap-4 sm:grid-cols-2">
+        <form onSubmit={handleCreateExpenseSubmit} className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="exp-branch">Branch</Label>
             <select
@@ -1071,7 +1071,7 @@ export default function AdminExpensesPage() {
             />
           </div>
 
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:col-span-2 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="erp-glass-subtle space-y-2 rounded-xl p-3 sm:col-span-2">
             <Label htmlFor="exp-receipt-file">Receipt Image / PDF (optional)</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -1121,7 +1121,7 @@ export default function AdminExpensesPage() {
         description="Voided expenses remain visible in the audit ledger but are excluded from financial spend totals."
       >
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (voidTarget) {
@@ -1159,7 +1159,7 @@ export default function AdminExpensesPage() {
         description="Upload and verify a digital copy of the vendor receipt."
       >
         <form
-          className="space-y-4"
+          className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (attachTarget && attachModalFile) {

@@ -61,16 +61,16 @@ class AppEmptyState extends StatelessWidget {
     final isMyanmar = context.isMyanmarLocale;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: colors.surfaceSubtle, shape: BoxShape.circle),
-              child: Icon(icon, size: 32, color: colors.textSecondary),
+              child: Icon(icon, size: 28, color: colors.textSecondary),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -83,10 +83,11 @@ class AppEmptyState extends StatelessWidget {
               style: AppTypography.body(colors.textSecondary, myanmar: isMyanmar),
             ),
             if (actionLabel != null && onAction != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
               AppButton(
                 label: actionLabel!,
                 variant: AppButtonVariant.secondary,
+                compact: true,
                 onPressed: onAction,
               ),
             ],
@@ -112,7 +113,7 @@ class AppErrorBanner extends StatelessWidget {
     return AppCard(
       backgroundColor: colors.dangerSoft,
       borderColor: colors.danger,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -205,7 +206,7 @@ class AppOfflineSyncBanner extends StatelessWidget {
     return AppCard(
       backgroundColor: colors.loyaltySoft,
       borderColor: colors.loyalty,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(10),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -215,10 +216,11 @@ class AppOfflineSyncBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 copyBlock,
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
                 AppButton(
                   label: l10n.syncNowLabel,
                   fullWidth: true,
+                  compact: true,
                   isLoading: isSyncing,
                   onPressed: onSyncPressed,
                 ),
@@ -229,7 +231,12 @@ class AppOfflineSyncBanner extends StatelessWidget {
             children: <Widget>[
               Expanded(child: copyBlock),
               const SizedBox(width: AppSpacing.sm),
-              AppButton(label: l10n.syncNowLabel, isLoading: isSyncing, onPressed: onSyncPressed),
+              AppButton(
+                label: l10n.syncNowLabel,
+                compact: true,
+                isLoading: isSyncing,
+                onPressed: onSyncPressed,
+              ),
             ],
           );
         },

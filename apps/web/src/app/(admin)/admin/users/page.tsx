@@ -1,7 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, MailPlus, Plus, ShieldCheck, SlidersHorizontal, Trash2, UserPlus, Users } from "lucide-react";
+import {
+  Lock,
+  MailPlus,
+  Plus,
+  ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
@@ -76,11 +85,7 @@ function UsersPageContent() {
   }
 
   const activeTab: ActiveTab =
-    !canReadUsers && canReadRoles
-      ? "roles"
-      : canReadUsers && !canReadRoles
-        ? "staff"
-        : selectedTab;
+    !canReadUsers && canReadRoles ? "roles" : canReadUsers && !canReadRoles ? "staff" : selectedTab;
 
   const staffTabRef = useRef<HTMLButtonElement>(null);
   const rolesTabRef = useRef<HTMLButtonElement>(null);
@@ -383,7 +388,7 @@ function UsersPageContent() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.admin}
         title={t.pages.users.title}
@@ -492,7 +497,7 @@ function UsersPageContent() {
           hidden={activeTab !== "staff"}
           tabIndex={activeTab === "staff" && members.length === 0 ? 0 : undefined}
         >
-          <div className="space-y-5">
+          <div className="space-y-3">
             {pendingInvites.length > 0 ? (
               <Alert>
                 <AlertTitle>Pending Invitations ({pendingInvites.length})</AlertTitle>
@@ -533,7 +538,7 @@ function UsersPageContent() {
             <Card>
               <CardHeader>
                 <CardTitle id="staff-table-heading" className="flex items-center gap-2 text-base">
-                  <Users className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+                  <Users className="size-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                   <span>Tenant Staff Directory</span>
                 </CardTitle>
                 <CardDescription>
@@ -543,7 +548,11 @@ function UsersPageContent() {
               </CardHeader>
               <CardContent>
                 {usersQuery.isLoading ? (
-                  <TableSkeleton rows={5} columns={canReadRoles ? 6 : 5} label={t.actions.loading} />
+                  <TableSkeleton
+                    rows={5}
+                    columns={canReadRoles ? 6 : 5}
+                    label={t.actions.loading}
+                  />
                 ) : members.length === 0 ? (
                   <EmptyState
                     title={t.emptyStates.noRecords}
@@ -559,9 +568,7 @@ function UsersPageContent() {
                           <th scope="col">{t.table.email}</th>
                           <th scope="col">{t.table.name}</th>
                           <th scope="col">{t.table.role}</th>
-                          {canReadRoles ? (
-                            <th scope="col">{sp.accessSummaryHeader}</th>
-                          ) : null}
+                          {canReadRoles ? <th scope="col">{sp.accessSummaryHeader}</th> : null}
                           <th scope="col">{t.table.status}</th>
                           {canWriteUsers || canReadRoles ? (
                             <th scope="col">{t.table.actions}</th>
@@ -697,7 +704,7 @@ function UsersPageContent() {
           hidden={activeTab !== "roles"}
           tabIndex={activeTab === "roles" && filteredRoles.length === 0 ? 0 : undefined}
         >
-          <div className="space-y-5">
+          <div className="space-y-3">
             <FilterToolbar
               searchValue={roleSearch}
               onSearchChange={setRoleSearch}
@@ -712,7 +719,7 @@ function UsersPageContent() {
                 <div>
                   <CardTitle id="roles-table-heading" className="flex items-center gap-2 text-base">
                     <ShieldCheck
-                      className="size-4 text-sky-700 dark:text-sky-400"
+                      className="size-4 text-blue-600 dark:text-blue-400"
                       aria-hidden="true"
                     />
                     <span>{sp.rolesDirectoryTitle}</span>
@@ -727,7 +734,11 @@ function UsersPageContent() {
                     <AlertDescription>{rolesQuery.error.message}</AlertDescription>
                   </Alert>
                 ) : rolesQuery.isLoading ? (
-                  <TableSkeleton rows={4} columns={canReadUsers ? 6 : 5} label={t.actions.loading} />
+                  <TableSkeleton
+                    rows={4}
+                    columns={canReadUsers ? 6 : 5}
+                    label={t.actions.loading}
+                  />
                 ) : filteredRoles.length === 0 ? (
                   <EmptyState
                     title={t.emptyStates.noRecords}

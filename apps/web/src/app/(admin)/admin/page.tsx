@@ -250,7 +250,7 @@ export default function AdminDashboardPage() {
     : {};
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5">
       <PageHeader
         eyebrow={t.domains.executive}
         title={t.pages.dashboard.title}
@@ -261,7 +261,7 @@ export default function AdminDashboardPage() {
           </span>
         }
         badge={
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span className="erp-glass-subtle inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
             <span className="font-mono font-semibold">{tenant.defaultCurrency}</span>
             <span>({tenant.currencyScale} decimals)</span>
             <span className="hidden opacity-75 sm:inline">· {tenant.timezone}</span>
@@ -269,11 +269,11 @@ export default function AdminDashboardPage() {
         }
         actions={
           canReadReports ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <div
                 role="group"
                 aria-label="Date range"
-                className="flex items-center rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
+                className="erp-glass-subtle flex items-center rounded-lg p-0.5"
               >
                 {(["7D", "30D", "MTD"] as const).map((preset) => {
                   const presetLabel =
@@ -292,8 +292,8 @@ export default function AdminDashboardPage() {
                       onClick={() => setDatePreset(preset)}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                         active
-                          ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                          ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
+                          : "text-slate-600 hover:bg-blue-500/10 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-blue-400/15 dark:hover:text-white"
                       }`}
                     >
                       {presetLabel}
@@ -309,7 +309,7 @@ export default function AdminDashboardPage() {
                     aria-label={t.dashboard.branchFilter}
                     value={branchId}
                     onChange={(event) => setBranchId(event.target.value)}
-                    className={`${SELECT_FIELD_CLASSNAME} h-9 w-44`}
+                    className={`${SELECT_FIELD_CLASSNAME} w-44`}
                   >
                     <option value="">{t.common.allBranches}</option>
                     {(branchesQuery.data ?? []).map((b) => (
@@ -326,7 +326,7 @@ export default function AdminDashboardPage() {
       />
 
       {canReadReports ? (
-        <section className="space-y-6" aria-label={t.pages.dashboard.title}>
+        <section className="space-y-3.5" aria-label={t.pages.dashboard.title}>
           {dashboardQuery.error ? (
             <Alert variant="destructive">
               <AlertTitle>{t.pages.dashboard.title}</AlertTitle>
@@ -335,15 +335,15 @@ export default function AdminDashboardPage() {
           ) : null}
 
           {dashboardQuery.isLoading ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-6">
                 {Array.from({ length: 6 }, (_, idx) => (
                   <Card key={`kpi-skel-${idx}`} variant="metric">
-                    <CardHeader className="pb-2">
-                      <div className="h-3 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                    <CardHeader className="px-3 pt-2.5 pb-1">
+                      <div className="h-3 w-20 animate-pulse rounded bg-slate-200/75 dark:bg-slate-800/75" />
                     </CardHeader>
-                    <CardContent>
-                      <div className="h-7 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                    <CardContent className="px-3 pb-2.5">
+                      <div className="h-6 w-28 animate-pulse rounded bg-slate-200/75 dark:bg-slate-800/75" />
                     </CardContent>
                   </Card>
                 ))}
@@ -354,7 +354,7 @@ export default function AdminDashboardPage() {
 
           {dashboard ? (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-6">
                 {kpiCards.map((kpi) => {
                   const Icon = kpi.icon;
                   const topAccentClass =
@@ -364,15 +364,15 @@ export default function AdminDashboardPage() {
                         ? "border-t-amber-600 dark:border-t-amber-400"
                         : kpi.tone === "positive"
                           ? "border-t-emerald-600 dark:border-t-emerald-400"
-                          : "border-t-slate-900 dark:border-t-sky-400";
+                          : "border-t-blue-600 dark:border-t-blue-400";
                   const iconBoxClass =
                     kpi.tone === "danger"
-                      ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                      ? "bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
                       : kpi.tone === "warning"
-                        ? "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                        ? "bg-amber-500/12 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
                         : kpi.tone === "positive"
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+                          ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                          : "bg-blue-500/12 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300";
                   const valueToneClass =
                     kpi.tone === "danger"
                       ? "text-rose-700 dark:text-rose-300"
@@ -393,32 +393,32 @@ export default function AdminDashboardPage() {
                     >
                       <Card
                         variant="metric"
-                        className={`h-full transition-[border-color,box-shadow] group-hover:border-slate-400 group-hover:shadow-sm dark:group-hover:border-sky-500 ${topAccentClass}`}
+                        className={`h-full transition-[border-color,box-shadow] group-hover:border-blue-500/50 group-hover:shadow-md dark:group-hover:border-blue-400/60 ${topAccentClass}`}
                       >
-                        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-                          <div className="flex min-w-0 items-center gap-2">
+                        <CardHeader className="flex flex-row items-center justify-between gap-1.5 space-y-0 px-3 pt-2.5 pb-1">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <span
-                              className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md ${iconBoxClass}`}
+                              className={`inline-flex size-5 shrink-0 items-center justify-center rounded-md ${iconBoxClass}`}
                               aria-hidden="true"
                             >
-                              <Icon className="size-3.5" />
+                              <Icon className="size-3" />
                             </span>
-                            <CardDescription className="line-clamp-2 text-xs leading-snug font-medium">
+                            <CardDescription className="line-clamp-2 text-[11px] leading-snug font-medium">
                               {kpi.label}
                             </CardDescription>
                           </div>
                           <ArrowUpRight
-                            className="size-3.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-700 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-sky-400"
+                            className="size-3.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-600 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-blue-400"
                             aria-hidden="true"
                           />
                         </CardHeader>
-                        <CardContent className="space-y-1">
+                        <CardContent className="space-y-0.5 px-3 pb-2.5">
                           <p
-                            className={`text-xl font-bold whitespace-nowrap tabular-nums ${valueToneClass}`}
+                            className={`text-base font-bold whitespace-nowrap tabular-nums sm:text-lg ${valueToneClass}`}
                           >
                             {kpi.value}
                           </p>
-                          <p className={`text-xs leading-snug ${hintToneClass}`}>{kpi.hint}</p>
+                          <p className={`text-[11px] leading-snug ${hintToneClass}`}>{kpi.hint}</p>
                         </CardContent>
                       </Card>
                     </Link>
@@ -426,12 +426,12 @@ export default function AdminDashboardPage() {
                 })}
               </div>
 
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
                 <Card className="xl:col-span-2">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
+                    <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                       <TrendingUp
-                        className="size-4 text-sky-700 dark:text-sky-400"
+                        className="size-4 text-blue-600 dark:text-blue-400"
                         aria-hidden="true"
                       />
                       {t.dashboard.sections.dailyTrendTitle}
@@ -453,23 +453,23 @@ export default function AdminDashboardPage() {
 
                 <Card variant="worklist">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-base">
+                    <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                       <BarChart3
-                        className="size-4 text-sky-700 dark:text-sky-400"
+                        className="size-4 text-blue-600 dark:text-blue-400"
                         aria-hidden="true"
                       />
                       {t.dashboard.sections.paymentMixTitle}
                     </CardTitle>
                     <CardDescription>{t.dashboard.sections.paymentMixDesc}</CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-3">
+                  <CardContent className="space-y-2.5">
                     {paymentMix.length === 0 ? (
                       <EmptyState title={t.common.noData} />
                     ) : (
                       paymentMix.map((item) => {
                         const widthPct = computeBarPercent(item.amount, paymentMixMax);
                         return (
-                          <div key={item.method} className="space-y-1.5">
+                          <div key={item.method} className="space-y-1">
                             <div className="flex items-center justify-between gap-2 text-xs">
                               <span className="font-medium text-slate-800 dark:text-slate-200">
                                 {localizeStatus(item.method)} ({item.count})
@@ -478,10 +478,10 @@ export default function AdminDashboardPage() {
                                 {formatMoneyDisplay(item.amount, currencyScale, currency)}
                               </span>
                             </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800/80">
                               <div
                                 style={{ width: `${widthPct}%` }}
-                                className="h-full rounded-full bg-sky-600 dark:bg-sky-400"
+                                className="h-full rounded-full bg-blue-600 dark:bg-blue-400"
                               />
                             </div>
                           </div>
@@ -492,7 +492,7 @@ export default function AdminDashboardPage() {
                 </Card>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <Card variant="worklist">
                   <CardHeader>
                     <CardTitle id="dash-top-products-heading" className="text-base">
@@ -530,7 +530,7 @@ export default function AdminDashboardPage() {
                                         {label.secondary}
                                       </div>
                                     ) : null}
-                                    <div className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                    <div className="erp-glass-subtle mt-0.5 inline-block rounded px-1.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-slate-700 dark:text-slate-300">
                                       {prod.sku}
                                     </div>
                                   </td>
@@ -574,7 +574,7 @@ export default function AdminDashboardPage() {
                     </CardTitle>
                     <Link
                       href="/admin/inventory"
-                      className="text-xs font-medium text-sky-700 hover:underline dark:text-sky-400"
+                      className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
                     >
                       {t.dashboard.sections.viewInventory}
                     </Link>
@@ -640,14 +640,17 @@ export default function AdminDashboardPage() {
                 <CardHeader className="flex flex-row items-center justify-between gap-2">
                   <CardTitle
                     id="dash-recent-invoices-heading"
-                    className="flex items-center gap-2 text-base"
+                    className="flex items-center gap-2 text-sm sm:text-base"
                   >
-                    <Receipt className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+                    <Receipt
+                      className="size-4 text-blue-600 dark:text-blue-400"
+                      aria-hidden="true"
+                    />
                     {t.dashboard.sections.recentInvoicesTitle}
                   </CardTitle>
                   <Link
                     href="/admin/invoices"
-                    className="text-xs font-medium text-sky-700 hover:underline dark:text-sky-400"
+                    className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
                   >
                     {t.dashboard.sections.viewAllInvoices}
                   </Link>
@@ -657,7 +660,7 @@ export default function AdminDashboardPage() {
                     <EmptyState title={t.common.noData} />
                   ) : (
                     <ResponsiveTableWrapper headingId="dash-recent-invoices-heading" mode="scroll">
-                      <table className="responsive-table">
+                      <table className="responsive-table dashboard-compact-table">
                         <thead>
                           <tr>
                             <th scope="col">Invoice #</th>
@@ -682,7 +685,7 @@ export default function AdminDashboardPage() {
                                 >
                                   <Link
                                     href="/admin/invoices"
-                                    className="text-sky-700 hover:underline dark:text-sky-400"
+                                    className="text-blue-700 hover:underline dark:text-blue-400"
                                   >
                                     {inv.invoiceNumber}
                                   </Link>
@@ -741,35 +744,38 @@ export default function AdminDashboardPage() {
         <section
           aria-labelledby="counter-launchpad-heading"
           data-testid="role-safe-launchpad"
-          className="space-y-6"
+          className="space-y-3.5"
         >
           <Card variant="worklist">
-            <CardHeader className="border-b border-slate-100 pb-4 dark:border-slate-800">
-              <CardTitle id="counter-launchpad-heading" className="flex items-center gap-2 text-lg">
+            <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+              <CardTitle
+                id="counter-launchpad-heading"
+                className="flex items-center gap-2 text-base"
+              >
                 <ShoppingCart
-                  className="size-4 text-sky-700 dark:text-sky-400"
+                  className="size-4 text-blue-600 dark:text-blue-400"
                   aria-hidden="true"
                 />
                 <span>{t.dashboard.sections.quickLaunchpadTitle}</span>
               </CardTitle>
               <CardDescription>{t.dashboard.sections.roleSafeNotice}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-5 pt-5">
-              <div className="grid gap-4 md:grid-cols-12">
+            <CardContent className="space-y-3 pt-3">
+              <div className="grid gap-3 md:grid-cols-12">
                 {hasPermission("sales.create") ? (
                   <Link
                     href="/admin/pos"
-                    className="group flex flex-col justify-between rounded-xl border border-slate-300 border-s-4 border-s-slate-900 bg-slate-50/70 p-5 transition-[border-color,background-color,box-shadow] hover:border-sky-600 hover:bg-sky-50/50 hover:shadow-xs md:col-span-6 dark:border-slate-700 dark:border-s-sky-400 dark:bg-slate-800/40 dark:hover:border-sky-400 dark:hover:bg-sky-950/30"
+                    className="erp-glass-subtle group flex flex-col justify-between rounded-xl border border-blue-500/30 border-s-4 border-s-blue-600 p-3.5 transition-[border-color,background-color,box-shadow] hover:border-blue-500 hover:bg-blue-500/10 md:col-span-6 dark:border-blue-400/30 dark:border-s-blue-400 dark:hover:border-blue-400 dark:hover:bg-blue-500/15"
                   >
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       <span
-                        className="inline-flex size-10 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                        className="inline-flex size-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs"
                         aria-hidden="true"
                       >
-                        <ShoppingCart className="size-5" />
+                        <ShoppingCart className="size-4" />
                       </span>
-                      <div className="space-y-1">
-                        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                      <div className="space-y-0.5">
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                           {t.dashboard.sections.openPosAction}
                         </h3>
                         <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
@@ -777,7 +783,7 @@ export default function AdminDashboardPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs font-semibold text-sky-700 dark:border-slate-700/80 dark:text-sky-400">
+                    <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-xs font-semibold text-blue-700 dark:text-blue-400">
                       <span>{t.nav.pos}</span>
                       <ArrowUpRight
                         className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
@@ -788,7 +794,7 @@ export default function AdminDashboardPage() {
                 ) : null}
 
                 <div
-                  className={`grid gap-3 ${
+                  className={`grid gap-2.5 ${
                     hasPermission("sales.create")
                       ? "md:col-span-6"
                       : "md:col-span-12 sm:grid-cols-2"
@@ -797,26 +803,26 @@ export default function AdminDashboardPage() {
                   {hasPermission("customers.read") ? (
                     <Link
                       href="/admin/customers"
-                      className="group flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-[border-color,background-color] hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500 dark:hover:bg-slate-800"
+                      className="erp-glass-subtle group flex items-start justify-between gap-2.5 rounded-xl p-3 transition-[border-color,background-color] hover:border-blue-500/50 hover:bg-blue-500/8 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/12"
                     >
-                      <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex min-w-0 items-start gap-2.5">
                         <span
-                          className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400"
+                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/12 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400"
                           aria-hidden="true"
                         >
                           <Users className="size-4" />
                         </span>
                         <div className="min-w-0">
-                          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          <h3 className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
                             {t.dashboard.sections.openCustomersAction}
                           </h3>
-                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                          <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300">
                             {t.pages.customers.subtitle}
                           </p>
                         </div>
                       </div>
                       <ArrowUpRight
-                        className="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-700 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-sky-400"
+                        className="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-600 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-blue-400"
                         aria-hidden="true"
                       />
                     </Link>
@@ -824,26 +830,26 @@ export default function AdminDashboardPage() {
 
                   <Link
                     href="/admin/profile"
-                    className="group flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-[border-color,background-color] hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500 dark:hover:bg-slate-800"
+                    className="erp-glass-subtle group flex items-start justify-between gap-2.5 rounded-xl p-3 transition-[border-color,background-color] hover:border-blue-500/50 hover:bg-blue-500/8 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/12"
                   >
-                    <div className="flex min-w-0 items-start gap-3">
+                    <div className="flex min-w-0 items-start gap-2.5">
                       <span
-                        className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
                         aria-hidden="true"
                       >
                         <UserCircle className="size-4" />
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        <h3 className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100">
                           {t.dashboard.sections.openProfileAction}
                         </h3>
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300">
                           {t.pages.profile.subtitle}
                         </p>
                       </div>
                     </div>
                     <ArrowUpRight
-                      className="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-700 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-sky-400"
+                      className="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-600 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-blue-400"
                       aria-hidden="true"
                     />
                   </Link>
@@ -857,7 +863,7 @@ export default function AdminDashboardPage() {
                   mod.key !== "customers" &&
                   mod.key !== "profile",
               ) ? (
-                <div className="grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
+                <div className="grid gap-2.5 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2 lg:grid-cols-3">
                   {visibleModules
                     .filter(
                       (mod) =>
@@ -872,17 +878,17 @@ export default function AdminDashboardPage() {
                         <Link
                           key={mod.key}
                           href={mod.href}
-                          className="group flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500 dark:hover:bg-slate-800"
+                          className="erp-glass-subtle group flex items-start gap-2.5 rounded-lg p-2.5 transition-colors hover:border-blue-500/50 hover:bg-blue-500/8 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/12"
                         >
                           <Icon
-                            className="mt-0.5 size-4 shrink-0 text-sky-700 dark:text-sky-400"
+                            className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-400"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            <p className="text-xs font-semibold text-slate-900 sm:text-[13px] dark:text-slate-100">
                               {t.nav[mod.key]}
                             </p>
-                            <p className="mt-0.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">
                               {t.pages[mod.key].subtitle}
                             </p>
                           </div>
@@ -900,27 +906,27 @@ export default function AdminDashboardPage() {
         <section
           aria-labelledby="tiles-launchpad-heading"
           data-testid="tiles-module-launchpad"
-          className="space-y-4 border-t border-slate-200 pt-6 dark:border-slate-800"
+          className="space-y-3 border-t border-[var(--border-subtle)] pt-4"
         >
           <div>
             <h2
               id="tiles-launchpad-heading"
-              className="text-lg font-semibold text-slate-900 dark:text-slate-100"
+              className="text-base font-semibold text-slate-900 dark:text-slate-100"
             >
               {t.dashboard.sections.moduleTilesTitle}
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               {t.dashboard.sections.moduleTilesDesc}
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-3.5">
             {domainGroups.map((group) => (
-              <div key={group.domain} className="space-y-2.5">
-                <h3 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+              <div key={group.domain} className="space-y-1.5">
+                <h3 className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                   {t.domains[group.domain]}
                 </h3>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {group.modules.map((mod) => {
                     const Icon = mod.icon;
                     const badgeInfo = liveTileBadges[mod.key];
@@ -929,23 +935,23 @@ export default function AdminDashboardPage() {
                         key={mod.key}
                         href={mod.href}
                         data-testid={`module-tile-${mod.key}`}
-                        className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition-all hover:border-sky-500 hover:shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:hover:border-sky-400"
+                        className="erp-glass-card group flex flex-col justify-between rounded-xl p-3 transition-all hover:border-blue-500/70 hover:shadow-md dark:hover:border-blue-400/70"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <span className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-800 group-hover:bg-sky-100 group-hover:text-sky-800 dark:bg-slate-800 dark:text-slate-200 dark:group-hover:bg-sky-900/60 dark:group-hover:text-sky-300">
+                          <span className="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-700 transition-colors group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-500/15 dark:text-blue-300 dark:group-hover:bg-blue-600 dark:group-hover:text-white">
                             <Icon className="size-4" aria-hidden="true" />
                           </span>
                           {badgeInfo && badgeInfo.count > 0 ? (
-                            <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 tabular-nums dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">
+                            <span className="rounded-full border border-amber-300/80 bg-amber-50/85 px-2 py-0.5 text-[11px] font-semibold text-amber-900 tabular-nums dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
                               {badgeInfo.count}
                             </span>
                           ) : null}
                         </div>
-                        <div className="mt-3">
-                          <p className="font-semibold text-slate-900 dark:text-slate-100">
+                        <div className="mt-2">
+                          <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
                             {t.nav[mod.key]}
                           </p>
-                          <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
+                          <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">
                             {t.pages[mod.key].subtitle}
                           </p>
                         </div>

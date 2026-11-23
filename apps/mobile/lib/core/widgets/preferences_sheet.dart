@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_button.dart';
 import 'app_feedback.dart';
+import 'app_layout_primitives.dart';
 import 'diagnostics_sheet.dart';
 
 /// Accessible AppBar icon button (`>= 48 x 48 dp`) opening [PreferencesSheet].
@@ -51,11 +52,12 @@ class PreferencesSheet extends ConsumerWidget {
     final bottomPadding = MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, bottomPadding),
+      padding: EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, bottomPadding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          const AppSheetDragHandle(),
           Row(
             children: <Widget>[
               Expanded(
@@ -98,7 +100,7 @@ class PreferencesSheet extends ConsumerWidget {
               onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           Semantics(
             header: true,
             child: Text(
@@ -106,7 +108,7 @@ class PreferencesSheet extends ConsumerWidget {
               style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 6),
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
@@ -140,7 +142,7 @@ class PreferencesSheet extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           Semantics(
             header: true,
             child: Text(
@@ -148,7 +150,7 @@ class PreferencesSheet extends ConsumerWidget {
               style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 6),
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
@@ -173,9 +175,9 @@ class PreferencesSheet extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.lg),
-          const Divider(),
           const SizedBox(height: AppSpacing.md),
+          const Divider(),
+          const SizedBox(height: AppSpacing.sm),
           AppButton(
             label: l10n.serverAndErrorLogsLabel,
             icon: Icons.bug_report_outlined,

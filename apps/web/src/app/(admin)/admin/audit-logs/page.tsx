@@ -98,7 +98,7 @@ export default function AdminAuditLogsPage() {
   const meta = auditQuery.data?.meta;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.admin}
         title={t.pages.auditLogs.title}
@@ -110,8 +110,8 @@ export default function AdminAuditLogsPage() {
           <CardTitle>Filter Audit Trail</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleApplyFilters} className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-3">
+          <form onSubmit={handleApplyFilters} className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="audit-entity-type">Entity Type</Label>
                 <Input
@@ -169,11 +169,11 @@ export default function AdminAuditLogsPage() {
             Database triggers enforce append-only immutability on every tenant audit log entry.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-3">
           <ResponsiveTableWrapper headingId="audit-logs-heading">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className="responsive-table dashboard-compact-table">
               <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="px-3 py-2">Timestamp</th>
                   <th className="px-3 py-2">Action</th>
                   <th className="px-3 py-2">Entity</th>
@@ -199,7 +199,7 @@ export default function AdminAuditLogsPage() {
                     const isExpanded = expandedId === entry.id;
                     return (
                       <Fragment key={entry.id}>
-                        <tr className="border-b border-slate-100 align-top dark:border-slate-800">
+                        <tr className="border-b border-[var(--border-subtle)] align-top">
                           <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
                             {new Date(entry.createdAt).toLocaleString()}
                           </td>
@@ -236,14 +236,14 @@ export default function AdminAuditLogsPage() {
                           </td>
                         </tr>
                         {isExpanded ? (
-                          <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60">
-                            <td colSpan={6} className="p-4">
-                              <div className="grid gap-4 md:grid-cols-2">
+                          <tr className="border-b border-[var(--border-subtle)] bg-blue-500/[0.04] dark:bg-blue-950/20">
+                            <td colSpan={6} className="p-3">
+                              <div className="grid gap-3 md:grid-cols-2">
                                 <div>
                                   <p className="mb-1 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
                                     Old Values
                                   </p>
-                                  <pre className="max-h-64 overflow-auto rounded border border-slate-200 bg-white p-2 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                                  <pre className="erp-glass-subtle max-h-56 overflow-auto rounded p-2 font-mono text-xs text-slate-800 dark:text-slate-200">
                                     {entry.oldValues
                                       ? JSON.stringify(entry.oldValues, null, 2)
                                       : "null"}
@@ -253,7 +253,7 @@ export default function AdminAuditLogsPage() {
                                   <p className="mb-1 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
                                     New Values
                                   </p>
-                                  <pre className="max-h-64 overflow-auto rounded border border-slate-200 bg-white p-2 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                                  <pre className="erp-glass-subtle max-h-56 overflow-auto rounded p-2 font-mono text-xs text-slate-800 dark:text-slate-200">
                                     {entry.newValues
                                       ? JSON.stringify(entry.newValues, null, 2)
                                       : "null"}

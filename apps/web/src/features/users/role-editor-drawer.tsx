@@ -80,7 +80,10 @@ function RoleEditorForm({
   );
 
   const saveMutation = useMutation({
-    mutationFn: async (): Promise<{ readonly saved: RoleItemDto; readonly action: "created" | "updated" }> => {
+    mutationFn: async (): Promise<{
+      readonly saved: RoleItemDto;
+      readonly action: "created" | "updated";
+    }> => {
       const normalizedCodes = [...new Set(selectedCodes)].sort();
       if (mode === "create" || !role) {
         const { data, error } = await apiClient.POST("/api/v1/roles", {
@@ -195,7 +198,7 @@ function RoleEditorForm({
         : `${sp.roleDrawerEditTitle}${role ? ` — ${role.name}` : ""}`;
 
   return (
-    <form aria-labelledby={formTitleId} onSubmit={handleSubmit} noValidate className="space-y-5">
+    <form aria-labelledby={formTitleId} onSubmit={handleSubmit} noValidate className="space-y-3.5">
       <h3 id={formTitleId} className="sr-only">
         {formAccessibleTitle}
       </h3>
@@ -223,7 +226,7 @@ function RoleEditorForm({
         </Alert>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="role-editor-name">
             {sp.roleNameLabel}{" "}
@@ -329,7 +332,7 @@ function RoleEditorForm({
         </div>
       </div>
 
-      <section className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+      <section className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
             {selectedSet.size} / {permissions.length} {sp.permissionsSelectedSummary}
@@ -392,7 +395,7 @@ function RoleEditorForm({
                 <fieldset
                   key={group.key}
                   data-testid={`perm-group-${group.key}`}
-                  className="rounded-lg border border-slate-200 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-slate-900/50"
+                  className="rounded-lg erp-glass-subtle p-2.5"
                 >
                   <legend className="px-1 text-xs font-semibold tracking-wider text-slate-700 uppercase dark:text-slate-200">
                     {groupLabel}
@@ -432,7 +435,7 @@ function RoleEditorForm({
                       return (
                         <div
                           key={perm.code}
-                          className="flex items-start gap-2.5 rounded-md px-2 py-1 hover:bg-white dark:hover:bg-slate-800/70"
+                          className="flex items-start gap-2.5 rounded-md px-2 py-1 hover:bg-blue-500/8 dark:hover:bg-blue-400/12"
                         >
                           <input
                             id={inputId}
@@ -465,7 +468,7 @@ function RoleEditorForm({
         )}
       </section>
 
-      <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+      <div className="flex justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
         <Button type="button" variant="outline" onClick={onClose}>
           {isReadOnly ? t.common.close : t.common.cancel}
         </Button>

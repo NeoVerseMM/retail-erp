@@ -328,28 +328,20 @@ export default function AdminImportsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         eyebrow={t.domains.admin}
         title={t.pages.imports.title}
         subtitle={t.pages.imports.subtitle}
       />
 
-      <div
-        role="tablist"
-        aria-label="Import and Migration Workflows"
-        className="flex gap-4 border-b border-slate-200 dark:border-slate-700"
-      >
+      <div role="tablist" aria-label="Import and Migration Workflows" className="erp-tablist">
         <button
           type="button"
           role="tab"
           id="tab-excel"
           aria-selected={activeTab === "excel"}
-          className={`relative pb-2.5 text-sm font-medium ${
-            activeTab === "excel"
-              ? "border-b-2 border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
-              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-          }`}
+          className="erp-tab"
           onClick={() => setActiveTab("excel")}
           onKeyDown={(e) => {
             if (e.key === "ArrowRight") setActiveTab("historical");
@@ -362,11 +354,7 @@ export default function AdminImportsPage() {
           role="tab"
           id="tab-historical"
           aria-selected={activeTab === "historical"}
-          className={`relative pb-2.5 text-sm font-medium ${
-            activeTab === "historical"
-              ? "border-b-2 border-slate-900 text-slate-900 dark:border-sky-400 dark:text-sky-300"
-              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-          }`}
+          className="erp-tab"
           onClick={() => setActiveTab("historical")}
           onKeyDown={(e) => {
             if (e.key === "ArrowLeft") setActiveTab("excel");
@@ -393,7 +381,7 @@ export default function AdminImportsPage() {
         role="tabpanel"
         aria-labelledby="tab-excel"
         hidden={activeTab !== "excel"}
-        className="space-y-6"
+        className="space-y-3.5"
       >
         <Card>
           <CardHeader>
@@ -404,11 +392,11 @@ export default function AdminImportsPage() {
               Customers. Preview validates all rows before full import commit.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3">
             <form
               method="post"
               onSubmit={handlePreviewSubmit}
-              className="grid gap-4 sm:grid-cols-3"
+              className="grid gap-3 sm:grid-cols-3"
             >
               <div className="space-y-1.5">
                 <Label htmlFor="import-type">Import dataset</Label>
@@ -446,7 +434,7 @@ export default function AdminImportsPage() {
             </form>
 
             {previewBatch ? (
-              <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+              <div className="erp-glass-subtle space-y-2.5 rounded-lg p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -470,22 +458,22 @@ export default function AdminImportsPage() {
 
                 {previewBatch.errorSummary.length > 0 ? (
                   <ResponsiveTableWrapper headingId="import-errors-heading">
-                    <table className="w-full text-left text-xs">
+                    <table className="responsive-table">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                          <th className="py-1.5 pr-3">Row #</th>
-                          <th className="py-1.5 pr-3">Column</th>
-                          <th className="py-1.5">Error</th>
+                        <tr>
+                          <th>Row #</th>
+                          <th>Column</th>
+                          <th>Error</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200">
+                      <tbody>
                         {previewBatch.errorSummary.map((err, idx) => (
                           <tr key={`${err.rowNumber}-${err.field}-${idx}`}>
-                            <th scope="row" className="py-1.5 pr-3 font-medium">
+                            <th scope="row" className="font-medium">
                               {err.rowNumber}
                             </th>
-                            <td className="py-1.5 pr-3">{err.field}</td>
-                            <td className="py-1.5 text-red-700">{err.message}</td>
+                            <td>{err.field}</td>
+                            <td className="text-rose-700 dark:text-rose-300">{err.message}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -504,17 +492,17 @@ export default function AdminImportsPage() {
             </CardHeader>
             <CardContent>
               <ResponsiveTableWrapper headingId="import-batches-heading">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400">
+                <table className="responsive-table">
+                  <thead>
                     <tr>
-                      <th className="px-3 py-2">Filename</th>
-                      <th className="px-3 py-2">Dataset</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">Rows (Valid / Total)</th>
-                      <th className="px-3 py-2">Created</th>
+                      <th>Filename</th>
+                      <th>Dataset</th>
+                      <th>Status</th>
+                      <th>Rows (Valid / Total)</th>
+                      <th>Created</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody>
                     {batches.length === 0 ? (
                       <tr>
                         <td
@@ -529,18 +517,16 @@ export default function AdminImportsPage() {
                         <tr key={b.id}>
                           <th
                             scope="row"
-                            className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100"
+                            className="font-medium text-slate-900 dark:text-slate-100"
                           >
                             {b.filename}
                           </th>
-                          <td className="px-3 py-2">{b.importType}</td>
-                          <td className="px-3 py-2">
-                            {locale === "MY" ? localizeStatus(b.status) : b.status}
-                          </td>
-                          <td className="tabular-nums px-3 py-2">
+                          <td>{b.importType}</td>
+                          <td>{locale === "MY" ? localizeStatus(b.status) : b.status}</td>
+                          <td className="tabular-nums">
                             {b.validRows} / {b.totalRows}
                           </td>
-                          <td className="px-3 py-2">{new Date(b.createdAt).toLocaleString()}</td>
+                          <td>{new Date(b.createdAt).toLocaleString()}</td>
                         </tr>
                       ))
                     )}
@@ -565,8 +551,8 @@ export default function AdminImportsPage() {
             {!canFinalizeInvoices ? (
               <PermissionDeniedAlert permission="invoices.finalize" />
             ) : (
-              <form method="post" onSubmit={handleHistoricalSubmit} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <form method="post" onSubmit={handleHistoricalSubmit} className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="hist-branch">Branch</Label>
                     <select
@@ -651,11 +637,11 @@ export default function AdminImportsPage() {
                   </div>
                 </div>
 
-                <fieldset className="space-y-3 rounded-md border border-slate-200 p-4 dark:border-slate-700">
-                  <legend className="px-1 text-xs font-semibold uppercase text-slate-600 dark:text-slate-300">
+                <fieldset className="erp-glass-subtle space-y-2.5 rounded-md p-3">
+                  <legend className="px-1 text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300">
                     Historical Line Item (Catalog Product Optional)
                   </legend>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
                     <div className="space-y-1.5">
                       <Label htmlFor="hist-product">Catalog Product (optional)</Label>
                       <select
@@ -738,7 +724,7 @@ export default function AdminImportsPage() {
                   </div>
                 </fieldset>
 
-                <div className="flex flex-wrap items-end gap-3 rounded-md border border-slate-200 p-4 dark:border-slate-700">
+                <div className="erp-glass-subtle flex flex-wrap items-end gap-2.5 rounded-md p-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="hist-receipt">
                       Scanned Paper Receipt (optional PDF/PNG/JPEG/WebP)

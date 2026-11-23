@@ -26,13 +26,16 @@ class PortalInvoicesScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = context.l10n;
 
+    final isMyanmar = context.isMyanmarLocale;
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(portalInvoicesProvider);
         await ref.read(portalInvoicesProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
         children: [
           if (tenant != null &&
               tenant.nameSecondary != null &&
@@ -43,14 +46,14 @@ class PortalInvoicesScreen extends ConsumerWidget {
               secondary: tenant.nameSecondary,
               primaryStyle: theme.textTheme.titleSmall,
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 6),
           ],
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 for (var i = 0; i < PortalInvoiceFilter.values.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  if (i > 0) const SizedBox(width: 6),
                   FilterChip(
                     label: Text(PortalInvoiceFilter.values[i].localizedLabel(l10n)),
                     selected: activeFilter == PortalInvoiceFilter.values[i],
@@ -65,7 +68,7 @@ class PortalInvoicesScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 8),
           invoicesAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingYourInvoices),
             error: (err, _) => AppErrorBanner(
@@ -85,59 +88,87 @@ class PortalInvoicesScreen extends ConsumerWidget {
               return Column(
                 children: [
                   for (final invoice in invoices) ...[
-                    AppCard(
-                      semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
-                      onTap: () => context.push('/portal/invoices/${invoice.id}'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppResponsiveHeader(
-                            rowCrossAxisAlignment: CrossAxisAlignment.center,
-                            leading: Text(
-                              invoice.displayNumber,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            trailing: AppStatusBadge.invoiceStatus(invoice.status),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            '${l10n.issuedLabel} ${DateFormatter.formatDate(invoice.issuedAt)} • ${invoice.sourceType}',
-                            style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppKeyValueRow(
-                            label: l10n.grandTotalLabel,
-                            value: MoneyFormatter.formatMoney(
-                              invoice.grandTotal,
-                              scale: scale,
-                              currency: currency,
-                            ),
-                          ),
-                          AppKeyValueRow(
-                            label: l10n.paidLabel,
-                            value: MoneyFormatter.formatMoney(
-                              invoice.paidTotal,
-                              scale: scale,
-                              currency: currency,
-                            ),
-                          ),
-                          if (MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount))
-                            AppKeyValueRow(
-                              label: l10n.outstandingDueLabel,
-                              value: MoneyFormatter.formatMoney(
-                                invoice.outstandingAmount,
-                                scale: scale,
-                                currency: currency,
+                    Builder(
+                      builder: (context) {
+                        final hasDue = MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount);
+                        return AppCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          accentStripeColor: hasDue ? colors.danger : null,
+                          semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
+                          onTap: () => context.push('/portal/invoices/${invoice.id}'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppResponsiveHeader(
+                                rowCrossAxisAlignment: CrossAxisAlignment.center,
+                                leading: Text(
+                                  invoice.displayNumber,
+                                  style: AppTypography.bodyStrong(
+                                    colors.textPrimary,
+                                    myanmar: isMyanmar,
+                                  ),
+                                ),
+                                trailing: AppMoneyText(
+                                  amount: invoice.grandTotal,
+                                  currency: currency,
+                                  scale: scale,
+                                  style: AppTypography.sectionTitle(
+                                    colors.textPrimary,
+                                    myanmar: isMyanmar,
+                                  ).copyWith(fontWeight: FontWeight.w700),
+                                ),
                               ),
-                              valueStyle: AppTypography.bodyStrong(
-                                colors.danger,
-                                myanmar: context.isMyanmarLocale,
+                              const SizedBox(height: 4),
+                              AppResponsiveHeader(
+                                rowCrossAxisAlignment: CrossAxisAlignment.end,
+                                leading: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${l10n.issuedLabel} ${DateFormatter.formatDate(invoice.issuedAt)} • ${invoice.sourceType}',
+                                      maxLines: isLargeText ? null : 1,
+                                      overflow: isLargeText ? null : TextOverflow.ellipsis,
+                                      style: AppTypography.caption(
+                                        colors.textSecondary,
+                                        myanmar: isMyanmar,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      '${l10n.paidLabel}: ${MoneyFormatter.formatMoney(invoice.paidTotal, scale: scale, currency: currency)}',
+                                      style: AppTypography.caption(
+                                        colors.textMuted,
+                                        myanmar: isMyanmar,
+                                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                                    ),
+                                  ],
+                                ),
+                                trailing: Column(
+                                  crossAxisAlignment: isLargeText
+                                      ? CrossAxisAlignment.start
+                                      : CrossAxisAlignment.end,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AppStatusBadge.invoiceStatus(invoice.status),
+                                    if (hasDue) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '${l10n.outstandingDueLabel}: ${MoneyFormatter.formatMoney(invoice.outstandingAmount, scale: scale, currency: currency)}',
+                                        style: AppTypography.label(
+                                          colors.danger,
+                                          myanmar: isMyanmar,
+                                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: 6),
                   ],
                 ],
               );
@@ -178,7 +209,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
             ),
           ),
           data: (detail) => ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             children: [
               AppCard(
                 child: Column(
@@ -274,9 +305,9 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.md),
               AppSectionHeader(title: l10n.lineItemsTitle),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 6),
               if (detail.items.isEmpty)
                 AppEmptyState(
                   icon: Icons.list_alt_outlined,
@@ -288,7 +319,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < detail.items.length; i++) ...[
-                        if (i > 0) const Divider(height: AppSpacing.lg),
+                        if (i > 0) const Divider(height: 14),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -299,7 +330,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                                     AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
                               ),
                             ),
-                            const SizedBox(height: AppSpacing.xs),
+                            const SizedBox(height: 2),
                             AppKeyValueRow(
                               label:
                                   '${MoneyFormatter.formatDecimalCompact(detail.items[i].quantity)} × ${MoneyFormatter.formatMoney(detail.items[i].unitPrice, scale: scale, currency: currency)}',
@@ -316,14 +347,14 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                   ),
                 ),
               if (detail.allocations.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.md),
                 AppSectionHeader(title: l10n.paymentHistoryTitle),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 6),
                 AppCard(
                   child: Column(
                     children: [
                       for (var i = 0; i < detail.allocations.length; i++) ...[
-                        if (i > 0) const Divider(height: AppSpacing.lg),
+                        if (i > 0) const Divider(height: 14),
                         AppKeyValueRow(
                           label:
                               '${detail.allocations[i].paymentNumber} (${detail.allocations[i].paymentMethod}) • ${DateFormatter.formatDate(detail.allocations[i].paidAt)}',

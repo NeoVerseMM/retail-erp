@@ -42,14 +42,14 @@ class TenantSelectScreen extends ConsumerWidget {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, AppSpacing.md),
           children: [
             if (prefsError != null && prefsError.isNotEmpty) ...[
               AppErrorBanner(
                 message: prefsError,
                 onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
             ],
             if (session != null) ...[
               Text(
@@ -59,19 +59,19 @@ class TenantSelectScreen extends ConsumerWidget {
                       AppTypography.sectionTitle(colors.textPrimary, myanmar: true),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: 2),
               Text(
                 l10n.chooseWorkspaceHint,
-                style: theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
             ],
             if (actionError != null && actionError.isNotEmpty) ...[
               AppErrorBanner(
                 message: actionError,
                 onDismiss: () => ref.read(authControllerProvider.notifier).clearError(),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
             ],
             if (memberships.isEmpty)
               AppEmptyState(
@@ -82,6 +82,7 @@ class TenantSelectScreen extends ConsumerWidget {
             else
               for (final membership in memberships) ...[
                 AppCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   semanticLabel: isBusy ? null : membership.tenantName,
                   onTap: isBusy
                       ? null
@@ -91,15 +92,15 @@ class TenantSelectScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: 44,
-                        height: 44,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
                           color: colors.accentSoft,
                           borderRadius: BorderRadius.circular(AppRadius.metricIcon),
                         ),
-                        child: Icon(Icons.store_outlined, color: colors.accent),
+                        child: Icon(Icons.store_outlined, color: colors.accent, size: 20),
                       ),
-                      const SizedBox(width: AppSpacing.md),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,9 +110,9 @@ class TenantSelectScreen extends ConsumerWidget {
                               secondary: membership.tenantNameSecondary,
                               primaryStyle: theme.textTheme.titleMedium,
                             ),
-                            const SizedBox(height: AppSpacing.xs),
+                            const SizedBox(height: 3),
                             Wrap(
-                              spacing: AppSpacing.sm,
+                              spacing: 6,
                               runSpacing: AppSpacing.xs,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
@@ -131,7 +132,7 @@ class TenantSelectScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: AppSpacing.xs),
+                            const SizedBox(height: 3),
                             Text(
                               membership.workspaceMode == AppWorkspaceMode.live
                                   ? l10n.workspaceLiveTagHint
@@ -148,7 +149,7 @@ class TenantSelectScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: 6),
                       if (isBusy)
                         const SizedBox(
                           width: 20,
@@ -160,7 +161,7 @@ class TenantSelectScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 8),
               ],
           ],
         ),
