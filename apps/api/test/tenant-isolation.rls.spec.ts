@@ -415,6 +415,11 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       .send({ name: "Hijacked Beta Branch" })
       .expect(404);
 
+    await request(app.getHttpServer())
+      .delete(`/api/v1/branches/${tenantBBranchId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(404);
+
     // Unknown tenantId property in request body is rejected with 400 (forbidNonWhitelisted)
     await request(app.getHttpServer())
       .post("/api/v1/branches")
@@ -857,5 +862,99 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       .set("Cookie", [`staff_rt=${childRt}; csrf_token=${childCsrf}`])
       .send({})
       .expect(401);
+  });
+
+  it("enforces safe branch deactivation, linked-record conflict guard, and unused branch deletion under RLS", async () => {
+    const createTmpRes = await request(app.getHttpServer())
+      .post("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        code: "TMP_DEL",
+        name: "Temporary Branch",
+        isDefault: false,
+        isActive: true,
+      })
+      .expect(201);
+    const tmpBranchId = createTmpRes.body.id as string;
+
+    // Deactivate and reactivate temporary branch cleanly
+    const deactivatedRes = await request(app.getHttpServer())
+      .patch(`/api/v1/branches/${tmpBranchId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ isActive: false })
+      .expect(200);
+    expect(deactivatedRes.body.isActive).toBe(false);
+
+    const reactivatedRes = await request(app.getHttpServer())
+      .patch(`/api/v1/branches/${tmpBranchId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ isActive: true })
+      .expect(200);
+    expect(reactivatedRes.body.isActive).toBe(true);
+
+    // Default branch cannot be deleted
+    const listRes = await request(app.getHttpServer())
+      .get("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    const defaultBranch = (listRes.body.data as Array<{ id: string; isDefault: boolean }>).find(
+      (branch) => branch.isDefault,
+    );
+    expect(defaultBranch).toBeDefined();
+
+    const defaultDeleteRes = await request(app.getHttpServer())
+      .delete(`/api/v1/branches/${defaultBranch!.id}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(422);
+    expect(defaultDeleteRes.body.code).toBe("DEFAULT_BRANCH_CANNOT_DELETE");
+
+    // Branch with linked number_sequences row cannot be deleted (409 BRANCH_IN_USE)
+    const client = await pgPool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "SELECT set_config('app.current_tenant_id', $1, true), set_config('app.actor_type', 'SYSTEM', true)",
+        [tenantAId],
+      );
+      await client.query(
+        `INSERT INTO business.number_sequences
+          (id, tenant_id, branch_id, entity_type, prefix, next_value, reset_period, current_period_key, updated_at)
+         VALUES ($1, $2, $3, 'INVOICE', 'A2', 1, 'YEARLY', '2026', now())`,
+        [uuidv7(), tenantAId, tenantABranchId],
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const inUseDeleteRes = await request(app.getHttpServer())
+      .delete(`/api/v1/branches/${tenantABranchId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(409);
+    expect(inUseDeleteRes.body.code).toBe("BRANCH_IN_USE");
+
+    // Unused non-default branch deletes with 204 and writes BRANCH_DELETED audit log
+    await request(app.getHttpServer())
+      .delete(`/api/v1/branches/${tmpBranchId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(204);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/branches/${tmpBranchId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(404);
+
+    const auditLogsRes = await request(app.getHttpServer())
+      .get("/api/v1/audit-logs?action=BRANCH_DELETED")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    const deletedAuditEntry = (
+      auditLogsRes.body.data as Array<{ entityId: string; action: string }>
+    ).find((entry) => entry.entityId === tmpBranchId);
+    expect(deletedAuditEntry).toBeDefined();
+    expect(deletedAuditEntry?.action).toBe("BRANCH_DELETED");
   });
 });

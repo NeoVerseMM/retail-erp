@@ -11,6 +11,7 @@ import {
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
 import {
+  ConflictDomainError,
   ForbiddenDomainError,
   NotFoundDomainError,
   ValidationDomainError,
@@ -19,6 +20,7 @@ import type { StaffTenantContext } from "../../../common/domain/tenant-context.j
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   BRANCH_REPOSITORY_PORT,
+  type BranchLinkedUsageSummary,
   type BranchRecord,
   type BranchRepositoryPort,
 } from "../domain/branch.repository.js";
@@ -28,6 +30,32 @@ function isBranchAccessible(principal: StaffTenantContext, branchId: string): bo
     return true;
   }
   return principal.allowedBranchIds.includes(branchId);
+}
+
+function describeBranchUsage(usage: BranchLinkedUsageSummary): string[] {
+  const areas: string[] = [];
+  if (usage.inventoryBalances + usage.inventoryMovements + usage.stockAdjustments > 0) {
+    areas.push("inventory records");
+  }
+  if (usage.sales + usage.invoices + usage.salesReturns + usage.discountOverrideApprovals > 0) {
+    areas.push("sales or invoices");
+  }
+  if (usage.payments > 0) {
+    areas.push("customer payments");
+  }
+  if (usage.purchases > 0) {
+    areas.push("purchases");
+  }
+  if (usage.expenses > 0) {
+    areas.push("expenses");
+  }
+  if (usage.roleAssignments > 0) {
+    areas.push("staff role assignments");
+  }
+  if (usage.numberSequences > 0) {
+    areas.push("document number sequences");
+  }
+  return areas;
 }
 
 @Injectable()
@@ -195,7 +223,12 @@ export class BranchesService {
         ...(patch.address !== undefined ? { address: patch.address?.trim() ?? null } : {}),
         ...(patch.phone !== undefined ? { phone: patch.phone?.trim() ?? null } : {}),
         ...(patch.isDefault !== undefined ? { isDefault: patch.isDefault } : {}),
-        ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
+        ...(patch.isActive !== undefined
+          ? {
+              isActive: patch.isActive,
+              archivedAt: patch.isActive ? null : (existing.archivedAt ?? new Date()),
+            }
+          : {}),
       });
 
       await this.auditLogsFacade.recordInCurrentTx({
@@ -225,6 +258,60 @@ export class BranchesService {
       });
 
       return updated;
+    });
+  }
+
+  async deleteBranch(principal: StaffTenantContext, branchId: string): Promise<void> {
+    if (principal.allowedBranchIds) {
+      throw new ForbiddenDomainError(
+        "Branch-scoped users cannot delete shop branches.",
+        "BRANCH_SCOPE_RESTRICTED",
+      );
+    }
+
+    await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.branchRepo.findById(branchId);
+      if (!existing) {
+        throw new NotFoundDomainError(`Branch "${branchId}" not found.`, "BRANCH_NOT_FOUND");
+      }
+
+      if (existing.isDefault) {
+        throw new ValidationDomainError(
+          "Cannot delete the default branch. Assign another active branch as default first.",
+          "DEFAULT_BRANCH_CANNOT_DELETE",
+        );
+      }
+
+      const usage = await this.branchRepo.countLinkedUsage(existing.id);
+      const blockingAreas = describeBranchUsage(usage);
+      if (blockingAreas.length > 0) {
+        throw new ConflictDomainError(
+          `Cannot delete branch "${existing.code}" because it has linked ${blockingAreas.join(", ")}. Deactivate the branch instead to preserve historical records.`,
+          "BRANCH_IN_USE",
+        );
+      }
+
+      await this.branchRepo.deleteById(existing.id);
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "BRANCH_DELETED",
+        entityType: "BRANCH",
+        entityId: existing.id,
+        oldValues: {
+          code: existing.code,
+          name: existing.name,
+          nameSecondary: existing.nameSecondary,
+          address: existing.address,
+          phone: existing.phone,
+          isDefault: existing.isDefault,
+          isActive: existing.isActive,
+        },
+        newValues: null,
+        requestId: principal.requestId,
+      });
     });
   }
 }

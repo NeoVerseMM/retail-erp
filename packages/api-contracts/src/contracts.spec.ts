@@ -18,6 +18,7 @@ describe("OpenAPI contract baseline", () => {
     expect(spec).toContain("/api/v1/auth/portal/login:");
     expect(spec).toContain("/api/v1/auth/refresh:");
     expect(spec).toContain("/api/v1/branches:");
+    expect(spec).toContain("/api/v1/branches/{id}:");
     expect(spec).toContain("/api/v1/platform/tenants:");
     expect(spec).toContain("/api/v1/portal/me:");
     expect(spec).toContain("/api/v1/users:");

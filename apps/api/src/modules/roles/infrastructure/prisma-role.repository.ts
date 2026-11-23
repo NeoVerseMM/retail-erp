@@ -1,9 +1,14 @@
 import { Injectable } from "@nestjs/common";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
-import type { RoleRecord, RoleRepositoryPort } from "../domain/role.repository.js";
+import type {
+  RoleCallerAuthorityRecord,
+  RoleRecord,
+  RoleRepositoryPort,
+} from "../domain/role.repository.js";
 
 function mapRoleRow(row: {
   id: string;
@@ -69,6 +74,90 @@ export class PrismaRoleRepository implements RoleRepositoryPort {
       select: { id: true, code: true },
     });
     return new Map(rows.map((r) => [r.code, r.id]));
+  }
+
+  async getCallerAuthority(
+    tenantId: string,
+    membershipId: string,
+  ): Promise<RoleCallerAuthorityRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const membership = await tx.tenantMembership.findUnique({
+      where: { tenantId_id: { tenantId, id: membershipId } },
+      select: {
+        isOwner: true,
+        status: true,
+        roleAssignments: {
+          include: {
+            role: {
+              select: {
+                maxDiscountPercent: true,
+                rolePermissions: {
+                  select: {
+                    permission: { select: { code: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!membership || membership.status !== "ACTIVE") {
+      return null;
+    }
+
+    const permissionCodes = new Set<string>();
+    let maxDiscountPercent = membership.isOwner ? "100.00" : "0.00";
+
+    for (const assignment of membership.roleAssignments) {
+      const cap = assignment.role.maxDiscountPercent.toFixed(2);
+      if (compareDecimal(cap, maxDiscountPercent) > 0) {
+        maxDiscountPercent = cap;
+      }
+      for (const rp of assignment.role.rolePermissions) {
+        permissionCodes.add(rp.permission.code);
+      }
+    }
+
+    return {
+      isOwner: membership.isOwner,
+      permissionCodes: [...permissionCodes],
+      maxDiscountPercent,
+    };
+  }
+
+  async countMemberAssignments(tenantId: string, roleId: string): Promise<number> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    return tx.membershipRoleAssignment.count({
+      where: { tenantId, roleId },
+    });
+  }
+
+  async hasPendingInvitationForRole(tenantId: string, roleId: string): Promise<boolean> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.staffInvitation.findMany({
+      where: {
+        tenantId,
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      select: { roleAssignmentsJson: true },
+    });
+
+    return rows.some((row) => {
+      if (!Array.isArray(row.roleAssignmentsJson)) {
+        return false;
+      }
+      return row.roleAssignmentsJson.some(
+        (entry) =>
+          typeof entry === "object" &&
+          entry !== null &&
+          !Array.isArray(entry) &&
+          (entry as Record<string, unknown>)["roleId"] === roleId,
+      );
+    });
   }
 
   async create(input: {
@@ -178,5 +267,11 @@ export class PrismaRoleRepository implements RoleRepositoryPort {
       }
       throw error;
     }
+  }
+
+  async delete(id: string, tenantId: string): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.rolePermission.deleteMany({ where: { tenantId, roleId: id } });
+    await tx.role.delete({ where: { tenantId_id: { tenantId, id } } });
   }
 }

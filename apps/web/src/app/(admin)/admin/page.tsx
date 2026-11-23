@@ -8,12 +8,15 @@ import {
   AlertTriangle,
   ArrowUpRight,
   BarChart3,
-  Clock,
+  CheckCircle2,
+  Package,
+  Percent,
   Receipt,
   ShoppingCart,
   TrendingUp,
   UserCircle,
   Users,
+  Wallet,
 } from "lucide-react";
 import { getVisibleDomainGroups, getVisibleModules } from "@/components/erp-shell/erp-navigation";
 import {
@@ -29,7 +32,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { formatMoneyDisplay } from "@/lib/money";
+import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
+import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 
@@ -88,6 +92,7 @@ export default function AdminDashboardPage() {
 
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
+  const quantityScale = useTenantQuantityScale();
 
   const [datePreset, setDatePreset] = useState<DatePreset>("30D");
   const [branchId, setBranchId] = useState<string>("");
@@ -161,6 +166,8 @@ export default function AdminDashboardPage() {
     readonly value: string;
     readonly hint: string;
     readonly href: string;
+    readonly icon: typeof TrendingUp;
+    readonly tone: "default" | "positive" | "warning" | "danger";
   }> = dashboard
     ? [
         {
@@ -169,6 +176,8 @@ export default function AdminDashboardPage() {
           value: formatMoneyDisplay(dashboard.kpis.netSales, currencyScale, currency),
           hint: `${dashboard.kpis.invoiceCount} ${t.dashboard.kpis.invoicesCountSuffix}`,
           href: "/admin/invoices",
+          icon: TrendingUp,
+          tone: "default",
         },
         {
           id: "collected-payments",
@@ -176,6 +185,8 @@ export default function AdminDashboardPage() {
           value: formatMoneyDisplay(dashboard.kpis.collectedPayments, currencyScale, currency),
           hint: `${fromDate} → ${toDate}`,
           href: "/admin/payments",
+          icon: CheckCircle2,
+          tone: "positive",
         },
         {
           id: "outstanding-ar",
@@ -183,6 +194,11 @@ export default function AdminDashboardPage() {
           value: formatMoneyDisplay(dashboard.kpis.outstandingAr, currencyScale, currency),
           hint: `${dashboard.kpis.overdueInvoiceCount} ${t.dashboard.kpis.overdueInvoices}`,
           href: "/admin/invoices",
+          icon: AlertTriangle,
+          tone:
+            toDecimal(dashboard.kpis.outstandingAr).gt(0) || dashboard.kpis.overdueInvoiceCount > 0
+              ? "danger"
+              : "default",
         },
         {
           id: "operating-expenses",
@@ -190,6 +206,8 @@ export default function AdminDashboardPage() {
           value: formatMoneyDisplay(dashboard.kpis.operatingExpenses, currencyScale, currency),
           hint: `${t.dashboard.kpis.outstandingAp}: ${formatMoneyDisplay(dashboard.kpis.outstandingAp, currencyScale, currency)}`,
           href: "/admin/expenses",
+          icon: Wallet,
+          tone: "default",
         },
         {
           id: "inventory-wac",
@@ -197,6 +215,8 @@ export default function AdminDashboardPage() {
           value: formatMoneyDisplay(dashboard.kpis.inventoryWacValue, currencyScale, currency),
           hint: `${dashboard.kpis.lowStockCount} ${t.dashboard.kpis.lowStockAlerts} · ${dashboard.kpis.pendingPurchaseCount} ${t.dashboard.kpis.pendingPurchases}`,
           href: "/admin/inventory",
+          icon: Package,
+          tone: dashboard.kpis.lowStockCount > 0 ? "warning" : "default",
         },
         {
           id: "gross-margin",
@@ -204,6 +224,8 @@ export default function AdminDashboardPage() {
           value: `${dashboard.kpis.grossMarginPercent}%`,
           hint: formatMoneyDisplay(dashboard.kpis.estimatedGrossProfit, currencyScale, currency),
           href: "/admin/reports",
+          icon: Percent,
+          tone: "positive",
         },
       ]
     : [];
@@ -316,7 +338,7 @@ export default function AdminDashboardPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
                 {Array.from({ length: 6 }, (_, idx) => (
-                  <Card key={`kpi-skel-${idx}`}>
+                  <Card key={`kpi-skel-${idx}`} variant="metric">
                     <CardHeader className="pb-2">
                       <div className="h-3 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
                     </CardHeader>
@@ -333,32 +355,75 @@ export default function AdminDashboardPage() {
           {dashboard ? (
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-                {kpiCards.map((kpi) => (
-                  <Link
-                    key={kpi.id}
-                    href={kpi.href}
-                    data-testid={`kpi-card-${kpi.id}`}
-                    className="group block rounded-xl focus-visible:outline-none"
-                  >
-                    <Card className="h-full transition-colors group-hover:border-sky-400 dark:group-hover:border-sky-500">
-                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5">
-                        <CardDescription className="text-xs font-medium">
-                          {kpi.label}
-                        </CardDescription>
-                        <ArrowUpRight
-                          className="size-3.5 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-600 dark:text-slate-500 dark:group-hover:text-sky-400"
-                          aria-hidden="true"
-                        />
-                      </CardHeader>
-                      <CardContent className="space-y-1">
-                        <p className="text-xl font-bold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
-                          {kpi.value}
-                        </p>
-                        <p className="text-xs text-slate-600 dark:text-slate-300">{kpi.hint}</p>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ))}
+                {kpiCards.map((kpi) => {
+                  const Icon = kpi.icon;
+                  const topAccentClass =
+                    kpi.tone === "danger"
+                      ? "border-t-rose-600 dark:border-t-rose-400"
+                      : kpi.tone === "warning"
+                        ? "border-t-amber-600 dark:border-t-amber-400"
+                        : kpi.tone === "positive"
+                          ? "border-t-emerald-600 dark:border-t-emerald-400"
+                          : "border-t-slate-900 dark:border-t-sky-400";
+                  const iconBoxClass =
+                    kpi.tone === "danger"
+                      ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                      : kpi.tone === "warning"
+                        ? "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                        : kpi.tone === "positive"
+                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+                  const valueToneClass =
+                    kpi.tone === "danger"
+                      ? "text-rose-700 dark:text-rose-300"
+                      : "text-slate-900 dark:text-slate-100";
+                  const hintToneClass =
+                    kpi.tone === "danger"
+                      ? "font-medium text-rose-700 dark:text-rose-300"
+                      : kpi.tone === "warning"
+                        ? "font-medium text-amber-800 dark:text-amber-300"
+                        : "text-slate-600 dark:text-slate-300";
+
+                  return (
+                    <Link
+                      key={kpi.id}
+                      href={kpi.href}
+                      data-testid={`kpi-card-${kpi.id}`}
+                      className="group block rounded-xl focus-visible:outline-none"
+                    >
+                      <Card
+                        variant="metric"
+                        className={`h-full transition-[border-color,box-shadow] group-hover:border-slate-400 group-hover:shadow-sm dark:group-hover:border-sky-500 ${topAccentClass}`}
+                      >
+                        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md ${iconBoxClass}`}
+                              aria-hidden="true"
+                            >
+                              <Icon className="size-3.5" />
+                            </span>
+                            <CardDescription className="line-clamp-2 text-xs leading-snug font-medium">
+                              {kpi.label}
+                            </CardDescription>
+                          </div>
+                          <ArrowUpRight
+                            className="size-3.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-700 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-sky-400"
+                            aria-hidden="true"
+                          />
+                        </CardHeader>
+                        <CardContent className="space-y-1">
+                          <p
+                            className={`text-xl font-bold whitespace-nowrap tabular-nums ${valueToneClass}`}
+                          >
+                            {kpi.value}
+                          </p>
+                          <p className={`text-xs leading-snug ${hintToneClass}`}>{kpi.hint}</p>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  );
+                })}
               </div>
 
               <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
@@ -386,7 +451,7 @@ export default function AdminDashboardPage() {
                   </CardContent>
                 </Card>
 
-                <Card>
+                <Card variant="worklist">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-base">
                       <BarChart3
@@ -428,7 +493,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <Card>
+                <Card variant="worklist">
                   <CardHeader>
                     <CardTitle id="dash-top-products-heading" className="text-base">
                       {t.dashboard.sections.topProductsTitle}
@@ -442,9 +507,13 @@ export default function AdminDashboardPage() {
                         <table className="responsive-table dashboard-compact-table">
                           <thead>
                             <tr>
-                              <th>{t.table.name}</th>
-                              <th className="text-right">{t.table.quantity}</th>
-                              <th className="text-right">{t.table.total}</th>
+                              <th scope="col">{t.table.name}</th>
+                              <th scope="col" className="text-right">
+                                {t.table.quantity}
+                              </th>
+                              <th scope="col" className="text-right">
+                                {t.table.total}
+                              </th>
                             </tr>
                           </thead>
                           <tbody>
@@ -469,7 +538,11 @@ export default function AdminDashboardPage() {
                                     data-label={t.table.quantity}
                                     className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                                   >
-                                    {prod.quantitySold} {prod.baseUnitName}
+                                    {formatQuantityDisplay(
+                                      prod.quantitySold,
+                                      quantityScale,
+                                      prod.baseUnitName,
+                                    )}
                                   </td>
                                   <td
                                     data-label={t.table.total}
@@ -514,10 +587,14 @@ export default function AdminDashboardPage() {
                         <table className="responsive-table dashboard-compact-table">
                           <thead>
                             <tr>
-                              <th>{t.table.branch}</th>
-                              <th>{t.table.name}</th>
-                              <th className="text-right">{t.table.stock}</th>
-                              <th className="text-right">Reorder</th>
+                              <th scope="col">{t.table.branch}</th>
+                              <th scope="col">{t.table.name}</th>
+                              <th scope="col" className="text-right">
+                                {t.table.stock}
+                              </th>
+                              <th scope="col" className="text-right">
+                                Reorder
+                              </th>
                             </tr>
                           </thead>
                           <tbody>
@@ -540,13 +617,13 @@ export default function AdminDashboardPage() {
                                     data-label={t.table.stock}
                                     className="text-right font-mono text-xs font-semibold whitespace-nowrap text-amber-700 tabular-nums dark:text-amber-400"
                                   >
-                                    {item.quantityOnHand}
+                                    {formatQuantityDisplay(item.quantityOnHand, quantityScale)}
                                   </td>
                                   <td
                                     data-label="Reorder"
                                     className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                                   >
-                                    {item.reorderLevel}
+                                    {formatQuantityDisplay(item.reorderLevel, quantityScale)}
                                   </td>
                                 </tr>
                               );
@@ -583,12 +660,12 @@ export default function AdminDashboardPage() {
                       <table className="responsive-table">
                         <thead>
                           <tr>
-                            <th>Invoice #</th>
-                            <th>{t.table.customer}</th>
-                            <th>{t.table.date}</th>
-                            <th>{t.table.status}</th>
-                            <th>{t.table.total}</th>
-                            <th>{t.table.balance}</th>
+                            <th scope="col">Invoice #</th>
+                            <th scope="col">{t.table.customer}</th>
+                            <th scope="col">{t.table.date}</th>
+                            <th scope="col">{t.table.status}</th>
+                            <th scope="col">{t.table.total}</th>
+                            <th scope="col">{t.table.balance}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -661,77 +738,162 @@ export default function AdminDashboardPage() {
           ) : null}
         </section>
       ) : (
-        <div data-testid="role-safe-launchpad" className="space-y-6">
-          <Alert>
-            <AlertTitle>{t.dashboard.sections.quickLaunchpadTitle}</AlertTitle>
-            <AlertDescription>{t.dashboard.sections.roleSafeNotice}</AlertDescription>
-          </Alert>
-
-          <div className="flex flex-wrap gap-3">
-            {hasPermission("sales.create") ? (
-              <Link
-                href="/admin/pos"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300"
-              >
-                <ShoppingCart className="size-4" aria-hidden="true" />
-                <span>{t.dashboard.sections.openPosAction}</span>
-              </Link>
-            ) : null}
-            {hasPermission("customers.read") ? (
-              <Link
-                href="/admin/customers"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-              >
-                <Users className="size-4" aria-hidden="true" />
-                <span>{t.dashboard.sections.openCustomersAction}</span>
-              </Link>
-            ) : null}
-            <Link
-              href="/admin/profile"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-            >
-              <UserCircle className="size-4" aria-hidden="true" />
-              <span>{t.dashboard.sections.openProfileAction}</span>
-            </Link>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Clock className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
-                {t.dashboard.sections.quickLaunchpadTitle}
+        <section
+          aria-labelledby="counter-launchpad-heading"
+          data-testid="role-safe-launchpad"
+          className="space-y-6"
+        >
+          <Card variant="worklist">
+            <CardHeader className="border-b border-slate-100 pb-4 dark:border-slate-800">
+              <CardTitle id="counter-launchpad-heading" className="flex items-center gap-2 text-lg">
+                <ShoppingCart
+                  className="size-4 text-sky-700 dark:text-sky-400"
+                  aria-hidden="true"
+                />
+                <span>{t.dashboard.sections.quickLaunchpadTitle}</span>
               </CardTitle>
-              <CardDescription>{t.dashboard.sections.quickLaunchpadDesc}</CardDescription>
+              <CardDescription>{t.dashboard.sections.roleSafeNotice}</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleModules
-                .filter((mod) => mod.key !== "dashboard")
-                .map((mod) => {
-                  const Icon = mod.icon;
-                  return (
-                    <Link
-                      key={mod.key}
-                      href={mod.href}
-                      className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500 dark:hover:bg-slate-800"
-                    >
-                      <Icon
-                        className="mt-0.5 size-5 shrink-0 text-sky-700 dark:text-sky-400"
+            <CardContent className="space-y-5 pt-5">
+              <div className="grid gap-4 md:grid-cols-12">
+                {hasPermission("sales.create") ? (
+                  <Link
+                    href="/admin/pos"
+                    className="group flex flex-col justify-between rounded-xl border border-slate-300 border-s-4 border-s-slate-900 bg-slate-50/70 p-5 transition-[border-color,background-color,box-shadow] hover:border-sky-600 hover:bg-sky-50/50 hover:shadow-xs md:col-span-6 dark:border-slate-700 dark:border-s-sky-400 dark:bg-slate-800/40 dark:hover:border-sky-400 dark:hover:bg-sky-950/30"
+                  >
+                    <div className="space-y-3">
+                      <span
+                        className="inline-flex size-10 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
                         aria-hidden="true"
-                      />
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          {t.nav[mod.key]}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                          {t.pages[mod.key].subtitle}
+                      >
+                        <ShoppingCart className="size-5" />
+                      </span>
+                      <div className="space-y-1">
+                        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                          {t.dashboard.sections.openPosAction}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                          {t.pages.pos.subtitle}
                         </p>
                       </div>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs font-semibold text-sky-700 dark:border-slate-700/80 dark:text-sky-400">
+                      <span>{t.nav.pos}</span>
+                      <ArrowUpRight
+                        className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </Link>
+                ) : null}
+
+                <div
+                  className={`grid gap-3 ${
+                    hasPermission("sales.create")
+                      ? "md:col-span-6"
+                      : "md:col-span-12 sm:grid-cols-2"
+                  }`}
+                >
+                  {hasPermission("customers.read") ? (
+                    <Link
+                      href="/admin/customers"
+                      className="group flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-[border-color,background-color] hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500 dark:hover:bg-slate-800"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400"
+                          aria-hidden="true"
+                        >
+                          <Users className="size-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {t.dashboard.sections.openCustomersAction}
+                          </h3>
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                            {t.pages.customers.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowUpRight
+                        className="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-700 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-sky-400"
+                        aria-hidden="true"
+                      />
                     </Link>
-                  );
-                })}
+                  ) : null}
+
+                  <Link
+                    href="/admin/profile"
+                    className="group flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-[border-color,background-color] hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500 dark:hover:bg-slate-800"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        aria-hidden="true"
+                      >
+                        <UserCircle className="size-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          {t.dashboard.sections.openProfileAction}
+                        </h3>
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                          {t.pages.profile.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowUpRight
+                      className="mt-0.5 size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-700 motion-reduce:transform-none dark:text-slate-500 dark:group-hover:text-sky-400"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
+              </div>
+
+              {visibleModules.some(
+                (mod) =>
+                  mod.key !== "dashboard" &&
+                  mod.key !== "pos" &&
+                  mod.key !== "customers" &&
+                  mod.key !== "profile",
+              ) ? (
+                <div className="grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
+                  {visibleModules
+                    .filter(
+                      (mod) =>
+                        mod.key !== "dashboard" &&
+                        mod.key !== "pos" &&
+                        mod.key !== "customers" &&
+                        mod.key !== "profile",
+                    )
+                    .map((mod) => {
+                      const Icon = mod.icon;
+                      return (
+                        <Link
+                          key={mod.key}
+                          href={mod.href}
+                          className="group flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500 dark:hover:bg-slate-800"
+                        >
+                          <Icon
+                            className="mt-0.5 size-4 shrink-0 text-sky-700 dark:text-sky-400"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                              {t.nav[mod.key]}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
+                              {t.pages[mod.key].subtitle}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                </div>
+              ) : null}
             </CardContent>
           </Card>
-        </div>
+        </section>
       )}
 
       {preferences.navigationLayout === "TILES" ? (

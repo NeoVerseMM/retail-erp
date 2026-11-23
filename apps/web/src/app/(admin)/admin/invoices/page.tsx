@@ -26,7 +26,8 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { formatMoneyDisplay } from "@/lib/money";
+import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
+import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -56,6 +57,7 @@ export default function InvoicesPage() {
   const canReadProducts = hasPermission("products.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
+  const quantityScale = useTenantQuantityScale();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<InvoiceStatusFilter>("");
@@ -780,8 +782,8 @@ export default function InvoicesPage() {
                         {item.descriptionSnapshot}
                       </p>
                       <p className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                        {item.quantity} {item.unitCode} @ {item.actualUnitPrice} (Catalog:{" "}
-                        {item.catalogUnitPrice})
+                        {formatQuantityDisplay(item.quantity, quantityScale, item.unitCode)} @{" "}
+                        {item.actualUnitPrice} (Catalog: {item.catalogUnitPrice})
                       </p>
                     </div>
                     <span className="font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">
@@ -917,7 +919,7 @@ export default function InvoicesPage() {
                       {item.descriptionSnapshot}
                     </p>
                     <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                      Sold: {item.quantity} {item.unitCode}
+                      Sold: {formatQuantityDisplay(item.quantity, quantityScale, item.unitCode)}
                     </p>
                   </div>
                   <div className="w-36 space-y-1">

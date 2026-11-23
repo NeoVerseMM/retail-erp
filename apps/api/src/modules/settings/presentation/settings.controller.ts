@@ -39,6 +39,7 @@ function toSnapshotDto(snapshot: TenantSettingsSnapshot): TenantSettingsResponse
     tenantId: snapshot.tenantId,
     defaultCurrency: snapshot.defaultCurrency,
     currencyScale: snapshot.currencyScale,
+    quantityScale: snapshot.quantityScale,
     timezone: snapshot.timezone,
     settings: snapshot.settings.map((entry) => ({
       id: entry.id,
@@ -59,6 +60,7 @@ function toShopProfileDto(profile: ShopProfileRecord): ShopProfileResponseDto {
     workspaceMode: profile.workspaceMode,
     defaultCurrency: profile.defaultCurrency,
     currencyScale: profile.currencyScale,
+    quantityScale: profile.quantityScale,
     timezone: profile.timezone,
     tagline: profile.tagline,
     phone: profile.phone,

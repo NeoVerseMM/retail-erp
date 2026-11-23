@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeTenderSettlement, formatMoneyDisplay } from "./money";
+import { computeTenderSettlement, formatMoneyDisplay, formatQuantityDisplay } from "./money";
 
 describe("formatMoneyDisplay and computeTenderSettlement", () => {
   it("formats zero amounts cleanly with scale", () => {
@@ -50,5 +50,21 @@ describe("formatMoneyDisplay and computeTenderSettlement", () => {
       balanceDue: "0.20",
       isSettledExact: false,
     });
+  });
+
+  it("formats quantities cleanly across scales 0-4 with optional unit suffix and exact half-up rounding", () => {
+    expect(formatQuantityDisplay("149.0000", 2, "LEN")).toBe("149.00 LEN");
+    expect(formatQuantityDisplay("1035.0000", 2, "MTR")).toBe("1035.00 MTR");
+    expect(formatQuantityDisplay("149.0000", 0, "PCS")).toBe("149 PCS");
+    expect(formatQuantityDisplay("12.3450", 2)).toBe("12.35");
+    expect(formatQuantityDisplay("12.3456", 4, "MTR")).toBe("12.3456 MTR");
+    expect(formatQuantityDisplay("-2.5000", 2)).toBe("-2.50");
+    expect(formatQuantityDisplay("99999999999999.1250", 2)).toBe("99999999999999.13");
+  });
+
+  it("falls back to default scale 2 for out-of-range scales and returns raw input for invalid strings", () => {
+    expect(formatQuantityDisplay("14.5000", -1, "LEN")).toBe("14.50 LEN");
+    expect(formatQuantityDisplay("14.5000", 5, "LEN")).toBe("14.50 LEN");
+    expect(formatQuantityDisplay("invalid-qty", 2, "PCS")).toBe("invalid-qty PCS");
   });
 });

@@ -2,7 +2,8 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, RotateCcw, ShieldCheck, Store } from "lucide-react";
+import { Lock, Plus, RotateCcw, ShieldCheck, Store } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/erp-ui";
 import { DemoResetDialog } from "@/components/erp-shell/demo-reset-dialog";
@@ -13,9 +14,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { RoleEditorDrawer } from "@/features/users/role-editor-drawer";
+import { isProtectedOwnerRole, type RoleItemDto } from "@/features/users/permission-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { areEquivalentBilingualLabels } from "@/i18n/helpers";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { ROLE_QUERY_KEYS } from "@/lib/query-keys";
+import { DEFAULT_QUANTITY_DISPLAY_SCALE } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -30,6 +35,7 @@ import type {
 type NumberSequenceDto = components["schemas"]["NumberSequenceDto"];
 type SettingEntryDto = components["schemas"]["SettingEntryDto"];
 type SettingUpdateItemDto = components["schemas"]["SettingUpdateItemDto"];
+type ShopProfileResponseDto = components["schemas"]["ShopProfileResponseDto"];
 type UpdateShopProfileDto = components["schemas"]["UpdateShopProfileDto"];
 
 const DEFAULT_TIMEZONES = ["Asia/Yangon", "Asia/Bangkok", "Asia/Singapore", "UTC"] as const;
@@ -74,9 +80,11 @@ export default function AdminSettingsPage() {
   const { pushToast } = useToast();
 
   const sp = t.shopProfile;
+  const staffPerms = t.staffPermissions;
   const canReadSettings = hasPermission("settings.read");
   const canWriteSettings = hasPermission("settings.write");
   const canReadRoles = hasPermission("roles.read");
+  const canWriteRoles = hasPermission("roles.write");
   const canReadBranches = hasPermission("branches.read");
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -91,6 +99,7 @@ export default function AdminSettingsPage() {
   const [settingsDraft, setSettingsDraft] = useState<{
     currencyCode?: string;
     currencyScale?: string;
+    quantityScale?: string;
     allowNegativeStock?: boolean;
     requireManagerPin?: boolean;
     defaultTaxRate?: string;
@@ -104,8 +113,13 @@ export default function AdminSettingsPage() {
   const [seqResetPeriod, setSeqResetPeriod] = useState<"YEARLY" | "NONE">("YEARLY");
   const [seqNextValue, setSeqNextValue] = useState("1");
 
-  // Role filter
+  // Role filter & permission drawer
   const [roleSearch, setRoleSearch] = useState("");
+  const [roleDrawerState, setRoleDrawerState] = useState<{
+    readonly open: boolean;
+    readonly mode: "create" | "edit" | "view";
+    readonly role: RoleItemDto | null;
+  }>({ open: false, mode: "edit", role: null });
 
   const shopProfileQuery = useQuery({
     queryKey: ["shop-profile"],
@@ -220,6 +234,17 @@ export default function AdminSettingsPage() {
   const serverSettings = settingsQuery.data;
   const currencyCode = settingsDraft.currencyCode ?? serverSettings?.defaultCurrency ?? "MMK";
   const currencyScale = settingsDraft.currencyScale ?? String(serverSettings?.currencyScale ?? 0);
+  const quantityScale =
+    settingsDraft.quantityScale ??
+    String(
+      serverSettings?.quantityScale ??
+        readSettingNumber(
+          serverSettings?.settings ?? [],
+          "inventory.quantity_scale",
+          "scale",
+          DEFAULT_QUANTITY_DISPLAY_SCALE,
+        ),
+    );
   const allowNegativeStock =
     settingsDraft.allowNegativeStock ??
     readSettingBoolean(serverSettings?.settings ?? [], "inventory.allow_negative_stock", false);
@@ -285,14 +310,37 @@ export default function AdminSettingsPage() {
     },
   });
 
+  const permissionsQuery = useQuery({
+    queryKey: ROLE_QUERY_KEYS.permissions,
+    enabled: canReadRoles,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/permissions");
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to load permission catalog."));
+      }
+      return data;
+    },
+  });
+
   const updateSettingsMutation = useMutation({
     mutationFn: async () => {
       const currentData = settingsQuery.data;
       const parsedScale = Number.parseInt(currencyScale.trim(), 10);
+      const trimmedQuantityScale = quantityScale.trim();
+      const parsedQuantityScale = /^\d+$/.test(trimmedQuantityScale)
+        ? Number.parseInt(trimmedQuantityScale, 10)
+        : Number.NaN;
       const parsedHours = Number.parseInt(voidWindowHours.trim(), 10);
 
       if (!Number.isInteger(parsedScale) || parsedScale < 0 || parsedScale > 4) {
         throw new Error("Currency scale must be an integer between 0 and 4.");
+      }
+      if (
+        !Number.isInteger(parsedQuantityScale) ||
+        parsedQuantityScale < 0 ||
+        parsedQuantityScale > 4
+      ) {
+        throw new Error("Quantity decimal scale must be an integer between 0 and 4.");
       }
       if (!Number.isInteger(parsedHours) || parsedHours < 0 || parsedHours > 720) {
         throw new Error("Invoice void window must be an integer between 0 and 720 hours.");
@@ -302,6 +350,10 @@ export default function AdminSettingsPage() {
         {
           key: "inventory.allow_negative_stock",
           value: { enabled: allowNegativeStock },
+        },
+        {
+          key: "inventory.quantity_scale",
+          value: { scale: parsedQuantityScale },
         },
         {
           key: "pos.require_manager_pin_for_override",
@@ -346,6 +398,16 @@ export default function AdminSettingsPage() {
       setFeedbackSuccess("Saved tenant configuration settings.");
       setSettingsDraft({});
       queryClient.setQueryData(["tenant-settings"], updated);
+      queryClient.setQueryData<ShopProfileResponseDto | undefined>(["shop-profile"], (prev) =>
+        prev
+          ? {
+              ...prev,
+              quantityScale: updated.quantityScale,
+              defaultCurrency: updated.defaultCurrency,
+              currencyScale: updated.currencyScale,
+            }
+          : prev,
+      );
       void queryClient.invalidateQueries({ queryKey: ["tenant-settings"] });
       void queryClient.invalidateQueries({ queryKey: ["shop-profile"] });
     },
@@ -1113,8 +1175,9 @@ export default function AdminSettingsPage() {
             <CardHeader>
               <CardTitle>Shop Fiscal &amp; Operational Policies</CardTitle>
               <CardDescription>
-                Default currency and decimal scale lock automatically once transactions exist.
-                Timezone: {settingsQuery.data?.timezone ?? "Asia/Yangon"}.
+                Default currency and currency scale lock automatically once transactions exist;
+                quantity decimal scale can be adjusted anytime. Timezone:{" "}
+                {settingsQuery.data?.timezone ?? "Asia/Yangon"}.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1125,7 +1188,7 @@ export default function AdminSettingsPage() {
                 </Alert>
               ) : (
                 <form method="post" onSubmit={handleSaveSettingsSubmit} className="space-y-4">
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                     <div className="space-y-1.5">
                       <Label htmlFor="set-currency">Default Currency (ISO-4217)</Label>
                       <Input
@@ -1151,6 +1214,20 @@ export default function AdminSettingsPage() {
                         value={currencyScale}
                         onChange={(e) =>
                           setSettingsDraft((prev) => ({ ...prev, currencyScale: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="set-quantity-scale">Quantity Decimal Scale (0–4)</Label>
+                      <Input
+                        id="set-quantity-scale"
+                        name="quantityScale"
+                        inputMode="numeric"
+                        required
+                        disabled={!canWriteSettings}
+                        value={quantityScale}
+                        onChange={(e) =>
+                          setSettingsDraft((prev) => ({ ...prev, quantityScale: e.target.value }))
                         }
                       />
                     </div>
@@ -1344,19 +1421,36 @@ export default function AdminSettingsPage() {
             <div>
               <CardTitle id="roles-overview-heading">Staff Roles &amp; Discount Limits</CardTitle>
               <CardDescription>
-                Inspect configured staff roles, POS discount caps, and granted permissions.
+                Inspect and customize staff roles, POS discount caps, and granted permissions.
               </CardDescription>
             </div>
-            <div className="w-full space-y-1 sm:w-64">
-              <Label htmlFor="role-filter" className="sr-only">
-                Filter roles or permission codes
-              </Label>
-              <Input
-                id="role-filter"
-                placeholder="Filter role or permission..."
-                value={roleSearch}
-                onChange={(e) => setRoleSearch(e.target.value)}
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-full space-y-1 sm:w-56">
+                <Label htmlFor="role-filter" className="sr-only">
+                  Filter roles or permission codes
+                </Label>
+                <Input
+                  id="role-filter"
+                  placeholder="Filter role or permission..."
+                  value={roleSearch}
+                  onChange={(e) => setRoleSearch(e.target.value)}
+                />
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/users?tab=roles">{staffPerms.manageInUsersLink}</Link>
+              </Button>
+              {canWriteRoles ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  data-testid="settings-create-role-button"
+                  onClick={() => setRoleDrawerState({ open: true, mode: "create", role: null })}
+                  className="gap-1.5"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  <span>{staffPerms.createRoleButton}</span>
+                </Button>
+              ) : null}
             </div>
           </CardHeader>
           <CardContent>
@@ -1374,13 +1468,14 @@ export default function AdminSettingsPage() {
                       <th scope="col">Type</th>
                       <th scope="col">Max Discount</th>
                       <th scope="col">Permissions</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredRoles.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="px-3 py-4 text-center text-slate-500 dark:text-slate-400"
                         >
                           {rolesQuery.isLoading
@@ -1389,36 +1484,76 @@ export default function AdminSettingsPage() {
                         </td>
                       </tr>
                     ) : (
-                      filteredRoles.map((role) => (
-                        <tr key={role.id}>
-                          <td data-label="Role">
-                            <div className="font-medium">{role.name}</div>
-                            {role.description ? (
-                              <p className="text-xs text-slate-500 dark:text-slate-400">
-                                {role.description}
-                              </p>
-                            ) : null}
-                          </td>
-                          <td data-label="Type" className="text-xs">
-                            {role.isSystem ? "System" : "Custom"}
-                          </td>
-                          <td data-label="Max Discount" className="tabular-nums font-medium">
-                            {role.maxDiscountPercent}%
-                          </td>
-                          <td data-label="Permissions">
-                            <div className="flex flex-wrap gap-1">
-                              {role.permissionCodes.map((code) => (
-                                <span
-                                  key={code}
-                                  className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      filteredRoles.map((role) => {
+                        const ownerRole = isProtectedOwnerRole(role);
+                        return (
+                          <tr key={role.id}>
+                            <td data-label="Role">
+                              <div className="font-medium">{role.name}</div>
+                              {role.description ? (
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  {role.description}
+                                </p>
+                              ) : null}
+                            </td>
+                            <td data-label="Type" className="text-xs">
+                              {role.isSystem ? "System" : "Custom"}
+                            </td>
+                            <td data-label="Max Discount" className="tabular-nums font-medium">
+                              {role.maxDiscountPercent}%
+                            </td>
+                            <td data-label="Permissions">
+                              <div className="flex flex-wrap gap-1">
+                                {role.permissionCodes.map((code) => (
+                                  <span
+                                    key={code}
+                                    className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                  >
+                                    {code}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                            <td data-label="Actions">
+                              {ownerRole ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  aria-label={`${staffPerms.viewPermissions} for ${role.name}`}
+                                  onClick={() =>
+                                    setRoleDrawerState({ open: true, mode: "view", role })
+                                  }
                                 >
-                                  {code}
-                                </span>
-                              ))}
-                            </div>
-                          </td>
-                        </tr>
-                      ))
+                                  {staffPerms.viewPermissions}
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  aria-label={`${
+                                    canWriteRoles
+                                      ? staffPerms.editPermissions
+                                      : staffPerms.viewPermissions
+                                  } for ${role.name}`}
+                                  onClick={() =>
+                                    setRoleDrawerState({
+                                      open: true,
+                                      mode: canWriteRoles ? "edit" : "view",
+                                      role,
+                                    })
+                                  }
+                                >
+                                  {canWriteRoles
+                                    ? staffPerms.editPermissions
+                                    : staffPerms.viewPermissions}
+                                </Button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1494,6 +1629,25 @@ export default function AdminSettingsPage() {
           }}
         />
       ) : null}
+
+      <RoleEditorDrawer
+        open={roleDrawerState.open}
+        mode={roleDrawerState.mode}
+        role={roleDrawerState.role}
+        permissions={permissionsQuery.data ?? []}
+        permissionsLoading={permissionsQuery.isLoading}
+        onClose={() => setRoleDrawerState((prev) => ({ ...prev, open: false }))}
+        onSaved={(saved, action) => {
+          setRoleDrawerState({ open: false, mode: "edit", role: null });
+          setFeedbackError(null);
+          const msg =
+            action === "created"
+              ? `Created custom role "${saved.name}" (${saved.permissionCodes.length} permissions).`
+              : `Updated permissions for role "${saved.name}".`;
+          setFeedbackSuccess(msg);
+          pushToast({ title: msg, variant: "success" });
+        }}
+      />
     </div>
   );
 }

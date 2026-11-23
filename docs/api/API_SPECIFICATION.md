@@ -106,7 +106,7 @@ Query convention: `?page=1&limit=20&search=...&sortBy=createdAt&sortOrder=desc` 
 
 ### 3.3 Staff ERP Core (`/api/v1/*`, `retail-erp:staff` + RBAC)
 
-- **Identity & Settings**: `/branches`, `/users` (invite/membership status), `/users/me/preferences`, `/roles`, `/permissions`, `/settings`, `POST /settings/demo-workspace/reset` (owner-only immutable workspace rotation for `DEMO`/`UAT`; `403 LIVE_WORKSPACE_RESET_FORBIDDEN` on `LIVE`), `/number-sequences`, `/audit-logs`
+- **Identity & Settings**: `/branches` (`GET/POST /branches`, `GET/PATCH/DELETE /branches/:id`), `/users` (invite/membership status), `/users/me/preferences`, `/roles`, `/permissions`, `/settings`, `POST /settings/demo-workspace/reset` (owner-only immutable workspace rotation for `DEMO`/`UAT`; `403 LIVE_WORKSPACE_RESET_FORBIDDEN` on `LIVE`), `/number-sequences`, `/audit-logs`
 - **Catalog & Units (Bilingual `nameSecondary` + Myanmar Unicode Search)**: `/categories`, `/brands`, `/units`, `/products`, `/products/:id/unit-conversions`
 - **Inventory**: `/inventory`, `/inventory/movements`, `/stock-adjustments`
 - **Procurement**: `/suppliers` (bilingual `nameSecondary`), `/purchases`, `POST /purchases/:id/receive` (partial or full), `POST /purchases/:id/cancel`, `POST /purchases/:id/payments`

@@ -1,10 +1,32 @@
 import {
   compareDecimal,
   roundMoney,
+  roundQuantity,
   subtractMoney,
   sumMoney,
   toDecimal,
 } from "@retail-erp/shared-utils";
+
+export const DEFAULT_QUANTITY_DISPLAY_SCALE = 2;
+
+/**
+ * Formats decimal stock quantities with exact half-up rounding to the tenant's
+ * configured quantity scale (0–4 decimals, default 2) across all units.
+ */
+export function formatQuantityDisplay(
+  quantity: string,
+  scale: number = DEFAULT_QUANTITY_DISPLAY_SCALE,
+  unitCode?: string,
+): string {
+  const normalizedScale =
+    Number.isInteger(scale) && scale >= 0 && scale <= 4 ? scale : DEFAULT_QUANTITY_DISPLAY_SCALE;
+  try {
+    const rounded = roundQuantity(quantity, normalizedScale).trim();
+    return unitCode ? `${rounded} ${unitCode}` : rounded;
+  } catch {
+    return unitCode ? `${quantity} ${unitCode}` : quantity;
+  }
+}
 
 /**
  * Formats decimal monetary strings using pure string integer grouping after

@@ -234,7 +234,9 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(createProdDrawer).not.toBeVisible();
 
     // Search by alternate ဝ (\u101d) spelling in Catalog
-    await page.getByLabel("Search products", { exact: true }).fill(alternateWaQuery);
+    await page
+      .getByRole("searchbox", { name: "Search products", exact: true })
+      .fill(alternateWaQuery);
     await expect(page.getByRole("cell", { name: sku, exact: true })).toBeVisible();
     await expect(page.getByText(secondaryEnglishName).first()).toBeVisible();
 
@@ -259,7 +261,9 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByText(/Recorded ADJ-/).first()).toBeVisible();
     await expect(adjustDrawer).not.toBeVisible();
 
-    await page.getByLabel("Search SKU or product", { exact: true }).fill(alternateWaQuery);
+    await page
+      .getByRole("searchbox", { name: "Search SKU or product", exact: true })
+      .fill(alternateWaQuery);
     await expect(page.getByRole("cell", { name: sku, exact: true })).toBeVisible();
 
     // POS Checkout for the new bilingual product

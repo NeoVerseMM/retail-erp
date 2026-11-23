@@ -93,6 +93,7 @@ class StaffProduct {
     required this.isActive,
     this.barcode,
     this.nameSecondary,
+    this.categoryId,
     this.categoryName,
     this.categoryNameSecondary,
     this.brandName,
@@ -106,6 +107,7 @@ class StaffProduct {
   final String? barcode;
   final String name;
   final String? nameSecondary;
+  final String? categoryId;
   final String? categoryName;
   final String? categoryNameSecondary;
   final String? brandName;
@@ -126,6 +128,7 @@ class StaffProduct {
     barcode: json['barcode'] as String?,
     name: json['name'] as String? ?? '',
     nameSecondary: json['nameSecondary'] as String?,
+    categoryId: json['categoryId'] as String?,
     categoryName: json['categoryName'] as String?,
     categoryNameSecondary: json['categoryNameSecondary'] as String?,
     brandName: json['brandName'] as String?,
@@ -550,6 +553,79 @@ class StaffReceiptAllocation {
   );
 }
 
+class StaffShopProfile {
+  const StaffShopProfile({
+    required this.tenantId,
+    required this.slug,
+    required this.name,
+    required this.workspaceMode,
+    required this.defaultCurrency,
+    required this.currencyScale,
+    required this.timezone,
+    this.nameSecondary,
+    this.tagline = '',
+    this.phone = '',
+    this.email = '',
+    this.address = '',
+    this.taxId = '',
+    this.facebookPage = '',
+    this.kbzPayPhone = '',
+    this.kbzPayName = '',
+    this.wavePayPhone = '',
+    this.wavePayName = '',
+    this.receiptHeaderNote = '',
+    this.receiptFooterNote = '',
+  });
+
+  final String tenantId;
+  final String slug;
+  final String name;
+  final String? nameSecondary;
+  final String workspaceMode;
+  final String defaultCurrency;
+  final int currencyScale;
+  final String timezone;
+  final String tagline;
+  final String phone;
+  final String email;
+  final String address;
+  final String taxId;
+  final String facebookPage;
+  final String kbzPayPhone;
+  final String kbzPayName;
+  final String wavePayPhone;
+  final String wavePayName;
+  final String receiptHeaderNote;
+  final String receiptFooterNote;
+
+  bool get hasKbzPay => kbzPayPhone.trim().isNotEmpty;
+  bool get hasWavePay => wavePayPhone.trim().isNotEmpty;
+  bool get hasWalletReceiver => hasKbzPay || hasWavePay;
+
+  factory StaffShopProfile.fromJson(Map<String, dynamic> json) => StaffShopProfile(
+    tenantId: json['tenantId'] as String? ?? '',
+    slug: json['slug'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
+    workspaceMode: json['workspaceMode'] as String? ?? 'LIVE',
+    defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
+    currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
+    timezone: json['timezone'] as String? ?? 'Asia/Yangon',
+    tagline: json['tagline'] as String? ?? '',
+    phone: json['phone'] as String? ?? '',
+    email: json['email'] as String? ?? '',
+    address: json['address'] as String? ?? '',
+    taxId: json['taxId'] as String? ?? '',
+    facebookPage: json['facebookPage'] as String? ?? '',
+    kbzPayPhone: json['kbzPayPhone'] as String? ?? '',
+    kbzPayName: json['kbzPayName'] as String? ?? '',
+    wavePayPhone: json['wavePayPhone'] as String? ?? '',
+    wavePayName: json['wavePayName'] as String? ?? '',
+    receiptHeaderNote: json['receiptHeaderNote'] as String? ?? '',
+    receiptFooterNote: json['receiptFooterNote'] as String? ?? '',
+  );
+}
+
 class StaffReceiptDetail extends StaffReceiptSummary {
   const StaffReceiptDetail({
     required super.id,
@@ -572,7 +648,20 @@ class StaffReceiptDetail extends StaffReceiptSummary {
     this.tenantNameSecondary,
     super.notes,
     this.referenceNo,
+    this.branchAddress,
+    this.branchPhone,
+    this.customerPhone,
     this.footerNote,
+    this.shopTagline,
+    this.shopPhone,
+    this.shopAddress,
+    this.shopTaxId,
+    this.shopFacebookPage,
+    this.kbzPayPhone,
+    this.kbzPayName,
+    this.wavePayPhone,
+    this.wavePayName,
+    this.receiptHeaderNote,
     this.allocatedInvoices = const <StaffReceiptAllocation>[],
   });
 
@@ -582,7 +671,20 @@ class StaffReceiptDetail extends StaffReceiptSummary {
   final String? tenantNameSecondary;
   final String defaultCurrency;
   final int currencyScale;
+  final String? branchAddress;
+  final String? branchPhone;
+  final String? customerPhone;
   final String? footerNote;
+  final String? shopTagline;
+  final String? shopPhone;
+  final String? shopAddress;
+  final String? shopTaxId;
+  final String? shopFacebookPage;
+  final String? kbzPayPhone;
+  final String? kbzPayName;
+  final String? wavePayPhone;
+  final String? wavePayName;
+  final String? receiptHeaderNote;
   final List<StaffReceiptAllocation> allocatedInvoices;
 
   factory StaffReceiptDetail.fromJson(Map<String, dynamic> json) {
@@ -609,7 +711,20 @@ class StaffReceiptDetail extends StaffReceiptSummary {
       tenantNameSecondary: json['tenantNameSecondary'] as String?,
       defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
       currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
+      branchAddress: json['branchAddress'] as String?,
+      branchPhone: json['branchPhone'] as String?,
+      customerPhone: json['customerPhone'] as String?,
       footerNote: json['footerNote'] as String?,
+      shopTagline: json['shopTagline'] as String?,
+      shopPhone: json['shopPhone'] as String?,
+      shopAddress: json['shopAddress'] as String?,
+      shopTaxId: json['shopTaxId'] as String?,
+      shopFacebookPage: json['shopFacebookPage'] as String?,
+      kbzPayPhone: json['kbzPayPhone'] as String?,
+      kbzPayName: json['kbzPayName'] as String?,
+      wavePayPhone: json['wavePayPhone'] as String?,
+      wavePayName: json['wavePayName'] as String?,
+      receiptHeaderNote: json['receiptHeaderNote'] as String?,
       allocatedInvoices: rawAllocs
           .whereType<Map<String, dynamic>>()
           .map(StaffReceiptAllocation.fromJson)

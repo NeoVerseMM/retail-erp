@@ -510,6 +510,18 @@ async function seedDuwunStarWorkspaceBase(
       });
 
       await tx.setting.upsert({
+        where: { tenantId_key: { tenantId: tenant.id, key: "inventory.quantity_scale" } },
+        update: {},
+        create: {
+          id: uuidv7(),
+          tenantId: tenant.id,
+          key: "inventory.quantity_scale",
+          value: { scale: 2 },
+          updatedById: input.staff.ownerId,
+        },
+      });
+
+      await tx.setting.upsert({
         where: { tenantId_key: { tenantId: tenant.id, key: "invoices.void_window_hours" } },
         update: { value: { hours: 24 } },
         create: {
@@ -1984,6 +1996,20 @@ async function main(): Promise<void> {
             tenantId: pilotTenant.id,
             key: "inventory.allow_negative_stock",
             value: { enabled: false },
+            updatedById: ownerUser.id,
+          },
+        });
+
+        await tx.setting.upsert({
+          where: {
+            tenantId_key: { tenantId: pilotTenant.id, key: "inventory.quantity_scale" },
+          },
+          update: {},
+          create: {
+            id: uuidv7(),
+            tenantId: pilotTenant.id,
+            key: "inventory.quantity_scale",
+            value: { scale: 2 },
             updatedById: ownerUser.id,
           },
         });

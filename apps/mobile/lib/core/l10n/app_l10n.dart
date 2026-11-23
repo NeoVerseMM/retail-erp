@@ -287,6 +287,62 @@ class AppL10n {
     required this.checkoutCompletedPrefix,
     required this.updatedStockPrefix,
     required this.syncedQueuedPrefix,
+    // Diagnostics & Server URL
+    required this.serverAndErrorLogsLabel,
+    required this.viewErrorLogsAndServerSettings,
+    required this.diagnosticsTitle,
+    required this.serverConnectionTitle,
+    required this.activeServerUrlLabel,
+    required this.serverUrlInputLabel,
+    required this.serverUrlHint,
+    required this.serverUrlLanHelper,
+    required this.serverUrlInvalidError,
+    required this.customUrlBadge,
+    required this.defaultUrlBadge,
+    required this.saveLabel,
+    required this.resetLabel,
+    required this.testConnectionLabel,
+    required this.connectionSuccessLabel,
+    required this.connectionFailedLabel,
+    required this.serverUrlSavedMessage,
+    required this.serverUrlResetMessage,
+    required this.errorAndNetworkLogsTitle,
+    required this.logFilterAll,
+    required this.logFilterErrors,
+    required this.logFilterHttp,
+    required this.copyLogsLabel,
+    required this.clearLogsLabel,
+    required this.logsCopiedMessage,
+    required this.logsClearedMessage,
+    required this.noLogsTitle,
+    required this.noLogsMessage,
+    // Track A Refactor — Branding, 2-Step POS, Portal & Enriched Receipts
+    required this.loginBrandSubtitle,
+    required this.workspaceLiveTagHint,
+    required this.workspaceTestTagHint,
+    required this.allCategoriesFilter,
+    required this.branchAndCustomerLabel,
+    required this.changeContextLabel,
+    required this.reviewAndCheckoutLabel,
+    required this.posCheckoutSheetTitle,
+    required this.clearCartConfirmTitle,
+    required this.clearCartConfirmMessage,
+    required this.completeSaleLabel,
+    required this.shopWalletReceiverTitle,
+    required this.kbzPayLabel,
+    required this.wavePayLabel,
+    required this.cashTenderedOptionalLabel,
+    required this.cashTenderedHint,
+    required this.exactAmountLabel,
+    required this.changeDueLabel,
+    required this.balanceShortfallLabel,
+    required this.balanceSettledStatus,
+    required this.balanceDueStatus,
+    required this.reviewInvoicesAction,
+    required this.viewInvoicesAction,
+    required this.shopPhoneLabel,
+    required this.shopAddressLabel,
+    required this.walletInfoTitle,
   });
 
   final AppLocaleCode localeCode;
@@ -550,6 +606,60 @@ class AppL10n {
   final String checkoutCompletedPrefix;
   final String updatedStockPrefix;
   final String syncedQueuedPrefix;
+  final String serverAndErrorLogsLabel;
+  final String viewErrorLogsAndServerSettings;
+  final String diagnosticsTitle;
+  final String serverConnectionTitle;
+  final String activeServerUrlLabel;
+  final String serverUrlInputLabel;
+  final String serverUrlHint;
+  final String serverUrlLanHelper;
+  final String serverUrlInvalidError;
+  final String customUrlBadge;
+  final String defaultUrlBadge;
+  final String saveLabel;
+  final String resetLabel;
+  final String testConnectionLabel;
+  final String connectionSuccessLabel;
+  final String connectionFailedLabel;
+  final String serverUrlSavedMessage;
+  final String serverUrlResetMessage;
+  final String errorAndNetworkLogsTitle;
+  final String logFilterAll;
+  final String logFilterErrors;
+  final String logFilterHttp;
+  final String copyLogsLabel;
+  final String clearLogsLabel;
+  final String logsCopiedMessage;
+  final String logsClearedMessage;
+  final String noLogsTitle;
+  final String noLogsMessage;
+  final String loginBrandSubtitle;
+  final String workspaceLiveTagHint;
+  final String workspaceTestTagHint;
+  final String allCategoriesFilter;
+  final String branchAndCustomerLabel;
+  final String changeContextLabel;
+  final String reviewAndCheckoutLabel;
+  final String posCheckoutSheetTitle;
+  final String clearCartConfirmTitle;
+  final String clearCartConfirmMessage;
+  final String completeSaleLabel;
+  final String shopWalletReceiverTitle;
+  final String kbzPayLabel;
+  final String wavePayLabel;
+  final String cashTenderedOptionalLabel;
+  final String cashTenderedHint;
+  final String exactAmountLabel;
+  final String changeDueLabel;
+  final String balanceShortfallLabel;
+  final String balanceSettledStatus;
+  final String balanceDueStatus;
+  final String reviewInvoicesAction;
+  final String viewInvoicesAction;
+  final String shopPhoneLabel;
+  final String shopAddressLabel;
+  final String walletInfoTitle;
 
   static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
 
@@ -628,9 +738,16 @@ class AppL10n {
       ? 'ပြန်ကြိုးစားမှု $retryCount ကြိမ် - $errorMessage'
       : 'Retry $retryCount: $errorMessage';
 
+  String inCartBadgeLabel(String compactQuantity) =>
+      localeCode == AppLocaleCode.my ? 'ဈေးခြင်းထဲ $compactQuantity' : '$compactQuantity in cart';
+
+  String cartBarItemCountLabel(int lineCount) => localeCode == AppLocaleCode.my
+      ? 'ပစ္စည်း $lineCount မျိုး'
+      : '$lineCount ${lineCount == 1 ? 'item' : 'items'}';
+
   static const AppL10n en = AppL10n._(
     localeCode: AppLocaleCode.en,
-    appTitle: 'Retail ERP',
+    appTitle: 'Duwun Star Shop ERP',
     restoringSession: 'Restoring workspace session...',
     sessionExpiredMessage: 'Your session expired. Please sign in again.',
     platformUnsupportedError: 'Platform admin accounts are only supported on the web console.',
@@ -814,7 +931,7 @@ class AppL10n {
     estimatedSubtotalLabel: 'Estimated Subtotal (Syncs on Calculate)',
     paymentMethodTitle: 'Payment Method',
     paymentCash: 'Cash',
-    paymentBankTransfer: 'Bank Transfer',
+    paymentBankTransfer: 'KBZPay / WavePay / Bank',
     paymentCard: 'Card',
     paymentOther: 'Other',
     paymentCreditAccount: 'Credit (AR)',
@@ -884,11 +1001,65 @@ class AppL10n {
     checkoutCompletedPrefix: 'Checkout completed',
     updatedStockPrefix: 'Updated stock balance for',
     syncedQueuedPrefix: 'Synced',
+    serverAndErrorLogsLabel: 'Server & Error Logs',
+    viewErrorLogsAndServerSettings: 'View Error Logs & Server Settings',
+    diagnosticsTitle: 'Diagnostics & Server Logs',
+    serverConnectionTitle: 'Dev Server Connection',
+    activeServerUrlLabel: 'Active Server URL',
+    serverUrlInputLabel: 'Server URL',
+    serverUrlHint: 'http://192.168.100.43:4000',
+    serverUrlLanHelper: 'On a physical phone over Wi-Fi, enter your computer LAN IP (e.g. http://192.168.100.43:4000).',
+    serverUrlInvalidError: 'Enter a valid http:// or https:// URL with a host',
+    customUrlBadge: 'CUSTOM',
+    defaultUrlBadge: 'DEFAULT',
+    saveLabel: 'Save',
+    resetLabel: 'Reset',
+    testConnectionLabel: 'Test Connection',
+    connectionSuccessLabel: 'Connected',
+    connectionFailedLabel: 'Connection failed',
+    serverUrlSavedMessage: 'Server URL saved.',
+    serverUrlResetMessage: 'Server URL reset to build default.',
+    errorAndNetworkLogsTitle: 'Error & Network Logs',
+    logFilterAll: 'All',
+    logFilterErrors: 'Errors',
+    logFilterHttp: 'HTTP',
+    copyLogsLabel: 'Copy',
+    clearLogsLabel: 'Clear',
+    logsCopiedMessage: 'Diagnostics logs copied to clipboard.',
+    logsClearedMessage: 'Logs cleared.',
+    noLogsTitle: 'No Matching Logs',
+    noLogsMessage: 'Network requests, errors, and diagnostics appear here.',
+    loginBrandSubtitle: 'Electronics & Electrical Retail Operations',
+    workspaceLiveTagHint: 'Production store ledger — live customer balances & sales',
+    workspaceTestTagHint: 'Sandbox / Training workspace — safe to test without affecting LIVE',
+    allCategoriesFilter: 'All',
+    branchAndCustomerLabel: 'Branch & Customer',
+    changeContextLabel: 'Change',
+    reviewAndCheckoutLabel: 'Review & Checkout',
+    posCheckoutSheetTitle: 'Review & Complete Sale',
+    clearCartConfirmTitle: 'Clear Cart?',
+    clearCartConfirmMessage: 'Remove all items from the current cart?',
+    completeSaleLabel: 'Complete Sale',
+    shopWalletReceiverTitle: 'Shop Digital Wallet Accounts',
+    kbzPayLabel: 'KBZPay',
+    wavePayLabel: 'WavePay',
+    cashTenderedOptionalLabel: 'Cash Received (Optional)',
+    cashTenderedHint: 'Enter cash handed by customer',
+    exactAmountLabel: 'Exact',
+    changeDueLabel: 'Change Due',
+    balanceShortfallLabel: 'Remaining Shortfall',
+    balanceSettledStatus: 'Account Settled',
+    balanceDueStatus: 'Balance Due',
+    reviewInvoicesAction: 'Review Unpaid Invoices',
+    viewInvoicesAction: 'View Invoices',
+    shopPhoneLabel: 'Shop Phone',
+    shopAddressLabel: 'Shop Address',
+    walletInfoTitle: 'Accepted E-Wallets',
   );
 
   static const AppL10n my = AppL10n._(
     localeCode: AppLocaleCode.my,
-    appTitle: 'Retail ERP',
+    appTitle: 'ဓူဝံကြယ် ဆိုင်စီမံခန့်ခွဲမှု',
     restoringSession: 'လုပ်ငန်းခွင် အချက်အလက် ပြန်လည်ဖွင့်နေသည်...',
     sessionExpiredMessage: 'ဝင်ရောက်ချိန် သက်တမ်းကုန်သွားပါပြီ။ ထပ်မံဝင်ရောက်ပါ။',
     platformUnsupportedError:
@@ -1075,10 +1246,10 @@ class AppL10n {
     estimatedSubtotalLabel: 'ခန့်မှန်းစုစုပေါင်း (တွက်ချက်မှုဖြင့် ညှိမည်)',
     paymentMethodTitle: 'ငွေပေးချေသည့် နည်းလမ်း',
     paymentCash: 'ငွေသား',
-    paymentBankTransfer: 'ဘဏ်လွှဲ',
-    paymentCard: 'ကတ်',
+    paymentBankTransfer: 'KBZPay / WavePay / ဘဏ်လွှဲ',
+    paymentCard: 'ဘဏ်ကတ်',
     paymentOther: 'အခြား',
-    paymentCreditAccount: 'အကြွေးစာရင်း (AR)',
+    paymentCreditAccount: 'အကြွေး',
     receiptNotesOptionalLabel: 'ဖြတ်ပိုင်း မှတ်ချက် (မထည့်လည်းရသည်)',
     receiptNotesHint: 'ကောင်တာ မှတ်ချက် သို့မဟုတ် ပို့ဆောင်ရေး မှတ်ချက်',
     completeCheckoutLabel: 'အရောင်းအတည်ပြုမည်',
@@ -1145,5 +1316,59 @@ class AppL10n {
     checkoutCompletedPrefix: 'အရောင်းပြီးမြောက်ပါပြီ',
     updatedStockPrefix: 'ကုန်လက်ကျန် ပြင်ဆင်ပြီးပါပြီ -',
     syncedQueuedPrefix: 'စောင့်ဆိုင်းအရောင်း',
+    serverAndErrorLogsLabel: 'ဆာဗာနှင့် အမှားမှတ်တမ်းများ',
+    viewErrorLogsAndServerSettings: 'အမှားမှတ်တမ်းနှင့် ဆာဗာဆက်တင် ကြည့်ရန်',
+    diagnosticsTitle: 'စစ်ဆေးချက်နှင့် ဆာဗာမှတ်တမ်းများ',
+    serverConnectionTitle: 'စမ်းသပ်ဆာဗာ ချိတ်ဆက်မှု',
+    activeServerUrlLabel: 'လက်ရှိ ဆာဗာလိပ်စာ',
+    serverUrlInputLabel: 'ဆာဗာလိပ်စာ',
+    serverUrlHint: 'http://192.168.100.43:4000',
+    serverUrlLanHelper: 'Wi-Fi ဖြင့် စမ်းသပ်သော ဖုန်းများသည် ကွန်ပျူတာ၏ LAN IP (ဥပမာ - http://192.168.100.43:4000) ကို ထည့်သုံးပါ။',
+    serverUrlInvalidError: 'မှန်ကန်သော http:// သို့မဟုတ် https:// ဆာဗာလိပ်စာ ထည့်ပါ',
+    customUrlBadge: 'ကိုယ်ပိုင်',
+    defaultUrlBadge: 'မူလ',
+    saveLabel: 'သိမ်းမည်',
+    resetLabel: 'မူလအတိုင်း',
+    testConnectionLabel: 'ချိတ်ဆက်မှု စမ်းသပ်မည်',
+    connectionSuccessLabel: 'ချိတ်ဆက်မှု အောင်မြင်ပါသည်',
+    connectionFailedLabel: 'ချိတ်ဆက်မှု မအောင်မြင်ပါ',
+    serverUrlSavedMessage: 'ဆာဗာလိပ်စာ သိမ်းပြီးပါပြီ။',
+    serverUrlResetMessage: 'ဆာဗာလိပ်စာကို မူလတန်ဖိုးသို့ ပြန်သတ်မှတ်ပြီးပါပြီ။',
+    errorAndNetworkLogsTitle: 'အမှားနှင့် ကွန်ရက်မှတ်တမ်းများ',
+    logFilterAll: 'အားလုံး',
+    logFilterErrors: 'အမှားများ',
+    logFilterHttp: 'HTTP',
+    copyLogsLabel: 'ကူးယူမည်',
+    clearLogsLabel: 'ရှင်းမည်',
+    logsCopiedMessage: 'စစ်ဆေးချက်မှတ်တမ်းများကို ကူးယူပြီးပါပြီ။',
+    logsClearedMessage: 'မှတ်တမ်းများကို ရှင်းလင်းပြီးပါပြီ။',
+    noLogsTitle: 'မှတ်တမ်း မရှိသေးပါ',
+    noLogsMessage: 'ကွန်ရက်တောင်းဆိုမှုများ၊ အမှားများနှင့် စစ်ဆေးချက်များ ဤနေရာတွင် ပေါ်လာပါမည်။',
+    loginBrandSubtitle: 'လျှပ်စစ်နှင့် အီလက်ထရောနစ် လက်လီစီမံခန့်ခွဲမှု',
+    workspaceLiveTagHint: 'ပင်မဆိုင် စာရင်းအစစ် — ဖောက်သည်လက်ကျန်နှင့် အရောင်းအစစ်များ',
+    workspaceTestTagHint: 'စမ်းသပ်လုပ်ငန်းခွင် — LIVE စာရင်းကို မထိခိုက်ဘဲ စမ်းသပ်နိုင်သည်',
+    allCategoriesFilter: 'အားလုံး',
+    branchAndCustomerLabel: 'ဆိုင်ခွဲနှင့် ဖောက်သည်',
+    changeContextLabel: 'ပြောင်းမည်',
+    reviewAndCheckoutLabel: 'စစ်ဆေးပြီး ငွေရှင်းမည်',
+    posCheckoutSheetTitle: 'အရောင်းစစ်ဆေးပြီး ငွေရှင်းမည်',
+    clearCartConfirmTitle: 'ဈေးခြင်းကို ရှင်းမည်လား?',
+    clearCartConfirmMessage: 'လက်ရှိ ဈေးခြင်းထဲမှ ပစ္စည်းအားလုံးကို ဖယ်ရှားမည်လား?',
+    completeSaleLabel: 'အရောင်းအတည်ပြုမည်',
+    shopWalletReceiverTitle: 'ဆိုင် ဒစ်ဂျစ်တယ်ငွေလက်ခံအကောင့်များ',
+    kbzPayLabel: 'KBZPay',
+    wavePayLabel: 'WavePay',
+    cashTenderedOptionalLabel: 'လက်ခံရရှိငွေ (မထည့်လည်းရသည်)',
+    cashTenderedHint: 'ဖောက်သည်ပေးသည့် ငွေပမာဏ ထည့်ပါ',
+    exactAmountLabel: 'အတိအကျ',
+    changeDueLabel: 'ပြန်အမ်းငွေ',
+    balanceShortfallLabel: 'လိုအပ်နေသေးသည့် ငွေ',
+    balanceSettledStatus: 'အကြွေးရှင်းပြီး',
+    balanceDueStatus: 'ပေးချေရန်ကျန်',
+    reviewInvoicesAction: 'မပေးရသေးသော ဘောင်ချာများ ကြည့်ရန်',
+    viewInvoicesAction: 'ဘောင်ချာများ ကြည့်ရန်',
+    shopPhoneLabel: 'ဆိုင်ဖုန်း',
+    shopAddressLabel: 'ဆိုင်လိပ်စာ',
+    walletInfoTitle: 'လက်ခံသော အီးပိုက်ဆံအိတ်များ',
   );
 }

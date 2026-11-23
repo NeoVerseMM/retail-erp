@@ -43,6 +43,7 @@ import {
 export const ALLOWED_SETTING_KEYS = [
   "finance.currency",
   "inventory.allow_negative_stock",
+  "inventory.quantity_scale",
   "tax.default_rate_percent",
   "receipt.footer_note",
   "shop.profile",
@@ -103,6 +104,20 @@ function validateAndNormalizeSetting(
       return {
         key: key as AllowedSettingKey,
         normalizedValue: { enabled },
+      };
+    }
+
+    case "inventory.quantity_scale": {
+      const scale = value["scale"];
+      if (typeof scale !== "number" || !Number.isInteger(scale) || scale < 0 || scale > 4) {
+        throw new ValidationDomainError(
+          "inventory.quantity_scale.scale must be an integer between 0 and 4.",
+          "INVALID_SETTING_VALUE",
+        );
+      }
+      return {
+        key: "inventory.quantity_scale",
+        normalizedValue: { scale },
       };
     }
 

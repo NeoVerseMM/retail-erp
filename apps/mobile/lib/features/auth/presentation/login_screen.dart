@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_l10n.dart';
+import '../../../core/preferences/preferences_controller.dart';
+import '../../../core/preferences/preferences_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -80,6 +82,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final theme = Theme.of(context);
     final colors = context.appColors;
     final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
+    final activeLocale = ref.watch(preferencesControllerProvider.select((s) => s.locale));
     final isBusy = ref.watch(authBusyProvider);
     final actionError = ref.watch(authActionErrorProvider);
 
@@ -121,14 +125,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               children: [
                                 Semantics(
                                   header: true,
-                                  child: Text(l10n.appTitle, style: theme.textTheme.headlineMedium),
+                                  child: Text(
+                                    l10n.appTitle,
+                                    style: AppTypography.withMyanmarSafety(
+                                      theme.textTheme.headlineMedium ??
+                                          AppTypography.displayHero(
+                                            colors.textPrimary,
+                                            myanmar: isMyanmar,
+                                          ),
+                                    ),
+                                  ),
                                 ),
+                                const SizedBox(height: 2),
                                 Text(
                                   _mode == _LoginMode.customer
                                       ? l10n.customerPortalSignIn
                                       : l10n.staffMobileWorkspace,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: colors.textSecondary,
+                                  style: AppTypography.withMyanmarSafety(
+                                    theme.textTheme.bodyMedium?.copyWith(
+                                          color: colors.textSecondary,
+                                        ) ??
+                                        AppTypography.body(
+                                          colors.textSecondary,
+                                          myanmar: isMyanmar,
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  l10n.loginBrandSubtitle,
+                                  style: AppTypography.withMyanmarSafety(
+                                    theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
+                                        AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
                                   ),
                                 ),
                               ],
@@ -137,7 +165,76 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const PreferencesAppBarButton(),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.xl),
+                      const SizedBox(height: AppSpacing.md),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          ChoiceChip(
+                            tooltip: l10n.languageEnglish,
+                            avatar: Icon(
+                              activeLocale == AppLocaleCode.en
+                                  ? Icons.check_circle
+                                  : Icons.translate_outlined,
+                              size: 18,
+                              color: activeLocale == AppLocaleCode.en
+                                  ? colors.accent
+                                  : colors.textSecondary,
+                            ),
+                            label: Text(
+                              'EN',
+                              style: AppTypography.withMyanmarSafety(
+                                AppTypography.label(
+                                  activeLocale == AppLocaleCode.en
+                                      ? colors.accent
+                                      : colors.textPrimary,
+                                  myanmar: true,
+                                ),
+                              ),
+                            ),
+                            selected: activeLocale == AppLocaleCode.en,
+                            showCheckmark: false,
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            onSelected: isBusy
+                                ? null
+                                : (_) => ref
+                                      .read(preferencesControllerProvider.notifier)
+                                      .updatePreferences(locale: AppLocaleCode.en),
+                          ),
+                          ChoiceChip(
+                            tooltip: l10n.languageMyanmar,
+                            avatar: Icon(
+                              activeLocale == AppLocaleCode.my
+                                  ? Icons.check_circle
+                                  : Icons.translate_outlined,
+                              size: 18,
+                              color: activeLocale == AppLocaleCode.my
+                                  ? colors.accent
+                                  : colors.textSecondary,
+                            ),
+                            label: Text(
+                              'မြန်မာ',
+                              style: AppTypography.withMyanmarSafety(
+                                AppTypography.label(
+                                  activeLocale == AppLocaleCode.my
+                                      ? colors.accent
+                                      : colors.textPrimary,
+                                  myanmar: true,
+                                ),
+                              ),
+                            ),
+                            selected: activeLocale == AppLocaleCode.my,
+                            showCheckmark: false,
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            onSelected: isBusy
+                                ? null
+                                : (_) => ref
+                                      .read(preferencesControllerProvider.notifier)
+                                      .updatePreferences(locale: AppLocaleCode.my),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
                       SegmentedButton<_LoginMode>(
                         showSelectedIcon: false,
                         style: SegmentedButton.styleFrom(
@@ -170,6 +267,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         AppErrorBanner(
                           message: actionError,
                           onDismiss: () => ref.read(authControllerProvider.notifier).clearError(),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        AppButton(
+                          label: l10n.viewErrorLogsAndServerSettings,
+                          icon: Icons.bug_report_outlined,
+                          variant: AppButtonVariant.secondary,
+                          fullWidth: true,
+                          onPressed: () => showDiagnosticsSheet(context),
                         ),
                       ],
                       const SizedBox(height: AppSpacing.lg),

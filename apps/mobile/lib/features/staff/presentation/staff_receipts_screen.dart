@@ -76,7 +76,7 @@ class StaffReceiptsScreen extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '${receipt.branchCode} • ${receipt.paymentMethod} • ${DateFormatter.formatDateTime(receipt.issuedAt)}',
+                            '${receipt.branchCode} • ${l10n.paymentOptionLabel(receipt.paymentMethod)} • ${DateFormatter.formatDateTime(receipt.issuedAt)}',
                             style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
                           ),
                           const SizedBox(height: AppSpacing.sm),
@@ -129,7 +129,18 @@ class StaffReceiptDetailScreen extends ConsumerWidget {
             ),
           ),
           data: (detail) {
-            final resolvedTenantSecondary = detail.tenantNameSecondary ?? tenant?.nameSecondary;
+            final resolvedTenantSecondary = dedupDistinctText(
+              detail.tenantNameSecondary ?? tenant?.nameSecondary,
+              <String?>[detail.tenantName],
+            );
+            final resolvedPhone =
+                dedupDistinctText(detail.shopPhone, const <String?>[]) ?? detail.branchPhone;
+            final resolvedAddress =
+                dedupDistinctText(detail.branchAddress, const <String?>[]) ?? detail.shopAddress;
+            final hasWallets =
+                (detail.kbzPayPhone != null && detail.kbzPayPhone!.trim().isNotEmpty) ||
+                (detail.wavePayPhone != null && detail.wavePayPhone!.trim().isNotEmpty);
+
             return ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
@@ -143,15 +154,16 @@ class StaffReceiptDetailScreen extends ConsumerWidget {
                         trailing: AppStatusBadge.paymentStatus(detail.paymentStatus),
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      AppBilingualName(
-                        primary:
+                      AppReceiptShopHeader(
+                        shopTitle:
                             '${detail.tenantName} • ${formatInlineBilingual(detail.branchName, detail.branchNameSecondary)}',
-                        secondary: resolvedTenantSecondary,
-                        primaryStyle: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.textSecondary,
-                        ),
+                        shopSecondary: resolvedTenantSecondary,
+                        tagline: detail.shopTagline,
+                        headerNote: detail.receiptHeaderNote,
+                        phone: resolvedPhone,
+                        address: resolvedAddress,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xs),
                       AppBilingualName(
                         primary: '${detail.customerName} (${detail.customerCode})',
                         secondary: detail.customerNameSecondary,
@@ -163,7 +175,10 @@ class StaffReceiptDetailScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       AppKeyValueRow(label: l10n.paymentNumberLabel, value: detail.paymentNumber),
-                      AppKeyValueRow(label: l10n.methodShortLabel, value: detail.paymentMethod),
+                      AppKeyValueRow(
+                        label: l10n.methodShortLabel,
+                        value: l10n.paymentOptionLabel(detail.paymentMethod),
+                      ),
                       if (detail.referenceNo != null && detail.referenceNo!.isNotEmpty)
                         AppKeyValueRow(label: l10n.referenceNoLabel, value: detail.referenceNo!),
                       AppKeyValueRow(
@@ -174,6 +189,15 @@ class StaffReceiptDetailScreen extends ConsumerWidget {
                           currency: detail.defaultCurrency,
                         ),
                       ),
+                      if (hasWallets) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        AppReceiptWalletCard(
+                          kbzPayPhone: detail.kbzPayPhone,
+                          kbzPayName: detail.kbzPayName,
+                          wavePayPhone: detail.wavePayPhone,
+                          wavePayName: detail.wavePayName,
+                        ),
+                      ],
                       if (detail.notes != null && detail.notes!.trim().isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.sm),
                         Text(

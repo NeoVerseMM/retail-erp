@@ -23,7 +23,8 @@ import { Label } from "@/components/ui/label";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { formatMoneyDisplay } from "@/lib/money";
+import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
+import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -41,6 +42,7 @@ export default function AdminInventoryPage() {
   const canReadProducts = hasPermission("products.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
+  const quantityScale = useTenantQuantityScale();
 
   const [branchFilter, setBranchFilter] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -176,7 +178,7 @@ export default function AdminInventoryPage() {
       setNotes("");
       setAdjustDrawerOpen(false);
       setFeedbackError(null);
-      const message = `Recorded ${created.adjustmentNumber} (${created.quantityDelta} ${created.sku}).`;
+      const message = `Recorded ${created.adjustmentNumber} (${formatQuantityDisplay(created.quantityDelta, quantityScale)} ${created.sku}).`;
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
@@ -330,7 +332,11 @@ export default function AdminInventoryPage() {
                       <td data-label="On Hand" className="whitespace-nowrap">
                         <div className="flex flex-wrap items-center gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
                           <span>
-                            {bal.quantityOnHand} {bal.baseUnitCode}
+                            {formatQuantityDisplay(
+                              bal.quantityOnHand,
+                              quantityScale,
+                              bal.baseUnitCode,
+                            )}
                           </span>
                           {bal.isLowStock ? (
                             <StatusBadge status="LOW_STOCK" label={localizeStatus("LOW_STOCK")} />
@@ -341,7 +347,7 @@ export default function AdminInventoryPage() {
                         data-label="Reorder"
                         className="font-mono text-xs whitespace-nowrap tabular-nums"
                       >
-                        {bal.reorderLevel} {bal.baseUnitCode}
+                        {formatQuantityDisplay(bal.reorderLevel, quantityScale, bal.baseUnitCode)}
                       </td>
                       <td
                         data-label="WAC Cost"
@@ -416,13 +422,13 @@ export default function AdminInventoryPage() {
                         data-label="Delta"
                         className="font-mono text-xs whitespace-nowrap tabular-nums"
                       >
-                        {mov.quantityDelta}
+                        {formatQuantityDisplay(mov.quantityDelta, quantityScale)}
                       </td>
                       <td
                         data-label="Balance After"
                         className="font-mono text-xs whitespace-nowrap tabular-nums"
                       >
-                        {mov.balanceAfter}
+                        {formatQuantityDisplay(mov.balanceAfter, quantityScale)}
                       </td>
                       <td
                         data-label="Unit Cost"
@@ -502,7 +508,7 @@ export default function AdminInventoryPage() {
               </option>
               {(selectedProductDetailQuery.data?.unitConversions ?? []).map((conv) => (
                 <option key={conv.unitId} value={conv.unitId}>
-                  {conv.unitCode} (× {conv.factorToBase})
+                  {conv.unitCode} (× {formatQuantityDisplay(conv.factorToBase, quantityScale)})
                 </option>
               ))}
             </select>

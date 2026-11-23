@@ -31,13 +31,84 @@ enum PosPaymentOption {
   String localizedLabel(AppL10n l10n) => l10n.paymentOptionLabel(apiValue);
 }
 
-List<StaffProduct> filterStaffProducts(List<StaffProduct> products, String query) {
-  if (query.trim().isEmpty) {
+@immutable
+class PosCashTenderSummary {
+  const PosCashTenderSummary({
+    required this.isValid,
+    this.tendered,
+    this.changeDue,
+    this.balanceDue,
+  });
+
+  final bool isValid;
+  final Decimal? tendered;
+  final Decimal? changeDue;
+  final Decimal? balanceDue;
+}
+
+/// Computes exact [Decimal] change due or remaining shortfall for optional cash tendered display.
+PosCashTenderSummary calculatePosCashTender({
+  required String grandTotal,
+  required String tenderedInput,
+}) {
+  final trimmed = tenderedInput.replaceAll(',', '').trim();
+  if (trimmed.isEmpty) {
+    return const PosCashTenderSummary(isValid: false);
+  }
+  final parsedTender = MoneyFormatter.tryParse(trimmed);
+  final parsedTotal = MoneyFormatter.tryParse(grandTotal);
+  if (parsedTender == null || parsedTotal == null || parsedTender < Decimal.zero) {
+    return const PosCashTenderSummary(isValid: false);
+  }
+  if (parsedTender >= parsedTotal) {
+    return PosCashTenderSummary(
+      isValid: true,
+      tendered: parsedTender,
+      changeDue: parsedTender - parsedTotal,
+      balanceDue: Decimal.zero,
+    );
+  }
+  return PosCashTenderSummary(
+    isValid: true,
+    tendered: parsedTender,
+    changeDue: Decimal.zero,
+    balanceDue: parsedTotal - parsedTender,
+  );
+}
+
+bool _matchesCategory(StaffProduct product, StaffCategory category) {
+  if (product.categoryId != null && product.categoryId!.isNotEmpty) {
+    return product.categoryId == category.id;
+  }
+  final target = normalizeMyanmarSearchText(category.name);
+  final targetSecondary = normalizeMyanmarSearchText(category.nameSecondary ?? '');
+  final prodCat = normalizeMyanmarSearchText(product.categoryName ?? '');
+  final prodCatSec = normalizeMyanmarSearchText(product.categoryNameSecondary ?? '');
+  if (prodCat.isEmpty && prodCatSec.isEmpty) {
+    return false;
+  }
+  return (target.isNotEmpty && (prodCat == target || prodCatSec == target)) ||
+      (targetSecondary.isNotEmpty && (prodCat == targetSecondary || prodCatSec == targetSecondary));
+}
+
+List<StaffProduct> filterStaffProducts(
+  List<StaffProduct> products,
+  String query, {
+  StaffCategory? category,
+}) {
+  final hasQuery = query.trim().isNotEmpty;
+  if (!hasQuery && category == null) {
     return products;
   }
   return products
-      .where(
-        (product) => buildMyanmarSearchMatch(query, <String?>[
+      .where((product) {
+        if (category != null && !_matchesCategory(product, category)) {
+          return false;
+        }
+        if (!hasQuery) {
+          return true;
+        }
+        return buildMyanmarSearchMatch(query, <String?>[
           product.name,
           product.nameSecondary,
           product.sku,
@@ -46,8 +117,8 @@ List<StaffProduct> filterStaffProducts(List<StaffProduct> products, String query
           product.categoryNameSecondary,
           product.brandName,
           product.brandNameSecondary,
-        ]),
-      )
+        ]);
+      })
       .toList(growable: false);
 }
 
@@ -221,6 +292,41 @@ final staffInvoiceStatusFilterProvider =
       StaffInvoiceStatusFilterNotifier.new,
     );
 
+class StaffSelectedCategoryIdNotifier extends Notifier<String?> {
+  @override
+  String? build() {
+    _staffScopeKey(ref);
+    return null;
+  }
+
+  void select(String? categoryId) {
+    state = categoryId;
+  }
+}
+
+final staffSelectedCategoryIdProvider = NotifierProvider<StaffSelectedCategoryIdNotifier, String?>(
+  StaffSelectedCategoryIdNotifier.new,
+);
+
+final staffShopProfileProvider = FutureProvider.autoDispose<StaffShopProfile?>((ref) async {
+  _staffScopeKey(ref);
+  try {
+    return await ref.read(staffRepositoryProvider).getShopProfile();
+  } catch (_) {
+    return null;
+  }
+});
+
+final staffCategoriesProvider = FutureProvider.autoDispose<List<StaffCategory>>((ref) async {
+  _staffScopeKey(ref);
+  try {
+    final items = await ref.read(staffRepositoryProvider).listCategories();
+    return items.where((c) => c.isActive).toList(growable: false);
+  } catch (_) {
+    return const <StaffCategory>[];
+  }
+});
+
 final staffBranchesProvider = FutureProvider.autoDispose<List<StaffBranch>>((ref) async {
   _staffScopeKey(ref);
   return ref.read(staffRepositoryProvider).listBranches();
@@ -229,6 +335,18 @@ final staffBranchesProvider = FutureProvider.autoDispose<List<StaffBranch>>((ref
 final staffProductsProvider = FutureProvider.autoDispose<List<StaffProduct>>((ref) async {
   final scopeKey = _staffScopeKey(ref);
   final search = ref.watch(staffProductSearchProvider);
+  final selectedCategoryId = ref.watch(staffSelectedCategoryIdProvider);
+  final categories = ref.watch(staffCategoriesProvider).asData?.value ?? const <StaffCategory>[];
+  StaffCategory? selectedCategory;
+  if (selectedCategoryId != null && selectedCategoryId.isNotEmpty) {
+    for (final cat in categories) {
+      if (cat.id == selectedCategoryId) {
+        selectedCategory = cat;
+        break;
+      }
+    }
+  }
+
   final cache = ref.read(_staffCatalogCacheProvider);
   final repo = ref.read(staffRepositoryProvider);
 
@@ -236,21 +354,21 @@ final staffProductsProvider = FutureProvider.autoDispose<List<StaffProduct>>((re
     final items = await repo.listProducts(search: search);
     if (search.trim().isEmpty) {
       cache.byScope[scopeKey] = items;
-      return items;
+      return filterStaffProducts(items, search, category: selectedCategory);
     }
-    final filtered = filterStaffProducts(items, search);
+    final filtered = filterStaffProducts(items, search, category: selectedCategory);
     if (filtered.isNotEmpty) {
       return filtered;
     }
     final cached = cache.byScope[scopeKey];
     if (cached != null) {
-      return filterStaffProducts(cached, search);
+      return filterStaffProducts(cached, search, category: selectedCategory);
     }
     return filtered;
   } on NetworkFailure {
     final cached = cache.byScope[scopeKey];
     if (cached != null) {
-      return filterStaffProducts(cached, search);
+      return filterStaffProducts(cached, search, category: selectedCategory);
     }
     rethrow;
   }

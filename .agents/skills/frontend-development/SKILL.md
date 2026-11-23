@@ -18,3 +18,9 @@ Use this skill when building or updating pages, layouts, forms, and components i
 7. **Implement Authorization-Aware Navigation**: Filter navigation menus and action buttons by backend-returned user permissions/audience while recognizing backend RBAC guards remain authoritative.
 8. **Ensure Responsive & Accessible Design**: Verify keyboard navigation, semantic landmarks, labels, contrast, and clean mobile/tablet POS/admin responsiveness.
 9. **Add & Run Tests**: Add Vitest unit/component tests and Playwright E2E tests covering critical flows and surface isolation; verify `typecheck`, `lint`, `test`, and `next build`.
+
+## Product-Design Quality Gate
+
+Before implementation, apply `.agents/skills/human-centered-ui-ux/SKILL.md`. State the primary staff task, urgency, error cost, and screen states before choosing a layout. Reuse semantic ERP patterns—metrics, worklists, tables, forms, inspectors, and recovery states—rather than treating every group as an interchangeable card.
+
+Do not reproduce Dribbble/Figma gallery compositions or use decorative gradients, charts, badges, illustrations, motion, or icon-only critical actions without a user-task reason. Screen changes must make the location, attention-required state, and next safe action understandable at a glance. Inspect the final hierarchy at standard laptop and narrow widths, including keyboard flow and localized/Burmese text stress.

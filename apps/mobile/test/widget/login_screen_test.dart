@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:retail_erp_mobile/app.dart';
 import 'package:retail_erp_mobile/core/di/core_providers.dart';
 import 'package:retail_erp_mobile/core/errors/app_failure.dart';
+import 'package:retail_erp_mobile/core/l10n/app_l10n.dart';
 import 'package:retail_erp_mobile/core/offline/offline_checkout_queue.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 import 'package:retail_erp_mobile/core/theme/app_theme.dart';
@@ -142,6 +144,7 @@ void main() {
       () =>
           repo.staffLogin(email: 'owner@demo.local', password: 'wrong-password', tenantSlug: null),
     ).thenAnswer((_) async => _staffSession());
+    await tester.ensureVisible(find.text('Sign In to Staff Mode'));
     await tester.tap(find.text('Sign In to Staff Mode'));
     await tester.pumpAndSettle();
   });
@@ -232,9 +235,67 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text(AppL10n.en.workspaceLiveTagHint), findsOneWidget);
       await expectAccessible(tester);
     } finally {
       handle.dispose();
     }
   });
+
+  testWidgets(
+    'Login displays Duwun Star Shop ERP branding & pre-login EN/MY chip toggles locale cleanly',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final handle = tester.ensureSemantics();
+      try {
+        final repo = MockAuthRepository();
+        when(() => repo.restoreSession()).thenAnswer((_) async => null);
+
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authRepositoryProvider.overrideWithValue(repo),
+              tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+              offlineQueueProvider.overrideWithValue(
+                OfflineCheckoutQueue(prefsFactory: SharedPreferences.getInstance),
+              ),
+            ],
+            child: const MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: RetailErpApp(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(AppL10n.en.appTitle), findsOneWidget);
+        expect(find.text(AppL10n.en.loginBrandSubtitle), findsOneWidget);
+        expect(find.byTooltip(AppL10n.en.languageEnglish), findsOneWidget);
+        await expectAccessible(tester);
+
+        final myChip = find.widgetWithText(ChoiceChip, 'မြန်မာ');
+        await Scrollable.ensureVisible(tester.element(myChip), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(myChip);
+        await tester.pumpAndSettle();
+
+        expect(find.text(AppL10n.my.appTitle), findsOneWidget);
+        expect(find.text(AppL10n.my.customerPortalSignIn), findsOneWidget);
+        await expectAccessible(tester);
+
+        final enChip = find.widgetWithText(ChoiceChip, 'EN');
+        await Scrollable.ensureVisible(tester.element(enChip), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(enChip);
+        await tester.pumpAndSettle();
+        expect(find.text(AppL10n.en.customerPortalSignIn), findsOneWidget);
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
 }

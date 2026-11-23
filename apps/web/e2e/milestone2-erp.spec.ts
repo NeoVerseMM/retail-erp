@@ -100,9 +100,9 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await expect(page.getByText(/Recorded ADJ-/).first()).toBeVisible();
   await expect(adjustDrawer).not.toBeVisible();
 
-  // Search balances to verify 90.0000 MTR on hand and 500 MMK WAC
-  await page.getByLabel("Search SKU or product", { exact: true }).fill(sku);
-  await expect(page.getByRole("cell", { name: "90.0000 MTR" })).toBeVisible();
+  // Search balances to verify 90.00 MTR on hand and 500 MMK WAC
+  await page.getByRole("searchbox", { name: "Search SKU or product", exact: true }).fill(sku);
+  await expect(page.getByRole("cell", { name: "90.00 MTR" })).toBeVisible();
 
   // 5. Navigate to Purchases (/admin/purchases): create supplier, create Draft PO, receive & pay
   await page.getByRole("link", { name: "Suppliers & Purchases", exact: true }).click();

@@ -67,6 +67,9 @@ export class TenantSettingsResponseDto {
   @ApiProperty({ example: 0 })
   readonly currencyScale!: number;
 
+  @ApiProperty({ example: 2, minimum: 0, maximum: 4 })
+  readonly quantityScale!: number;
+
   @ApiProperty({ example: "Asia/Yangon" })
   readonly timezone!: string;
 
@@ -163,6 +166,9 @@ export class ShopProfileResponseDto {
 
   @ApiProperty({ example: 0 })
   readonly currencyScale!: number;
+
+  @ApiProperty({ example: 2, minimum: 0, maximum: 4 })
+  readonly quantityScale!: number;
 
   @ApiProperty({ example: "Asia/Yangon" })
   readonly timezone!: string;

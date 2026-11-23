@@ -1,14 +1,28 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import {
@@ -91,6 +105,7 @@ export class BranchesController {
   @ApiOperation({ summary: "Create a new shop branch" })
   @ApiCreatedResponse({ type: BranchItemDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
   async createBranch(
     @CurrentPrincipal() principal: StaffTenantContext,
     @Body() body: CreateBranchDto,
@@ -104,6 +119,7 @@ export class BranchesController {
   @ApiOperation({ summary: "Update branch details or default status" })
   @ApiOkResponse({ type: BranchItemDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
   async updateBranch(
     @CurrentPrincipal() principal: StaffTenantContext,
     @Param("id", ParseUUIDPipe) id: string,
@@ -111,5 +127,22 @@ export class BranchesController {
   ): Promise<BranchItemDto> {
     const updated = await this.branchesService.updateBranch(principal, id, body);
     return toBranchDto(updated);
+  }
+
+  @Delete(":id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions("branches.write")
+  @ApiOperation({ summary: "Delete an unused, non-default shop branch" })
+  @ApiNoContentResponse({ description: "Branch deleted" })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async deleteBranch(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.branchesService.deleteBranch(principal, id);
   }
 }

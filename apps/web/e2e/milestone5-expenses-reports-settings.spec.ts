@@ -116,9 +116,17 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expect(page.getByRole("heading", { name: "Shop Profile & System Settings" })).toBeVisible();
 
   const fiscalCard = page.locator("#settings-fiscal");
+  const quantityScaleInput = fiscalCard.getByLabel("Quantity Decimal Scale (0–4)");
+  await expect(quantityScaleInput).toHaveValue("2");
+  await quantityScaleInput.fill("3");
   await fiscalCard.getByLabel(/Receipt Footer Note/).fill(`Pilot Footer ${uniqueSuffix}`);
   await fiscalCard.getByRole("button", { name: "Save Settings" }).click();
   await expect(page.getByText("Saved tenant configuration settings.").first()).toBeVisible();
+  await expect(quantityScaleInput).toHaveValue("3");
+  await quantityScaleInput.fill("2");
+  await fiscalCard.getByRole("button", { name: "Save Settings" }).click();
+  await expect(page.getByText("Saved tenant configuration settings.").first()).toBeVisible();
+  await expect(quantityScaleInput).toHaveValue("2");
 
   const expenseSeqRow = page
     .getByRole("region", { name: /Document Number Sequences/i })

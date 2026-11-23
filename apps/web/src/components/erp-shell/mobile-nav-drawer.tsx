@@ -183,13 +183,22 @@ export function MobileNavDrawer({
                               href={mod.href}
                               aria-current={active ? "page" : undefined}
                               onClick={() => dialogRef.current?.close("navigate")}
-                              className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                              className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
                                 active
-                                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                                  : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                                  ? "bg-sky-50 font-semibold text-sky-950 ring-1 ring-sky-200/80 dark:bg-sky-950/60 dark:text-sky-100 dark:ring-sky-800/70"
+                                  : "font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
                               }`}
                             >
-                              <Icon className="size-4 shrink-0" aria-hidden="true" />
+                              {active ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute inset-y-1.5 start-0.5 w-[3px] rounded-full bg-sky-700 dark:bg-sky-400"
+                                />
+                              ) : null}
+                              <Icon
+                                className={`size-4 shrink-0 ${active ? "text-sky-700 dark:text-sky-400" : ""}`}
+                                aria-hidden="true"
+                              />
                               <span className="truncate">{t.nav[mod.key]}</span>
                             </Link>
                           </li>

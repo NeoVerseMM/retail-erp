@@ -212,7 +212,7 @@ export function AdminUtilityBar({
             data-testid="command-palette-trigger"
             onClick={onOpenCommandPalette}
             aria-label={t.shell.commandPaletteTitle}
-            className="min-h-8 gap-1.5 px-2.5 text-xs leading-snug"
+            className="min-h-8 gap-1.5 px-2.5 text-xs leading-snug 2xl:gap-2.5"
           >
             <Search className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="hidden 2xl:inline">{t.shell.commandPaletteButton}</span>

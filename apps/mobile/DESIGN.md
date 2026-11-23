@@ -11,6 +11,10 @@ This specification defines the mandatory visual language, Material 3 design toke
 - **Accessible by Construction**: Minimum `48 x 48 dp` interactive touch targets, WCAG AA text contrast (`>= 4.5:1`), explicit semantic labels for screen readers, non-color-only status indicators (icon + text), and layout resilience up to `2.0x` system text scaling.
 - **Flat Surface Hierarchy**: `1 dp` hairline borders over subtle canvas shifts instead of heavy drop shadows, mirroring the clean architectural discipline of the Staff Admin Web ERP.
 
+### Human-Centered Quality Gate
+
+Every screen serves an identifiable retail task, not a visual trend. A user must be able to identify where they are, what needs attention, and the next safe action at a glance. Use platform-native navigation, task-relevant hierarchy, and shared semantic components; do not add gradients, glass effects, decorative charts, generic metric cards, or extra rounded containers unless they improve a documented task. Gallery references can inform visual tone only—they never replace usability, accessibility, Myanmar typography, or operational state design.
+
 ---
 
 ## 2. Color Tokens (Light & Dark Material 3)

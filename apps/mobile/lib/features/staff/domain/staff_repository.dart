@@ -1,6 +1,8 @@
 import 'staff_models.dart';
 
 abstract interface class StaffRepository {
+  Future<StaffShopProfile?> getShopProfile();
+
   Future<List<StaffBranch>> listBranches();
 
   Future<List<StaffCategory>> listCategories();

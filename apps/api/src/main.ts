@@ -18,8 +18,9 @@ async function bootstrap(): Promise<void> {
   }
 
   const port = Number(process.env["API_PORT"] ?? "4000");
-  await app.listen(port);
-  logger.log(`Retail ERP API listening on port ${port}`);
+  const host = process.env["API_HOST"] ?? "0.0.0.0";
+  await app.listen(port, host);
+  logger.log(`Retail ERP API listening on http://${host}:${port}`);
 }
 
 void bootstrap();

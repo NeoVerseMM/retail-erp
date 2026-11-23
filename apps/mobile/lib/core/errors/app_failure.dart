@@ -91,19 +91,24 @@ AppFailure mapDioException(DioException error) {
     case DioExceptionType.receiveTimeout:
     case DioExceptionType.transformTimeout:
     case DioExceptionType.connectionError:
-      return const NetworkFailure();
+      return _mapConnectionFailure(error);
     case DioExceptionType.cancel:
-      return const NetworkFailure(message: 'Request cancelled.', code: 'REQUEST_CANCELLED');
+      return NetworkFailure(
+        message: 'Request cancelled.',
+        code: 'REQUEST_CANCELLED',
+        requestId: error.requestOptions.headers['x-request-id']?.toString(),
+      );
     case DioExceptionType.badCertificate:
-      return const NetworkFailure(
+      return NetworkFailure(
         message: 'TLS certificate verification failed.',
         code: 'TLS_ERROR',
+        requestId: error.requestOptions.headers['x-request-id']?.toString(),
       );
     case DioExceptionType.unknown:
     case DioExceptionType.badResponse:
       final response = error.response;
       if (response == null) {
-        return const NetworkFailure();
+        return _mapConnectionFailure(error);
       }
       final status = response.statusCode;
       final data = response.data;
@@ -135,6 +140,62 @@ AppFailure mapDioException(DioException error) {
         _ => ServerFailure(message: message, code: code, statusCode: status, requestId: requestId),
       };
   }
+}
+
+String _formatFailureTarget(Uri uri) {
+  if (uri.scheme.isEmpty || uri.host.isEmpty) {
+    return '';
+  }
+  final isDefaultPort =
+      !uri.hasPort ||
+      (uri.scheme == 'http' && uri.port == 80) ||
+      (uri.scheme == 'https' && uri.port == 443);
+  return isDefaultPort ? '${uri.scheme}://${uri.host}' : '${uri.scheme}://${uri.host}:${uri.port}';
+}
+
+NetworkFailure _mapConnectionFailure(DioException error) {
+  final uri = error.requestOptions.uri;
+  final target = _formatFailureTarget(uri);
+  final requestId = error.requestOptions.headers['x-request-id']?.toString();
+  final rawDetail = '${error.error ?? ''} ${error.message ?? ''}'.toLowerCase();
+
+  if (rawDetail.contains('cleartext')) {
+    final targetLabel = target.isEmpty ? 'the server' : target;
+    return NetworkFailure(
+      message:
+          'HTTP cleartext connection to $targetLabel was blocked. Use a debug build for LAN HTTP or switch to an https:// URL in Server & Error Logs.',
+      requestId: requestId,
+    );
+  }
+
+  if (uri.host == '10.0.2.2') {
+    return NetworkFailure(
+      message:
+          'Emulator address $target is not reachable from a physical phone. Open Server & Error Logs to set your computer LAN IP (e.g. http://192.168.x.x:4000).',
+      requestId: requestId,
+    );
+  }
+
+  final isTimeout =
+      error.type == DioExceptionType.connectionTimeout ||
+      error.type == DioExceptionType.sendTimeout ||
+      error.type == DioExceptionType.receiveTimeout ||
+      error.type == DioExceptionType.transformTimeout;
+  if (isTimeout) {
+    return NetworkFailure(
+      message: target.isNotEmpty
+          ? 'Connection timed out reaching $target. Check Wi-Fi and open Server & Error Logs for details.'
+          : 'Connection timed out reaching server. Check Wi-Fi and open Server & Error Logs for details.',
+      requestId: requestId,
+    );
+  }
+
+  return NetworkFailure(
+    message: target.isNotEmpty
+        ? 'Unable to reach server at $target. Check Wi-Fi and open Server & Error Logs for details.'
+        : 'Unable to reach server. Check your connection and try again.',
+    requestId: requestId,
+  );
 }
 
 String describeFailure(Object error) {

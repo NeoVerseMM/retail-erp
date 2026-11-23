@@ -1,9 +1,21 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -57,6 +69,8 @@ export class RolesController {
   @RequirePermissions("roles.write")
   @ApiOperation({ summary: "Create a custom tenant role" })
   @ApiCreatedResponse({ type: RoleItemDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
   async createRole(
     @CurrentPrincipal() principal: StaffTenantContext,
@@ -70,6 +84,8 @@ export class RolesController {
   @RequirePermissions("roles.write")
   @ApiOperation({ summary: "Update role metadata, discount ceiling, or permissions" })
   @ApiOkResponse({ type: RoleItemDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   async updateRole(
     @CurrentPrincipal() principal: StaffTenantContext,
@@ -78,5 +94,21 @@ export class RolesController {
   ): Promise<RoleItemDto> {
     const updated = await this.rolesService.updateRole(principal, id, body);
     return toRoleDto(updated);
+  }
+
+  @Delete(":id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions("roles.write")
+  @ApiOperation({ summary: "Delete an unused custom tenant role" })
+  @ApiNoContentResponse({ description: "Custom role deleted" })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  async deleteRole(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.rolesService.deleteRole(principal, id);
   }
 }

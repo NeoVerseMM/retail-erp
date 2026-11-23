@@ -196,6 +196,9 @@ Running `prisma:seed` ([apps/api/prisma/seed.ts](../../apps/api/prisma/seed.ts))
 
 ### Baseline Regression Shop (`pilot-electronics`)
 
+> [!TIP]
+> For a complete credential directory (Owner, Manager, Cashier, Customer Portal across `LIVE` / `UAT` / `DEMO`), physical-phone Wi-Fi diagnostics setup, and **visual Mermaid testing flow diagrams**, see [LOCAL_TESTING_ACCOUNTS_AND_FLOWS.md](./LOCAL_TESTING_ACCOUNTS_AND_FLOWS.md).
+
 - **Staff Admin Web (`http://localhost:3000`) & Mobile Staff Mode**:
   - **Email**: `owner@pilot-electronics.local`
   - **Password**: `DevAdmin#2026!` _(or `SEED_ADMIN_PASSWORD` if customized in `.env`)_

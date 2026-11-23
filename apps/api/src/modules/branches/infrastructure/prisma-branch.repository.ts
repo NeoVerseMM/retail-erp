@@ -1,9 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
-import { ConflictDomainError } from "../../../common/domain/domain-error.js";
+import { ConflictDomainError, NotFoundDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
-import type { BranchRecord, BranchRepositoryPort } from "../domain/branch.repository.js";
+import type {
+  BranchLinkedUsageSummary,
+  BranchRecord,
+  BranchRepositoryPort,
+} from "../domain/branch.repository.js";
 
 @Injectable()
 export class PrismaBranchRepository implements BranchRepositoryPort {
@@ -109,6 +113,7 @@ export class PrismaBranchRepository implements BranchRepositoryPort {
       readonly phone?: string | null;
       readonly isDefault?: boolean;
       readonly isActive?: boolean;
+      readonly archivedAt?: Date | null;
     },
   ): Promise<BranchRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
@@ -116,5 +121,69 @@ export class PrismaBranchRepository implements BranchRepositoryPort {
       where: { id },
       data: patch,
     });
+  }
+
+  async countLinkedUsage(id: string): Promise<BranchLinkedUsageSummary> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.branch.findUnique({
+      where: { id },
+      select: {
+        _count: {
+          select: {
+            roleAssignments: true,
+            numberSequences: true,
+            inventoryBalances: true,
+            inventoryMovements: true,
+            stockAdjustments: true,
+            purchases: true,
+            sales: true,
+            invoices: true,
+            discountOverrideApprovals: true,
+            payments: true,
+            salesReturns: true,
+            expenses: true,
+          },
+        },
+      },
+    });
+
+    if (!row) {
+      return {
+        roleAssignments: 0,
+        numberSequences: 0,
+        inventoryBalances: 0,
+        inventoryMovements: 0,
+        stockAdjustments: 0,
+        purchases: 0,
+        sales: 0,
+        invoices: 0,
+        discountOverrideApprovals: 0,
+        payments: 0,
+        salesReturns: 0,
+        expenses: 0,
+      };
+    }
+
+    return row._count;
+  }
+
+  async deleteById(id: string): Promise<void> {
+    try {
+      const tx = this.unitOfWork.getActiveTransaction();
+      await tx.branch.delete({ where: { id } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === "P2003") {
+          throw new ConflictDomainError(
+            "Cannot delete branch because it has linked shop records. Deactivate the branch instead.",
+            "BRANCH_IN_USE",
+          );
+        }
+        if (error.code === "P2025") {
+          throw new NotFoundDomainError(`Branch "${id}" not found.`, "BRANCH_NOT_FOUND");
+        }
+      }
+      throw error;
+    }
   }
 }

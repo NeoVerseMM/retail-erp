@@ -13,6 +13,7 @@ import type { components } from "@retail-erp/api-client";
 import {
   ArchiveRestore,
   Calculator,
+  CheckCircle2,
   CreditCard,
   Minus,
   PauseCircle,
@@ -39,7 +40,13 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { computeTenderSettlement, formatMoneyDisplay } from "@/lib/money";
+import {
+  computeTenderSettlement,
+  DEFAULT_QUANTITY_DISPLAY_SCALE,
+  formatMoneyDisplay,
+  formatQuantityDisplay,
+} from "@/lib/money";
+import { BRANCH_QUERY_KEYS } from "@/lib/query-keys";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -74,6 +81,14 @@ function parseSafePositiveAmount(raw: string): string | null {
   }
 }
 
+function formatQuantityCue(raw: string): string {
+  try {
+    return toDecimal(raw).toString();
+  } catch {
+    return raw;
+  }
+}
+
 function stepQuantity(rawQty: string, delta: 1 | -1): string {
   try {
     const updated =
@@ -98,6 +113,7 @@ export default function PosPage() {
   const canReadBranches = hasPermission("branches.read");
   const canReadCustomers = hasPermission("customers.read");
   const canReadProducts = hasPermission("products.read");
+  const canReadInventory = hasPermission("inventory.read");
   const canReadSales = hasPermission("sales.read");
 
   const lineCounterRef = useRef(1);
@@ -141,7 +157,7 @@ export default function PosPage() {
   const currencyScale = session?.tenant?.currencyScale ?? 0;
 
   const branchesQuery = useQuery({
-    queryKey: ["branches"],
+    queryKey: BRANCH_QUERY_KEYS.options,
     enabled: canCreateSale && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
@@ -222,7 +238,10 @@ export default function PosPage() {
     },
   });
 
-  const branches = useMemo(() => branchesQuery.data ?? [], [branchesQuery.data]);
+  const branches = useMemo(
+    () => (branchesQuery.data ?? []).filter((b) => b.isActive),
+    [branchesQuery.data],
+  );
   const customers = useMemo(() => customersQuery.data ?? [], [customersQuery.data]);
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
   const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
@@ -292,6 +311,53 @@ export default function PosPage() {
       return data;
     },
   });
+
+  const branchStockQuery = useQuery({
+    queryKey: ["pos-branch-stock", effectiveBranchId],
+    enabled: canCreateSale && canReadInventory && Boolean(effectiveBranchId),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/inventory", {
+        params: {
+          query: {
+            page: 1,
+            limit: 100,
+            branchId: effectiveBranchId,
+            sortOrder: "asc",
+          },
+        },
+      });
+      if (error || !data) {
+        return [];
+      }
+      return data.data;
+    },
+  });
+
+  const branchStockMap = useMemo(
+    () => new Map((branchStockQuery.data ?? []).map((item) => [item.productId, item])),
+    [branchStockQuery.data],
+  );
+
+  const inCartQtyMap = useMemo(() => {
+    const totals = new Map<string, string>();
+    for (const line of cartLines) {
+      const pid = line.productId.trim();
+      if (!pid) {
+        continue;
+      }
+      const qty = line.quantity.trim() || "0";
+      const current = totals.get(pid) ?? "0";
+      try {
+        const next = addMoney(current, qty, 4);
+        if (toDecimal(next).gt(0)) {
+          totals.set(pid, next);
+        }
+      } catch {
+        // Ignore partial decimal input while cashier types.
+      }
+    }
+    return totals;
+  }, [cartLines]);
 
   const normalizedLines = useMemo(
     () =>
@@ -602,6 +668,7 @@ export default function PosPage() {
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory-movements"] });
+      void queryClient.invalidateQueries({ queryKey: ["pos-branch-stock"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -724,6 +791,12 @@ export default function PosPage() {
 
   const parkedSales = parkedSalesQuery.data ?? [];
   const shopProfile = shopProfileQuery.data;
+  const quantityScale =
+    shopProfile &&
+    shopProfile.tenantId === session?.tenant?.id &&
+    typeof shopProfile.quantityScale === "number"
+      ? shopProfile.quantityScale
+      : DEFAULT_QUANTITY_DISPLAY_SCALE;
   const hasWalletTender = tenders.some((row) => row.paymentMethod === "BANK_TRANSFER");
   const activeTargetTenderKey =
     tenders.find((row) => row.key === activeTenderKey)?.key ??
@@ -835,7 +908,7 @@ export default function PosPage() {
                 <CardDescription>{t.pos.quickPickDesc}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="relative">
+                <search aria-label={t.pos.searchProductsPlaceholder} className="relative block">
                   <label htmlFor="pos-catalog-search" className="sr-only">
                     {t.pos.searchProductsPlaceholder}
                   </label>
@@ -851,7 +924,7 @@ export default function PosPage() {
                     placeholder={t.pos.searchProductsPlaceholder}
                     className="pl-9"
                   />
-                </div>
+                </search>
 
                 {categories.length > 0 ? (
                   <div
@@ -895,32 +968,82 @@ export default function PosPage() {
                     description={t.emptyStates.tryDifferentFilter}
                   />
                 ) : (
-                  <div className="grid max-h-72 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3">
+                  <div className="grid max-h-80 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3">
                     {filteredCatalog.map((prod) => {
                       const label = formatBilingualName(prod.name, prod.nameSecondary);
+                      const inCartQtyRaw = inCartQtyMap.get(prod.id);
+                      const isInCart = Boolean(inCartQtyRaw);
+                      const inCartQtyDisplay = inCartQtyRaw ? formatQuantityCue(inCartQtyRaw) : "";
+                      const stockRow = branchStockMap.get(prod.id);
+                      const availableRaw = stockRow
+                        ? subtractMoney(stockRow.quantityOnHand, stockRow.reservedQuantity, 4)
+                        : null;
+                      const availableDisplay = availableRaw
+                        ? formatQuantityDisplay(availableRaw, quantityScale)
+                        : null;
+                      const isOutOfStock = availableRaw
+                        ? compareDecimal(availableRaw, "0") <= 0
+                        : false;
+                      const isLowStock = Boolean(stockRow?.isLowStock) && !isOutOfStock;
+
                       return (
                         <button
                           key={prod.id}
                           type="button"
                           onClick={() => handleQuickPickProduct(prod)}
-                          className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-start transition-colors hover:border-sky-500 hover:bg-sky-50/40 dark:border-slate-700 dark:bg-slate-950 dark:hover:border-sky-400 dark:hover:bg-sky-950/30"
+                          className={`group flex flex-col justify-between rounded-xl border p-3 text-start transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                            isInCart
+                              ? "border-sky-600 bg-sky-50/70 ring-1 ring-sky-600/20 dark:border-sky-400 dark:bg-sky-950/35 dark:ring-sky-400/25"
+                              : "border-slate-200 bg-white hover:border-sky-500 hover:bg-sky-50/40 dark:border-slate-700 dark:bg-slate-950 dark:hover:border-sky-400 dark:hover:bg-sky-950/30"
+                          }`}
                         >
-                          <div className="space-y-1">
-                            <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                              {prod.sku}
-                            </span>
-                            <p className="line-clamp-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-start justify-between gap-1.5">
+                              <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                {prod.sku}
+                              </span>
+                              {isInCart ? (
+                                <span
+                                  data-testid={`pos-incart-pill-${prod.id}`}
+                                  className="inline-flex shrink-0 items-center rounded-full border border-sky-300 bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-900 tabular-nums dark:border-sky-700 dark:bg-sky-900/70 dark:text-sky-100"
+                                >
+                                  {t.pos.inCartBadge} ({inCartQtyDisplay})
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="line-clamp-2 text-xs leading-snug font-semibold text-slate-900 dark:text-slate-100">
                               {label.primary}
                             </p>
                             {label.secondary ? (
-                              <p className="line-clamp-1 text-[11px] text-slate-500 dark:text-slate-400">
+                              <p className="font-myanmar line-clamp-1 text-[11px] text-slate-600 dark:text-slate-300">
                                 {label.secondary}
                               </p>
                             ) : null}
                           </div>
-                          <p className="mt-2 font-mono text-xs font-bold text-sky-700 tabular-nums dark:text-sky-400">
-                            {formatMoneyDisplay(prod.defaultSellingPrice, currencyScale, currency)}
-                          </p>
+
+                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800/80">
+                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-bold text-sky-800 tabular-nums dark:bg-slate-800 dark:text-sky-300">
+                              {formatMoneyDisplay(
+                                prod.defaultSellingPrice,
+                                currencyScale,
+                                currency,
+                              )}
+                            </span>
+                            {availableDisplay !== null ? (
+                              <span
+                                className={`text-[11px] font-medium tabular-nums ${
+                                  isOutOfStock
+                                    ? "text-rose-700 dark:text-rose-300"
+                                    : isLowStock
+                                      ? "text-amber-700 dark:text-amber-300"
+                                      : "text-slate-600 dark:text-slate-300"
+                                }`}
+                              >
+                                {t.table.stock}: {availableDisplay}{" "}
+                                {stockRow?.baseUnitCode ?? prod.baseUnitCode}
+                              </span>
+                            ) : null}
+                          </div>
                         </button>
                       );
                     })}
@@ -1111,12 +1234,12 @@ export default function PosPage() {
                 );
               })}
 
-              <div className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-3 dark:border-slate-800">
+              <div className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-3 sm:items-end dark:border-slate-800">
                 <div className="space-y-1">
                   <Label htmlFor="pos-disc-type">{t.pos.invoiceDiscountTypeLabel}</Label>
                   <select
                     id="pos-disc-type"
-                    className={SELECT_FIELD_CLASSNAME}
+                    className={`${SELECT_FIELD_CLASSNAME} h-10`}
                     value={discountType}
                     onChange={(event) =>
                       setDiscountType(event.target.value as "" | "FIXED" | "PERCENTAGE")
@@ -1173,164 +1296,194 @@ export default function PosPage() {
           className="space-y-4 lg:sticky lg:top-20 lg:col-span-5"
         >
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="border-b border-slate-100 pb-3 dark:border-slate-800">
               <CardTitle className="text-base">{t.pos.inspectorTitle}</CardTitle>
               <CardDescription>{t.pos.inspectorDesc}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 gap-3">
-                <div className="min-w-0 space-y-1">
-                  <Label htmlFor="pos-branch">{t.pos.branchSelector}</Label>
-                  <select
-                    id="pos-branch"
-                    className={SELECT_FIELD_CLASSNAME}
-                    value={effectiveBranchId}
-                    disabled={Boolean(activeSaleId)}
-                    onChange={(event) => setBranchId(event.target.value)}
-                  >
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="min-w-0 space-y-1">
-                  <Label htmlFor="pos-customer">{t.pos.customerSelector}</Label>
-                  <select
-                    id="pos-customer"
-                    className={SELECT_FIELD_CLASSNAME}
-                    value={effectiveCustomerId}
-                    onChange={(event) => setCustomerId(event.target.value)}
-                  >
-                    {customers.map((c) => {
-                      const displayName = formatBilingualName(c.name, c.nameSecondary).primary;
-                      const walkInSuffix =
-                        c.isWalkIn && !c.name.includes("Walk-In") ? " (Walk-In)" : "";
-                      return (
-                        <option key={c.id} value={c.id}>
-                          {c.code} — {displayName}
-                          {walkInSuffix}
+            <CardContent className="space-y-4 pt-4">
+              {/* Zone 1: Customer & Branch Context */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                  <div className="min-w-0 space-y-1">
+                    <Label htmlFor="pos-branch">{t.pos.branchSelector}</Label>
+                    <select
+                      id="pos-branch"
+                      className={SELECT_FIELD_CLASSNAME}
+                      value={effectiveBranchId}
+                      disabled={Boolean(activeSaleId)}
+                      onChange={(event) => setBranchId(event.target.value)}
+                    >
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
                         </option>
-                      );
-                    })}
-                  </select>
-                  {selectedCustomer && !selectedCustomer.isWalkIn ? (
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                      {posLoyaltyQuery.data?.programActive
-                        ? `Loyalty: ${posLoyaltyQuery.data.currentBalance} pts (max ${posLoyaltyQuery.data.maxRedeemPercent}%)`
-                        : "Partial / credit settlement allowed"}
-                    </p>
-                  ) : null}
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="min-w-0 space-y-1">
+                    <Label htmlFor="pos-customer">{t.pos.customerSelector}</Label>
+                    <select
+                      id="pos-customer"
+                      className={SELECT_FIELD_CLASSNAME}
+                      value={effectiveCustomerId}
+                      onChange={(event) => setCustomerId(event.target.value)}
+                    >
+                      {customers.map((c) => {
+                        const displayName = formatBilingualName(c.name, c.nameSecondary).primary;
+                        const walkInSuffix =
+                          c.isWalkIn && !c.name.includes("Walk-In") ? " (Walk-In)" : "";
+                        return (
+                          <option key={c.id} value={c.id}>
+                            {c.code} — {displayName}
+                            {walkInSuffix}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {selectedCustomer && !selectedCustomer.isWalkIn ? (
+                      <p className="inline-flex items-center gap-1.5 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        {posLoyaltyQuery.data?.programActive
+                          ? `Loyalty: ${posLoyaltyQuery.data.currentBalance} pts (max ${posLoyaltyQuery.data.maxRedeemPercent}%)`
+                          : "Partial / credit settlement allowed"}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={calculateMutation.isPending}
+                    onClick={() => calculateMutation.mutate()}
+                    className="gap-1.5"
+                  >
+                    <Calculator className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {calculateMutation.isPending || isAutoCalculating
+                        ? t.pos.calculating
+                        : t.pos.calculateTotals}
+                    </span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={parkSaleMutation.isPending}
+                    onClick={() => parkSaleMutation.mutate()}
+                    className="gap-1.5"
+                  >
+                    <PauseCircle className="size-3.5" aria-hidden="true" />
+                    <span>{activeSaleId ? t.pos.updateParkedCart : t.pos.parkCurrentCart}</span>
+                  </Button>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={calculateMutation.isPending}
-                  onClick={() => calculateMutation.mutate()}
-                  className="gap-1.5"
-                >
-                  <Calculator className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {calculateMutation.isPending || isAutoCalculating
-                      ? t.pos.calculating
-                      : t.pos.calculateTotals}
-                  </span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={parkSaleMutation.isPending}
-                  onClick={() => parkSaleMutation.mutate()}
-                  className="gap-1.5"
-                >
-                  <PauseCircle className="size-3.5" aria-hidden="true" />
-                  <span>{activeSaleId ? t.pos.updateParkedCart : t.pos.parkCurrentCart}</span>
-                </Button>
-              </div>
+              {/* Zone 2: Discount Summary & Server Totals Box */}
+              <div className="space-y-2.5 border-t border-slate-200 pt-3.5 dark:border-slate-800">
+                {normalizedDiscount ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-1.5 text-xs text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100">
+                    <span className="font-medium">
+                      {t.pos.invoiceDiscount}:{" "}
+                      {normalizedDiscount.discountType === "PERCENTAGE"
+                        ? `${normalizedDiscount.discountValue}%`
+                        : formatMoneyDisplay(
+                            normalizedDiscount.discountValue,
+                            currencyScale,
+                            currency,
+                          )}
+                    </span>
+                    {normalizedDiscount.reason ? (
+                      <span className="text-[11px] opacity-80">{normalizedDiscount.reason}</span>
+                    ) : null}
+                  </div>
+                ) : null}
 
-              {preview ? (
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
-                    <span>{t.pos.catalogSubtotal}</span>
-                    <span className="font-mono whitespace-nowrap tabular-nums">
-                      {formatMoneyDisplay(preview.catalogSubtotal, currencyScale, currency)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
-                    <span>{t.pos.linePriceAdjustments}</span>
-                    <span className="font-mono whitespace-nowrap tabular-nums">
-                      -
-                      {formatMoneyDisplay(preview.linePriceReductionTotal, currencyScale, currency)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
-                    <span>{t.pos.invoiceDiscount}</span>
-                    <span className="font-mono whitespace-nowrap tabular-nums">
-                      -{formatMoneyDisplay(preview.discountTotal, currencyScale, currency)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
-                    <span>{t.pos.tax}</span>
-                    <span className="font-mono whitespace-nowrap tabular-nums">
-                      {formatMoneyDisplay(preview.taxTotal, currencyScale, currency)}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2 border-t border-slate-200 pt-2 text-lg font-bold text-slate-900 dark:border-slate-700 dark:text-slate-100">
-                    <span>{t.pos.grandTotal}</span>
-                    <span className="font-mono text-xl whitespace-nowrap text-sky-700 tabular-nums dark:text-sky-400">
-                      {formatMoneyDisplay(preview.grandTotal, currencyScale, currency)}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-600 dark:text-slate-300">
-                    {t.pos.effectiveDiscount}: {preview.effectiveDiscountPercent}% (
-                    {t.pos.roleCapLabel}: {preview.callerMaxDiscountPercent}%)
-                  </div>
-
-                  {preview.lines.some((l) => !l.hasSufficientStock) ? (
-                    <Alert variant="destructive">
-                      <AlertTitle>{t.pos.insufficientStockTitle}</AlertTitle>
-                      <AlertDescription>{t.pos.insufficientStockDesc}</AlertDescription>
-                    </Alert>
-                  ) : null}
-
-                  {preview.requiresDiscountOverride ? (
-                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100">
-                      {overrideToken && overrideHash === preview.cartPayloadHash ? (
-                        <p className="font-medium text-emerald-800 dark:text-emerald-300">
-                          Override authorized by {overrideApprovedBy ?? "Manager"}.
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          <p>
-                            Effective discount exceeds your role cap. Manager approval is required.
-                          </p>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setOverrideModalOpen(true)}
-                          >
-                            Request Manager Override
-                          </Button>
-                        </div>
-                      )}
+                {preview ? (
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                    <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <span>{t.pos.catalogSubtotal}</span>
+                      <span className="font-mono whitespace-nowrap tabular-nums">
+                        {formatMoneyDisplay(preview.catalogSubtotal, currencyScale, currency)}
+                      </span>
                     </div>
-                  ) : null}
-                </div>
-              ) : (
-                <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs leading-relaxed text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                  {t.pos.previewPlaceholderPrompt}
-                </p>
-              )}
+                    <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <span>{t.pos.linePriceAdjustments}</span>
+                      <span className="font-mono whitespace-nowrap tabular-nums">
+                        -
+                        {formatMoneyDisplay(
+                          preview.linePriceReductionTotal,
+                          currencyScale,
+                          currency,
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <span>{t.pos.invoiceDiscount}</span>
+                      <span className="font-mono whitespace-nowrap tabular-nums">
+                        -{formatMoneyDisplay(preview.discountTotal, currencyScale, currency)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <span>{t.pos.tax}</span>
+                      <span className="font-mono whitespace-nowrap tabular-nums">
+                        {formatMoneyDisplay(preview.taxTotal, currencyScale, currency)}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 border-t border-slate-200 pt-2.5 text-lg font-bold text-slate-900 dark:border-slate-700 dark:text-slate-100">
+                      <span>{t.pos.grandTotal}</span>
+                      <span className="font-mono text-xl whitespace-nowrap text-sky-700 tabular-nums dark:text-sky-400">
+                        {formatMoneyDisplay(preview.grandTotal, currencyScale, currency)}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                      {t.pos.effectiveDiscount}: {preview.effectiveDiscountPercent}% (
+                      {t.pos.roleCapLabel}: {preview.callerMaxDiscountPercent}%)
+                    </div>
 
-              <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+                    {preview.lines.some((l) => !l.hasSufficientStock) ? (
+                      <Alert variant="destructive">
+                        <AlertTitle>{t.pos.insufficientStockTitle}</AlertTitle>
+                        <AlertDescription>{t.pos.insufficientStockDesc}</AlertDescription>
+                      </Alert>
+                    ) : null}
+
+                    {preview.requiresDiscountOverride ? (
+                      <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100">
+                        {overrideToken && overrideHash === preview.cartPayloadHash ? (
+                          <p className="font-medium text-emerald-800 dark:text-emerald-300">
+                            Override authorized by {overrideApprovedBy ?? "Manager"}.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            <p>
+                              Effective discount exceeds your role cap. Manager approval is
+                              required.
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setOverrideModalOpen(true)}
+                            >
+                              Request Manager Override
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50/50 p-3 text-xs leading-relaxed text-slate-600 dark:border-slate-700 dark:bg-slate-950/40 dark:text-slate-300">
+                    {t.pos.previewPlaceholderPrompt}
+                  </p>
+                )}
+              </div>
+
+              {/* Zone 3: Payment Chips + Tenders + Wallet Receiver */}
+              <div className="space-y-3 border-t border-slate-200 pt-3.5 dark:border-slate-800">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
                     <CreditCard className="size-3.5 shrink-0" aria-hidden="true" />
@@ -1530,19 +1683,25 @@ export default function PosPage() {
                   </div>
                 ))}
 
-                {/* Live Paid Total, Change Due, or Balance Due */}
+                {/* Zone 4: Live Paid Total, Change Due, or Balance Due */}
                 <div
                   data-testid="pos-tender-settlement-summary"
-                  className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/70"
+                  className={`space-y-1.5 rounded-xl border px-3.5 py-3 text-xs ${
+                    settlementSummary.changeDue || settlementSummary.isSettledExact
+                      ? "border-emerald-300 bg-emerald-50/80 dark:border-emerald-800 dark:bg-emerald-950/40"
+                      : settlementSummary.balanceDue
+                        ? "border-amber-300 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/40"
+                        : "border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/70"
+                  }`}
                 >
                   <div className="flex items-center justify-between text-slate-700 dark:text-slate-200">
                     <span className="font-medium">{t.pos.paidTotal}</span>
-                    <span className="font-mono font-semibold tabular-nums">
+                    <span className="font-mono text-sm font-semibold tabular-nums">
                       {formatMoneyDisplay(settlementSummary.paidTotal, currencyScale, currency)}
                     </span>
                   </div>
                   {settlementSummary.changeDue ? (
-                    <div className="flex items-center justify-between font-bold text-emerald-700 dark:text-emerald-300">
+                    <div className="flex items-center justify-between border-t border-emerald-200/80 pt-1.5 text-sm font-bold text-emerald-800 dark:border-emerald-800/80 dark:text-emerald-200">
                       <span>{t.pos.changeDue}</span>
                       <span className="font-mono tabular-nums">
                         {formatMoneyDisplay(settlementSummary.changeDue, currencyScale, currency)}
@@ -1550,7 +1709,7 @@ export default function PosPage() {
                     </div>
                   ) : null}
                   {settlementSummary.balanceDue ? (
-                    <div className="flex items-center justify-between font-semibold text-amber-700 dark:text-amber-300">
+                    <div className="flex items-center justify-between border-t border-amber-200/80 pt-1.5 text-sm font-semibold text-amber-900 dark:border-amber-800/80 dark:text-amber-200">
                       <span>{t.pos.balanceDue}</span>
                       <span className="font-mono tabular-nums">
                         {formatMoneyDisplay(settlementSummary.balanceDue, currencyScale, currency)}
@@ -1558,8 +1717,9 @@ export default function PosPage() {
                     </div>
                   ) : null}
                   {settlementSummary.isSettledExact ? (
-                    <p className="font-medium text-emerald-700 dark:text-emerald-300">
-                      {t.pos.settledExact}
+                    <p className="flex items-center gap-1.5 border-t border-emerald-200/80 pt-1.5 font-semibold text-emerald-800 dark:border-emerald-800/80 dark:text-emerald-200">
+                      <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t.pos.settledExact}</span>
                     </p>
                   ) : null}
                 </div>
@@ -1600,11 +1760,11 @@ export default function PosPage() {
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th>Sale #</th>
-                    <th>{t.table.customer}</th>
-                    <th>Lines</th>
-                    <th>{t.table.total}</th>
-                    <th>{t.table.actions}</th>
+                    <th scope="col">Sale #</th>
+                    <th scope="col">{t.table.customer}</th>
+                    <th scope="col">Lines</th>
+                    <th scope="col">{t.table.total}</th>
+                    <th scope="col">{t.table.actions}</th>
                   </tr>
                 </thead>
                 <tbody>

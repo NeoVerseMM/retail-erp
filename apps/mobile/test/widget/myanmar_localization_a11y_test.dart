@@ -73,18 +73,19 @@ AuthSession _myanmarCustomerSession({
 AuthSession _myanmarStaffSession({
   AppThemePreference themeMode = AppThemePreference.light,
   AppLocaleCode locale = AppLocaleCode.my,
+  AppWorkspaceMode workspaceMode = AppWorkspaceMode.demo,
 }) => AuthSession(
   actorType: AppActorType.staff,
   audience: 'retail-erp:staff',
   requiresTenantSelection: false,
   user: const AuthUser(id: 'u-1', fullName: 'မောင်မောင်', email: 'cashier@duwun-star.local'),
-  tenant: const AuthTenant(
+  tenant: AuthTenant(
     id: 't-demo',
     slug: 'duwun-star-demo',
     name: _duwunShopBurmese,
     nameSecondary: _duwunShopPrimary,
     status: 'ACTIVE',
-    workspaceMode: AppWorkspaceMode.demo,
+    workspaceMode: workspaceMode,
     organizationGroupSlug: 'duwun-star',
     defaultCurrency: 'MMK',
     currencyScale: 0,
@@ -150,10 +151,18 @@ void main() {
         // Open PreferencesSheet from Login AppBar and switch to Myanmar + Dark.
         await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
         await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+        expect(
+          find.descendant(
+            of: find.byType(PreferencesSheet),
+            matching: find.byIcon(Icons.check_circle),
+          ),
+          findsNWidgets(2),
+        );
         await expectAccessible(tester);
 
-        await tester.tap(find.text('မြန်မာ'));
+        await tester.tap(
+          find.descendant(of: find.byType(PreferencesSheet), matching: find.text('မြန်မာ')),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text(AppL10n.my.themeDark));
         await tester.pumpAndSettle();
@@ -515,6 +524,8 @@ void main() {
             ),
           ],
         );
+        when(() => staffRepo.listCategories()).thenAnswer((_) async => const []);
+        when(() => staffRepo.getShopProfile()).thenAnswer((_) async => null);
         when(() => staffRepo.listProducts(search: any(named: 'search'))).thenAnswer(
           (_) async => const [
             StaffProduct(
@@ -980,4 +991,69 @@ void main() {
       },
     );
   }
+
+  testWidgets('AppKeyValueRow enforces >= 1.55 line height for Myanmar script in EN mode', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(
+          body: AppKeyValueRow(label: 'KBZPay', value: 'ဦးဇော်မင်း'),
+        ),
+      ),
+    );
+    final valueText = tester.widget<Text>(find.text('ဦးဇော်မင်း'));
+    expect(valueText.style?.height, greaterThanOrEqualTo(1.55));
+  });
+
+  testWidgets('StaffShellScreen LIVE AppBar pill fits cleanly at 1.34x in MY with semantic cue', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final handle = tester.ensureSemantics();
+    try {
+      final authRepo = MockAuthRepository();
+      final staffRepo = MockStaffRepository();
+      final prefsRepo = MockPreferencesRepository();
+      when(() => authRepo.restoreSession()).thenAnswer(
+        (_) async =>
+            _myanmarStaffSession(locale: AppLocaleCode.my, workspaceMode: AppWorkspaceMode.live),
+      );
+      when(() => staffRepo.listBranches()).thenAnswer((_) async => const []);
+      when(() => staffRepo.listCustomers(search: any(named: 'search')))
+          .thenAnswer((_) async => const []);
+      when(() => staffRepo.listCategories()).thenAnswer((_) async => const []);
+      when(() => staffRepo.getShopProfile()).thenAnswer((_) async => null);
+      when(() => staffRepo.listProducts(search: any(named: 'search')))
+          .thenAnswer((_) async => const []);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(authRepo),
+            staffRepositoryProvider.overrideWithValue(staffRepo),
+            preferencesRepositoryProvider.overrideWithValue(prefsRepo),
+            tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+            offlineQueueProvider.overrideWithValue(
+              OfflineCheckoutQueue(prefsFactory: SharedPreferences.getInstance),
+            ),
+          ],
+          child: const MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(1.34)),
+            child: RetailErpApp(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.bySemanticsLabel(AppL10n.my.workspaceLiveDesc), findsOneWidget);
+      await expectAccessible(tester);
+    } finally {
+      handle.dispose();
+    }
+  });
 }

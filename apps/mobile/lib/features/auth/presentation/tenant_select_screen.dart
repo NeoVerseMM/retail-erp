@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_l10n.dart';
 import '../../../core/preferences/preferences_controller.dart';
+import '../../../core/preferences/preferences_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -53,7 +54,10 @@ class TenantSelectScreen extends ConsumerWidget {
             if (session != null) ...[
               Text(
                 '${l10n.signedInAsPrefix} ${session.user.fullName}',
-                style: theme.textTheme.titleMedium,
+                style: AppTypography.withMyanmarSafety(
+                  theme.textTheme.titleMedium ??
+                      AppTypography.sectionTitle(colors.textPrimary, myanmar: true),
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -126,6 +130,20 @@ class TenantSelectScreen extends ConsumerWidget {
                                       : AppStatusTone.neutral,
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              membership.workspaceMode == AppWorkspaceMode.live
+                                  ? l10n.workspaceLiveTagHint
+                                  : l10n.workspaceTestTagHint,
+                              style: AppTypography.withMyanmarSafety(
+                                theme.textTheme.bodySmall?.copyWith(
+                                      color: membership.workspaceMode == AppWorkspaceMode.live
+                                          ? colors.textMuted
+                                          : colors.loyalty,
+                                    ) ??
+                                    AppTypography.caption(colors.textMuted, myanmar: true),
+                              ),
                             ),
                           ],
                         ),

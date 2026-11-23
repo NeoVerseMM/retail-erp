@@ -24,7 +24,8 @@ import { Label } from "@/components/ui/label";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { formatMoneyDisplay } from "@/lib/money";
+import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
+import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -52,6 +53,7 @@ export default function PurchasesPage() {
   const canReadProducts = hasPermission("products.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
+  const quantityScale = useTenantQuantityScale();
 
   const [activeTab, setActiveTab] = useState<PurchasesTab>("orders");
   const [searchTerm, setSearchTerm] = useState("");
@@ -1068,19 +1070,20 @@ export default function PurchasesPage() {
                             — {item.productName}
                           </td>
                           <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
-                            {item.unitCode} (× {item.conversionFactor})
+                            {item.unitCode} (×{" "}
+                            {formatQuantityDisplay(item.conversionFactor, quantityScale)})
                           </td>
                           <td
                             data-label="Ordered"
                             className="font-mono text-xs whitespace-nowrap tabular-nums"
                           >
-                            {item.orderedQuantity}
+                            {formatQuantityDisplay(item.orderedQuantity, quantityScale)}
                           </td>
                           <td
                             data-label="Received"
                             className="font-mono text-xs whitespace-nowrap tabular-nums"
                           >
-                            {item.receivedQuantity}
+                            {formatQuantityDisplay(item.receivedQuantity, quantityScale)}
                           </td>
                           <td
                             data-label="Unit Cost"

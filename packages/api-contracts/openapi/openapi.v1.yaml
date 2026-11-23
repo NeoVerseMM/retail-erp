@@ -637,6 +637,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
       security:
         - bearer: []
       summary: Create a new shop branch
@@ -696,9 +702,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
       security:
         - bearer: []
       summary: Update branch details or default status
+      tags:
+        - Branches
+    delete:
+      operationId: BranchesController_deleteBranch_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Branch deleted
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Delete an unused, non-default shop branch
       tags:
         - Branches
   /api/v1/permissions:
@@ -777,6 +835,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RoleItemDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
         "409":
           description: ""
           content:
@@ -810,6 +880,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RoleItemDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
         "404":
           description: ""
           content:
@@ -819,6 +901,46 @@ paths:
       security:
         - bearer: []
       summary: Update role metadata, discount ceiling, or permissions
+      tags:
+        - Roles & Permissions
+    delete:
+      operationId: RolesController_deleteRole_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Custom role deleted
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Delete an unused custom tenant role
       tags:
         - Roles & Permissions
   /api/v1/users/me/profile:
@@ -7260,6 +7382,11 @@ components:
         currencyScale:
           type: number
           example: 0
+        quantityScale:
+          type: number
+          example: 2
+          minimum: 0
+          maximum: 4
         timezone:
           type: string
           example: Asia/Yangon
@@ -7271,6 +7398,7 @@ components:
         - tenantId
         - defaultCurrency
         - currencyScale
+        - quantityScale
         - timezone
         - settings
     SettingUpdateItemDto:
@@ -7281,6 +7409,7 @@ components:
           enum:
             - finance.currency
             - inventory.allow_negative_stock
+            - inventory.quantity_scale
             - tax.default_rate_percent
             - receipt.footer_note
             - shop.profile
@@ -7337,6 +7466,11 @@ components:
         currencyScale:
           type: number
           example: 0
+        quantityScale:
+          type: number
+          example: 2
+          minimum: 0
+          maximum: 4
         timezone:
           type: string
           example: Asia/Yangon
@@ -7383,6 +7517,7 @@ components:
         - workspaceMode
         - defaultCurrency
         - currencyScale
+        - quantityScale
         - timezone
         - tagline
         - phone

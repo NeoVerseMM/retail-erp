@@ -9,6 +9,8 @@ import '../../features/portal/domain/portal_repository.dart';
 import '../../features/staff/data/remote_staff_repository.dart';
 import '../../features/staff/domain/staff_repository.dart';
 import '../config/app_config.dart';
+import '../config/server_url_controller.dart';
+import '../logging/app_logger.dart';
 import '../network/api_client.dart';
 import '../offline/offline_checkout_queue.dart';
 import '../preferences/preferences_repository.dart';
@@ -29,7 +31,16 @@ class SessionExpiredDispatcher {
 }
 
 final appConfigProvider = Provider<AppConfig>((ref) {
-  return AppConfig.fromEnvironment();
+  final defaults = AppConfig.fromEnvironment();
+  if (kReleaseMode) {
+    return defaults;
+  }
+  final activeUrl = ref.watch(serverUrlControllerProvider.select((s) => s.activeUrl));
+  return AppConfig(
+    apiBaseUrl: activeUrl,
+    connectTimeout: defaults.connectTimeout,
+    receiveTimeout: defaults.receiveTimeout,
+  );
 });
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) {
@@ -44,8 +55,14 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final config = ref.watch(appConfigProvider);
   final tokenStorage = ref.watch(tokenStorageProvider);
   final dispatcher = ref.watch(sessionExpiredDispatcherProvider);
+  final logger = ref.watch(appLoggerProvider);
 
-  return ApiClient(config: config, tokenStorage: tokenStorage, onSessionExpired: dispatcher.notify);
+  return ApiClient(
+    config: config,
+    tokenStorage: tokenStorage,
+    logger: logger,
+    onSessionExpired: dispatcher.notify,
+  );
 });
 
 final offlineQueueProvider = Provider<OfflineCheckoutQueue>((ref) {

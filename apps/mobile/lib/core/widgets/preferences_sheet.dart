@@ -6,7 +6,9 @@ import '../preferences/preferences_controller.dart';
 import '../preferences/preferences_models.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import 'app_button.dart';
 import 'app_feedback.dart';
+import 'diagnostics_sheet.dart';
 
 /// Accessible AppBar icon button (`>= 48 x 48 dp`) opening [PreferencesSheet].
 class PreferencesAppBarButton extends StatelessWidget {
@@ -170,6 +172,16 @@ class PreferencesSheet extends ConsumerWidget {
                     .updatePreferences(locale: AppLocaleCode.my),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          const Divider(),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            label: l10n.serverAndErrorLogsLabel,
+            icon: Icons.bug_report_outlined,
+            variant: AppButtonVariant.secondary,
+            fullWidth: true,
+            onPressed: () => showDiagnosticsSheet(context),
           ),
         ],
       ),

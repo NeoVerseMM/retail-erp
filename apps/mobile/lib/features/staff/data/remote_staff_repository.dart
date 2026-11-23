@@ -8,6 +8,16 @@ class RemoteStaffRepository implements StaffRepository {
   final ApiClient _apiClient;
 
   @override
+  Future<StaffShopProfile?> getShopProfile() async {
+    final response = await _apiClient.get<Map<String, dynamic>>('/api/v1/settings/shop-profile');
+    final data = response.data;
+    if (data == null || data.isEmpty) {
+      return null;
+    }
+    return StaffShopProfile.fromJson(data);
+  }
+
+  @override
   Future<List<StaffBranch>> listBranches() async {
     final response = await _apiClient.get<Map<String, dynamic>>(
       '/api/v1/branches',

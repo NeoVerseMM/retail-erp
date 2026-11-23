@@ -29,7 +29,8 @@ class StaffShellScreen extends ConsumerWidget {
     final scaleFactor = MediaQuery.textScalerOf(context).scale(1);
     // AppBar clamps title text scaling at 1.34; always reserve two-line height for tenant + staff subtitle.
     final effectiveTitleScale = scaleFactor.clamp(1.0, 1.34);
-    final toolbarHeight = (64.0 * effectiveTitleScale).ceilToDouble();
+    final isLiveWorkspace = tenant == null || tenant.workspaceMode == AppWorkspaceMode.live;
+    final toolbarHeight = ((isLiveWorkspace ? 68.0 : 64.0) * effectiveTitleScale).ceilToDouble();
 
     final Color bannerBg = switch (tenant?.workspaceMode ?? AppWorkspaceMode.live) {
       AppWorkspaceMode.live => colors.surfaceSubtle,
@@ -53,14 +54,48 @@ class StaffShellScreen extends ConsumerWidget {
                     AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
               ),
             ),
-            Text(
-              '$staffName • ${l10n.staffModeLabel}',
-              style: AppTypography.withMyanmarSafety(
-                Theme.of(context).textTheme.bodySmall ??
-                    AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            Row(
+              children: [
+                if (tenant != null && tenant.workspaceMode == AppWorkspaceMode.live) ...[
+                  Semantics(
+                    container: true,
+                    label: l10n.workspaceLiveDesc,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: colors.successSoft,
+                        borderRadius: BorderRadius.circular(AppRadius.badge),
+                        border: Border.all(color: colors.success.withValues(alpha: 0.35), width: 1),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified_outlined, size: 11, color: colors.success),
+                          const SizedBox(width: 3),
+                          ExcludeSemantics(
+                            child: Text(
+                              'LIVE',
+                              style: AppTypography.label(colors.success).copyWith(fontSize: 10),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
+                Expanded(
+                  child: Text(
+                    '$staffName • ${l10n.staffModeLabel}',
+                    style: AppTypography.withMyanmarSafety(
+                      Theme.of(context).textTheme.bodySmall ??
+                          AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -90,7 +125,7 @@ class StaffShellScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            if (tenant != null)
+            if (tenant != null && tenant.workspaceMode != AppWorkspaceMode.live)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(

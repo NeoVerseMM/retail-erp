@@ -1,0 +1,240 @@
+import { describe, expect, it, vi } from "vitest";
+import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.port.js";
+import {
+  ConflictDomainError,
+  ForbiddenDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import type {
+  BranchLinkedUsageSummary,
+  BranchRecord,
+  BranchRepositoryPort,
+} from "../domain/branch.repository.js";
+import { BranchesService } from "./branches.service.js";
+
+function makePrincipal(overrides: Partial<StaffTenantContext> = {}): StaffTenantContext {
+  return {
+    actorId: "01930000-0000-7000-8000-000000000001",
+    actorType: "STAFF",
+    audience: "retail-erp:staff",
+    tenantId: "01930000-0000-7000-8000-000000000999",
+    membershipId: "01930000-0000-7000-8000-000000000002",
+    permissions: ["branches.read", "branches.write"],
+    allowedBranchIds: undefined,
+    requestId: "req-branch-test",
+    ...overrides,
+  };
+}
+
+function makeBranch(overrides: Partial<BranchRecord> = {}): BranchRecord {
+  const now = new Date("2026-11-23T09:00:00.000Z");
+  return {
+    id: "01930000-0000-7000-8000-000000000101",
+    tenantId: "01930000-0000-7000-8000-000000000999",
+    code: "WH1",
+    name: "North Okkalapa Warehouse",
+    nameSecondary: null,
+    address: "Plot 18, Yangon",
+    phone: "09400000000",
+    isDefault: false,
+    isActive: true,
+    archivedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+function emptyUsage(overrides: Partial<BranchLinkedUsageSummary> = {}): BranchLinkedUsageSummary {
+  return {
+    roleAssignments: 0,
+    numberSequences: 0,
+    inventoryBalances: 0,
+    inventoryMovements: 0,
+    stockAdjustments: 0,
+    purchases: 0,
+    sales: 0,
+    invoices: 0,
+    discountOverrideApprovals: 0,
+    payments: 0,
+    salesReturns: 0,
+    expenses: 0,
+    ...overrides,
+  };
+}
+
+function createService(repoOverrides: Partial<BranchRepositoryPort> = {}) {
+  const unitOfWork: UnitOfWorkPort = {
+    async runInTenantTransaction(ctx, work) {
+      return work({ tenantId: ctx.tenantId, requestId: ctx.requestId });
+    },
+  };
+  const auditLogsFacade = {
+    recordInCurrentTx: vi.fn().mockResolvedValue(undefined),
+  } as unknown as AuditLogsFacade;
+
+  const repo: BranchRepositoryPort = {
+    listPaginated: vi.fn(),
+    findById: vi.fn(),
+    clearDefaultBranch: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    countLinkedUsage: vi.fn().mockResolvedValue(emptyUsage()),
+    deleteById: vi.fn().mockResolvedValue(undefined),
+    ...repoOverrides,
+  };
+
+  const service = new BranchesService(unitOfWork, repo, auditLogsFacade);
+  return { service, repo, auditLogsFacade };
+}
+
+describe("BranchesService", () => {
+  describe("updateBranch", () => {
+    it("sets archivedAt when deactivating and clears archivedAt when reactivating", async () => {
+      const existing = makeBranch({ isActive: true, archivedAt: null });
+      const deactivated = makeBranch({ isActive: false, archivedAt: new Date() });
+      const reactivated = makeBranch({ isActive: true, archivedAt: null });
+
+      const updateMock = vi
+        .fn()
+        .mockResolvedValueOnce(deactivated)
+        .mockResolvedValueOnce(reactivated);
+      const findByIdMock = vi
+        .fn()
+        .mockResolvedValueOnce(existing)
+        .mockResolvedValueOnce(deactivated);
+
+      const { service } = createService({
+        findById: findByIdMock,
+        update: updateMock,
+      });
+
+      const principal = makePrincipal();
+      await service.updateBranch(principal, existing.id, { isActive: false });
+      expect(updateMock).toHaveBeenNthCalledWith(
+        1,
+        existing.id,
+        expect.objectContaining({
+          isActive: false,
+          archivedAt: expect.any(Date),
+        }),
+      );
+
+      await service.updateBranch(principal, existing.id, { isActive: true });
+      expect(updateMock).toHaveBeenNthCalledWith(
+        2,
+        existing.id,
+        expect.objectContaining({
+          isActive: true,
+          archivedAt: null,
+        }),
+      );
+    });
+
+    it("throws ValidationDomainError when attempting to deactivate the default branch", async () => {
+      const defaultBranch = makeBranch({ isDefault: true, isActive: true });
+      const { service, repo } = createService({
+        findById: vi.fn().mockResolvedValue(defaultBranch),
+      });
+
+      await expect(
+        service.updateBranch(makePrincipal(), defaultBranch.id, { isActive: false }),
+      ).rejects.toMatchObject({
+        code: "DEFAULT_BRANCH_CANNOT_DEACTIVATE",
+      });
+      await expect(
+        service.updateBranch(makePrincipal(), defaultBranch.id, { isActive: false }),
+      ).rejects.toBeInstanceOf(ValidationDomainError);
+      expect(repo.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("deleteBranch", () => {
+    it("deletes an unused non-default branch and records BRANCH_DELETED audit log", async () => {
+      const branch = makeBranch({ isDefault: false, isActive: true });
+      const deleteById = vi.fn().mockResolvedValue(undefined);
+      const { service, auditLogsFacade } = createService({
+        findById: vi.fn().mockResolvedValue(branch),
+        countLinkedUsage: vi.fn().mockResolvedValue(emptyUsage()),
+        deleteById,
+      });
+
+      await service.deleteBranch(makePrincipal(), branch.id);
+
+      expect(deleteById).toHaveBeenCalledWith(branch.id);
+      expect(auditLogsFacade.recordInCurrentTx).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "BRANCH_DELETED",
+          entityType: "BRANCH",
+          entityId: branch.id,
+          newValues: null,
+        }),
+      );
+    });
+
+    it("rejects branch-scoped users with ForbiddenDomainError", async () => {
+      const { service, repo } = createService();
+
+      await expect(
+        service.deleteBranch(makePrincipal({ allowedBranchIds: ["other-branch"] }), "branch-1"),
+      ).rejects.toBeInstanceOf(ForbiddenDomainError);
+      await expect(
+        service.deleteBranch(makePrincipal({ allowedBranchIds: ["other-branch"] }), "branch-1"),
+      ).rejects.toMatchObject({ code: "BRANCH_SCOPE_RESTRICTED" });
+      expect(repo.findById).not.toHaveBeenCalled();
+    });
+
+    it("throws NotFoundDomainError when the branch does not exist", async () => {
+      const { service } = createService({
+        findById: vi.fn().mockResolvedValue(null),
+      });
+
+      await expect(service.deleteBranch(makePrincipal(), "missing-id")).rejects.toBeInstanceOf(
+        NotFoundDomainError,
+      );
+      await expect(service.deleteBranch(makePrincipal(), "missing-id")).rejects.toMatchObject({
+        code: "BRANCH_NOT_FOUND",
+      });
+    });
+
+    it("throws ValidationDomainError when attempting to delete the default branch", async () => {
+      const defaultBranch = makeBranch({ isDefault: true });
+      const { service, repo } = createService({
+        findById: vi.fn().mockResolvedValue(defaultBranch),
+      });
+
+      await expect(service.deleteBranch(makePrincipal(), defaultBranch.id)).rejects.toBeInstanceOf(
+        ValidationDomainError,
+      );
+      await expect(service.deleteBranch(makePrincipal(), defaultBranch.id)).rejects.toMatchObject({
+        code: "DEFAULT_BRANCH_CANNOT_DELETE",
+      });
+      expect(repo.deleteById).not.toHaveBeenCalled();
+    });
+
+    it("throws ConflictDomainError naming linked record areas when branch is in use", async () => {
+      const branch = makeBranch({ code: "WH1", isDefault: false });
+      const { service, repo } = createService({
+        findById: vi.fn().mockResolvedValue(branch),
+        countLinkedUsage: vi.fn().mockResolvedValue(
+          emptyUsage({
+            inventoryBalances: 3,
+            invoices: 1,
+            expenses: 2,
+          }),
+        ),
+      });
+
+      const promise = service.deleteBranch(makePrincipal(), branch.id);
+      await expect(promise).rejects.toBeInstanceOf(ConflictDomainError);
+      await expect(promise).rejects.toMatchObject({
+        code: "BRANCH_IN_USE",
+      });
+      await expect(promise).rejects.toThrow(/inventory records.*sales or invoices.*expenses/);
+      expect(repo.deleteById).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -13,13 +13,14 @@ import {
   type PriorRoleAssignmentInfo,
   seedRotatedWorkspaceInTx,
 } from "../application/duwun-star-workspace-seed.js";
-import type {
-  NumberSequenceRecord,
-  RotatedWorkspacePlatformResult,
-  SettingRecord,
-  SettingRepositoryPort,
-  ShopProfileRecord,
-  TenantSettingsSnapshot,
+import {
+  DEFAULT_QUANTITY_DISPLAY_SCALE,
+  type NumberSequenceRecord,
+  type RotatedWorkspacePlatformResult,
+  type SettingRecord,
+  type SettingRepositoryPort,
+  type ShopProfileRecord,
+  type TenantSettingsSnapshot,
 } from "../domain/setting.repository.js";
 import { parseShopProfileRecord, type ShopProfileFields } from "../domain/shop-profile.js";
 
@@ -54,6 +55,26 @@ function toRecordValue(val: Prisma.JsonValue): Record<string, unknown> {
   return {};
 }
 
+function resolveQuantityScale(
+  settings: ReadonlyArray<{ readonly key: string; readonly value: Prisma.JsonValue }>,
+): number {
+  const entry = settings.find((row) => row.key === "inventory.quantity_scale");
+  if (!entry) {
+    return DEFAULT_QUANTITY_DISPLAY_SCALE;
+  }
+  const record = toRecordValue(entry.value);
+  const rawScale = record["scale"];
+  if (
+    typeof rawScale === "number" &&
+    Number.isInteger(rawScale) &&
+    rawScale >= 0 &&
+    rawScale <= 4
+  ) {
+    return rawScale;
+  }
+  return DEFAULT_QUANTITY_DISPLAY_SCALE;
+}
+
 @Injectable()
 export class PrismaSettingRepository implements SettingRepositoryPort {
   constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
@@ -77,6 +98,7 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
       tenantId: tenant.id,
       defaultCurrency: tenant.defaultCurrency,
       currencyScale: tenant.currencyScale,
+      quantityScale: resolveQuantityScale(settings),
       timezone: tenant.timezone,
       settings: settings.map((row) => ({
         id: row.id,
@@ -555,7 +577,7 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
         },
       }),
       tx.setting.findMany({
-        where: { key: { in: ["shop.profile", "receipt.footer_note"] } },
+        where: { key: { in: ["shop.profile", "receipt.footer_note", "inventory.quantity_scale"] } },
         select: { key: true, value: true },
       }),
     ]);
@@ -575,6 +597,7 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
       workspaceMode: tenant.workspaceMode,
       defaultCurrency: tenant.defaultCurrency,
       currencyScale: tenant.currencyScale,
+      quantityScale: resolveQuantityScale(settings),
       timezone: tenant.timezone,
       ...profileFields,
       receiptFooterNote,

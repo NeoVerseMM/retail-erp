@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../config/app_config.dart';
 import '../errors/app_failure.dart';
+import '../logging/app_logger.dart';
 import '../security/token_storage.dart';
 
 typedef SessionExpiredCallback = void Function();
@@ -17,6 +18,7 @@ class ApiClient {
   ApiClient({
     required AppConfig config,
     required this._tokenStorage,
+    this._logger,
     Dio? dio,
     Dio? refreshDio,
     Uuid? uuid,
@@ -48,9 +50,16 @@ class ApiClient {
                },
              ),
            ) {
-    _dio.interceptors.add(InterceptorsWrapper(onRequest: _handleRequest, onError: _handleError));
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: _handleRequest,
+        onResponse: _handleResponse,
+        onError: _handleError,
+      ),
+    );
   }
 
+  final AppLogger? _logger;
   final TokenStorage _tokenStorage;
   final Uuid _uuid;
   final SessionExpiredCallback? _onSessionExpired;
@@ -62,8 +71,10 @@ class ApiClient {
   Dio get raw => _dio;
 
   Future<void> _handleRequest(RequestOptions options, RequestInterceptorHandler handler) async {
-    options.headers['x-request-id'] = _uuid.v4();
+    final requestId = _uuid.v4();
+    options.headers['x-request-id'] = requestId;
     options.headers['x-client-platform'] = 'mobile';
+    options.extra['_stopwatch'] = Stopwatch()..start();
 
     final skipAuth = options.extra['skipAuth'] == true;
     if (!skipAuth && !options.headers.containsKey('Authorization')) {
@@ -72,12 +83,45 @@ class ApiClient {
         options.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
       }
     }
+
+    _logger?.debug(
+      tag: 'HTTP',
+      message: '-> ${options.method} ${options.path}',
+      method: options.method,
+      url: sanitizeUriForLog(options.uri),
+      requestId: requestId,
+    );
     handler.next(options);
+  }
+
+  void _handleResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+    final stopwatch = response.requestOptions.extra['_stopwatch'] as Stopwatch?;
+    stopwatch?.stop();
+    final durationMs = stopwatch?.elapsedMilliseconds;
+    final requestId =
+        response.headers.value('x-request-id') ??
+        response.requestOptions.headers['x-request-id']?.toString();
+
+    _logger?.info(
+      tag: 'HTTP',
+      message:
+          '<- ${response.statusCode ?? 200} ${response.requestOptions.method} ${response.requestOptions.path}',
+      method: response.requestOptions.method,
+      url: sanitizeUriForLog(response.requestOptions.uri),
+      statusCode: response.statusCode,
+      durationMs: durationMs,
+      requestId: requestId,
+    );
+    handler.next(response);
   }
 
   Future<void> _handleError(DioException err, ErrorInterceptorHandler handler) async {
     final statusCode = err.response?.statusCode;
     final options = err.requestOptions;
+    final stopwatch = options.extra['_stopwatch'] as Stopwatch?;
+    stopwatch?.stop();
+    final durationMs = stopwatch?.elapsedMilliseconds;
+
     final skipAuth = options.extra['skipAuth'] == true;
     final alreadyRetried = options.extra['isRetryAfterRefresh'] == true;
     final isAuthEndpoint =
@@ -86,13 +130,29 @@ class ApiClient {
         options.path.contains('/auth/portal/login');
 
     if (statusCode != 401 || skipAuth || alreadyRetried || isAuthEndpoint) {
-      handler.reject(err.copyWith(error: mapDioException(err)));
+      final mapped = mapDioException(err);
+      _logDioFailure(err, mapped, durationMs: durationMs);
+      handler.reject(err.copyWith(error: mapped));
       return;
     }
 
+    _logger?.warn(
+      tag: 'HTTP',
+      message: '401 on ${options.method} ${options.path}; attempting token refresh',
+      method: options.method,
+      url: sanitizeUriForLog(options.uri),
+      statusCode: statusCode,
+      durationMs: durationMs,
+      requestId:
+          err.response?.headers.value('x-request-id') ??
+          options.headers['x-request-id']?.toString(),
+    );
+
     final refreshed = await _refreshSingleFlight();
     if (refreshed == null) {
-      handler.reject(err.copyWith(error: mapDioException(err)));
+      final mapped = mapDioException(err);
+      _logDioFailure(err, mapped, durationMs: durationMs);
+      handler.reject(err.copyWith(error: mapped));
       return;
     }
 
@@ -103,15 +163,49 @@ class ApiClient {
         'x-request-id': _uuid.v4(),
         'x-client-platform': 'mobile',
       },
-      extra: <String, Object?>{...options.extra, 'isRetryAfterRefresh': true},
+      extra: <String, Object?>{
+        ...options.extra,
+        'isRetryAfterRefresh': true,
+        '_stopwatch': Stopwatch()..start(),
+      },
     );
 
     try {
       final response = await _dio.fetch<dynamic>(retryOptions);
       handler.resolve(response);
     } on DioException catch (retryErr) {
-      handler.reject(retryErr.copyWith(error: mapDioException(retryErr)));
+      final retryStopwatch = retryErr.requestOptions.extra['_stopwatch'] as Stopwatch?;
+      retryStopwatch?.stop();
+      final mapped = mapDioException(retryErr);
+      _logDioFailure(retryErr, mapped, durationMs: retryStopwatch?.elapsedMilliseconds);
+      handler.reject(retryErr.copyWith(error: mapped));
     }
+  }
+
+  void _logDioFailure(DioException err, AppFailure mapped, {int? durationMs}) {
+    final options = err.requestOptions;
+    final requestId =
+        err.response?.headers.value('x-request-id') ??
+        mapped.requestId ??
+        options.headers['x-request-id']?.toString();
+
+    final detailParts = <String>[
+      if (err.error != null && err.error is! AppFailure) err.error.toString(),
+      if (err.message != null && err.message!.trim().isNotEmpty) err.message!.trim(),
+      if (err.response?.data != null) err.response!.data.toString(),
+    ];
+
+    _logger?.error(
+      tag: 'HTTP',
+      message: mapped.message,
+      method: options.method,
+      url: sanitizeUriForLog(options.uri),
+      statusCode: err.response?.statusCode ?? mapped.statusCode,
+      durationMs: durationMs,
+      requestId: requestId,
+      errorType: err.type.name,
+      errorDetail: detailParts.isEmpty ? null : detailParts.join(' | '),
+    );
   }
 
   Future<StoredTokens?> _refreshSingleFlight() async {
@@ -132,29 +226,70 @@ class ApiClient {
         return null;
       }
 
+      final refreshRequestId = _uuid.v4();
+      final refreshStopwatch = Stopwatch()..start();
+      _logger?.debug(
+        tag: 'HTTP',
+        message: '-> POST /api/v1/auth/refresh',
+        method: 'POST',
+        url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
+        requestId: refreshRequestId,
+      );
       final response = await _refreshDio.post<Map<String, dynamic>>(
         '/api/v1/auth/refresh',
         data: <String, Object?>{'refreshToken': refreshToken},
         options: Options(
-          headers: <String, Object?>{'x-request-id': _uuid.v4(), 'x-client-platform': 'mobile'},
+          headers: <String, Object?>{
+            'x-request-id': refreshRequestId,
+            'x-client-platform': 'mobile',
+          },
         ),
       );
+      refreshStopwatch.stop();
       final body = response.data ?? const <String, dynamic>{};
       final nextAccess = body['accessToken'] as String?;
       final nextRefresh = body['refreshToken'] as String?;
 
       if (nextAccess == null || nextAccess.isEmpty || nextRefresh == null || nextRefresh.isEmpty) {
+        _logger?.error(
+          tag: 'HTTP',
+          message: 'Token refresh response omitted rotated tokens',
+          method: 'POST',
+          url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
+          statusCode: response.statusCode,
+          durationMs: refreshStopwatch.elapsedMilliseconds,
+          requestId: refreshRequestId,
+        );
         await _tokenStorage.clearTokens();
         _onSessionExpired?.call();
         completer.complete(null);
         return null;
       }
 
+      _logger?.info(
+        tag: 'HTTP',
+        message: '<- ${response.statusCode ?? 200} POST /api/v1/auth/refresh',
+        method: 'POST',
+        url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
+        statusCode: response.statusCode,
+        durationMs: refreshStopwatch.elapsedMilliseconds,
+        requestId: response.headers.value('x-request-id') ?? refreshRequestId,
+      );
       await _tokenStorage.writeTokens(accessToken: nextAccess, refreshToken: nextRefresh);
       final updated = StoredTokens(accessToken: nextAccess, refreshToken: nextRefresh);
       completer.complete(updated);
       return updated;
-    } catch (_) {
+    } catch (err) {
+      final errorMessage = err is DioException ? mapDioException(err).message : err.toString();
+      _logger?.error(
+        tag: 'HTTP',
+        message: 'Token refresh failed',
+        method: 'POST',
+        url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
+        statusCode: err is DioException ? err.response?.statusCode : null,
+        errorType: err is DioException ? err.type.name : err.runtimeType.toString(),
+        errorDetail: errorMessage,
+      );
       await _tokenStorage.clearTokens();
       _onSessionExpired?.call();
       completer.complete(null);

@@ -1,15 +1,30 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+type CardVariant = "surface" | "metric" | "worklist" | "form" | "inspector" | "warning";
+
+interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  readonly variant?: CardVariant;
+}
+
+const cardVariantClasses: Record<CardVariant, string> = {
+  surface:
+    "rounded-xl border border-slate-200 bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none",
+  metric:
+    "rounded-xl border border-slate-200 border-t-2 border-t-slate-900 bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-700 dark:border-t-sky-400 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none",
+  worklist:
+    "rounded-xl border border-slate-200 bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none",
+  form: "rounded-xl border border-slate-300 bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none",
+  inspector:
+    "rounded-xl border border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100",
+  warning:
+    "rounded-xl border border-amber-300 bg-amber-50 text-slate-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-slate-100",
+};
+
+/** Semantic ERP surfaces prevent visually identical generic card grids. */
+export function Card({ className, variant = "surface", ...props }: CardProps) {
   return (
-    <div
-      className={cn(
-        "rounded-lg border border-slate-200 bg-white text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100",
-        className,
-      )}
-      {...props}
-    />
+    <div className={cn(cardVariantClasses[variant], className)} data-variant={variant} {...props} />
   );
 }
 

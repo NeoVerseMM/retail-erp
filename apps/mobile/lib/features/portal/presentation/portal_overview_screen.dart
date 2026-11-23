@@ -42,9 +42,129 @@ class PortalOverviewScreen extends ConsumerWidget {
             ),
             data: (profile) {
               final hasBalance = MoneyFormatter.isGreaterThanZero(profile.outstandingArBalance);
+              final isMyanmar = context.isMyanmarLocale;
+              final heroAccent = hasBalance ? colors.danger : colors.success;
+              final heroBackground = hasBalance ? colors.dangerSoft : colors.successSoft;
+              final hasCreditLimit =
+                  profile.creditLimit != null && profile.creditLimit!.trim().isNotEmpty;
+
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  AppCard(
+                    backgroundColor: heroBackground,
+                    borderColor: heroAccent.withValues(alpha: 0.4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppResponsiveHeader(
+                          rowCrossAxisAlignment: CrossAxisAlignment.center,
+                          leading: Text(
+                            l10n.outstandingBalanceLabel,
+                            style: AppTypography.withMyanmarSafety(
+                              theme.textTheme.labelLarge?.copyWith(color: heroAccent) ??
+                                  AppTypography.label(heroAccent, myanmar: isMyanmar),
+                              forceLineHeight: isMyanmar,
+                            ),
+                          ),
+                          trailing: AppStatusBadge(
+                            label: hasBalance ? l10n.balanceDueStatus : l10n.balanceSettledStatus,
+                            icon: hasBalance
+                                ? Icons.account_balance_wallet_outlined
+                                : Icons.check_circle_outline,
+                            tone: hasBalance ? AppStatusTone.danger : AppStatusTone.success,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          MoneyFormatter.formatMoney(
+                            profile.outstandingArBalance,
+                            scale: profile.currencyScale,
+                            currency: profile.defaultCurrency,
+                          ),
+                          style: AppTypography.displayHero(heroAccent, myanmar: isMyanmar),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          hasBalance ? l10n.reviewUnpaidInvoicesHint : l10n.allSettledHint,
+                          style: AppTypography.withMyanmarSafety(
+                            theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary) ??
+                                AppTypography.body(colors.textSecondary, myanmar: isMyanmar),
+                            forceLineHeight: isMyanmar,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppButton(
+                          label: hasBalance ? l10n.reviewInvoicesAction : l10n.viewInvoicesAction,
+                          icon: Icons.receipt_long_outlined,
+                          variant: AppButtonVariant.primary,
+                          onPressed: () {
+                            ref
+                                .read(portalInvoiceFilterProvider.notifier)
+                                .setFilter(
+                                  hasBalance ? PortalInvoiceFilter.unpaid : PortalInvoiceFilter.all,
+                                );
+                            context.go('/portal/invoices');
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final textScale = MediaQuery.textScalerOf(context).scale(1);
+                      final stackMetrics = textScale > 1.35 || constraints.maxWidth < 360;
+
+                      final loyaltyTile = AppMetricTile(
+                        label: l10n.loyaltyPointsLabel,
+                        value: MoneyFormatter.formatPoints(
+                          profile.loyaltyBalance,
+                          unitLabel: l10n.pointsUnitLabel,
+                        ),
+                        icon: Icons.stars_outlined,
+                        accentColor: colors.loyalty,
+                        softBackgroundColor: colors.loyaltySoft,
+                        hint: l10n.viewPointsLedgerHint,
+                        onTap: () => context.go('/portal/loyalty'),
+                      );
+
+                      if (!hasCreditLimit) {
+                        return loyaltyTile;
+                      }
+
+                      final creditTile = AppMetricTile(
+                        label: l10n.creditLimitLabel,
+                        value: MoneyFormatter.formatMoney(
+                          profile.creditLimit!,
+                          scale: profile.currencyScale,
+                          currency: profile.defaultCurrency,
+                        ),
+                        icon: Icons.credit_score_outlined,
+                        accentColor: colors.primary,
+                        softBackgroundColor: colors.surfaceSubtle,
+                      );
+
+                      if (stackMetrics) {
+                        return Column(
+                          children: [
+                            loyaltyTile,
+                            const SizedBox(height: AppSpacing.md),
+                            creditTile,
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: loyaltyTile),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(child: creditTile),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,76 +210,8 @@ class PortalOverviewScreen extends ConsumerWidget {
                             ),
                           ),
                         ],
-                        if (profile.creditLimit != null && profile.creditLimit!.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          AppKeyValueRow(
-                            label: l10n.creditLimitLabel,
-                            value: MoneyFormatter.formatMoney(
-                              profile.creditLimit!,
-                              scale: profile.currencyScale,
-                              currency: profile.defaultCurrency,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final textScale = MediaQuery.textScalerOf(context).scale(1);
-                      final stackMetrics = textScale > 1.35 || constraints.maxWidth < 360;
-
-                      final balanceTile = AppMetricTile(
-                        label: l10n.outstandingBalanceLabel,
-                        value: MoneyFormatter.formatMoney(
-                          profile.outstandingArBalance,
-                          scale: profile.currencyScale,
-                          currency: profile.defaultCurrency,
-                        ),
-                        icon: Icons.account_balance_wallet_outlined,
-                        accentColor: hasBalance ? colors.danger : colors.success,
-                        softBackgroundColor: hasBalance ? colors.dangerSoft : colors.successSoft,
-                        hint: hasBalance ? l10n.reviewUnpaidInvoicesHint : l10n.allSettledHint,
-                        onTap: () {
-                          ref
-                              .read(portalInvoiceFilterProvider.notifier)
-                              .setFilter(PortalInvoiceFilter.unpaid);
-                          context.go('/portal/invoices');
-                        },
-                      );
-
-                      final loyaltyTile = AppMetricTile(
-                        label: l10n.loyaltyPointsLabel,
-                        value: MoneyFormatter.formatPoints(
-                          profile.loyaltyBalance,
-                          unitLabel: l10n.pointsUnitLabel,
-                        ),
-                        icon: Icons.stars_outlined,
-                        accentColor: colors.loyalty,
-                        softBackgroundColor: colors.loyaltySoft,
-                        hint: l10n.viewPointsLedgerHint,
-                        onTap: () => context.go('/portal/loyalty'),
-                      );
-
-                      if (stackMetrics) {
-                        return Column(
-                          children: [
-                            balanceTile,
-                            const SizedBox(height: AppSpacing.md),
-                            loyaltyTile,
-                          ],
-                        );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: balanceTile),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(child: loyaltyTile),
-                        ],
-                      );
-                    },
                   ),
                 ],
               );

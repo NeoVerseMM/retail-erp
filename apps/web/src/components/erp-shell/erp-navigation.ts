@@ -127,7 +127,7 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
     href: "/admin/users",
     domain: "admin",
     icon: ShieldCheck,
-    isAllowed: (hasPermission) => hasPermission("users.read"),
+    isAllowed: (hasPermission) => hasPermission("users.read") || hasPermission("roles.read"),
   },
   {
     key: "imports",

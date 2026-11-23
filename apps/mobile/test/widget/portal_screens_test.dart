@@ -309,4 +309,77 @@ void main() {
       handle.dispose();
     }
   });
+
+  testWidgets(
+    'Overview renders Balance Due Hero -> 1-tap Review Invoices & deduplicated enriched Receipt Detail',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final handle = tester.ensureSemantics();
+      try {
+        final authRepo = MockAuthRepository();
+        final portalRepo = MockPortalRepository();
+        stubPortal(authRepo, portalRepo);
+        when(() => portalRepo.getReceiptDetail('rcp-1')).thenAnswer(
+          (_) async => const PortalReceiptDetail(
+            id: 'rcp-1',
+            paymentId: 'pay-1',
+            receiptNumber: 'RCP-2026-0001',
+            paymentNumber: 'PAY-2026-0001',
+            paymentMethod: 'BANK_TRANSFER',
+            paymentStatus: 'POSTED',
+            amount: '50000.0000',
+            issuedAt: '2026-11-19T09:00:00.000Z',
+            unallocatedAmount: '0.0000',
+            tenantName: 'Demo Electronics',
+            tenantNameSecondary: 'ဓူဝံကြယ်',
+            shopTagline: 'ဓူဝံကြယ်',
+            shopPhone: '09777000111',
+            shopAddress: 'Yangon Main Road',
+            kbzPayPhone: '09777111222',
+            kbzPayName: 'Duwun Official',
+            wavePayPhone: '09444555666',
+            receiptHeaderNote: 'Official Digital Payment Receipt',
+            footerNote: 'Thank you for your business.',
+          ),
+        );
+
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+        await tester.pumpWidget(buildApp(authRepo, portalRepo, textScale: 2.0));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Balance Due'), findsOneWidget);
+        expect(find.text('Review Unpaid Invoices'), findsOneWidget);
+        expect(find.text('500,000 MMK'), findsOneWidget);
+        await expectAccessible(tester);
+
+        await tester.tap(find.text('Review Unpaid Invoices'));
+        await tester.pumpAndSettle();
+        expect(find.text('INV-2026-0001'), findsOneWidget);
+
+        await tester.tap(find.text('Receipts').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('RCP-2026-0001').first);
+        await tester.pumpAndSettle();
+
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        await tester.pumpAndSettle();
+
+        expect(find.text('KBZPay / WavePay / Bank'), findsOneWidget);
+        expect(find.text('09777000111'), findsOneWidget);
+        expect(find.textContaining('Yangon Main Road'), findsOneWidget);
+        expect(find.text('09777111222 (Duwun Official)'), findsOneWidget);
+        expect(find.text('09444555666'), findsOneWidget);
+        expect(find.text('Official Digital Payment Receipt'), findsOneWidget);
+        expect(find.text('Thank you for your business.'), findsOneWidget);
+        // shopTagline matching tenantNameSecondary must NOT appear twice.
+        expect(find.text('ဓူဝံကြယ်'), findsOneWidget);
+        await expectAccessible(tester);
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
 }

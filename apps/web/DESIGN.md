@@ -1,6 +1,6 @@
 # Retail ERP Web — Enterprise Design System (`DESIGN.md`)
 
-This specification defines the visual language, semantic color & typography tokens, responsive layout rules, navigation shell blueprints, and shared component registry for the `apps/web` **Staff Admin ERP Web Portal** (`Next.js 16` + `Tailwind CSS 4` + `modern-web-guidance` Baseline standards).
+This specification defines the visual language, semantic color & typography tokens, responsive layout rules, navigation shell blueprints, and shared component registry for the `apps/web` **Staff Admin ERP Web Portal** (`Next.js 16` + `Tailwind CSS 4`).
 
 > **Scope Note (`ADR-0008`)**: `apps/web` serves **Staff Admin ERP** routes exclusively (`(auth)` + `(admin)`). Customer Portal workflows live in `apps/mobile`.
 
@@ -10,12 +10,16 @@ This specification defines the visual language, semantic color & typography toke
 
 - **Design Concept**: **Precision Enterprise Retail Command Center** — inspired by SAP S/4HANA Fiori Launchpad, Odoo Enterprise, and Microsoft Dynamics 365 Business Central. High-density data legibility, calm hairline surface hierarchy (`1px` borders over elevated fills), and zero-clutter top chrome.
 - **Zero Financial Ambiguity**: Monetary totals, unit prices, discounts, stock quantities, and KPI figures render strictly with `.tabular-nums` (`font-variant-numeric: tabular-nums`), comma-grouped integer formatting via pure string formatting (preserving exact 18-digit decimal precision without `Number`/`parseFloat`), and server-resolved decimal scale (e.g., `MMK` `0` decimals, `USD` `2` decimals).
-- **Accessible by Construction (WCAG 2.1 AA + `modern-web-guidance`)**:
+- **Accessible by Construction (WCAG 2.1 AA)**:
   - Text contrast `>= 4.5:1` (`>= 3.0:1` for large headings, icons, and interactive UI boundaries).
   - Adaptive touch targets (`24px` fine pointer default; `44px` on `pointer: coarse` touch devices) without fixed clipping heights.
   - Non-color-only state semantics (every status badge and workspace indicator pairs color with text + icon/dot).
   - Strictly **one** `<nav aria-label="Primary ERP Navigation">` landmark exposed in the accessibility tree at any viewport or shell mode.
 - **100% Server-Persisted Preferences (`ADR-0009`)**: Theme (`LIGHT`/`DARK`/`SYSTEM`), Navigation Shell (`DRAWER`/`TOP_MENU`/`TILES`), Locale (`EN`/`MY`), Table Density (`COMFORTABLE`/`COMPACT`), Default Workspace Mode (`LIVE`/`UAT`/`DEMO`), and `sidebarCollapsed` persist in PostgreSQL via `/api/v1/users/me/preferences` (zero `localStorage`/`sessionStorage` truth).
+
+### Human-Centered Quality Gate
+
+Every route must make a staff member's location, attention-required condition, and next safe action understandable without a tour. Hierarchy comes from task order, typography, spacing, and semantic surfaces—not decorative gradients, generic hero metrics, arbitrary badges, or duplicate card shells. Dribbble/Figma references may inform visual tone or composition only; they never override this system, operational workflow, or accessibility requirements.
 
 ---
 

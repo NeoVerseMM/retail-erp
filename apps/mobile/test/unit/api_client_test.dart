@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:retail_erp_mobile/core/config/app_config.dart';
 import 'package:retail_erp_mobile/core/errors/app_failure.dart';
+import 'package:retail_erp_mobile/core/logging/app_logger.dart';
 import 'package:retail_erp_mobile/core/network/api_client.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 
@@ -191,4 +192,82 @@ void main() {
       expect(await storage.readTokens(), isNull);
     },
   );
+
+  test('logs HTTP latency and sanitized error detail when transport fails', () async {
+    final logger = AppLogger();
+    final storage = InMemoryTokenStorage();
+    await storage.writeTokens(accessToken: 'super-secret-jwt', refreshToken: 'ref');
+    final lanConfig = const AppConfig(apiBaseUrl: 'http://192.168.100.43:4000');
+
+    final mainDio = Dio(BaseOptions(baseUrl: lanConfig.apiBaseUrl));
+    mainDio.httpClientAdapter = _FakeHttpClientAdapter((options, _, _) async {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.connectionError,
+        error: 'SocketException: Connection refused (Authorization: Bearer super-secret-jwt)',
+      );
+    });
+
+    final client = ApiClient(
+      config: lanConfig,
+      tokenStorage: storage,
+      logger: logger,
+      dio: mainDio,
+      refreshDio: Dio(BaseOptions(baseUrl: lanConfig.apiBaseUrl)),
+    );
+
+    await expectLater(
+      client.get<Map<String, dynamic>>('/api/v1/health'),
+      throwsA(
+        isA<NetworkFailure>().having(
+          (f) => f.message,
+          'message',
+          allOf(contains('http://192.168.100.43:4000'), contains('Server & Error Logs')),
+        ),
+      ),
+    );
+
+    final errorLogs = logger.entries.where((e) => e.level == AppLogLevel.error).toList();
+    expect(errorLogs, hasLength(1));
+    expect(errorLogs.single.url, 'http://192.168.100.43:4000/api/v1/health');
+    expect(errorLogs.single.errorDetail, contains('SocketException'));
+    expect(errorLogs.single.errorDetail, isNot(contains('super-secret-jwt')));
+  });
+
+  test('mapDioException provides actionable hints for 10.0.2.2, cleartext, and LAN URLs', () {
+    expect(
+      const NetworkFailure().message,
+      'Unable to reach server. Check your connection and try again.',
+    );
+
+    final emulatorErr = mapDioException(
+      DioException(
+        requestOptions: RequestOptions(path: 'http://10.0.2.2:4000/api/v1/auth/portal/login'),
+        type: DioExceptionType.connectionError,
+      ),
+    );
+    expect(emulatorErr, isA<NetworkFailure>());
+    expect(emulatorErr.message, contains('10.0.2.2'));
+    expect(emulatorErr.message, contains('LAN IP'));
+
+    final cleartextErr = mapDioException(
+      DioException(
+        requestOptions: RequestOptions(path: 'http://192.168.100.43:4000/api/v1/health'),
+        type: DioExceptionType.connectionError,
+        error: 'ERR_CLEARTEXT_NOT_PERMITTED',
+      ),
+    );
+    expect(cleartextErr, isA<NetworkFailure>());
+    expect(cleartextErr.message.toLowerCase(), contains('cleartext'));
+
+    final lanTimeoutErr = mapDioException(
+      DioException(
+        requestOptions: RequestOptions(path: 'http://192.168.100.43:4000/api/v1/health'),
+        type: DioExceptionType.connectionTimeout,
+      ),
+    );
+    expect(lanTimeoutErr, isA<NetworkFailure>());
+    expect(lanTimeoutErr.message, contains('http://192.168.100.43:4000'));
+    expect(lanTimeoutErr.message.toLowerCase(), contains('timed out'));
+  });
 }

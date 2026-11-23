@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
@@ -45,12 +47,16 @@ class AppResponsiveHeader extends StatelessWidget {
           );
         }
 
+        final maxTrailingWidth = math.max(80.0, constraints.maxWidth - horizontalSpacing - 88.0);
         return Row(
           crossAxisAlignment: rowCrossAxisAlignment,
           children: <Widget>[
             Expanded(child: leading),
             SizedBox(width: horizontalSpacing),
-            trailing!,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxTrailingWidth),
+              child: trailing!,
+            ),
           ],
         );
       },
@@ -106,6 +112,8 @@ class AppKeyValueRow extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(vertical: AppSpacing.xs),
   });
 
+  static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+
   final String label;
   final String value;
   final TextStyle? valueStyle;
@@ -115,10 +123,14 @@ class AppKeyValueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
-    final resolvedValueStyle =
-        (valueStyle ?? AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar)).copyWith(
-          fontFeatures: AppTypography.tabularFeatures,
-        );
+    final useMyanmarLineHeight =
+        isMyanmar || _myanmarScriptPattern.hasMatch(label) || _myanmarScriptPattern.hasMatch(value);
+    final baseValueStyle =
+        valueStyle ?? AppTypography.bodyStrong(colors.textPrimary, myanmar: useMyanmarLineHeight);
+    final resolvedValueStyle = AppTypography.withMyanmarSafety(
+      baseValueStyle,
+      forceLineHeight: useMyanmarLineHeight,
+    ).copyWith(fontFeatures: AppTypography.tabularFeatures);
 
     return MergeSemantics(
       child: Padding(
@@ -132,7 +144,7 @@ class AppKeyValueRow extends StatelessWidget {
                 label,
                 style: AppTypography.body(
                   colors.textSecondary,
-                  myanmar: isMyanmar,
+                  myanmar: useMyanmarLineHeight,
                 ).copyWith(fontFeatures: AppTypography.tabularFeatures),
               ),
             ),

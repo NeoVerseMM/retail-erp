@@ -367,5 +367,104 @@ void main() {
       expect(checkout.saleNumber, 'SAL-2026-0001');
       expect(checkout.invoice.status, 'FINALIZED');
     });
+
+    test('parses StaffShopProfile, StaffProduct categoryId & enriched receipt fields', () {
+      final shop = StaffShopProfile.fromJson(<String, dynamic>{
+        'tenantId': 't-duwun',
+        'slug': 'duwun-star-demo',
+        'name': 'Duwun Star Demo',
+        'nameSecondary': 'ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်',
+        'workspaceMode': 'DEMO',
+        'defaultCurrency': 'MMK',
+        'currencyScale': 0,
+        'timezone': 'Asia/Yangon',
+        'tagline': 'Trusted Wholesale Electrical Supplier',
+        'phone': '09777000111',
+        'address': 'No. 42, Hlaing Township, Yangon',
+        'kbzPayPhone': '09777111222',
+        'kbzPayName': 'U Zaw Min',
+        'wavePayPhone': '09444555666',
+        'wavePayName': 'Daw Aye Aye',
+        'receiptHeaderNote': 'Thank you for shopping with Duwun Star!',
+        'receiptFooterNote': 'Goods sold can be exchanged within 7 days.',
+      });
+      expect(shop.hasKbzPay, isTrue);
+      expect(shop.hasWavePay, isTrue);
+      expect(shop.hasWalletReceiver, isTrue);
+      expect(shop.tagline, 'Trusted Wholesale Electrical Supplier');
+
+      final partialShop = StaffShopProfile.fromJson(<String, dynamic>{
+        'tenantId': 't-min',
+        'slug': 'min-shop',
+        'name': 'Minimal Shop',
+      });
+      expect(partialShop.hasWalletReceiver, isFalse);
+      expect(partialShop.workspaceMode, 'LIVE');
+
+      final product = StaffProduct.fromJson(<String, dynamic>{
+        'id': 'prod-c1',
+        'sku': 'DW-25',
+        'name': '2.5mm Copper Cable',
+        'categoryId': 'cat-cables',
+        'categoryName': 'Cables',
+        'baseUnitId': 'u-roll',
+        'baseUnitCode': 'ROLL',
+        'baseUnitAllowsDecimal': false,
+        'defaultSellingPrice': '85000.0000',
+        'averageCost': '72000.0000',
+        'taxRate': '0.00',
+        'isActive': true,
+      });
+      expect(product.categoryId, 'cat-cables');
+      expect(product.categoryName, 'Cables');
+
+      final staffReceipt = StaffReceiptDetail.fromJson(<String, dynamic>{
+        'id': 'rcp-9',
+        'paymentId': 'pay-9',
+        'paymentNumber': 'PAY-9',
+        'paymentMethod': 'BANK_TRANSFER',
+        'paymentStatus': 'POSTED',
+        'branchCode': 'MAIN',
+        'branchName': 'Main Showroom',
+        'branchAddress': 'Branch No. 1, Yangon',
+        'branchPhone': '09111222333',
+        'customerCode': 'CUST-1',
+        'customerName': 'U Kyaw Min',
+        'customerPhone': '09400000001',
+        'tenantName': 'Duwun Star Demo',
+        'tenantNameSecondary': 'ဓူဝံကြယ်',
+        'receiptNumber': 'RCP-9',
+        'issuedAt': '2026-11-23T08:00:00.000Z',
+        'amount': '50000.0000',
+        'shopTagline': 'ဓူဝံကြယ်',
+        'shopPhone': '09777000111',
+        'shopAddress': 'Yangon',
+        'kbzPayPhone': '09777111222',
+        'kbzPayName': 'U Zaw Min',
+        'wavePayPhone': '09444555666',
+        'wavePayName': 'Daw Aye Aye',
+        'receiptHeaderNote': 'Wholesale Official Receipt',
+      });
+      expect(staffReceipt.shopPhone, '09777000111');
+      expect(staffReceipt.kbzPayPhone, '09777111222');
+      expect(staffReceipt.branchAddress, 'Branch No. 1, Yangon');
+
+      final portalReceipt = PortalReceiptDetail.fromJson(<String, dynamic>{
+        'id': 'prcp-1',
+        'paymentId': 'pay-1',
+        'receiptNumber': 'RCP-1',
+        'paymentNumber': 'PAY-1',
+        'paymentMethod': 'BANK_TRANSFER',
+        'paymentStatus': 'POSTED',
+        'amount': '25000.0000',
+        'issuedAt': '2026-11-23T08:00:00.000Z',
+        'unallocatedAmount': '0.0000',
+        'shopTagline': 'Duwun Tagline',
+        'kbzPayPhone': '09777111222',
+      });
+      expect(portalReceipt.shopTagline, 'Duwun Tagline');
+      expect(portalReceipt.kbzPayPhone, '09777111222');
+      expect(portalReceipt.wavePayPhone, isNull);
+    });
   });
 }

@@ -326,11 +326,33 @@ class PortalReceiptDetail extends PortalReceiptSummary {
     required this.unallocatedAmount,
     super.notes,
     this.referenceNo,
+    this.tenantName,
+    this.tenantNameSecondary,
+    this.shopTagline,
+    this.shopPhone,
+    this.shopAddress,
+    this.receiptHeaderNote,
+    this.footerNote,
+    this.kbzPayPhone,
+    this.kbzPayName,
+    this.wavePayPhone,
+    this.wavePayName,
     this.allocations = const <PortalReceiptAllocation>[],
   });
 
   final String? referenceNo;
   final String unallocatedAmount;
+  final String? tenantName;
+  final String? tenantNameSecondary;
+  final String? shopTagline;
+  final String? shopPhone;
+  final String? shopAddress;
+  final String? receiptHeaderNote;
+  final String? footerNote;
+  final String? kbzPayPhone;
+  final String? kbzPayName;
+  final String? wavePayPhone;
+  final String? wavePayName;
   final List<PortalReceiptAllocation> allocations;
 
   factory PortalReceiptDetail.fromJson(Map<String, dynamic> json) {
@@ -348,6 +370,17 @@ class PortalReceiptDetail extends PortalReceiptSummary {
       notes: summary.notes,
       referenceNo: json['referenceNo'] as String?,
       unallocatedAmount: json['unallocatedAmount'] as String? ?? '0',
+      tenantName: json['tenantName'] as String?,
+      tenantNameSecondary: json['tenantNameSecondary'] as String?,
+      shopTagline: json['shopTagline'] as String?,
+      shopPhone: json['shopPhone'] as String?,
+      shopAddress: json['shopAddress'] as String?,
+      receiptHeaderNote: json['receiptHeaderNote'] as String?,
+      footerNote: json['footerNote'] as String?,
+      kbzPayPhone: json['kbzPayPhone'] as String?,
+      kbzPayName: json['kbzPayName'] as String?,
+      wavePayPhone: json['wavePayPhone'] as String?,
+      wavePayName: json['wavePayName'] as String?,
       allocations: rawAllocs
           .whereType<Map<String, dynamic>>()
           .map(PortalReceiptAllocation.fromJson)

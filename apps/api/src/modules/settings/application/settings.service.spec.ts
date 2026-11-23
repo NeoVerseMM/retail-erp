@@ -299,6 +299,7 @@ describe("SettingsService shop profile & setting key validation", () => {
     workspaceMode: "LIVE" as const,
     defaultCurrency: "MMK",
     currencyScale: 0,
+    quantityScale: 2,
     timezone: "Asia/Yangon",
     tagline: "Genuine Electricals",
     phone: "09250001000",
@@ -327,6 +328,7 @@ describe("SettingsService shop profile & setting key validation", () => {
       tenantId: staffPrincipal.tenantId,
       defaultCurrency: "MMK",
       currencyScale: 0,
+      quantityScale: 2,
       timezone: "Asia/Yangon",
       settings: [],
     });
@@ -472,5 +474,69 @@ describe("SettingsService shop profile & setting key validation", () => {
       }),
     );
     expect(result).toEqual(updatedProfile);
+  });
+
+  it("validates inventory.quantity_scale (0-4), records audit log, and allows updates even after transactions exist", async () => {
+    const findByKey = vi.fn().mockResolvedValue({
+      id: "01930000-0000-7000-8000-000000000770",
+      key: "inventory.quantity_scale",
+      value: { scale: 2 },
+      updatedById: staffPrincipal.actorId,
+      updatedAt: new Date("2026-11-23T00:00:00Z"),
+    });
+    const upsertSetting = vi.fn().mockImplementation(async (input) => ({
+      id: "01930000-0000-7000-8000-000000000770",
+      key: input.key,
+      value: input.value,
+      updatedById: input.updatedById,
+      updatedAt: new Date("2026-11-23T01:00:00Z"),
+    }));
+    const hasFinancialOrInventoryHistory = vi.fn().mockResolvedValue(true);
+    const getSnapshot = vi.fn().mockResolvedValue({
+      tenantId: staffPrincipal.tenantId,
+      defaultCurrency: "MMK",
+      currencyScale: 0,
+      quantityScale: 3,
+      timezone: "Asia/Yangon",
+      settings: [],
+    });
+
+    const { service, auditLogsFacade } = createTestSettingsService({
+      findByKey,
+      upsertSetting,
+      hasFinancialOrInventoryHistory,
+      getSnapshot,
+    });
+
+    for (const validScale of [0, 1, 2, 3, 4]) {
+      await service.updateSettings(staffPrincipal, [
+        { key: "inventory.quantity_scale", value: { scale: validScale } },
+      ]);
+      expect(upsertSetting).toHaveBeenLastCalledWith({
+        tenantId: staffPrincipal.tenantId,
+        key: "inventory.quantity_scale",
+        value: { scale: validScale },
+        updatedById: staffPrincipal.actorId,
+        syncTenantCurrency: undefined,
+      });
+    }
+
+    expect(hasFinancialOrInventoryHistory).not.toHaveBeenCalled();
+    expect(auditLogsFacade.recordInCurrentTx).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "SETTING_UPDATED",
+        entityType: "SETTING",
+        oldValues: { key: "inventory.quantity_scale", value: { scale: 2 } },
+        newValues: { key: "inventory.quantity_scale", value: { scale: 4 } },
+      }),
+    );
+
+    for (const invalidScale of [-1, 5, 1.5, "2", null, undefined]) {
+      await expect(
+        service.updateSettings(staffPrincipal, [
+          { key: "inventory.quantity_scale", value: { scale: invalidScale } },
+        ]),
+      ).rejects.toMatchObject({ code: "INVALID_SETTING_VALUE", statusCode: 422 });
+    }
   });
 });

@@ -699,6 +699,38 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       })
       .expect(422);
     expect(lockedCurrencyRes.body.code).toBe("CURRENCY_LOCKED");
+
+    // inventory.quantity_scale remains mutable even after transactions exist and stays tenant-isolated
+    const updatedQuantityScaleRes = await request(app.getHttpServer())
+      .patch("/api/v1/settings")
+      .set("Authorization", `Bearer ${ownerCToken}`)
+      .send({
+        settings: [{ key: "inventory.quantity_scale", value: { scale: 3 } }],
+      })
+      .expect(200);
+    expect(updatedQuantityScaleRes.body.quantityScale).toBe(3);
+
+    const invalidQuantityScaleRes = await request(app.getHttpServer())
+      .patch("/api/v1/settings")
+      .set("Authorization", `Bearer ${ownerCToken}`)
+      .send({
+        settings: [{ key: "inventory.quantity_scale", value: { scale: 5 } }],
+      })
+      .expect(422);
+    expect(invalidQuantityScaleRes.body.code).toBe("INVALID_SETTING_VALUE");
+
+    const tenantCProfileRes = await request(app.getHttpServer())
+      .get("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${ownerCToken}`)
+      .expect(200);
+    expect(tenantCProfileRes.body.quantityScale).toBe(3);
+
+    const tenantBProfileRes = await request(app.getHttpServer())
+      .get("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    expect(tenantBProfileRes.body.quantityScale).toBe(2);
+
     expect(tenantBId.length).toBeGreaterThan(0);
     expect(tenantCId.length).toBeGreaterThan(0);
   });

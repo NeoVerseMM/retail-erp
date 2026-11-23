@@ -320,7 +320,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 onClick={() => handleSelectMode("admin")}
                 className={`relative flex min-h-[60px] flex-col items-start rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
                   mode === "admin"
-                    ? "border-slate-900 border-b-4 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400/15 dark:text-slate-50"
+                    ? "border-slate-900 border-b-4 bg-slate-900 text-white dark:border-sky-400 dark:bg-slate-800 dark:text-slate-50"
                     : "border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:bg-slate-800"
                 }`}
               >
@@ -351,7 +351,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 onClick={() => handleSelectMode("staff")}
                 className={`relative flex min-h-[60px] flex-col items-start rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
                   mode === "staff"
-                    ? "border-sky-700 border-b-4 bg-sky-700 text-white dark:border-sky-400 dark:bg-sky-400/15 dark:text-slate-50"
+                    ? "border-sky-800 border-b-4 bg-sky-800 text-white dark:border-sky-400 dark:bg-sky-950/90 dark:text-sky-50"
                     : "border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:bg-slate-800"
                 }`}
               >

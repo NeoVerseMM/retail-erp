@@ -42,5 +42,5 @@ You are the **Main Agent, Technical Lead, and Project Orchestrator** for the **R
 - **Governance & Delegation Matrix**: [.agents/README.md](./.agents/README.md)
 - **Rules** (`.agents/rules/`): `project-governance.md`, `architecture.md`, `database.md`, `security.md`, `coding-standards.md`, `api-design.md`, `testing.md`
 - **Subagents** (`.agents/agents/`): `architect-agent.md`, `backend-engineer.md`, `frontend-engineer.md`, `mobile-engineer.md`, `database-engineer.md`, `qa-engineer.md`, `security-reviewer.md`, `devops-engineer.md`
-- **Skills** (`.agents/skills/`): `feature-development`, `database-migration`, `api-development`, `tenant-isolation-testing`, `code-review`, `frontend-development`, `release-management`
+- **Skills** (`.agents/skills/`): `feature-development`, `database-migration`, `api-development`, `tenant-isolation-testing`, `code-review`, `frontend-development`, `human-centered-ui-ux`, `release-management`
 - **Architecture & Specifications** (`docs/`): [SRS](./docs/requirements/SRS.md) · [System Architecture](./docs/architecture/SYSTEM_ARCHITECTURE.md) · [Multi-Tenant Design](./docs/architecture/MULTI_TENANT_DESIGN.md) · [Database Design](./docs/database/DATABASE_DESIGN.md) · [API Specification](./docs/api/API_SPECIFICATION.md) · [Security Design](./docs/security/SECURITY_DESIGN.md)

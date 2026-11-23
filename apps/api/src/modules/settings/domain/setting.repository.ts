@@ -5,6 +5,8 @@ import type {
 } from "../application/duwun-star-workspace-seed.js";
 import type { ShopProfileFields } from "./shop-profile.js";
 
+export const DEFAULT_QUANTITY_DISPLAY_SCALE = 2;
+
 export interface ShopProfileRecord extends ShopProfileFields {
   readonly tenantId: string;
   readonly slug: string;
@@ -13,6 +15,7 @@ export interface ShopProfileRecord extends ShopProfileFields {
   readonly workspaceMode: "LIVE" | "UAT" | "DEMO";
   readonly defaultCurrency: string;
   readonly currencyScale: number;
+  readonly quantityScale: number;
   readonly timezone: string;
   readonly receiptFooterNote: string;
 }
@@ -56,6 +59,7 @@ export interface TenantSettingsSnapshot {
   readonly tenantId: string;
   readonly defaultCurrency: string;
   readonly currencyScale: number;
+  readonly quantityScale: number;
   readonly timezone: string;
   readonly settings: readonly SettingRecord[];
 }

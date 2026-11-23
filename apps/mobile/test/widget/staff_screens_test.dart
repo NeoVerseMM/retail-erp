@@ -6,7 +6,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:retail_erp_mobile/app.dart';
 import 'package:retail_erp_mobile/core/di/core_providers.dart';
 import 'package:retail_erp_mobile/core/errors/app_failure.dart';
+import 'package:retail_erp_mobile/core/l10n/app_l10n.dart';
 import 'package:retail_erp_mobile/core/offline/offline_checkout_queue.dart';
+import 'package:retail_erp_mobile/core/preferences/preferences_models.dart';
 import 'package:retail_erp_mobile/core/router/app_router.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 import 'package:retail_erp_mobile/core/widgets/app_widgets.dart';
@@ -14,6 +16,7 @@ import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
 import 'package:retail_erp_mobile/features/staff/domain/staff_models.dart';
 import 'package:retail_erp_mobile/features/staff/domain/staff_repository.dart';
+import 'package:retail_erp_mobile/features/staff/presentation/staff_pos_checkout_sheet.dart';
 import 'package:retail_erp_mobile/features/staff/presentation/staff_pos_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -70,6 +73,8 @@ void main() {
         ),
       ],
     );
+    when(() => staffRepo.listCategories()).thenAnswer((_) async => const []);
+    when(() => staffRepo.getShopProfile()).thenAnswer((_) async => null);
     when(() => staffRepo.listProducts(search: any(named: 'search'))).thenAnswer(
       (_) async => const [
         StaffProduct(
@@ -305,12 +310,23 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.dragUntilVisible(
-          find.text('Complete Checkout'),
+          find.text('Review & Checkout'),
           posListView,
           const Offset(0, -300),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Complete Checkout'));
+        await tester.tap(find.text('Review & Checkout'));
+        await tester.pumpAndSettle();
+        await expectAccessible(tester);
+
+        await tester.ensureVisible(find.text('Complete Sale'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Complete Sale'));
+        await tester.pumpAndSettle();
+
+        final closeBtn = find.widgetWithText(FilledButton, 'Close');
+        await tester.ensureVisible(closeBtn);
+        await tester.tap(closeBtn);
         await tester.pumpAndSettle();
 
         expect(capturedKey, isNotNull);
@@ -501,6 +517,254 @@ void main() {
 
         await tester.tap(find.text('RCP-2026-0001').first);
         await tester.pumpAndSettle();
+        await expectAccessible(tester);
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'LIVE shell badge, category chips, 2-step PosCheckoutSheet (wallets + exact Decimal change) & enriched receipt',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final handle = tester.ensureSemantics();
+      try {
+        final authRepo = MockAuthRepository();
+        final staffRepo = MockStaffRepository();
+        stubStaff(authRepo, staffRepo);
+
+        when(() => authRepo.restoreSession()).thenAnswer(
+          (_) async => const AuthSession(
+            actorType: AppActorType.staff,
+            audience: 'staff_erp',
+            requiresTenantSelection: false,
+            user: AuthUser(id: 'u-1', fullName: 'Kyaw Thu', email: 'owner@demo.local'),
+            tenant: AuthTenant(
+              id: 't-1',
+              slug: 'duwun-live',
+              name: 'Duwun Star',
+              nameSecondary: 'ဓူဝံကြယ်',
+              status: 'ACTIVE',
+              workspaceMode: AppWorkspaceMode.live,
+              defaultCurrency: 'MMK',
+              currencyScale: 0,
+              timezone: 'Asia/Yangon',
+            ),
+            permissions: <String>['sales.create', 'inventory.adjust'],
+          ),
+        );
+
+        when(() => staffRepo.listCategories()).thenAnswer(
+          (_) async => const [
+            StaffCategory(id: 'cat-light', tenantId: 't-1', name: 'Lighting', isActive: true),
+            StaffCategory(id: 'cat-cable', tenantId: 't-1', name: 'Cables', isActive: true),
+          ],
+        );
+        when(() => staffRepo.listProducts(search: any(named: 'search'))).thenAnswer(
+          (_) async => const [
+            StaffProduct(
+              id: 'prod-1',
+              sku: 'LED-9W',
+              name: 'LED Bulb 9W',
+              categoryId: 'cat-light',
+              categoryName: 'Lighting',
+              baseUnitId: 'unit-pcs',
+              baseUnitCode: 'PCS',
+              baseUnitAllowsDecimal: false,
+              defaultSellingPrice: '5000.0000',
+              averageCost: '3200.0000',
+              taxRate: '0.00',
+              isActive: true,
+            ),
+            StaffProduct(
+              id: 'prod-2',
+              sku: 'DW-CBL',
+              name: '2.5mm Cable',
+              categoryId: 'cat-cable',
+              categoryName: 'Cables',
+              baseUnitId: 'unit-roll',
+              baseUnitCode: 'ROLL',
+              baseUnitAllowsDecimal: false,
+              defaultSellingPrice: '85000.0000',
+              averageCost: '70000.0000',
+              taxRate: '0.00',
+              isActive: true,
+            ),
+          ],
+        );
+        when(() => staffRepo.getShopProfile()).thenAnswer(
+          (_) async => const StaffShopProfile(
+            tenantId: 't-1',
+            slug: 'duwun-live',
+            name: 'Duwun Star',
+            nameSecondary: 'ဓူဝံကြယ်',
+            workspaceMode: 'LIVE',
+            defaultCurrency: 'MMK',
+            currencyScale: 0,
+            timezone: 'Asia/Yangon',
+            phone: '09777000111',
+            address: 'Hlaing Township, Yangon',
+            kbzPayPhone: '09777111222',
+            kbzPayName: 'U Zaw Min',
+            wavePayPhone: '09444555666',
+          ),
+        );
+        when(() => staffRepo.getReceiptDetail('rcp-1')).thenAnswer(
+          (_) async => const StaffReceiptDetail(
+            id: 'rcp-1',
+            paymentId: 'pay-1',
+            paymentNumber: 'PAY-2026-0001',
+            paymentMethod: 'BANK_TRANSFER',
+            paymentStatus: 'POSTED',
+            branchCode: 'MAIN',
+            branchName: 'Main Showroom',
+            customerCode: 'WALKIN',
+            customerName: 'Walk-In Customer',
+            tenantName: 'Duwun Star',
+            tenantNameSecondary: 'ဓူဝံကြယ်',
+            receiptNumber: 'RCP-2026-0001',
+            issuedAt: '2026-11-20T10:05:00.000Z',
+            amount: '5000.0000',
+            defaultCurrency: 'MMK',
+            currencyScale: 0,
+            shopTagline: 'ဓူဝံကြယ်',
+            shopPhone: '09777000111',
+            shopAddress: 'Hlaing Township, Yangon',
+            kbzPayPhone: '09777111222',
+            kbzPayName: 'U Zaw Min',
+            wavePayPhone: '09444555666',
+            receiptHeaderNote: 'Official Duwun Receipt',
+          ),
+        );
+        when(
+          () => staffRepo.checkout(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            payload: any(named: 'payload'),
+          ),
+        ).thenAnswer(
+          (_) async => const StaffCheckoutResponse(
+            saleNumber: 'SAL-LIVE-1',
+            invoice: StaffInvoiceDetail(
+              id: 'inv-1',
+              branchCode: 'MAIN',
+              branchName: 'Main Showroom',
+              customerCode: 'WALKIN',
+              customerName: 'Walk-In Customer',
+              invoiceNumber: 'INV-2026-0001',
+              sourceType: 'LIVE_SALE',
+              status: 'FINALIZED',
+              issuedAt: '2026-11-23T08:00:00.000Z',
+              subtotal: '5000.0000',
+              discountTotal: '0.0000',
+              taxTotal: '0.0000',
+              grandTotal: '5000.0000',
+              paidTotal: '5000.0000',
+              outstandingAmount: '0.0000',
+            ),
+          ),
+        );
+
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+        await tester.pumpWidget(buildApp(authRepo, staffRepo, textScale: 1.0));
+        await tester.pumpAndSettle();
+
+        // LIVE badge sits compactly inside AppBar without the full-width top banner stripe.
+        expect(find.text('LIVE'), findsOneWidget);
+        expect(find.bySemanticsLabel(AppL10n.en.workspaceLiveDesc), findsOneWidget);
+        expect(find.textContaining('duwun-live'), findsNothing);
+
+        // Filter by Lighting category chip -> hides Cables product cleanly.
+        expect(find.text('2.5mm Cable'), findsOneWidget);
+        await tester.tap(find.text('Lighting'));
+        await tester.pumpAndSettle();
+        expect(find.text('LED Bulb 9W'), findsOneWidget);
+        expect(find.text('2.5mm Cable'), findsNothing);
+
+        // Add product -> catalog card highlights and displays inline stepper + sticky bar.
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+        expect(find.text('1 in cart'), findsOneWidget);
+        expect(find.text('1 item'), findsOneWidget);
+        expect(find.text('Review & Checkout'), findsOneWidget);
+        expect(find.bySemanticsLabel('1 item, 5,000 MMK'), findsOneWidget);
+        expect(
+          tester
+              .getSemantics(find.widgetWithText(FilledButton, 'Review & Checkout'))
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+
+        // Open Step 2 PosCheckoutSheet via sticky bar.
+        await tester.tap(find.text('Review & Checkout'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PosCheckoutSheet), findsOneWidget);
+        await expectAccessible(tester);
+
+        // Switch to KBZPay / WavePay / Bank -> inline shop receiver wallets appear.
+        await tester.ensureVisible(find.text(AppL10n.en.paymentBankTransfer));
+        await tester.tap(find.text(AppL10n.en.paymentBankTransfer));
+        await tester.pumpAndSettle();
+        expect(find.text(AppL10n.en.shopWalletReceiverTitle), findsOneWidget);
+        expect(find.text('KBZPay (U Zaw Min)'), findsOneWidget);
+        expect(find.text('09777111222'), findsOneWidget);
+        expect(find.text('09444555666'), findsOneWidget);
+
+        // Switch back to Cash -> tap Exact chip -> enter 10000 -> Change Due 5,000 MMK.
+        await tester.ensureVisible(find.text(AppL10n.en.paymentCash));
+        await tester.tap(find.text(AppL10n.en.paymentCash));
+        await tester.pumpAndSettle();
+        final exactChip = find.textContaining(AppL10n.en.exactAmountLabel);
+        await tester.ensureVisible(exactChip);
+        await tester.tap(exactChip);
+        await tester.pumpAndSettle();
+        expect(find.text('0 MMK'), findsWidgets);
+
+        final cashField = find.descendant(
+          of: find.widgetWithText(AppTextField, AppL10n.en.cashTenderedOptionalLabel),
+          matching: find.byType(TextFormField),
+        );
+        await tester.enterText(cashField, '10000');
+        await tester.pumpAndSettle();
+        expect(find.text(AppL10n.en.changeDueLabel), findsOneWidget);
+        expect(find.text('5,000 MMK'), findsWidgets);
+
+        // Complete sale and close confirmation sheet.
+        await tester.ensureVisible(find.text(AppL10n.en.completeSaleLabel));
+        await tester.tap(find.text(AppL10n.en.completeSaleLabel));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(PosCheckoutSheet),
+            matching: find.text(AppL10n.en.viewInvoiceLabel),
+          ),
+          findsOneWidget,
+        );
+
+        final closeBtn = find.widgetWithText(OutlinedButton, AppL10n.en.closeTooltip);
+        await tester.ensureVisible(closeBtn);
+        await tester.tap(closeBtn);
+        await tester.pumpAndSettle();
+
+        // Check enriched StaffReceiptDetailScreen in Dark Mode.
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        await tester.tap(find.text('Receipts').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('RCP-2026-0001').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('KBZPay / WavePay / Bank'), findsOneWidget);
+        expect(find.text('09777000111'), findsOneWidget);
+        expect(find.textContaining('Hlaing Township, Yangon'), findsOneWidget);
+        expect(find.text('09777111222 (U Zaw Min)'), findsOneWidget);
+        expect(find.text('09444555666'), findsOneWidget);
+        expect(find.text('Official Duwun Receipt'), findsOneWidget);
+        // shopTagline matching tenantNameSecondary must NOT duplicate.
+        expect(find.text('ဓူဝံကြယ်'), findsOneWidget);
         await expectAccessible(tester);
       } finally {
         handle.dispose();

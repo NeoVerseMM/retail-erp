@@ -16,6 +16,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatQuantityDisplay } from "@/lib/money";
+import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -97,6 +99,7 @@ export default function AdminReportsPage() {
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
+  const quantityScale = useTenantQuantityScale();
 
   const defaultRange = defaultMonthRange();
 
@@ -552,7 +555,7 @@ export default function AdminReportsPage() {
                               </td>
                               <td className="px-3 py-2">{tp.productName}</td>
                               <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
-                                {tp.netBaseQuantity}
+                                {formatQuantityDisplay(tp.netBaseQuantity, quantityScale)}
                               </td>
                               <td className="px-3 py-2 font-mono font-medium whitespace-nowrap tabular-nums">
                                 {formatMoneyDisplay(
@@ -737,7 +740,10 @@ export default function AdminReportsPage() {
               />
               <KpiTile
                 label="Total On-Hand Qty"
-                value={inventoryQuery.data.summary.totalQuantityOnHand}
+                value={formatQuantityDisplay(
+                  inventoryQuery.data.summary.totalQuantityOnHand,
+                  quantityScale,
+                )}
               />
               <KpiTile
                 label="Total WAC Stock Value"
@@ -803,10 +809,14 @@ export default function AdminReportsPage() {
                               ) : null}
                             </td>
                             <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
-                              {row.quantityOnHand} {row.baseUnitCode}
+                              {formatQuantityDisplay(
+                                row.quantityOnHand,
+                                quantityScale,
+                                row.baseUnitCode,
+                              )}
                             </td>
                             <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
-                              {row.availableQuantity}
+                              {formatQuantityDisplay(row.availableQuantity, quantityScale)}
                             </td>
                             <td className="px-3 py-2 font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
@@ -830,7 +840,9 @@ export default function AdminReportsPage() {
                                     : "text-xs text-slate-600 dark:text-slate-300"
                                 }
                               >
-                                {row.isLowStock ? `LOW (<= ${row.reorderLevel})` : row.reorderLevel}
+                                {row.isLowStock
+                                  ? `LOW (<= ${formatQuantityDisplay(row.reorderLevel, quantityScale)})`
+                                  : formatQuantityDisplay(row.reorderLevel, quantityScale)}
                               </span>
                             </td>
                           </tr>

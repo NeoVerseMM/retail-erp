@@ -603,6 +603,13 @@ export async function seedRotatedWorkspaceInTx(
       {
         id: uuidv7(),
         tenantId: input.newTenantId,
+        key: "inventory.quantity_scale",
+        value: { scale: 2 },
+        updatedById: input.ownerActorId,
+      },
+      {
+        id: uuidv7(),
+        tenantId: input.newTenantId,
         key: "invoices.void_window_hours",
         value: { hours: 24 },
         updatedById: input.ownerActorId,
