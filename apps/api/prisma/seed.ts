@@ -13,6 +13,10 @@ import {
   SYSTEM_ROLE_TEMPLATES,
 } from "../src/common/domain/rbac-catalog.js";
 import { encryptTotpSecret } from "../src/common/infrastructure/security/totp-mfa.service.js";
+import {
+  DUWUN_STAR_DEFAULT_RECEIPT_FOOTER_NOTE,
+  DUWUN_STAR_DEFAULT_SHOP_PROFILE,
+} from "../src/modules/settings/domain/shop-profile.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: resolve(currentDir, "../../../.env") });
@@ -513,6 +517,65 @@ async function seedDuwunStarWorkspaceBase(
           tenantId: tenant.id,
           key: "invoices.void_window_hours",
           value: { hours: 24 },
+          updatedById: input.staff.ownerId,
+        },
+      });
+
+      const existingShopProfile = await tx.setting.findUnique({
+        where: { tenantId_key: { tenantId: tenant.id, key: "shop.profile" } },
+      });
+      if (!existingShopProfile) {
+        await tx.setting.create({
+          data: {
+            id: uuidv7(),
+            tenantId: tenant.id,
+            key: "shop.profile",
+            value: DUWUN_STAR_DEFAULT_SHOP_PROFILE as unknown as Prisma.InputJsonValue,
+            updatedById: input.staff.ownerId,
+          },
+        });
+      } else if (
+        existingShopProfile.value &&
+        typeof existingShopProfile.value === "object" &&
+        !Array.isArray(existingShopProfile.value)
+      ) {
+        const record = existingShopProfile.value as Record<string, unknown>;
+        const normalizeMm = (v: unknown) =>
+          typeof v === "string"
+            ? v
+                .normalize("NFC")
+                .replace(/\u1040/g, "\u101d")
+                .replace(/\u1037\u103a/g, "\u103a\u1037")
+                .replace(/\s+/g, " ")
+                .trim()
+            : "";
+        const normalizedTagline = normalizeMm(record.tagline);
+        if (
+          normalizedTagline.length > 0 &&
+          (normalizedTagline === normalizeMm(tenant.nameSecondary) ||
+            normalizedTagline === normalizeMm("ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်"))
+        ) {
+          await tx.setting.update({
+            where: { tenantId_key: { tenantId: tenant.id, key: "shop.profile" } },
+            data: {
+              value: {
+                ...record,
+                tagline: DUWUN_STAR_DEFAULT_SHOP_PROFILE.tagline,
+              } as unknown as Prisma.InputJsonValue,
+              updatedById: input.staff.ownerId,
+            },
+          });
+        }
+      }
+
+      await tx.setting.upsert({
+        where: { tenantId_key: { tenantId: tenant.id, key: "receipt.footer_note" } },
+        update: {},
+        create: {
+          id: uuidv7(),
+          tenantId: tenant.id,
+          key: "receipt.footer_note",
+          value: { text: DUWUN_STAR_DEFAULT_RECEIPT_FOOTER_NOTE },
           updatedById: input.staff.ownerId,
         },
       });

@@ -540,6 +540,11 @@ dialog.nav-drawer-dialog::backdrop {
     position-area: block-end span-inline-end;
     position-try-fallbacks: flip-block, flip-inline;
   }
+
+  [data-erp-popover][data-erp-popover-align="end"][popover="auto"] {
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
 }
 
 /* Persistent / manual top-layer toast container */

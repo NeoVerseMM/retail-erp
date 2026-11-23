@@ -5,6 +5,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { apiClient, extractApiErrorMessage, setInMemoryAccessToken } from "@/lib/api";
 import { invalidateBootstrapSession, runDeduplicatedBootstrapRefresh } from "./auth-bootstrap";
+import {
+  applyTenantProfileToSession,
+  applyUserProfileToSession,
+  type TenantProfilePatch,
+  type UserProfilePatch,
+} from "./auth-session-helpers";
 
 export type AuthSession = components["schemas"]["AuthSessionResponseDto"];
 export type StaffMembership = components["schemas"]["StaffMembershipDto"];
@@ -25,6 +31,8 @@ interface AuthContextValue {
   readonly applyRotatedSession: (nextSession: AuthSession) => void;
   readonly resetDemoWorkspace: (input: ResetDemoWorkspaceDto) => Promise<AuthSession>;
   readonly applySessionPreferences: (preferences: UserPreferences) => void;
+  readonly applyTenantProfile: (profile: TenantProfilePatch) => void;
+  readonly applyUserProfile: (user: UserProfilePatch) => void;
   readonly logout: () => Promise<void>;
   readonly hasPermission: (permissionCode: string) => boolean;
 }
@@ -93,6 +101,14 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
 
   const applySessionPreferences = useCallback((preferences: UserPreferences): void => {
     setSession((prev) => (prev ? { ...prev, preferences } : prev));
+  }, []);
+
+  const applyTenantProfile = useCallback((profile: TenantProfilePatch): void => {
+    setSession((prev) => applyTenantProfileToSession(prev, profile));
+  }, []);
+
+  const applyUserProfile = useCallback((user: UserProfilePatch): void => {
+    setSession((prev) => applyUserProfileToSession(prev, user));
   }, []);
 
   const login = useCallback(
@@ -180,6 +196,8 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         applyRotatedSession,
         resetDemoWorkspace,
         applySessionPreferences,
+        applyTenantProfile,
+        applyUserProfile,
         logout,
         hasPermission,
       }}

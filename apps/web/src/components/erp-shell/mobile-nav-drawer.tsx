@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { UserCircle, X } from "lucide-react";
 import type { ErpDomainGroup } from "@/components/erp-shell/erp-navigation";
 import type { ModuleKey } from "@/i18n/types";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -14,6 +14,8 @@ interface MobileNavDrawerProps {
   readonly activeModuleKey: ModuleKey;
   readonly tenantName: string;
   readonly roleName?: string | null;
+  readonly userName?: string | null;
+  readonly userEmail?: string | null;
 }
 
 export function MobileNavDrawer({
@@ -23,6 +25,8 @@ export function MobileNavDrawer({
   activeModuleKey,
   tenantName,
   roleName,
+  userName,
+  userEmail,
 }: MobileNavDrawerProps) {
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -162,38 +166,64 @@ export function MobileNavDrawer({
           </div>
 
           {open ? (
-            <nav aria-label={t.shell.primaryNavLabel} className="flex-1 space-y-5 px-3 py-4">
-              {domainGroups.map((group) => (
-                <div key={group.domain} className="space-y-1">
-                  <p className="px-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                    {t.domains[group.domain]}
-                  </p>
-                  <ul className="space-y-0.5">
-                    {group.modules.map((mod) => {
-                      const Icon = mod.icon;
-                      const active = mod.key === activeModuleKey;
-                      return (
-                        <li key={mod.key}>
-                          <Link
-                            href={mod.href}
-                            aria-current={active ? "page" : undefined}
-                            onClick={() => dialogRef.current?.close("navigate")}
-                            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
-                              active
-                                ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                                : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                            }`}
-                          >
-                            <Icon className="size-4 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{t.nav[mod.key]}</span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </nav>
+            <>
+              <nav aria-label={t.shell.primaryNavLabel} className="flex-1 space-y-5 px-3 py-4">
+                {domainGroups.map((group) => (
+                  <div key={group.domain} className="space-y-1">
+                    <p className="px-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                      {t.domains[group.domain]}
+                    </p>
+                    <ul className="space-y-0.5">
+                      {group.modules.map((mod) => {
+                        const Icon = mod.icon;
+                        const active = mod.key === activeModuleKey;
+                        return (
+                          <li key={mod.key}>
+                            <Link
+                              href={mod.href}
+                              aria-current={active ? "page" : undefined}
+                              onClick={() => dialogRef.current?.close("navigate")}
+                              className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                                active
+                                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
+                                  : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                              }`}
+                            >
+                              <Icon className="size-4 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{t.nav[mod.key]}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </nav>
+
+              <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+                <Link
+                  href="/admin/profile"
+                  data-testid="mobile-user-profile-link"
+                  onClick={() => dialogRef.current?.close("navigate")}
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <UserCircle
+                    className="size-5 shrink-0 text-slate-500 dark:text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {userName || roleName || t.nav.profile}
+                    </span>
+                    {userEmail ? (
+                      <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        {userEmail}
+                      </span>
+                    ) : null}
+                  </span>
+                </Link>
+              </div>
+            </>
           ) : null}
         </div>
 

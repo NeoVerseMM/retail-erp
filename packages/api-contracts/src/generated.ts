@@ -383,6 +383,59 @@ export interface paths {
     patch: operations["RolesController_updateRole_v1"];
     trace?: never;
   };
+  "/api/v1/users/me/profile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get the authenticated staff or platform user's profile */
+    get: operations["UserProfileController_getProfile_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update the authenticated user's full name and phone number */
+    patch: operations["UserProfileController_updateProfile_v1"];
+    trace?: never;
+  };
+  "/api/v1/users/me/change-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Change current user's password and revoke all other active refresh token families */
+    post: operations["UserProfileController_changePassword_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/me/preferences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get server-persisted UI, theme, language, and workspace preferences */
+    get: operations["UserPreferencesController_getPreferences_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update server-persisted UI, theme, language, and workspace preferences */
+    patch: operations["UserPreferencesController_updatePreferences_v1"];
+    trace?: never;
+  };
   "/api/v1/users": {
     parameters: {
       query?: never;
@@ -436,24 +489,6 @@ export interface paths {
     patch: operations["UsersController_updateUser_v1"];
     trace?: never;
   };
-  "/api/v1/users/me/preferences": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Get server-persisted UI, theme, language, and workspace preferences */
-    get: operations["UserPreferencesController_getPreferences_v1"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /** Update server-persisted UI, theme, language, and workspace preferences */
-    patch: operations["UserPreferencesController_updatePreferences_v1"];
-    trace?: never;
-  };
   "/api/v1/auth/staff/accept-invitation": {
     parameters: {
       query?: never;
@@ -487,6 +522,24 @@ export interface paths {
     head?: never;
     /** Update allowlisted tenant settings */
     patch: operations["SettingsController_updateSettings_v1"];
+    trace?: never;
+  };
+  "/api/v1/settings/shop-profile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get tenant shop profile, branding, and e-wallet receiver details for POS and receipts */
+    get: operations["SettingsController_getShopProfile_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update tenant shop branding, timezone, e-wallet details, and receipt notes */
+    patch: operations["SettingsController_updateShopProfile_v1"];
     trace?: never;
   };
   "/api/v1/settings/demo-workspace/reset": {
@@ -2383,6 +2436,56 @@ export interface components {
       maxDiscountPercent?: string;
       permissionCodes?: string[];
     };
+    UserProfileResponseDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example owner@duwun-star.local */
+      email: string;
+      /** @example U Aung Kyaw (Duwun Star Owner) */
+      fullName: string;
+      /** @example 09250001001 */
+      phone?: string | null;
+      /**
+       * @example NONE
+       * @enum {string}
+       */
+      platformRole: "NONE" | "SUPER_ADMIN";
+      /** @example true */
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    UpdateUserProfileDto: {
+      /** @example U Aung Kyaw */
+      fullName?: string;
+      /** @example 09250001001 */
+      phone?: string | null;
+    };
+    ChangePasswordDto: {
+      currentPassword: string;
+      newPassword: string;
+    };
+    ChangePasswordResponseDto: {
+      /** @example true */
+      success: boolean;
+      /** @example 1 */
+      revokedOtherSessionsCount: number;
+    };
+    UpdateUserPreferencesDto: {
+      /** @enum {string} */
+      navigationLayout?: "DRAWER" | "TOP_MENU" | "TILES";
+      /** @enum {string} */
+      themeMode?: "LIGHT" | "DARK" | "SYSTEM";
+      /** @enum {string} */
+      locale?: "EN" | "MY";
+      /** @enum {string} */
+      tableDensity?: "COMFORTABLE" | "COMPACT";
+      /** @enum {string} */
+      defaultWorkspaceMode?: "LIVE" | "UAT" | "DEMO";
+      sidebarCollapsed?: boolean;
+    };
     StaffRoleAssignmentItemDto: {
       /** Format: uuid */
       roleId: string;
@@ -2474,19 +2577,6 @@ export interface components {
       status?: "ACTIVE" | "SUSPENDED";
       roleAssignments?: components["schemas"]["StaffRoleAssignmentInputDto"][];
     };
-    UpdateUserPreferencesDto: {
-      /** @enum {string} */
-      navigationLayout?: "DRAWER" | "TOP_MENU" | "TILES";
-      /** @enum {string} */
-      themeMode?: "LIGHT" | "DARK" | "SYSTEM";
-      /** @enum {string} */
-      locale?: "EN" | "MY";
-      /** @enum {string} */
-      tableDensity?: "COMFORTABLE" | "COMPACT";
-      /** @enum {string} */
-      defaultWorkspaceMode?: "LIVE" | "UAT" | "DEMO";
-      sidebarCollapsed?: boolean;
-    };
     AcceptStaffInvitationDto: {
       /** @description Single-use invitation token delivered out of band */
       token: string;
@@ -2540,6 +2630,7 @@ export interface components {
         | "inventory.allow_negative_stock"
         | "tax.default_rate_percent"
         | "receipt.footer_note"
+        | "shop.profile"
         | "pos.require_manager_pin_for_override"
         | "invoices.void_window_hours";
       /**
@@ -2554,6 +2645,71 @@ export interface components {
     };
     UpdateSettingsDto: {
       settings: components["schemas"]["SettingUpdateItemDto"][];
+    };
+    ShopProfileResponseDto: {
+      /** Format: uuid */
+      tenantId: string;
+      /** @example duwun-star */
+      slug: string;
+      /** @example Duwun Star */
+      name: string;
+      /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
+      nameSecondary?: string | null;
+      /**
+       * @example LIVE
+       * @enum {string}
+       */
+      workspaceMode: "LIVE" | "UAT" | "DEMO";
+      /** @example MMK */
+      defaultCurrency: string;
+      /** @example 0 */
+      currencyScale: number;
+      /** @example Asia/Yangon */
+      timezone: string;
+      /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
+      tagline: string;
+      /** @example 09250001000 */
+      phone: string;
+      /** @example sales@duwun-star.local */
+      email: string;
+      /** @example No. 42, Electrical Market Road, Yangon */
+      address: string;
+      /** @example  */
+      taxId: string;
+      /** @example facebook.com/DuwunStarElectrical */
+      facebookPage: string;
+      /** @example 09250001000 */
+      kbzPayPhone: string;
+      /** @example Duwun Star Electrical */
+      kbzPayName: string;
+      /** @example 09250001000 */
+      wavePayPhone: string;
+      /** @example Duwun Star Electrical */
+      wavePayName: string;
+      /** @example Genuine Electrical Supplies */
+      receiptHeaderNote: string;
+      /** @example Thank you for shopping with Duwun Star! */
+      receiptFooterNote: string;
+    };
+    UpdateShopProfileDto: {
+      /** @example Duwun Star */
+      name?: string;
+      /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
+      nameSecondary?: string | null;
+      /** @example Asia/Yangon */
+      timezone?: string;
+      tagline?: string;
+      phone?: string;
+      email?: string;
+      address?: string;
+      taxId?: string;
+      facebookPage?: string;
+      kbzPayPhone?: string;
+      kbzPayName?: string;
+      wavePayPhone?: string;
+      wavePayName?: string;
+      receiptHeaderNote?: string;
+      receiptFooterNote?: string;
     };
     ResetDemoWorkspaceDto: {
       /**
@@ -3878,6 +4034,7 @@ export interface components {
       createdAt: string;
       /** @example Pilot Electronics & Electrical Shop */
       tenantName: string;
+      tenantNameSecondary?: string | null;
       /** @example MMK */
       defaultCurrency: string;
       /** @example 0 */
@@ -3886,6 +4043,16 @@ export interface components {
       branchPhone?: string | null;
       customerPhone?: string | null;
       footerNote?: string | null;
+      shopTagline?: string | null;
+      shopPhone?: string | null;
+      shopAddress?: string | null;
+      shopTaxId?: string | null;
+      shopFacebookPage?: string | null;
+      kbzPayPhone?: string | null;
+      kbzPayName?: string | null;
+      wavePayPhone?: string | null;
+      wavePayName?: string | null;
+      receiptHeaderNote?: string | null;
       allocatedInvoices: components["schemas"]["ReceiptAllocatedInvoiceDto"][];
     };
     InvoiceSummaryDto: {
@@ -5774,6 +5941,209 @@ export interface operations {
       };
     };
   };
+  UserProfileController_getProfile_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserProfileResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_updateProfile_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateUserProfileDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserProfileResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_changePassword_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangePasswordDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChangePasswordResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserPreferencesController_getPreferences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserPreferencesDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserPreferencesController_updatePreferences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateUserPreferencesDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserPreferencesDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
   UsersController_listUsers_v1: {
     parameters: {
       query?: {
@@ -5953,80 +6323,6 @@ export interface operations {
       };
     };
   };
-  UserPreferencesController_getPreferences_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["UserPreferencesDto"];
-        };
-      };
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-    };
-  };
-  UserPreferencesController_updatePreferences_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateUserPreferencesDto"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["UserPreferencesDto"];
-        };
-      };
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-    };
-  };
   StaffInvitationsAuthController_acceptInvitation_v1: {
     parameters: {
       query?: never;
@@ -6136,6 +6432,88 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TenantSettingsResponseDto"];
+        };
+      };
+    };
+  };
+  SettingsController_getShopProfile_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ShopProfileResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SettingsController_updateShopProfile_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateShopProfileDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ShopProfileResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
         };
       };
     };

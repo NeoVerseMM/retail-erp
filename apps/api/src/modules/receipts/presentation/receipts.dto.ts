@@ -105,23 +105,56 @@ export class ReceiptDetailDto extends ReceiptSummaryDto {
   @ApiProperty({ example: "Pilot Electronics & Electrical Shop" })
   readonly tenantName!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly tenantNameSecondary?: string | null;
+
   @ApiProperty({ example: "MMK" })
   readonly defaultCurrency!: string;
 
   @ApiProperty({ example: 0 })
   readonly currencyScale!: number;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   readonly branchAddress!: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   readonly branchPhone!: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   readonly customerPhone!: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   readonly footerNote!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopTagline?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopPhone?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopAddress?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopTaxId?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopFacebookPage?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly kbzPayPhone?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly kbzPayName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly wavePayPhone?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly wavePayName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly receiptHeaderNote?: string | null;
 
   @ApiProperty({ type: [ReceiptAllocatedInvoiceDto] })
   readonly allocatedInvoices!: ReceiptAllocatedInvoiceDto[];

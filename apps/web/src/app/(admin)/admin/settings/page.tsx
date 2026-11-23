@@ -2,7 +2,7 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, RotateCcw, ShieldCheck } from "lucide-react";
+import { Lock, RotateCcw, ShieldCheck, Store } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/erp-ui";
 import { DemoResetDialog } from "@/components/erp-shell/demo-reset-dialog";
@@ -14,9 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useI18n } from "@/i18n/i18n-provider";
+import { areEquivalentBilingualLabels } from "@/i18n/helpers";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
+import { useToast } from "@/providers/toast-provider";
 import type {
   AppLocale,
   NavigationLayout,
@@ -28,6 +30,9 @@ import type {
 type NumberSequenceDto = components["schemas"]["NumberSequenceDto"];
 type SettingEntryDto = components["schemas"]["SettingEntryDto"];
 type SettingUpdateItemDto = components["schemas"]["SettingUpdateItemDto"];
+type UpdateShopProfileDto = components["schemas"]["UpdateShopProfileDto"];
+
+const DEFAULT_TIMEZONES = ["Asia/Yangon", "Asia/Bangkok", "Asia/Singapore", "UTC"] as const;
 
 function readSettingBoolean(
   entries: readonly SettingEntryDto[],
@@ -63,10 +68,12 @@ function readSettingNumber(
 
 export default function AdminSettingsPage() {
   const queryClient = useQueryClient();
-  const { session, hasPermission, switchTenant } = useAuth();
+  const { session, hasPermission, switchTenant, applyTenantProfile } = useAuth();
   const { preferences, systemTheme, isSaving, updatePreferences } = usePreferences();
   const { t, localizeStatus } = useI18n();
+  const { pushToast } = useToast();
 
+  const sp = t.shopProfile;
   const canReadSettings = hasPermission("settings.read");
   const canWriteSettings = hasPermission("settings.write");
   const canReadRoles = hasPermission("roles.read");
@@ -76,6 +83,9 @@ export default function AdminSettingsPage() {
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
   const [switchingTenantId, setSwitchingTenantId] = useState<string | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+
+  // Shop profile branding draft overrides over server values
+  const [shopDraft, setShopDraft] = useState<UpdateShopProfileDto>({});
 
   // Tenant settings draft overrides over server values
   const [settingsDraft, setSettingsDraft] = useState<{
@@ -96,6 +106,104 @@ export default function AdminSettingsPage() {
 
   // Role filter
   const [roleSearch, setRoleSearch] = useState("");
+
+  const shopProfileQuery = useQuery({
+    queryKey: ["shop-profile"],
+    enabled: Boolean(session),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/settings/shop-profile");
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to load shop profile."));
+      }
+      return data;
+    },
+  });
+
+  const serverShop = shopProfileQuery.data;
+  const shopName = shopDraft.name ?? serverShop?.name ?? session?.tenant?.name ?? "";
+  const shopNameSecondary =
+    shopDraft.nameSecondary !== undefined
+      ? (shopDraft.nameSecondary ?? "")
+      : (serverShop?.nameSecondary ?? session?.tenant?.nameSecondary ?? "");
+  const shopTagline = shopDraft.tagline ?? serverShop?.tagline ?? "";
+  const shopTimezone =
+    shopDraft.timezone ?? serverShop?.timezone ?? session?.tenant?.timezone ?? "Asia/Yangon";
+  const shopPhone = shopDraft.phone ?? serverShop?.phone ?? "";
+  const shopEmail = shopDraft.email ?? serverShop?.email ?? "";
+  const shopAddress = shopDraft.address ?? serverShop?.address ?? "";
+  const shopTaxId = shopDraft.taxId ?? serverShop?.taxId ?? "";
+  const shopFacebookPage = shopDraft.facebookPage ?? serverShop?.facebookPage ?? "";
+  const shopKbzPayPhone = shopDraft.kbzPayPhone ?? serverShop?.kbzPayPhone ?? "";
+  const shopKbzPayName = shopDraft.kbzPayName ?? serverShop?.kbzPayName ?? "";
+  const shopWavePayPhone = shopDraft.wavePayPhone ?? serverShop?.wavePayPhone ?? "";
+  const shopWavePayName = shopDraft.wavePayName ?? serverShop?.wavePayName ?? "";
+  const shopReceiptHeaderNote = shopDraft.receiptHeaderNote ?? serverShop?.receiptHeaderNote ?? "";
+  const shopReceiptFooterNote = shopDraft.receiptFooterNote ?? serverShop?.receiptFooterNote ?? "";
+
+  const timezoneOptions = DEFAULT_TIMEZONES.includes(
+    shopTimezone as (typeof DEFAULT_TIMEZONES)[number],
+  )
+    ? DEFAULT_TIMEZONES
+    : ([shopTimezone, ...DEFAULT_TIMEZONES] as const);
+
+  const updateShopProfileMutation = useMutation({
+    mutationFn: async () => {
+      const trimmedName = shopName.trim();
+      if (!trimmedName) {
+        throw new Error("Shop name is required.");
+      }
+      const { data, error } = await apiClient.PATCH("/api/v1/settings/shop-profile", {
+        body: {
+          name: trimmedName,
+          nameSecondary: shopNameSecondary.trim() ? shopNameSecondary.trim() : null,
+          timezone: shopTimezone.trim() || "Asia/Yangon",
+          tagline: shopTagline.trim(),
+          phone: shopPhone.trim(),
+          email: shopEmail.trim(),
+          address: shopAddress.trim(),
+          taxId: shopTaxId.trim(),
+          facebookPage: shopFacebookPage.trim(),
+          kbzPayPhone: shopKbzPayPhone.trim(),
+          kbzPayName: shopKbzPayName.trim(),
+          wavePayPhone: shopWavePayPhone.trim(),
+          wavePayName: shopWavePayName.trim(),
+          receiptHeaderNote: shopReceiptHeaderNote.trim(),
+          receiptFooterNote: shopReceiptFooterNote.trim(),
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to save shop profile."));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setFeedbackError(null);
+      setFeedbackSuccess(sp.savedNotice);
+      setShopDraft({});
+      setSettingsDraft((prev) => ({ ...prev, receiptFooterNote: undefined }));
+      queryClient.setQueryData(["shop-profile"], updated);
+      applyTenantProfile({
+        tenantId: updated.tenantId,
+        name: updated.name,
+        nameSecondary: updated.nameSecondary ?? null,
+        timezone: updated.timezone,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["shop-profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenant-settings"] });
+      pushToast({ title: sp.savedNotice, variant: "success" });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : "Failed to save shop profile.");
+    },
+  });
+
+  function handleSaveShopProfileSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    updateShopProfileMutation.mutate();
+  }
 
   const settingsQuery = useQuery({
     queryKey: ["tenant-settings"],
@@ -239,6 +347,7 @@ export default function AdminSettingsPage() {
       setSettingsDraft({});
       queryClient.setQueryData(["tenant-settings"], updated);
       void queryClient.invalidateQueries({ queryKey: ["tenant-settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["shop-profile"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -299,6 +408,8 @@ export default function AdminSettingsPage() {
     setSwitchingTenantId(tenantId);
     try {
       const next = await switchTenant(tenantId);
+      setShopDraft({});
+      setSettingsDraft({});
       setFeedbackSuccess(
         `Switched active workspace to ${next.tenant?.name ?? tenantId} (${next.tenant?.workspaceMode ?? ""}).`,
       );
@@ -344,6 +455,13 @@ export default function AdminSettingsPage() {
         className="flex flex-wrap items-center gap-2"
       >
         <a
+          href="#settings-shop-profile"
+          data-erp-control="true"
+          className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          {sp.jumpLabel}
+        </a>
+        <a
           href="#settings-preferences"
           data-erp-control="true"
           className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -381,7 +499,7 @@ export default function AdminSettingsPage() {
             data-erp-control="true"
             className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            RBAC Roles
+            Staff Roles
           </a>
         ) : null}
       </div>
@@ -398,6 +516,348 @@ export default function AdminSettingsPage() {
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
+
+      {/* 0. Current Shop Profile & Receipt Branding */}
+      <Card id="settings-shop-profile" data-testid="shop-profile-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Store className="size-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+            <span>{sp.cardTitle}</span>
+          </CardTitle>
+          <CardDescription>{sp.cardDesc}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {!canWriteSettings ? (
+            <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+              {sp.readOnlyHint}
+            </p>
+          ) : null}
+
+          {shopProfileQuery.isError ? (
+            <Alert variant="destructive">
+              <AlertTitle>Shop profile unavailable</AlertTitle>
+              <AlertDescription>{shopProfileQuery.error.message}</AlertDescription>
+            </Alert>
+          ) : (
+            <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
+              <form
+                data-testid="shop-profile-form"
+                onSubmit={handleSaveShopProfileSubmit}
+                className="space-y-5 xl:col-span-8"
+              >
+                <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-800">
+                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                    {sp.identityGroupTitle}
+                  </legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-name">{sp.nameLabel}</Label>
+                      <Input
+                        id="shop-name"
+                        name="name"
+                        required
+                        maxLength={120}
+                        disabled={!canWriteSettings}
+                        value={shopName}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, name: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-name-secondary">{sp.nameSecondaryLabel}</Label>
+                      <Input
+                        id="shop-name-secondary"
+                        name="nameSecondary"
+                        maxLength={160}
+                        disabled={!canWriteSettings}
+                        className="font-myanmar"
+                        value={shopNameSecondary}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, nameSecondary: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-tagline">{sp.taglineLabel}</Label>
+                      <Input
+                        id="shop-tagline"
+                        name="tagline"
+                        maxLength={200}
+                        disabled={!canWriteSettings}
+                        value={shopTagline}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, tagline: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-timezone">{sp.timezoneLabel}</Label>
+                      <select
+                        id="shop-timezone"
+                        name="timezone"
+                        disabled={!canWriteSettings}
+                        className={SELECT_FIELD_CLASSNAME}
+                        value={shopTimezone}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, timezone: e.target.value }))
+                        }
+                      >
+                        {timezoneOptions.map((tz) => (
+                          <option key={tz} value={tz}>
+                            {tz}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-800">
+                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                    {sp.contactGroupTitle}
+                  </legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-phone">{sp.phoneLabel}</Label>
+                      <Input
+                        id="shop-phone"
+                        name="phone"
+                        type="tel"
+                        maxLength={40}
+                        disabled={!canWriteSettings}
+                        value={shopPhone}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, phone: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-email">{sp.emailLabel}</Label>
+                      <Input
+                        id="shop-email"
+                        name="email"
+                        type="email"
+                        maxLength={120}
+                        disabled={!canWriteSettings}
+                        value={shopEmail}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, email: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="shop-address">{sp.addressLabel}</Label>
+                      <Input
+                        id="shop-address"
+                        name="address"
+                        maxLength={240}
+                        disabled={!canWriteSettings}
+                        value={shopAddress}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, address: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-tax-id">{sp.taxIdLabel}</Label>
+                      <Input
+                        id="shop-tax-id"
+                        name="taxId"
+                        maxLength={80}
+                        disabled={!canWriteSettings}
+                        value={shopTaxId}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, taxId: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-facebook">{sp.facebookLabel}</Label>
+                      <Input
+                        id="shop-facebook"
+                        name="facebookPage"
+                        maxLength={120}
+                        disabled={!canWriteSettings}
+                        value={shopFacebookPage}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, facebookPage: e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-800">
+                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                    {sp.walletsGroupTitle}
+                  </legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-kbzpay-phone">{sp.kbzPayPhoneLabel}</Label>
+                      <Input
+                        id="shop-kbzpay-phone"
+                        name="kbzPayPhone"
+                        type="tel"
+                        maxLength={40}
+                        disabled={!canWriteSettings}
+                        value={shopKbzPayPhone}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, kbzPayPhone: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-kbzpay-name">{sp.kbzPayNameLabel}</Label>
+                      <Input
+                        id="shop-kbzpay-name"
+                        name="kbzPayName"
+                        maxLength={120}
+                        disabled={!canWriteSettings}
+                        value={shopKbzPayName}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, kbzPayName: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-wavepay-phone">{sp.wavePayPhoneLabel}</Label>
+                      <Input
+                        id="shop-wavepay-phone"
+                        name="wavePayPhone"
+                        type="tel"
+                        maxLength={40}
+                        disabled={!canWriteSettings}
+                        value={shopWavePayPhone}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, wavePayPhone: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-wavepay-name">{sp.wavePayNameLabel}</Label>
+                      <Input
+                        id="shop-wavepay-name"
+                        name="wavePayName"
+                        maxLength={120}
+                        disabled={!canWriteSettings}
+                        value={shopWavePayName}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, wavePayName: e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3.5 dark:border-slate-800">
+                  <legend className="px-1 text-xs font-semibold tracking-wider text-slate-600 uppercase dark:text-slate-300">
+                    {sp.receiptNotesGroupTitle}
+                  </legend>
+                  <div className="grid gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-receipt-header">{sp.receiptHeaderNoteLabel}</Label>
+                      <Input
+                        id="shop-receipt-header"
+                        name="receiptHeaderNote"
+                        maxLength={240}
+                        disabled={!canWriteSettings}
+                        value={shopReceiptHeaderNote}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, receiptHeaderNote: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="shop-receipt-footer">{sp.receiptFooterNoteLabel}</Label>
+                      <Input
+                        id="shop-receipt-footer"
+                        name="receiptFooterNote"
+                        maxLength={500}
+                        disabled={!canWriteSettings}
+                        value={shopReceiptFooterNote}
+                        onChange={(e) =>
+                          setShopDraft((prev) => ({ ...prev, receiptFooterNote: e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+
+                {canWriteSettings ? (
+                  <Button
+                    type="submit"
+                    data-testid="save-shop-profile-button"
+                    className="min-h-[44px]"
+                    disabled={updateShopProfileMutation.isPending}
+                  >
+                    {updateShopProfileMutation.isPending ? sp.savingButton : sp.saveButton}
+                  </Button>
+                ) : null}
+              </form>
+
+              {/* Compact Live Receipt Header Preview */}
+              <div
+                data-testid="shop-receipt-preview"
+                className="rounded-xl border border-slate-300 bg-slate-50 p-4 text-xs shadow-xs xl:col-span-4 dark:border-slate-700 dark:bg-slate-900"
+              >
+                <p className="mb-3 font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                  {sp.previewTitle}
+                </p>
+                <div className="space-y-2 rounded-lg border border-dashed border-slate-300 bg-white p-3.5 text-center text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-50">
+                    {shopName || "Duwun Star"}
+                  </p>
+                  {shopNameSecondary ? (
+                    <p className="font-myanmar text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {shopNameSecondary}
+                    </p>
+                  ) : null}
+                  {shopTagline.trim() &&
+                  !areEquivalentBilingualLabels(shopTagline, shopNameSecondary) ? (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">{shopTagline}</p>
+                  ) : null}
+                  {shopReceiptHeaderNote ? (
+                    <p className="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      {shopReceiptHeaderNote}
+                    </p>
+                  ) : null}
+                  <div className="space-y-0.5 pt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                    {shopAddress ? <p>{shopAddress}</p> : null}
+                    {shopPhone ? <p>Tel: {shopPhone}</p> : null}
+                    {shopTaxId ? <p>Reg / Tax: {shopTaxId}</p> : null}
+                    {shopFacebookPage ? <p>{shopFacebookPage}</p> : null}
+                  </div>
+                  {shopKbzPayPhone || shopWavePayPhone ? (
+                    <div className="mt-2 border-t border-slate-200 pt-2 text-left text-[11px] dark:border-slate-800">
+                      <p className="font-semibold text-slate-700 dark:text-slate-200">
+                        {sp.previewWalletHeading}
+                      </p>
+                      {shopKbzPayPhone ? (
+                        <p className="font-mono text-slate-600 dark:text-slate-300">
+                          KBZPay: {shopKbzPayPhone}
+                          {shopKbzPayName ? ` (${shopKbzPayName})` : ""}
+                        </p>
+                      ) : null}
+                      {shopWavePayPhone ? (
+                        <p className="font-mono text-slate-600 dark:text-slate-300">
+                          WavePay: {shopWavePayPhone}
+                          {shopWavePayName ? ` (${shopWavePayName})` : ""}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {shopReceiptFooterNote ? (
+                    <p className="mt-2 border-t border-slate-200 pt-2 text-[11px] italic text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                      {shopReceiptFooterNote}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* 1. My Personal ERP Preferences (Accessible to ALL authenticated staff) */}
       <Card id="settings-preferences" data-testid="personal-preferences-card">
@@ -651,11 +1111,10 @@ export default function AdminSettingsPage() {
         <>
           <Card id="settings-fiscal">
             <CardHeader>
-              <CardTitle>Tenant Financial &amp; Operational Settings</CardTitle>
+              <CardTitle>Shop Fiscal &amp; Operational Policies</CardTitle>
               <CardDescription>
-                Default currency and scale are locked automatically once financial, inventory, or
-                expense history exists (OBD-01). Timezone:{" "}
-                {settingsQuery.data?.timezone ?? "Asia/Yangon"}.
+                Default currency and decimal scale lock automatically once transactions exist.
+                Timezone: {settingsQuery.data?.timezone ?? "Asia/Yangon"}.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -795,9 +1254,7 @@ export default function AdminSettingsPage() {
 
           <Card id="settings-sequences">
             <CardHeader>
-              <CardTitle id="number-sequences-heading">
-                Document Number Sequences (OBD-10)
-              </CardTitle>
+              <CardTitle id="number-sequences-heading">Document Number Sequences</CardTitle>
               <CardDescription>
                 Configure document prefixes, YEARLY vs. NONE reset policies, and strictly
                 non-decreasing next sequence counters.
@@ -885,10 +1342,9 @@ export default function AdminSettingsPage() {
         <Card id="settings-roles">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle id="roles-overview-heading">RBAC Roles &amp; Discount Ceilings</CardTitle>
+              <CardTitle id="roles-overview-heading">Staff Roles &amp; Discount Limits</CardTitle>
               <CardDescription>
-                Inspect configured staff roles, server-enforced POS discount caps (OBD-07), and
-                granted permission scopes.
+                Inspect configured staff roles, POS discount caps, and granted permissions.
               </CardDescription>
             </div>
             <div className="w-full space-y-1 sm:w-64">

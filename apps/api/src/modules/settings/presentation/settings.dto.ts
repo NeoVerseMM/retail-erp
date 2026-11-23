@@ -13,10 +13,12 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
 import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 import { ALLOWED_SETTING_KEYS } from "../application/settings.service.js";
+import { SHOP_PROFILE_MAX_LENGTHS } from "../domain/shop-profile.js";
 
 export class SettingUpdateItemDto {
   @ApiProperty({ enum: ALLOWED_SETTING_KEYS, example: "finance.currency" })
@@ -132,4 +134,187 @@ export class ResetDemoWorkspaceDto {
   @MinLength(1)
   @MaxLength(64)
   readonly confirmationText!: string;
+}
+
+const WORKSPACE_MODES = ["LIVE", "UAT", "DEMO"] as const;
+
+export class ShopProfileResponseDto {
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ example: "duwun-star" })
+  readonly slug!: string;
+
+  @ApiProperty({ example: "Duwun Star" })
+  readonly name!: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်",
+  })
+  readonly nameSecondary!: string | null;
+
+  @ApiProperty({ enum: WORKSPACE_MODES, example: "LIVE" })
+  readonly workspaceMode!: (typeof WORKSPACE_MODES)[number];
+
+  @ApiProperty({ example: "MMK" })
+  readonly defaultCurrency!: string;
+
+  @ApiProperty({ example: 0 })
+  readonly currencyScale!: number;
+
+  @ApiProperty({ example: "Asia/Yangon" })
+  readonly timezone!: string;
+
+  @ApiProperty({ example: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်" })
+  readonly tagline!: string;
+
+  @ApiProperty({ example: "09250001000" })
+  readonly phone!: string;
+
+  @ApiProperty({ example: "sales@duwun-star.local" })
+  readonly email!: string;
+
+  @ApiProperty({ example: "No. 42, Electrical Market Road, Yangon" })
+  readonly address!: string;
+
+  @ApiProperty({ example: "" })
+  readonly taxId!: string;
+
+  @ApiProperty({ example: "facebook.com/DuwunStarElectrical" })
+  readonly facebookPage!: string;
+
+  @ApiProperty({ example: "09250001000" })
+  readonly kbzPayPhone!: string;
+
+  @ApiProperty({ example: "Duwun Star Electrical" })
+  readonly kbzPayName!: string;
+
+  @ApiProperty({ example: "09250001000" })
+  readonly wavePayPhone!: string;
+
+  @ApiProperty({ example: "Duwun Star Electrical" })
+  readonly wavePayName!: string;
+
+  @ApiProperty({ example: "Genuine Electrical Supplies" })
+  readonly receiptHeaderNote!: string;
+
+  @ApiProperty({ example: "Thank you for shopping with Duwun Star!" })
+  readonly receiptFooterNote!: string;
+}
+
+export class UpdateShopProfileDto {
+  @ApiPropertyOptional({ example: "Duwun Star", minLength: 1, maxLength: 160 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  readonly name?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 160,
+    example: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်",
+  })
+  @IsOptional()
+  @ValidateIf((_o, val) => val !== null && val !== undefined)
+  @TrimString()
+  @IsString()
+  @MaxLength(160)
+  readonly nameSecondary?: string | null;
+
+  @ApiPropertyOptional({ example: "Asia/Yangon", maxLength: 64 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  readonly timezone?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.tagline })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.tagline)
+  readonly tagline?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.phone })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.phone)
+  readonly phone?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.email })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.email)
+  readonly email?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.address })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.address)
+  readonly address?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.taxId })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.taxId)
+  readonly taxId?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.facebookPage })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.facebookPage)
+  readonly facebookPage?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.kbzPayPhone })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.kbzPayPhone)
+  readonly kbzPayPhone?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.kbzPayName })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.kbzPayName)
+  readonly kbzPayName?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.wavePayPhone })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.wavePayPhone)
+  readonly wavePayPhone?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.wavePayName })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.wavePayName)
+  readonly wavePayName?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.receiptHeaderNote })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.receiptHeaderNote)
+  readonly receiptHeaderNote?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  readonly receiptFooterNote?: string;
 }

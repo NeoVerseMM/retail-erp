@@ -1162,10 +1162,10 @@ export default function PurchasesPage() {
                       value={payMethod}
                       onChange={(event) => setPayMethod(event.target.value as SupplierPayMethod)}
                     >
-                      <option value="CASH">Cash</option>
-                      <option value="BANK_TRANSFER">Bank Transfer</option>
-                      <option value="CARD">Card</option>
-                      <option value="OTHER">Other</option>
+                      <option value="CASH">{localizeStatus("CASH")}</option>
+                      <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
+                      <option value="CARD">{localizeStatus("CARD")}</option>
+                      <option value="OTHER">{localizeStatus("OTHER")}</option>
                     </select>
                   </div>
                   <div className="space-y-1">

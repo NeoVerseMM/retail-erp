@@ -49,7 +49,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   const activeMembership = session.memberships.find(
     (membership) => membership.tenantId === tenant.id,
   );
-  const roleLabel = activeMembership?.isOwner ? "Owner" : session.user.fullName;
+  const roleLabel = activeMembership?.isOwner ? t.profile.ownerRoleLabel : t.profile.staffRoleLabel;
 
   const breadcrumbs = (
     <nav
@@ -104,6 +104,8 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
           activeModuleKey={currentModule.key}
           tenantName={tenant.name}
           roleName={roleLabel}
+          userName={session.user.fullName}
+          userEmail={session.user.email}
         />
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       </div>
@@ -211,9 +213,20 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
           </nav>
 
           {!isCollapsed && activeMembership ? (
-            <div className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-              <p className="truncate font-medium text-slate-700 dark:text-slate-200">{roleLabel}</p>
-              <p className="truncate">{session.user.email}</p>
+            <div className="border-t border-slate-200 p-2.5 dark:border-slate-800">
+              <Link
+                href="/admin/profile"
+                data-testid="sidebar-user-profile-link"
+                title={t.shell.myProfileLinkLabel}
+                className="block rounded-lg px-2 py-2 text-xs text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-slate-100"
+              >
+                <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                  {session.user.fullName}
+                </p>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  {roleLabel} · {session.user.email}
+                </p>
+              </Link>
             </div>
           ) : null}
         </aside>
@@ -239,6 +252,8 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
         activeModuleKey={currentModule.key}
         tenantName={tenant.name}
         roleName={roleLabel}
+        userName={session.user.fullName}
+        userEmail={session.user.email}
       />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>

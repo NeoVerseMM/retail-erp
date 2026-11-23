@@ -1,6 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { roundMoney, toDecimal } from "@retail-erp/shared-utils";
+import {
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  roundMoney,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import {
   PLATFORM_UNIT_OF_WORK_PORT,
   type PlatformUnitOfWorkPort,
@@ -24,14 +29,23 @@ import {
   SETTING_REPOSITORY_PORT,
   type SettingRecord,
   type SettingRepositoryPort,
+  type ShopProfileRecord,
   type TenantSettingsSnapshot,
+  type UpdateShopProfileCommand,
 } from "../domain/setting.repository.js";
+import {
+  isValidIanaTimeZone,
+  mergeAndValidateShopProfile,
+  normalizeShopProfileValue,
+  SHOP_PROFILE_KEYS,
+} from "../domain/shop-profile.js";
 
 export const ALLOWED_SETTING_KEYS = [
   "finance.currency",
   "inventory.allow_negative_stock",
   "tax.default_rate_percent",
   "receipt.footer_note",
+  "shop.profile",
   "pos.require_manager_pin_for_override",
   "invoices.void_window_hours",
 ] as const;
@@ -125,7 +139,14 @@ function validateAndNormalizeSetting(
 
     case "receipt.footer_note": {
       const text = value["text"];
-      if (typeof text !== "string" || text.length > 500) {
+      if (typeof text !== "string") {
+        throw new ValidationDomainError(
+          "receipt.footer_note.text must be a string up to 500 characters.",
+          "INVALID_SETTING_VALUE",
+        );
+      }
+      const normalized = normalizeBilingualText(text);
+      if (normalized.length > 500) {
         throw new ValidationDomainError(
           "receipt.footer_note.text must be a string up to 500 characters.",
           "INVALID_SETTING_VALUE",
@@ -133,7 +154,14 @@ function validateAndNormalizeSetting(
       }
       return {
         key: "receipt.footer_note",
-        normalizedValue: { text: text.trim() },
+        normalizedValue: { text: normalized },
+      };
+    }
+
+    case "shop.profile": {
+      return {
+        key: "shop.profile",
+        normalizedValue: normalizeShopProfileValue(value),
       };
     }
 
@@ -426,6 +454,150 @@ export class SettingsService {
     return this.authService.switchStaffTenant({
       userId: principal.actorId,
       tenantId: rotated.newTenantId,
+    });
+  }
+
+  async getShopProfile(principal: StaffTenantContext): Promise<ShopProfileRecord> {
+    return this.unitOfWork.runInTenantTransaction(principal, () =>
+      this.settingRepo.getShopProfile(principal.tenantId),
+    );
+  }
+
+  async updateShopProfile(
+    principal: StaffTenantContext,
+    input: UpdateShopProfileCommand,
+  ): Promise<ShopProfileRecord> {
+    if (principal.allowedBranchIds !== null && principal.allowedBranchIds !== undefined) {
+      throw new ForbiddenDomainError(
+        "Tenant-wide shop profile updates require unrestricted branch access.",
+        "BRANCH_SCOPE_RESTRICTED",
+      );
+    }
+
+    let normalizedName: string | undefined;
+    if (input.name !== undefined) {
+      normalizedName = normalizeBilingualText(input.name);
+      if (normalizedName.length === 0 || normalizedName.length > 160) {
+        throw new ValidationDomainError(
+          "Shop name must be between 1 and 160 characters.",
+          "INVALID_SHOP_NAME",
+        );
+      }
+    }
+
+    let normalizedNameSecondary: string | null | undefined;
+    if (input.nameSecondary !== undefined) {
+      normalizedNameSecondary = normalizeOptionalBilingualText(input.nameSecondary);
+      if (normalizedNameSecondary && normalizedNameSecondary.length > 160) {
+        throw new ValidationDomainError(
+          "Secondary shop name must be at most 160 characters.",
+          "INVALID_SHOP_NAME",
+        );
+      }
+    }
+
+    let normalizedTimezone: string | undefined;
+    if (input.timezone !== undefined) {
+      normalizedTimezone = input.timezone.trim();
+      if (!isValidIanaTimeZone(normalizedTimezone)) {
+        throw new ValidationDomainError(
+          "timezone must be a valid IANA timezone identifier (e.g. Asia/Yangon).",
+          "INVALID_TIMEZONE",
+        );
+      }
+    }
+
+    let normalizedFooterNote: string | undefined;
+    if (input.receiptFooterNote !== undefined) {
+      normalizedFooterNote = normalizeBilingualText(input.receiptFooterNote);
+      if (normalizedFooterNote.length > 500) {
+        throw new ValidationDomainError(
+          "receiptFooterNote must be at most 500 characters.",
+          "INVALID_FOOTER_NOTE",
+        );
+      }
+    }
+
+    const hasTenantUpdates =
+      normalizedName !== undefined ||
+      normalizedNameSecondary !== undefined ||
+      normalizedTimezone !== undefined;
+    const hasProfileUpdates = SHOP_PROFILE_KEYS.some((key) => input[key] !== undefined);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.settingRepo.getShopProfile(principal.tenantId);
+
+      const nextProfileValue = hasProfileUpdates
+        ? mergeAndValidateShopProfile(existing, input)
+        : undefined;
+
+      if (!hasTenantUpdates && !hasProfileUpdates && normalizedFooterNote === undefined) {
+        return existing;
+      }
+
+      const updated = await this.settingRepo.updateShopProfile({
+        tenantId: principal.tenantId,
+        updatedById: principal.actorId,
+        ...(hasTenantUpdates
+          ? {
+              tenantPatch: {
+                ...(normalizedName !== undefined ? { name: normalizedName } : {}),
+                ...(normalizedNameSecondary !== undefined
+                  ? { nameSecondary: normalizedNameSecondary }
+                  : {}),
+                ...(normalizedTimezone !== undefined ? { timezone: normalizedTimezone } : {}),
+              },
+            }
+          : {}),
+        ...(nextProfileValue !== undefined ? { shopProfileValue: nextProfileValue } : {}),
+        ...(normalizedFooterNote !== undefined ? { receiptFooterNote: normalizedFooterNote } : {}),
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "SHOP_PROFILE_UPDATED",
+        entityType: "SETTING",
+        entityId: principal.tenantId,
+        oldValues: {
+          name: existing.name,
+          nameSecondary: existing.nameSecondary,
+          timezone: existing.timezone,
+          tagline: existing.tagline,
+          phone: existing.phone,
+          email: existing.email,
+          address: existing.address,
+          taxId: existing.taxId,
+          facebookPage: existing.facebookPage,
+          kbzPayPhone: existing.kbzPayPhone,
+          kbzPayName: existing.kbzPayName,
+          wavePayPhone: existing.wavePayPhone,
+          wavePayName: existing.wavePayName,
+          receiptHeaderNote: existing.receiptHeaderNote,
+          receiptFooterNote: existing.receiptFooterNote,
+        },
+        newValues: {
+          name: updated.name,
+          nameSecondary: updated.nameSecondary,
+          timezone: updated.timezone,
+          tagline: updated.tagline,
+          phone: updated.phone,
+          email: updated.email,
+          address: updated.address,
+          taxId: updated.taxId,
+          facebookPage: updated.facebookPage,
+          kbzPayPhone: updated.kbzPayPhone,
+          kbzPayName: updated.kbzPayName,
+          wavePayPhone: updated.wavePayPhone,
+          wavePayName: updated.wavePayName,
+          receiptHeaderNote: updated.receiptHeaderNote,
+          receiptFooterNote: updated.receiptFooterNote,
+        },
+        requestId: principal.requestId,
+      });
+
+      return updated;
     });
   }
 }

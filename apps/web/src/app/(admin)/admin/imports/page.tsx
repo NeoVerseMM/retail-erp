@@ -196,7 +196,7 @@ export default function AdminImportsPage() {
       setPreviewBatch(res.batch);
       setFeedbackError(null);
       setFeedbackSuccess(
-        `Committed batch ${res.batch.filename}: ${res.appliedCount} record(s) applied atomically.`,
+        `Committed batch ${res.batch.filename}: ${res.appliedCount} record(s) imported.`,
       );
       void queryClient.invalidateQueries({ queryKey: ["import-batches"] });
       void queryClient.invalidateQueries({ queryKey: ["imports-customers"] });
@@ -401,7 +401,7 @@ export default function AdminImportsPage() {
             <CardDescription>
               Formulas and macros (.xlsm/.xlsb) are strictly rejected. Optional bilingual columns (
               <code>name_secondary</code>, <code>burmese_name</code>) are supported for Products and
-              Customers. Preview validates all rows before atomic commit.
+              Customers. Preview validates all rows before full import commit.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

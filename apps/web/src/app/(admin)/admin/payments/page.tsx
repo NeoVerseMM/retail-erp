@@ -494,12 +494,12 @@ export default function PaymentsPage() {
                         value={payMethod}
                         onChange={(event) => setPayMethod(event.target.value as PayMethod)}
                       >
-                        <option value="CASH">Cash</option>
-                        <option value="BANK_TRANSFER">Bank Transfer</option>
-                        <option value="CARD">Card</option>
-                        <option value="CREDIT_NOTE">Credit Note</option>
-                        <option value="LOYALTY">Loyalty Points</option>
-                        <option value="OTHER">Other</option>
+                        <option value="CASH">{localizeStatus("CASH")}</option>
+                        <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
+                        <option value="CARD">{localizeStatus("CARD")}</option>
+                        <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>
+                        <option value="LOYALTY">{localizeStatus("LOYALTY")}</option>
+                        <option value="OTHER">{localizeStatus("OTHER")}</option>
                       </select>
                       {selectedCustomer && !selectedCustomer.isWalkIn ? (
                         <p className="text-xs text-slate-500 dark:text-slate-400">

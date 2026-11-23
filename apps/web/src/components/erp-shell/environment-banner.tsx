@@ -20,11 +20,12 @@ export function LiveWorkspaceBadge() {
     <span
       data-testid="workspace-environment-banner"
       data-workspace-mode="LIVE"
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900 sm:gap-1.5 sm:px-2.5 sm:text-xs sm:font-medium dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
       title={`${t.shell.banners.LIVE} · ${session.tenant.slug}`}
     >
-      <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="max-w-[96px] truncate sm:max-w-none">{t.shell.banners.LIVE}</span>
+      <ShieldCheck className="size-3 shrink-0 sm:size-3.5" aria-hidden="true" />
+      <span className="xl:hidden">{session.tenant.workspaceMode}</span>
+      <span className="hidden xl:inline">{t.shell.banners.LIVE}</span>
     </span>
   );
 }

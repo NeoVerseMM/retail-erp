@@ -1,0 +1,818 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { type INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { config as loadEnv } from "dotenv";
+import { Pool } from "pg";
+import request from "supertest";
+import { v7 as uuidv7 } from "uuid";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AppModule } from "../../src/app.module.js";
+import { configureApp } from "../../src/app.setup.js";
+import { generateTotpCode } from "../../src/common/infrastructure/security/totp-mfa.service.js";
+
+const currentDir = dirname(fileURLToPath(import.meta.url));
+loadEnv({ path: resolve(currentDir, "../../../../.env") });
+loadEnv({ path: resolve(currentDir, "../../.env") });
+
+// Enforce zero BYPASSRLS / table-owner credentials during integration tests.
+delete process.env["DIRECT_DATABASE_URL"];
+
+const RUNTIME_DB_URL = process.env["DATABASE_URL"];
+if (!RUNTIME_DB_URL) {
+  throw new Error("DATABASE_URL (retail_erp_app) must be set to run RLS integration tests.");
+}
+
+const SEED_ADMIN_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
+
+interface CookiePair {
+  readonly refreshCookie: string;
+  readonly csrfCookie: string;
+}
+
+interface ShopProfileSnapshot {
+  readonly tenantId: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly nameSecondary: string | null;
+  readonly timezone: string;
+  readonly tagline: string;
+  readonly phone: string;
+  readonly email: string;
+  readonly address: string;
+  readonly taxId: string;
+  readonly facebookPage: string;
+  readonly kbzPayPhone: string;
+  readonly kbzPayName: string;
+  readonly wavePayPhone: string;
+  readonly wavePayName: string;
+  readonly receiptHeaderNote: string;
+  readonly receiptFooterNote: string;
+}
+
+function extractCookieValue(
+  setCookieHeader: string | string[] | undefined,
+  cookieName: string,
+): string {
+  const list = Array.isArray(setCookieHeader)
+    ? setCookieHeader
+    : typeof setCookieHeader === "string"
+      ? [setCookieHeader]
+      : [];
+  for (const raw of list) {
+    const firstPart = raw.split(";")[0] ?? "";
+    const eqIdx = firstPart.indexOf("=");
+    if (eqIdx > 0) {
+      const name = firstPart.slice(0, eqIdx).trim();
+      const val = firstPart.slice(eqIdx + 1).trim();
+      if (name === cookieName) {
+        return decodeURIComponent(val);
+      }
+    }
+  }
+  return "";
+}
+
+function extractSessionCookies(setCookieHeader: string | string[] | undefined): CookiePair {
+  return {
+    refreshCookie:
+      extractCookieValue(setCookieHeader, "staff_rt") ||
+      extractCookieValue(setCookieHeader, "__Host-staff_rt"),
+    csrfCookie:
+      extractCookieValue(setCookieHeader, "csrf_token") ||
+      extractCookieValue(setCookieHeader, "__Host-csrf_token"),
+  };
+}
+
+describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile & Multi-Session Password Revocation RLS", () => {
+  let app: INestApplication;
+  let pgPool: Pool;
+
+  const runSuffix = `sp-${Date.now().toString(36)}-${Math.floor(Math.random() * 10_000)}`;
+
+  let platformToken = "";
+
+  // Seeded Duwun Star (Tenant A LIVE + UAT) actors & snapshots for guaranteed restoration
+  let duwunOwnerLiveToken = "";
+  let duwunCashierLiveToken = "";
+  let duwunOwnerUatToken = "";
+  let originalDuwunLiveProfile: ShopProfileSnapshot | null = null;
+  let originalDuwunUatProfile: ShopProfileSnapshot | null = null;
+  let originalCashierFullName = "Ko Min Htet (Cashier)";
+  let originalCashierPhone: string | null = "09250001003";
+
+  // Isolated Tenant B + branch-scoped staff member (with settings.write on a single branch)
+  let tenantBId = "";
+  let tenantBSlug = "";
+  let ownerBEmail = "";
+  let ownerBToken = "";
+  let branchB1Id = "";
+  let branchB2Id = "";
+  let branchScopedStaffToken = "";
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+
+    const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
+    const platformLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: "superadmin@retail-erp.local",
+        password: SEED_ADMIN_PASSWORD,
+        surface: "platform",
+        mfaCode: generateTotpCode(totpSecret),
+      })
+      .expect(200);
+    platformToken = platformLogin.body.accessToken as string;
+
+    // Authenticate Duwun Star Owner & Cashier on duwun-star (LIVE)
+    const ownerLiveLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: "owner@duwun-star.local",
+        password: SEED_ADMIN_PASSWORD,
+        surface: "staff",
+        tenantSlug: "duwun-star",
+      })
+      .expect(200);
+    duwunOwnerLiveToken = ownerLiveLogin.body.accessToken as string;
+
+    const cashierLiveLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: "cashier@duwun-star.local",
+        password: SEED_ADMIN_PASSWORD,
+        surface: "staff",
+        tenantSlug: "duwun-star",
+      })
+      .expect(200);
+    duwunCashierLiveToken = cashierLiveLogin.body.accessToken as string;
+
+    const ownerUatLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: "owner@duwun-star.local",
+        password: SEED_ADMIN_PASSWORD,
+        surface: "staff",
+        tenantSlug: "duwun-star-uat",
+      })
+      .expect(200);
+    duwunOwnerUatToken = ownerUatLogin.body.accessToken as string;
+
+    // Capture baseline snapshots for deterministic restoration
+    const liveProfileRes = await request(app.getHttpServer())
+      .get("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+      .expect(200);
+    originalDuwunLiveProfile = liveProfileRes.body as ShopProfileSnapshot;
+
+    const uatProfileRes = await request(app.getHttpServer())
+      .get("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+      .expect(200);
+    originalDuwunUatProfile = uatProfileRes.body as ShopProfileSnapshot;
+
+    const cashierProfileRes = await request(app.getHttpServer())
+      .get("/api/v1/users/me/profile")
+      .set("Authorization", `Bearer ${duwunCashierLiveToken}`)
+      .expect(200);
+    originalCashierFullName = cashierProfileRes.body.fullName as string;
+    originalCashierPhone = (cashierProfileRes.body.phone as string | null) ?? null;
+
+    // Provision isolated Tenant B + branch-scoped staff member
+    tenantBSlug = `sp-beta-${runSuffix}`;
+    ownerBEmail = `sp-owner-b-${runSuffix}@example.local`;
+    const createTenantB = await request(app.getHttpServer())
+      .post("/api/v1/platform/tenants")
+      .set("Authorization", `Bearer ${platformToken}`)
+      .send({
+        slug: tenantBSlug,
+        name: `Beta Hardware ${runSuffix}`,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        mainBranchName: "Beta Main",
+        ownerEmail: ownerBEmail,
+        ownerFullName: "Beta Owner",
+        ownerPassword: "TenantPassword#2026!",
+      })
+      .expect(201);
+    tenantBId = createTenantB.body.id as string;
+
+    const loginB = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: ownerBEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
+      .expect(200);
+    ownerBToken = loginB.body.accessToken as string;
+
+    const branchesBRes = await request(app.getHttpServer())
+      .get("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    branchB1Id = (branchesBRes.body.data as Array<{ id: string }>)[0]!.id;
+
+    const createBranchB2 = await request(app.getHttpServer())
+      .post("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .send({
+        code: "WH2",
+        name: "Beta Warehouse 2",
+      })
+      .expect(201);
+    branchB2Id = createBranchB2.body.id as string;
+    expect(branchB1Id).not.toBe(branchB2Id);
+
+    // Create a custom role with settings.write, then assign it strictly to branchB2Id (non-owner)
+    const customSettingsRoleRes = await request(app.getHttpServer())
+      .post("/api/v1/roles")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .send({
+        name: `Branch Settings Lead ${runSuffix}`,
+        description: "Has settings.write but restricted to a single branch",
+        maxDiscountPercent: "10.00",
+        permissionCodes: ["branches.read", "settings.read", "settings.write"],
+      })
+      .expect(201);
+    const customSettingsRoleId = customSettingsRoleRes.body.id as string;
+
+    const branchScopedEmail = `sp-branch-staff-${runSuffix}@example.local`;
+    await request(app.getHttpServer())
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .send({
+        email: branchScopedEmail,
+        fullName: "Branch Scoped Lead",
+        password: "BranchPassword#2026!",
+        isOwner: false,
+        roleAssignments: [{ roleId: customSettingsRoleId, branchId: branchB2Id }],
+      })
+      .expect(201);
+
+    const branchScopedLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: branchScopedEmail,
+        password: "BranchPassword#2026!",
+        surface: "staff",
+      })
+      .expect(200);
+    branchScopedStaffToken = branchScopedLogin.body.accessToken as string;
+  }, 45_000);
+
+  afterAll(async () => {
+    try {
+      if (originalDuwunLiveProfile && duwunOwnerLiveToken) {
+        await request(app.getHttpServer())
+          .patch("/api/v1/settings/shop-profile")
+          .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+          .send({
+            name: originalDuwunLiveProfile.name,
+            nameSecondary: originalDuwunLiveProfile.nameSecondary,
+            timezone: originalDuwunLiveProfile.timezone,
+            tagline: originalDuwunLiveProfile.tagline,
+            phone: originalDuwunLiveProfile.phone,
+            email: originalDuwunLiveProfile.email,
+            address: originalDuwunLiveProfile.address,
+            taxId: originalDuwunLiveProfile.taxId,
+            facebookPage: originalDuwunLiveProfile.facebookPage,
+            kbzPayPhone: originalDuwunLiveProfile.kbzPayPhone,
+            kbzPayName: originalDuwunLiveProfile.kbzPayName,
+            wavePayPhone: originalDuwunLiveProfile.wavePayPhone,
+            wavePayName: originalDuwunLiveProfile.wavePayName,
+            receiptHeaderNote: originalDuwunLiveProfile.receiptHeaderNote,
+            receiptFooterNote: originalDuwunLiveProfile.receiptFooterNote,
+          });
+      }
+      if (originalDuwunUatProfile && duwunOwnerUatToken) {
+        await request(app.getHttpServer())
+          .patch("/api/v1/settings/shop-profile")
+          .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+          .send({
+            name: originalDuwunUatProfile.name,
+            nameSecondary: originalDuwunUatProfile.nameSecondary,
+            timezone: originalDuwunUatProfile.timezone,
+            tagline: originalDuwunUatProfile.tagline,
+            phone: originalDuwunUatProfile.phone,
+            email: originalDuwunUatProfile.email,
+            address: originalDuwunUatProfile.address,
+            taxId: originalDuwunUatProfile.taxId,
+            facebookPage: originalDuwunUatProfile.facebookPage,
+            kbzPayPhone: originalDuwunUatProfile.kbzPayPhone,
+            kbzPayName: originalDuwunUatProfile.kbzPayName,
+            wavePayPhone: originalDuwunUatProfile.wavePayPhone,
+            wavePayName: originalDuwunUatProfile.wavePayName,
+            receiptHeaderNote: originalDuwunUatProfile.receiptHeaderNote,
+            receiptFooterNote: originalDuwunUatProfile.receiptFooterNote,
+          });
+      }
+      if (duwunCashierLiveToken) {
+        await request(app.getHttpServer())
+          .patch("/api/v1/users/me/profile")
+          .set("Authorization", `Bearer ${duwunCashierLiveToken}`)
+          .send({
+            fullName: originalCashierFullName,
+            phone: originalCashierPhone,
+          });
+      }
+    } finally {
+      await pgPool?.end();
+      await app?.close();
+    }
+  });
+
+  it("verifies runtime DB role is retail_erp_app (NOBYPASSRLS) and business.settings fails closed without RLS context", async () => {
+    const client = await pgPool.connect();
+    try {
+      const roleRes = await client.query<{
+        current_user: string;
+        rolsuper: boolean;
+        rolbypassrls: boolean;
+      }>(
+        "SELECT current_user, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user",
+      );
+      expect(roleRes.rows[0]?.current_user).toBe("retail_erp_app");
+      expect(roleRes.rows[0]?.rolsuper).toBe(false);
+      expect(roleRes.rows[0]?.rolbypassrls).toBe(false);
+
+      const settingsEmpty = await client.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM business.settings",
+      );
+      expect(settingsEmpty.rows[0]?.count).toBe("0");
+
+      await expect(
+        client.query(
+          "INSERT INTO business.settings (id, tenant_id, key, value, updated_at) VALUES ($1, $2, 'shop.profile', '{}'::jsonb, now())",
+          [uuidv7(), tenantBId],
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      client.release();
+    }
+  });
+
+  it("enforces cross-tenant isolation, Cashier & branch-scoped 403 RBAC, and atomic tenant + settings sync on GET/PATCH /api/v1/settings/shop-profile", async () => {
+    expect(originalDuwunLiveProfile).not.toBeNull();
+    const baseline = originalDuwunLiveProfile!;
+
+    // 1. Both Tenant A Owner and Tenant A Cashier can GET /api/v1/settings/shop-profile and see ONLY Tenant A
+    const ownerGet = await request(app.getHttpServer())
+      .get("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+      .expect(200);
+    const cashierGet = await request(app.getHttpServer())
+      .get("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${duwunCashierLiveToken}`)
+      .expect(200);
+
+    expect(ownerGet.body.slug).toBe("duwun-star");
+    expect(cashierGet.body.tenantId).toBe(ownerGet.body.tenantId);
+    expect(cashierGet.body.name).toBe(ownerGet.body.name);
+    expect(cashierGet.body.kbzPayPhone).toBe(ownerGet.body.kbzPayPhone);
+
+    // 2. Tenant B Owner sees ONLY Tenant B's profile with zero leakage from Tenant A
+    const tenantBGet = await request(app.getHttpServer())
+      .get("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    expect(tenantBGet.body.tenantId).toBe(tenantBId);
+    expect(tenantBGet.body.slug).toBe(tenantBSlug);
+    expect(tenantBGet.body.name).toBe(`Beta Hardware ${runSuffix}`);
+    expect(tenantBGet.body.nameSecondary).toBeNull();
+    expect(tenantBGet.body.kbzPayPhone).toBe("");
+    expect(tenantBGet.body.wavePayPhone).toBe("");
+
+    // 3. Tenant A Cashier gets 403 on PATCH /api/v1/settings/shop-profile
+    await request(app.getHttpServer())
+      .patch("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${duwunCashierLiveToken}`)
+      .send({ phone: "09999999999" })
+      .expect(403);
+
+    // 4. Branch-scoped staff member (even with settings.write) gets 403 BRANCH_SCOPE_RESTRICTED
+    const branchScopedPatch = await request(app.getHttpServer())
+      .patch("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${branchScopedStaffToken}`)
+      .send({ phone: "09888888888" })
+      .expect(403);
+    expect(branchScopedPatch.body.code).toBe("BRANCH_SCOPE_RESTRICTED");
+
+    // 5. Tenant A Owner updates shop profile -> updates platform.tenants, "shop.profile", and "receipt.footer_note"
+    try {
+      const customName = `Duwun Star Custom ${runSuffix}`;
+      const customSecondary = `ဓူဝံကြယ် စမ်းသပ်ဆိုင် ${runSuffix}`;
+      const customFooter = `Warranty 6 months — ${runSuffix}`;
+      const customHeader = `Authorized Electrical Dealer ${runSuffix}`;
+
+      const patchedRes = await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({
+          name: customName,
+          nameSecondary: customSecondary,
+          timezone: "Asia/Bangkok",
+          kbzPayPhone: "09440007777",
+          wavePayPhone: "09790008888",
+          receiptHeaderNote: customHeader,
+          receiptFooterNote: customFooter,
+        })
+        .expect(200);
+
+      expect(patchedRes.body).toMatchObject({
+        name: customName,
+        nameSecondary: customSecondary,
+        timezone: "Asia/Bangkok",
+        kbzPayPhone: "09440007777",
+        wavePayPhone: "09790008888",
+        receiptHeaderNote: customHeader,
+        receiptFooterNote: customFooter,
+      });
+
+      // Verify platform.tenants row directly in PostgreSQL
+      const tenantRow = await pgPool.query<{
+        name: string;
+        name_secondary: string | null;
+        timezone: string;
+      }>("SELECT name, name_secondary, timezone FROM platform.tenants WHERE id = $1", [
+        baseline.tenantId,
+      ]);
+      expect(tenantRow.rows[0]).toEqual({
+        name: customName,
+        name_secondary: customSecondary,
+        timezone: "Asia/Bangkok",
+      });
+
+      // Verify business.settings snapshot contains synced "shop.profile" and "receipt.footer_note"
+      const settingsSnap = await request(app.getHttpServer())
+        .get("/api/v1/settings")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .expect(200);
+      expect(settingsSnap.body.timezone).toBe("Asia/Bangkok");
+      const entries = settingsSnap.body.settings as Array<{
+        key: string;
+        value: Record<string, unknown>;
+      }>;
+      const shopProfileEntry = entries.find((e) => e.key === "shop.profile");
+      const footerEntry = entries.find((e) => e.key === "receipt.footer_note");
+      expect(shopProfileEntry?.value).toMatchObject({
+        kbzPayPhone: "09440007777",
+        wavePayPhone: "09790008888",
+        receiptHeaderNote: customHeader,
+      });
+      expect(footerEntry?.value).toEqual({ text: customFooter });
+
+      // Tenant B remains completely unaffected
+      const tenantBAfter = await request(app.getHttpServer())
+        .get("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(200);
+      expect(tenantBAfter.body.name).toBe(`Beta Hardware ${runSuffix}`);
+      expect(tenantBAfter.body.kbzPayPhone).toBe("");
+    } finally {
+      await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({
+          name: baseline.name,
+          nameSecondary: baseline.nameSecondary,
+          timezone: baseline.timezone,
+          tagline: baseline.tagline,
+          phone: baseline.phone,
+          email: baseline.email,
+          address: baseline.address,
+          taxId: baseline.taxId,
+          facebookPage: baseline.facebookPage,
+          kbzPayPhone: baseline.kbzPayPhone,
+          kbzPayName: baseline.kbzPayName,
+          wavePayPhone: baseline.wavePayPhone,
+          wavePayName: baseline.wavePayName,
+          receiptHeaderNote: baseline.receiptHeaderNote,
+          receiptFooterNote: baseline.receiptFooterNote,
+        })
+        .expect(200);
+    }
+  });
+
+  it("enriches GET /api/v1/receipts/:id with shop branding & wallet receivers and blocks cross-tenant access with 404", async () => {
+    expect(originalDuwunUatProfile).not.toBeNull();
+    const uatBaseline = originalDuwunUatProfile!;
+
+    try {
+      await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .send({
+          nameSecondary: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် (UAT)",
+          tagline: `Genuine Cables & Breakers ${runSuffix}`,
+          phone: "09250009911",
+          address: "No. 88, Anawrahta Road, Yangon",
+          kbzPayPhone: "09420001122",
+          kbzPayName: "Duwun Star KBZ",
+          wavePayPhone: "09790003344",
+          wavePayName: "Duwun Star Wave",
+          receiptHeaderNote: `Official Tax Invoice ${runSuffix}`,
+          receiptFooterNote: `Exchange within 7 days with receipt ${runSuffix}`,
+        })
+        .expect(200);
+
+      const branchesRes = await request(app.getHttpServer())
+        .get("/api/v1/branches")
+        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .expect(200);
+      const uatMainBranchId = (branchesRes.body.data as Array<{ id: string }>)[0]!.id;
+
+      const customersRes = await request(app.getHttpServer())
+        .get("/api/v1/customers")
+        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .expect(200);
+      const walkInCustomer = (
+        customersRes.body.data as Array<{ id: string; isWalkIn: boolean }>
+      ).find((c) => c.isWalkIn)!;
+
+      const productsRes = await request(app.getHttpServer())
+        .get("/api/v1/products?search=DW-CBL-25")
+        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .expect(200);
+      const cableProduct = (
+        productsRes.body.data as Array<{
+          id: string;
+          baseUnitId: string;
+          defaultSellingPrice: string;
+        }>
+      )[0]!;
+
+      const checkoutRes = await request(app.getHttpServer())
+        .post("/api/v1/sales/checkout")
+        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .set("Idempotency-Key", uuidv7())
+        .send({
+          branchId: uatMainBranchId,
+          customerId: walkInCustomer.id,
+          channel: "POS",
+          items: [
+            {
+              productId: cableProduct.id,
+              unitId: cableProduct.baseUnitId,
+              quantity: "1",
+              actualUnitPrice: cableProduct.defaultSellingPrice,
+            },
+          ],
+          payments: [
+            {
+              paymentMethod: "BANK_TRANSFER",
+              amount: cableProduct.defaultSellingPrice,
+              referenceNo: `KBZ-${runSuffix}`,
+            },
+          ],
+        })
+        .expect(201);
+
+      const receiptId = checkoutRes.body.payments[0]?.receiptId as string;
+      expect(receiptId).toBeTruthy();
+
+      const receiptRes = await request(app.getHttpServer())
+        .get(`/api/v1/receipts/${receiptId}`)
+        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .expect(200);
+
+      expect(receiptRes.body).toMatchObject({
+        id: receiptId,
+        tenantNameSecondary: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် (UAT)",
+        shopTagline: `Genuine Cables & Breakers ${runSuffix}`,
+        shopPhone: "09250009911",
+        shopAddress: "No. 88, Anawrahta Road, Yangon",
+        kbzPayPhone: "09420001122",
+        kbzPayName: "Duwun Star KBZ",
+        wavePayPhone: "09790003344",
+        wavePayName: "Duwun Star Wave",
+        receiptHeaderNote: `Official Tax Invoice ${runSuffix}`,
+        footerNote: `Exchange within 7 days with receipt ${runSuffix}`,
+      });
+
+      // Tenant B Owner gets 404 on Tenant A UAT's receipt ID
+      await request(app.getHttpServer())
+        .get(`/api/v1/receipts/${receiptId}`)
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(404);
+    } finally {
+      await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .send({
+          name: uatBaseline.name,
+          nameSecondary: uatBaseline.nameSecondary,
+          timezone: uatBaseline.timezone,
+          tagline: uatBaseline.tagline,
+          phone: uatBaseline.phone,
+          email: uatBaseline.email,
+          address: uatBaseline.address,
+          taxId: uatBaseline.taxId,
+          facebookPage: uatBaseline.facebookPage,
+          kbzPayPhone: uatBaseline.kbzPayPhone,
+          kbzPayName: uatBaseline.kbzPayName,
+          wavePayPhone: uatBaseline.wavePayPhone,
+          wavePayName: uatBaseline.wavePayName,
+          receiptHeaderNote: uatBaseline.receiptHeaderNote,
+          receiptFooterNote: uatBaseline.receiptFooterNote,
+        })
+        .expect(200);
+    }
+  });
+
+  it("updates GET/PATCH /api/v1/users/me/profile and revokes ONLY other device sessions on POST /api/v1/users/me/change-password", async () => {
+    // 1. Update Cashier fullName & phone, verify via GET, and restore cleanly
+    try {
+      const updatedName = `Ko Min Htet Updated ${runSuffix}`;
+      const updatedPhone = "09450009876";
+
+      const patchProfileRes = await request(app.getHttpServer())
+        .patch("/api/v1/users/me/profile")
+        .set("Authorization", `Bearer ${duwunCashierLiveToken}`)
+        .send({
+          fullName: updatedName,
+          phone: updatedPhone,
+        })
+        .expect(200);
+
+      expect(patchProfileRes.body.email).toBe("cashier@duwun-star.local");
+      expect(patchProfileRes.body.fullName).toBe(updatedName);
+      expect(patchProfileRes.body.phone).toBe(updatedPhone);
+
+      const getProfileRes = await request(app.getHttpServer())
+        .get("/api/v1/users/me/profile")
+        .set("Authorization", `Bearer ${duwunCashierLiveToken}`)
+        .expect(200);
+      expect(getProfileRes.body.fullName).toBe(updatedName);
+      expect(getProfileRes.body.phone).toBe(updatedPhone);
+    } finally {
+      const restored = await request(app.getHttpServer())
+        .patch("/api/v1/users/me/profile")
+        .set("Authorization", `Bearer ${duwunCashierLiveToken}`)
+        .send({
+          fullName: originalCashierFullName,
+          phone: originalCashierPhone,
+        })
+        .expect(200);
+      expect(restored.body.fullName).toBe(originalCashierFullName);
+      expect(restored.body.phone).toBe(originalCashierPhone);
+    }
+
+    // 2. Password validation & multi-session selective revocation
+    const tempPassword = `NewSecurePass#${runSuffix}!`;
+    let passwordChangedToTemp = false;
+
+    try {
+      // Open two independent cookie-backed browser sessions (Session A & Session B) for cashier@duwun-star.local
+      const loginSessionA = await request(app.getHttpServer())
+        .post("/api/v1/auth/staff/login")
+        .send({
+          email: "cashier@duwun-star.local",
+          password: SEED_ADMIN_PASSWORD,
+          surface: "staff",
+          tenantSlug: "duwun-star",
+        })
+        .expect(200);
+      const sessionAToken = loginSessionA.body.accessToken as string;
+      const sessionACookies = extractSessionCookies(loginSessionA.headers["set-cookie"]);
+      expect(sessionACookies.refreshCookie).not.toBe("");
+      expect(sessionACookies.csrfCookie).not.toBe("");
+
+      const loginSessionB = await request(app.getHttpServer())
+        .post("/api/v1/auth/staff/login")
+        .send({
+          email: "cashier@duwun-star.local",
+          password: SEED_ADMIN_PASSWORD,
+          surface: "staff",
+          tenantSlug: "duwun-star",
+        })
+        .expect(200);
+      const sessionBCookies = extractSessionCookies(loginSessionB.headers["set-cookie"]);
+      expect(sessionBCookies.refreshCookie).not.toBe("");
+      expect(sessionBCookies.refreshCookie).not.toBe(sessionACookies.refreshCookie);
+
+      // Rejects identical newPassword === currentPassword with 400
+      const samePwdRes = await request(app.getHttpServer())
+        .post("/api/v1/users/me/change-password")
+        .set("Authorization", `Bearer ${sessionAToken}`)
+        .send({
+          currentPassword: SEED_ADMIN_PASSWORD,
+          newPassword: SEED_ADMIN_PASSWORD,
+        })
+        .expect(400);
+      expect(samePwdRes.body.code).toBe("PASSWORD_UNCHANGED");
+
+      // Rejects wrong currentPassword with 401
+      const wrongPwdRes = await request(app.getHttpServer())
+        .post("/api/v1/users/me/change-password")
+        .set("Authorization", `Bearer ${sessionAToken}`)
+        .send({
+          currentPassword: "WrongCurrentPassword#999!",
+          newPassword: tempPassword,
+        })
+        .expect(401);
+      expect(wrongPwdRes.body.code).toBe("INVALID_CURRENT_PASSWORD");
+
+      // Change password from Session A (including Session A's refresh cookie so Session A is preserved)
+      const changeRes = await request(app.getHttpServer())
+        .post("/api/v1/users/me/change-password")
+        .set("Authorization", `Bearer ${sessionAToken}`)
+        .set("Cookie", [
+          `staff_rt=${sessionACookies.refreshCookie}; csrf_token=${sessionACookies.csrfCookie}`,
+        ])
+        .send({
+          currentPassword: SEED_ADMIN_PASSWORD,
+          newPassword: tempPassword,
+        })
+        .expect(200);
+
+      passwordChangedToTemp = true;
+      expect(changeRes.body.success).toBe(true);
+      expect(changeRes.body.revokedOtherSessionsCount).toBeGreaterThanOrEqual(1);
+
+      // Session A CAN still refresh cleanly via POST /api/v1/auth/refresh
+      const refreshARes = await request(app.getHttpServer())
+        .post("/api/v1/auth/refresh")
+        .set("Origin", "http://localhost:3000")
+        .set("x-csrf-token", sessionACookies.csrfCookie)
+        .set("Cookie", [
+          `staff_rt=${sessionACookies.refreshCookie}; csrf_token=${sessionACookies.csrfCookie}`,
+        ])
+        .send({})
+        .expect(200);
+
+      const rotatedAToken = refreshARes.body.accessToken as string;
+      const rotatedACookies = extractSessionCookies(refreshARes.headers["set-cookie"]);
+      expect(rotatedAToken).toBeTruthy();
+
+      // Session B's refresh token was revoked -> fails with 401!
+      await request(app.getHttpServer())
+        .post("/api/v1/auth/refresh")
+        .set("Origin", "http://localhost:3000")
+        .set("x-csrf-token", sessionBCookies.csrfCookie)
+        .set("Cookie", [
+          `staff_rt=${sessionBCookies.refreshCookie}; csrf_token=${sessionBCookies.csrfCookie}`,
+        ])
+        .send({})
+        .expect(401);
+
+      // Restore original SEED_ADMIN_PASSWORD cleanly using rotated Session A
+      const restorePwdRes = await request(app.getHttpServer())
+        .post("/api/v1/users/me/change-password")
+        .set("Authorization", `Bearer ${rotatedAToken}`)
+        .set("Cookie", [
+          `staff_rt=${rotatedACookies.refreshCookie}; csrf_token=${rotatedACookies.csrfCookie}`,
+        ])
+        .send({
+          currentPassword: tempPassword,
+          newPassword: SEED_ADMIN_PASSWORD,
+        })
+        .expect(200);
+      expect(restorePwdRes.body.success).toBe(true);
+      passwordChangedToTemp = false;
+
+      // Confirm fresh login with original SEED_ADMIN_PASSWORD succeeds
+      await request(app.getHttpServer())
+        .post("/api/v1/auth/staff/login")
+        .send({
+          email: "cashier@duwun-star.local",
+          password: SEED_ADMIN_PASSWORD,
+          surface: "staff",
+          tenantSlug: "duwun-star",
+        })
+        .expect(200);
+    } finally {
+      if (passwordChangedToTemp) {
+        const recoveryLogin = await request(app.getHttpServer())
+          .post("/api/v1/auth/staff/login")
+          .send({
+            email: "cashier@duwun-star.local",
+            password: tempPassword,
+            surface: "staff",
+            tenantSlug: "duwun-star",
+          });
+        if (recoveryLogin.status === 200) {
+          await request(app.getHttpServer())
+            .post("/api/v1/users/me/change-password")
+            .set("Authorization", `Bearer ${recoveryLogin.body.accessToken as string}`)
+            .send({
+              currentPassword: tempPassword,
+              newPassword: SEED_ADMIN_PASSWORD,
+            });
+        }
+      }
+    }
+  });
+});

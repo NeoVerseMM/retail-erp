@@ -11,22 +11,22 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
 
   // 1. Authenticate once for all Milestone 2 routes
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Staff Administration Portal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-  await page.getByRole("button", { name: "Sign in to Admin ERP" }).click();
+  await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
   await page.waitForURL("**/admin");
 
   // 2. Navigate to Staff Directory (/admin/users)
-  await page.getByRole("link", { name: "Users & Access", exact: true }).click();
+  await page.getByRole("link", { name: "Staff & Permissions", exact: true }).click();
   await page.waitForURL("**/admin/users");
-  await expect(page.getByRole("heading", { name: "Users, Roles & Access Control" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Staff Accounts & Permissions" })).toBeVisible();
   await expect(page.getByText("owner@pilot-electronics.local").first()).toBeVisible();
 
   // 3. Navigate to Catalog (/admin/catalog), create a product and configure ROLL conversion
-  await page.getByRole("link", { name: "Item Master", exact: true }).click();
+  await page.getByRole("link", { name: "Products & Prices", exact: true }).click();
   await page.waitForURL("**/admin/catalog");
-  await expect(page.getByRole("heading", { name: "Product Master & Units" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Products, Units & Prices" })).toBeVisible();
 
   await page.getByTestId("catalog-new-product-button").click();
   const createProductDrawer = page.getByTestId("catalog-create-product-drawer");
@@ -75,11 +75,9 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await expect(conversionsDrawer).not.toBeVisible();
 
   // 4. Navigate to Inventory (/admin/inventory) & submit opening stock for the new SKU
-  await page.getByRole("link", { name: "Inventory Control", exact: true }).click();
+  await page.getByRole("link", { name: "Stock & Inventory", exact: true }).click();
   await page.waitForURL("**/admin/inventory");
-  await expect(
-    page.getByRole("heading", { name: "Inventory Control & Stock Ledger" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stock & Inventory Control" })).toBeVisible();
 
   await page.getByTestId("inventory-adjust-stock-button").click();
   const adjustDrawer = page.getByTestId("inventory-adjust-drawer");
@@ -107,11 +105,9 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await expect(page.getByRole("cell", { name: "90.0000 MTR" })).toBeVisible();
 
   // 5. Navigate to Purchases (/admin/purchases): create supplier, create Draft PO, receive & pay
-  await page.getByRole("link", { name: "Purchasing & AP", exact: true }).click();
+  await page.getByRole("link", { name: "Suppliers & Purchases", exact: true }).click();
   await page.waitForURL("**/admin/purchases");
-  await expect(
-    page.getByRole("heading", { name: "Procurement, Goods Receipts & Suppliers" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Suppliers & Purchases" })).toBeVisible();
 
   await page.getByRole("button", { name: "Suppliers & AP" }).click();
   await page.getByTestId("purchases-new-supplier-button").click();

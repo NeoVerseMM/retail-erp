@@ -27,12 +27,23 @@ export interface ReceiptSummaryRecord {
 
 export interface ReceiptDetailRecord extends ReceiptSummaryRecord {
   readonly tenantName: string;
+  readonly tenantNameSecondary?: string | null;
   readonly defaultCurrency: string;
   readonly currencyScale: number;
   readonly branchAddress: string | null;
   readonly branchPhone: string | null;
   readonly customerPhone: string | null;
   readonly footerNote: string | null;
+  readonly shopTagline?: string | null;
+  readonly shopPhone?: string | null;
+  readonly shopAddress?: string | null;
+  readonly shopTaxId?: string | null;
+  readonly shopFacebookPage?: string | null;
+  readonly kbzPayPhone?: string | null;
+  readonly kbzPayName?: string | null;
+  readonly wavePayPhone?: string | null;
+  readonly wavePayName?: string | null;
+  readonly receiptHeaderNote?: string | null;
   readonly allocatedInvoices: ReadonlyArray<{
     readonly invoiceId: string;
     readonly invoiceNumber: string | null;

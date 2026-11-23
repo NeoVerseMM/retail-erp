@@ -84,6 +84,25 @@ export interface UpdateUserPreferencesInput {
   readonly sidebarCollapsed?: boolean;
 }
 
+export interface UserProfileRecord {
+  readonly id: string;
+  readonly email: string;
+  readonly fullName: string;
+  readonly phone: string | null;
+  readonly platformRole: "NONE" | "SUPER_ADMIN";
+  readonly isActive: boolean;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface UserSecurityCredentialRecord {
+  readonly id: string;
+  readonly passwordHash: string;
+  readonly isActive: boolean;
+  readonly failedLoginAttempts: number;
+  readonly lockedUntil: Date | null;
+}
+
 export interface UsersRepositoryPort {
   listPaginated(
     tenantId: string,
@@ -182,6 +201,36 @@ export interface UsersRepositoryPort {
     userId: string,
     patch: UpdateUserPreferencesInput,
   ): Promise<UserPreferencesRecord>;
+  findUserProfile(userId: string): Promise<UserProfileRecord | null>;
+  updateUserProfile(
+    userId: string,
+    patch: {
+      readonly fullName?: string;
+      readonly phone?: string | null;
+    },
+    auditContext?: {
+      readonly actorType: "STAFF" | "PRE_TENANT_STAFF" | "PLATFORM";
+      readonly targetTenantId: string | null;
+      readonly requestId: string;
+    },
+  ): Promise<{
+    readonly previous: UserProfileRecord;
+    readonly current: UserProfileRecord;
+  } | null>;
+  findUserSecurityCredential(userId: string): Promise<UserSecurityCredentialRecord | null>;
+  recordFailedPasswordVerification(
+    userId: string,
+    maxAttempts: number,
+    lockMinutes: number,
+  ): Promise<boolean>;
+  updatePasswordAndRevokeOtherSessions(input: {
+    readonly userId: string;
+    readonly newPasswordHash: string;
+    readonly currentRefreshTokenHash?: string;
+    readonly actorType?: "STAFF" | "PRE_TENANT_STAFF" | "PLATFORM";
+    readonly targetTenantId?: string | null;
+    readonly requestId?: string;
+  }): Promise<number>;
 }
 
 export const USERS_REPOSITORY_PORT = Symbol("USERS_REPOSITORY_PORT");

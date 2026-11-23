@@ -21,6 +21,22 @@ function buildBranchWhere(
   return undefined;
 }
 
+function asJsonObject(value: Prisma.JsonValue | null | undefined): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
+function readOptionalTrimmedString(obj: Record<string, unknown>, key: string): string | null {
+  const val = obj[key];
+  if (typeof val !== "string") {
+    return null;
+  }
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 @Injectable()
 export class PrismaReceiptRepository implements ReceiptRepositoryPort {
   constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
@@ -98,7 +114,12 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
       where: { id: receiptId },
       include: {
         tenant: {
-          select: { name: true, defaultCurrency: true, currencyScale: true },
+          select: {
+            name: true,
+            nameSecondary: true,
+            defaultCurrency: true,
+            currencyScale: true,
+          },
         },
         payment: {
           include: {
@@ -116,22 +137,19 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
       return null;
     }
 
-    const footerSetting = await tx.setting.findFirst({
-      where: { key: "receipt.footer_note" },
-      select: { value: true },
+    const settings = await tx.setting.findMany({
+      where: { key: { in: ["receipt.footer_note", "shop.profile"] } },
+      select: { key: true, value: true },
     });
-    const footerNote =
-      typeof footerSetting?.value === "object" &&
-      footerSetting.value !== null &&
-      !Array.isArray(footerSetting.value) &&
-      typeof (footerSetting.value as Record<string, unknown>)["text"] === "string"
-        ? ((footerSetting.value as Record<string, unknown>)["text"] as string)
-        : null;
+    const footerObj = asJsonObject(settings.find((s) => s.key === "receipt.footer_note")?.value);
+    const shopProfileObj = asJsonObject(settings.find((s) => s.key === "shop.profile")?.value);
+    const footerNote = readOptionalTrimmedString(footerObj, "text");
 
     return {
       id: row.id,
       tenantId: row.tenantId,
       tenantName: row.tenant.name,
+      tenantNameSecondary: row.tenant.nameSecondary ?? null,
       defaultCurrency: row.tenant.defaultCurrency,
       currencyScale: row.tenant.currencyScale,
       paymentId: row.paymentId,
@@ -153,6 +171,16 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
       referenceNo: row.payment.referenceNo,
       notes: row.notes,
       footerNote,
+      shopTagline: readOptionalTrimmedString(shopProfileObj, "tagline"),
+      shopPhone: readOptionalTrimmedString(shopProfileObj, "phone"),
+      shopAddress: readOptionalTrimmedString(shopProfileObj, "address"),
+      shopTaxId: readOptionalTrimmedString(shopProfileObj, "taxId"),
+      shopFacebookPage: readOptionalTrimmedString(shopProfileObj, "facebookPage"),
+      kbzPayPhone: readOptionalTrimmedString(shopProfileObj, "kbzPayPhone"),
+      kbzPayName: readOptionalTrimmedString(shopProfileObj, "kbzPayName"),
+      wavePayPhone: readOptionalTrimmedString(shopProfileObj, "wavePayPhone"),
+      wavePayName: readOptionalTrimmedString(shopProfileObj, "wavePayName"),
+      receiptHeaderNote: readOptionalTrimmedString(shopProfileObj, "receiptHeaderNote"),
       issuedById: row.issuedById,
       createdAt: row.createdAt,
       allocatedInvoices: row.payment.allocations.map((alloc) => ({

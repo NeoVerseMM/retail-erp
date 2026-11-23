@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { formatMoneyDisplay } from "./money";
+import { computeTenderSettlement, formatMoneyDisplay } from "./money";
 
-describe("formatMoneyDisplay", () => {
+describe("formatMoneyDisplay and computeTenderSettlement", () => {
   it("formats zero amounts cleanly with scale", () => {
     expect(formatMoneyDisplay("0", 0, "MMK")).toBe("0 MMK");
     expect(formatMoneyDisplay("0", 2, "USD")).toBe("0.00 USD");
@@ -24,5 +24,31 @@ describe("formatMoneyDisplay", () => {
 
   it("returns raw fallback on non-numeric input", () => {
     expect(formatMoneyDisplay("invalid-amount", 2, "MMK")).toBe("invalid-amount MMK");
+  });
+
+  it("computes paid total, change due, balance due, and exact settlement using decimal math", () => {
+    const exact = computeTenderSettlement(["10000", "5000"], "15000", 0);
+    expect(exact).toEqual({
+      paidTotal: "15000",
+      changeDue: null,
+      balanceDue: null,
+      isSettledExact: true,
+    });
+
+    const change = computeTenderSettlement(["20000"], "15500", 0);
+    expect(change).toEqual({
+      paidTotal: "20000",
+      changeDue: "4500",
+      balanceDue: null,
+      isSettledExact: false,
+    });
+
+    const partial = computeTenderSettlement(["0.1", "0.2"], "0.50", 2);
+    expect(partial).toEqual({
+      paidTotal: "0.30",
+      changeDue: null,
+      balanceDue: "0.20",
+      isSettledExact: false,
+    });
   });
 });

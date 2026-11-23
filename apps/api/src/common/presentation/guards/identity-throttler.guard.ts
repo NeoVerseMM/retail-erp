@@ -7,8 +7,22 @@ function normalizeThrottlePhone(rawPhone: string): string {
   return rawPhone.trim().replace(/[\s()-]/g, "");
 }
 
-function extractIdentityTracker(req: Request): string | undefined {
+function sha256ShortHash(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex").slice(0, 16);
+}
+
+export function extractIdentityTracker(req: Request): string | undefined {
   const path = (req.originalUrl ?? req.url ?? "").toLowerCase();
+
+  if (path.includes("/users/me/change-password")) {
+    const authHeader =
+      typeof req.headers.authorization === "string" ? req.headers.authorization.trim() : "";
+    if (authHeader.length > 0) {
+      return `change-password-actor:${sha256ShortHash(authHeader)}`;
+    }
+    return `change-password-ip:${sha256ShortHash(req.ip ?? "anon")}`;
+  }
+
   const body = req.body as Record<string, unknown> | undefined;
   if (!body || typeof body !== "object") {
     return undefined;
@@ -42,8 +56,7 @@ function extractIdentityTracker(req: Request): string | undefined {
       typeof req.headers.authorization === "string"
         ? req.headers.authorization
         : (req.ip ?? "anon");
-    const actorHash = createHash("sha256").update(authHeader, "utf8").digest("hex").slice(0, 16);
-    return `override-actor:${actorHash}`;
+    return `override-actor:${sha256ShortHash(authHeader)}`;
   }
 
   return undefined;

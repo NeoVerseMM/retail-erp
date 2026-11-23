@@ -11,14 +11,14 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
 
   // 1. Authenticate once as Pilot Shop Owner
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Staff Administration Portal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-  await page.getByRole("button", { name: "Sign in to Admin ERP" }).click();
+  await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
   await page.waitForURL("**/admin");
 
   // 2. Seed a fresh product + opening stock quickly via Catalog + Inventory so stock never hits 0 across repeated runs
-  await page.getByRole("link", { name: "Item Master", exact: true }).click();
+  await page.getByRole("link", { name: "Products & Prices", exact: true }).click();
   await page.waitForURL("**/admin/catalog");
   await page.getByTestId("catalog-new-product-button").click();
   const createProdDrawer = page.getByTestId("catalog-create-product-drawer");
@@ -40,7 +40,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(page.getByText(`Created product ${sku}`).first()).toBeVisible();
   await expect(createProdDrawer).not.toBeVisible();
 
-  await page.getByRole("link", { name: "Inventory Control", exact: true }).click();
+  await page.getByRole("link", { name: "Stock & Inventory", exact: true }).click();
   await page.waitForURL("**/admin/inventory");
   await page.getByTestId("inventory-adjust-stock-button").click();
   const adjustDrawer = page.getByTestId("inventory-adjust-drawer");
@@ -61,9 +61,9 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(adjustDrawer).not.toBeVisible();
 
   // 3. Create Customer & Provision Mobile Customer Portal Credentials (/admin/customers)
-  await page.getByRole("link", { name: "Customers", exact: true }).click();
+  await page.getByRole("link", { name: "Customers & Credit", exact: true }).click();
   await page.waitForURL("**/admin/customers");
-  await expect(page.getByRole("heading", { name: "Customer Directory & Credit" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Customers & Credit Balances" })).toBeVisible();
 
   await page.getByTestId("customers-new-button").click();
   const createCustDrawer = page.getByTestId("customers-create-drawer");
@@ -87,9 +87,9 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(page.getByText(`Saved Mobile Portal access for ${custCode}`).first()).toBeVisible();
 
   // 4. POS Counter Checkout (/admin/pos) with flexible unit pricing + partial cash payment -> Printable Receipt dialog
-  await page.getByRole("link", { name: "Point of Sale", exact: true }).click();
+  await page.getByRole("link", { name: "POS Counter", exact: true }).click();
   await page.waitForURL("**/admin/pos");
-  await expect(page.getByRole("heading", { name: "Point of Sale (POS)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
   const posCustSelect = page.getByLabel("Customer", { exact: true });
   await expect(posCustSelect.locator("option", { hasText: custCode })).toBeAttached();
@@ -104,12 +104,12 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await posProdSelect.selectOption(targetProdVal);
 
   await page.getByLabel("Qty #1", { exact: true }).fill("3");
-  await page.getByLabel("Actual unit price", { exact: true }).fill("9500");
+  await page.getByLabel("Selling price", { exact: true }).fill("9500");
   await page.getByRole("button", { name: "Calculate Totals" }).click();
   await expect(page.getByText("28,500 MMK").first()).toBeVisible();
 
   await page.getByLabel("Tender amount #1", { exact: true }).fill("10000");
-  await page.getByRole("button", { name: "Complete Checkout" }).click();
+  await page.getByRole("button", { name: "Complete Sale & Print" }).click();
 
   // Receipt modal appears automatically for the upfront partial cash payment
   await expect(page.getByRole("heading", { name: /Receipt RCP-/ })).toBeVisible();
@@ -140,9 +140,11 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(inspectorDrawer).not.toBeVisible();
 
   // 6. Settle Remaining Open AR Balance & Inspect Printable Receipt (/admin/payments)
-  await page.getByRole("link", { name: "Receipts & AR", exact: true }).click();
+  await page.getByRole("link", { name: "Customer Receipts", exact: true }).click();
   await page.waitForURL("**/admin/payments");
-  await expect(page.getByRole("heading", { name: "Customer Receipts & Payments" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Customer Receipts & Collections" }),
+  ).toBeVisible();
 
   const payCustSelect = page.getByLabel("Payment Customer", { exact: true });
   await expect(payCustSelect.locator("option", { hasText: custCode })).toBeAttached();

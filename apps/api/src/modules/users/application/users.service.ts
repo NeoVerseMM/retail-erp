@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { compareDecimal } from "@retail-erp/shared-utils";
+import { compareDecimal, normalizeBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
@@ -8,16 +8,25 @@ import {
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
 import {
+  AccountLockedDomainError,
+  BadRequestDomainError,
   ConflictDomainError,
   ForbiddenDomainError,
   NotFoundDomainError,
+  UnauthorizedDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type {
+  PlatformAdminPrincipal,
   PreTenantStaffPrincipal,
   StaffTenantContext,
 } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import {
+  isUserCurrentlyLocked,
+  STAFF_LOCKOUT_MINUTES,
+  STAFF_MAX_FAILED_ATTEMPTS,
+} from "../../../common/infrastructure/security/user-lockout.util.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   INVITATION_DELIVERY_PORT,
@@ -32,9 +41,13 @@ import {
   type TenantStaffMemberRecord,
   type UpdateUserPreferencesInput,
   type UserPreferencesRecord,
+  type UserProfileRecord,
   type UsersRepositoryPort,
   type ValidatedRoleDescriptor,
 } from "../domain/users.repository.js";
+
+export type UserSelfPrincipal =
+  StaffTenantContext | PreTenantStaffPrincipal | PlatformAdminPrincipal;
 
 const INVITATION_TTL_HOURS = 72;
 
@@ -581,5 +594,181 @@ export class UsersService {
     patch: UpdateUserPreferencesInput,
   ): Promise<UserPreferencesRecord> {
     return this.usersRepo.updateUserPreferences(userId, patch);
+  }
+
+  async getMyProfile(userId: string): Promise<UserProfileRecord> {
+    const profile = await this.usersRepo.findUserProfile(userId);
+    if (!profile) {
+      throw new NotFoundDomainError("User account not found.", "USER_NOT_FOUND");
+    }
+    return profile;
+  }
+
+  async updateMyProfile(
+    principal: UserSelfPrincipal,
+    patch: {
+      readonly fullName?: string;
+      readonly phone?: string | null;
+    },
+  ): Promise<UserProfileRecord> {
+    let normalizedFullName: string | undefined;
+    if (patch.fullName !== undefined) {
+      normalizedFullName = normalizeBilingualText(patch.fullName);
+      if (normalizedFullName.length === 0 || normalizedFullName.length > 160) {
+        throw new ValidationDomainError(
+          "fullName must be between 1 and 160 characters.",
+          "FULL_NAME_REQUIRED",
+        );
+      }
+    }
+
+    let normalizedPhone: string | null | undefined;
+    if (patch.phone !== undefined) {
+      if (patch.phone === null) {
+        normalizedPhone = null;
+      } else {
+        const trimmed = patch.phone.trim();
+        if (trimmed.length > 32) {
+          throw new ValidationDomainError("phone must be at most 32 characters.", "INVALID_PHONE");
+        }
+        normalizedPhone = trimmed.length > 0 ? trimmed : null;
+      }
+    }
+
+    if (normalizedFullName === undefined && normalizedPhone === undefined) {
+      return this.getMyProfile(principal.actorId);
+    }
+
+    const updated = await this.usersRepo.updateUserProfile(
+      principal.actorId,
+      {
+        fullName: normalizedFullName,
+        phone: normalizedPhone,
+      },
+      {
+        actorType: principal.actorType,
+        targetTenantId: principal.actorType === "STAFF" ? principal.tenantId : null,
+        requestId: principal.requestId,
+      },
+    );
+    if (!updated) {
+      throw new NotFoundDomainError("User account not found.", "USER_NOT_FOUND");
+    }
+
+    if (principal.actorType === "STAFF") {
+      await this.unitOfWork.runInTenantTransaction(principal, () =>
+        this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "USER_PROFILE_UPDATED",
+          entityType: "USER",
+          entityId: principal.actorId,
+          oldValues: {
+            fullName: updated.previous.fullName,
+            phone: updated.previous.phone,
+          },
+          newValues: {
+            fullName: updated.current.fullName,
+            phone: updated.current.phone,
+          },
+          requestId: principal.requestId,
+        }),
+      );
+    }
+
+    return updated.current;
+  }
+
+  async changeMyPassword(
+    principal: UserSelfPrincipal,
+    input: {
+      readonly currentPassword: string;
+      readonly newPassword: string;
+      readonly currentRefreshToken?: string;
+    },
+  ): Promise<{ readonly success: true; readonly revokedOtherSessionsCount: number }> {
+    if (input.newPassword === input.currentPassword) {
+      throw new BadRequestDomainError(
+        "New password must be different from your current password.",
+        "PASSWORD_UNCHANGED",
+      );
+    }
+
+    if (input.newPassword.length < 10 || input.newPassword.length > 128) {
+      throw new BadRequestDomainError(
+        "New password must be between 10 and 128 characters.",
+        "INVALID_PASSWORD_LENGTH",
+      );
+    }
+
+    const credential = await this.usersRepo.findUserSecurityCredential(principal.actorId);
+    if (!credential || !credential.isActive) {
+      throw new UnauthorizedDomainError(
+        "User account is inactive or unavailable.",
+        "INVALID_SESSION",
+      );
+    }
+
+    if (isUserCurrentlyLocked(credential.lockedUntil)) {
+      throw new AccountLockedDomainError(
+        "Account is temporarily locked due to repeated failed password attempts.",
+      );
+    }
+
+    const passwordMatches = await this.passwordHasher.verifySecret(
+      credential.passwordHash,
+      input.currentPassword,
+    );
+    if (!passwordMatches) {
+      const lockedNow = await this.usersRepo.recordFailedPasswordVerification(
+        principal.actorId,
+        STAFF_MAX_FAILED_ATTEMPTS,
+        STAFF_LOCKOUT_MINUTES,
+      );
+      if (lockedNow) {
+        throw new AccountLockedDomainError(
+          "Account has been locked for 15 minutes due to repeated failed attempts.",
+        );
+      }
+      throw new UnauthorizedDomainError(
+        "Current password is incorrect.",
+        "INVALID_CURRENT_PASSWORD",
+      );
+    }
+
+    const newPasswordHash = await this.passwordHasher.hashSecret(input.newPassword);
+    const currentRefreshTokenHash = input.currentRefreshToken
+      ? this.passwordHasher.sha256Hex(input.currentRefreshToken)
+      : undefined;
+
+    const revokedOtherSessionsCount = await this.usersRepo.updatePasswordAndRevokeOtherSessions({
+      userId: principal.actorId,
+      newPasswordHash,
+      currentRefreshTokenHash,
+      actorType: principal.actorType,
+      targetTenantId: principal.actorType === "STAFF" ? principal.tenantId : null,
+      requestId: principal.requestId,
+    });
+
+    if (principal.actorType === "STAFF") {
+      await this.unitOfWork.runInTenantTransaction(principal, () =>
+        this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "USER_PASSWORD_CHANGED",
+          entityType: "USER",
+          entityId: principal.actorId,
+          newValues: { revokedOtherSessionsCount },
+          requestId: principal.requestId,
+        }),
+      );
+    }
+
+    return {
+      success: true,
+      revokedOtherSessionsCount,
+    };
   }
 }

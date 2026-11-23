@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Truck,
+  UserCircle,
   Users,
   Wallet,
   type LucideIcon,
@@ -142,6 +143,14 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
     domain: "admin",
     icon: Settings,
     // Always visible so every authenticated staff member can configure personal preferences.
+    isAllowed: () => true,
+  },
+  {
+    key: "profile",
+    href: "/admin/profile",
+    domain: "admin",
+    icon: UserCircle,
+    // Always visible so owners, managers, and cashiers can manage profile & password security.
     isAllowed: () => true,
   },
   {

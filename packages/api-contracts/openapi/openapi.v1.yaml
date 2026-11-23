@@ -821,6 +821,175 @@ paths:
       summary: Update role metadata, discount ceiling, or permissions
       tags:
         - Roles & Permissions
+  /api/v1/users/me/profile:
+    get:
+      operationId: UserProfileController_getProfile_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfileResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get the authenticated staff or platform user's profile
+      tags:
+        - User Profile
+    patch:
+      operationId: UserProfileController_updateProfile_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserProfileDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfileResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update the authenticated user's full name and phone number
+      tags:
+        - User Profile
+  /api/v1/users/me/change-password:
+    post:
+      operationId: UserProfileController_changePassword_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangePasswordResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Change current user's password and revoke all other active refresh
+        token families
+      tags:
+        - User Profile
+  /api/v1/users/me/preferences:
+    get:
+      operationId: UserPreferencesController_getPreferences_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferencesDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get server-persisted UI, theme, language, and workspace preferences
+      tags:
+        - User Preferences
+    patch:
+      operationId: UserPreferencesController_updatePreferences_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserPreferencesDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferencesDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update server-persisted UI, theme, language, and workspace preferences
+      tags:
+        - User Preferences
   /api/v1/users:
     get:
       operationId: UsersController_listUsers_v1
@@ -1013,67 +1182,6 @@ paths:
       summary: Update staff membership status, owner flag, or role assignments
       tags:
         - Staff Users
-  /api/v1/users/me/preferences:
-    get:
-      operationId: UserPreferencesController_getPreferences_v1
-      parameters: []
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserPreferencesDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Get server-persisted UI, theme, language, and workspace preferences
-      tags:
-        - User Preferences
-    patch:
-      operationId: UserPreferencesController_updatePreferences_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateUserPreferencesDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserPreferencesDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Update server-persisted UI, theme, language, and workspace preferences
-      tags:
-        - User Preferences
   /api/v1/auth/staff/accept-invitation:
     post:
       operationId: StaffInvitationsAuthController_acceptInvitation_v1
@@ -1167,6 +1275,75 @@ paths:
       security:
         - bearer: []
       summary: Update allowlisted tenant settings
+      tags:
+        - Tenant Settings
+  /api/v1/settings/shop-profile:
+    get:
+      operationId: SettingsController_getShopProfile_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProfileResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get tenant shop profile, branding, and e-wallet receiver details for
+        POS and receipts
+      tags:
+        - Tenant Settings
+    patch:
+      operationId: SettingsController_updateShopProfile_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateShopProfileDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProfileResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update tenant shop branding, timezone, e-wallet details, and receipt
+        notes
       tags:
         - Tenant Settings
   /api/v1/settings/demo-workspace/reset:
@@ -6703,6 +6880,106 @@ components:
           type: array
           items:
             type: string
+    UserProfileResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          example: owner@duwun-star.local
+        fullName:
+          type: string
+          example: U Aung Kyaw (Duwun Star Owner)
+        phone:
+          type:
+            - string
+            - "null"
+          example: "09250001001"
+        platformRole:
+          enum:
+            - NONE
+            - SUPER_ADMIN
+          type: string
+          example: NONE
+        isActive:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - email
+        - fullName
+        - platformRole
+        - isActive
+        - createdAt
+        - updatedAt
+    UpdateUserProfileDto:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+          example: U Aung Kyaw
+        phone:
+          type:
+            - string
+            - "null"
+          maxLength: 32
+          example: "09250001001"
+    ChangePasswordDto:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 128
+      required:
+        - currentPassword
+        - newPassword
+    ChangePasswordResponseDto:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        revokedOtherSessionsCount:
+          type: number
+          example: 1
+      required:
+        - success
+        - revokedOtherSessionsCount
+    UpdateUserPreferencesDto:
+      type: object
+      properties:
+        navigationLayout:
+          enum: *a4
+          type: string
+        themeMode:
+          enum: *a5
+          type: string
+        locale:
+          enum: *a6
+          type: string
+        tableDensity:
+          enum: *a7
+          type: string
+        defaultWorkspaceMode:
+          enum: *a8
+          type: string
+        sidebarCollapsed:
+          type: boolean
     StaffRoleAssignmentItemDto:
       type: object
       properties:
@@ -6910,26 +7187,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StaffRoleAssignmentInputDto"
-    UpdateUserPreferencesDto:
-      type: object
-      properties:
-        navigationLayout:
-          enum: *a4
-          type: string
-        themeMode:
-          enum: *a5
-          type: string
-        locale:
-          enum: *a6
-          type: string
-        tableDensity:
-          enum: *a7
-          type: string
-        defaultWorkspaceMode:
-          enum: *a8
-          type: string
-        sidebarCollapsed:
-          type: boolean
     AcceptStaffInvitationDto:
       type: object
       properties:
@@ -7026,6 +7283,7 @@ components:
             - inventory.allow_negative_stock
             - tax.default_rate_percent
             - receipt.footer_note
+            - shop.profile
             - pos.require_manager_pin_for_override
             - invoices.void_window_hours
           example: finance.currency
@@ -7049,6 +7307,150 @@ components:
             $ref: "#/components/schemas/SettingUpdateItemDto"
       required:
         - settings
+    ShopProfileResponseDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          example: duwun-star
+        name:
+          type: string
+          example: Duwun Star
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
+        workspaceMode:
+          enum:
+            - LIVE
+            - UAT
+            - DEMO
+          type: string
+          example: LIVE
+        defaultCurrency:
+          type: string
+          example: MMK
+        currencyScale:
+          type: number
+          example: 0
+        timezone:
+          type: string
+          example: Asia/Yangon
+        tagline:
+          type: string
+          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
+        phone:
+          type: string
+          example: "09250001000"
+        email:
+          type: string
+          example: sales@duwun-star.local
+        address:
+          type: string
+          example: No. 42, Electrical Market Road, Yangon
+        taxId:
+          type: string
+          example: ""
+        facebookPage:
+          type: string
+          example: facebook.com/DuwunStarElectrical
+        kbzPayPhone:
+          type: string
+          example: "09250001000"
+        kbzPayName:
+          type: string
+          example: Duwun Star Electrical
+        wavePayPhone:
+          type: string
+          example: "09250001000"
+        wavePayName:
+          type: string
+          example: Duwun Star Electrical
+        receiptHeaderNote:
+          type: string
+          example: Genuine Electrical Supplies
+        receiptFooterNote:
+          type: string
+          example: Thank you for shopping with Duwun Star!
+      required:
+        - tenantId
+        - slug
+        - name
+        - workspaceMode
+        - defaultCurrency
+        - currencyScale
+        - timezone
+        - tagline
+        - phone
+        - email
+        - address
+        - taxId
+        - facebookPage
+        - kbzPayPhone
+        - kbzPayName
+        - wavePayPhone
+        - wavePayName
+        - receiptHeaderNote
+        - receiptFooterNote
+    UpdateShopProfileDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+          example: Duwun Star
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 160
+          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: Asia/Yangon
+        tagline:
+          type: string
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 40
+        email:
+          type: string
+          maxLength: 255
+        address:
+          type: string
+          maxLength: 300
+        taxId:
+          type: string
+          maxLength: 64
+        facebookPage:
+          type: string
+          maxLength: 200
+        kbzPayPhone:
+          type: string
+          maxLength: 40
+        kbzPayName:
+          type: string
+          maxLength: 120
+        wavePayPhone:
+          type: string
+          maxLength: 40
+        wavePayName:
+          type: string
+          maxLength: 120
+        receiptHeaderNote:
+          type: string
+          maxLength: 500
+        receiptFooterNote:
+          type: string
+          maxLength: 500
     ResetDemoWorkspaceDto:
       type: object
       properties:
@@ -10116,6 +10518,10 @@ components:
         tenantName:
           type: string
           example: Pilot Electronics & Electrical Shop
+        tenantNameSecondary:
+          type:
+            - string
+            - "null"
         defaultCurrency:
           type: string
           example: MMK
@@ -10135,6 +10541,46 @@ components:
             - string
             - "null"
         footerNote:
+          type:
+            - string
+            - "null"
+        shopTagline:
+          type:
+            - string
+            - "null"
+        shopPhone:
+          type:
+            - string
+            - "null"
+        shopAddress:
+          type:
+            - string
+            - "null"
+        shopTaxId:
+          type:
+            - string
+            - "null"
+        shopFacebookPage:
+          type:
+            - string
+            - "null"
+        kbzPayPhone:
+          type:
+            - string
+            - "null"
+        kbzPayName:
+          type:
+            - string
+            - "null"
+        wavePayPhone:
+          type:
+            - string
+            - "null"
+        wavePayName:
+          type:
+            - string
+            - "null"
+        receiptHeaderNote:
           type:
             - string
             - "null"

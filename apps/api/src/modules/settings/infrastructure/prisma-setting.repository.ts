@@ -18,8 +18,10 @@ import type {
   RotatedWorkspacePlatformResult,
   SettingRecord,
   SettingRepositoryPort,
+  ShopProfileRecord,
   TenantSettingsSnapshot,
 } from "../domain/setting.repository.js";
+import { parseShopProfileRecord, type ShopProfileFields } from "../domain/shop-profile.js";
 
 function mapNumberSequence(row: {
   id: string;
@@ -534,5 +536,136 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
   }): Promise<void> {
     const tx = this.unitOfWork.getActiveTransaction();
     await seedRotatedWorkspaceInTx(tx, input);
+  }
+
+  async getShopProfile(tenantId: string): Promise<ShopProfileRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const [tenant, settings] = await Promise.all([
+      tx.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          nameSecondary: true,
+          workspaceMode: true,
+          defaultCurrency: true,
+          currencyScale: true,
+          timezone: true,
+        },
+      }),
+      tx.setting.findMany({
+        where: { key: { in: ["shop.profile", "receipt.footer_note"] } },
+        select: { key: true, value: true },
+      }),
+    ]);
+
+    const profileSetting = settings.find((s) => s.key === "shop.profile");
+    const footerSetting = settings.find((s) => s.key === "receipt.footer_note");
+    const profileFields = parseShopProfileRecord(profileSetting?.value ?? null);
+    const footerRecord = footerSetting ? toRecordValue(footerSetting.value) : {};
+    const receiptFooterNote =
+      typeof footerRecord["text"] === "string" ? footerRecord["text"].trim() : "";
+
+    return {
+      tenantId: tenant.id,
+      slug: tenant.slug,
+      name: tenant.name,
+      nameSecondary: tenant.nameSecondary,
+      workspaceMode: tenant.workspaceMode,
+      defaultCurrency: tenant.defaultCurrency,
+      currencyScale: tenant.currencyScale,
+      timezone: tenant.timezone,
+      ...profileFields,
+      receiptFooterNote,
+    };
+  }
+
+  async updateShopProfile(input: {
+    readonly tenantId: string;
+    readonly updatedById: string;
+    readonly tenantPatch?: {
+      readonly name?: string;
+      readonly nameSecondary?: string | null;
+      readonly timezone?: string;
+    };
+    readonly shopProfileValue?: ShopProfileFields;
+    readonly receiptFooterNote?: string;
+  }): Promise<ShopProfileRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.$queryRaw`
+      SELECT id
+      FROM platform.tenants
+      WHERE id = ${input.tenantId}::uuid
+      FOR UPDATE
+    `;
+
+    if (
+      input.tenantPatch &&
+      (input.tenantPatch.name !== undefined ||
+        input.tenantPatch.nameSecondary !== undefined ||
+        input.tenantPatch.timezone !== undefined)
+    ) {
+      await tx.tenant.update({
+        where: { id: input.tenantId },
+        data: {
+          ...(input.tenantPatch.name !== undefined ? { name: input.tenantPatch.name } : {}),
+          ...(input.tenantPatch.nameSecondary !== undefined
+            ? { nameSecondary: input.tenantPatch.nameSecondary }
+            : {}),
+          ...(input.tenantPatch.timezone !== undefined
+            ? { timezone: input.tenantPatch.timezone }
+            : {}),
+        },
+      });
+    }
+
+    if (input.shopProfileValue !== undefined) {
+      const jsonVal = input.shopProfileValue as unknown as Prisma.InputJsonValue;
+      await tx.setting.upsert({
+        where: {
+          tenantId_key: {
+            tenantId: input.tenantId,
+            key: "shop.profile",
+          },
+        },
+        update: {
+          value: jsonVal,
+          updatedById: input.updatedById,
+        },
+        create: {
+          id: uuidv7(),
+          tenantId: input.tenantId,
+          key: "shop.profile",
+          value: jsonVal,
+          updatedById: input.updatedById,
+        },
+      });
+    }
+
+    if (input.receiptFooterNote !== undefined) {
+      const footerVal = { text: input.receiptFooterNote } as Prisma.InputJsonValue;
+      await tx.setting.upsert({
+        where: {
+          tenantId_key: {
+            tenantId: input.tenantId,
+            key: "receipt.footer_note",
+          },
+        },
+        update: {
+          value: footerVal,
+          updatedById: input.updatedById,
+        },
+        create: {
+          id: uuidv7(),
+          tenantId: input.tenantId,
+          key: "receipt.footer_note",
+          value: footerVal,
+          updatedById: input.updatedById,
+        },
+      });
+    }
+
+    return this.getShopProfile(input.tenantId);
   }
 }

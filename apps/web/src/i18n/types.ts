@@ -14,6 +14,7 @@ export type ModuleKey =
   | "users"
   | "imports"
   | "settings"
+  | "profile"
   | "auditLogs";
 
 export type DomainKey = "executive" | "sales" | "supplyChain" | "crm" | "finance" | "admin";
@@ -80,6 +81,103 @@ export interface ErpDictionary {
     readonly closeNavMenu: string;
     readonly viewDisplayButton: string;
     readonly densityLabel: string;
+    readonly myProfileLinkLabel: string;
+  };
+  readonly auth: {
+    readonly brandTitle: string;
+    readonly brandSubtitle: string;
+    readonly modeGroupLabel: string;
+    readonly adminModeTitle: string;
+    readonly adminModeDesc: string;
+    readonly staffModeTitle: string;
+    readonly staffModeDesc: string;
+    readonly adminCardTitle: string;
+    readonly adminCardDesc: string;
+    readonly staffCardTitle: string;
+    readonly staffCardDesc: string;
+    readonly workEmailLabel: string;
+    readonly workEmailHint: string;
+    readonly passwordLabel: string;
+    readonly passwordHint: string;
+    readonly showPassword: string;
+    readonly hidePassword: string;
+    readonly passwordRevealWarning: string;
+    readonly signInAdminButton: string;
+    readonly signInStaffButton: string;
+    readonly signingIn: string;
+    readonly signInFailedTitle: string;
+    readonly cashierOnAdminTitle: string;
+    readonly cashierOnAdminBody: string;
+    readonly switchToStaffButton: string;
+    readonly selectWorkspaceTitle: string;
+    readonly selectWorkspaceDesc: string;
+    readonly workspaceErrorTitle: string;
+    readonly openWorkspace: string;
+    readonly suspendedStatus: string;
+    readonly emailRequiredError: string;
+    readonly emailInvalidError: string;
+    readonly passwordMinError: string;
+    readonly passwordMaxError: string;
+  };
+  readonly profile: {
+    readonly personalCardTitle: string;
+    readonly personalCardDesc: string;
+    readonly emailLabel: string;
+    readonly roleLabel: string;
+    readonly workspaceLabel: string;
+    readonly ownerRoleLabel: string;
+    readonly staffRoleLabel: string;
+    readonly fullNameLabel: string;
+    readonly phoneLabel: string;
+    readonly saveProfileButton: string;
+    readonly savingProfile: string;
+    readonly profileSavedNotice: string;
+    readonly fullNameRequiredError: string;
+    readonly securityCardTitle: string;
+    readonly securityCardDesc: string;
+    readonly passwordRuleHint: string;
+    readonly currentPasswordLabel: string;
+    readonly newPasswordLabel: string;
+    readonly confirmPasswordLabel: string;
+    readonly passwordMismatchError: string;
+    readonly passwordTooShortError: string;
+    readonly currentPasswordRequiredError: string;
+    readonly changePasswordButton: string;
+    readonly changingPassword: string;
+    readonly passwordChangedTitle: string;
+    readonly passwordChangedBase: string;
+    readonly quickPreferencesTitle: string;
+    readonly quickPreferencesDesc: string;
+  };
+  readonly shopProfile: {
+    readonly cardTitle: string;
+    readonly cardDesc: string;
+    readonly jumpLabel: string;
+    readonly readOnlyHint: string;
+    readonly saveButton: string;
+    readonly savingButton: string;
+    readonly savedNotice: string;
+    readonly identityGroupTitle: string;
+    readonly contactGroupTitle: string;
+    readonly walletsGroupTitle: string;
+    readonly receiptNotesGroupTitle: string;
+    readonly nameLabel: string;
+    readonly nameSecondaryLabel: string;
+    readonly taglineLabel: string;
+    readonly timezoneLabel: string;
+    readonly phoneLabel: string;
+    readonly emailLabel: string;
+    readonly addressLabel: string;
+    readonly taxIdLabel: string;
+    readonly facebookLabel: string;
+    readonly kbzPayPhoneLabel: string;
+    readonly kbzPayNameLabel: string;
+    readonly wavePayPhoneLabel: string;
+    readonly wavePayNameLabel: string;
+    readonly receiptHeaderNoteLabel: string;
+    readonly receiptFooterNoteLabel: string;
+    readonly previewTitle: string;
+    readonly previewWalletHeading: string;
   };
   readonly dashboard: {
     readonly range7d: string;
@@ -112,6 +210,9 @@ export interface ErpDictionary {
       readonly moduleTilesTitle: string;
       readonly moduleTilesDesc: string;
       readonly roleSafeNotice: string;
+      readonly openPosAction: string;
+      readonly openCustomersAction: string;
+      readonly openProfileAction: string;
       readonly viewAllInvoices: string;
       readonly viewInventory: string;
       readonly salesLegend: string;
@@ -222,8 +323,13 @@ export interface ErpDictionary {
   readonly pos: {
     readonly productCatalog: string;
     readonly quickPickGrid: string;
+    readonly quickPickDesc: string;
     readonly allCategories: string;
     readonly activeCart: string;
+    readonly activeCartDesc: string;
+    readonly cartItemLabel: string;
+    readonly selectProductOption: string;
+    readonly unitLabel: string;
     readonly parkedCarts: string;
     readonly emptyCartTitle: string;
     readonly emptyCartDesc: string;
@@ -234,8 +340,24 @@ export interface ErpDictionary {
     readonly unitPrice: string;
     readonly qty: string;
     readonly lineDiscount: string;
+    readonly invoiceDiscountTypeLabel: string;
+    readonly noInvoiceDiscountOption: string;
+    readonly fixedAmountOption: string;
+    readonly percentageOption: string;
+    readonly discountValueLabel: string;
+    readonly discountReasonLabel: string;
+    readonly saleNotesLabel: string;
     readonly calculateTotals: string;
     readonly calculating: string;
+    readonly updateParkedCart: string;
+    readonly previewPlaceholderPrompt: string;
+    readonly catalogSubtotal: string;
+    readonly linePriceAdjustments: string;
+    readonly invoiceDiscount: string;
+    readonly effectiveDiscount: string;
+    readonly roleCapLabel: string;
+    readonly insufficientStockTitle: string;
+    readonly insufficientStockDesc: string;
     readonly subtotal: string;
     readonly discount: string;
     readonly tax: string;
@@ -244,6 +366,19 @@ export interface ErpDictionary {
     readonly tenderMethod: string;
     readonly tenderAmount: string;
     readonly tenderReference: string;
+    readonly quickPayLabel: string;
+    readonly quickPayChips: {
+      readonly CASH: string;
+      readonly BANK_TRANSFER: string;
+      readonly CARD: string;
+      readonly CREDIT_NOTE: string;
+    };
+    readonly walletReceiverTitle: string;
+    readonly walletReceiverHint: string;
+    readonly paidTotal: string;
+    readonly changeDue: string;
+    readonly balanceDue: string;
+    readonly settledExact: string;
     readonly completeCheckout: string;
     readonly processing: string;
     readonly parkCurrentCart: string;
@@ -251,6 +386,25 @@ export interface ErpDictionary {
     readonly cartLabel: string;
     readonly searchProductsPlaceholder: string;
     readonly inspectorTitle: string;
+    readonly inspectorDesc: string;
+  };
+  readonly receipt: {
+    readonly modalTitleFallback: string;
+    readonly receiptPrefix: string;
+    readonly paymentLabel: string;
+    readonly customerLabel: string;
+    readonly paymentMethodLabel: string;
+    readonly referenceLabel: string;
+    readonly allocatedInvoicesLabel: string;
+    readonly unallocatedCreditNote: string;
+    readonly reversedTag: string;
+    readonly totalPaidLabel: string;
+    readonly notesLabel: string;
+    readonly walletReceiverHeading: string;
+    readonly loadingText: string;
+    readonly missingPermissionText: string;
+    readonly doneButton: string;
+    readonly printButton: string;
   };
   readonly emptyStates: {
     readonly noRecords: string;

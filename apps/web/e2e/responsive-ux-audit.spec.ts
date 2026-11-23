@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Locator, type Page, test } from "@playwright/test";
 
 const API_BASE_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
 
@@ -11,6 +11,14 @@ const DEFAULT_PREFERENCES = {
   sidebarCollapsed: false,
 } as const;
 
+const HEADER_GUARD_VIEWPORTS = [
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 800 },
+  { width: 1536, height: 864 },
+] as const;
+
 const VIEWPORTS = [
   { name: "Desktop", width: 1440, height: 900 },
   { name: "Laptop", width: 1280, height: 800 },
@@ -19,11 +27,36 @@ const VIEWPORTS = [
 ] as const;
 
 const AUDIT_ROUTES = [
-  { path: "/admin", heading: "Executive Dashboard" },
-  { path: "/admin/pos", heading: "Point of Sale (POS)" },
-  { path: "/admin/catalog", heading: "Product Master & Units" },
-  { path: "/admin/settings", heading: "System Configuration & Workspaces" },
+  { path: "/admin", heading: "Shop Overview" },
+  { path: "/admin/pos", heading: "POS Counter" },
+  { path: "/admin/catalog", heading: "Products, Units & Prices" },
+  { path: "/admin/settings", heading: "Shop Profile & System Settings" },
 ] as const;
+
+interface RectBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+function boxesDoNotIntersect(a: RectBox, b: RectBox, tolerance = 1): boolean {
+  return (
+    a.x + a.width <= b.x + tolerance ||
+    b.x + b.width <= a.x + tolerance ||
+    a.y + a.height <= b.y + tolerance ||
+    b.y + b.height <= a.y + tolerance
+  );
+}
+
+async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
+  const popover = page.getByTestId("header-view-display-popover");
+  if (!(await popover.isVisible())) {
+    await page.getByTestId("header-view-display-trigger").click();
+    await expect(popover).toBeVisible();
+  }
+  return popover;
+}
 
 async function resetManagerPreferences(apiRequest: APIRequestContext): Promise<void> {
   const loginRes = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
@@ -57,19 +90,89 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     // 1. Authenticate as Duwun Star Shop Manager (isolated user_preferences row)
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Staff Administration Portal" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
     await page.getByLabel("Work email").fill("manager@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-    await page.getByRole("button", { name: "Sign in to Admin ERP" }).click();
+    await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
     await page.waitForURL("**/admin");
-    await expect(page.getByRole("heading", { name: "Executive Dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Shop Overview" })).toBeVisible();
 
     // Verify compact single-row sticky header height in LIVE mode (no vertical bloat)
     const liveBadge = page.getByTestId("workspace-environment-banner");
     await expect(liveBadge).toHaveAttribute("data-workspace-mode", "LIVE");
+    await expect(page.getByTestId("erp-shell")).toHaveAttribute("data-layout", "DRAWER");
     const headerBox = await page.locator("header").first().boundingBox();
     expect(headerBox).not.toBeNull();
     expect(headerBox!.height).toBeLessThanOrEqual(72);
+
+    // 1b. Zero-Overlap Header & Unified View/Display Popover Bounds Guard across 390x844, 768x1024, 1024x768, 1280x800 & 1536x864
+    const leftCluster = page.getByTestId("header-left-cluster");
+    const rightCluster = page.getByTestId("header-right-cluster");
+    const cmdPaletteTrigger = page.getByTestId("command-palette-trigger");
+    const viewTrigger = page.getByTestId("header-view-display-trigger");
+    const viewPopover = page.getByTestId("header-view-display-popover");
+
+    for (const vp of HEADER_GUARD_VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await expect(page.getByRole("heading", { name: "Shop Overview", level: 1 })).toBeVisible();
+
+      if (vp.width >= 1024) {
+        await expect(page.getByTestId("erp-drawer-sidebar")).toBeVisible();
+      }
+
+      await expect(leftCluster).toBeVisible();
+      await expect(rightCluster).toBeVisible();
+      await expect(liveBadge).toBeVisible();
+      await expect(cmdPaletteTrigger).toBeVisible();
+
+      const leftBox = await leftCluster.boundingBox();
+      const rightBox = await rightCluster.boundingBox();
+      const badgeBox = await liveBadge.boundingBox();
+      const cmdBox = await cmdPaletteTrigger.boundingBox();
+
+      expect(leftBox, `header-left-cluster box at ${vp.width}x${vp.height}`).not.toBeNull();
+      expect(rightBox, `header-right-cluster box at ${vp.width}x${vp.height}`).not.toBeNull();
+      expect(badgeBox, `LiveWorkspaceBadge box at ${vp.width}x${vp.height}`).not.toBeNull();
+      expect(cmdBox, `command-palette-trigger box at ${vp.width}x${vp.height}`).not.toBeNull();
+
+      expect(
+        leftBox!.x + leftBox!.width,
+        `header-left-cluster right edge <= header-right-cluster left edge at ${vp.width}x${vp.height} (left=${JSON.stringify(leftBox)}, right=${JSON.stringify(rightBox)})`,
+      ).toBeLessThanOrEqual(rightBox!.x + 1);
+
+      expect(
+        boxesDoNotIntersect(badgeBox!, cmdBox!),
+        `LiveWorkspaceBadge must not intersect command-palette-trigger at ${vp.width}x${vp.height} (badge=${JSON.stringify(badgeBox)}, cmd=${JSON.stringify(cmdBox)})`,
+      ).toBe(true);
+      expect(
+        boxesDoNotIntersect(badgeBox!, rightBox!),
+        `LiveWorkspaceBadge must not intersect header-right-cluster at ${vp.width}x${vp.height} (badge=${JSON.stringify(badgeBox)}, right=${JSON.stringify(rightBox)})`,
+      ).toBe(true);
+
+      await viewTrigger.click();
+      await expect(viewPopover).toBeVisible();
+      const popBox = await viewPopover.boundingBox();
+      expect(popBox, `header-view-display-popover box at ${vp.width}x${vp.height}`).not.toBeNull();
+      expect(
+        popBox!.x,
+        `popover x >= 0 at ${vp.width}x${vp.height} (pop=${JSON.stringify(popBox)})`,
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        popBox!.x + popBox!.width,
+        `popover right <= viewportWidth at ${vp.width}x${vp.height} (pop=${JSON.stringify(popBox)})`,
+      ).toBeLessThanOrEqual(vp.width + 1);
+      expect(
+        popBox!.y,
+        `popover y >= 0 at ${vp.width}x${vp.height} (pop=${JSON.stringify(popBox)})`,
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        popBox!.y + popBox!.height,
+        `popover bottom <= viewportHeight at ${vp.width}x${vp.height} (pop=${JSON.stringify(popBox)})`,
+      ).toBeLessThanOrEqual(vp.height + 1);
+
+      await page.keyboard.press("Escape");
+      await expect(viewPopover).not.toBeVisible();
+    }
 
     // 2. Multi-Viewport Zero Horizontal Overflow across Desktop, Laptop, Tablet & Mobile
     for (const route of AUDIT_ROUTES) {
@@ -94,7 +197,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     // 3. Mobile (390x844) Off-Canvas Drawer & Mobile/Tablet View Popover
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/admin");
-    await expect(page.getByRole("heading", { name: "Executive Dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Shop Overview" })).toBeVisible();
     await expect(page.getByTestId("erp-drawer-sidebar")).not.toBeVisible();
 
     await page.getByTestId("mobile-nav-trigger").click();
@@ -102,13 +205,11 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await expect(mobileDrawer).toHaveAttribute("open", "");
     await expect(mobileDrawer).toBeVisible();
 
-    await mobileDrawer.getByRole("link", { name: "Item Master", exact: true }).click();
+    await mobileDrawer.getByRole("link", { name: "Products & Prices", exact: true }).click();
     await page.waitForURL("**/admin/catalog");
-    await expect(page.getByRole("heading", { name: "Product Master & Units" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Products, Units & Prices" })).toBeVisible();
     await expect(mobileDrawer).not.toHaveAttribute("open", "");
 
-    const viewTrigger = page.getByTestId("header-view-display-trigger");
-    const viewPopover = page.getByTestId("header-view-display-popover");
     await viewTrigger.click();
     await expect(viewPopover).toBeVisible();
     await page.keyboard.press("Escape");
@@ -123,7 +224,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     // 4. Desktop (1280x800) Dashboard Tables Stay Tabular in DEMO Workspace
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/admin");
-    await expect(page.getByRole("heading", { name: "Executive Dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Shop Overview" })).toBeVisible();
 
     const wsSelect = page.getByTestId("header-workspace-switcher");
     await expect(wsSelect).toBeVisible();
@@ -172,9 +273,9 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     );
 
     // 5. 2-Pane POS Quick-Pick + Live Server Totals Preview + "Exact" Tender Button
-    await page.getByRole("link", { name: "Point of Sale", exact: true }).click();
+    await page.getByRole("link", { name: "POS Counter", exact: true }).click();
     await page.waitForURL("**/admin/pos");
-    await expect(page.getByRole("heading", { name: "Point of Sale (POS)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
     await page.locator("#pos-catalog-search").fill("DW-CBL-25");
     const quickPickTile = page.locator("button", { hasText: "DW-CBL-25" }).first();
@@ -191,6 +292,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await expect(tenderAmountInput).toHaveValue(/^1200(\.0+)?$/);
 
     // 6. TOP_MENU & TILES Navigation Landmarks on Desktop (1280x800)
+    await ensureViewDisplayOpen(page);
     const topMenuPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -203,11 +305,12 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
 
     const topMenuBar = page.getByTestId("erp-top-menu-bar");
     await expect(topMenuBar).toBeVisible();
-    await topMenuBar.getByRole("button", { name: "Supply Chain" }).click();
-    await topMenuBar.getByRole("link", { name: "Item Master", exact: true }).click();
+    await topMenuBar.getByRole("button", { name: "Products & Stock" }).click();
+    await topMenuBar.getByRole("link", { name: "Products & Prices", exact: true }).click();
     await page.waitForURL("**/admin/catalog");
-    await expect(page.getByRole("heading", { name: "Product Master & Units" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Products, Units & Prices" })).toBeVisible();
 
+    await ensureViewDisplayOpen(page);
     const tilesPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -223,15 +326,16 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
 
     const launchpad = page.getByTestId("tiles-module-launchpad");
     await expect(launchpad).toBeVisible();
-    await expect(launchpad.getByRole("heading", { name: "Sales & POS" })).toBeVisible();
-    await expect(launchpad.getByRole("heading", { name: "Supply Chain" })).toBeVisible();
-    await expect(launchpad.getByRole("heading", { name: "Finance & BI" })).toBeVisible();
+    await expect(launchpad.getByRole("heading", { name: "Counter & Sales" })).toBeVisible();
+    await expect(launchpad.getByRole("heading", { name: "Products & Stock" })).toBeVisible();
+    await expect(launchpad.getByRole("heading", { name: "Expenses & Reports" })).toBeVisible();
 
     await launchpad.getByTestId("module-tile-pos").click();
     await page.waitForURL("**/admin/pos");
-    await expect(page.getByRole("heading", { name: "Point of Sale (POS)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
     // Restore DRAWER layout cleanly via in-session preference PATCH without extra login calls
+    await ensureViewDisplayOpen(page);
     const drawerRestorePatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",

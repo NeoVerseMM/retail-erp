@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
+import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
 import {
   ConflictDomainError,
   ForbiddenDomainError,
@@ -8,6 +9,7 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import { recordUserFailedAttemptInTx } from "../../../common/infrastructure/security/user-lockout.util.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import type {
   AcceptedInvitationResult,
@@ -17,6 +19,8 @@ import type {
   TenantStaffMemberRecord,
   UpdateUserPreferencesInput,
   UserPreferencesRecord,
+  UserProfileRecord,
+  UserSecurityCredentialRecord,
   UsersRepositoryPort,
   ValidatedRoleDescriptor,
 } from "../domain/users.repository.js";
@@ -783,6 +787,180 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         sidebarCollapsed: row.sidebarCollapsed,
         updatedAt: row.updatedAt,
       };
+    });
+  }
+
+  async findUserProfile(userId: string): Promise<UserProfileRecord | null> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      return tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          phone: true,
+          platformRole: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+    });
+  }
+
+  async updateUserProfile(
+    userId: string,
+    patch: {
+      readonly fullName?: string;
+      readonly phone?: string | null;
+    },
+    auditContext?: {
+      readonly actorType: "STAFF" | "PRE_TENANT_STAFF" | "PLATFORM";
+      readonly targetTenantId: string | null;
+      readonly requestId: string;
+    },
+  ): Promise<{
+    readonly previous: UserProfileRecord;
+    readonly current: UserProfileRecord;
+  } | null> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      const select = {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        platformRole: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      } as const;
+
+      const previous = await tx.user.findUnique({ where: { id: userId }, select });
+      if (!previous) {
+        return null;
+      }
+
+      const current = await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(patch.fullName !== undefined ? { fullName: patch.fullName } : {}),
+          ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+        },
+        select,
+      });
+
+      const changedFields = [
+        ...(patch.fullName !== undefined && patch.fullName !== previous.fullName
+          ? ["fullName"]
+          : []),
+        ...(patch.phone !== undefined && patch.phone !== previous.phone ? ["phone"] : []),
+      ];
+
+      await tx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: userId,
+          targetTenantId: auditContext?.targetTenantId ?? null,
+          action: "USER_PROFILE_UPDATED",
+          metadata: (sanitizeAuditObject({
+            actorType: auditContext?.actorType ?? "STAFF",
+            changedFields,
+          }) ?? {}) as Prisma.InputJsonValue,
+          requestId: (auditContext?.requestId ?? "system").slice(0, 64),
+        },
+      });
+
+      return { previous, current };
+    });
+  }
+
+  async findUserSecurityCredential(userId: string): Promise<UserSecurityCredentialRecord | null> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      return tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          passwordHash: true,
+          isActive: true,
+          failedLoginAttempts: true,
+          lockedUntil: true,
+        },
+      });
+    });
+  }
+
+  async recordFailedPasswordVerification(
+    userId: string,
+    maxAttempts: number,
+    lockMinutes: number,
+  ): Promise<boolean> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      return recordUserFailedAttemptInTx(tx, userId, maxAttempts, lockMinutes);
+    });
+  }
+
+  async updatePasswordAndRevokeOtherSessions(input: {
+    readonly userId: string;
+    readonly newPasswordHash: string;
+    readonly currentRefreshTokenHash?: string;
+    readonly actorType?: "STAFF" | "PRE_TENANT_STAFF" | "PLATFORM";
+    readonly targetTenantId?: string | null;
+    readonly requestId?: string;
+  }): Promise<number> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActiveTransaction();
+      const now = new Date();
+
+      await tx.user.update({
+        where: { id: input.userId },
+        data: {
+          passwordHash: input.newPasswordHash,
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+
+      let currentFamilyId: string | undefined;
+      if (input.currentRefreshTokenHash) {
+        const currentToken = await tx.authRefreshToken.findFirst({
+          where: {
+            userId: input.userId,
+            tokenHash: input.currentRefreshTokenHash,
+            revokedAt: null,
+          },
+          select: { tokenFamilyId: true },
+        });
+        currentFamilyId = currentToken?.tokenFamilyId;
+      }
+
+      const revoked = await tx.authRefreshToken.updateMany({
+        where: {
+          userId: input.userId,
+          revokedAt: null,
+          ...(currentFamilyId ? { tokenFamilyId: { not: currentFamilyId } } : {}),
+        },
+        data: { revokedAt: now },
+      });
+
+      await tx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: input.userId,
+          targetTenantId: input.targetTenantId ?? null,
+          action: "USER_PASSWORD_CHANGED",
+          metadata: (sanitizeAuditObject({
+            actorType: input.actorType ?? "STAFF",
+            revokedOtherSessionsCount: revoked.count,
+          }) ?? {}) as Prisma.InputJsonValue,
+          requestId: (input.requestId ?? "system").slice(0, 64),
+        },
+      });
+
+      return revoked.count;
     });
   }
 }

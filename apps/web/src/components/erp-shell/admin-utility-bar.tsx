@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useRef, type CSSProperties } from "react";
 import {
   Check,
+  ChevronDown,
   Columns2,
   LayoutGrid,
   LogOut,
@@ -16,6 +17,7 @@ import {
   Search,
   SlidersHorizontal,
   Sun,
+  UserCircle,
 } from "lucide-react";
 import { LiveWorkspaceBadge } from "@/components/erp-shell/environment-banner";
 import { Button } from "@/components/ui/button";
@@ -116,7 +118,10 @@ export function AdminUtilityBar({
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-3 backdrop-blur-sm sm:px-4 print-hidden dark:border-slate-800 dark:bg-slate-900/95">
       <div className="flex min-h-14 items-center justify-between gap-2">
         {/* Left cluster: menu trigger / collapse / single TILES nav + tenant identity */}
-        <div className="flex min-w-0 items-center gap-2">
+        <div
+          data-testid="header-left-cluster"
+          className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2"
+        >
           {!isTiles && onOpenMobileDrawer ? (
             <Button
               type="button"
@@ -125,7 +130,7 @@ export function AdminUtilityBar({
               data-testid="mobile-nav-trigger"
               onClick={onOpenMobileDrawer}
               aria-label={t.shell.openNavMenu}
-              className="lg:hidden"
+              className="shrink-0 lg:hidden"
             >
               <Menu className="size-4" aria-hidden="true" />
             </Button>
@@ -144,7 +149,7 @@ export function AdminUtilityBar({
                 preferences.sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar
               }
               title={preferences.sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar}
-              className="hidden lg:inline-flex"
+              className="hidden shrink-0 lg:inline-flex"
             >
               {preferences.sidebarCollapsed ? (
                 <PanelLeftOpen className="size-4" aria-hidden="true" />
@@ -155,7 +160,10 @@ export function AdminUtilityBar({
           ) : null}
 
           {isTiles ? (
-            <nav aria-label={t.shell.primaryNavLabel} className="flex items-center gap-1.5">
+            <nav
+              aria-label={t.shell.primaryNavLabel}
+              className="flex shrink-0 items-center gap-1.5"
+            >
               <Link
                 href="/admin"
                 data-testid="tiles-all-modules-button"
@@ -177,23 +185,26 @@ export function AdminUtilityBar({
             </nav>
           ) : null}
 
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
             <span
-              className={`max-w-[140px] truncate text-sm font-semibold text-slate-900 sm:max-w-[220px] dark:text-slate-100 ${
+              className={`min-w-0 truncate text-sm font-semibold text-slate-900 sm:max-w-[220px] dark:text-slate-100 ${
                 isDrawer && !preferences.sidebarCollapsed ? "lg:hidden" : ""
               }`}
             >
               {tenant.name}
             </span>
-            <span className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 md:inline dark:bg-slate-800 dark:text-slate-300">
+            <span className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 2xl:inline dark:bg-slate-800 dark:text-slate-300">
               {tenant.defaultCurrency}
             </span>
             <LiveWorkspaceBadge />
           </div>
         </div>
 
-        {/* Right cluster: Command Palette, Workspace Switcher, Desktop segmented display toggles or <xl Popover, Sign out */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Right cluster: Quick Search, Workspace Switcher, Profile, Unified View & Display Popover, Sign out */}
+        <div
+          data-testid="header-right-cluster"
+          className="flex shrink-0 items-center gap-1.5 sm:gap-2"
+        >
           <Button
             type="button"
             variant="outline"
@@ -204,7 +215,7 @@ export function AdminUtilityBar({
             className="min-h-8 gap-1.5 px-2.5 text-xs leading-snug"
           >
             <Search className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">{t.shell.commandPaletteButton}</span>
+            <span className="hidden 2xl:inline">{t.shell.commandPaletteButton}</span>
             <kbd className="hidden rounded border border-slate-300 bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-600 2xl:inline dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">
               ⌘K
             </kbd>
@@ -223,7 +234,7 @@ export function AdminUtilityBar({
                     void switchTenant(nextId);
                   }
                 }}
-                className="erp-select inline-block h-9 w-48 truncate rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 text-xs leading-normal font-medium text-slate-900 shadow-xs focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus-visible:ring-sky-400"
+                className="erp-select inline-block h-9 w-36 truncate rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 text-xs leading-normal font-medium text-slate-900 shadow-xs focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:outline-none lg:w-44 2xl:w-48 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus-visible:ring-sky-400"
               >
                 {activeMemberships.map((membership) => (
                   <option key={membership.tenantId} value={membership.tenantId}>
@@ -234,109 +245,21 @@ export function AdminUtilityBar({
             </label>
           ) : null}
 
-          {/* Desktop xl+ segmented layout, theme, and locale controls */}
-          <div
-            role="group"
-            aria-label={t.shell.layoutLabel}
-            data-testid="header-layout-switcher"
-            className="hidden items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 xl:flex dark:border-slate-700 dark:bg-slate-800/80"
+          <Link
+            href="/admin/profile"
+            data-testid="header-user-profile-link"
+            title={t.shell.myProfileLinkLabel}
+            className="hidden max-w-[160px] items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 2xl:inline-flex dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
           >
-            {layoutOptions.map((opt) => {
-              const Icon = opt.icon;
-              const active = preferences.navigationLayout === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  data-testid={`layout-option-${opt.value}`}
-                  aria-label={opt.label}
-                  aria-pressed={active}
-                  title={opt.label}
-                  disabled={isSaving}
-                  onClick={() => void updatePreferences({ navigationLayout: opt.value })}
-                  className={`inline-flex min-h-8 items-center gap-1 rounded px-2 py-1 text-xs leading-snug font-medium transition-colors ${
-                    active
-                      ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                  }`}
-                >
-                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="hidden 2xl:inline">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
+            <UserCircle
+              className="size-3.5 shrink-0 text-slate-500 dark:text-slate-400"
+              aria-hidden="true"
+            />
+            <span className="truncate">{session.user.fullName || session.user.email}</span>
+          </Link>
 
-          <div
-            role="group"
-            aria-label={t.shell.themeLabel}
-            data-testid="header-theme-switcher"
-            className="hidden items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 xl:flex dark:border-slate-700 dark:bg-slate-800/80"
-          >
-            {themeOptions.map((opt) => {
-              const Icon = opt.icon;
-              const active = preferences.themeMode === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  data-testid={`theme-option-${opt.value}`}
-                  aria-label={opt.label}
-                  aria-pressed={active}
-                  title={opt.label}
-                  disabled={isSaving}
-                  onClick={() => void updatePreferences({ themeMode: opt.value })}
-                  className={`inline-flex min-h-8 items-center gap-1 rounded px-2 py-1 text-xs leading-snug font-medium transition-colors ${
-                    active
-                      ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                  }`}
-                >
-                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="hidden 2xl:inline">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            role="group"
-            aria-label={t.shell.localeLabel}
-            data-testid="header-locale-switcher"
-            className="hidden items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 xl:flex dark:border-slate-700 dark:bg-slate-800/80"
-          >
-            <button
-              type="button"
-              data-testid="locale-option-EN"
-              aria-pressed={preferences.locale === "EN"}
-              disabled={isSaving}
-              onClick={() => void updatePreferences({ locale: "EN" })}
-              className={`inline-flex min-h-8 items-center rounded px-2 py-1 text-xs leading-snug font-semibold transition-colors ${
-                preferences.locale === "EN"
-                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-              }`}
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              data-testid="locale-option-MY"
-              aria-pressed={preferences.locale === "MY"}
-              disabled={isSaving}
-              onClick={() => void updatePreferences({ locale: "MY" })}
-              className={`font-myanmar inline-flex min-h-8 items-center rounded px-2.5 py-1 text-xs leading-relaxed font-semibold transition-colors ${
-                preferences.locale === "MY"
-                  ? "bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-              }`}
-            >
-              မြန်မာ
-            </button>
-          </div>
-
-          {/* Mobile & Tablet (< xl) View & Display popover */}
-          <div className="xl:hidden">
+          {/* Unified Display & Preferences Dropdown across all viewports */}
+          <div>
             <Button
               ref={viewTriggerRef}
               type="button"
@@ -347,10 +270,14 @@ export function AdminUtilityBar({
               onClick={syncViewPopoverFallback}
               data-testid="header-view-display-trigger"
               aria-label={t.shell.viewDisplayButton}
-              className="gap-1.5 px-2.5 text-xs"
+              className="min-h-8 gap-1.5 px-2.5 text-xs leading-snug"
             >
               <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t.shell.viewDisplayButton}</span>
+              <span className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 md:inline dark:bg-slate-800 dark:text-slate-200">
+                {preferences.locale === "MY" ? "မြန်မာ" : "EN"}
+              </span>
+              <ChevronDown className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
             </Button>
 
             <div
@@ -358,9 +285,10 @@ export function AdminUtilityBar({
               id={viewPopoverId}
               popover="auto"
               data-erp-popover="true"
+              data-erp-popover-align="end"
               style={popoverStyle}
               data-testid="header-view-display-popover"
-              className="w-64 space-y-3 p-3"
+              className="w-72 max-w-[calc(100vw-1rem)] space-y-3.5 p-3.5"
             >
               {activeMemberships.length > 1 ? (
                 <div className="space-y-1.5 md:hidden">
@@ -412,7 +340,7 @@ export function AdminUtilityBar({
                       <button
                         key={opt.value}
                         type="button"
-                        data-testid={`popover-layout-option-${opt.value}`}
+                        data-testid={`layout-option-${opt.value}`}
                         aria-pressed={active}
                         disabled={isSaving}
                         onClick={() => {
@@ -423,13 +351,13 @@ export function AdminUtilityBar({
                             // Ignore if already closed.
                           }
                         }}
-                        className={`flex flex-col items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium ${
+                        className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-center text-[11px] leading-tight font-medium ${
                           active
                             ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
                             : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         }`}
                       >
-                        <Icon className="size-3.5" aria-hidden="true" />
+                        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                         <span>{opt.label}</span>
                       </button>
                     );
@@ -449,17 +377,17 @@ export function AdminUtilityBar({
                       <button
                         key={opt.value}
                         type="button"
-                        data-testid={`popover-theme-option-${opt.value}`}
+                        data-testid={`theme-option-${opt.value}`}
                         aria-pressed={active}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ themeMode: opt.value })}
-                        className={`flex flex-col items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-medium ${
+                        className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-center text-[11px] leading-tight font-medium ${
                           active
                             ? "border-slate-900 bg-slate-900 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
                             : "border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         }`}
                       >
-                        <Icon className="size-3.5" aria-hidden="true" />
+                        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                         <span>{opt.label}</span>
                       </button>
                     );
@@ -474,6 +402,7 @@ export function AdminUtilityBar({
                 <div className="grid grid-cols-2 gap-1">
                   <button
                     type="button"
+                    data-testid="locale-option-EN"
                     aria-pressed={preferences.locale === "EN"}
                     disabled={isSaving}
                     onClick={() => void updatePreferences({ locale: "EN" })}
@@ -484,12 +413,13 @@ export function AdminUtilityBar({
                     }`}
                   >
                     {preferences.locale === "EN" ? (
-                      <Check className="size-3" aria-hidden="true" />
+                      <Check className="size-3 shrink-0" aria-hidden="true" />
                     ) : null}
                     <span>EN</span>
                   </button>
                   <button
                     type="button"
+                    data-testid="locale-option-MY"
                     aria-pressed={preferences.locale === "MY"}
                     disabled={isSaving}
                     onClick={() => void updatePreferences({ locale: "MY" })}
@@ -500,18 +430,38 @@ export function AdminUtilityBar({
                     }`}
                   >
                     {preferences.locale === "MY" ? (
-                      <Check className="size-3" aria-hidden="true" />
+                      <Check className="size-3 shrink-0" aria-hidden="true" />
                     ) : null}
                     <span>မြန်မာ</span>
                   </button>
                 </div>
               </div>
+
+              <Link
+                href="/admin/profile"
+                data-testid="popover-user-profile-link"
+                onClick={() => {
+                  try {
+                    viewPopoverRef.current?.hidePopover?.();
+                  } catch {
+                    // Ignore if already closed.
+                  }
+                }}
+                className="flex items-center justify-between gap-2 rounded-md border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 2xl:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <UserCircle
+                    className="size-4 shrink-0 text-slate-500 dark:text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{session.user.fullName || session.user.email}</span>
+                </span>
+                <span className="shrink-0 text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+                  {t.shell.myProfileLinkLabel}
+                </span>
+              </Link>
             </div>
           </div>
-
-          <span className="hidden max-w-[150px] truncate text-xs text-slate-500 2xl:inline dark:text-slate-400">
-            {session.user.email}
-          </span>
 
           <Button
             type="button"

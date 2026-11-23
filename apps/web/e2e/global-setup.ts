@@ -24,12 +24,16 @@ const SEEDED_E2E_ACCOUNTS = [
   { email: "manager@duwun-star.local", tenantSlug: "duwun-star" },
 ] as const;
 
+const MIN_LOGIN_QUOTA_FOR_SUITE = 12;
+
 export default async function globalSetup(): Promise<void> {
   const apiBaseUrl = resolveApiBaseUrl();
   const password = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
   const apiContext = await request.newContext();
 
   try {
+    let lastHeaders: Record<string, string> = {};
+
     for (const account of SEEDED_E2E_ACCOUNTS) {
       let loginRes = await apiContext.post(`${apiBaseUrl}/api/v1/auth/staff/login`, {
         data: {
@@ -40,9 +44,12 @@ export default async function globalSetup(): Promise<void> {
         },
       });
       if (loginRes.status() === 429) {
-        const retryAfterSec = Number.parseInt(loginRes.headers()["retry-after"] ?? "15", 10);
-        const waitMs = (Number.isFinite(retryAfterSec) ? Math.min(retryAfterSec, 60) : 15) * 1000;
-        await new Promise((resolve) => setTimeout(resolve, waitMs + 500));
+        const headers = loginRes.headers();
+        const retryRaw =
+          headers["retry-after-default"] ?? headers["retry-after"] ?? headers["x-ratelimit-reset"];
+        const retryAfterSec = Number.parseInt(retryRaw ?? "20", 10);
+        const waitMs = (Number.isFinite(retryAfterSec) ? Math.min(retryAfterSec, 60) : 20) * 1000;
+        await new Promise((resolve) => setTimeout(resolve, waitMs + 1000));
         loginRes = await apiContext.post(`${apiBaseUrl}/api/v1/auth/staff/login`, {
           data: {
             email: account.email,
@@ -58,6 +65,7 @@ export default async function globalSetup(): Promise<void> {
         );
       }
 
+      lastHeaders = loginRes.headers();
       const session = (await loginRes.json()) as { accessToken: string };
       const patchRes = await apiContext.patch(`${apiBaseUrl}/api/v1/users/me/preferences`, {
         headers: {
@@ -70,6 +78,18 @@ export default async function globalSetup(): Promise<void> {
           `E2E globalSetup failed to reset preferences for ${account.email} (${patchRes.status()}): ${await patchRes.text()}`,
         );
       }
+    }
+
+    // Ensure sufficient IP login throttle headroom (20/min) before launching 8 parallel E2E specs (~10 logins)
+    const remainingRaw =
+      lastHeaders["x-ratelimit-remaining-default"] ?? lastHeaders["x-ratelimit-remaining"];
+    const resetRaw = lastHeaders["x-ratelimit-reset-default"] ?? lastHeaders["x-ratelimit-reset"];
+    const remaining = remainingRaw !== undefined ? Number.parseInt(remainingRaw, 10) : NaN;
+    if (Number.isFinite(remaining) && remaining < MIN_LOGIN_QUOTA_FOR_SUITE) {
+      const resetSec = resetRaw !== undefined ? Number.parseInt(resetRaw, 10) : 25;
+      const waitMs =
+        (Number.isFinite(resetSec) ? Math.max(1, Math.min(resetSec, 60)) : 25) * 1000 + 1000;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
     }
   } finally {
     await apiContext.dispose();

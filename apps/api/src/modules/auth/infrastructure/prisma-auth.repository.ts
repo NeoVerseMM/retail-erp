@@ -3,6 +3,7 @@ import { toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import { recordUserFailedAttemptInTx } from "../../../common/infrastructure/security/user-lockout.util.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type {
   AuthPortalPreferencesRecord,
@@ -197,28 +198,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
   ): Promise<boolean> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
       const tx = this.unitOfWork.getActiveTransaction();
-      const rows = await tx.$queryRaw<Array<{ is_locked: boolean }>>`
-        UPDATE "platform"."users"
-        SET
-          "failed_login_attempts" = CASE
-            WHEN "locked_until" IS NOT NULL AND "locked_until" <= now() THEN 1
-            ELSE "failed_login_attempts" + 1
-          END,
-          "locked_until" = CASE
-            WHEN (
-              CASE
-                WHEN "locked_until" IS NOT NULL AND "locked_until" <= now() THEN 1
-                ELSE "failed_login_attempts" + 1
-              END
-            ) >= ${maxAttempts}::int
-              THEN now() + (${lockMinutes}::int * interval '1 minute')
-            ELSE NULL
-          END,
-          "updated_at" = now()
-        WHERE "id" = ${userId}::uuid
-        RETURNING ("locked_until" IS NOT NULL) AS is_locked
-      `;
-      return Boolean(rows[0]?.is_locked);
+      return recordUserFailedAttemptInTx(tx, userId, maxAttempts, lockMinutes);
     });
   }
 

@@ -47,6 +47,7 @@ describe("Preferences helpers and ERP navigation visibility", () => {
     expect(hrefs).toContain("/admin/invoices");
     expect(hrefs).toContain("/admin/payments");
     expect(hrefs).toContain("/admin/settings");
+    expect(hrefs).toContain("/admin/profile");
     expect(hrefs).not.toContain("/admin/reports");
     expect(hrefs).not.toContain("/admin/users");
     expect(hrefs).not.toContain("/admin/audit-logs");

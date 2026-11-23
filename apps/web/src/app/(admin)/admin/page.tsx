@@ -4,7 +4,17 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toDecimal } from "@retail-erp/shared-utils";
-import { AlertTriangle, ArrowUpRight, BarChart3, Clock, Receipt, TrendingUp } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  BarChart3,
+  Clock,
+  Receipt,
+  ShoppingCart,
+  TrendingUp,
+  UserCircle,
+  Users,
+} from "lucide-react";
 import { getVisibleDomainGroups, getVisibleModules } from "@/components/erp-shell/erp-navigation";
 import {
   DashboardTrendChart,
@@ -13,11 +23,7 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+import { ResponsiveTableWrapper, SELECT_FIELD_CLASSNAME } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -661,6 +667,34 @@ export default function AdminDashboardPage() {
             <AlertDescription>{t.dashboard.sections.roleSafeNotice}</AlertDescription>
           </Alert>
 
+          <div className="flex flex-wrap gap-3">
+            {hasPermission("sales.create") ? (
+              <Link
+                href="/admin/pos"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300"
+              >
+                <ShoppingCart className="size-4" aria-hidden="true" />
+                <span>{t.dashboard.sections.openPosAction}</span>
+              </Link>
+            ) : null}
+            {hasPermission("customers.read") ? (
+              <Link
+                href="/admin/customers"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              >
+                <Users className="size-4" aria-hidden="true" />
+                <span>{t.dashboard.sections.openCustomersAction}</span>
+              </Link>
+            ) : null}
+            <Link
+              href="/admin/profile"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <UserCircle className="size-4" aria-hidden="true" />
+              <span>{t.dashboard.sections.openProfileAction}</span>
+            </Link>
+          </div>
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -697,8 +731,6 @@ export default function AdminDashboardPage() {
                 })}
             </CardContent>
           </Card>
-
-          <PermissionDeniedAlert permission="reports.read" title="Executive summary restricted" />
         </div>
       )}
 

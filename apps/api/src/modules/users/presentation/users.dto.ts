@@ -11,12 +11,14 @@ import {
   IsUUID,
   MaxLength,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
 import {
   PaginationMetaDto,
   PaginationQueryDto,
 } from "../../../common/presentation/dto/common.dto.js";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 
 const MEMBERSHIP_STATUSES = ["INVITED", "ACTIVE", "SUSPENDED"] as const;
 const UPDATABLE_MEMBERSHIP_STATUSES = ["ACTIVE", "SUSPENDED"] as const;
@@ -294,4 +296,70 @@ export class AcceptStaffInvitationResponseDto {
 
   @ApiProperty({ example: "ACTIVE" })
   readonly status!: "ACTIVE";
+}
+
+export class UserProfileResponseDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ example: "owner@duwun-star.local" })
+  readonly email!: string;
+
+  @ApiProperty({ example: "U Aung Kyaw (Duwun Star Owner)" })
+  readonly fullName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "09250001001" })
+  readonly phone!: string | null;
+
+  @ApiProperty({ enum: ["NONE", "SUPER_ADMIN"], example: "NONE" })
+  readonly platformRole!: "NONE" | "SUPER_ADMIN";
+
+  @ApiProperty({ example: true })
+  readonly isActive!: boolean;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class UpdateUserProfileDto {
+  @ApiPropertyOptional({ example: "U Aung Kyaw", minLength: 1, maxLength: 160 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  readonly fullName?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 32, example: "09250001001" })
+  @IsOptional()
+  @ValidateIf((_o, val) => val !== null && val !== undefined)
+  @TrimString()
+  @IsString()
+  @MaxLength(32)
+  readonly phone?: string | null;
+}
+
+export class ChangePasswordDto {
+  @ApiProperty({ minLength: 1, maxLength: 128 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  readonly currentPassword!: string;
+
+  @ApiProperty({ minLength: 10, maxLength: 128 })
+  @IsString()
+  @MinLength(10)
+  @MaxLength(128)
+  readonly newPassword!: string;
+}
+
+export class ChangePasswordResponseDto {
+  @ApiProperty({ example: true })
+  readonly success!: boolean;
+
+  @ApiProperty({ example: 1 })
+  readonly revokedOtherSessionsCount!: number;
 }

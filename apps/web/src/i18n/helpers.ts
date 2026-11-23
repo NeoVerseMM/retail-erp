@@ -23,10 +23,10 @@ const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }
   UAT: { EN: "UAT Sandbox", MY: "UAT စမ်းသပ်ခန်း" },
   DEMO: { EN: "Demo Data", MY: "နမူနာဒေတာ (Demo)" },
   CASH: { EN: "Cash", MY: "ငွေသား" },
-  BANK_TRANSFER: { EN: "Bank Transfer", MY: "ဘဏ်လွှဲ" },
-  CARD: { EN: "Card", MY: "ကတ်" },
-  CREDIT_NOTE: { EN: "Credit Note", MY: "ခရက်ဒစ်မှတ်စု" },
-  LOYALTY: { EN: "Loyalty Points", MY: "သစ္စာရှိ အမှတ်" },
+  BANK_TRANSFER: { EN: "KBZPay / WavePay / Bank Transfer", MY: "KBZPay / WavePay / ဘဏ်လွှဲ" },
+  CARD: { EN: "Card", MY: "ဘဏ်ကတ်" },
+  CREDIT_NOTE: { EN: "Shop Credit / Store Credit", MY: "ဆိုင်ခရက်ဒစ် (စာရင်းမှတ်)" },
+  LOYALTY: { EN: "Loyalty Points", MY: "ဖောက်သည်အမှတ်" },
   OTHER: { EN: "Other", MY: "အခြား" },
   PAID: { EN: "Paid", MY: "ပေးချေပြီး" },
   PARTIALLY_PAID: { EN: "Partially Paid", MY: "တစ်စိတ်တစ်ပိုင်း ပေးချေပြီး" },
@@ -59,6 +59,26 @@ export interface BilingualNameDisplay {
   readonly primary: string;
   readonly secondary: string | null;
   readonly combined: string;
+}
+
+export function areEquivalentBilingualLabels(
+  first?: string | null,
+  second?: string | null,
+): boolean {
+  const canonicalize = (value?: string | null): string =>
+    (normalizeOptionalBilingualText(value) ?? "")
+      .replace(/\u1040/g, "\u101d")
+      .replace(/\u1037\u103a/g, "\u103a\u1037")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const normalizedFirst = canonicalize(first);
+  const normalizedSecond = canonicalize(second);
+  return (
+    normalizedFirst.length > 0 &&
+    normalizedSecond.length > 0 &&
+    normalizedFirst === normalizedSecond
+  );
 }
 
 export function formatBilingualName(

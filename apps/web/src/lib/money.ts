@@ -1,4 +1,10 @@
-import { roundMoney } from "@retail-erp/shared-utils";
+import {
+  compareDecimal,
+  roundMoney,
+  subtractMoney,
+  sumMoney,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 
 /**
  * Formats decimal monetary strings using pure string integer grouping after
@@ -20,4 +26,72 @@ export function formatMoneyDisplay(amount: string, scale: number, currency: stri
   } catch {
     return currency ? `${amount} ${currency}` : amount;
   }
+}
+
+export interface TenderSettlementSummary {
+  readonly paidTotal: string;
+  readonly changeDue: string | null;
+  readonly balanceDue: string | null;
+  readonly isSettledExact: boolean;
+}
+
+/**
+ * Computes exact decimal Paid Total, Change Due, or Balance Due across split POS tenders.
+ */
+export function computeTenderSettlement(
+  rawTenderAmounts: readonly string[],
+  grandTotal: string | null | undefined,
+  scale: number,
+): TenderSettlementSummary {
+  const validAmounts: string[] = [];
+  for (const raw of rawTenderAmounts) {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      continue;
+    }
+    try {
+      const dec = toDecimal(trimmed);
+      if (dec.gt(0)) {
+        validAmounts.push(dec.toString());
+      }
+    } catch {
+      // Ignore partial or non-numeric user input while editing.
+    }
+  }
+
+  const paidTotal =
+    validAmounts.length > 0 ? sumMoney(validAmounts, scale) : roundMoney("0", scale);
+
+  if (!grandTotal) {
+    return {
+      paidTotal,
+      changeDue: null,
+      balanceDue: null,
+      isSettledExact: false,
+    };
+  }
+
+  const cmp = compareDecimal(paidTotal, grandTotal);
+  if (cmp > 0) {
+    return {
+      paidTotal,
+      changeDue: subtractMoney(paidTotal, grandTotal, scale),
+      balanceDue: null,
+      isSettledExact: false,
+    };
+  }
+  if (cmp < 0) {
+    return {
+      paidTotal,
+      changeDue: null,
+      balanceDue: subtractMoney(grandTotal, paidTotal, scale),
+      isSettledExact: false,
+    };
+  }
+  return {
+    paidTotal,
+    changeDue: null,
+    balanceDue: null,
+    isSettledExact: true,
+  };
 }

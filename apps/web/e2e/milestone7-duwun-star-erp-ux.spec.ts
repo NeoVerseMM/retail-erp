@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Locator, type Page, test } from "@playwright/test";
 
 const API_BASE_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
 
@@ -32,6 +32,23 @@ async function resetDuwunOwnerPreferences(apiRequest: APIRequestContext): Promis
   expect(patchRes.ok()).toBe(true);
 }
 
+async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
+  const popover = page.getByTestId("header-view-display-popover");
+  if (!(await popover.isVisible())) {
+    await page.getByTestId("header-view-display-trigger").click();
+    await expect(popover).toBeVisible();
+  }
+  return popover;
+}
+
+async function closeViewDisplayIfOpen(page: Page): Promise<void> {
+  const popover = page.getByTestId("header-view-display-popover");
+  if (await popover.isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(popover).not.toBeVisible();
+  }
+}
+
 test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Server Persistence, Workspace Switch, Immutable Demo Reset & Bilingual Checkout", async ({
   page,
   request: apiRequest,
@@ -49,13 +66,13 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
   try {
     // 1. Sign in as owner@duwun-star.local -> verify Duwun Star + Burmese branding + LIVE guardrails
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Staff Administration Portal" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
     await page.getByLabel("Work email").fill("owner@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-    await page.getByRole("button", { name: "Sign in to Admin ERP" }).click();
+    await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
     await page.waitForURL("**/admin");
 
-    await expect(page.getByRole("heading", { name: "Executive Dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Shop Overview", level: 1 })).toBeVisible();
     await expect(page.getByText("Duwun Star", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/ဓူ၀ံကြယ် လျှပ်စစ်နှင.* အီလက်ထရောနစ် ပစ္စည်းဆိုင်/).first()).toBeVisible();
 
@@ -68,6 +85,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     const erpShell = page.getByTestId("erp-shell");
     await expect(erpShell).toHaveAttribute("data-layout", "DRAWER");
 
+    await ensureViewDisplayOpen(page);
     const topMenuPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -76,6 +94,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await topMenuPatch;
     await expect(erpShell).toHaveAttribute("data-layout", "TOP_MENU");
 
+    await ensureViewDisplayOpen(page);
     const tilesPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -95,6 +114,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByTestId("module-tile-pos")).toBeVisible();
 
     // 3. Toggle Dark Mode (DARK -> html.dark) & Myanmar Language (MY), wipe browser storage, reload, and verify PostgreSQL persistence
+    await ensureViewDisplayOpen(page);
     const darkPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -104,14 +124,16 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "DARK");
 
+    await ensureViewDisplayOpen(page);
     const myPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
     );
     await page.getByTestId("locale-option-MY").click();
     await myPatch;
+    await closeViewDisplayIfOpen(page);
     await expect(page.locator("html")).toHaveAttribute("data-locale", "MY");
-    await expect(page.getByRole("heading", { name: "အမှုဆောင် ဒက်ရှ်ဘုတ်" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ဆိုင်ခြုံငုံသုံးသပ်ချက်", level: 1 })).toBeVisible();
     await expect(page.getByText("အရောင်းကောင်တာ (POS)").first()).toBeVisible();
 
     await page.evaluate(() => {
@@ -121,10 +143,11 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await expect(page.locator("html")).toHaveAttribute("data-locale", "MY");
-    await expect(page.getByRole("heading", { name: "အမှုဆောင် ဒက်ရှ်ဘုတ်" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ဆိုင်ခြုံငုံသုံးသပ်ချက်", level: 1 })).toBeVisible();
     await expect(page.getByText("အရောင်းကောင်တာ (POS)").first()).toBeVisible();
 
     // Switch back to EN + DRAWER + LIGHT cleanly via UI controls
+    await ensureViewDisplayOpen(page);
     const enPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -132,6 +155,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.getByTestId("locale-option-EN").click();
     await enPatch;
 
+    await ensureViewDisplayOpen(page);
     const drawerPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -139,16 +163,18 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.getByTestId("layout-option-DRAWER").click();
     await drawerPatch;
 
+    await ensureViewDisplayOpen(page);
     const lightPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
     );
     await page.getByTestId("theme-option-LIGHT").click();
     await lightPatch;
+    await closeViewDisplayIfOpen(page);
 
     await expect(page.getByTestId("erp-shell")).toHaveAttribute("data-layout", "DRAWER");
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-    await expect(page.getByRole("heading", { name: "Executive Dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Shop Overview", level: 1 })).toBeVisible();
     preferencesRestoredInUi = true;
 
     // 4. Switch workspace from duwun-star (LIVE) to duwun-star-demo (DEMO), verify amber DEMO banner & Dashboard KPIs, then trigger Reset Demo Data
@@ -174,16 +200,16 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.getByTestId("confirm-reset-workspace-button").click();
 
     await expect(
-      page.getByText("Workspace rotated cleanly and session refreshed.").first(),
+      page.getByText("Workspace reset cleanly and session refreshed.").first(),
     ).toBeVisible();
     await expect(envBanner).toHaveAttribute("data-workspace-mode", "DEMO");
     await expect(page.getByTestId("kpi-card-net-sales")).toBeVisible();
     await expect(page.getByText("DW-CBL-25").first()).toBeVisible();
 
     // 5. In duwun-star-demo, create bilingual Burmese product, add opening stock, search by alternate ၀/ဝ spelling, checkout POS, and verify bilingual descriptionSnapshot
-    await page.getByRole("link", { name: "Item Master", exact: true }).click();
+    await page.getByRole("link", { name: "Products & Prices", exact: true }).click();
     await page.waitForURL("**/admin/catalog");
-    await expect(page.getByRole("heading", { name: "Product Master & Units" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Products, Units & Prices" })).toBeVisible();
 
     await page.getByTestId("catalog-new-product-button").click();
     const createProdDrawer = page.getByTestId("catalog-create-product-drawer");
@@ -213,7 +239,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByText(secondaryEnglishName).first()).toBeVisible();
 
     // Add opening stock in Inventory & verify alternate ဝ (\u101d) search
-    await page.getByRole("link", { name: "Inventory Control", exact: true }).click();
+    await page.getByRole("link", { name: "Stock & Inventory", exact: true }).click();
     await page.waitForURL("**/admin/inventory");
     await page.getByTestId("inventory-adjust-stock-button").click();
     const adjustDrawer = page.getByTestId("inventory-adjust-drawer");
@@ -237,9 +263,9 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByRole("cell", { name: sku, exact: true })).toBeVisible();
 
     // POS Checkout for the new bilingual product
-    await page.getByRole("link", { name: "Point of Sale", exact: true }).click();
+    await page.getByRole("link", { name: "POS Counter", exact: true }).click();
     await page.waitForURL("**/admin/pos");
-    await expect(page.getByRole("heading", { name: "Point of Sale (POS)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
     const posProdSelect = page.getByLabel("Cart item #1", { exact: true });
     await expect(posProdSelect.locator("option", { hasText: sku })).toBeAttached();
@@ -250,7 +276,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByText("30,000 MMK").first()).toBeVisible();
 
     await page.getByLabel("Tender amount #1", { exact: true }).fill("30000");
-    await page.getByRole("button", { name: "Complete Checkout" }).click();
+    await page.getByRole("button", { name: "Complete Sale & Print" }).click();
 
     await expect(page.getByRole("heading", { name: /Receipt RCP-/ })).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();

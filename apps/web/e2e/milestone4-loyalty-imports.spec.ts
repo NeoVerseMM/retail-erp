@@ -18,16 +18,16 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
 
   // 1. Authenticate as Pilot Shop Owner
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Staff Administration Portal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-  await page.getByRole("button", { name: "Sign in to Admin ERP" }).click();
+  await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
   await page.waitForURL("**/admin");
 
   // 2. Navigate to /admin/imports -> Import CSV Customers (preview + idempotent commit)
-  await page.getByRole("link", { name: "Data Migration", exact: true }).click();
+  await page.getByRole("link", { name: "Excel / CSV Import", exact: true }).click();
   await page.waitForURL("**/admin/imports");
-  await expect(page.getByRole("heading", { name: "Data Migration & Bulk Imports" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Excel / CSV Data Import" })).toBeVisible();
 
   await page.getByLabel("Import dataset", { exact: true }).selectOption("CUSTOMERS");
   const csvContent = `code,name,phone,email,credit_limit\n${importedCustomerCode},M4 Imported Co ${uniqueSuffix},0988${uniqueSuffix}1,m4-${uniqueSuffix}@example.com,250000\n`;
@@ -41,9 +41,7 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   await expect(page.getByText(/Valid rows: 1 \/ 1/)).toBeVisible();
 
   await page.getByRole("button", { name: "Commit Import Batch" }).click();
-  await expect(
-    page.getByText(/Committed batch .* 1 record\(s\) applied atomically/).first(),
-  ).toBeVisible();
+  await expect(page.getByText(/Committed batch .* 1 record\(s\) imported/).first()).toBeVisible();
   await expect(page.locator("tr", { hasText: `customers-${uniqueSuffix}.csv` })).toContainText(
     "COMMITTED",
   );
@@ -86,11 +84,9 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   ).toBeVisible();
 
   // 4. Configure Loyalty Program, Rules & Manual Point Adjustment on /admin/loyalty
-  await page.getByRole("link", { name: "Loyalty & Rewards", exact: true }).click();
+  await page.getByRole("link", { name: "Customer Points", exact: true }).click();
   await page.waitForURL("**/admin/loyalty");
-  await expect(
-    page.getByRole("heading", { name: "Loyalty Programs & Point Ledger" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Customer Points & Rewards" })).toBeVisible();
 
   await page.getByLabel("Program name").fill("Pilot Electrical Loyalty");
   await page.getByLabel(/Point currency value/i).fill("100");

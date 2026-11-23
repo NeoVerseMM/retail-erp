@@ -8,8 +8,8 @@ import { ToastProvider } from "@/providers/toast-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Retail ERP SaaS — Staff Admin Portal",
-  description: "Multi-tenant Retail ERP Administration Web Portal",
+  title: "Duwun Star Shop ERP — Electrical & Electronics Retail & Wholesale",
+  description: "Multi-branch Retail & Wholesale Shop Management ERP for Duwun Star",
 };
 
 export const viewport: Viewport = {

@@ -25,11 +25,13 @@ import {
   toAuthSessionResponse,
 } from "../../auth/presentation/auth-response.helper.js";
 import { SettingsService } from "../application/settings.service.js";
-import type { TenantSettingsSnapshot } from "../domain/setting.repository.js";
+import type { ShopProfileRecord, TenantSettingsSnapshot } from "../domain/setting.repository.js";
 import {
   ResetDemoWorkspaceDto,
+  ShopProfileResponseDto,
   TenantSettingsResponseDto,
   UpdateSettingsDto,
+  UpdateShopProfileDto,
 } from "./settings.dto.js";
 
 function toSnapshotDto(snapshot: TenantSettingsSnapshot): TenantSettingsResponseDto {
@@ -45,6 +47,31 @@ function toSnapshotDto(snapshot: TenantSettingsSnapshot): TenantSettingsResponse
       updatedById: entry.updatedById,
       updatedAt: entry.updatedAt.toISOString(),
     })),
+  };
+}
+
+function toShopProfileDto(profile: ShopProfileRecord): ShopProfileResponseDto {
+  return {
+    tenantId: profile.tenantId,
+    slug: profile.slug,
+    name: profile.name,
+    nameSecondary: profile.nameSecondary,
+    workspaceMode: profile.workspaceMode,
+    defaultCurrency: profile.defaultCurrency,
+    currencyScale: profile.currencyScale,
+    timezone: profile.timezone,
+    tagline: profile.tagline,
+    phone: profile.phone,
+    email: profile.email,
+    address: profile.address,
+    taxId: profile.taxId,
+    facebookPage: profile.facebookPage,
+    kbzPayPhone: profile.kbzPayPhone,
+    kbzPayName: profile.kbzPayName,
+    wavePayPhone: profile.wavePayPhone,
+    wavePayName: profile.wavePayName,
+    receiptHeaderNote: profile.receiptHeaderNote,
+    receiptFooterNote: profile.receiptFooterNote,
   };
 }
 
@@ -81,6 +108,38 @@ export class SettingsController {
   ): Promise<TenantSettingsResponseDto> {
     const updated = await this.settingsService.updateSettings(principal, body.settings);
     return toSnapshotDto(updated);
+  }
+
+  @Get("shop-profile")
+  @ApiOperation({
+    summary:
+      "Get tenant shop profile, branding, and e-wallet receiver details for POS and receipts",
+  })
+  @ApiOkResponse({ type: ShopProfileResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async getShopProfile(
+    @CurrentPrincipal() principal: StaffTenantContext,
+  ): Promise<ShopProfileResponseDto> {
+    const profile = await this.settingsService.getShopProfile(principal);
+    return toShopProfileDto(profile);
+  }
+
+  @Patch("shop-profile")
+  @RequirePermissions("settings.write")
+  @ApiOperation({
+    summary: "Update tenant shop branding, timezone, e-wallet details, and receipt notes",
+  })
+  @ApiOkResponse({ type: ShopProfileResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async updateShopProfile(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Body() body: UpdateShopProfileDto,
+  ): Promise<ShopProfileResponseDto> {
+    const updated = await this.settingsService.updateShopProfile(principal, body);
+    return toShopProfileDto(updated);
   }
 
   @Post("demo-workspace/reset")

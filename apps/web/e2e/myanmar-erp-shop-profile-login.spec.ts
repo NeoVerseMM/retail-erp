@@ -1,0 +1,389 @@
+import { type APIRequestContext, expect, type Locator, type Page, test } from "@playwright/test";
+
+const API_BASE_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
+const SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
+
+const DEFAULT_PREFERENCES = {
+  navigationLayout: "DRAWER",
+  themeMode: "LIGHT",
+  locale: "EN",
+  tableDensity: "COMFORTABLE",
+  defaultWorkspaceMode: "LIVE",
+  sidebarCollapsed: false,
+} as const;
+
+interface CapturedShopProfile {
+  readonly name: string;
+  readonly phone: string;
+  readonly kbzPayPhone: string;
+  readonly wavePayPhone: string;
+  readonly receiptHeaderNote: string;
+  readonly receiptFooterNote: string;
+}
+
+async function loginForCleanup(
+  apiRequest: APIRequestContext,
+  email: string,
+  tenantSlug: string,
+): Promise<string> {
+  const res = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
+    data: {
+      email,
+      password: SEED_PASSWORD,
+      surface: "staff",
+      tenantSlug,
+    },
+  });
+  expect(res.ok()).toBe(true);
+  const body = (await res.json()) as { accessToken: string };
+  return body.accessToken;
+}
+
+async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
+  const popover = page.getByTestId("header-view-display-popover");
+  if (!(await popover.isVisible())) {
+    await page.getByTestId("header-view-display-trigger").click();
+    await expect(popover).toBeVisible();
+  }
+  return popover;
+}
+
+async function closeViewDisplayIfOpen(page: Page): Promise<void> {
+  const popover = page.getByTestId("header-view-display-popover");
+  if (await popover.isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(popover).not.toBeVisible();
+  }
+}
+
+test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login Separation, Cashier Profile & Shop Receipt Branding", async ({
+  page,
+  request: apiRequest,
+}) => {
+  test.setTimeout(90_000);
+  const uniqueSuffix = Date.now().toString().slice(-6);
+
+  let cashierOriginalName = "Ko Min Htet (Cashier)";
+  let cashierOriginalPhone = "09250001003";
+  let cashierProfileRestored = true;
+
+  let capturedUatProfile: CapturedShopProfile | null = null;
+  let shopProfileRestored = true;
+  let ownerPreferencesRestored = true;
+
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // =========================================================================
+    // 1. /login Pre-Login Language Toggle (EN <-> မြန်မာ) & Zero localStorage
+    // =========================================================================
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await expect(page.getByTestId("login-mode-admin")).toContainText("Admin / Owner Login");
+    await expect(page.getByTestId("login-mode-staff")).toContainText("Staff / Cashier Login");
+    await expect(page.getByLabel("Work email")).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+
+    await page.getByTestId("login-locale-MY").click();
+    await expect(page.locator("main")).toHaveAttribute("data-locale", "MY");
+    await expect(page.getByRole("heading", { name: "ဓူဝံကြယ် ဆိုင်စီမံခန့်ခွဲမှု စနစ်" })).toBeVisible();
+    await expect(page.getByTestId("login-mode-admin")).toContainText("ဆိုင်ရှင် / စီမံခန့်ခွဲသူ ဝင်ရန်");
+    await expect(page.getByTestId("login-mode-staff")).toContainText("ဝန်ထမ်း / ငွေကိုင် ဝင်ရန်");
+    await expect(page.getByLabel("အီးမေးလ်")).toBeVisible();
+    await expect(page.getByLabel("စကားဝှက်", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
+
+    await page.getByTestId("login-locale-EN").click();
+    await expect(page.locator("main")).toHaveAttribute("data-locale", "EN");
+    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
+
+    // =========================================================================
+    // 2. Separated /login/admin vs /login/staff Role Enforcement for Cashier
+    // =========================================================================
+    await page.goto("/login/admin");
+    await expect(page.getByTestId("login-mode-admin")).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByLabel("Work email").fill("cashier@duwun-star.local");
+    await page.getByLabel("Password", { exact: true }).fill(SEED_PASSWORD);
+    await page.getByTestId("login-submit-button").click();
+
+    const cashierAlert = page.getByTestId("cashier-on-admin-alert");
+    await expect(cashierAlert).toBeVisible();
+    await expect(cashierAlert).toContainText("Staff / Cashier Account Detected");
+    await expect(page.getByLabel("Work email")).toHaveValue("cashier@duwun-star.local");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+
+    await page.getByTestId("switch-to-staff-login").click();
+    await page.waitForURL(/\/login\/staff\?.*email=cashier%40duwun-star\.local/);
+    await expect(page.getByTestId("login-mode-staff")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Work email")).toHaveValue("cashier@duwun-star.local");
+
+    await page.getByLabel("Password", { exact: true }).fill(SEED_PASSWORD);
+    await page.getByTestId("login-submit-button").click();
+    await page.waitForURL("**/admin/pos");
+    await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
+
+    // =========================================================================
+    // 3. Cashier Personal Profile & Password Validation (/admin/profile)
+    // =========================================================================
+    const sidebarProfileLink = page.getByTestId("sidebar-user-profile-link");
+    await expect(sidebarProfileLink).toBeVisible();
+    await sidebarProfileLink.click();
+    await page.waitForURL("**/admin/profile");
+    await expect(page.getByRole("heading", { name: "My Profile & Security" })).toBeVisible();
+    await expect(page.getByText("cashier@duwun-star.local").first()).toBeVisible();
+
+    const fullNameInput = page.getByLabel("Full Name");
+    const phoneInput = page.getByLabel("Phone Number");
+    await expect(fullNameInput).not.toHaveValue("");
+    cashierOriginalName = await fullNameInput.inputValue();
+    cashierOriginalPhone = await phoneInput.inputValue();
+
+    const tempCashierName = `Ko Min Htet Counter ${uniqueSuffix}`;
+    cashierProfileRestored = false;
+    await fullNameInput.fill(tempCashierName);
+    await phoneInput.fill("09250008899");
+    await page.getByTestId("save-user-profile-button").click();
+    await expect(
+      page.getByText("Personal profile updated across your active workspace.").first(),
+    ).toBeVisible();
+    await expect(sidebarProfileLink).toContainText(tempCashierName);
+
+    // Restore Cashier original profile immediately
+    await fullNameInput.fill(cashierOriginalName);
+    await phoneInput.fill(cashierOriginalPhone);
+    await page.getByTestId("save-user-profile-button").click();
+    await expect(sidebarProfileLink).toContainText(cashierOriginalName);
+    cashierProfileRestored = true;
+
+    // Verify change-password form & client-side password mismatch guard
+    const passwordForm = page.getByTestId("change-password-form");
+    await expect(passwordForm).toBeVisible();
+    await passwordForm.getByLabel("Current Password").fill(SEED_PASSWORD);
+    await passwordForm.getByLabel("New Password", { exact: true }).fill("TempValidPass#2026!");
+    await passwordForm.getByLabel("Confirm New Password").fill("DifferentPass#2026!");
+    await page.getByTestId("change-password-submit").click();
+    await expect(page.getByText("New password and confirmation do not match.")).toBeVisible();
+
+    await page.getByTestId("sign-out-button").click();
+    await page.waitForURL("**/login**");
+
+    // =========================================================================
+    // 4. Owner Shop Profile Customization -> POS Receiver -> Bilingual Receipt
+    // =========================================================================
+    await page.goto("/login/admin");
+    await page.getByLabel("Work email").fill("owner@duwun-star.local");
+    await page.getByLabel("Password", { exact: true }).fill(SEED_PASSWORD);
+    await page.getByTestId("login-submit-button").click();
+    await page.waitForURL("**/admin");
+
+    // Ensure baseline EN / DRAWER if another worker just ran preference checks
+    if ((await page.locator("html").getAttribute("data-locale")) !== "EN") {
+      await ensureViewDisplayOpen(page);
+      const enReset = page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
+      );
+      await page.getByTestId("locale-option-EN").click();
+      await enReset;
+      await closeViewDisplayIfOpen(page);
+    }
+
+    // Switch into Duwun Star UAT Sandbox (has seeded DW-CBL-25 stock and keeps LIVE ledger clean)
+    const wsSelect = page.getByTestId("header-workspace-switcher");
+    await expect(wsSelect).toBeVisible();
+    const uatTenantId = await wsSelect.evaluate((el) => {
+      const select = el as HTMLSelectElement;
+      return Array.from(select.options).find((o) => o.text.includes("(UAT)"))?.value ?? "";
+    });
+    expect(uatTenantId).not.toBe("");
+    await wsSelect.selectOption(uatTenantId);
+    await expect(page.getByTestId("workspace-environment-banner")).toHaveAttribute(
+      "data-workspace-mode",
+      "UAT",
+    );
+
+    await page
+      .getByRole("navigation", { name: "Primary ERP Navigation" })
+      .getByRole("link", { name: "Shop Settings", exact: true })
+      .click();
+    await page.waitForURL("**/admin/settings");
+    await expect(
+      page.getByRole("heading", { name: "Shop Profile & System Settings" }),
+    ).toBeVisible();
+
+    const shopCard = page.getByTestId("shop-profile-card");
+    await expect(shopCard).toBeVisible();
+    const shopNameInput = shopCard.locator("#shop-name");
+    await expect(shopNameInput).not.toHaveValue("");
+
+    capturedUatProfile = {
+      name: await shopNameInput.inputValue(),
+      phone: await shopCard.locator("#shop-phone").inputValue(),
+      kbzPayPhone: await shopCard.locator("#shop-kbzpay-phone").inputValue(),
+      wavePayPhone: await shopCard.locator("#shop-wavepay-phone").inputValue(),
+      receiptHeaderNote: await shopCard.locator("#shop-receipt-header").inputValue(),
+      receiptFooterNote: await shopCard.locator("#shop-receipt-footer").inputValue(),
+    };
+
+    const customShopName = `Duwun Star UAT Flagship ${uniqueSuffix}`;
+    const customPhone = "09258881111";
+    const customKbzPhone = "09448882222";
+    const customWavePhone = "09798883333";
+    const customHeaderNote = `100% Genuine Copper & Breakers ${uniqueSuffix}`;
+    const customFooterNote = `7-Day Exchange With Original Slip ${uniqueSuffix}`;
+
+    shopProfileRestored = false;
+    await shopNameInput.fill(customShopName);
+    await shopCard.locator("#shop-phone").fill(customPhone);
+    await shopCard.locator("#shop-kbzpay-phone").fill(customKbzPhone);
+    await shopCard.locator("#shop-wavepay-phone").fill(customWavePhone);
+    await shopCard.locator("#shop-receipt-header").fill(customHeaderNote);
+    await shopCard.locator("#shop-receipt-footer").fill(customFooterNote);
+    await page.getByTestId("save-shop-profile-button").click();
+
+    await expect(
+      page.getByText("Shop profile and receipt branding updated immediately.").first(),
+    ).toBeVisible();
+    await expect(page.getByText(customShopName, { exact: true }).first()).toBeVisible();
+
+    // Reload page and confirm PostgreSQL persistence of customized Shop Profile
+    await page.reload();
+    await expect(page.getByTestId("shop-profile-card").locator("#shop-phone")).toHaveValue(
+      customPhone,
+    );
+    await expect(page.getByTestId("shop-profile-card").locator("#shop-kbzpay-phone")).toHaveValue(
+      customKbzPhone,
+    );
+    await expect(page.getByText(customShopName, { exact: true }).first()).toBeVisible();
+
+    // Navigate to POS Counter -> verify Quick Payment Chips, Wallet Receiver box, Change Due & Receipt
+    await page
+      .getByRole("navigation", { name: "Primary ERP Navigation" })
+      .getByRole("link", { name: "POS Counter", exact: true })
+      .click();
+    await page.waitForURL("**/admin/pos");
+    await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
+
+    await page.locator("#pos-catalog-search").fill("DW-CBL-25");
+    await page.locator("button", { hasText: "DW-CBL-25" }).first().click();
+    await expect(page.getByText("1,200 MMK").first()).toBeVisible();
+
+    const chipsGroup = page.getByTestId("pos-payment-method-chips");
+    await expect(chipsGroup.getByTestId("pos-chip-CASH")).toContainText("Cash");
+    await expect(chipsGroup.getByTestId("pos-chip-BANK_TRANSFER")).toContainText(
+      "KBZPay / WavePay",
+    );
+    await expect(chipsGroup.getByTestId("pos-chip-CARD")).toContainText("Card");
+    await expect(chipsGroup.getByTestId("pos-chip-CREDIT_NOTE")).toContainText("Shop Credit");
+
+    // Selecting KBZPay / WavePay reveals updated Shop Digital Wallet Receivers box
+    await chipsGroup.getByTestId("pos-chip-BANK_TRANSFER").click();
+    const receiverBox = page.getByTestId("pos-wallet-receiver-box");
+    await expect(receiverBox).toBeVisible();
+    await expect(receiverBox).toContainText(`KBZPay: ${customKbzPhone}`);
+    await expect(receiverBox).toContainText(`WavePay: ${customWavePhone}`);
+
+    // Selecting Cash + over-tendering (2,000 MMK vs 1,200 MMK) displays accurate Change Due in EN & MY
+    await chipsGroup.getByTestId("pos-chip-CASH").click();
+    await page.getByLabel("Tender amount #1", { exact: true }).fill("2000");
+    const settlementSummary = page.getByTestId("pos-tender-settlement-summary");
+    await expect(settlementSummary).toContainText("Change Due");
+    await expect(settlementSummary).toContainText("800 MMK");
+
+    ownerPreferencesRestored = false;
+    await ensureViewDisplayOpen(page);
+    const myLocalePatch = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
+    );
+    await page.getByTestId("locale-option-MY").click();
+    await myLocalePatch;
+    await expect(settlementSummary).toContainText("ပြန်အမ်းငွေ");
+    await expect(settlementSummary).toContainText("800 MMK");
+
+    await ensureViewDisplayOpen(page);
+    const enLocalePatch = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
+    );
+    await page.getByTestId("locale-option-EN").click();
+    await enLocalePatch;
+    await closeViewDisplayIfOpen(page);
+    ownerPreferencesRestored = true;
+
+    // Settle exact KBZPay / WavePay payment and verify ReceiptPrintDialog branding
+    await chipsGroup.getByTestId("pos-chip-BANK_TRANSFER").click();
+    await page.getByTestId("pos-exact-tender-0").click();
+    await page.getByLabel("Reference #1", { exact: true }).fill(`KBZ-${uniqueSuffix}`);
+    await page.getByRole("button", { name: "Complete Sale & Print" }).click();
+
+    const receiptSheet = page.getByTestId("receipt-print-sheet");
+    await expect(receiptSheet).toBeVisible();
+    await expect(receiptSheet).toContainText(customShopName);
+    await expect(receiptSheet).toContainText(`Tel: ${customPhone}`);
+    await expect(receiptSheet).toContainText(customHeaderNote);
+    await expect(receiptSheet).toContainText(`KBZPay: ${customKbzPhone}`);
+    await expect(receiptSheet).toContainText(`WavePay: ${customWavePhone}`);
+    await expect(receiptSheet).toContainText(customFooterNote);
+
+    await page.getByRole("button", { name: "Done" }).click();
+
+    // Restore original Duwun Star UAT Shop Profile cleanly via UI
+    await page
+      .getByRole("navigation", { name: "Primary ERP Navigation" })
+      .getByRole("link", { name: "Shop Settings", exact: true })
+      .click();
+    await page.waitForURL("**/admin/settings");
+
+    const restoreCard = page.getByTestId("shop-profile-card");
+    await restoreCard.locator("#shop-name").fill(capturedUatProfile.name);
+    await restoreCard.locator("#shop-phone").fill(capturedUatProfile.phone);
+    await restoreCard.locator("#shop-kbzpay-phone").fill(capturedUatProfile.kbzPayPhone);
+    await restoreCard.locator("#shop-wavepay-phone").fill(capturedUatProfile.wavePayPhone);
+    await restoreCard.locator("#shop-receipt-header").fill(capturedUatProfile.receiptHeaderNote);
+    await restoreCard.locator("#shop-receipt-footer").fill(capturedUatProfile.receiptFooterNote);
+    await page.getByTestId("save-shop-profile-button").click();
+    await expect(
+      page.getByText("Shop profile and receipt branding updated immediately.").first(),
+    ).toBeVisible();
+    shopProfileRestored = true;
+  } finally {
+    if (!cashierProfileRestored) {
+      const cashierToken = await loginForCleanup(
+        apiRequest,
+        "cashier@duwun-star.local",
+        "duwun-star",
+      );
+      await apiRequest.patch(`${API_BASE_URL}/api/v1/users/me/profile`, {
+        headers: { Authorization: `Bearer ${cashierToken}` },
+        data: { fullName: cashierOriginalName, phone: cashierOriginalPhone || null },
+      });
+    }
+
+    if (!shopProfileRestored && capturedUatProfile) {
+      const ownerUatToken = await loginForCleanup(
+        apiRequest,
+        "owner@duwun-star.local",
+        "duwun-star-uat",
+      );
+      await apiRequest.patch(`${API_BASE_URL}/api/v1/settings/shop-profile`, {
+        headers: { Authorization: `Bearer ${ownerUatToken}` },
+        data: capturedUatProfile,
+      });
+    }
+
+    if (!ownerPreferencesRestored) {
+      const ownerLiveToken = await loginForCleanup(
+        apiRequest,
+        "owner@duwun-star.local",
+        "duwun-star",
+      );
+      await apiRequest.patch(`${API_BASE_URL}/api/v1/users/me/preferences`, {
+        headers: { Authorization: `Bearer ${ownerLiveToken}` },
+        data: DEFAULT_PREFERENCES,
+      });
+    }
+  }
+});

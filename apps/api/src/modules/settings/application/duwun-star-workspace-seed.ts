@@ -10,6 +10,10 @@ import {
   SYSTEM_ROLE_TEMPLATES,
 } from "../../../common/domain/rbac-catalog.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
+import {
+  DUWUN_STAR_DEFAULT_RECEIPT_FOOTER_NOTE,
+  DUWUN_STAR_DEFAULT_SHOP_PROFILE,
+} from "../domain/shop-profile.js";
 
 export type DemoWorkspaceResetPreset = "FULL_DEMO_DATA" | "CLEAN_MASTER_ONLY";
 
@@ -601,6 +605,20 @@ export async function seedRotatedWorkspaceInTx(
         tenantId: input.newTenantId,
         key: "invoices.void_window_hours",
         value: { hours: 24 },
+        updatedById: input.ownerActorId,
+      },
+      {
+        id: uuidv7(),
+        tenantId: input.newTenantId,
+        key: "shop.profile",
+        value: DUWUN_STAR_DEFAULT_SHOP_PROFILE as unknown as Prisma.InputJsonValue,
+        updatedById: input.ownerActorId,
+      },
+      {
+        id: uuidv7(),
+        tenantId: input.newTenantId,
+        key: "receipt.footer_note",
+        value: { text: DUWUN_STAR_DEFAULT_RECEIPT_FOOTER_NOTE },
         updatedById: input.ownerActorId,
       },
     ],

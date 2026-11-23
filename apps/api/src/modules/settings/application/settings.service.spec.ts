@@ -81,7 +81,7 @@ function createTestSettingsService(
     configService,
   );
 
-  return { service, authService, unitOfWorkCalls, passwordHasher };
+  return { service, authService, unitOfWorkCalls, passwordHasher, auditLogsFacade };
 }
 
 const staffPrincipal: StaffTenantContext = {
@@ -287,5 +287,190 @@ describe("SettingsService.resetDemoWorkspace", () => {
         customerPasscodeHash: undefined,
       }),
     );
+  });
+});
+
+describe("SettingsService shop profile & setting key validation", () => {
+  const existingProfile = {
+    tenantId: staffPrincipal.tenantId,
+    slug: "duwun-star",
+    name: "Duwun Star",
+    nameSecondary: "ဓူဝံကြယ်",
+    workspaceMode: "LIVE" as const,
+    defaultCurrency: "MMK",
+    currencyScale: 0,
+    timezone: "Asia/Yangon",
+    tagline: "Genuine Electricals",
+    phone: "09250001000",
+    email: "sales@duwun-star.local",
+    address: "Yangon",
+    taxId: "",
+    facebookPage: "facebook.com/DuwunStarElectrical",
+    kbzPayPhone: "09250001000",
+    kbzPayName: "Duwun Star",
+    wavePayPhone: "09250001000",
+    wavePayName: "Duwun Star",
+    receiptHeaderNote: "Header",
+    receiptFooterNote: "Thank you!",
+  };
+
+  it("validates and normalizes shop.profile via updateSettings", async () => {
+    const findByKey = vi.fn().mockResolvedValue(null);
+    const upsertSetting = vi.fn().mockImplementation(async (input) => ({
+      id: "01930000-0000-7000-8000-000000000777",
+      key: input.key,
+      value: input.value,
+      updatedById: input.updatedById,
+      updatedAt: new Date(),
+    }));
+    const getSnapshot = vi.fn().mockResolvedValue({
+      tenantId: staffPrincipal.tenantId,
+      defaultCurrency: "MMK",
+      currencyScale: 0,
+      timezone: "Asia/Yangon",
+      settings: [],
+    });
+
+    const { service } = createTestSettingsService({
+      findByKey,
+      upsertSetting,
+      getSnapshot,
+    });
+
+    await service.updateSettings(staffPrincipal, [
+      {
+        key: "shop.profile",
+        value: { tagline: "  Electrical Shop  ", kbzPayPhone: " 09999888777 " },
+      },
+    ]);
+
+    expect(upsertSetting).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: "shop.profile",
+        value: expect.objectContaining({
+          tagline: "Electrical Shop",
+          kbzPayPhone: "09999888777",
+          phone: "",
+          email: "",
+        }),
+      }),
+    );
+
+    await expect(
+      service.updateSettings(staffPrincipal, [{ key: "shop.profile", value: { rogueKey: "bad" } }]),
+    ).rejects.toMatchObject({ code: "INVALID_SETTING_VALUE", statusCode: 422 });
+  });
+
+  it("reads shop profile inside tenant transaction", async () => {
+    const getShopProfile = vi.fn().mockResolvedValue(existingProfile);
+    const { service, unitOfWorkCalls } = createTestSettingsService({ getShopProfile });
+
+    const result = await service.getShopProfile({
+      ...staffPrincipal,
+      allowedBranchIds: ["01930000-0000-7000-8000-000000000555"],
+    });
+
+    expect(result).toEqual(existingProfile);
+    expect(unitOfWorkCalls).toEqual([{ actorType: "STAFF", tenantId: staffPrincipal.tenantId }]);
+  });
+
+  it("rejects branch-scoped callers on updateShopProfile", async () => {
+    const updateShopProfile = vi.fn();
+    const { service } = createTestSettingsService({ updateShopProfile });
+
+    await expect(
+      service.updateShopProfile(
+        { ...staffPrincipal, allowedBranchIds: ["01930000-0000-7000-8000-000000000555"] },
+        { tagline: "Blocked" },
+      ),
+    ).rejects.toMatchObject({ code: "BRANCH_SCOPE_RESTRICTED", statusCode: 403 });
+
+    await expect(
+      service.updateShopProfile(
+        { ...staffPrincipal, allowedBranchIds: [] },
+        { tagline: "Blocked" },
+      ),
+    ).rejects.toMatchObject({ code: "BRANCH_SCOPE_RESTRICTED", statusCode: 403 });
+
+    expect(updateShopProfile).not.toHaveBeenCalled();
+  });
+
+  it("rejects blank shop name, invalid timezone, and malformed email on updateShopProfile", async () => {
+    const { service } = createTestSettingsService({
+      getShopProfile: vi.fn().mockResolvedValue(existingProfile),
+    });
+
+    await expect(service.updateShopProfile(staffPrincipal, { name: "   " })).rejects.toMatchObject({
+      code: "INVALID_SHOP_NAME",
+      statusCode: 422,
+    });
+
+    await expect(
+      service.updateShopProfile(staffPrincipal, { timezone: "Mars/Phobos" }),
+    ).rejects.toMatchObject({
+      code: "INVALID_TIMEZONE",
+      statusCode: 422,
+    });
+
+    await expect(
+      service.updateShopProfile(staffPrincipal, { email: "bad-email" }),
+    ).rejects.toMatchObject({
+      code: "INVALID_SETTING_VALUE",
+      statusCode: 422,
+    });
+  });
+
+  it("merges partial profile updates, syncs receiptFooterNote, and records SHOP_PROFILE_UPDATED audit", async () => {
+    const updatedProfile = {
+      ...existingProfile,
+      name: "Duwun Star Pro",
+      timezone: "Asia/Singapore",
+      kbzPayPhone: "09777888999",
+      receiptFooterNote: "Updated Footer",
+    };
+    const updateShopProfile = vi.fn().mockResolvedValue(updatedProfile);
+    const { service, auditLogsFacade } = createTestSettingsService({
+      getShopProfile: vi.fn().mockResolvedValue(existingProfile),
+      updateShopProfile,
+    });
+
+    const result = await service.updateShopProfile(staffPrincipal, {
+      name: "  Duwun Star Pro  ",
+      timezone: " Asia/Singapore ",
+      kbzPayPhone: " 09777888999 ",
+      receiptFooterNote: "  Updated Footer  ",
+    });
+
+    expect(updateShopProfile).toHaveBeenCalledWith({
+      tenantId: staffPrincipal.tenantId,
+      updatedById: staffPrincipal.actorId,
+      tenantPatch: {
+        name: "Duwun Star Pro",
+        timezone: "Asia/Singapore",
+      },
+      shopProfileValue: {
+        tagline: existingProfile.tagline,
+        phone: existingProfile.phone,
+        email: existingProfile.email,
+        address: existingProfile.address,
+        taxId: existingProfile.taxId,
+        facebookPage: existingProfile.facebookPage,
+        kbzPayPhone: "09777888999",
+        kbzPayName: existingProfile.kbzPayName,
+        wavePayPhone: existingProfile.wavePayPhone,
+        wavePayName: existingProfile.wavePayName,
+        receiptHeaderNote: existingProfile.receiptHeaderNote,
+      },
+      receiptFooterNote: "Updated Footer",
+    });
+    expect(auditLogsFacade.recordInCurrentTx).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: staffPrincipal.tenantId,
+        actorId: staffPrincipal.actorId,
+        action: "SHOP_PROFILE_UPDATED",
+        entityType: "SETTING",
+      }),
+    );
+    expect(result).toEqual(updatedProfile);
   });
 });
