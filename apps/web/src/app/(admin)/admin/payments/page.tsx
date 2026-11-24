@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { compareDecimal, subtractMoney, sumMoney } from "@retail-erp/shared-utils";
+import { compareDecimal, generateSafeUuid, subtractMoney, sumMoney } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
 import { Banknote, CheckCircle2, CreditCard, Receipt, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -236,7 +236,7 @@ export default function PaymentsPage() {
         .filter((entry) => isPositiveAmount(entry.amount));
 
       const { data, error } = await apiClient.POST("/api/v1/payments", {
-        params: { header: { "Idempotency-Key": crypto.randomUUID() } },
+        params: { header: { "Idempotency-Key": generateSafeUuid() } },
         body: {
           branchId: effectiveBranchId,
           customerId: effectiveCustomerId,
@@ -292,7 +292,7 @@ export default function PaymentsPage() {
       const { data, error } = await apiClient.POST("/api/v1/payments/{id}/allocate", {
         params: {
           path: { id: allocateTarget.id },
-          header: { "Idempotency-Key": crypto.randomUUID() },
+          header: { "Idempotency-Key": generateSafeUuid() },
         },
         body: { allocations },
       });
@@ -330,7 +330,7 @@ export default function PaymentsPage() {
       const { data, error } = await apiClient.POST("/api/v1/payments/{id}/reverse", {
         params: {
           path: { id: reverseTarget.id },
-          header: { "Idempotency-Key": crypto.randomUUID() },
+          header: { "Idempotency-Key": generateSafeUuid() },
         },
         body: { reason: reverseReason.trim() },
       });

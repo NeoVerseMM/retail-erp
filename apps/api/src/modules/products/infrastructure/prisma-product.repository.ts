@@ -34,6 +34,15 @@ function mapSummary(row: {
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  unitConversions?: Array<{
+    id: string;
+    unitId: string;
+    factorToBase: Prisma.Decimal;
+    defaultUnitPrice: Prisma.Decimal | null;
+    isDefaultSaleUnit: boolean;
+    isDefaultPurchaseUnit: boolean;
+    unit: { code: string; name: string; allowsDecimal: boolean };
+  }>;
 }): ProductSummaryRecord {
   return {
     id: row.id,
@@ -59,6 +68,19 @@ function mapSummary(row: {
     archivedAt: row.archivedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    unitConversions: row.unitConversions
+      ? row.unitConversions.map((conv) => ({
+          id: conv.id,
+          unitId: conv.unitId,
+          unitCode: conv.unit.code,
+          unitName: conv.unit.name,
+          allowsDecimal: conv.unit.allowsDecimal,
+          factorToBase: conv.factorToBase.toFixed(4),
+          defaultUnitPrice: conv.defaultUnitPrice?.toFixed(4) ?? null,
+          isDefaultSaleUnit: conv.isDefaultSaleUnit,
+          isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
+        }))
+      : [],
   };
 }
 
@@ -96,6 +118,10 @@ export class PrismaProductRepository implements ProductRepositoryPort {
         category: { select: { name: true } },
         brand: { select: { name: true } },
         baseUnit: { select: { code: true, name: true, allowsDecimal: true } },
+        unitConversions: {
+          include: { unit: { select: { code: true, name: true, allowsDecimal: true } } },
+          orderBy: [{ factorToBase: "asc" }],
+        },
       },
       orderBy: [{ name: filter.sortOrder === "asc" ? "asc" : "desc" }],
       skip: (filter.page - 1) * filter.limit,

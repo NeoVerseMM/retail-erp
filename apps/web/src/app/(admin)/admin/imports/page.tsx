@@ -2,7 +2,12 @@
 
 import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
-import { multiplyMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
+import {
+  generateSafeUuid,
+  multiplyMoney,
+  subtractMoney,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FileSpreadsheet, History, Info, ShieldCheck, Upload } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -247,7 +252,7 @@ export default function AdminImportsPage() {
     mutationFn: async (batchId: string) => {
       const { data, error } = await apiClient.POST("/api/v1/imports/excel/commit", {
         params: {
-          header: { [IDEMPOTENCY_KEY_HEADER]: crypto.randomUUID() },
+          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
         },
         body: { batchId },
       });
@@ -336,7 +341,7 @@ export default function AdminImportsPage() {
       const issuedIso = issuedAt.includes("T") ? issuedAt : `${issuedAt}T00:00:00Z`;
       const { data, error } = await apiClient.POST("/api/v1/invoices/historical", {
         params: {
-          header: { "Idempotency-Key": crypto.randomUUID() },
+          header: { "Idempotency-Key": generateSafeUuid() },
         },
         body: {
           branchId: effectiveBranchId,

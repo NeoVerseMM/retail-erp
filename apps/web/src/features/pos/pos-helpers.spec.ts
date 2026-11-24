@@ -3,6 +3,7 @@ import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
   formatCartItemCountLabel,
+  resolveProductUnitPrice,
   stepQuantity,
 } from "./pos-helpers";
 
@@ -98,6 +99,43 @@ describe("pos-helpers", () => {
       expect(computeNegotiatedDiscountPercent("10000", "")).toBeNull();
       expect(computeNegotiatedDiscountPercent("0", "0")).toBeNull();
       expect(computeNegotiatedDiscountPercent("10000", "bad")).toBeNull();
+    });
+  });
+
+  describe("resolveProductUnitPrice", () => {
+    const mockProduct = {
+      baseUnitId: "unit-meter",
+      defaultSellingPrice: "650.0000",
+      unitConversions: [
+        {
+          unitId: "unit-roll",
+          factorToBase: "90.0000",
+          defaultUnitPrice: "57000.0000",
+        },
+        {
+          unitId: "unit-pack",
+          factorToBase: "10.0000",
+          defaultUnitPrice: null,
+        },
+      ],
+    };
+
+    it("returns base selling price when unitId is baseUnitId or empty", () => {
+      expect(resolveProductUnitPrice(mockProduct, "unit-meter")).toBe("650.0000");
+      expect(resolveProductUnitPrice(mockProduct, "")).toBe("650.0000");
+    });
+
+    it("returns explicit defaultUnitPrice when configured on conversion unit", () => {
+      expect(resolveProductUnitPrice(mockProduct, "unit-roll")).toBe("57000.0000");
+    });
+
+    it("calculates defaultSellingPrice * factorToBase when conversion defaultUnitPrice is null", () => {
+      expect(resolveProductUnitPrice(mockProduct, "unit-pack")).toBe("6500.0000");
+    });
+
+    it("falls back to defaultSellingPrice when unitId is unknown or product is undefined", () => {
+      expect(resolveProductUnitPrice(mockProduct, "unit-unknown")).toBe("650.0000");
+      expect(resolveProductUnitPrice(undefined, "unit-meter")).toBe("");
     });
   });
 });

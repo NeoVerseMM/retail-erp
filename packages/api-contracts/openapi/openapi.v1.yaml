@@ -8655,6 +8655,44 @@ components:
         allowsDecimal:
           type: boolean
           example: true
+    ProductConversionItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        unitCode:
+          type: string
+          example: ROLL
+        unitName:
+          type: string
+          example: Roll
+        allowsDecimal:
+          type: boolean
+        factorToBase:
+          type: string
+          example: "90.0000"
+        defaultUnitPrice:
+          type:
+            - string
+            - "null"
+          example: "57000.0000"
+        isDefaultSaleUnit:
+          type: boolean
+        isDefaultPurchaseUnit:
+          type: boolean
+      required:
+        - id
+        - unitId
+        - unitCode
+        - unitName
+        - allowsDecimal
+        - factorToBase
+        - isDefaultSaleUnit
+        - isDefaultPurchaseUnit
     ProductSummaryDto:
       type: object
       properties:
@@ -8735,6 +8773,10 @@ components:
         updatedAt:
           type: string
           format: date-time
+        unitConversions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductConversionItemDto"
       required:
         - id
         - tenantId
@@ -8764,44 +8806,6 @@ components:
       required:
         - data
         - meta
-    ProductConversionItemDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        unitId:
-          type: string
-          format: uuid
-        unitCode:
-          type: string
-          example: ROLL
-        unitName:
-          type: string
-          example: Roll
-        allowsDecimal:
-          type: boolean
-        factorToBase:
-          type: string
-          example: "90.0000"
-        defaultUnitPrice:
-          type:
-            - string
-            - "null"
-          example: "57000.0000"
-        isDefaultSaleUnit:
-          type: boolean
-        isDefaultPurchaseUnit:
-          type: boolean
-      required:
-        - id
-        - unitId
-        - unitCode
-        - unitName
-        - allowsDecimal
-        - factorToBase
-        - isDefaultSaleUnit
-        - isDefaultPurchaseUnit
     ProductBranchBalanceDto:
       type: object
       properties:

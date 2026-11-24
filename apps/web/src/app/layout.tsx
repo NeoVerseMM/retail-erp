@@ -23,7 +23,7 @@ interface RootLayoutProps {
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en" data-locale="EN" data-density="COMFORTABLE" suppressHydrationWarning>
-      <body className="min-h-screen antialiased">
+      <body className="min-h-screen antialiased" suppressHydrationWarning>
         <QueryProvider>
           <AuthProvider>
             <PreferencesProvider>

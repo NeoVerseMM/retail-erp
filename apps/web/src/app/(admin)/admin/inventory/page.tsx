@@ -1,6 +1,12 @@
 "use client";
 
-import { compareDecimal, multiplyMoney, roundQuantity, sumMoney } from "@retail-erp/shared-utils";
+import {
+  compareDecimal,
+  generateSafeUuid,
+  multiplyMoney,
+  roundQuantity,
+  sumMoney,
+} from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowUpDown, Boxes, PackageX, Sliders, Wallet } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -252,7 +258,7 @@ function AdminInventoryContent({
       const { data, error } = await apiClient.POST("/api/v1/stock-adjustments", {
         params: {
           header: {
-            "Idempotency-Key": crypto.randomUUID(),
+            "Idempotency-Key": generateSafeUuid(),
           },
         },
         body: {

@@ -22,6 +22,26 @@ function getAllowedOrigins(configService: ConfigService): readonly string[] {
   return ["http://localhost:3000"];
 }
 
+const LOCAL_NETWORK_ORIGIN_PATTERN =
+  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.\d+\.\d+\.\d+)(:\d+)?$/;
+
+function isOriginAllowed(origin: string | undefined, configService: ConfigService): boolean {
+  if (!origin) {
+    return false;
+  }
+  const allowedOrigins = getAllowedOrigins(configService);
+  if (allowedOrigins.includes(origin)) {
+    return true;
+  }
+
+  const nodeEnv = configService.get<string>("NODE_ENV") ?? "development";
+  if (nodeEnv === "development" || nodeEnv === "test") {
+    return LOCAL_NETWORK_ORIGIN_PATTERN.test(origin);
+  }
+
+  return false;
+}
+
 function extractRefererOrigin(referer: string | undefined): string | undefined {
   if (!referer) {
     return undefined;
@@ -55,9 +75,8 @@ export class CsrfOriginGuard implements CanActivate {
       return true;
     }
 
-    const allowedOrigins = getAllowedOrigins(this.configService);
     const originHeader = request.headers.origin;
-    if (originHeader && !allowedOrigins.includes(originHeader)) {
+    if (originHeader && !isOriginAllowed(originHeader, this.configService)) {
       throw new ForbiddenDomainError("Untrusted request origin.", "CSRF_ORIGIN_FORBIDDEN");
     }
 
@@ -80,7 +99,7 @@ export class CsrfOriginGuard implements CanActivate {
     }
 
     const refererOrigin = extractRefererOrigin(request.headers.referer);
-    if (!originHeader && refererOrigin && !allowedOrigins.includes(refererOrigin)) {
+    if (!originHeader && refererOrigin && !isOriginAllowed(refererOrigin, this.configService)) {
       throw new ForbiddenDomainError("Untrusted referer origin.", "CSRF_ORIGIN_FORBIDDEN");
     }
 

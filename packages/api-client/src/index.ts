@@ -1,6 +1,10 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { paths } from "@retail-erp/api-contracts";
-import { IDEMPOTENCY_KEY_HEADER, REQUEST_ID_HEADER } from "@retail-erp/shared-utils";
+import {
+  IDEMPOTENCY_KEY_HEADER,
+  REQUEST_ID_HEADER,
+  generateSafeUuid,
+} from "@retail-erp/shared-utils";
 
 export type { components, operations, paths } from "@retail-erp/api-contracts";
 
@@ -48,8 +52,8 @@ export function createApiClient(config: ApiClientConfig) {
         }
       }
 
-      if (!request.headers.has(REQUEST_ID_HEADER) && typeof crypto !== "undefined") {
-        request.headers.set(REQUEST_ID_HEADER, crypto.randomUUID());
+      if (!request.headers.has(REQUEST_ID_HEADER)) {
+        request.headers.set(REQUEST_ID_HEADER, generateSafeUuid());
       }
 
       return request;

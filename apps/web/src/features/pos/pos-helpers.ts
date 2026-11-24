@@ -1,4 +1,4 @@
-import { addMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
+import { addMoney, multiplyMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
 
 export type CartTotalsDisplayState =
   "empty" | "calculating" | "uncalculated" | "stale" | "calculated";
@@ -72,3 +72,45 @@ export function computeNegotiatedDiscountPercent(
     return null;
   }
 }
+
+/**
+ * Resolves the selling price associated with a selected unit for a given product.
+ * - Base unit -> defaultSellingPrice
+ * - Conversion unit with explicit defaultUnitPrice -> defaultUnitPrice
+ * - Conversion unit without explicit defaultUnitPrice -> defaultSellingPrice * factorToBase
+ */
+export function resolveProductUnitPrice(
+  product:
+    | {
+        readonly baseUnitId: string;
+        readonly defaultSellingPrice: string;
+        readonly unitConversions?: ReadonlyArray<{
+          readonly unitId: string;
+          readonly factorToBase: string;
+          readonly defaultUnitPrice?: string | null;
+        }>;
+      }
+    | undefined,
+  selectedUnitId: string,
+): string {
+  if (!product) {
+    return "";
+  }
+  const cleanUnitId = selectedUnitId.trim();
+  if (!cleanUnitId || cleanUnitId === product.baseUnitId) {
+    return product.defaultSellingPrice;
+  }
+  const conversion = product.unitConversions?.find((c) => c.unitId === cleanUnitId);
+  if (conversion) {
+    if (conversion.defaultUnitPrice && conversion.defaultUnitPrice.trim()) {
+      return conversion.defaultUnitPrice.trim();
+    }
+    try {
+      return multiplyMoney(product.defaultSellingPrice, conversion.factorToBase, 4);
+    } catch {
+      return product.defaultSellingPrice;
+    }
+  }
+  return product.defaultSellingPrice;
+}
+

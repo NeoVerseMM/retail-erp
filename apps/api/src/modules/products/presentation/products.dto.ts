@@ -352,11 +352,14 @@ export class ProductSummaryDto {
 
   @ApiProperty({ format: "date-time" })
   readonly updatedAt!: string;
+
+  @ApiPropertyOptional({ type: [ProductConversionItemDto] })
+  readonly unitConversions?: ProductConversionItemDto[];
 }
 
 export class ProductDetailDto extends ProductSummaryDto {
   @ApiProperty({ type: [ProductConversionItemDto] })
-  readonly unitConversions!: ProductConversionItemDto[];
+  declare readonly unitConversions: ProductConversionItemDto[];
 
   @ApiProperty({ type: [ProductBranchBalanceDto] })
   readonly branchBalances!: ProductBranchBalanceDto[];

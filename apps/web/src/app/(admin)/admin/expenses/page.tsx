@@ -2,7 +2,7 @@
 
 import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
-import { sumMoney } from "@retail-erp/shared-utils";
+import { generateSafeUuid, sumMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, FolderTree, Plus, Receipt, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -253,7 +253,7 @@ export default function AdminExpensesPage() {
       }
       const { data, error } = await apiClient.POST("/api/v1/expenses", {
         params: {
-          header: { [IDEMPOTENCY_KEY_HEADER]: crypto.randomUUID() },
+          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
         },
         body: {
           branchId: effectiveBranchId,
@@ -297,7 +297,7 @@ export default function AdminExpensesPage() {
       const { data, error } = await apiClient.POST("/api/v1/expenses/{id}/void", {
         params: {
           path: { id },
-          header: { [IDEMPOTENCY_KEY_HEADER]: crypto.randomUUID() },
+          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
         },
         body: { reason: reason.trim() },
       });

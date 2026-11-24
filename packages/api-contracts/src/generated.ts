@@ -3133,6 +3133,23 @@ export interface components {
             /** @example true */
             allowsDecimal?: boolean;
         };
+        ProductConversionItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            unitId: string;
+            /** @example ROLL */
+            unitCode: string;
+            /** @example Roll */
+            unitName: string;
+            allowsDecimal: boolean;
+            /** @example 90.0000 */
+            factorToBase: string;
+            /** @example 57000.0000 */
+            defaultUnitPrice?: string | null;
+            isDefaultSaleUnit: boolean;
+            isDefaultPurchaseUnit: boolean;
+        };
         ProductSummaryDto: {
             /** Format: uuid */
             id: string;
@@ -3174,27 +3191,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            unitConversions?: components["schemas"]["ProductConversionItemDto"][];
         };
         PaginatedProductsResponseDto: {
             data: components["schemas"]["ProductSummaryDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
-        };
-        ProductConversionItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            unitId: string;
-            /** @example ROLL */
-            unitCode: string;
-            /** @example Roll */
-            unitName: string;
-            allowsDecimal: boolean;
-            /** @example 90.0000 */
-            factorToBase: string;
-            /** @example 57000.0000 */
-            defaultUnitPrice?: string | null;
-            isDefaultSaleUnit: boolean;
-            isDefaultPurchaseUnit: boolean;
         };
         ProductBranchBalanceDto: {
             /** Format: uuid */

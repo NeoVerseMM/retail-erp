@@ -5,6 +5,7 @@ import {
   addMoney,
   buildMyanmarSearchVariants,
   compareDecimal,
+  generateSafeUuid,
   subtractMoney,
   sumMoney,
   toDecimal,
@@ -41,6 +42,7 @@ import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
   formatCartItemCountLabel,
+  resolveProductUnitPrice,
   stepQuantity,
 } from "@/features/pos/pos-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -674,7 +676,7 @@ export default function PosPage() {
         }));
 
       const { data, error } = await apiClient.POST("/api/v1/sales/checkout", {
-        params: { header: { "Idempotency-Key": crypto.randomUUID() } },
+        params: { header: { "Idempotency-Key": generateSafeUuid() } },
         body: {
           branchId: effectiveBranchId,
           customerId: effectiveCustomerId,
@@ -765,6 +767,10 @@ export default function PosPage() {
   }
 
   function handleQuickPickProduct(product: (typeof products)[number]): void {
+    const defaultUnitId =
+      product.unitConversions?.find((c) => c.isDefaultSaleUnit)?.unitId ?? product.baseUnitId;
+    const defaultPrice = resolveProductUnitPrice(product, defaultUnitId);
+
     setCartLines((prev) => {
       const emptyPlaceholderIdx = prev.findIndex((row) => !row.productId.trim());
       if (emptyPlaceholderIdx >= 0) {
@@ -773,9 +779,9 @@ export default function PosPage() {
             ? {
                 ...row,
                 productId: product.id,
-                unitId: product.baseUnitId,
+                unitId: defaultUnitId,
                 quantity: "1",
-                actualUnitPrice: product.defaultSellingPrice,
+                actualUnitPrice: defaultPrice,
               }
             : row,
         );
@@ -783,7 +789,7 @@ export default function PosPage() {
 
       const existingIdx = prev.findIndex(
         (row) =>
-          row.productId === product.id && (row.unitId || product.baseUnitId) === product.baseUnitId,
+          row.productId === product.id && (row.unitId || product.baseUnitId) === defaultUnitId,
       );
       if (existingIdx >= 0) {
         return prev.map((row, index) =>
@@ -797,9 +803,9 @@ export default function PosPage() {
         {
           key: `pos-line-${lineCounterRef.current}`,
           productId: product.id,
-          unitId: product.baseUnitId,
+          unitId: defaultUnitId,
           quantity: "1",
-          actualUnitPrice: product.defaultSellingPrice,
+          actualUnitPrice: defaultPrice,
         },
       ];
     });
@@ -1008,10 +1014,9 @@ export default function PosPage() {
                     (line) => line.productId === prodId && line.unitId === effectiveUnitId,
                   )
                 : undefined;
-            const isExpanded = Boolean(isSelected && expandedLineKeys[row.key]);
-            const effectivePriceRaw = row.actualUnitPrice || prod?.defaultSellingPrice || "0";
+            const catalogPriceForUnit = prod ? resolveProductUnitPrice(prod, effectiveUnitId) : "0";
             const negotiatedPct = computeNegotiatedDiscountPercent(
-              prod?.defaultSellingPrice,
+              catalogPriceForUnit,
               row.actualUnitPrice,
             );
             const bilingual = prod ? formatBilingualName(prod.name, prod.nameSecondary) : null;
@@ -1064,37 +1069,79 @@ export default function PosPage() {
                       ) : null}
                     </div>
 
-                    {/* Row 2: Compact Unit & Price Toggle Pill + Tactile Quantity Stepper */}
-                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
-                      <button
-                        type="button"
-                        aria-expanded={isExpanded}
-                        aria-controls={`pos-line-details-${row.key}`}
-                        data-testid={`pos-line-edit-toggle-${index}`}
-                        onClick={() =>
-                          setExpandedLineKeys((prev) => ({ ...prev, [row.key]: !isExpanded }))
-                        }
-                        className="inline-flex min-h-7 max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"
-                        title={isExpanded ? t.pos.hideLineDetails : t.pos.editLineDetails}
-                      >
-                        <span className="font-mono font-semibold text-[var(--text-primary)]">
-                          {selectedUnit?.code ?? baseUnitOption?.code ?? prod.baseUnitCode}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {formatMoneyDisplay(effectivePriceRaw, currencyScale, currency)}
-                        </span>
+                    {/* Row 2: Inline Unit Selector + Selling Price Area + Tactile Quantity Stepper */}
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                      {/* Left: Unit Selector & Selling Price Input */}
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                        {/* Unit Select (without price label) */}
+                        <Select
+                          id={`pos-unit-${row.key}`}
+                          aria-label={`${t.pos.unitLabel} #${index + 1}`}
+                          value={effectiveUnitId}
+                          containerClassName="min-w-[4.5rem] max-w-[6.5rem] flex-1 shrink-0"
+                          className="h-7 min-h-7 py-0.5 text-xs font-medium"
+                          onChange={(event) => {
+                            const nextUnitId = event.target.value;
+                            const nextPrice = resolveProductUnitPrice(prod, nextUnitId);
+                            updateCartLine(row.key, {
+                              unitId: nextUnitId,
+                              actualUnitPrice: nextPrice,
+                            });
+                          }}
+                        >
+                          <option value={prod.baseUnitId}>
+                            {baseUnitOption?.code ?? prod.baseUnitCode} (1x)
+                          </option>
+                          {prod.unitConversions && prod.unitConversions.length > 0
+                            ? prod.unitConversions.map((conv) => {
+                                const factorText = (() => {
+                                  try {
+                                    return toDecimal(conv.factorToBase).toString();
+                                  } catch {
+                                    return conv.factorToBase;
+                                  }
+                                })();
+                                return (
+                                  <option key={conv.unitId} value={conv.unitId}>
+                                    {conv.unitCode} ({factorText}x)
+                                  </option>
+                                );
+                              })
+                            : units
+                                .filter((u) => u.id !== prod.baseUnitId)
+                                .map((u) => (
+                                  <option key={u.id} value={u.id}>
+                                    {u.code}
+                                  </option>
+                                ))}
+                        </Select>
+
+                        {/* Selling Price Input Area */}
+                        <div className="relative min-w-[5rem] max-w-[6.5rem] flex-1">
+                          <Input
+                            id={`pos-price-${row.key}`}
+                            aria-label={`${t.pos.unitPrice} #${index + 1}`}
+                            inputMode="decimal"
+                            value={row.actualUnitPrice}
+                            onChange={(event) =>
+                              updateCartLine(row.key, { actualUnitPrice: event.target.value })
+                            }
+                            placeholder={catalogPriceForUnit || "0"}
+                            className="h-7 w-full px-2 font-mono text-xs tabular-nums text-right"
+                          />
+                        </div>
+
                         {negotiatedPct ? (
-                          <span className="rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-1.5 text-[10px] font-semibold text-[var(--accent-interactive)] tabular-nums">
+                          <span
+                            title={`${t.pos.catalogPriceLabel}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
+                            className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-interactive)] tabular-nums"
+                          >
                             -{negotiatedPct}%
                           </span>
                         ) : null}
-                        <ChevronDown
-                          className={`size-3 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`}
-                          aria-hidden="true"
-                        />
-                      </button>
+                      </div>
 
+                      {/* Right: Tactile Quantity Stepper */}
                       <div className="flex shrink-0 items-center gap-1">
                         <Label htmlFor={`pos-qty-${row.key}`} className="sr-only">
                           {t.pos.qty} #{index + 1}
@@ -1119,7 +1166,7 @@ export default function PosPage() {
                           onChange={(event) =>
                             updateCartLine(row.key, { quantity: event.target.value })
                           }
-                          className="h-7 w-14 min-w-[3.25rem] px-1.5 text-center font-mono text-xs tabular-nums"
+                          className="h-7 w-12 min-w-[3rem] px-1 text-center font-mono text-xs tabular-nums"
                           required
                         />
                         <Button
@@ -1134,106 +1181,6 @@ export default function PosPage() {
                         >
                           <Plus className="size-3" aria-hidden="true" />
                         </Button>
-                      </div>
-                    </div>
-
-                    {/* Collapsible Edit Panel: Product Switcher + Unit + Negotiated Selling Price */}
-                    <div
-                      id={`pos-line-details-${row.key}`}
-                      hidden={!isExpanded}
-                      className="min-w-0 space-y-2 border-t border-[var(--border-subtle)] pt-1.5"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <Label
-                          htmlFor={`pos-prod-${row.key}`}
-                          className="text-[11px] whitespace-nowrap"
-                        >
-                          {t.pos.cartItemLabel} #{index + 1}
-                        </Label>
-                        <Select
-                          id={`pos-prod-${row.key}`}
-                          value={prodId}
-                          containerClassName="w-full min-w-0"
-                          className="h-8 min-h-8 py-1 text-xs"
-                          onChange={(event) => {
-                            const nextProd = productMap.get(event.target.value);
-                            setExpandedLineKeys((prev) => ({
-                              ...prev,
-                              [row.key]: Boolean(nextProd),
-                            }));
-                            updateCartLine(row.key, {
-                              productId: event.target.value,
-                              unitId: nextProd?.baseUnitId ?? "",
-                              actualUnitPrice: nextProd?.defaultSellingPrice ?? "",
-                            });
-                          }}
-                        >
-                          <option value="">{t.pos.selectProductOption}</option>
-                          {products.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
-                              {p.defaultSellingPrice})
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-start">
-                        <div className="min-w-0 space-y-0.5">
-                          <Label
-                            htmlFor={`pos-unit-${row.key}`}
-                            className="block text-[11px] whitespace-nowrap"
-                          >
-                            {t.pos.unitLabel} #{index + 1}
-                          </Label>
-                          <Select
-                            id={`pos-unit-${row.key}`}
-                            value={effectiveUnitId}
-                            containerClassName="w-full min-w-0"
-                            className="h-8 min-h-8 py-1 text-xs"
-                            onChange={(event) =>
-                              updateCartLine(row.key, { unitId: event.target.value })
-                            }
-                          >
-                            <option value={prod.baseUnitId}>
-                              {baseUnitOption?.code ?? "Base"} (1x)
-                            </option>
-                            {units
-                              .filter((u) => u.id !== prod.baseUnitId)
-                              .map((u) => (
-                                <option key={u.id} value={u.id}>
-                                  {u.code} ({u.name})
-                                </option>
-                              ))}
-                          </Select>
-                        </div>
-
-                        <div className="min-w-0 space-y-0.5">
-                          <Label
-                            htmlFor={`pos-price-${row.key}`}
-                            className="block text-[11px] whitespace-nowrap"
-                          >
-                            {t.pos.unitPrice}
-                          </Label>
-                          <Input
-                            id={`pos-price-${row.key}`}
-                            inputMode="decimal"
-                            aria-describedby={`pos-catalog-price-${row.key}`}
-                            value={row.actualUnitPrice}
-                            onChange={(event) =>
-                              updateCartLine(row.key, { actualUnitPrice: event.target.value })
-                            }
-                            placeholder={prod.defaultSellingPrice ?? "Auto"}
-                            className="h-8 w-full min-w-0 font-mono text-xs tabular-nums"
-                          />
-                          <p
-                            id={`pos-catalog-price-${row.key}`}
-                            className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums"
-                          >
-                            {t.pos.catalogPriceLabel}:{" "}
-                            {formatMoneyDisplay(prod.defaultSellingPrice, currencyScale, currency)}
-                          </p>
-                        </div>
                       </div>
                     </div>
                   </>
@@ -1255,10 +1202,15 @@ export default function PosPage() {
                             ...prev,
                             [row.key]: Boolean(nextProd),
                           }));
+                          const defaultUnitId =
+                            nextProd?.unitConversions?.find((c) => c.isDefaultSaleUnit)?.unitId ??
+                            nextProd?.baseUnitId ??
+                            "";
+                          const defaultPrice = resolveProductUnitPrice(nextProd, defaultUnitId);
                           updateCartLine(row.key, {
                             productId: event.target.value,
-                            unitId: nextProd?.baseUnitId ?? "",
-                            actualUnitPrice: nextProd?.defaultSellingPrice ?? "",
+                            unitId: defaultUnitId,
+                            actualUnitPrice: defaultPrice,
                           });
                         }}
                       >

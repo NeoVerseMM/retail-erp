@@ -21,7 +21,7 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin}`,
+  `connect-src 'self' ${apiOrigin}${isProd ? "" : " http://*:4000 ws: wss:"}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -32,6 +32,12 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   agentRules: false,
+  allowedDevOrigins: [
+    "192.168.100.123",
+    "192.168.100.*",
+    "100.64.100.6",
+    "*.local",
+  ],
   async headers() {
     const securityHeaders = [
       { key: "Content-Security-Policy", value: cspDirectives },
@@ -56,6 +62,14 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+    ];
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: "http://localhost:4000/api/:path*",
       },
     ];
   },

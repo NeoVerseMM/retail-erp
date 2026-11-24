@@ -2,7 +2,7 @@
 
 import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
-import { compareDecimal, multiplyMoney } from "@retail-erp/shared-utils";
+import { compareDecimal, generateSafeUuid, multiplyMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Clock, Coins, Gift, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -199,7 +199,7 @@ export default function AdminLoyaltyPage() {
     mutationFn: async () => {
       const { data, error } = await apiClient.POST("/api/v1/loyalty/adjustments", {
         params: {
-          header: { [IDEMPOTENCY_KEY_HEADER]: crypto.randomUUID() },
+          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
         },
         body: {
           customerId: effectiveCustomerId,

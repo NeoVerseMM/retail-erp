@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { compareDecimal, sumMoney } from "@retail-erp/shared-utils";
+import { compareDecimal, generateSafeUuid, sumMoney } from "@retail-erp/shared-utils";
 import { Building2, ClipboardList, Clock, Plus, Trash2, Truck, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
@@ -258,7 +258,7 @@ export default function PurchasesPage() {
       setPoDiscount("0");
       setPoNotes("");
       setDraftLines([
-        { key: crypto.randomUUID(), productId: "", unitId: "", orderedQuantity: "1", unitCost: "" },
+        { key: generateSafeUuid(), productId: "", unitId: "", orderedQuantity: "1", unitCost: "" },
       ]);
       setPoDrawerOpen(false);
       setSelectedPurchaseId(created.id);
@@ -300,7 +300,7 @@ export default function PurchasesPage() {
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/receive", {
         params: {
           path: { id: detail.id },
-          header: { "Idempotency-Key": crypto.randomUUID() },
+          header: { "Idempotency-Key": generateSafeUuid() },
         },
         body: itemsToReceive.length > 0 ? { items: itemsToReceive } : {},
       });
@@ -361,7 +361,7 @@ export default function PurchasesPage() {
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/payments", {
         params: {
           path: { id: detail.id },
-          header: { "Idempotency-Key": crypto.randomUUID() },
+          header: { "Idempotency-Key": generateSafeUuid() },
         },
         body: {
           paymentMethod: payMethod,
@@ -1031,7 +1031,7 @@ export default function PurchasesPage() {
                   setDraftLines((prev) => [
                     ...prev,
                     {
-                      key: crypto.randomUUID(),
+                      key: generateSafeUuid(),
                       productId: defaultProductId,
                       unitId: "",
                       orderedQuantity: "1",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { compareDecimal, sumMoney } from "@retail-erp/shared-utils";
+import { compareDecimal, generateSafeUuid, sumMoney } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
 import { CheckCircle2, Clock, FilePlus2, FileText, Receipt, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -229,7 +229,7 @@ export default function InvoicesPage() {
       setShowDraftDrawer(false);
       setDraftNotes("");
       setDraftLines([
-        { key: crypto.randomUUID(), productId: "", unitId: "", quantity: "1", actualUnitPrice: "" },
+        { key: generateSafeUuid(), productId: "", unitId: "", quantity: "1", actualUnitPrice: "" },
       ]);
       setSelectedInvoiceId(created.id);
       setFeedbackError(null);
@@ -249,7 +249,7 @@ export default function InvoicesPage() {
       const { data, error } = await apiClient.POST("/api/v1/invoices/{id}/finalize", {
         params: {
           path: { id: invoiceId },
-          header: { "Idempotency-Key": crypto.randomUUID() },
+          header: { "Idempotency-Key": generateSafeUuid() },
         },
         body: {},
       });
@@ -283,7 +283,7 @@ export default function InvoicesPage() {
       const { data, error } = await apiClient.POST("/api/v1/invoices/{id}/void", {
         params: {
           path: { id: voidTarget.id },
-          header: { "Idempotency-Key": crypto.randomUUID() },
+          header: { "Idempotency-Key": generateSafeUuid() },
         },
         body: { reason: voidReason.trim() },
       });
@@ -329,7 +329,7 @@ export default function InvoicesPage() {
       }
 
       const { data, error } = await apiClient.POST("/api/v1/sales-returns", {
-        params: { header: { "Idempotency-Key": crypto.randomUUID() } },
+        params: { header: { "Idempotency-Key": generateSafeUuid() } },
         body: {
           invoiceId: returnTarget.id,
           reason: returnReason.trim(),
@@ -753,7 +753,7 @@ export default function InvoicesPage() {
                   setDraftLines((prev) => [
                     ...prev,
                     {
-                      key: crypto.randomUUID(),
+                      key: generateSafeUuid(),
                       productId: products[0]?.id ?? "",
                       unitId: products[0]?.baseUnitId ?? "",
                       quantity: "1",

@@ -96,7 +96,27 @@ export function configureApp(app: INestApplication): void {
   }
 
   app.enableCors({
-    origin: corsOrigins && corsOrigins.length > 0 ? corsOrigins : ["http://localhost:3000"],
+    origin: (
+      requestOrigin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!requestOrigin) {
+        return callback(null, true);
+      }
+      if (corsOrigins && corsOrigins.includes(requestOrigin)) {
+        return callback(null, true);
+      }
+      if (nodeEnv === "development" || nodeEnv === "test") {
+        const isLocalNetwork =
+          /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.\d+\.\d+\.\d+)(:\d+)?$/.test(
+            requestOrigin,
+          );
+        if (isLocalNetwork) {
+          return callback(null, true);
+        }
+      }
+      callback(new Error(`Origin ${requestOrigin} not allowed by CORS`));
+    },
     credentials: true,
     exposedHeaders: [REQUEST_ID_HEADER],
     allowedHeaders: [

@@ -66,6 +66,7 @@ function toProductSummaryDto(product: ProductSummaryRecord): ProductSummaryDto {
     archivedAt: product.archivedAt?.toISOString() ?? null,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
+    unitConversions: product.unitConversions?.map((conv) => ({ ...conv })),
   };
 }
 

@@ -43,6 +43,7 @@ export interface ProductSummaryRecord {
   readonly archivedAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+  readonly unitConversions?: readonly ProductConversionRecord[];
 }
 
 export interface ProductDetailRecord extends ProductSummaryRecord {
