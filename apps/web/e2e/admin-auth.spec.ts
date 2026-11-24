@@ -20,12 +20,46 @@ test("Staff Admin ERP login, workspace verification, branches view, and sign-out
   await expect(page.getByText("(0 decimals)")).toBeVisible();
   await expect(page.getByText("· Asia/Yangon")).toBeVisible();
 
+  const userMenuTrigger = page.getByTestId("header-user-menu-trigger");
+  const userMenuPopover = page.getByTestId("header-user-menu-popover");
+  await expect(userMenuTrigger).toBeVisible();
+  const sidebarFullName = (
+    await page.getByTestId("sidebar-user-profile-link").locator("p").first().innerText()
+  ).trim();
+  const expectedInitials = sidebarFullName
+    .replace(/\([^)]*\)/g, " ")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+  await expect(page.getByTestId("header-user-initials")).toHaveText(expectedInitials);
+
   await page.getByRole("link", { name: "Shop Branches", exact: true }).click();
   await page.waitForURL("**/admin/branches");
   await expect(page.getByRole("heading", { name: "Shop Branches & Warehouses" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "MAIN", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Main Electrical Shop", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await userMenuTrigger.click();
+  await expect(userMenuPopover).toBeVisible();
+  await expect(page.getByTestId("popover-user-profile-link")).toBeVisible();
+  await page.getByTestId("sign-out-button").click();
+
+  const signOutDialog = page.getByTestId("sign-out-confirm-dialog");
+  await expect(signOutDialog).toBeVisible();
+  await expect(userMenuPopover).not.toBeVisible();
+  await expect(page.getByTestId("sign-out-cancel-button")).toBeFocused();
+
+  await page.getByTestId("sign-out-cancel-button").click();
+  await expect(signOutDialog).not.toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/branches$/);
+  await expect(page.getByRole("heading", { name: "Shop Branches & Warehouses" })).toBeVisible();
+
+  await userMenuTrigger.click();
+  await expect(userMenuPopover).toBeVisible();
+  await page.getByTestId("sign-out-button").click();
+  await expect(signOutDialog).toBeVisible();
+  await page.getByTestId("sign-out-confirm-button").click();
   await page.waitForURL("**/login");
 });

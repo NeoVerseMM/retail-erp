@@ -50,9 +50,9 @@ function boxesDoNotIntersect(a: RectBox, b: RectBox, tolerance = 1): boolean {
 }
 
 async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
-  const popover = page.getByTestId("header-view-display-popover");
+  const popover = page.getByTestId("header-user-menu-popover");
   if (!(await popover.isVisible())) {
-    await page.getByTestId("header-view-display-trigger").click();
+    await page.getByTestId("header-user-menu-trigger").click();
     await expect(popover).toBeVisible();
   }
   return popover;
@@ -105,12 +105,13 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     expect(headerBox).not.toBeNull();
     expect(headerBox!.height).toBeLessThanOrEqual(72);
 
-    // 1b. Zero-Overlap Header & Unified View/Display Popover Bounds Guard across 390x844, 768x1024, 1024x768, 1280x800 & 1536x864
+    // 1b. Zero-Overlap Header & Unified User Profile Menu Popover Bounds Guard across 390x844, 768x1024, 1024x768, 1280x800 & 1536x864
     const leftCluster = page.getByTestId("header-left-cluster");
     const rightCluster = page.getByTestId("header-right-cluster");
     const cmdPaletteTrigger = page.getByTestId("command-palette-trigger");
-    const viewTrigger = page.getByTestId("header-view-display-trigger");
-    const viewPopover = page.getByTestId("header-view-display-popover");
+    const viewTrigger = page.getByTestId("header-user-menu-trigger");
+    const viewPopover = page.getByTestId("header-user-menu-popover");
+    await expect(page.getByTestId("header-user-initials")).toHaveText("DT");
 
     for (const vp of HEADER_GUARD_VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -124,6 +125,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
       await expect(rightCluster).toBeVisible();
       await expect(liveBadge).toBeVisible();
       await expect(cmdPaletteTrigger).toBeVisible();
+      await expect(viewTrigger).toBeVisible();
 
       const leftBox = await leftCluster.boundingBox();
       const rightBox = await rightCluster.boundingBox();
@@ -151,8 +153,10 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
 
       await viewTrigger.click();
       await expect(viewPopover).toBeVisible();
+      await expect(page.getByTestId("popover-user-profile-link")).toBeVisible();
+      await expect(page.getByTestId("header-workspace-switcher")).toBeVisible();
       const popBox = await viewPopover.boundingBox();
-      expect(popBox, `header-view-display-popover box at ${vp.width}x${vp.height}`).not.toBeNull();
+      expect(popBox, `header-user-menu-popover box at ${vp.width}x${vp.height}`).not.toBeNull();
       expect(
         popBox!.x,
         `popover x >= 0 at ${vp.width}x${vp.height} (pop=${JSON.stringify(popBox)})`,
@@ -226,6 +230,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await page.goto("/admin");
     await expect(page.getByRole("heading", { name: "Shop Overview" })).toBeVisible();
 
+    await ensureViewDisplayOpen(page);
     const wsSelect = page.getByTestId("header-workspace-switcher");
     await expect(wsSelect).toBeVisible();
     const demoTenantId = await wsSelect.evaluate((el) => {
@@ -241,6 +246,8 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
       await expect(demoBanner).toHaveAttribute("data-workspace-mode", "DEMO", { timeout: 6000 });
     } catch {
       await page.reload();
+      await ensureViewDisplayOpen(page);
+      await expect(wsSelect).toBeVisible();
       const freshDemoId = await wsSelect.evaluate((el) => {
         const select = el as HTMLSelectElement;
         return Array.from(select.options).find((o) => o.text.includes("(DEMO)"))?.value ?? "";
@@ -261,6 +268,8 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     );
 
     // Switch to UAT Sandbox (never rotated by demo-reset) for deterministic POS quick-pick & shell navigation
+    await ensureViewDisplayOpen(page);
+    await expect(wsSelect).toBeVisible();
     const uatTenantId = await wsSelect.evaluate((el) => {
       const select = el as HTMLSelectElement;
       return Array.from(select.options).find((o) => o.text.includes("(UAT)"))?.value ?? "";

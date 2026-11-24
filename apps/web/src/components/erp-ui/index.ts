@@ -1,3 +1,16 @@
+export { DashboardDonutChart, type DonutSliceItem } from "./dashboard-donut-chart";
+export {
+  aggregateTrendPoints,
+  buildPaymentMixSlices,
+  computeInventoryHealth,
+  sortTopProducts,
+  type AggregatedTrendPoint,
+  type InventoryHealthSummary,
+  type PaymentMixSlice,
+  type TopProductMetric,
+  type TrendGranularity,
+} from "./dashboard-chart-helpers";
+export { DashboardTopProductsChart } from "./dashboard-top-products-chart";
 export { DashboardTrendChart, type TrendPoint } from "./dashboard-trend-chart";
 export { EmptyState } from "./empty-state";
 export { FilterToolbar } from "./filter-toolbar";

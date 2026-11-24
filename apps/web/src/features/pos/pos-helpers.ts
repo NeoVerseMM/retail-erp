@@ -1,0 +1,74 @@
+import { addMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
+
+export type CartTotalsDisplayState =
+  "empty" | "calculating" | "uncalculated" | "stale" | "calculated";
+
+/** Formats cart item count with localized singular/plural item suffix. */
+export function formatCartItemCountLabel(
+  count: number,
+  singularLabel: string,
+  pluralLabel: string,
+): string {
+  return `${count} ${count === 1 ? singularLabel : pluralLabel}`;
+}
+
+/** Derives UI presentation state for server-calculated POS totals without estimating amounts client-side. */
+export function deriveCartTotalsState(params: {
+  readonly itemCount: number;
+  readonly hasPreview: boolean;
+  readonly isFresh: boolean;
+  readonly isCalculating: boolean;
+}): CartTotalsDisplayState {
+  if (params.itemCount <= 0) {
+    return "empty";
+  }
+  if (params.hasPreview && params.isFresh) {
+    return "calculated";
+  }
+  if (params.isCalculating) {
+    return "calculating";
+  }
+  if (!params.hasPreview) {
+    return "uncalculated";
+  }
+  return "stale";
+}
+
+/** Increments or decrements a decimal cart line quantity with a minimum floor of 1. */
+export function stepQuantity(rawQty: string, delta: 1 | -1): string {
+  try {
+    const updated =
+      delta === 1 ? addMoney(rawQty || "0", "1", 4) : subtractMoney(rawQty || "0", "1", 4);
+    const dec = toDecimal(updated);
+    if (dec.lte(0)) {
+      return "1";
+    }
+    return dec.toString();
+  } catch {
+    return "1";
+  }
+}
+
+/** Computes a display-only negotiated price reduction percentage cue against catalog price. */
+export function computeNegotiatedDiscountPercent(
+  catalogPrice: string | undefined,
+  sellingPrice: string,
+): string | null {
+  if (!catalogPrice || !sellingPrice.trim()) {
+    return null;
+  }
+  try {
+    const catalog = toDecimal(catalogPrice);
+    const selling = toDecimal(sellingPrice.trim());
+    if (!catalog.gt(0) || selling.gte(catalog) || selling.lt(0)) {
+      return null;
+    }
+    const pct = catalog.minus(selling).div(catalog).mul(100);
+    if (pct.lt(0.1)) {
+      return null;
+    }
+    return pct.toDecimalPlaces(1).toFixed(1);
+  } catch {
+    return null;
+  }
+}

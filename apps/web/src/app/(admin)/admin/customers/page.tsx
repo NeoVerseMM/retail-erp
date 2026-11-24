@@ -452,21 +452,21 @@ export default function CustomersPage() {
           ) : (
             <ResponsiveTableWrapper
               headingId="customers-table-heading"
-              mode="scroll"
+              mode="stack"
               flush
               stickyHeader
             >
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th>{t.table.code}</th>
-                    <th>{t.table.name}</th>
-                    <th>{t.table.phone}</th>
-                    <th>Credit Limit</th>
-                    <th className="text-right">Open AR</th>
-                    <th className="text-right">Store Credit</th>
-                    <th>Mobile Portal</th>
-                    <th className="text-end">{t.table.actions}</th>
+                    <th className="min-w-[120px]">{t.table.code}</th>
+                    <th className="min-w-[200px]">{t.table.name}</th>
+                    <th className="min-w-[125px]">{t.table.phone}</th>
+                    <th className="min-w-[140px]">Credit Limit</th>
+                    <th className="min-w-[120px] text-right">Open AR</th>
+                    <th className="min-w-[120px] text-right">Store Credit</th>
+                    <th className="min-w-[135px]">Mobile Portal</th>
+                    <th className="min-w-[190px] text-end">{t.table.actions}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -487,66 +487,72 @@ export default function CustomersPage() {
                       <tr key={customer.id}>
                         <td
                           data-label={t.table.code}
-                          className="font-mono text-xs font-semibold whitespace-nowrap"
+                          className="min-w-[120px] font-mono text-xs font-semibold whitespace-nowrap"
                         >
-                          <span>{customer.code}</span>
-                          {customer.isWalkIn ? (
-                            <span className="erp-surface-subtle ml-1.5 rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-                              Walk-In
-                            </span>
-                          ) : null}
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
+                            <span>{customer.code}</span>
+                            {customer.isWalkIn ? (
+                              <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                                Walk-In
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td
                           data-label={t.table.name}
-                          className="font-medium text-[var(--text-primary)]"
+                          className="min-w-[200px] font-medium text-[var(--text-primary)]"
                         >
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span>{custLabel.primary}</span>
-                            {!customer.isActive ? (
-                              <StatusBadge status="ARCHIVED" label="Archived" />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
+                              <span>{custLabel.primary}</span>
+                              {!customer.isActive ? (
+                                <StatusBadge status="ARCHIVED" label="Archived" />
+                              ) : null}
+                            </div>
+                            {custLabel.secondary ? (
+                              <div className="text-xs text-[var(--text-muted)]">
+                                {custLabel.secondary}
+                              </div>
                             ) : null}
                           </div>
-                          {custLabel.secondary ? (
-                            <div className="text-xs text-[var(--text-muted)]">
-                              {custLabel.secondary}
-                            </div>
-                          ) : null}
                         </td>
                         <td
                           data-label={t.table.phone}
-                          className="font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="min-w-[125px] font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {customer.phone ?? "—"}
                         </td>
-                        <td data-label="Credit Limit" className="min-w-[8rem]">
-                          <div className="font-mono text-xs whitespace-nowrap tabular-nums">
-                            {customer.creditLimit
-                              ? formatMoneyDisplay(customer.creditLimit, currencyScale, currency)
-                              : "Unrestricted"}
-                          </div>
-                          {utilPct !== null ? (
-                            <div className="mt-1 space-y-0.5">
-                              <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
-                                <div
-                                  style={{ width: `${utilPct}%` }}
-                                  className={`h-full rounded-[var(--radius-pill)] ${
-                                    toDecimal(utilPct).gte(95)
-                                      ? "bg-[var(--status-danger-fg)]"
-                                      : toDecimal(utilPct).gte(75)
-                                        ? "bg-[var(--status-warning-fg)]"
-                                        : "bg-[var(--accent-teal)]"
-                                  }`}
-                                />
-                              </div>
-                              <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                                {utilPct}% utilized
-                              </p>
+                        <td data-label="Credit Limit" className="min-w-[140px]">
+                          <div className="min-w-0">
+                            <div className="font-mono text-xs whitespace-nowrap tabular-nums">
+                              {customer.creditLimit
+                                ? formatMoneyDisplay(customer.creditLimit, currencyScale, currency)
+                                : "Unrestricted"}
                             </div>
-                          ) : null}
+                            {utilPct !== null ? (
+                              <div className="mt-1 space-y-0.5">
+                                <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
+                                  <div
+                                    style={{ width: `${utilPct}%` }}
+                                    className={`h-full rounded-[var(--radius-pill)] ${
+                                      toDecimal(utilPct).gte(95)
+                                        ? "bg-[var(--status-danger-fg)]"
+                                        : toDecimal(utilPct).gte(75)
+                                          ? "bg-[var(--status-warning-fg)]"
+                                          : "bg-[var(--accent-teal)]"
+                                    }`}
+                                  />
+                                </div>
+                                <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                                  {utilPct}% utilized
+                                </p>
+                              </div>
+                            ) : null}
+                          </div>
                         </td>
                         <td
                           data-label="Open AR"
-                          className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                          className={`min-w-[120px] text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                             hasAr ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                           }`}
                         >
@@ -558,7 +564,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label="Store Credit"
-                          className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="min-w-[120px] text-right font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(
                             customer.availableCreditBalance,
@@ -566,11 +572,11 @@ export default function CustomersPage() {
                             currency,
                           )}
                         </td>
-                        <td data-label="Mobile Portal" className="text-xs">
+                        <td data-label="Mobile Portal" className="min-w-[135px] text-xs">
                           {customer.isWalkIn ? (
                             <span className="text-[var(--text-muted)]">N/A</span>
                           ) : customer.portalAccount ? (
-                            <div className="flex flex-col gap-1">
+                            <div className="flex flex-col items-end gap-1 sm:items-start">
                               <StatusBadge
                                 status={customer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED"}
                                 label={customer.portalAccount.isActive ? "Active" : "Suspended"}
@@ -583,7 +589,10 @@ export default function CustomersPage() {
                             <span className="text-[var(--text-muted)]">Not enabled</span>
                           )}
                         </td>
-                        <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                        <td
+                          data-label={t.table.actions}
+                          className="min-w-[190px] whitespace-nowrap text-end"
+                        >
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
                             {!customer.isWalkIn && canWrite ? (
                               <Button

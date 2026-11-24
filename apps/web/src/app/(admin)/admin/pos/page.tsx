@@ -23,7 +23,7 @@ import {
   Smartphone,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/erp-ui";
 import { ReceiptPrintDialog } from "@/components/receipt-print-dialog";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
@@ -33,9 +33,16 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { PosCartSheet } from "@/components/ui/pos-cart-sheet";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import {
+  computeNegotiatedDiscountPercent,
+  deriveCartTotalsState,
+  formatCartItemCountLabel,
+  stepQuantity,
+} from "@/features/pos/pos-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
@@ -87,18 +94,18 @@ function formatQuantityCue(raw: string): string {
   }
 }
 
-function stepQuantity(rawQty: string, delta: 1 | -1): string {
-  try {
-    const updated =
-      delta === 1 ? addMoney(rawQty || "0", "1", 4) : subtractMoney(rawQty || "0", "1", 4);
-    const dec = toDecimal(updated);
-    if (dec.lte(0)) {
-      return "1";
-    }
-    return dec.toString();
-  } catch {
-    return "1";
-  }
+function subscribeTwoPaneMedia(callback: () => void): () => void {
+  const mql = window.matchMedia("(min-width: 1024px)");
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
+function getTwoPaneSnapshot(): boolean {
+  return window.matchMedia("(min-width: 1024px)").matches;
+}
+
+function getTwoPaneServerSnapshot(): boolean {
+  return true;
 }
 
 export default function PosPage() {
@@ -114,28 +121,16 @@ export default function PosPage() {
   const canReadInventory = hasPermission("inventory.read");
   const canReadSales = hasPermission("sales.read");
 
+  const isTwoPane = useSyncExternalStore(
+    subscribeTwoPaneMedia,
+    getTwoPaneSnapshot,
+    getTwoPaneServerSnapshot,
+  );
+
   const lineCounterRef = useRef(1);
   const tenderCounterRef = useRef(1);
   const autoCalcSeqRef = useRef(0);
-  const checkoutFooterRef = useRef<HTMLDivElement | null>(null);
-  const [isCheckoutFooterVisible, setIsCheckoutFooterVisible] = useState(false);
-
-  useEffect(() => {
-    const target = checkoutFooterRef.current;
-    if (!target || typeof IntersectionObserver === "undefined") {
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        setIsCheckoutFooterVisible(Boolean(entries[0]?.isIntersecting));
-      },
-      { threshold: 0.05 },
-    );
-
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [canCreateSale]);
+  const cartScrollContainerRef = useRef<HTMLDivElement>(null);
 
   const [branchId, setBranchId] = useState("");
   const [customerId, setCustomerId] = useState("");
@@ -143,7 +138,10 @@ export default function PosPage() {
   const [catalogSearch, setCatalogSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
   const [parkedDrawerOpen, setParkedDrawerOpen] = useState(false);
+  const [cartSheetOpen, setCartSheetOpen] = useState(false);
+  const [expandedLineKeys, setExpandedLineKeys] = useState<Record<string, boolean>>({});
   const [discountOpen, setDiscountOpen] = useState(false);
+  const effectiveCartSheetOpen = !isTwoPane && cartSheetOpen;
 
   const [cartLines, setCartLines] = useState<PosCartRow[]>([
     { key: "pos-line-1", productId: "", unitId: "", quantity: "1", actualUnitPrice: "" },
@@ -158,6 +156,7 @@ export default function PosPage() {
   const [activeTenderKey, setActiveTenderKey] = useState<string>("tender-1");
 
   const [preview, setPreview] = useState<CalculatePreview | null>(null);
+  const [calculatedInputKey, setCalculatedInputKey] = useState<string | null>(null);
   const [isAutoCalculating, setIsAutoCalculating] = useState(false);
   const [overrideModalOpen, setOverrideModalOpen] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
@@ -381,8 +380,8 @@ export default function PosPage() {
     () =>
       cartLines
         .map((line) => {
-          const pid = line.productId || products[0]?.id || "";
-          const prod = productMap.get(pid);
+          const pid = line.productId.trim();
+          const prod = pid ? productMap.get(pid) : undefined;
           const uid = line.unitId || prod?.baseUnitId || "";
           if (!pid || !line.quantity.trim()) {
             return null;
@@ -397,13 +396,10 @@ export default function PosPage() {
           };
         })
         .filter((entry): entry is NonNullable<typeof entry> => entry !== null),
-    [cartLines, productMap, products],
+    [cartLines, productMap],
   );
 
-  const hasExplicitCartSelection = useMemo(
-    () => cartLines.some((line) => Boolean(line.productId.trim())),
-    [cartLines],
-  );
+  const hasExplicitCartSelection = normalizedLines.length > 0;
 
   const normalizedDiscount = useMemo(
     () =>
@@ -415,6 +411,18 @@ export default function PosPage() {
           }
         : null,
     [discountReason, discountType, discountValue],
+  );
+
+  const calculationInputKey = useMemo(
+    () =>
+      JSON.stringify({
+        branchId: effectiveBranchId,
+        customerId: effectiveCustomerId,
+        saleId: activeSaleId,
+        invoiceDiscount: normalizedDiscount,
+        items: normalizedLines,
+      }),
+    [activeSaleId, effectiveBranchId, effectiveCustomerId, normalizedDiscount, normalizedLines],
   );
 
   // Debounced server-side calculation preview whenever cashier adjusts explicit cart lines.
@@ -430,6 +438,7 @@ export default function PosPage() {
     }
 
     const seq = ++autoCalcSeqRef.current;
+    const sentKey = calculationInputKey;
     const timerId = window.setTimeout(() => {
       setIsAutoCalculating(true);
       void apiClient
@@ -447,6 +456,7 @@ export default function PosPage() {
             return;
           }
           setPreview(data);
+          setCalculatedInputKey(sentKey);
           setOverrideToken((prev) =>
             overrideHash && data.cartPayloadHash !== overrideHash ? null : prev,
           );
@@ -463,6 +473,7 @@ export default function PosPage() {
     };
   }, [
     activeSaleId,
+    calculationInputKey,
     canCreateSale,
     effectiveBranchId,
     effectiveCustomerId,
@@ -472,11 +483,26 @@ export default function PosPage() {
     overrideHash,
   ]);
 
+  useEffect(() => {
+    const scroller = cartScrollContainerRef.current;
+    if (!scroller) {
+      return;
+    }
+    scroller.scrollTop = 0;
+    const rafId = window.requestAnimationFrame(() => {
+      if (cartScrollContainerRef.current) {
+        cartScrollContainerRef.current.scrollTop = 0;
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [effectiveCartSheetOpen, isTwoPane]);
+
   const calculateMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
         throw new Error("Branch, customer, and at least one product line are required.");
       }
+      const sentKey = calculationInputKey;
       const { data, error } = await apiClient.POST("/api/v1/sales/calculate", {
         body: {
           branchId: effectiveBranchId,
@@ -489,10 +515,11 @@ export default function PosPage() {
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, "Unable to calculate cart preview."));
       }
-      return data;
+      return { data, sentKey };
     },
-    onSuccess: (data) => {
+    onSuccess: ({ data, sentKey }) => {
       setPreview(data);
+      setCalculatedInputKey(sentKey);
       if (overrideHash && data.cartPayloadHash !== overrideHash) {
         setOverrideToken(null);
         setOverrideHash(null);
@@ -666,6 +693,7 @@ export default function PosPage() {
       return data;
     },
     onSuccess: (res) => {
+      setCartSheetOpen(false);
       resetCartState();
       const message = `Completed sale ${res.sale.saleNumber} -> Invoice ${
         res.invoice.invoiceNumber ?? res.invoice.id
@@ -700,10 +728,12 @@ export default function PosPage() {
     setOverrideHash(null);
     setOverrideApprovedBy(null);
     setPreview(null);
+    setCalculatedInputKey(null);
     setDiscountType("");
     setDiscountValue("");
     setDiscountReason("");
     setSaleNotes("");
+    setExpandedLineKeys({});
     lineCounterRef.current += 1;
     setCartLines([
       {
@@ -725,6 +755,9 @@ export default function PosPage() {
       },
     ]);
     setActiveTenderKey(resetTenderKey);
+    if (cartScrollContainerRef.current) {
+      cartScrollContainerRef.current.scrollTop = 0;
+    }
   }
 
   function updateCartLine(key: string, patch: Partial<PosCartRow>): void {
@@ -790,7 +823,12 @@ export default function PosPage() {
       })),
     );
     setPreview(null);
+    setCalculatedInputKey(null);
+    setExpandedLineKeys({});
     setParkedDrawerOpen(false);
+    if (!isTwoPane) {
+      setCartSheetOpen(true);
+    }
     const message = `Loaded parked cart ${sale.saleNumber}.`;
     setFeedbackSuccess(message);
     pushToast({ title: message, variant: "info" });
@@ -822,9 +860,21 @@ export default function PosPage() {
     "";
   const activeTargetMethod =
     tenders.find((row) => row.key === activeTargetTenderKey)?.paymentMethod ?? "CASH";
+  const effectivePreview = normalizedLines.length > 0 ? preview : null;
+  const isTotalsFresh =
+    normalizedLines.length > 0 &&
+    effectivePreview !== null &&
+    calculatedInputKey === calculationInputKey;
+  const totalsState = deriveCartTotalsState({
+    itemCount: normalizedLines.length,
+    hasPreview: effectivePreview !== null,
+    isFresh: isTotalsFresh,
+    isCalculating: calculateMutation.isPending || isAutoCalculating,
+  });
+
   const settlementSummary = computeTenderSettlement(
     tenders.map((row) => row.amount),
-    preview?.grandTotal ?? null,
+    isTotalsFresh && effectivePreview ? effectivePreview.grandTotal : null,
     currencyScale,
   );
 
@@ -837,7 +887,7 @@ export default function PosPage() {
   }
 
   function handleFillExactTender(rowKey: string): void {
-    if (!preview) {
+    if (!effectivePreview || !isTotalsFresh) {
       return;
     }
     const otherAmounts = tenders
@@ -845,8 +895,8 @@ export default function PosPage() {
       .map((row) => parseSafePositiveAmount(row.amount))
       .filter((val): val is string => val !== null);
     const alreadyCovered = otherAmounts.length > 0 ? sumMoney(otherAmounts, currencyScale) : "0";
-    const remaining = subtractMoney(preview.grandTotal, alreadyCovered, currencyScale);
-    const fillAmount = compareDecimal(remaining, "0") > 0 ? remaining : preview.grandTotal;
+    const remaining = subtractMoney(effectivePreview.grandTotal, alreadyCovered, currencyScale);
+    const fillAmount = compareDecimal(remaining, "0") > 0 ? remaining : effectivePreview.grandTotal;
     setTenders((prev) =>
       prev.map((row) => (row.key === rowKey ? { ...row, amount: fillAmount } : row)),
     );
@@ -855,9 +905,935 @@ export default function PosPage() {
   const hasDiscountOrNotes = Boolean(
     discountType || discountValue.trim() || discountReason.trim() || saleNotes.trim(),
   );
+  const activeCartItemCount = cartLines.filter((row) => Boolean(row.productId)).length;
+  const cartItemCountLabel = formatCartItemCountLabel(
+    activeCartItemCount,
+    t.pos.cartItemSingular,
+    t.pos.cartItemsSuffix,
+  );
+
+  const checkoutDockForm = (
+    <form
+      onSubmit={handleCheckoutSubmit}
+      id="pos-checkout-dock"
+      className={isTwoPane ? "h-full min-h-0 min-w-0" : "flex h-full min-h-0 min-w-0 flex-col"}
+    >
+      <Card
+        variant="worklist"
+        className={
+          isTwoPane
+            ? "flex h-full min-h-0 min-w-0 flex-col"
+            : "flex h-full min-h-0 min-w-0 flex-col border-0 shadow-none"
+        }
+      >
+        {/* Register Header: full title & count in 2-pane mode; compact Add Line bar inside PosCartSheet */}
+        {isTwoPane ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-[var(--border-subtle)] px-3 py-1.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                {t.pos.activeCart}
+              </h2>
+              <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+                {cartItemCountLabel}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 max-w-full shrink-0 gap-1 px-2.5 text-xs"
+              onClick={() => {
+                lineCounterRef.current += 1;
+                const addedKey = `pos-line-${lineCounterRef.current}`;
+                setCartLines((prev) => [
+                  ...prev,
+                  {
+                    key: addedKey,
+                    productId: "",
+                    unitId: "",
+                    quantity: "1",
+                    actualUnitPrice: "",
+                  },
+                ]);
+              }}
+            >
+              <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t.actions.addLine}</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="flex shrink-0 items-center justify-end border-b border-[var(--border-subtle)] px-3 py-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 max-w-full shrink-0 gap-1 px-2.5 text-xs"
+              onClick={() => {
+                lineCounterRef.current += 1;
+                const addedKey = `pos-line-${lineCounterRef.current}`;
+                setCartLines((prev) => [
+                  ...prev,
+                  {
+                    key: addedKey,
+                    productId: "",
+                    unitId: "",
+                    quantity: "1",
+                    actualUnitPrice: "",
+                  },
+                ]);
+              }}
+            >
+              <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t.actions.addLine}</span>
+            </Button>
+          </div>
+        )}
+
+        {/* Scrollable Ticket Body: Compact Cart Lines + Progressive Discount/Notes Disclosure */}
+        <div
+          ref={cartScrollContainerRef}
+          data-testid="pos-cart-scroll-body"
+          className="min-h-0 min-w-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto p-2.5"
+        >
+          {cartLines.map((row, index) => {
+            const prodId = row.productId;
+            const prod = prodId ? productMap.get(prodId) : undefined;
+            const isSelected = Boolean(prodId && prod);
+            const baseUnitOption = prod ? unitMap.get(prod.baseUnitId) : undefined;
+            const effectiveUnitId = row.unitId || prod?.baseUnitId || "";
+            const selectedUnit = unitMap.get(effectiveUnitId);
+            const matchedPreviewLine =
+              isTotalsFresh && effectivePreview
+                ? effectivePreview.lines.find(
+                    (line) => line.productId === prodId && line.unitId === effectiveUnitId,
+                  )
+                : undefined;
+            const isExpanded = Boolean(isSelected && expandedLineKeys[row.key]);
+            const effectivePriceRaw = row.actualUnitPrice || prod?.defaultSellingPrice || "0";
+            const negotiatedPct = computeNegotiatedDiscountPercent(
+              prod?.defaultSellingPrice,
+              row.actualUnitPrice,
+            );
+            const bilingual = prod ? formatBilingualName(prod.name, prod.nameSecondary) : null;
+
+            return (
+              <div
+                key={row.key}
+                data-testid={`pos-cart-line-${index}`}
+                className="erp-surface-subtle min-w-0 space-y-1.5 rounded-[var(--radius-md)] p-2"
+              >
+                {isSelected && prod && bilingual ? (
+                  <>
+                    {/* Row 1: Always-visible SKU + Complete Bilingual Product Name + Line Total + Remove */}
+                    <div className="flex min-w-0 items-start gap-1.5">
+                      <span className="inline-flex shrink-0 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+                        {prod.sku}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs leading-snug font-semibold break-words text-[var(--text-primary)]">
+                          {bilingual.primary}
+                        </p>
+                        {bilingual.secondary ? (
+                          <p className="font-myanmar mt-0.5 text-[11px] leading-snug break-words text-[var(--text-secondary)]">
+                            {bilingual.secondary}
+                          </p>
+                        ) : null}
+                      </div>
+                      {matchedPreviewLine ? (
+                        <span className="shrink-0 font-mono text-xs font-bold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
+                          {formatMoneyDisplay(
+                            matchedPreviewLine.lineTotal,
+                            currencyScale,
+                            currency,
+                          )}
+                        </span>
+                      ) : null}
+                      {cartLines.length > 1 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Remove line ${index + 1}`}
+                          onClick={() =>
+                            setCartLines((prev) => prev.filter((item) => item.key !== row.key))
+                          }
+                          className="size-7 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    {/* Row 2: Compact Unit & Price Toggle Pill + Tactile Quantity Stepper */}
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={`pos-line-details-${row.key}`}
+                        data-testid={`pos-line-edit-toggle-${index}`}
+                        onClick={() =>
+                          setExpandedLineKeys((prev) => ({ ...prev, [row.key]: !isExpanded }))
+                        }
+                        className="inline-flex min-h-7 max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"
+                        title={isExpanded ? t.pos.hideLineDetails : t.pos.editLineDetails}
+                      >
+                        <span className="font-mono font-semibold text-[var(--text-primary)]">
+                          {selectedUnit?.code ?? baseUnitOption?.code ?? prod.baseUnitCode}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          {formatMoneyDisplay(effectivePriceRaw, currencyScale, currency)}
+                        </span>
+                        {negotiatedPct ? (
+                          <span className="rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-1.5 text-[10px] font-semibold text-[var(--accent-interactive)] tabular-nums">
+                            -{negotiatedPct}%
+                          </span>
+                        ) : null}
+                        <ChevronDown
+                          className={`size-3 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Label htmlFor={`pos-qty-${row.key}`} className="sr-only">
+                          {t.pos.qty} #{index + 1}
+                        </Label>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="size-7 shrink-0"
+                          aria-label={`Decrease quantity line ${index + 1}`}
+                          onClick={() =>
+                            updateCartLine(row.key, { quantity: stepQuantity(row.quantity, -1) })
+                          }
+                        >
+                          <Minus className="size-3" aria-hidden="true" />
+                        </Button>
+                        <Input
+                          id={`pos-qty-${row.key}`}
+                          aria-label={`${t.pos.qty} #${index + 1}`}
+                          inputMode="decimal"
+                          value={row.quantity}
+                          onChange={(event) =>
+                            updateCartLine(row.key, { quantity: event.target.value })
+                          }
+                          className="h-7 w-14 min-w-[3.25rem] px-1.5 text-center font-mono text-xs tabular-nums"
+                          required
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="size-7 shrink-0"
+                          aria-label={`Increase quantity line ${index + 1}`}
+                          onClick={() =>
+                            updateCartLine(row.key, { quantity: stepQuantity(row.quantity, 1) })
+                          }
+                        >
+                          <Plus className="size-3" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Collapsible Edit Panel: Product Switcher + Unit + Negotiated Selling Price */}
+                    <div
+                      id={`pos-line-details-${row.key}`}
+                      hidden={!isExpanded}
+                      className="min-w-0 space-y-2 border-t border-[var(--border-subtle)] pt-1.5"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <Label
+                          htmlFor={`pos-prod-${row.key}`}
+                          className="text-[11px] whitespace-nowrap"
+                        >
+                          {t.pos.cartItemLabel} #{index + 1}
+                        </Label>
+                        <Select
+                          id={`pos-prod-${row.key}`}
+                          value={prodId}
+                          containerClassName="w-full min-w-0"
+                          className="h-8 min-h-8 py-1 text-xs"
+                          onChange={(event) => {
+                            const nextProd = productMap.get(event.target.value);
+                            setExpandedLineKeys((prev) => ({
+                              ...prev,
+                              [row.key]: Boolean(nextProd),
+                            }));
+                            updateCartLine(row.key, {
+                              productId: event.target.value,
+                              unitId: nextProd?.baseUnitId ?? "",
+                              actualUnitPrice: nextProd?.defaultSellingPrice ?? "",
+                            });
+                          }}
+                        >
+                          <option value="">{t.pos.selectProductOption}</option>
+                          {products.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
+                              {p.defaultSellingPrice})
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-start">
+                        <div className="min-w-0 space-y-0.5">
+                          <Label
+                            htmlFor={`pos-unit-${row.key}`}
+                            className="block text-[11px] whitespace-nowrap"
+                          >
+                            {t.pos.unitLabel} #{index + 1}
+                          </Label>
+                          <Select
+                            id={`pos-unit-${row.key}`}
+                            value={effectiveUnitId}
+                            containerClassName="w-full min-w-0"
+                            className="h-8 min-h-8 py-1 text-xs"
+                            onChange={(event) =>
+                              updateCartLine(row.key, { unitId: event.target.value })
+                            }
+                          >
+                            <option value={prod.baseUnitId}>
+                              {baseUnitOption?.code ?? "Base"} (1x)
+                            </option>
+                            {units
+                              .filter((u) => u.id !== prod.baseUnitId)
+                              .map((u) => (
+                                <option key={u.id} value={u.id}>
+                                  {u.code} ({u.name})
+                                </option>
+                              ))}
+                          </Select>
+                        </div>
+
+                        <div className="min-w-0 space-y-0.5">
+                          <Label
+                            htmlFor={`pos-price-${row.key}`}
+                            className="block text-[11px] whitespace-nowrap"
+                          >
+                            {t.pos.unitPrice}
+                          </Label>
+                          <Input
+                            id={`pos-price-${row.key}`}
+                            inputMode="decimal"
+                            aria-describedby={`pos-catalog-price-${row.key}`}
+                            value={row.actualUnitPrice}
+                            onChange={(event) =>
+                              updateCartLine(row.key, { actualUnitPrice: event.target.value })
+                            }
+                            placeholder={prod.defaultSellingPrice ?? "Auto"}
+                            className="h-8 w-full min-w-0 font-mono text-xs tabular-nums"
+                          />
+                          <p
+                            id={`pos-catalog-price-${row.key}`}
+                            className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums"
+                          >
+                            {t.pos.catalogPriceLabel}:{" "}
+                            {formatMoneyDisplay(prod.defaultSellingPrice, currencyScale, currency)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Unselected Line Row: Direct Product Dropdown + Stepper */}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Label htmlFor={`pos-prod-${row.key}`} className="sr-only">
+                        {t.pos.cartItemLabel} #{index + 1}
+                      </Label>
+                      <Select
+                        id={`pos-prod-${row.key}`}
+                        value=""
+                        containerClassName="min-w-0 flex-1"
+                        className="h-8 min-h-8 py-1 text-xs"
+                        onChange={(event) => {
+                          const nextProd = productMap.get(event.target.value);
+                          setExpandedLineKeys((prev) => ({
+                            ...prev,
+                            [row.key]: Boolean(nextProd),
+                          }));
+                          updateCartLine(row.key, {
+                            productId: event.target.value,
+                            unitId: nextProd?.baseUnitId ?? "",
+                            actualUnitPrice: nextProd?.defaultSellingPrice ?? "",
+                          });
+                        }}
+                      >
+                        <option value="">{t.pos.selectProductOption}</option>
+                        {products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
+                            {p.defaultSellingPrice})
+                          </option>
+                        ))}
+                      </Select>
+                      {cartLines.length > 1 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Remove line ${index + 1}`}
+                          onClick={() =>
+                            setCartLines((prev) => prev.filter((item) => item.key !== row.key))
+                          }
+                          className="size-7 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
+                      <span className="min-w-0 text-[11px] text-[var(--text-muted)]">
+                        {t.pos.selectProductHint}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Label htmlFor={`pos-qty-${row.key}`} className="sr-only">
+                          {t.pos.qty} #{index + 1}
+                        </Label>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="size-7 shrink-0"
+                          aria-label={`Decrease quantity line ${index + 1}`}
+                          onClick={() =>
+                            updateCartLine(row.key, { quantity: stepQuantity(row.quantity, -1) })
+                          }
+                        >
+                          <Minus className="size-3" aria-hidden="true" />
+                        </Button>
+                        <Input
+                          id={`pos-qty-${row.key}`}
+                          aria-label={`${t.pos.qty} #${index + 1}`}
+                          inputMode="decimal"
+                          value={row.quantity}
+                          onChange={(event) =>
+                            updateCartLine(row.key, { quantity: event.target.value })
+                          }
+                          className="h-7 w-14 min-w-[3.25rem] px-1.5 text-center font-mono text-xs tabular-nums"
+                          required
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="size-7 shrink-0"
+                          aria-label={`Increase quantity line ${index + 1}`}
+                          onClick={() =>
+                            updateCartLine(row.key, { quantity: stepQuantity(row.quantity, 1) })
+                          }
+                        >
+                          <Plus className="size-3" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Progressive Disclosure for Invoice Discount & Sale Notes */}
+          <details
+            className="erp-disclosure"
+            open={discountOpen || hasDiscountOrNotes}
+            onToggle={(event) => setDiscountOpen(event.currentTarget.open)}
+          >
+            <summary>
+              <span>
+                {t.pos.invoiceDiscount} &amp; {t.pos.saleNotesLabel}
+              </span>
+              <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+            </summary>
+            <div className="space-y-2 p-2.5">
+              <div className="grid gap-2 sm:grid-cols-3 sm:items-end">
+                <div className="space-y-1">
+                  <Label htmlFor="pos-disc-type" className="text-[11px]">
+                    {t.pos.invoiceDiscountTypeLabel}
+                  </Label>
+                  <Select
+                    id="pos-disc-type"
+                    value={discountType}
+                    onChange={(event) =>
+                      setDiscountType(event.target.value as "" | "FIXED" | "PERCENTAGE")
+                    }
+                  >
+                    <option value="">{t.pos.noInvoiceDiscountOption}</option>
+                    <option value="FIXED">
+                      {t.pos.fixedAmountOption} ({currency})
+                    </option>
+                    <option value="PERCENTAGE">{t.pos.percentageOption}</option>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="pos-disc-val" className="text-[11px]">
+                    {t.pos.discountValueLabel}
+                  </Label>
+                  <Input
+                    id="pos-disc-val"
+                    value={discountValue}
+                    onChange={(event) => setDiscountValue(event.target.value)}
+                    disabled={!discountType}
+                    placeholder={discountType === "PERCENTAGE" ? "10" : "2500"}
+                    className="h-8 font-mono text-xs tabular-nums"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="pos-disc-reason" className="text-[11px]">
+                    {t.pos.discountReasonLabel}
+                  </Label>
+                  <Input
+                    id="pos-disc-reason"
+                    value={discountReason}
+                    onChange={(event) => setDiscountReason(event.target.value)}
+                    disabled={!discountType}
+                    placeholder="VIP / Volume"
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="pos-notes" className="text-[11px]">
+                  {t.pos.saleNotesLabel}
+                </Label>
+                <Input
+                  id="pos-notes"
+                  value={saleNotes}
+                  onChange={(event) => setSaleNotes(event.target.value)}
+                  placeholder="..."
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+          </details>
+        </div>
+
+        {/* Pinned Bottom Settlement & Checkout Footer */}
+        <div className="min-w-0 shrink-0 space-y-1.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+          {/* Totals Strip + Quick Calculate / Hold Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                variant={
+                  totalsState === "uncalculated" || totalsState === "stale"
+                    ? "default"
+                    : "secondary"
+                }
+                size="sm"
+                disabled={calculateMutation.isPending}
+                onClick={() => calculateMutation.mutate()}
+                className="h-7 gap-1 px-2.5 text-xs"
+              >
+                <Calculator className="size-3.5" aria-hidden="true" />
+                <span>
+                  {calculateMutation.isPending || isAutoCalculating
+                    ? t.pos.calculating
+                    : t.pos.calculateTotals}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={parkSaleMutation.isPending}
+                onClick={() => parkSaleMutation.mutate()}
+                className="h-7 gap-1 px-2.5 text-xs"
+              >
+                <PauseCircle className="size-3.5" aria-hidden="true" />
+                <span>{activeSaleId ? t.pos.updateParkedCart : t.pos.parkCurrentCart}</span>
+              </Button>
+            </div>
+
+            <div
+              data-testid="pos-grand-total-display"
+              className="flex flex-wrap items-baseline gap-1.5"
+            >
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
+                {t.pos.grandTotal}
+              </span>
+              {totalsState === "calculated" && effectivePreview ? (
+                <span className="font-mono text-base font-bold whitespace-nowrap text-[var(--accent-interactive)] tabular-nums sm:text-lg">
+                  {formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, currency)}
+                </span>
+              ) : totalsState === "empty" ? (
+                <span className="font-mono text-base font-bold whitespace-nowrap text-[var(--text-muted)] tabular-nums sm:text-lg">
+                  {formatMoneyDisplay("0", currencyScale, currency)}
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <span className="font-mono text-base font-bold whitespace-nowrap text-[var(--text-muted)] tabular-nums opacity-70 sm:text-lg">
+                    {effectivePreview
+                      ? formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, currency)
+                      : "—"}
+                  </span>
+                  <span
+                    data-testid="pos-totals-status"
+                    className={`rounded-[var(--radius-pill)] border px-2 py-0.5 text-[10px] font-semibold ${
+                      totalsState === "calculating"
+                        ? "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
+                        : "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+                    }`}
+                  >
+                    {totalsState === "calculating"
+                      ? t.pos.calculating
+                      : totalsState === "stale"
+                        ? t.pos.totalsOutdated
+                        : t.pos.totalsNotCalculated}
+                  </span>
+                </span>
+              )}
+            </div>
+          </div>
+
+          {totalsState === "uncalculated" ? (
+            <p className="text-[11px] text-[var(--status-warning-fg)]">{t.pos.totalsPendingHint}</p>
+          ) : null}
+
+          {normalizedDiscount ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control-web)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1 text-[11px] text-[var(--accent-interactive)]">
+              <span className="font-medium">
+                {t.pos.invoiceDiscount}:{" "}
+                {normalizedDiscount.discountType === "PERCENTAGE"
+                  ? `${normalizedDiscount.discountValue}%`
+                  : formatMoneyDisplay(normalizedDiscount.discountValue, currencyScale, currency)}
+              </span>
+              {normalizedDiscount.reason ? (
+                <span className="opacity-80">{normalizedDiscount.reason}</span>
+              ) : null}
+            </div>
+          ) : null}
+
+          {effectivePreview ? (
+            <div className={isTotalsFresh ? "space-y-1.5" : "space-y-1.5 opacity-70"}>
+              <details className="text-[11px] text-[var(--text-secondary)]">
+                <summary className="cursor-pointer font-medium hover:text-[var(--text-primary)]">
+                  {t.pos.effectiveDiscount}: {effectivePreview.effectiveDiscountPercent}% (
+                  {t.pos.roleCapLabel}: {effectivePreview.callerMaxDiscountPercent}%) ·{" "}
+                  {t.pos.catalogSubtotal}:{" "}
+                  {formatMoneyDisplay(effectivePreview.catalogSubtotal, currencyScale, currency)}
+                </summary>
+                <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 border-t border-[var(--border-subtle)] pt-1">
+                  <div className="flex justify-between">
+                    <span>{t.pos.linePriceAdjustments}</span>
+                    <span className="font-mono tabular-nums">
+                      -
+                      {formatMoneyDisplay(
+                        effectivePreview.linePriceReductionTotal,
+                        currencyScale,
+                        currency,
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{t.pos.invoiceDiscount}</span>
+                    <span className="font-mono tabular-nums">
+                      -{formatMoneyDisplay(effectivePreview.discountTotal, currencyScale, currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{t.pos.tax}</span>
+                    <span className="font-mono tabular-nums">
+                      {formatMoneyDisplay(effectivePreview.taxTotal, currencyScale, currency)}
+                    </span>
+                  </div>
+                </div>
+              </details>
+
+              {effectivePreview.lines.some((l) => !l.hasSufficientStock) ? (
+                <Alert variant="destructive" className="py-1.5">
+                  <AlertTitle className="text-xs">{t.pos.insufficientStockTitle}</AlertTitle>
+                  <AlertDescription className="text-[11px]">
+                    {t.pos.insufficientStockDesc}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+
+              {effectivePreview.requiresDiscountOverride ? (
+                <div className="rounded-[var(--radius-control)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-2 text-xs text-[var(--status-warning-fg)]">
+                  {overrideToken && overrideHash === effectivePreview.cartPayloadHash ? (
+                    <p className="font-medium text-[var(--status-success-fg)]">
+                      Override authorized by {overrideApprovedBy ?? "Manager"}.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px]">
+                        Discount exceeds role cap. Manager approval required.
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setOverrideModalOpen(true)}
+                      >
+                        Request Manager Override
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Quick Payment Chips + Add Tender */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div
+              role="group"
+              aria-label={t.pos.quickPayLabel}
+              data-testid="pos-payment-method-chips"
+              className="flex flex-wrap gap-1"
+            >
+              {(["CASH", "BANK_TRANSFER", "CARD", "CREDIT_NOTE"] as const).map((method) => {
+                const active = activeTargetMethod === method;
+                return (
+                  <button
+                    key={method}
+                    type="button"
+                    data-testid={`pos-chip-${method}`}
+                    aria-pressed={active}
+                    onClick={() => handleSelectQuickPayChip(method)}
+                    className={`min-h-[28px] rounded-[var(--radius-pill)] border px-2 py-0.5 text-[11px] leading-snug font-semibold transition-colors ${
+                      active
+                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {t.pos.quickPayChips[method]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => {
+                tenderCounterRef.current += 1;
+                const nextKey = `tender-${tenderCounterRef.current}`;
+                setTenders((prev) => [
+                  ...prev,
+                  {
+                    key: nextKey,
+                    paymentMethod: "BANK_TRANSFER",
+                    amount: "",
+                    referenceNo: "",
+                  },
+                ]);
+                setActiveTenderKey(nextKey);
+              }}
+            >
+              <CreditCard className="mr-1 size-3 shrink-0" aria-hidden="true" />+{" "}
+              {t.actions.addTender}
+            </Button>
+          </div>
+
+          {hasWalletTender && (shopProfile?.kbzPayPhone || shopProfile?.wavePayPhone) ? (
+            <div
+              data-testid="pos-wallet-receiver-box"
+              className="rounded-[var(--radius-control)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1 text-[11px] text-[var(--text-primary)]"
+            >
+              <p className="flex items-center gap-1.5 font-semibold text-[var(--accent-interactive)]">
+                <Smartphone className="size-3 shrink-0" aria-hidden="true" />
+                <span>{t.pos.walletReceiverTitle}</span>
+              </p>
+              <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 font-mono font-medium">
+                {shopProfile.kbzPayPhone ? (
+                  <span>
+                    KBZPay: {shopProfile.kbzPayPhone}
+                    {shopProfile.kbzPayName ? ` (${shopProfile.kbzPayName})` : ""}
+                  </span>
+                ) : null}
+                {shopProfile.wavePayPhone ? (
+                  <span>
+                    WavePay: {shopProfile.wavePayPhone}
+                    {shopProfile.wavePayName ? ` (${shopProfile.wavePayName})` : ""}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          <div className={`space-y-1.5 ${tenders.length > 1 ? "max-h-32 overflow-y-auto" : ""}`}>
+            {tenders.map((tender, idx) => (
+              <div
+                key={tender.key}
+                onFocus={() => setActiveTenderKey(tender.key)}
+                className="erp-surface-subtle space-y-1 rounded-[var(--radius-control)] p-1.5"
+              >
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-12">
+                  <div className="min-w-0 sm:col-span-5">
+                    <Label htmlFor={`tender-method-${tender.key}`} className="sr-only">
+                      {t.pos.tenderMethod} #{idx + 1}
+                    </Label>
+                    <Select
+                      id={`tender-method-${tender.key}`}
+                      aria-label={`${t.pos.tenderMethod} #${idx + 1}`}
+                      value={tender.paymentMethod}
+                      onChange={(event) => {
+                        setActiveTenderKey(tender.key);
+                        setTenders((prev) =>
+                          prev.map((row) =>
+                            row.key === tender.key
+                              ? { ...row, paymentMethod: event.target.value as PayMethod }
+                              : row,
+                          ),
+                        );
+                      }}
+                    >
+                      <option value="CASH">{localizeStatus("CASH")}</option>
+                      <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
+                      <option value="CARD">{localizeStatus("CARD")}</option>
+                      <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>
+                      <option value="LOYALTY">{localizeStatus("LOYALTY")}</option>
+                      <option value="OTHER">{localizeStatus("OTHER")}</option>
+                    </Select>
+                  </div>
+
+                  <div className="flex min-w-0 items-center gap-1 sm:col-span-7">
+                    <Label htmlFor={`tender-amount-${tender.key}`} className="sr-only">
+                      {t.pos.tenderAmount} #{idx + 1}
+                    </Label>
+                    <Input
+                      id={`tender-amount-${tender.key}`}
+                      aria-label={`${t.pos.tenderAmount} #${idx + 1}`}
+                      inputMode="decimal"
+                      value={tender.amount}
+                      onChange={(event) =>
+                        setTenders((prev) =>
+                          prev.map((row) =>
+                            row.key === tender.key ? { ...row, amount: event.target.value } : row,
+                          ),
+                        )
+                      }
+                      placeholder={
+                        isTotalsFresh && effectivePreview ? effectivePreview.grandTotal : "0"
+                      }
+                      className="h-8 min-w-[80px] flex-1 font-mono text-xs tabular-nums"
+                    />
+                    {effectivePreview ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!isTotalsFresh}
+                        data-testid={`pos-exact-tender-${idx}`}
+                        onClick={() => handleFillExactTender(tender.key)}
+                        className="h-8 shrink-0 px-2.5 text-xs whitespace-nowrap"
+                      >
+                        {t.actions.exactAmount}
+                      </Button>
+                    ) : null}
+                    {tenders.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove tender ${idx + 1}`}
+                        onClick={() =>
+                          setTenders((prev) => prev.filter((row) => row.key !== tender.key))
+                        }
+                        className="size-7 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Label
+                    htmlFor={`tender-ref-${tender.key}`}
+                    className="shrink-0 text-[11px] text-[var(--text-secondary)]"
+                  >
+                    {t.pos.tenderReference} #{idx + 1}
+                  </Label>
+                  <Input
+                    id={`tender-ref-${tender.key}`}
+                    value={tender.referenceNo}
+                    onChange={(event) =>
+                      setTenders((prev) =>
+                        prev.map((row) =>
+                          row.key === tender.key
+                            ? { ...row, referenceNo: event.target.value }
+                            : row,
+                        ),
+                      )
+                    }
+                    placeholder="KBZPay / Slip / Ref #"
+                    className="h-7 w-full min-w-0 text-xs"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div
+            data-testid="pos-tender-settlement-summary"
+            className={`space-y-0.5 rounded-[var(--radius-control)] border px-2.5 py-1 text-xs ${
+              settlementSummary.changeDue || settlementSummary.isSettledExact
+                ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
+                : settlementSummary.balanceDue
+                  ? "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]"
+            }`}
+          >
+            <div className="flex items-center justify-between text-[var(--text-secondary)]">
+              <span className="font-medium">{t.pos.paidTotal}</span>
+              <span className="font-mono text-xs font-semibold tabular-nums">
+                {formatMoneyDisplay(settlementSummary.paidTotal, currencyScale, currency)}
+              </span>
+            </div>
+            {settlementSummary.changeDue ? (
+              <div className="flex items-center justify-between border-t border-[var(--status-success-border)] pt-0.5 text-xs font-bold text-[var(--status-success-fg)]">
+                <span>{t.pos.changeDue}</span>
+                <span className="font-mono tabular-nums">
+                  {formatMoneyDisplay(settlementSummary.changeDue, currencyScale, currency)}
+                </span>
+              </div>
+            ) : null}
+            {settlementSummary.balanceDue ? (
+              <div className="flex items-center justify-between border-t border-[var(--status-warning-border)] pt-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
+                <span>{t.pos.balanceDue}</span>
+                <span className="font-mono tabular-nums">
+                  {formatMoneyDisplay(settlementSummary.balanceDue, currencyScale, currency)}
+                </span>
+              </div>
+            ) : null}
+            {settlementSummary.isSettledExact ? (
+              <p className="flex items-center gap-1.5 border-t border-[var(--status-success-border)] pt-0.5 text-[11px] font-semibold text-[var(--status-success-fg)]">
+                <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+                <span>{t.pos.settledExact}</span>
+              </p>
+            ) : null}
+          </div>
+
+          <Button
+            type="submit"
+            className="min-h-[42px] w-full rounded-[var(--radius-pill)] text-sm font-semibold"
+            disabled={checkoutMutation.isPending}
+          >
+            {checkoutMutation.isPending ? t.pos.processing : t.pos.completeCheckout}
+          </Button>
+        </div>
+      </Card>
+    </form>
+  );
 
   return (
-    <div className="space-y-3 pb-16 lg:pb-0">
+    <div
+      className={
+        isTwoPane ? "min-w-0 space-y-2.5" : "pos-portrait-pad min-w-0 space-y-2.5 overflow-x-hidden"
+      }
+    >
       <PageHeader
         compact
         title={t.pages.pos.title}
@@ -918,10 +1894,10 @@ export default function PosPage() {
       {/* Unified Top Terminal Context Strip: keeps Branch + Customer accessible without eating Checkout Dock height */}
       <section
         aria-label={t.pos.inspectorTitle}
-        className="erp-surface-card flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] px-3.5 py-2"
+        className="erp-surface-card flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] px-3.5 py-2"
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          <div className="flex min-w-[180px] flex-1 items-center gap-2 sm:max-w-xs">
+          <div className="flex max-w-full min-w-0 flex-1 basis-[200px] items-center gap-2 sm:max-w-xs">
             <Label htmlFor="pos-branch" className="shrink-0 text-xs text-[var(--text-secondary)]">
               {t.pos.branchSelector}
             </Label>
@@ -929,6 +1905,7 @@ export default function PosPage() {
               id="pos-branch"
               value={effectiveBranchId}
               disabled={Boolean(activeSaleId)}
+              containerClassName="min-w-0 flex-1"
               onChange={(event) => setBranchId(event.target.value)}
             >
               {branches.map((b) => (
@@ -939,13 +1916,14 @@ export default function PosPage() {
             </Select>
           </div>
 
-          <div className="flex min-w-[200px] flex-1 items-center gap-2 sm:max-w-sm">
+          <div className="flex max-w-full min-w-0 flex-1 basis-[220px] items-center gap-2 sm:max-w-sm">
             <Label htmlFor="pos-customer" className="shrink-0 text-xs text-[var(--text-secondary)]">
               {t.pos.customerSelector}
             </Label>
             <Select
               id="pos-customer"
               value={effectiveCustomerId}
+              containerClassName="min-w-0 flex-1"
               onChange={(event) => setCustomerId(event.target.value)}
             >
               {customers.map((c) => {
@@ -963,7 +1941,7 @@ export default function PosPage() {
         </div>
 
         {selectedCustomer && !selectedCustomer.isWalkIn ? (
-          <p className="erp-surface-subtle inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          <p className="erp-surface-subtle inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
             {posLoyaltyQuery.data?.programActive
               ? `Loyalty: ${posLoyaltyQuery.data.currentBalance} pts (max ${posLoyaltyQuery.data.maxRedeemPercent}%)`
               : "Partial / credit settlement allowed"}
@@ -971,12 +1949,25 @@ export default function PosPage() {
         ) : null}
       </section>
 
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-start">
-        {/* Left Pane: Full-Height Quick-Pick Counter Catalog */}
-        <div className="lg:col-span-7">
+      <div
+        className={
+          isTwoPane
+            ? "grid min-w-0 gap-3 lg:h-[calc(100dvh-12.75rem)] lg:min-h-[540px] lg:grid-cols-[minmax(0,1.58fr)_minmax(300px,1fr)] xl:grid-cols-[minmax(0,1.68fr)_minmax(340px,1fr)]"
+            : "min-w-0 space-y-3"
+        }
+      >
+        {/* Left Pane (Landscape >= 1024px) / Full-Width Catalog (Portrait & Mobile < 1024px) */}
+        <div className={isTwoPane ? "h-full min-h-0 min-w-0" : "min-w-0"}>
           {canReadProducts ? (
-            <Card variant="worklist" className="erp-cq-host flex flex-col">
-              <div className="space-y-2 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+            <Card
+              variant="worklist"
+              className={
+                isTwoPane
+                  ? "erp-cq-host flex h-full min-h-0 min-w-0 flex-col"
+                  : "erp-cq-host flex min-w-0 flex-col"
+              }
+            >
+              <div className="min-w-0 shrink-0 space-y-2 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
                     <ShoppingCart
@@ -990,7 +1981,7 @@ export default function PosPage() {
                   </span>
                 </div>
 
-                <search aria-label={t.pos.searchProductsPlaceholder} className="block">
+                <search aria-label={t.pos.searchProductsPlaceholder} className="block min-w-0">
                   <label htmlFor="pos-catalog-search" className="sr-only">
                     {t.pos.searchProductsPlaceholder}
                   </label>
@@ -1007,7 +1998,7 @@ export default function PosPage() {
                   <div
                     role="group"
                     aria-label={t.table.category}
-                    className="flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
+                    className="flex max-w-full min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
                   >
                     <button
                       type="button"
@@ -1040,7 +2031,9 @@ export default function PosPage() {
                 ) : null}
               </div>
 
-              <div className="max-h-[420px] overflow-y-auto p-3 lg:max-h-[calc(100dvh-16rem)]">
+              <div
+                className={isTwoPane ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-3" : "min-w-0 p-3"}
+              >
                 {filteredCatalog.length === 0 ? (
                   <EmptyState
                     title={t.emptyStates.noRecords}
@@ -1070,15 +2063,15 @@ export default function PosPage() {
                           key={prod.id}
                           type="button"
                           onClick={() => handleQuickPickProduct(prod)}
-                          className={`group flex flex-col justify-between rounded-[var(--radius-card)] border p-2.5 text-start transition-[border-color,background-color] duration-120 ease-out motion-reduce:transition-none ${
+                          className={`group flex max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-card)] border p-2.5 text-start transition-[border-color,background-color] duration-120 ease-out motion-reduce:transition-none ${
                             isInCart
                               ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
                               : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
                           }`}
                         >
-                          <div className="space-y-1">
+                          <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-start justify-between gap-1">
-                              <span className="erp-surface-subtle inline-block rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+                              <span className="erp-surface-subtle inline-block max-w-full truncate rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
                                 {prod.sku}
                               </span>
                               {isInCart ? (
@@ -1090,11 +2083,11 @@ export default function PosPage() {
                                 </span>
                               ) : null}
                             </div>
-                            <p className="line-clamp-2 text-xs leading-snug font-semibold text-[var(--text-primary)]">
+                            <p className="line-clamp-2 text-xs leading-snug font-semibold break-words text-[var(--text-primary)]">
                               {label.primary}
                             </p>
                             {label.secondary ? (
-                              <p className="font-myanmar line-clamp-1 text-[11px] text-[var(--text-secondary)]">
+                              <p className="font-myanmar line-clamp-1 text-[11px] break-words text-[var(--text-secondary)]">
                                 {label.secondary}
                               </p>
                             ) : null}
@@ -1133,685 +2126,63 @@ export default function PosPage() {
           ) : null}
         </div>
 
-        {/* Right Pane: Unified Register Ticket & Pinned Settlement Dock */}
-        <form
-          onSubmit={handleCheckoutSubmit}
-          id="pos-checkout-dock"
-          className="lg:sticky lg:top-14 lg:col-span-5"
-        >
-          <Card variant="worklist" className="flex flex-col lg:max-h-[calc(100dvh-4.5rem)]">
-            {/* Register Header */}
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3.5 py-2">
-              <div className="min-w-0">
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                  {t.pos.activeCart}
-                </h2>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 gap-1 px-2.5 text-xs"
-                  onClick={() => {
-                    lineCounterRef.current += 1;
-                    setCartLines((prev) => [
-                      ...prev,
-                      {
-                        key: `pos-line-${lineCounterRef.current}`,
-                        productId: products[0]?.id ?? "",
-                        unitId: products[0]?.baseUnitId ?? "",
-                        quantity: "1",
-                        actualUnitPrice: products[0]?.defaultSellingPrice ?? "",
-                      },
-                    ]);
-                  }}
-                >
-                  <Plus className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{t.actions.addLine}</span>
-                </Button>
-              </div>
-            </div>
-
-            {/* Scrollable Ticket Body: Compact Cart Lines + Progressive Discount/Notes Disclosure */}
-            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-              {cartLines.map((row, index) => {
-                const prodId = row.productId || products[0]?.id || "";
-                const prod = productMap.get(prodId);
-                const baseUnitOption = prod ? unitMap.get(prod.baseUnitId) : undefined;
-                const effectiveUnitId = row.unitId || prod?.baseUnitId || "";
-                const matchedPreviewLine = preview?.lines.find(
-                  (line) => line.productId === prodId && line.unitId === effectiveUnitId,
-                );
-
-                return (
-                  <div
-                    key={row.key}
-                    className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-2"
-                  >
-                    {/* Line Row 1: Compact SKU/Product Dropdown + Server Line Total + Remove */}
-                    <div className="flex items-center gap-1.5">
-                      <Label htmlFor={`pos-prod-${row.key}`} className="sr-only">
-                        {t.pos.cartItemLabel} #{index + 1}
-                      </Label>
-                      <div className="min-w-0 flex-1">
-                        <Select
-                          id={`pos-prod-${row.key}`}
-                          value={prodId}
-                          onChange={(event) => {
-                            const nextProd = productMap.get(event.target.value);
-                            updateCartLine(row.key, {
-                              productId: event.target.value,
-                              unitId: nextProd?.baseUnitId ?? "",
-                              actualUnitPrice: nextProd?.defaultSellingPrice ?? "",
-                            });
-                          }}
-                        >
-                          <option value="">{t.pos.selectProductOption}</option>
-                          {products.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
-                              {p.defaultSellingPrice})
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                      {matchedPreviewLine ? (
-                        <span className="shrink-0 font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                          {formatMoneyDisplay(
-                            matchedPreviewLine.lineTotal,
-                            currencyScale,
-                            currency,
-                          )}
-                        </span>
-                      ) : null}
-                      {cartLines.length > 1 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Remove line ${index + 1}`}
-                          onClick={() =>
-                            setCartLines((prev) => prev.filter((item) => item.key !== row.key))
-                          }
-                          className="size-7 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                        >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                        </Button>
-                      ) : null}
-                    </div>
-
-                    {/* Line Row 2: Tight Unit + Stepper Qty + Unit Price */}
-                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-12">
-                      <div className="min-w-0 space-y-0.5 sm:col-span-4">
-                        <Label htmlFor={`pos-unit-${row.key}`} className="text-[11px]">
-                          {t.pos.unitLabel} #{index + 1}
-                        </Label>
-                        <Select
-                          id={`pos-unit-${row.key}`}
-                          value={effectiveUnitId}
-                          onChange={(event) =>
-                            updateCartLine(row.key, { unitId: event.target.value })
-                          }
-                        >
-                          {prod ? (
-                            <option value={prod.baseUnitId}>
-                              {baseUnitOption?.code ?? "Base"} (1x)
-                            </option>
-                          ) : null}
-                          {units
-                            .filter((u) => !prod || u.id !== prod.baseUnitId)
-                            .map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {u.code} ({u.name})
-                              </option>
-                            ))}
-                        </Select>
-                      </div>
-
-                      <div className="min-w-0 space-y-0.5 sm:col-span-4">
-                        <Label htmlFor={`pos-qty-${row.key}`} className="text-[11px]">
-                          {t.pos.qty} #{index + 1}
-                        </Label>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            className="size-7 shrink-0"
-                            aria-label={`Decrease quantity line ${index + 1}`}
-                            onClick={() =>
-                              updateCartLine(row.key, { quantity: stepQuantity(row.quantity, -1) })
-                            }
-                          >
-                            <Minus className="size-3" aria-hidden="true" />
-                          </Button>
-                          <Input
-                            id={`pos-qty-${row.key}`}
-                            inputMode="decimal"
-                            value={row.quantity}
-                            onChange={(event) =>
-                              updateCartLine(row.key, { quantity: event.target.value })
-                            }
-                            className="h-8 min-w-[2.5rem] flex-1 px-1.5 text-center font-mono text-xs tabular-nums"
-                            required
-                          />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            className="size-7 shrink-0"
-                            aria-label={`Increase quantity line ${index + 1}`}
-                            onClick={() =>
-                              updateCartLine(row.key, { quantity: stepQuantity(row.quantity, 1) })
-                            }
-                          >
-                            <Plus className="size-3" aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 space-y-0.5 sm:col-span-4">
-                        <Label htmlFor={`pos-price-${row.key}`} className="text-[11px]">
-                          {t.pos.unitPrice}
-                        </Label>
-                        <Input
-                          id={`pos-price-${row.key}`}
-                          inputMode="decimal"
-                          value={row.actualUnitPrice}
-                          onChange={(event) =>
-                            updateCartLine(row.key, { actualUnitPrice: event.target.value })
-                          }
-                          placeholder={prod?.defaultSellingPrice ?? "Auto"}
-                          className="h-8 w-full min-w-0 font-mono text-xs tabular-nums"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Progressive Disclosure for Invoice Discount & Sale Notes (content-first-noise-reduction) */}
-              <details
-                className="erp-disclosure"
-                open={discountOpen || hasDiscountOrNotes}
-                onToggle={(event) => setDiscountOpen(event.currentTarget.open)}
-              >
-                <summary>
-                  <span>
-                    {t.pos.invoiceDiscount} &amp; {t.pos.saleNotesLabel}
-                  </span>
-                  <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
-                </summary>
-                <div className="space-y-2 p-2.5">
-                  <div className="grid gap-2 sm:grid-cols-3 sm:items-end">
-                    <div className="space-y-1">
-                      <Label htmlFor="pos-disc-type" className="text-[11px]">
-                        {t.pos.invoiceDiscountTypeLabel}
-                      </Label>
-                      <Select
-                        id="pos-disc-type"
-                        value={discountType}
-                        onChange={(event) =>
-                          setDiscountType(event.target.value as "" | "FIXED" | "PERCENTAGE")
-                        }
-                      >
-                        <option value="">{t.pos.noInvoiceDiscountOption}</option>
-                        <option value="FIXED">
-                          {t.pos.fixedAmountOption} ({currency})
-                        </option>
-                        <option value="PERCENTAGE">{t.pos.percentageOption}</option>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label htmlFor="pos-disc-val" className="text-[11px]">
-                        {t.pos.discountValueLabel}
-                      </Label>
-                      <Input
-                        id="pos-disc-val"
-                        value={discountValue}
-                        onChange={(event) => setDiscountValue(event.target.value)}
-                        disabled={!discountType}
-                        placeholder={discountType === "PERCENTAGE" ? "10" : "2500"}
-                        className="h-8 font-mono text-xs tabular-nums"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label htmlFor="pos-disc-reason" className="text-[11px]">
-                        {t.pos.discountReasonLabel}
-                      </Label>
-                      <Input
-                        id="pos-disc-reason"
-                        value={discountReason}
-                        onChange={(event) => setDiscountReason(event.target.value)}
-                        disabled={!discountType}
-                        placeholder="VIP / Volume"
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="pos-notes" className="text-[11px]">
-                      {t.pos.saleNotesLabel}
-                    </Label>
-                    <Input
-                      id="pos-notes"
-                      value={saleNotes}
-                      onChange={(event) => setSaleNotes(event.target.value)}
-                      placeholder="..."
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                </div>
-              </details>
-            </div>
-
-            {/* Pinned Bottom Settlement & Checkout Dock (Always reachable on Desktop) */}
-            <div
-              ref={checkoutFooterRef}
-              className="shrink-0 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5"
-            >
-              {/* Totals Strip + Quick Calculate / Hold Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={calculateMutation.isPending}
-                    onClick={() => calculateMutation.mutate()}
-                    className="h-7 gap-1 px-2.5 text-xs"
-                  >
-                    <Calculator className="size-3.5" aria-hidden="true" />
-                    <span>
-                      {calculateMutation.isPending || isAutoCalculating
-                        ? t.pos.calculating
-                        : t.pos.calculateTotals}
-                    </span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={parkSaleMutation.isPending}
-                    onClick={() => parkSaleMutation.mutate()}
-                    className="h-7 gap-1 px-2.5 text-xs"
-                  >
-                    <PauseCircle className="size-3.5" aria-hidden="true" />
-                    <span>{activeSaleId ? t.pos.updateParkedCart : t.pos.parkCurrentCart}</span>
-                  </Button>
-                </div>
-
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">
-                    {t.pos.grandTotal}
-                  </span>
-                  <span className="font-mono text-lg font-bold whitespace-nowrap text-[var(--accent-interactive)] tabular-nums">
-                    {preview
-                      ? formatMoneyDisplay(preview.grandTotal, currencyScale, currency)
-                      : formatMoneyDisplay("0", currencyScale, currency)}
-                  </span>
-                </div>
-              </div>
-
-              {normalizedDiscount ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control-web)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1 text-[11px] text-[var(--accent-interactive)]">
-                  <span className="font-medium">
-                    {t.pos.invoiceDiscount}:{" "}
-                    {normalizedDiscount.discountType === "PERCENTAGE"
-                      ? `${normalizedDiscount.discountValue}%`
-                      : formatMoneyDisplay(
-                          normalizedDiscount.discountValue,
-                          currencyScale,
-                          currency,
-                        )}
-                  </span>
-                  {normalizedDiscount.reason ? (
-                    <span className="opacity-80">{normalizedDiscount.reason}</span>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {preview ? (
-                <div className="space-y-1.5">
-                  <details className="text-[11px] text-[var(--text-secondary)]">
-                    <summary className="cursor-pointer font-medium hover:text-[var(--text-primary)]">
-                      {t.pos.effectiveDiscount}: {preview.effectiveDiscountPercent}% (
-                      {t.pos.roleCapLabel}: {preview.callerMaxDiscountPercent}%) ·{" "}
-                      {t.pos.catalogSubtotal}:{" "}
-                      {formatMoneyDisplay(preview.catalogSubtotal, currencyScale, currency)}
-                    </summary>
-                    <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 border-t border-[var(--border-subtle)] pt-1">
-                      <div className="flex justify-between">
-                        <span>{t.pos.linePriceAdjustments}</span>
-                        <span className="font-mono tabular-nums">
-                          -
-                          {formatMoneyDisplay(
-                            preview.linePriceReductionTotal,
-                            currencyScale,
-                            currency,
-                          )}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>{t.pos.invoiceDiscount}</span>
-                        <span className="font-mono tabular-nums">
-                          -{formatMoneyDisplay(preview.discountTotal, currencyScale, currency)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>{t.pos.tax}</span>
-                        <span className="font-mono tabular-nums">
-                          {formatMoneyDisplay(preview.taxTotal, currencyScale, currency)}
-                        </span>
-                      </div>
-                    </div>
-                  </details>
-
-                  {preview.lines.some((l) => !l.hasSufficientStock) ? (
-                    <Alert variant="destructive" className="py-1.5">
-                      <AlertTitle className="text-xs">{t.pos.insufficientStockTitle}</AlertTitle>
-                      <AlertDescription className="text-[11px]">
-                        {t.pos.insufficientStockDesc}
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-
-                  {preview.requiresDiscountOverride ? (
-                    <div className="rounded-[var(--radius-control)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-2 text-xs text-[var(--status-warning-fg)]">
-                      {overrideToken && overrideHash === preview.cartPayloadHash ? (
-                        <p className="font-medium text-[var(--status-success-fg)]">
-                          Override authorized by {overrideApprovedBy ?? "Manager"}.
-                        </p>
-                      ) : (
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px]">
-                            Discount exceeds role cap. Manager approval required.
-                          </span>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setOverrideModalOpen(true)}
-                          >
-                            Request Manager Override
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {/* Quick Payment Chips + Add Tender */}
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div
-                  role="group"
-                  aria-label={t.pos.quickPayLabel}
-                  data-testid="pos-payment-method-chips"
-                  className="flex flex-wrap gap-1"
-                >
-                  {(["CASH", "BANK_TRANSFER", "CARD", "CREDIT_NOTE"] as const).map((method) => {
-                    const active = activeTargetMethod === method;
-                    return (
-                      <button
-                        key={method}
-                        type="button"
-                        data-testid={`pos-chip-${method}`}
-                        aria-pressed={active}
-                        onClick={() => handleSelectQuickPayChip(method)}
-                        className={`min-h-[30px] rounded-[var(--radius-pill)] border px-2.5 py-0.5 text-[11px] leading-snug font-semibold transition-colors ${
-                          active
-                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        {t.pos.quickPayChips[method]}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-[11px]"
-                  onClick={() => {
-                    tenderCounterRef.current += 1;
-                    const nextKey = `tender-${tenderCounterRef.current}`;
-                    setTenders((prev) => [
-                      ...prev,
-                      {
-                        key: nextKey,
-                        paymentMethod: "BANK_TRANSFER",
-                        amount: "",
-                        referenceNo: "",
-                      },
-                    ]);
-                    setActiveTenderKey(nextKey);
-                  }}
-                >
-                  <CreditCard className="mr-1 size-3 shrink-0" aria-hidden="true" />+{" "}
-                  {t.actions.addTender}
-                </Button>
-              </div>
-
-              {hasWalletTender && (shopProfile?.kbzPayPhone || shopProfile?.wavePayPhone) ? (
-                <div
-                  data-testid="pos-wallet-receiver-box"
-                  className="rounded-[var(--radius-control)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]"
-                >
-                  <p className="flex items-center gap-1.5 font-semibold text-[var(--accent-interactive)]">
-                    <Smartphone className="size-3 shrink-0" aria-hidden="true" />
-                    <span>{t.pos.walletReceiverTitle}</span>
-                  </p>
-                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 font-mono font-medium">
-                    {shopProfile.kbzPayPhone ? (
-                      <span>
-                        KBZPay: {shopProfile.kbzPayPhone}
-                        {shopProfile.kbzPayName ? ` (${shopProfile.kbzPayName})` : ""}
-                      </span>
-                    ) : null}
-                    {shopProfile.wavePayPhone ? (
-                      <span>
-                        WavePay: {shopProfile.wavePayPhone}
-                        {shopProfile.wavePayName ? ` (${shopProfile.wavePayName})` : ""}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="max-h-36 space-y-1.5 overflow-y-auto">
-                {tenders.map((tender, idx) => (
-                  <div
-                    key={tender.key}
-                    onFocus={() => setActiveTenderKey(tender.key)}
-                    className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-control)] p-2"
-                  >
-                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-12">
-                      <div className="min-w-0 space-y-0.5 sm:col-span-5">
-                        <Label htmlFor={`tender-method-${tender.key}`} className="text-[11px]">
-                          {t.pos.tenderMethod} #{idx + 1}
-                        </Label>
-                        <Select
-                          id={`tender-method-${tender.key}`}
-                          value={tender.paymentMethod}
-                          onChange={(event) => {
-                            setActiveTenderKey(tender.key);
-                            setTenders((prev) =>
-                              prev.map((row) =>
-                                row.key === tender.key
-                                  ? { ...row, paymentMethod: event.target.value as PayMethod }
-                                  : row,
-                              ),
-                            );
-                          }}
-                        >
-                          <option value="CASH">{localizeStatus("CASH")}</option>
-                          <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-                          <option value="CARD">{localizeStatus("CARD")}</option>
-                          <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>
-                          <option value="LOYALTY">{localizeStatus("LOYALTY")}</option>
-                          <option value="OTHER">{localizeStatus("OTHER")}</option>
-                        </Select>
-                      </div>
-
-                      <div className="min-w-0 space-y-0.5 sm:col-span-7">
-                        <Label htmlFor={`tender-amount-${tender.key}`} className="text-[11px]">
-                          {t.pos.tenderAmount} #{idx + 1}
-                        </Label>
-                        <div className="flex items-center gap-1">
-                          <Input
-                            id={`tender-amount-${tender.key}`}
-                            inputMode="decimal"
-                            value={tender.amount}
-                            onChange={(event) =>
-                              setTenders((prev) =>
-                                prev.map((row) =>
-                                  row.key === tender.key
-                                    ? { ...row, amount: event.target.value }
-                                    : row,
-                                ),
-                              )
-                            }
-                            placeholder={preview?.grandTotal ?? "0"}
-                            className="h-8 min-w-[90px] flex-1 font-mono text-xs tabular-nums"
-                          />
-                          {preview ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              data-testid={`pos-exact-tender-${idx}`}
-                              onClick={() => handleFillExactTender(tender.key)}
-                              className="h-8 shrink-0 px-2.5 text-xs whitespace-nowrap"
-                            >
-                              {t.actions.exactAmount}
-                            </Button>
-                          ) : null}
-                          {tenders.length > 1 ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Remove tender ${idx + 1}`}
-                              onClick={() =>
-                                setTenders((prev) => prev.filter((row) => row.key !== tender.key))
-                              }
-                              className="size-7 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Label
-                        htmlFor={`tender-ref-${tender.key}`}
-                        className="shrink-0 text-[11px] text-[var(--text-secondary)]"
-                      >
-                        {t.pos.tenderReference} #{idx + 1}
-                      </Label>
-                      <Input
-                        id={`tender-ref-${tender.key}`}
-                        value={tender.referenceNo}
-                        onChange={(event) =>
-                          setTenders((prev) =>
-                            prev.map((row) =>
-                              row.key === tender.key
-                                ? { ...row, referenceNo: event.target.value }
-                                : row,
-                            ),
-                          )
-                        }
-                        placeholder="KBZPay / Slip / Ref #"
-                        className="h-7 w-full min-w-0 text-xs"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div
-                data-testid="pos-tender-settlement-summary"
-                className={`space-y-0.5 rounded-[var(--radius-control)] border px-3 py-1.5 text-xs ${
-                  settlementSummary.changeDue || settlementSummary.isSettledExact
-                    ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
-                    : settlementSummary.balanceDue
-                      ? "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]"
-                }`}
-              >
-                <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                  <span className="font-medium">{t.pos.paidTotal}</span>
-                  <span className="font-mono text-xs font-semibold tabular-nums">
-                    {formatMoneyDisplay(settlementSummary.paidTotal, currencyScale, currency)}
-                  </span>
-                </div>
-                {settlementSummary.changeDue ? (
-                  <div className="flex items-center justify-between border-t border-[var(--status-success-border)] pt-0.5 text-xs font-bold text-[var(--status-success-fg)]">
-                    <span>{t.pos.changeDue}</span>
-                    <span className="font-mono tabular-nums">
-                      {formatMoneyDisplay(settlementSummary.changeDue, currencyScale, currency)}
-                    </span>
-                  </div>
-                ) : null}
-                {settlementSummary.balanceDue ? (
-                  <div className="flex items-center justify-between border-t border-[var(--status-warning-border)] pt-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
-                    <span>{t.pos.balanceDue}</span>
-                    <span className="font-mono tabular-nums">
-                      {formatMoneyDisplay(settlementSummary.balanceDue, currencyScale, currency)}
-                    </span>
-                  </div>
-                ) : null}
-                {settlementSummary.isSettledExact ? (
-                  <p className="flex items-center gap-1.5 border-t border-[var(--status-success-border)] pt-0.5 text-[11px] font-semibold text-[var(--status-success-fg)]">
-                    <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
-                    <span>{t.pos.settledExact}</span>
-                  </p>
-                ) : null}
-              </div>
-
-              <Button
-                type="submit"
-                className="min-h-10 w-full rounded-[var(--radius-pill)] text-sm font-semibold"
-                disabled={checkoutMutation.isPending}
-              >
-                {checkoutMutation.isPending ? t.pos.processing : t.pos.completeCheckout}
-              </Button>
-            </div>
-          </Card>
-        </form>
+        {isTwoPane ? checkoutDockForm : null}
       </div>
 
-      {/* Mobile / Tablet Sticky Register Pill Bar (hidden once settlement controls enter viewport) */}
-      {!isCheckoutFooterVisible ? (
-        <div className="pointer-events-none fixed inset-x-3 bottom-3 z-20 flex justify-center lg:hidden">
-          <a
-            href="#pos-checkout-dock"
-            data-testid="pos-mobile-checkout-pill"
-            className="erp-mist-floating pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-[var(--radius-pill)] px-4 py-2 text-xs shadow-lg"
+      {/* Portrait Tablet / Mobile Floating Cart Summary Bar + Full-Height Cart Sheet */}
+      {!isTwoPane ? (
+        <>
+          {!effectiveCartSheetOpen ? (
+            <div className="pos-floating-bar pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center">
+              <button
+                type="button"
+                data-testid="pos-mobile-checkout-pill"
+                onClick={() => setCartSheetOpen(true)}
+                className="erp-mist-floating pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-[var(--radius-pill)] px-4 py-2.5 text-xs shadow-lg"
+              >
+                <span className="flex items-center gap-2 font-semibold text-[var(--text-primary)] tabular-nums">
+                  <ShoppingCart
+                    className="size-4 text-[var(--accent-interactive)]"
+                    aria-hidden="true"
+                  />
+                  <span>{cartItemCountLabel}</span>
+                </span>
+                <span className="flex items-center gap-2 font-mono font-bold text-[var(--accent-interactive)] tabular-nums">
+                  <span>
+                    {totalsState === "calculated" && effectivePreview
+                      ? formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, currency)
+                      : totalsState === "empty"
+                        ? formatMoneyDisplay("0", currencyScale, currency)
+                        : totalsState === "calculating"
+                          ? effectivePreview
+                            ? formatMoneyDisplay(
+                                effectivePreview.grandTotal,
+                                currencyScale,
+                                currency,
+                              )
+                            : t.pos.calculating
+                          : totalsState === "stale"
+                            ? t.pos.totalsOutdated
+                            : t.pos.totalsNotCalculated}
+                  </span>
+                  <span className="rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-3 py-1 font-sans text-[11px] font-semibold text-[var(--accent-primary-ink)]">
+                    {t.pos.openCartAction}
+                  </span>
+                </span>
+              </button>
+            </div>
+          ) : null}
+
+          <PosCartSheet
+            open={effectiveCartSheetOpen}
+            onClose={() => setCartSheetOpen(false)}
+            title={t.pos.activeCart}
+            itemCountLabel={cartItemCountLabel}
+            closeLabel={t.pos.closeCartSheet}
           >
-            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-              {cartLines.filter((r) => Boolean(r.productId)).length} {t.pos.activeCart}
-            </span>
-            <span className="flex items-center gap-2 font-mono font-bold text-[var(--accent-interactive)] tabular-nums">
-              {preview
-                ? formatMoneyDisplay(preview.grandTotal, currencyScale, currency)
-                : formatMoneyDisplay("0", currencyScale, currency)}
-              <span className="rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-2.5 py-0.5 font-sans text-[11px] font-semibold text-[var(--accent-primary-ink)]">
-                {t.pos.calculateTotals}
-              </span>
-            </span>
-          </a>
-        </div>
+            {checkoutDockForm}
+          </PosCartSheet>
+        </>
       ) : null}
 
       {/* Parked Carts Drawer */}

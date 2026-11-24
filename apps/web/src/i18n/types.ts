@@ -83,6 +83,10 @@ export interface ErpDictionary {
     readonly viewDisplayButton: string;
     readonly densityLabel: string;
     readonly myProfileLinkLabel: string;
+    readonly userMenuLabel: string;
+    readonly signOutConfirmTitle: string;
+    readonly signOutConfirmDesc: string;
+    readonly signingOut: string;
   };
   readonly auth: {
     readonly brandTitle: string;
@@ -183,8 +187,15 @@ export interface ErpDictionary {
   readonly dashboard: {
     readonly range7d: string;
     readonly range30d: string;
+    readonly range90d: string;
     readonly rangeMtd: string;
     readonly branchFilter: string;
+    readonly granularityDaily: string;
+    readonly granularityWeekly: string;
+    readonly granularityMonthly: string;
+    readonly metricRevenue: string;
+    readonly metricQuantity: string;
+    readonly metricColumnLabel: string;
     readonly kpis: {
       readonly netSales: string;
       readonly collectedPayments: string;
@@ -203,7 +214,16 @@ export interface ErpDictionary {
       readonly dailyTrendDesc: string;
       readonly paymentMixTitle: string;
       readonly paymentMixDesc: string;
+      readonly totalCollectedLabel: string;
       readonly topProductsTitle: string;
+      readonly inventoryHealthTitle: string;
+      readonly inventoryHealthDesc: string;
+      readonly normalStockLabel: string;
+      readonly lowStockLabel: string;
+      readonly outOfStockLabel: string;
+      readonly totalSkusLabel: string;
+      readonly skusSuffix: string;
+      readonly clickToFilterHint: string;
       readonly lowStockTitle: string;
       readonly recentInvoicesTitle: string;
       readonly quickLaunchpadTitle: string;
@@ -392,6 +412,18 @@ export interface ErpDictionary {
     readonly inspectorTitle: string;
     readonly inspectorDesc: string;
     readonly inCartBadge: string;
+    readonly openCartAction: string;
+    readonly cartItemSingular: string;
+    readonly cartItemsSuffix: string;
+    readonly editLineDetails: string;
+    readonly hideLineDetails: string;
+    readonly catalogPriceLabel: string;
+    readonly lineDiscountCue: string;
+    readonly closeCartSheet: string;
+    readonly totalsNotCalculated: string;
+    readonly totalsOutdated: string;
+    readonly totalsPendingHint: string;
+    readonly selectProductHint: string;
   };
   readonly receipt: {
     readonly modalTitleFallback: string;

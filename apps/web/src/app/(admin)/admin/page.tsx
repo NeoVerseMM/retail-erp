@@ -21,12 +21,17 @@ import {
 } from "lucide-react";
 import { getVisibleDomainGroups, getVisibleModules } from "@/components/erp-shell/erp-navigation";
 import {
+  buildPaymentMixSlices,
+  computeInventoryHealth,
+  DashboardDonutChart,
+  DashboardTopProductsChart,
   DashboardTrendChart,
   EmptyState,
   MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
+  type DonutSliceItem,
 } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -40,7 +45,7 @@ import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 
-type DatePreset = "7D" | "30D" | "MTD";
+type DatePreset = "7D" | "30D" | "90D" | "MTD";
 
 function formatLocalIsoDate(date: Date): string {
   const y = date.getFullYear();
@@ -60,6 +65,11 @@ function resolveDateRange(preset: DatePreset): {
     start.setDate(now.getDate() - 6);
     return { fromDate: formatLocalIsoDate(start), toDate };
   }
+  if (preset === "90D") {
+    const start = new Date(now);
+    start.setDate(now.getDate() - 89);
+    return { fromDate: formatLocalIsoDate(start), toDate };
+  }
   if (preset === "MTD") {
     const start = new Date(now.getFullYear(), now.getMonth(), 1);
     return { fromDate: formatLocalIsoDate(start), toDate };
@@ -67,25 +77,6 @@ function resolveDateRange(preset: DatePreset): {
   const start = new Date(now);
   start.setDate(now.getDate() - 29);
   return { fromDate: formatLocalIsoDate(start), toDate };
-}
-
-function computeBarPercent(amountStr: string, maxDec: ReturnType<typeof toDecimal>): string {
-  try {
-    if (!maxDec.gt(0)) {
-      return "0";
-    }
-    const val = toDecimal(amountStr);
-    if (val.lte(0)) {
-      return "0";
-    }
-    const pct = val.div(maxDec).mul(100).toDecimalPlaces(1);
-    if (pct.gte(100)) {
-      return "100";
-    }
-    return pct.gt(2) ? pct.toFixed(1) : "2";
-  } catch {
-    return "0";
-  }
 }
 
 export default function AdminDashboardPage() {
@@ -136,6 +127,55 @@ export default function AdminDashboardPage() {
     },
   });
 
+  const inventoryHealthQuery = useQuery({
+    queryKey: ["dashboard-inventory-health", { branchId }],
+    enabled: Boolean(session) && canReadReports,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/reports/inventory-valuation", {
+        params: {
+          query: {
+            page: 1,
+            limit: 100,
+            sortOrder: "asc",
+            lowStockOnly: false,
+            ...(branchId ? { branchId } : {}),
+          },
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to load inventory health."));
+      }
+      return data;
+    },
+  });
+
+  const needsLowStockPage =
+    Boolean(inventoryHealthQuery.data) &&
+    (inventoryHealthQuery.data?.summary.totalSkus ?? 0) > 100 &&
+    (inventoryHealthQuery.data?.summary.lowStockCount ?? 0) > 0;
+
+  const inventoryLowOnlyQuery = useQuery({
+    queryKey: ["dashboard-inventory-health-low-only", { branchId }],
+    enabled: Boolean(session) && canReadReports && needsLowStockPage,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/reports/inventory-valuation", {
+        params: {
+          query: {
+            page: 1,
+            limit: 100,
+            sortOrder: "asc",
+            lowStockOnly: true,
+            ...(branchId ? { branchId } : {}),
+          },
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to load low-stock breakdown."));
+      }
+      return data;
+    },
+  });
+
   if (!session?.tenant) {
     return null;
   }
@@ -148,18 +188,79 @@ export default function AdminDashboardPage() {
 
   const dailyTrend = dashboardQuery.data?.dailyTrend ?? [];
   const paymentMix = dashboardQuery.data?.paymentMix ?? [];
-
-  let paymentMixMax = toDecimal("0");
-  for (const item of paymentMix) {
-    try {
-      const dec = toDecimal(item.amount);
-      if (dec.gt(paymentMixMax)) {
-        paymentMixMax = dec;
-      }
-    } catch {
-      // Ignore invalid numeric payload.
+  const paymentMixBreakdown = buildPaymentMixSlices(paymentMix, (method) => {
+    if (
+      method === "CASH" ||
+      method === "BANK_TRANSFER" ||
+      method === "CARD" ||
+      method === "CREDIT_NOTE"
+    ) {
+      return t.pos.quickPayChips[method];
     }
-  }
+    return localizeStatus(method);
+  });
+
+  const paymentMixDonutSlices: readonly DonutSliceItem[] = paymentMixBreakdown.slices.map(
+    (slice) => ({
+      id: slice.method,
+      label: slice.label,
+      valueDisplay: formatMoneyDisplay(slice.amount, currencyScale, currency),
+      percent: slice.percent,
+      numericWeight: (() => {
+        try {
+          return toDecimal(slice.amount).toNumber();
+        } catch {
+          return 0;
+        }
+      })(),
+      colorVar: slice.colorVar,
+    }),
+  );
+
+  const inventoryValuation = inventoryHealthQuery.data;
+  const inventoryHealthRows = needsLowStockPage
+    ? (inventoryLowOnlyQuery.data?.data ?? inventoryValuation?.data ?? [])
+    : (inventoryValuation?.data ?? []);
+  const inventoryHealth = inventoryValuation
+    ? computeInventoryHealth({
+        totalSkus: inventoryValuation.summary.totalSkus,
+        lowStockCount: inventoryValuation.summary.lowStockCount,
+        rows: inventoryHealthRows,
+      })
+    : null;
+
+  const inventoryBranchParam = branchId ? `&branchId=${encodeURIComponent(branchId)}` : "";
+  const inventoryHealthDonutSlices: readonly DonutSliceItem[] = inventoryHealth
+    ? [
+        {
+          id: "normal",
+          label: t.dashboard.sections.normalStockLabel,
+          valueDisplay: `${inventoryHealth.normalCount} ${t.dashboard.sections.skusSuffix}`,
+          percent: inventoryHealth.normalPercent,
+          numericWeight: inventoryHealth.normalCount,
+          colorVar: "var(--status-success-fg)",
+          href: `/admin/inventory?stock=normal${inventoryBranchParam}`,
+        },
+        {
+          id: "low",
+          label: t.dashboard.sections.lowStockLabel,
+          valueDisplay: `${inventoryHealth.lowStockCount} ${t.dashboard.sections.skusSuffix}`,
+          percent: inventoryHealth.lowStockPercent,
+          numericWeight: inventoryHealth.lowStockCount,
+          colorVar: "var(--status-warning-fg)",
+          href: `/admin/inventory?stock=low${inventoryBranchParam}`,
+        },
+        {
+          id: "out",
+          label: t.dashboard.sections.outOfStockLabel,
+          valueDisplay: `${inventoryHealth.outOfStockCount} ${t.dashboard.sections.skusSuffix}`,
+          percent: inventoryHealth.outOfStockPercent,
+          numericWeight: inventoryHealth.outOfStockCount,
+          colorVar: "var(--status-danger-fg)",
+          href: `/admin/inventory?stock=out${inventoryBranchParam}`,
+        },
+      ]
+    : [];
 
   const dashboard = dashboardQuery.data;
 
@@ -322,13 +423,15 @@ export default function AdminDashboardPage() {
           canReadReports ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <div role="group" aria-label="Date range" className="erp-segmented shrink-0">
-                {(["7D", "30D", "MTD"] as const).map((preset) => {
+                {(["7D", "30D", "90D", "MTD"] as const).map((preset) => {
                   const presetLabel =
                     preset === "7D"
                       ? t.dashboard.range7d
                       : preset === "30D"
                         ? t.dashboard.range30d
-                        : t.dashboard.rangeMtd;
+                        : preset === "90D"
+                          ? t.dashboard.range90d
+                          : t.dashboard.rangeMtd;
                   const active = datePreset === preset;
                   return (
                     <button
@@ -356,7 +459,7 @@ export default function AdminDashboardPage() {
                     aria-label={t.dashboard.branchFilter}
                     value={branchId}
                     onChange={(event) => setBranchId(event.target.value)}
-                    className="w-44"
+                    className="w-48 sm:w-52"
                   >
                     <option value="">{t.common.allBranches}</option>
                     {(branchesQuery.data ?? []).map((b) => (
@@ -474,7 +577,7 @@ export default function AdminDashboardPage() {
                           <p className="text-xs font-medium text-[var(--text-secondary)]">
                             {heroSalesKpi.label}
                           </p>
-                          <p className="text-2xl font-bold tracking-tight whitespace-nowrap text-[var(--text-primary)] tabular-nums sm:text-[1.75rem]">
+                          <p className="text-xl font-bold tracking-tight whitespace-nowrap text-[var(--text-primary)] tabular-nums sm:text-[1.625rem]">
                             {heroSalesKpi.value}
                           </p>
                           <p className="text-xs text-[var(--text-muted)]">{heroSalesKpi.hint}</p>
@@ -540,7 +643,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-                <Card variant="worklist" className="lg:col-span-8">
+                <Card variant="worklist" className="lg:col-span-7 xl:col-span-8">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                       <TrendingUp className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -558,11 +661,14 @@ export default function AdminDashboardPage() {
                       salesLabel={t.dashboard.sections.salesLegend}
                       collectionsLabel={t.dashboard.kpis.collectedPayments}
                       expensesLabel={t.dashboard.sections.expensesLegend}
+                      dailyLabel={t.dashboard.granularityDaily}
+                      weeklyLabel={t.dashboard.granularityWeekly}
+                      monthlyLabel={t.dashboard.granularityMonthly}
                     />
                   </CardContent>
                 </Card>
 
-                <Card variant="worklist" className="lg:col-span-4">
+                <Card variant="worklist" className="lg:col-span-5 xl:col-span-4">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                       <BarChart3 className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -570,37 +676,24 @@ export default function AdminDashboardPage() {
                     </CardTitle>
                     <CardDescription>{t.dashboard.sections.paymentMixDesc}</CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-2.5">
-                    {paymentMix.length === 0 ? (
-                      <EmptyState title={t.common.noData} />
-                    ) : (
-                      paymentMix.map((item) => {
-                        const widthPct = computeBarPercent(item.amount, paymentMixMax);
-                        return (
-                          <div key={item.method} className="space-y-1">
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="font-medium text-[var(--text-secondary)]">
-                                {localizeStatus(item.method)} ({item.count})
-                              </span>
-                              <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                                {formatMoneyDisplay(item.amount, currencyScale, currency)}
-                              </span>
-                            </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
-                              <div
-                                style={{ width: `${widthPct}%` }}
-                                className="h-full rounded-[var(--radius-pill)] bg-[var(--accent-teal)]"
-                              />
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
+                  <CardContent>
+                    <DashboardDonutChart
+                      testId="dashboard-payment-mix-chart"
+                      ariaLabel={t.dashboard.sections.paymentMixTitle}
+                      slices={paymentMixDonutSlices}
+                      centerLabel={t.dashboard.sections.totalCollectedLabel}
+                      centerValue={formatMoneyDisplay(
+                        paymentMixBreakdown.totalAmount,
+                        currencyScale,
+                        currency,
+                      )}
+                      emptyLabel={t.common.noData}
+                    />
                   </CardContent>
                 </Card>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <Card variant="worklist">
                   <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
                     <CardTitle id="dash-top-products-heading" className="text-base">
@@ -608,150 +701,150 @@ export default function AdminDashboardPage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
-                    {dashboard.topProducts.length === 0 ? (
-                      <div className="p-4">
-                        <EmptyState title={t.common.noData} />
-                      </div>
-                    ) : (
-                      <ResponsiveTableWrapper
-                        headingId="dash-top-products-heading"
-                        mode="scroll"
-                        flush
-                      >
-                        <table className="responsive-table dashboard-compact-table">
-                          <thead>
-                            <tr>
-                              <th scope="col">{t.table.name}</th>
-                              <th scope="col" className="text-right">
-                                {t.table.quantity}
-                              </th>
-                              <th scope="col" className="text-right">
-                                {t.table.total}
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {dashboard.topProducts.map((prod) => {
-                              const label = formatBilingualName(prod.name, prod.nameSecondary);
-                              return (
-                                <tr key={prod.productId}>
-                                  <td data-label={t.table.name} className="min-w-[10rem]">
-                                    <div className="font-medium text-[var(--text-primary)]">
-                                      {label.primary}
-                                    </div>
-                                    {label.secondary ? (
-                                      <div className="text-xs text-[var(--text-muted)]">
-                                        {label.secondary}
-                                      </div>
-                                    ) : null}
-                                    <div className="erp-surface-subtle mt-0.5 inline-block rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-[var(--text-secondary)]">
-                                      {prod.sku}
-                                    </div>
-                                  </td>
-                                  <td
-                                    data-label={t.table.quantity}
-                                    className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
-                                  >
-                                    {formatQuantityDisplay(
-                                      prod.quantitySold,
-                                      quantityScale,
-                                      prod.baseUnitName,
-                                    )}
-                                  </td>
-                                  <td
-                                    data-label={t.table.total}
-                                    className="text-right font-semibold whitespace-nowrap tabular-nums"
-                                  >
-                                    {formatMoneyDisplay(prod.netRevenue, currencyScale, currency)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </ResponsiveTableWrapper>
-                    )}
+                    <DashboardTopProductsChart
+                      products={dashboard.topProducts}
+                      currency={currency}
+                      currencyScale={currencyScale}
+                      quantityScale={quantityScale}
+                      formatBilingualName={formatBilingualName}
+                      headingId="dash-top-products-heading"
+                      productLabel={t.table.name}
+                      metricColumnLabel={t.dashboard.metricColumnLabel}
+                      revenueLabel={t.dashboard.metricRevenue}
+                      quantityLabel={t.dashboard.metricQuantity}
+                      emptyLabel={t.common.noData}
+                    />
                   </CardContent>
                 </Card>
 
                 <Card variant="worklist">
                   <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] py-2.5">
-                    <CardTitle
-                      id="dash-low-stock-heading"
-                      className="flex items-center gap-2 text-base"
-                    >
-                      <AlertTriangle
-                        className="size-4 text-[var(--status-warning-fg)]"
-                        aria-hidden="true"
-                      />
-                      {t.dashboard.sections.lowStockTitle}
-                    </CardTitle>
+                    <div>
+                      <CardTitle
+                        id="dash-low-stock-heading"
+                        className="flex items-center gap-2 text-base"
+                      >
+                        <Package
+                          className="size-4 text-[var(--accent-interactive)]"
+                          aria-hidden="true"
+                        />
+                        {t.dashboard.sections.inventoryHealthTitle}
+                      </CardTitle>
+                      <CardDescription>{t.dashboard.sections.inventoryHealthDesc}</CardDescription>
+                    </div>
                     <Link
                       href="/admin/inventory"
-                      className="text-xs font-medium text-[var(--accent-interactive)] hover:underline"
+                      className="shrink-0 text-xs font-medium text-[var(--accent-interactive)] hover:underline"
                     >
                       {t.dashboard.sections.viewInventory}
                     </Link>
                   </CardHeader>
-                  <CardContent className="p-0">
-                    {dashboard.lowStockItems.length === 0 ? (
-                      <div className="p-4">
+                  <CardContent className="space-y-3 p-0">
+                    <div className="px-4 pt-3">
+                      {inventoryHealthQuery.error ? (
+                        <Alert variant="destructive">
+                          <AlertTitle>{t.dashboard.sections.inventoryHealthTitle}</AlertTitle>
+                          <AlertDescription>{inventoryHealthQuery.error.message}</AlertDescription>
+                        </Alert>
+                      ) : inventoryHealthQuery.isLoading ? (
+                        <div className="h-36 animate-pulse rounded-[var(--radius-control)] bg-[var(--bg-surface-muted)]" />
+                      ) : inventoryHealth ? (
+                        <div className="space-y-2">
+                          <DashboardDonutChart
+                            testId="dashboard-inventory-health-chart"
+                            ariaLabel={t.dashboard.sections.inventoryHealthTitle}
+                            slices={inventoryHealthDonutSlices}
+                            centerLabel={t.dashboard.sections.totalSkusLabel}
+                            centerValue={String(inventoryHealth.totalSkus)}
+                            emptyLabel={t.common.noData}
+                          />
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            {t.dashboard.sections.clickToFilterHint}
+                          </p>
+                        </div>
+                      ) : (
                         <EmptyState title={t.common.noData} />
+                      )}
+                    </div>
+
+                    <div className="border-t border-[var(--border-subtle)]">
+                      <div className="flex items-center justify-between px-4 py-2">
+                        <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                          <AlertTriangle
+                            className="size-3.5 text-[var(--status-warning-fg)]"
+                            aria-hidden="true"
+                          />
+                          {t.dashboard.sections.lowStockTitle}
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                          {dashboard.lowStockItems.length}
+                        </span>
                       </div>
-                    ) : (
-                      <ResponsiveTableWrapper
-                        headingId="dash-low-stock-heading"
-                        mode="scroll"
-                        flush
-                      >
-                        <table className="responsive-table dashboard-compact-table">
-                          <thead>
-                            <tr>
-                              <th scope="col">{t.table.branch}</th>
-                              <th scope="col">{t.table.name}</th>
-                              <th scope="col" className="text-right">
-                                {t.table.stock}
-                              </th>
-                              <th scope="col" className="text-right">
-                                Reorder
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {dashboard.lowStockItems.map((item) => {
-                              const label = formatBilingualName(item.name, item.nameSecondary);
-                              return (
-                                <tr key={`${item.branchId}-${item.productId}`}>
-                                  <td data-label={t.table.branch} className="text-xs">
-                                    {item.branchName}
-                                  </td>
-                                  <td data-label={t.table.name}>
-                                    <div className="font-medium text-[var(--text-primary)]">
-                                      {label.primary}
-                                    </div>
-                                    <div className="font-mono text-xs whitespace-nowrap text-[var(--text-muted)]">
-                                      {item.sku}
-                                    </div>
-                                  </td>
-                                  <td
-                                    data-label={t.table.stock}
-                                    className="text-right font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums"
-                                  >
-                                    {formatQuantityDisplay(item.quantityOnHand, quantityScale)}
-                                  </td>
-                                  <td
-                                    data-label="Reorder"
-                                    className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
-                                  >
-                                    {formatQuantityDisplay(item.reorderLevel, quantityScale)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </ResponsiveTableWrapper>
-                    )}
+
+                      {dashboard.lowStockItems.length === 0 ? (
+                        <div className="px-4 pb-3">
+                          <EmptyState title={t.common.noData} />
+                        </div>
+                      ) : (
+                        <ResponsiveTableWrapper
+                          headingId="dash-low-stock-heading"
+                          mode="scroll"
+                          flush
+                        >
+                          <table className="responsive-table dashboard-compact-table">
+                            <thead>
+                              <tr>
+                                <th scope="col">{t.table.branch}</th>
+                                <th scope="col" className="min-w-[140px]">
+                                  {t.table.name}
+                                </th>
+                                <th scope="col" className="text-right">
+                                  {t.table.stock}
+                                </th>
+                                <th scope="col" className="text-right">
+                                  Reorder
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {dashboard.lowStockItems.map((item) => {
+                                const label = formatBilingualName(item.name, item.nameSecondary);
+                                return (
+                                  <tr key={`${item.branchId}-${item.productId}`}>
+                                    <td
+                                      data-label={t.table.branch}
+                                      className="text-xs whitespace-nowrap"
+                                    >
+                                      {item.branchName}
+                                    </td>
+                                    <td data-label={t.table.name} className="min-w-[140px]">
+                                      <div className="font-medium text-[var(--text-primary)]">
+                                        {label.primary}
+                                      </div>
+                                      <div className="font-mono text-xs whitespace-nowrap text-[var(--text-muted)]">
+                                        {item.sku}
+                                      </div>
+                                    </td>
+                                    <td
+                                      data-label={t.table.stock}
+                                      className="text-right font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums"
+                                    >
+                                      {formatQuantityDisplay(item.quantityOnHand, quantityScale)}
+                                    </td>
+                                    <td
+                                      data-label="Reorder"
+                                      className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                    >
+                                      {formatQuantityDisplay(item.reorderLevel, quantityScale)}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </ResponsiveTableWrapper>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               </div>
@@ -787,7 +880,9 @@ export default function AdminDashboardPage() {
                         <thead>
                           <tr>
                             <th scope="col">Invoice #</th>
-                            <th scope="col">{t.table.customer}</th>
+                            <th scope="col" className="min-w-[160px]">
+                              {t.table.customer}
+                            </th>
                             <th scope="col">{t.table.date}</th>
                             <th scope="col">{t.table.status}</th>
                             <th scope="col" className="text-right">
@@ -818,7 +913,7 @@ export default function AdminDashboardPage() {
                                     {inv.invoiceNumber}
                                   </Link>
                                 </td>
-                                <td data-label={t.table.customer}>
+                                <td data-label={t.table.customer} className="min-w-[160px]">
                                   <div className="font-medium text-[var(--text-primary)]">
                                     {customerLabel.primary}
                                   </div>

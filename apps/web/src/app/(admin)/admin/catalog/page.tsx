@@ -1,5 +1,6 @@
 "use client";
 
+import type { components } from "@retail-erp/api-client";
 import { multiplyMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Boxes, Layers, Plus, Ruler, Tag } from "lucide-react";
@@ -29,6 +30,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type CatalogTab = "products" | "taxonomy";
+type ProductSummaryRow = components["schemas"]["ProductSummaryDto"];
 
 function computeGrossMarginPercent(sellingPrice: string, averageCost: string): string | null {
   try {
@@ -64,6 +66,9 @@ export default function CatalogPage() {
   const [productsPage, setProductsPage] = useState(1);
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [recentCreatedProducts, setRecentCreatedProducts] = useState<readonly ProductSummaryRow[]>(
+    [],
+  );
 
   // Create Product Form state
   const [sku, setSku] = useState("");
@@ -199,6 +204,10 @@ export default function CatalogPage() {
       setDefaultSellingPrice("");
       setCreateDrawerOpen(false);
       setFeedbackError(null);
+      setRecentCreatedProducts((prev) => [
+        created,
+        ...prev.filter((item) => item.id !== created.id),
+      ]);
       const message = `Created product ${created.sku} — ${created.name}.`;
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
@@ -367,7 +376,14 @@ export default function CatalogPage() {
     return <PermissionDeniedAlert permission="products.read" />;
   }
 
-  const products = productsQuery.data?.data ?? [];
+  const queriedProducts = productsQuery.data?.data ?? [];
+  const pinnedRecentProducts =
+    productsPage === 1 && !searchTerm.trim() && !categoryFilter
+      ? recentCreatedProducts.filter(
+          (recent) => !queriedProducts.some((row) => row.id === recent.id),
+        )
+      : [];
+  const products = [...pinnedRecentProducts, ...queriedProducts];
   const productsMeta = productsQuery.data?.meta;
   const categories = categoriesQuery.data ?? [];
   const brands = brandsQuery.data ?? [];
@@ -534,7 +550,7 @@ export default function CatalogPage() {
                   <Select
                     id="product-category-filter"
                     aria-label="Filter by category"
-                    className="w-44"
+                    className="w-full sm:w-52"
                     value={categoryFilter}
                     onChange={(event) => {
                       setCategoryFilter(event.target.value);
@@ -579,19 +595,19 @@ export default function CatalogPage() {
               <>
                 <ResponsiveTableWrapper
                   headingId="product-catalog-heading"
-                  mode="scroll"
+                  mode="stack"
                   flush
                   stickyHeader
                 >
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>{t.table.sku}</th>
-                        <th>{t.table.name}</th>
-                        <th>{t.table.unit}</th>
-                        <th>{t.table.price}</th>
-                        <th>WAC Cost</th>
-                        <th className="text-end">{t.table.actions}</th>
+                        <th className="min-w-[110px]">{t.table.sku}</th>
+                        <th className="min-w-[220px]">{t.table.name}</th>
+                        <th className="min-w-[115px]">{t.table.unit}</th>
+                        <th className="min-w-[130px]">{t.table.price}</th>
+                        <th className="min-w-[115px]">WAC Cost</th>
+                        <th className="min-w-[130px] text-end">{t.table.actions}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -605,59 +621,74 @@ export default function CatalogPage() {
                           <tr key={product.id}>
                             <td
                               data-label={t.table.sku}
-                              className="font-mono text-xs font-semibold whitespace-nowrap"
+                              className="min-w-[110px] font-mono text-xs font-semibold whitespace-nowrap"
                             >
                               {product.sku}
                             </td>
-                            <td data-label={t.table.name}>
-                              <div className="font-medium text-[var(--text-primary)]">
-                                {prodLabel.primary}
-                              </div>
-                              {prodLabel.secondary ? (
-                                <div className="text-xs text-[var(--text-secondary)]">
-                                  {prodLabel.secondary}
+                            <td data-label={t.table.name} className="min-w-[220px]">
+                              <div className="min-w-0">
+                                <div className="font-medium text-[var(--text-primary)]">
+                                  {prodLabel.primary}
                                 </div>
-                              ) : null}
-                              <div className="text-xs text-[var(--text-muted)]">
-                                {product.categoryName ?? "Uncategorized"} ·{" "}
-                                {product.brandName ?? "No brand"}
+                                {prodLabel.secondary ? (
+                                  <div className="text-xs text-[var(--text-secondary)]">
+                                    {prodLabel.secondary}
+                                  </div>
+                                ) : null}
+                                <div className="text-xs text-[var(--text-muted)]">
+                                  {product.categoryName ?? "Uncategorized"} ·{" "}
+                                  {product.brandName ?? "No brand"}
+                                </div>
                               </div>
                             </td>
-                            <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
-                              <span className="font-mono font-semibold text-[var(--text-primary)]">
-                                {product.baseUnitCode}
-                              </span>{" "}
-                              <span className="text-[var(--text-muted)]">
-                                ({product.baseUnitAllowsDecimal ? "Decimal" : "Integer"})
-                              </span>
-                            </td>
-                            <td data-label={t.table.price} className="whitespace-nowrap">
-                              <div className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
-                                {formatMoneyDisplay(
-                                  product.defaultSellingPrice,
-                                  currencyScale,
-                                  currency,
-                                )}
+                            <td
+                              data-label={t.table.unit}
+                              className="min-w-[115px] text-xs whitespace-nowrap"
+                            >
+                              <div>
+                                <span className="font-mono font-semibold text-[var(--text-primary)]">
+                                  {product.baseUnitCode}
+                                </span>{" "}
+                                <span className="text-[var(--text-muted)]">
+                                  ({product.baseUnitAllowsDecimal ? "Decimal" : "Integer"})
+                                </span>
                               </div>
-                              {marginPct ? (
-                                <div
-                                  className={`font-mono text-[11px] tabular-nums ${
-                                    toDecimal(marginPct).gte(0)
-                                      ? "text-[var(--status-success-fg)]"
-                                      : "text-[var(--status-danger-fg)]"
-                                  }`}
-                                >
-                                  {marginPct}% margin
+                            </td>
+                            <td
+                              data-label={t.table.price}
+                              className="min-w-[130px] whitespace-nowrap"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                                  {formatMoneyDisplay(
+                                    product.defaultSellingPrice,
+                                    currencyScale,
+                                    currency,
+                                  )}
                                 </div>
-                              ) : null}
+                                {marginPct ? (
+                                  <div
+                                    className={`font-mono text-[11px] tabular-nums ${
+                                      toDecimal(marginPct).gte(0)
+                                        ? "text-[var(--status-success-fg)]"
+                                        : "text-[var(--status-danger-fg)]"
+                                    }`}
+                                  >
+                                    {marginPct}% margin
+                                  </div>
+                                ) : null}
+                              </div>
                             </td>
                             <td
                               data-label="WAC Cost"
-                              className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                              className="min-w-[115px] font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                             >
                               {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
                             </td>
-                            <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                            <td
+                              data-label={t.table.actions}
+                              className="min-w-[130px] whitespace-nowrap text-end"
+                            >
                               <Button
                                 type="button"
                                 size="sm"
@@ -752,7 +783,7 @@ export default function CatalogPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.name}</th>
+                          <th className="min-w-[150px]">{t.table.name}</th>
                           <th>{t.table.status}</th>
                         </tr>
                       </thead>
@@ -761,15 +792,17 @@ export default function CatalogPage() {
                           const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
                           return (
                             <tr key={cat.id}>
-                              <td data-label={t.table.name}>
-                                <div className="font-medium text-[var(--text-primary)]">
-                                  {catLabel.primary}
-                                </div>
-                                {catLabel.secondary ? (
-                                  <div className="text-xs text-[var(--text-muted)]">
-                                    {catLabel.secondary}
+                              <td data-label={t.table.name} className="min-w-[150px]">
+                                <div className="min-w-0">
+                                  <div className="font-medium text-[var(--text-primary)]">
+                                    {catLabel.primary}
                                   </div>
-                                ) : null}
+                                  {catLabel.secondary ? (
+                                    <div className="text-xs text-[var(--text-muted)]">
+                                      {catLabel.secondary}
+                                    </div>
+                                  ) : null}
+                                </div>
                               </td>
                               <td data-label={t.table.status}>
                                 <StatusBadge status="ACTIVE" label={t.common.active} />
@@ -825,7 +858,7 @@ export default function CatalogPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.name}</th>
+                          <th className="min-w-[150px]">{t.table.name}</th>
                           <th>{t.table.status}</th>
                         </tr>
                       </thead>
@@ -834,15 +867,17 @@ export default function CatalogPage() {
                           const brandLabel = formatBilingualName(brand.name, brand.nameSecondary);
                           return (
                             <tr key={brand.id}>
-                              <td data-label={t.table.name}>
-                                <div className="font-medium text-[var(--text-primary)]">
-                                  {brandLabel.primary}
-                                </div>
-                                {brandLabel.secondary ? (
-                                  <div className="text-xs text-[var(--text-muted)]">
-                                    {brandLabel.secondary}
+                              <td data-label={t.table.name} className="min-w-[150px]">
+                                <div className="min-w-0">
+                                  <div className="font-medium text-[var(--text-primary)]">
+                                    {brandLabel.primary}
                                   </div>
-                                ) : null}
+                                  {brandLabel.secondary ? (
+                                    <div className="text-xs text-[var(--text-muted)]">
+                                      {brandLabel.secondary}
+                                    </div>
+                                  ) : null}
+                                </div>
                               </td>
                               <td data-label={t.table.status}>
                                 <StatusBadge status="ACTIVE" label={t.common.active} />

@@ -33,16 +33,16 @@ async function resetDuwunOwnerPreferences(apiRequest: APIRequestContext): Promis
 }
 
 async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
-  const popover = page.getByTestId("header-view-display-popover");
+  const popover = page.getByTestId("header-user-menu-popover");
   if (!(await popover.isVisible())) {
-    await page.getByTestId("header-view-display-trigger").click();
+    await page.getByTestId("header-user-menu-trigger").click();
     await expect(popover).toBeVisible();
   }
   return popover;
 }
 
 async function closeViewDisplayIfOpen(page: Page): Promise<void> {
-  const popover = page.getByTestId("header-view-display-popover");
+  const popover = page.getByTestId("header-user-menu-popover");
   if (await popover.isVisible()) {
     await page.keyboard.press("Escape");
     await expect(popover).not.toBeVisible();
@@ -73,6 +73,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.waitForURL("**/admin");
 
     await expect(page.getByRole("heading", { name: "Shop Overview", level: 1 })).toBeVisible();
+    await expect(page.getByTestId("header-user-initials")).not.toHaveText("");
     await expect(page.getByText("Duwun Star", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/ဓူ၀ံကြယ် လျှပ်စစ်နှင.* အီလက်ထရောနစ် ပစ္စည်းဆိုင်/).first()).toBeVisible();
 
@@ -178,6 +179,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     preferencesRestoredInUi = true;
 
     // 4. Switch workspace from duwun-star (LIVE) to duwun-star-demo (DEMO), verify amber DEMO banner & Dashboard KPIs, then trigger Reset Demo Data
+    await ensureViewDisplayOpen(page);
     const wsSelect = page.getByTestId("header-workspace-switcher");
     await expect(wsSelect).toBeVisible();
     const demoTenantId = await wsSelect.evaluate((el) => {

@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeNegotiatedDiscountPercent,
+  deriveCartTotalsState,
+  formatCartItemCountLabel,
+  stepQuantity,
+} from "./pos-helpers";
+
+describe("pos-helpers", () => {
+  describe("formatCartItemCountLabel", () => {
+    it("formats 0, 1, 2, and 12 items in English", () => {
+      expect(formatCartItemCountLabel(0, "item", "items")).toBe("0 items");
+      expect(formatCartItemCountLabel(1, "item", "items")).toBe("1 item");
+      expect(formatCartItemCountLabel(2, "item", "items")).toBe("2 items");
+      expect(formatCartItemCountLabel(12, "item", "items")).toBe("12 items");
+    });
+
+    it("formats 0, 1, 2, and 12 items in Myanmar", () => {
+      expect(formatCartItemCountLabel(0, "မျိုး", "မျိုး")).toBe("0 မျိုး");
+      expect(formatCartItemCountLabel(1, "မျိုး", "မျိုး")).toBe("1 မျိုး");
+      expect(formatCartItemCountLabel(2, "မျိုး", "မျိုး")).toBe("2 မျိုး");
+      expect(formatCartItemCountLabel(12, "မျိုး", "မျိုး")).toBe("12 မျိုး");
+    });
+  });
+
+  describe("deriveCartTotalsState", () => {
+    it("returns empty when no items are selected", () => {
+      expect(
+        deriveCartTotalsState({
+          itemCount: 0,
+          hasPreview: true,
+          isFresh: true,
+          isCalculating: false,
+        }),
+      ).toBe("empty");
+    });
+
+    it("returns calculated when a fresh server preview matches current inputs", () => {
+      expect(
+        deriveCartTotalsState({
+          itemCount: 2,
+          hasPreview: true,
+          isFresh: true,
+          isCalculating: false,
+        }),
+      ).toBe("calculated");
+    });
+
+    it("returns calculating while awaiting server preview updates", () => {
+      expect(
+        deriveCartTotalsState({
+          itemCount: 1,
+          hasPreview: false,
+          isFresh: false,
+          isCalculating: true,
+        }),
+      ).toBe("calculating");
+    });
+
+    it("returns uncalculated when cart lines exist without any server preview yet", () => {
+      expect(
+        deriveCartTotalsState({
+          itemCount: 1,
+          hasPreview: false,
+          isFresh: false,
+          isCalculating: false,
+        }),
+      ).toBe("uncalculated");
+    });
+
+    it("returns stale when cart lines changed after an earlier server preview", () => {
+      expect(
+        deriveCartTotalsState({
+          itemCount: 2,
+          hasPreview: true,
+          isFresh: false,
+          isCalculating: false,
+        }),
+      ).toBe("stale");
+    });
+  });
+
+  describe("stepQuantity", () => {
+    it("increments and decrements quantities while clamping minimum to 1", () => {
+      expect(stepQuantity("2", 1)).toBe("3");
+      expect(stepQuantity("2", -1)).toBe("1");
+      expect(stepQuantity("1", -1)).toBe("1");
+      expect(stepQuantity("0.5", -1)).toBe("1");
+      expect(stepQuantity("abc", 1)).toBe("1");
+    });
+  });
+
+  describe("computeNegotiatedDiscountPercent", () => {
+    it("computes negotiated percentage discount and ignores non-discounts or invalid inputs", () => {
+      expect(computeNegotiatedDiscountPercent("10000", "9500")).toBe("5.0");
+      expect(computeNegotiatedDiscountPercent("10000", "10000")).toBeNull();
+      expect(computeNegotiatedDiscountPercent("10000", "12000")).toBeNull();
+      expect(computeNegotiatedDiscountPercent("10000", "")).toBeNull();
+      expect(computeNegotiatedDiscountPercent("0", "0")).toBeNull();
+      expect(computeNegotiatedDiscountPercent("10000", "bad")).toBeNull();
+    });
+  });
+});

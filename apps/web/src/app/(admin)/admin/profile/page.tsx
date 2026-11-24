@@ -17,6 +17,7 @@ import {
   UserCircle,
 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
+import { getUserInitials } from "@/components/erp-shell/user-initials";
 import { PageHeader } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -193,12 +194,10 @@ export default function MyProfilePage() {
   const activeTenant = session?.tenant;
   const activeMembership = session?.memberships.find((m) => m.tenantId === activeTenant?.id);
   const roleDisplay = activeMembership?.isOwner ? p.ownerRoleLabel : p.staffRoleLabel;
-  const userInitials = (fullNameValue || session?.user.email || "U")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+  const { initials: userInitials, isMyanmar: isMyanmarInitials } = getUserInitials(
+    fullNameValue,
+    serverProfile?.email ?? session?.user.email,
+  );
   const passwordChecks = [
     { key: "length", met: newPassword.length >= 10, label: "10+ chars" },
     {
@@ -247,9 +246,13 @@ export default function MyProfilePage() {
           <div className="flex min-w-0 items-center gap-3.5">
             <div
               aria-hidden="true"
-              className="flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-sm font-bold text-[var(--accent-primary-ink)]"
+              className={`flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ${
+                isMyanmarInitials
+                  ? "font-myanmar text-xs font-semibold"
+                  : "text-sm font-bold tracking-tight"
+              }`}
             >
-              {userInitials || "U"}
+              {userInitials}
             </div>
             <div className="min-w-0">
               <p className="truncate text-base font-semibold text-[var(--text-primary)]">

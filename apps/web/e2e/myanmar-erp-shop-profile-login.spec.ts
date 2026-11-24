@@ -40,16 +40,16 @@ async function loginForCleanup(
 }
 
 async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
-  const popover = page.getByTestId("header-view-display-popover");
+  const popover = page.getByTestId("header-user-menu-popover");
   if (!(await popover.isVisible())) {
-    await page.getByTestId("header-view-display-trigger").click();
+    await page.getByTestId("header-user-menu-trigger").click();
     await expect(popover).toBeVisible();
   }
   return popover;
 }
 
 async function closeViewDisplayIfOpen(page: Page): Promise<void> {
-  const popover = page.getByTestId("header-view-display-popover");
+  const popover = page.getByTestId("header-user-menu-popover");
   if (await popover.isVisible()) {
     await page.keyboard.press("Escape");
     await expect(popover).not.toBeVisible();
@@ -127,6 +127,10 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     // =========================================================================
     // 3. Cashier Personal Profile & Password Validation (/admin/profile)
     // =========================================================================
+    const headerUserInitials = page.getByTestId("header-user-initials");
+    await expect(headerUserInitials).not.toHaveText("");
+    const cashierOriginalInitials = (await headerUserInitials.innerText()).trim();
+
     const sidebarProfileLink = page.getByTestId("sidebar-user-profile-link");
     await expect(sidebarProfileLink).toBeVisible();
     await sidebarProfileLink.click();
@@ -140,7 +144,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     cashierOriginalName = await fullNameInput.inputValue();
     cashierOriginalPhone = await phoneInput.inputValue();
 
-    const tempCashierName = `Ko Min Htet Counter ${uniqueSuffix}`;
+    const tempCashierName = `Aung Hein Htet ${uniqueSuffix}`;
     cashierProfileRestored = false;
     await fullNameInput.fill(tempCashierName);
     await phoneInput.fill("09250008899");
@@ -149,12 +153,14 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       page.getByText("Personal profile updated across your active workspace.").first(),
     ).toBeVisible();
     await expect(sidebarProfileLink).toContainText(tempCashierName);
+    await expect(headerUserInitials).toHaveText("AH");
 
     // Restore Cashier original profile immediately
     await fullNameInput.fill(cashierOriginalName);
     await phoneInput.fill(cashierOriginalPhone);
     await page.getByTestId("save-user-profile-button").click();
     await expect(sidebarProfileLink).toContainText(cashierOriginalName);
+    await expect(headerUserInitials).toHaveText(cashierOriginalInitials);
     cashierProfileRestored = true;
 
     // Verify change-password form & client-side password mismatch guard
@@ -166,7 +172,12 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await page.getByTestId("change-password-submit").click();
     await expect(page.getByText("New password and confirmation do not match.")).toBeVisible();
 
+    await ensureViewDisplayOpen(page);
+    await expect(page.getByTestId("popover-user-profile-link")).toBeVisible();
     await page.getByTestId("sign-out-button").click();
+    await expect(page.getByTestId("sign-out-confirm-dialog")).toBeVisible();
+    await expect(page.getByTestId("header-user-menu-popover")).not.toBeVisible();
+    await page.getByTestId("sign-out-confirm-button").click();
     await page.waitForURL("**/login**");
 
     // =========================================================================
@@ -177,6 +188,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await page.getByLabel("Password", { exact: true }).fill(SEED_PASSWORD);
     await page.getByTestId("login-submit-button").click();
     await page.waitForURL("**/admin");
+    await expect(headerUserInitials).not.toHaveText("");
 
     // Ensure baseline EN / DRAWER if another worker just ran preference checks
     if ((await page.locator("html").getAttribute("data-locale")) !== "EN") {
@@ -191,6 +203,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     }
 
     // Switch into Duwun Star UAT Sandbox (has seeded DW-CBL-25 stock and keeps LIVE ledger clean)
+    await ensureViewDisplayOpen(page);
     const wsSelect = page.getByTestId("header-workspace-switcher");
     await expect(wsSelect).toBeVisible();
     const uatTenantId = await wsSelect.evaluate((el) => {

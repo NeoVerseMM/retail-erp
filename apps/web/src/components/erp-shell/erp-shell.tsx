@@ -89,7 +89,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
         />
         <TopMenuBar domainGroups={domainGroups} activeModuleKey={currentModule.key} />
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
+        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
           {breadcrumbs}
           {prefErrorAlert}
           {children}
@@ -123,7 +123,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
           onOpenCommandPalette={() => setPaletteOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
+        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
           {breadcrumbs}
           {prefErrorAlert}
           {children}
@@ -144,7 +144,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
       className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
     >
       <EnvironmentBanner />
-      <div className="flex flex-1">
+      <div className="flex min-w-0 flex-1">
         <aside
           data-testid="erp-drawer-sidebar"
           data-collapsed={isCollapsed ? "true" : "false"}
@@ -244,7 +244,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             onOpenCommandPalette={() => setPaletteOpen(true)}
             onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
           />
-          <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
+          <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
             {breadcrumbs}
             {prefErrorAlert}
             {children}

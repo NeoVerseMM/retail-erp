@@ -3,7 +3,8 @@
 import { compareDecimal, multiplyMoney, roundQuantity, sumMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowUpDown, Boxes, PackageX, Sliders, Wallet } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
@@ -29,6 +30,14 @@ import { useToast } from "@/providers/toast-provider";
 
 type AdjustmentReason = "OPENING" | "COUNT_CORRECTION" | "DAMAGE" | "SHRINKAGE";
 type InventoryTab = "balances" | "movements";
+type StockBandFilter = "all" | "normal" | "low" | "out";
+
+function parseStockBandParam(raw: string | null): StockBandFilter {
+  if (raw === "normal" || raw === "low" || raw === "out") {
+    return raw;
+  }
+  return "all";
+}
 type MovementTypeFilter =
   | ""
   | "PURCHASE_IN"
@@ -69,6 +78,34 @@ function computeLineStockValue(
 }
 
 export default function AdminInventoryPage() {
+  return (
+    <Suspense fallback={<TableSkeleton rows={6} columns={8} label="Loading..." />}>
+      <AdminInventoryRoute />
+    </Suspense>
+  );
+}
+
+function AdminInventoryRoute() {
+  const searchParams = useSearchParams();
+  const initialStock = parseStockBandParam(searchParams.get("stock"));
+  const initialBranch = searchParams.get("branchId") ?? "";
+
+  return (
+    <AdminInventoryContent
+      key={`${initialStock}:${initialBranch}`}
+      initialStockBand={initialStock}
+      initialBranchId={initialBranch}
+    />
+  );
+}
+
+function AdminInventoryContent({
+  initialStockBand,
+  initialBranchId,
+}: {
+  readonly initialStockBand: StockBandFilter;
+  readonly initialBranchId: string;
+}) {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, localizeStatus, formatBilingualName } = useI18n();
@@ -83,11 +120,14 @@ export default function AdminInventoryPage() {
   const quantityScale = useTenantQuantityScale();
 
   const [activeTab, setActiveTab] = useState<InventoryTab>("balances");
-  const [branchFilter, setBranchFilter] = useState("");
+  const [branchFilter, setBranchFilter] = useState(initialBranchId);
   const [searchTerm, setSearchTerm] = useState("");
-  const [lowStockOnly, setLowStockOnly] = useState(false);
-  const [outOfStockOnly, setOutOfStockOnly] = useState(false);
+  const [stockBand, setStockBand] = useState<StockBandFilter>(initialStockBand);
   const [balancesPage, setBalancesPage] = useState(1);
+
+  const lowStockOnly = stockBand === "low";
+  const outOfStockOnly = stockBand === "out";
+  const normalStockOnly = stockBand === "normal";
 
   const [movementTypeFilter, setMovementTypeFilter] = useState<MovementTypeFilter>("");
   const [ledgerProductFilter, setLedgerProductFilter] = useState<{
@@ -154,8 +194,9 @@ export default function AdminInventoryPage() {
     },
   });
 
+  const queryLowStockFlag = lowStockOnly || outOfStockOnly;
   const inventoryQuery = useQuery({
-    queryKey: ["inventory-balances", branchFilter, searchTerm, lowStockOnly, balancesPage],
+    queryKey: ["inventory-balances", branchFilter, searchTerm, queryLowStockFlag, balancesPage],
     enabled: canRead,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/inventory", {
@@ -164,7 +205,7 @@ export default function AdminInventoryPage() {
             page: balancesPage,
             limit: 25,
             sortOrder: "desc",
-            lowStockOnly,
+            lowStockOnly: queryLowStockFlag,
             ...(branchFilter ? { branchId: branchFilter } : {}),
             ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
           },
@@ -285,7 +326,15 @@ export default function AdminInventoryPage() {
           return false;
         }
       })
-    : allBalances;
+    : normalStockOnly
+      ? allBalances.filter((bal) => {
+          try {
+            return !bal.isLowStock && compareDecimal(bal.quantityOnHand, "0") > 0;
+          } catch {
+            return !bal.isLowStock;
+          }
+        })
+      : allBalances;
   const movements = movementsQuery.data?.data ?? [];
 
   const totalBranchSkus = inventoryQuery.data?.meta.totalItems ?? allBalances.length;
@@ -388,11 +437,10 @@ export default function AdminInventoryPage() {
             value: totalBranchSkus,
             detail: branchFilter ? "Filtered branch" : "Across branches",
             icon: <Boxes className="size-4" />,
-            active: activeTab === "balances" && !lowStockOnly && !outOfStockOnly,
+            active: activeTab === "balances" && stockBand === "all",
             onClick: () => {
               setActiveTab("balances");
-              setLowStockOnly(false);
-              setOutOfStockOnly(false);
+              setStockBand("all");
               setBalancesPage(1);
             },
           },
@@ -406,8 +454,7 @@ export default function AdminInventoryPage() {
             active: lowStockOnly,
             onClick: () => {
               setActiveTab("balances");
-              setLowStockOnly((prev) => !prev);
-              setOutOfStockOnly(false);
+              setStockBand((prev) => (prev === "low" ? "all" : "low"));
               setBalancesPage(1);
             },
           },
@@ -421,8 +468,8 @@ export default function AdminInventoryPage() {
             active: outOfStockOnly,
             onClick: () => {
               setActiveTab("balances");
-              setOutOfStockOnly((prev) => !prev);
-              setLowStockOnly(false);
+              setStockBand((prev) => (prev === "out" ? "all" : "out"));
+              setBalancesPage(1);
             },
           },
           {
@@ -513,10 +560,22 @@ export default function AdminInventoryPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  data-testid="inv-filter-normal"
+                  aria-pressed={normalStockOnly}
+                  onClick={() => {
+                    setStockBand((prev) => (prev === "normal" ? "all" : "normal"));
+                    setBalancesPage(1);
+                  }}
+                  className="erp-chip"
+                >
+                  Normal stock
+                </button>
+                <button
+                  type="button"
+                  data-testid="inv-filter-low"
                   aria-pressed={lowStockOnly}
                   onClick={() => {
-                    setLowStockOnly((prev) => !prev);
-                    setOutOfStockOnly(false);
+                    setStockBand((prev) => (prev === "low" ? "all" : "low"));
                     setBalancesPage(1);
                   }}
                   className="erp-chip"
@@ -525,10 +584,11 @@ export default function AdminInventoryPage() {
                 </button>
                 <button
                   type="button"
+                  data-testid="inv-filter-out"
                   aria-pressed={outOfStockOnly}
                   onClick={() => {
-                    setOutOfStockOnly((prev) => !prev);
-                    setLowStockOnly(false);
+                    setStockBand((prev) => (prev === "out" ? "all" : "out"));
+                    setBalancesPage(1);
                   }}
                   className="erp-chip"
                 >
@@ -597,21 +657,21 @@ export default function AdminInventoryPage() {
                 <>
                   <ResponsiveTableWrapper
                     headingId="stock-balances-heading"
-                    mode="scroll"
+                    mode="stack"
                     flush
                     stickyHeader
                   >
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.branch}</th>
-                          <th>{t.table.sku}</th>
-                          <th className="min-w-[170px]">{t.table.name}</th>
-                          <th>On Hand</th>
-                          <th>Reorder</th>
-                          <th>WAC Cost</th>
-                          <th>Stock Value</th>
-                          <th className="text-end">{t.table.actions}</th>
+                          <th className="min-w-[85px]">{t.table.branch}</th>
+                          <th className="min-w-[120px]">{t.table.sku}</th>
+                          <th className="min-w-[210px]">{t.table.name}</th>
+                          <th className="min-w-[135px]">On Hand</th>
+                          <th className="min-w-[100px]">Reorder</th>
+                          <th className="min-w-[115px]">WAC Cost</th>
+                          <th className="min-w-[125px]">Stock Value</th>
+                          <th className="min-w-[145px] text-end">{t.table.actions}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -649,7 +709,7 @@ export default function AdminInventoryPage() {
                               </td>
                               <td
                                 data-label={t.table.name}
-                                className="min-w-[170px] [overflow-wrap:break-word]"
+                                className="min-w-[210px] [overflow-wrap:break-word]"
                               >
                                 <div className="min-w-0">
                                   <p className="font-medium text-[var(--text-primary)]">
@@ -796,21 +856,21 @@ export default function AdminInventoryPage() {
                 <>
                   <ResponsiveTableWrapper
                     headingId="stock-movements-heading"
-                    mode="scroll"
+                    mode="stack"
                     flush
                     stickyHeader
                   >
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.date}</th>
-                          <th>{t.table.branch}</th>
-                          <th className="min-w-[170px]">{t.table.name}</th>
-                          <th>Type</th>
-                          <th>Delta</th>
-                          <th>Balance After</th>
-                          <th>Unit Cost</th>
-                          <th>Reference</th>
+                          <th className="min-w-[155px]">{t.table.date}</th>
+                          <th className="min-w-[85px]">{t.table.branch}</th>
+                          <th className="min-w-[200px]">{t.table.name}</th>
+                          <th className="min-w-[125px]">Type</th>
+                          <th className="min-w-[100px]">Delta</th>
+                          <th className="min-w-[115px]">Balance After</th>
+                          <th className="min-w-[110px]">Unit Cost</th>
+                          <th className="min-w-[120px]">Reference</th>
                         </tr>
                       </thead>
                       <tbody>
