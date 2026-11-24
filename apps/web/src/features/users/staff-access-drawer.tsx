@@ -3,16 +3,18 @@
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import { useId, useMemo, useState, type FormEvent } from "react";
-import { SELECT_FIELD_CLASSNAME } from "@/components/responsive-table";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
   computeEffectiveStaffAccess,
+  groupPermissionCodesByDomain,
   isProtectedOwnerRole,
   type RoleItemDto,
   type StaffMemberItemDto,
@@ -41,6 +43,7 @@ interface StaffAccessDrawerProps {
 }
 
 interface StaffAccessFormProps {
+  readonly formId: string;
   readonly member: StaffMemberItemDto;
   readonly roles: readonly RoleItemDto[];
   readonly branches: readonly BranchItemDto[];
@@ -48,7 +51,7 @@ interface StaffAccessFormProps {
   readonly isSelf: boolean;
   readonly canWriteUsers: boolean;
   readonly canWriteRoles: boolean;
-  readonly onClose: () => void;
+  readonly onPendingChange: (pending: boolean) => void;
   readonly onCustomizeRole?: (role: RoleItemDto) => void;
   readonly onSaved: (updated: StaffMemberItemDto) => void;
 }
@@ -69,6 +72,7 @@ function buildInitialAssignments(
 }
 
 function StaffAccessForm({
+  formId,
   member,
   roles,
   branches,
@@ -76,7 +80,7 @@ function StaffAccessForm({
   isSelf,
   canWriteUsers,
   canWriteRoles,
-  onClose,
+  onPendingChange,
   onCustomizeRole,
   onSaved,
 }: StaffAccessFormProps) {
@@ -111,6 +115,10 @@ function StaffAccessForm({
       ),
     [assignments, roles],
   );
+  const groupedEffectiveDomains = useMemo(
+    () => groupPermissionCodesByDomain(effectiveAccess.permissionCodes),
+    [effectiveAccess.permissionCodes],
+  );
 
   const updateMutation = useMutation({
     mutationFn: async () => {
@@ -143,6 +151,11 @@ function StaffAccessForm({
       setSubmitError(err instanceof Error ? err.message : "Unable to update staff access.");
     },
   });
+
+  useEffect(() => {
+    onPendingChange(updateMutation.isPending);
+    return () => onPendingChange(false);
+  }, [onPendingChange, updateMutation.isPending]);
 
   function handleAddRow(): void {
     const defaultRoleId = roles[0]?.id ?? "";
@@ -191,12 +204,12 @@ function StaffAccessForm({
   const title = `${isReadOnly ? sp.staffAccessViewTitle : sp.staffAccessEditTitle} — ${member.fullName}`;
 
   return (
-    <form aria-labelledby={formHeadingId} onSubmit={handleSubmit} className="space-y-3.5">
+    <form id={formId} aria-labelledby={formHeadingId} onSubmit={handleSubmit} className="space-y-4">
       <h3 id={formHeadingId} className="sr-only">
         {title}
       </h3>
 
-      <div className="erp-surface-subtle rounded-lg px-3 py-2 text-xs">
+      <div className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2 text-xs">
         <p className="font-semibold text-[var(--text-primary)]">{member.fullName}</p>
         <p className="font-mono text-[var(--text-muted)]">{member.email}</p>
       </div>
@@ -228,28 +241,27 @@ function StaffAccessForm({
         </Alert>
       ) : null}
 
-      <fieldset className="space-y-3 erp-surface-subtle rounded-lg p-3">
-        <legend className="px-1 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
+      <fieldset className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
+        <legend className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
           {sp.roleAssignmentsLegend}
         </legend>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {assignments.map((row, index) => {
             const roleSelectId = `staff-access-role-${index}`;
             const branchSelectId = `staff-access-branch-${index}`;
             return (
               <div
                 key={row.key}
-                className="space-y-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
+                className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <Label htmlFor={roleSelectId}>{sp.roleAssignmentRoleLabel}</Label>
-                    <select
+                    <Select
                       id={roleSelectId}
                       name={`roleAssignments[${index}].roleId`}
                       disabled={isReadOnly}
-                      className={SELECT_FIELD_CLASSNAME}
                       value={row.roleId}
                       onChange={(event) => handleRowChange(row.key, { roleId: event.target.value })}
                     >
@@ -258,16 +270,15 @@ function StaffAccessForm({
                           {role.name} ({sp.maxDiscountPrefix} {role.maxDiscountPercent}%)
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <Label htmlFor={branchSelectId}>{sp.roleAssignmentBranchLabel}</Label>
-                    <select
+                    <Select
                       id={branchSelectId}
                       name={`roleAssignments[${index}].branchId`}
                       disabled={isReadOnly}
-                      className={SELECT_FIELD_CLASSNAME}
                       value={row.branchId}
                       onChange={(event) =>
                         handleRowChange(row.key, { branchId: event.target.value })
@@ -279,7 +290,7 @@ function StaffAccessForm({
                           {branch.code} — {branch.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 </div>
 
@@ -290,7 +301,7 @@ function StaffAccessForm({
                       size="sm"
                       variant="ghost"
                       onClick={() => handleRemoveRow(row.key)}
-                      className="gap-1.5 text-red-700 hover:text-red-800 dark:text-red-400"
+                      className="gap-1.5 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
                       <span>{sp.removeAssignment}</span>
@@ -317,13 +328,12 @@ function StaffAccessForm({
       </fieldset>
 
       {callerIsOwner && !isSelf ? (
-        <div className="erp-surface-subtle rounded-lg p-3">
+        <div className="erp-surface-subtle rounded-[var(--radius-md)] p-3">
           <div className="flex items-start gap-2.5">
-            <input
+            <Checkbox
               id="staff-access-is-owner"
               name="isOwner"
-              type="checkbox"
-              className="erp-checkbox mt-2.5"
+              className="mt-2.5"
               disabled={isReadOnly}
               checked={isOwner}
               aria-describedby="staff-access-owner-hint"
@@ -346,7 +356,7 @@ function StaffAccessForm({
 
       <section
         data-testid="staff-effective-access-preview"
-        className="erp-surface-subtle space-y-2 rounded-lg p-3"
+        className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
@@ -366,16 +376,37 @@ function StaffAccessForm({
                 .join(", ")}`}
         </p>
 
-        <div className="flex flex-wrap gap-1">
-          {effectiveAccess.permissionCodes.map((code) => (
-            <span
-              key={code}
-              className="erp-surface-subtle rounded px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
-            >
-              {code}
-            </span>
-          ))}
-        </div>
+        {groupedEffectiveDomains.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)]">{sp.noMatchingPermissions}</p>
+        ) : (
+          <div className="space-y-2.5">
+            {groupedEffectiveDomains.map((group) => (
+              <div
+                key={group.key}
+                className="space-y-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
+                    {sp.domainGroups[group.key]}
+                  </span>
+                  <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                    {group.codes.length}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {group.codes.map((code) => (
+                    <span
+                      key={code}
+                      className="rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                    >
+                      {code}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {canWriteRoles && customizablePrimaryRole && onCustomizeRole ? (
           <div className="pt-1">
@@ -390,21 +421,6 @@ function StaffAccessForm({
           </div>
         ) : null}
       </section>
-
-      <div className="flex justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
-        <Button type="button" variant="outline" onClick={onClose}>
-          {isReadOnly ? t.common.close : t.common.cancel}
-        </Button>
-        {!isReadOnly ? (
-          <Button
-            type="submit"
-            data-testid="staff-access-submit"
-            disabled={updateMutation.isPending}
-          >
-            {updateMutation.isPending ? sp.savingAccess : sp.saveAccessButton}
-          </Button>
-        ) : null}
-      </div>
     </form>
   );
 }
@@ -424,6 +440,8 @@ export function StaffAccessDrawer({
 }: StaffAccessDrawerProps) {
   const { t } = useI18n();
   const sp = t.staffPermissions;
+  const formId = useId();
+  const [isSaving, setIsSaving] = useState(false);
 
   const isTargetOwnerBlocked = Boolean(member?.isOwner && !callerIsOwner);
   const isReadOnly = !canWriteUsers || isSelf || isTargetOwnerBlocked;
@@ -439,10 +457,28 @@ export function StaffAccessDrawer({
       description={sp.staffAccessDesc}
       size="md"
       testId="staff-access-drawer"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            {isReadOnly ? t.common.close : t.common.cancel}
+          </Button>
+          {!isReadOnly ? (
+            <Button
+              type="submit"
+              form={formId}
+              data-testid="staff-access-submit"
+              disabled={isSaving}
+            >
+              {isSaving ? sp.savingAccess : sp.saveAccessButton}
+            </Button>
+          ) : null}
+        </div>
+      }
     >
       {open && member ? (
         <StaffAccessForm
           key={`${member.membershipId}:${member.updatedAt}`}
+          formId={formId}
           member={member}
           roles={roles}
           branches={branches}
@@ -450,7 +486,7 @@ export function StaffAccessDrawer({
           isSelf={isSelf}
           canWriteUsers={canWriteUsers}
           canWriteRoles={canWriteRoles}
-          onClose={onClose}
+          onPendingChange={setIsSaving}
           onCustomizeRole={onCustomizeRole}
           onSaved={onSaved}
         />

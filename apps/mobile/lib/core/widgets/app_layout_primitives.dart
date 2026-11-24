@@ -93,6 +93,7 @@ class AppSectionHeader extends StatelessWidget {
                 minimumSize: const Size(AppTouchTarget.minSize, 36),
                 tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 0),
+                shape: AppRadius.pillShape,
                 textStyle: AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
               ),
               child: Text(actionLabel!),

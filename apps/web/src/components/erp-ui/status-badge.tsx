@@ -4,9 +4,11 @@ export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral";
 
 const TONE_MAP: Record<string, StatusTone> = {
   COMPLETED: "success",
+  COMMITTED: "success",
   FINALIZED: "success",
   PAID: "success",
   POSTED: "success",
+  PURCHASE_IN: "success",
   RECEIVED: "success",
   ACTIVE: "success",
   VERIFIED: "success",
@@ -14,6 +16,10 @@ const TONE_MAP: Record<string, StatusTone> = {
   APPROVED: "success",
   LIVE: "info",
   MIGRATED: "info",
+  OPENING_BALANCE: "info",
+  RETURN_IN: "info",
+  TRANSFER_IN: "info",
+  ADJUSTMENT: "info",
   OPEN: "info",
   ORDERED: "info",
   UAT: "info",
@@ -24,10 +30,13 @@ const TONE_MAP: Record<string, StatusTone> = {
   PARTIALLY_RECEIVED: "warning",
   PARKED: "warning",
   LOW_STOCK: "warning",
+  SALE_OUT: "warning",
+  TRANSFER_OUT: "warning",
   OVERDUE: "danger",
   REVERSED: "danger",
   VOIDED: "danger",
   CANCELLED: "danger",
+  DELETED: "danger",
   RETURNED: "danger",
   FAILED: "danger",
   REJECTED: "danger",
@@ -79,7 +88,7 @@ export function StatusBadge({ status, label, tone, className = "" }: StatusBadge
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] leading-tight font-semibold whitespace-nowrap ${TONE_CLASSES[resolvedTone]} ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-[var(--radius-badge)] border px-2 py-0.5 text-[11px] leading-tight font-semibold whitespace-nowrap ${TONE_CLASSES[resolvedTone]} ${className}`.trim()}
     >
       {normalized === "INACTIVE" || normalized === "ARCHIVED" ? (
         <MinusCircle className="size-3 shrink-0" aria-hidden="true" />

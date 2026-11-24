@@ -30,9 +30,9 @@ Prefer evidence from the current product, APIs, and user tasks over visual-fashi
 
 Reject or revise UI that contains any of the following without a task-specific reason:
 
-- generic hero copy, decorative charts, stock illustrations, gradients, glass surfaces, or animations that do not improve comprehension;
+- generic hero copy, decorative charts, stock illustrations, unscoped/decorative gradients or glass surfaces on operational data/ledgers, or animations that do not improve comprehension (floating chrome & overlays must follow `docs/adr/ADR-0011-liquid-mist-v3-materials.md` with `<= 2` active blur layers, opaque operational surfaces, and reduced-transparency/high-contrast opaque fallbacks);
 - a grid of visually identical cards when a worklist, summary band, table, or direct action would communicate better;
-- excessive rounded containers, badges, icon-only critical actions, vague labels, placeholder copy, or arbitrary accent colors;
+- sharp `0px` square-cornered controls, excessive nested rounded containers, or wrapping individual form fields inside cards, badges, icon-only critical actions, vague labels, placeholder copy, or arbitrary accent colors;
 - client-computed business decisions, hidden error states, or UI affordances that imply authorization the API will deny.
 
 Before completion, inspect the rendered hierarchy at a standard laptop/phone width and narrow width, exercise the keyboard or TalkBack/VoiceOver-relevant path, and capture before/after evidence when the environment supports it. Report the user task improved, states covered, components reused or added, and verification actually executed.

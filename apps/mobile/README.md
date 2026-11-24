@@ -20,16 +20,12 @@ Native **iOS & Android** Flutter application sharing the NestJS REST API (`/api/
 - **Exact Decimals**: `decimal` package (avoid `double` for prices, quantities, and balances)
 - **Secure Token Storage**: `flutter_secure_storage` (Keychain on iOS, EncryptedSharedPreferences/Keystore on Android)
 
-## Bootstrap Command (Deferred to Mobile Milestone)
+## Design Tokens Sync (`ADR-0010` / `ADR-0011`)
 
-When mobile implementation begins:
+- Color, material, spacing, radius, motion, touch-target, and Myanmar typography constants are generated from [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts) into committed [`lib/core/theme/app_tokens.g.dart`](./lib/core/theme/app_tokens.g.dart).
+- Flutter contributors never need Node/`pnpm` to run builds or tests; whenever `packages/design-tokens` changes, run `pnpm --filter @retail-erp/design-tokens generate` at the repo root and commit the regenerated `.g.dart` file.
 
-```bash
-cd apps/mobile
-flutter create --platforms=ios,android --org com.duwunstar.app --project-name duwunstar_mobile .
-```
-
-## Verification Commands (Once Bootstrapped)
+## Verification Commands
 
 ```bash
 cd apps/mobile

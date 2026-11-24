@@ -9,7 +9,7 @@ import 'package:retail_erp_mobile/core/preferences/preferences_models.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 import 'package:retail_erp_mobile/core/theme/app_theme.dart';
 import 'package:retail_erp_mobile/core/theme/app_tokens.dart';
-import 'package:retail_erp_mobile/core/widgets/app_card.dart';
+import 'package:retail_erp_mobile/core/widgets/app_widgets.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
 import 'package:retail_erp_mobile/features/staff/domain/staff_models.dart';
@@ -278,4 +278,115 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'AppGlassSurface renders bounded BackdropFilter and falls back opaque on highContrast/disableAnimations',
+    (tester) async {
+      Future<void> pumpGlass({bool highContrast = false, bool disableAnimations = false}) {
+        return tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: MediaQuery(
+              data: MediaQueryData(
+                highContrast: highContrast,
+                disableAnimations: disableAnimations,
+              ),
+              child: const Scaffold(
+                body: Center(
+                  child: AppGlassSurface(
+                    tier: AppGlassTier.floating,
+                    child: Padding(padding: EdgeInsets.all(12), child: Text('Floating Cart')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      await pumpGlass();
+      expect(find.byType(BackdropFilter), findsOneWidget);
+
+      await pumpGlass(highContrast: true);
+      expect(find.byType(BackdropFilter), findsNothing);
+
+      await pumpGlass(disableAnimations: true);
+      expect(find.byType(BackdropFilter), findsNothing);
+    },
+  );
+
+  testWidgets('AppCard wires explicit semanticLabel into accessibility tree', (tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: AppCard(
+              semanticLabel: 'Invoice INV-1001',
+              onTap: () {},
+              child: const Text('INV-1001'),
+            ),
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel(RegExp('Invoice INV-1001')), findsOneWidget);
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets('AppTheme, AppButton, and AppSearchField enforce Global Rounded Geometry shapes', (
+    tester,
+  ) async {
+    final lightTheme = AppTheme.light();
+    expect(
+      (lightTheme.cardTheme.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(18),
+    );
+    expect(
+      (lightTheme.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(24),
+    );
+    expect(
+      (lightTheme.bottomSheetTheme.shape! as RoundedRectangleBorder).borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(28)),
+    );
+    expect(lightTheme.chipTheme.shape, isA<StadiumBorder>());
+    expect(lightTheme.navigationBarTheme.indicatorShape, isA<StadiumBorder>());
+    expect(
+      (lightTheme.checkboxTheme.shape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(6),
+    );
+
+    final searchController = TextEditingController();
+    addTearDown(searchController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        home: Scaffold(
+          body: Column(
+            children: <Widget>[
+              AppButton(label: 'Checkout', onPressed: () {}),
+              AppSearchField(
+                label: 'Search catalog',
+                controller: searchController,
+                hintText: 'Search SKU',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final filledButton = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(filledButton.style?.shape?.resolve(<WidgetState>{}), isA<StadiumBorder>());
+
+    final searchField = tester.widget<TextField>(find.byType(TextField));
+    expect(
+      (searchField.decoration?.border as OutlineInputBorder?)?.borderRadius,
+      BorderRadius.circular(9999),
+    );
+  });
 }

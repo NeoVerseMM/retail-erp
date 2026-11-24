@@ -5,8 +5,8 @@ import '../theme/app_tokens.dart';
 
 enum AppButtonVariant { primary, secondary, destructive, ghost }
 
-/// Shared `DESIGN.md` button enforcing >= 48 dp accessible tap targets,
-/// `8 dp` corners, compact density option, and accessible loading feedback.
+/// Shared `DESIGN.md` capsule button enforcing >= 48 dp accessible tap targets,
+/// pill (`StadiumBorder`) corners, compact density option, and accessible loading feedback.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -63,13 +63,13 @@ class AppButton extends StatelessWidget {
             child: ExcludeSemantics(child: content),
           );
 
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control));
+    const shape = AppRadius.pillShape;
     final minSize = compact
         ? (fullWidth ? const Size(double.infinity, 38) : const Size(AppTouchTarget.minSize, 36))
         : (fullWidth ? const Size(double.infinity, 46) : const Size(AppTouchTarget.minSize, 44));
     final buttonPadding = compact
-        ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
-        : const EdgeInsets.symmetric(horizontal: 14, vertical: 10);
+        ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
+        : const EdgeInsets.symmetric(horizontal: 18, vertical: 10);
 
     return switch (variant) {
       AppButtonVariant.primary => FilledButton(

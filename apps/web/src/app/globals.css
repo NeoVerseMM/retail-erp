@@ -8,10 +8,7 @@
   --target-size: 24px;
   --erp-topbar-height: 3rem;
   --erp-banner-height: 1.75rem;
-
-  /* Crisp physical elevation (zero frosted blurs or mesh gradients) */
-  --elevation-card: 0 1px 3px 0 rgb(13 27 49 / 0.05), 0 1px 2px -1px rgb(13 27 49 / 0.04);
-  --elevation-overlay: 0 14px 32px -8px rgb(13 27 49 / 0.14), 0 2px 6px -1px rgb(13 27 49 / 0.06);
+  --in-oklab: ;
 
   accent-color: var(--accent-primary);
 
@@ -19,27 +16,16 @@
   scroll-padding-top: 4.5rem;
 }
 
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+  }
+}
+
 @media (pointer: coarse) {
   :root {
     --target-size: 44px;
   }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="LIGHT"]) {
-    --elevation-card: none;
-    --elevation-overlay: 0 16px 36px -8px rgb(0 0 0 / 0.55);
-  }
-}
-
-html.dark {
-  --elevation-card: none;
-  --elevation-overlay: 0 16px 36px -8px rgb(0 0 0 / 0.55);
-}
-
-html[data-theme="LIGHT"]:not(.dark) {
-  --elevation-card: 0 1px 3px 0 rgb(13 27 49 / 0.05), 0 1px 2px -1px rgb(13 27 49 / 0.04);
-  --elevation-overlay: 0 14px 32px -8px rgb(13 27 49 / 0.14), 0 2px 6px -1px rgb(13 27 49 / 0.06);
 }
 
 html {
@@ -86,40 +72,154 @@ body {
   min-height: 100dvh;
 }
 
-/* Solid Paper & Carbon Surface Primitives (.erp-surface-* with legacy aliases) */
-.erp-surface-card,
-.erp-glass-card {
+/* Layer A: Solid Opaque Operational Data Surfaces (ADR-0011) */
+.erp-surface-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--elevation-card);
 }
 
-.erp-surface-subtle,
-.erp-glass-subtle {
+.erp-surface-subtle {
   background-color: var(--bg-surface-muted);
   border: 1px solid var(--border-subtle);
   box-shadow: none;
 }
 
-.erp-surface-elevated,
-.erp-glass-elevated {
+.erp-surface-elevated {
   background-color: var(--bg-surface-elevated);
   border: 1px solid var(--border-default);
   box-shadow: var(--elevation-overlay);
 }
 
-.erp-surface-bar,
-.erp-glass-bar {
+.erp-surface-bar {
   background-color: var(--bg-topbar);
   border-color: var(--border-subtle);
   box-shadow: none;
 }
 
-.erp-surface-sidebar,
-.erp-glass-sidebar {
+.erp-surface-sidebar {
   background-color: var(--bg-sidebar);
   border-color: var(--border-subtle);
   box-shadow: none;
+}
+
+/* Layer B: Bounded Liquid Mist Chrome & Overlays (<= 2 blur layers/viewport, never animated) */
+.erp-mist-bar {
+  background-color: transparent;
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+
+.erp-mist-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bg-topbar);
+}
+
+.erp-mist-floating {
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--elevation-floating);
+}
+
+.erp-mist-overlay {
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--elevation-overlay);
+}
+
+.erp-mist-canvas {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(
+      62% 48% at 14% 10%,
+      color-mix(in oklab, var(--accent-soft-bg) 72%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      52% 44% at 86% 88%,
+      color-mix(in oklab, var(--accent-teal) 9%, transparent),
+      transparent
+    );
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .erp-mist-bar::before {
+    background-color: var(--mist-chrome-bg);
+    box-shadow: inset 0 1px 0 var(--mist-chrome-specular);
+    backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.15);
+    -webkit-backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.15);
+  }
+
+  .erp-mist-floating {
+    background-color: var(--mist-floating-bg);
+    border-color: var(--mist-floating-border);
+    box-shadow:
+      inset 0 1px 0 var(--mist-floating-specular),
+      var(--elevation-floating);
+    backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.15);
+    -webkit-backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.15);
+  }
+
+  .erp-mist-overlay,
+  [data-erp-popover].erp-mist-overlay[popover="auto"] {
+    background-color: var(--mist-overlay-bg);
+    border-color: var(--mist-overlay-border);
+    box-shadow:
+      inset 0 1px 0 var(--mist-overlay-specular),
+      var(--elevation-overlay);
+    backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.15);
+    -webkit-backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.15);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .erp-mist-bar::before,
+  .erp-mist-floating,
+  .erp-mist-overlay,
+  [data-erp-popover].erp-mist-overlay[popover="auto"],
+  .nav-drawer-panel.erp-mist-overlay {
+    background-color: var(--bg-surface-solid);
+    border-color: var(--border-default);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .erp-mist-canvas {
+    background-image: none;
+  }
+
+  dialog:modal:not(.nav-drawer-dialog)::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+[data-mist-fallback="reduced-transparency"] .erp-mist-bar::before,
+[data-mist-fallback="reduced-transparency"] .erp-mist-floating,
+[data-mist-fallback="reduced-transparency"] .erp-mist-overlay,
+[data-mist-fallback="high-contrast"] .erp-mist-bar::before,
+[data-mist-fallback="high-contrast"] .erp-mist-floating,
+[data-mist-fallback="high-contrast"] .erp-mist-overlay {
+  background-color: var(--bg-surface-solid);
+  border-color: var(--border-default);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-mist-fallback="reduced-transparency"] .erp-mist-canvas,
+[data-mist-fallback="high-contrast"] .erp-mist-canvas {
+  background-image: none;
+}
+
+[data-mist-fallback="high-contrast"] {
+  --bg-surface: var(--bg-surface-solid);
+  --bg-surface-elevated: var(--bg-surface-solid);
+  --bg-topbar: var(--bg-surface-solid);
+  --border-subtle: var(--border-default);
 }
 
 @media (prefers-contrast: more) {
@@ -130,22 +230,44 @@ body {
     --bg-sidebar: var(--bg-surface-solid);
     --border-subtle: var(--border-default);
   }
+
+  .erp-mist-bar::before,
+  .erp-mist-floating,
+  .erp-mist-overlay,
+  [data-erp-popover].erp-mist-overlay[popover="auto"],
+  .nav-drawer-panel.erp-mist-overlay {
+    background-color: var(--bg-surface-solid);
+    border-color: var(--border-default);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .erp-mist-canvas {
+    background-image: none;
+  }
+
+  dialog:modal:not(.nav-drawer-dialog)::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 /* Form factor & touch target sizing (Pointer coarse = 44px, fine = 24px) */
-:where(
-  button,
-  select,
-  textarea,
-  input:not([type="checkbox"], [type="radio"], [type="hidden"]),
-  [role="button"],
-  a[data-erp-control]
-) {
-  min-block-size: var(--target-size);
-}
+@layer base {
+  :where(
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    [role="button"],
+    a[data-erp-control]
+  ) {
+    min-block-size: var(--target-size);
+  }
 
-:where(button, [role="button"]) {
-  min-inline-size: var(--target-size);
+  :where(button, [role="button"]) {
+    min-inline-size: var(--target-size);
+  }
 }
 
 /* Data-dense chart bar buttons shrink proportionally inside trend plots */
@@ -154,28 +276,61 @@ body {
   min-block-size: 0;
 }
 
-/* Native select: disable wrapped UA caret and render crisp inline SVG chevron */
+.erp-search-input::-webkit-search-cancel-button {
+  appearance: none;
+  display: none;
+}
+
+/* Preserve capsule switch geometry on touch viewports while keeping >= 44px tap hit box */
+.erp-switch {
+  min-block-size: 1.5rem;
+}
+
+@media (pointer: coarse) {
+  .erp-switch::after {
+    content: "";
+    position: absolute;
+    inset-block: -0.625rem;
+    inset-inline: 0;
+  }
+}
+
+/* Native select: disable wrapped UA caret and reserve crisp chevron clearance */
 .erp-select {
   display: inline-block;
+  min-width: 0;
+  max-width: 100%;
   appearance: none;
   -webkit-appearance: none;
-  padding-inline-end: 1.75rem;
+  padding-inline-end: 2.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23283347' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.5rem center;
+  background-position: right 0.75rem center;
   background-size: 0.875rem 0.875rem;
+}
+
+.erp-select-native {
+  background-image: none;
+}
+
+.erp-select-chevron {
+  background: linear-gradient(90deg, transparent 0%, var(--bg-input) 28%, var(--bg-input) 100%);
 }
 
 .erp-select::picker-icon {
   display: none;
 }
 
-html.dark .erp-select {
+html.dark .erp-select:not(.erp-select-native),
+[data-theme-preview="dark"] .erp-select:not(.erp-select-native) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2395a0b8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="LIGHT"]) .erp-select {
+  :root:not([data-theme="LIGHT"]) .erp-select:not(.erp-select-native) {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2395a0b8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 }
@@ -244,6 +399,33 @@ dialog:modal {
   white-space: nowrap;
 }
 
+.responsive-table thead tr:first-child th:first-child {
+  border-start-start-radius: calc(var(--radius-card) - 1px);
+}
+
+.responsive-table thead tr:first-child th:last-child {
+  border-start-end-radius: calc(var(--radius-card) - 1px);
+}
+
+/* Step 3: avoid double-card 18px bezels when tables or skeletons sit inside a Card surface */
+.erp-surface-card .responsive-table-container,
+.erp-surface-subtle .responsive-table-container,
+.erp-surface-card .erp-table-skeleton,
+.erp-surface-subtle .erp-table-skeleton {
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.erp-surface-card .responsive-table thead tr:first-child th:first-child,
+.erp-surface-subtle .responsive-table thead tr:first-child th:first-child {
+  border-start-start-radius: calc(var(--radius-md) - 1px);
+}
+
+.erp-surface-card .responsive-table thead tr:first-child th:last-child,
+.erp-surface-subtle .responsive-table thead tr:first-child th:last-child {
+  border-start-end-radius: calc(var(--radius-md) - 1px);
+}
+
 .responsive-table tbody tr {
   transition: background-color var(--motion-fast) ease;
 }
@@ -283,16 +465,27 @@ dialog:modal {
     outline-offset: -2px;
   }
 
+  .erp-checkbox,
+  .erp-radio {
+    appearance: auto;
+    -webkit-appearance: auto;
+    background-image: none;
+    box-shadow: none;
+  }
+
+  .erp-select-chevron {
+    background: none;
+  }
+
   .erp-surface-card,
   .erp-surface-subtle,
   .erp-surface-elevated,
   .erp-surface-bar,
   .erp-surface-sidebar,
-  .erp-glass-card,
-  .erp-glass-subtle,
-  .erp-glass-elevated,
-  .erp-glass-bar,
-  .erp-glass-sidebar,
+  .erp-mist-bar::before,
+  .erp-mist-floating,
+  .erp-mist-overlay,
+  .erp-mist-canvas,
   .responsive-table-container,
   dialog:not(.nav-drawer-dialog),
   .nav-drawer-panel,
@@ -302,6 +495,8 @@ dialog:modal {
     border: 1px solid ButtonBorder;
     box-shadow: none;
     background-image: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 
@@ -332,7 +527,7 @@ dialog:modal {
   [data-table-mode="stack"] .responsive-table tr,
   .responsive-table-stackable tr {
     border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-md);
     padding: 0.5rem;
     margin-bottom: 0.5rem;
     background-color: var(--bg-surface);
@@ -376,7 +571,7 @@ dialog:modal:not(.nav-drawer-dialog):not(.drawer-dialog) {
   width: min(94vw, 42rem);
   max-height: 90dvh;
   overflow-y: auto;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-dialog);
   padding: 0;
   box-shadow: var(--elevation-overlay);
 }
@@ -391,7 +586,10 @@ dialog.drawer-dialog:modal {
   max-height: 100dvh;
   width: min(100vw, 32rem);
   overflow-y: auto;
+  overflow-x: hidden;
   border-radius: 0;
+  border-start-start-radius: var(--radius-dialog);
+  border-end-start-radius: var(--radius-dialog);
   border-inline-start: 1px solid var(--border-default);
   border-inline-end: 0;
   border-block: 0;
@@ -399,14 +597,28 @@ dialog.drawer-dialog:modal {
   box-shadow: var(--elevation-overlay);
 }
 
+@media (max-width: 32rem) {
+  dialog.drawer-dialog:modal {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+}
+
 dialog.drawer-dialog.drawer-dialog-wide:modal {
   width: min(100vw, 44rem);
 }
 
 dialog:modal:not(.nav-drawer-dialog)::backdrop {
-  background-color: rgb(13 27 49 / 0.45);
+  background-color: var(--mist-scrim-bg);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  dialog:modal:not(.nav-drawer-dialog)::backdrop {
+    backdrop-filter: blur(var(--mist-blur-scrim));
+    -webkit-backdrop-filter: blur(var(--mist-blur-scrim));
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -483,8 +695,11 @@ dialog.nav-drawer-dialog::backdrop {
   width: min(85vw, 19rem);
   height: 100svh;
   overflow-y: auto;
+  overflow-x: hidden;
   background-color: var(--bg-surface-elevated);
   border-inline-end: 1px solid var(--border-default);
+  border-start-end-radius: var(--radius-dialog);
+  border-end-end-radius: var(--radius-dialog);
 }
 
 .nav-drawer-dismiss-pane {
@@ -532,7 +747,7 @@ dialog.nav-drawer-dialog::backdrop {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-card);
   box-shadow: var(--elevation-overlay);
-  padding: 0.375rem;
+  padding: 0.5rem;
 }
 
 @supports (position-area: block-end) {
@@ -602,12 +817,16 @@ dialog.nav-drawer-dialog::backdrop {
   .erp-surface-card,
   .erp-surface-subtle,
   .erp-surface-elevated,
-  .erp-glass-card,
-  .erp-glass-subtle,
-  .erp-glass-elevated,
+  .erp-mist-bar::before,
+  .erp-mist-floating,
+  .erp-mist-overlay,
+  .erp-mist-canvas,
   .responsive-table-container {
     background: #ffffff !important;
+    background-image: none !important;
     box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   dialog:modal {
@@ -629,13 +848,57 @@ dialog.nav-drawer-dialog::backdrop {
   display: none;
 }
 
-/* Single-row horizontal tablist with non-color active border indicator */
+/* Segmented controls & filter chips (Liquid Mist v3.0 Rounded Geometry) */
+.erp-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-muted);
+  padding: 0.25rem;
+}
+
+.erp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+}
+
+.erp-chip:hover {
+  background-color: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
+.erp-chip[aria-pressed="true"] {
+  border-color: var(--accent-soft-border);
+  background-color: var(--accent-soft-bg);
+  color: var(--accent-interactive);
+  font-weight: 600;
+}
+
+/* Single-row horizontal capsule tablist */
 .erp-tablist {
   display: flex;
   flex-wrap: nowrap;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
-  gap: 0.25rem;
+  gap: 0.375rem;
   border-block-end: 1px solid var(--border-subtle);
+  padding-block-end: 0.375rem;
   scrollbar-width: thin;
 }
 
@@ -645,19 +908,20 @@ dialog.nav-drawer-dialog::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.4375rem 0.75rem;
+  padding: 0.4375rem 0.875rem;
   min-block-size: max(2rem, var(--target-size));
   white-space: nowrap;
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-secondary);
   background: transparent;
-  border: 0;
-  border-radius: var(--radius-control-web) var(--radius-control-web) 0 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   cursor: pointer;
   transition:
     color var(--motion-fast) ease,
-    background-color var(--motion-fast) ease;
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
 }
 
 .erp-tab:hover {
@@ -666,28 +930,167 @@ dialog.nav-drawer-dialog::backdrop {
 }
 
 .erp-tab[aria-selected="true"] {
+  background-color: var(--accent-soft-bg);
+  border-color: var(--accent-soft-border);
   color: var(--accent-interactive);
   font-weight: 600;
 }
 
-.erp-tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  border-block-end: 2px solid var(--accent-primary);
-}
-
-/* Native brand-consistent checkboxes */
-.erp-checkbox {
+/* Native brand-consistent rounded checkboxes & circular radios */
+.erp-checkbox,
+.erp-radio {
+  appearance: none;
+  -webkit-appearance: none;
   accent-color: var(--accent-primary);
-  inline-size: 1.0625rem;
-  aspect-ratio: 1;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
   margin: 0;
   flex-shrink: 0;
+  border: 1.5px solid var(--border-default);
+  background-color: var(--bg-input);
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
 }
 
-.erp-checkbox:disabled {
+.erp-checkbox {
+  border-radius: var(--radius-checkbox);
+}
+
+.erp-checkbox:checked {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 0.75rem 0.75rem;
+}
+
+.erp-radio {
+  border-radius: var(--radius-circle);
+}
+
+.erp-radio:checked {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary);
+  box-shadow: inset 0 0 0 4px var(--bg-input);
+}
+
+html.dark .erp-radio:checked,
+[data-theme-preview="dark"] .erp-radio:checked {
+  border-color: var(--accent-interactive);
+  background-color: var(--accent-interactive);
+}
+
+.erp-checkbox:disabled,
+.erp-radio:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+/* Container-aware grids (size-aware-styling) & flush scrollable worklist tables (responsive-table) */
+.erp-cq-host {
+  container-type: inline-size;
+}
+
+.erp-pos-grid {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 340px) {
+  .erp-pos-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 600px) {
+  .erp-pos-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 820px) {
+  .erp-pos-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.erp-worklist-table.responsive-table-container {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
+}
+
+.erp-worklist-table .responsive-table thead tr:first-child th:first-child,
+.erp-worklist-table .responsive-table thead tr:first-child th:last-child {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.erp-table-sticky {
+  max-block-size: min(62dvh, 640px);
+  overflow: auto;
+}
+
+.erp-table-sticky .responsive-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.erp-table-sticky .responsive-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+/* Progressive disclosure (<details>) block for secondary form fields (content-first-noise-reduction) */
+.erp-disclosure {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control-web);
+  background-color: var(--bg-surface-subtle);
+}
+
+.erp-disclosure > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  border-radius: var(--radius-control-web);
+}
+
+.erp-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.erp-disclosure > summary:hover {
+  color: var(--text-primary);
+}
+
+.erp-disclosure[open] > summary {
+  border-bottom: 1px solid var(--border-subtle);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .responsive-table tbody tr,
+  .erp-tab,
+  .erp-chip,
+  .erp-checkbox,
+  .erp-radio {
+    transition: none;
+  }
 }

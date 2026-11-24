@@ -7,6 +7,7 @@ import { formatMoneyDisplay } from "@/lib/money";
 export interface TrendPoint {
   readonly date: string;
   readonly netSales: string;
+  readonly collectedPayments?: string;
   readonly expenses?: string;
 }
 
@@ -17,6 +18,7 @@ interface DashboardTrendChartProps {
   readonly title: string;
   readonly emptyLabel: string;
   readonly salesLabel: string;
+  readonly collectionsLabel?: string;
   readonly expensesLabel: string;
 }
 
@@ -62,13 +64,14 @@ export function DashboardTrendChart({
   title,
   emptyLabel,
   salesLabel,
+  collectionsLabel,
   expensesLabel,
 }: DashboardTrendChartProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   if (data.length === 0) {
     return (
-      <p className="erp-surface-subtle rounded-[var(--radius-control)] border border-dashed px-4 py-6 text-center text-xs text-[var(--text-secondary)]">
+      <p className="erp-surface-subtle rounded-[var(--radius-control)] border border-dashed px-4 py-8 text-center text-xs text-[var(--text-secondary)]">
         {emptyLabel}
       </p>
     );
@@ -76,7 +79,7 @@ export function DashboardTrendChart({
 
   let maxDecimal = toDecimal("0");
   for (const point of data) {
-    for (const raw of [point.netSales, point.expenses ?? "0"]) {
+    for (const raw of [point.netSales, point.collectedPayments ?? "0", point.expenses ?? "0"]) {
       try {
         const value = toDecimal(raw);
         if (value.gt(maxDecimal)) {
@@ -91,17 +94,24 @@ export function DashboardTrendChart({
   const activePoint = activeIndex !== null ? data[activeIndex] : data[data.length - 1];
   const tickIndices = getAxisTickIndices(data.length);
   const maxLabel = formatMoneyDisplay(maxDecimal.toFixed(scale), scale, currency);
+  const midLabel = formatMoneyDisplay(maxDecimal.div(2).toFixed(scale), scale, currency);
 
   return (
-    <div className="space-y-2">
+    <div className="relative space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-        <div className="flex items-center gap-3.5">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="inline-block size-2 rounded-xs bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]" />
+            <span className="inline-block size-2 rounded-[var(--radius-xs)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]" />
             {salesLabel}
           </span>
+          {collectionsLabel ? (
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="inline-block size-2 rounded-[var(--radius-xs)] bg-[var(--status-success-fg)]" />
+              {collectionsLabel}
+            </span>
+          ) : null}
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="inline-block size-2 rounded-xs bg-[var(--status-warning-fg)]" />
+            <span className="inline-block size-2 rounded-[var(--radius-xs)] bg-[var(--status-warning-fg)]" />
             {expensesLabel}
           </span>
         </div>
@@ -109,6 +119,9 @@ export function DashboardTrendChart({
         {activePoint ? (
           <span className="font-medium text-[var(--text-primary)] tabular-nums">
             {activePoint.date}: {formatMoneyDisplay(activePoint.netSales, scale, currency)}
+            {collectionsLabel && activePoint.collectedPayments
+              ? ` · ${collectionsLabel}: ${formatMoneyDisplay(activePoint.collectedPayments, scale, currency)}`
+              : ""}
             {activePoint.expenses
               ? ` · ${expensesLabel}: ${formatMoneyDisplay(activePoint.expenses, scale, currency)}`
               : ""}
@@ -116,15 +129,14 @@ export function DashboardTrendChart({
         ) : null}
       </div>
 
-      <div className="erp-surface-subtle rounded-[var(--radius-control)] px-2.5 pt-2 pb-1.5">
-        <div className="mb-1 flex items-center justify-end">
-          <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-            Max: {maxLabel}
-          </span>
+      <div>
+        <div className="mb-1 flex items-center justify-between text-[10px] text-[var(--text-muted)] tabular-nums">
+          <span>{midLabel} (50%)</span>
+          <span className="font-mono">Max: {maxLabel}</span>
         </div>
 
         <div
-          className="relative flex h-36 w-full items-end gap-0.5 overflow-hidden border-b border-[var(--border-default)]"
+          className="relative flex h-48 w-full items-end gap-0.5 overflow-hidden border-t border-b border-[var(--border-default)]"
           role="img"
           aria-label={title}
         >
@@ -135,9 +147,14 @@ export function DashboardTrendChart({
 
           {data.map((point, index) => {
             const salesHeight = barHeightPercent(point.netSales, maxDecimal);
+            const collectionsHeight = barHeightPercent(point.collectedPayments ?? "0", maxDecimal);
             const expenseHeight = barHeightPercent(point.expenses ?? "0", maxDecimal);
             const isSelected = activeIndex === index;
             const summary = `${point.date}: ${salesLabel} ${formatMoneyDisplay(point.netSales, scale, currency)}${
+              collectionsLabel && point.collectedPayments
+                ? `, ${collectionsLabel} ${formatMoneyDisplay(point.collectedPayments, scale, currency)}`
+                : ""
+            }${
               point.expenses
                 ? `, ${expensesLabel} ${formatMoneyDisplay(point.expenses, scale, currency)}`
                 : ""
@@ -152,20 +169,28 @@ export function DashboardTrendChart({
                 onClick={() => setActiveIndex(index)}
                 title={summary}
                 aria-label={summary}
-                className={`erp-chart-bar group relative z-10 flex h-full min-w-0 flex-1 items-end justify-center gap-0.5 rounded-t px-px transition-colors focus-visible:outline-none ${
+                className={`erp-chart-bar group relative z-10 flex h-full min-w-0 flex-1 items-end justify-center gap-0.5 rounded-t-[var(--radius-xs)] px-px transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
                   isSelected ? "bg-[var(--accent-soft-bg)]" : "hover:bg-[var(--accent-soft-bg)]"
                 }`}
               >
                 <div
                   style={{ height: `${salesHeight}%` }}
-                  className={`w-full max-w-2.5 rounded-t-xs bg-[var(--accent-primary)] transition-opacity group-hover:opacity-85 dark:bg-[var(--accent-interactive)] ${
+                  className={`w-full max-w-2 rounded-t-[var(--radius-xs)] bg-[var(--accent-primary)] transition-opacity group-hover:opacity-85 dark:bg-[var(--accent-interactive)] ${
                     salesHeight === "0" ? "opacity-0" : ""
                   }`}
                 />
+                {collectionsLabel && point.collectedPayments !== undefined ? (
+                  <div
+                    style={{ height: `${collectionsHeight}%` }}
+                    className={`w-full max-w-2 rounded-t-[var(--radius-xs)] bg-[var(--status-success-fg)] opacity-85 transition-opacity group-hover:opacity-100 ${
+                      collectionsHeight === "0" ? "opacity-0" : ""
+                    }`}
+                  />
+                ) : null}
                 {point.expenses !== undefined ? (
                   <div
                     style={{ height: `${expenseHeight}%` }}
-                    className={`w-full max-w-2.5 rounded-t-xs bg-[var(--status-warning-fg)] opacity-85 transition-opacity group-hover:opacity-100 ${
+                    className={`w-full max-w-2 rounded-t-[var(--radius-xs)] bg-[var(--status-warning-fg)] opacity-85 transition-opacity group-hover:opacity-100 ${
                       expenseHeight === "0" ? "opacity-0" : ""
                     }`}
                   />
@@ -177,7 +202,7 @@ export function DashboardTrendChart({
 
         <div
           aria-hidden="true"
-          className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[var(--text-muted)] tabular-nums"
+          className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[var(--text-muted)] tabular-nums"
         >
           {tickIndices.map((idx) => {
             const point = data[idx];
@@ -193,25 +218,31 @@ export function DashboardTrendChart({
         </div>
       </div>
 
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>{salesLabel}</th>
-            <th>{expensesLabel}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((point) => (
-            <tr key={`sr-${point.date}`}>
-              <td>{point.date}</td>
-              <td>{formatMoneyDisplay(point.netSales, scale, currency)}</td>
-              <td>{formatMoneyDisplay(point.expenses ?? "0", scale, currency)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>{salesLabel}</th>
+              {collectionsLabel ? <th>{collectionsLabel}</th> : null}
+              <th>{expensesLabel}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((point) => (
+              <tr key={`sr-${point.date}`}>
+                <td>{point.date}</td>
+                <td>{formatMoneyDisplay(point.netSales, scale, currency)}</td>
+                {collectionsLabel ? (
+                  <td>{formatMoneyDisplay(point.collectedPayments ?? "0", scale, currency)}</td>
+                ) : null}
+                <td>{formatMoneyDisplay(point.expenses ?? "0", scale, currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import 'staff_providers.dart';
 Future<void> showQuantityEditDialog(BuildContext context, WidgetRef ref, PosCartLine line) async {
   final updated = await showDialog<String>(
     context: context,
+    barrierColor: context.appMaterials.scrimBg,
     builder: (_) => _QuantityEditDialog(line: line),
   );
   if (updated != null && updated.isNotEmpty && context.mounted) {
@@ -33,10 +34,8 @@ Future<void> showPosContextPickerSheet(
   required StaffBranch? activeBranch,
   required StaffCustomer? activeCustomer,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => _PosContextPickerSheet(
       branches: branches,
       customers: customers,
@@ -54,10 +53,8 @@ Future<void> showPosCheckoutSheet(
   required StaffBranch? activeBranch,
   required StaffCustomer? activeCustomer,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => PosCheckoutSheet(
       canCreateSales: canCreateSales,
       activeBranch: activeBranch,
@@ -84,48 +81,25 @@ class _PosContextPickerSheet extends ConsumerWidget {
     final l10n = context.l10n;
     final colors = context.appColors;
     final theme = Theme.of(context);
-    final isMyanmar = context.isMyanmarLocale;
     final cart = ref.watch(posCartControllerProvider);
-    final bottomPadding = MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl;
 
     final selectedBranchId = cart.branchId ?? initialBranchId;
     final selectedCustomerId = cart.customerId ?? initialCustomerId;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, bottomPadding),
+    return AppBottomSheetScaffold(
+      title: l10n.posContextTitle,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AppSheetDragHandle(),
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.posContextTitle,
-                    style: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: l10n.closeTooltip,
-                constraints: const BoxConstraints(
-                  minWidth: AppTouchTarget.minSize,
-                  minHeight: AppTouchTarget.minSize,
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
           const SizedBox(height: AppSpacing.md),
           DropdownButtonFormField<String>(
             key: ValueKey<String?>('sheet-branch-$selectedBranchId'),
             initialValue: selectedBranchId,
             isDense: false,
             isExpanded: true,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            dropdownColor: colors.surfaceElevated,
             decoration: InputDecoration(labelText: l10n.branchLabel),
             items: [
               for (final branch in branches)
@@ -156,6 +130,8 @@ class _PosContextPickerSheet extends ConsumerWidget {
             initialValue: selectedCustomerId,
             isDense: false,
             isExpanded: true,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            dropdownColor: colors.surfaceElevated,
             decoration: InputDecoration(labelText: l10n.customerLabel),
             items: [
               for (final customer in customers)
@@ -232,6 +208,7 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
     final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierColor: context.appMaterials.scrimBg,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.clearCartConfirmTitle),
         content: Text(l10n.clearCartConfirmMessage),
@@ -304,7 +281,6 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
-    final bottomPadding = MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl;
 
     final branches = ref.watch(staffBranchesProvider).asData?.value ?? const <StaffBranch>[];
     final customers = ref.watch(staffCustomersProvider).asData?.value ?? const <StaffCustomer>[];
@@ -338,523 +314,455 @@ class _PosCheckoutSheetState extends ConsumerState<PosCheckoutSheet> {
       PosPaymentOption.other,
     ];
 
-    return SelectionArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, bottomPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const AppSheetDragHandle(),
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.posCheckoutSheetTitle,
-                      style: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.closeTooltip,
-                  constraints: const BoxConstraints(
-                    minWidth: AppTouchTarget.minSize,
-                    minHeight: AppTouchTarget.minSize,
-                  ),
-                  onPressed: cart.isSubmitting ? null : () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
+    return AppBottomSheetScaffold(
+      title: l10n.posCheckoutSheetTitle,
+      enableSelectionArea: true,
+      onClose: cart.isSubmitting ? null : () => Navigator.of(context).pop(),
+      footer: cart.lines.isNotEmpty
+          ? AppButton(
+              label: l10n.completeSaleLabel,
+              icon: Icons.check_circle_outline,
+              fullWidth: true,
+              isLoading: cart.isSubmitting,
+              onPressed: (widget.canCreateSales && branch != null && customer != null)
+                  ? () => ref
+                        .read(posCartControllerProvider.notifier)
+                        .submitCheckout(branch: branch!, customer: customer!)
+                  : null,
+            )
+          : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (branch != null || customer != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '${branch != null ? formatInlineBilingual(branch.name, branch.nameSecondary) : '-'} • ${customer != null ? formatInlineBilingual(customer.name, customer.nameSecondary) : '-'}',
+              style: AppTypography.withMyanmarSafety(
+                theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
+                    AppTypography.caption(colors.textSecondary, myanmar: true),
+              ),
             ),
-            if (branch != null || customer != null) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                '${branch != null ? formatInlineBilingual(branch.name, branch.nameSecondary) : '-'} • ${customer != null ? formatInlineBilingual(customer.name, customer.nameSecondary) : '-'}',
-                style: AppTypography.withMyanmarSafety(
-                  theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
-                      AppTypography.caption(colors.textSecondary, myanmar: true),
-                ),
-              ),
-            ],
-            if (cart.errorMessage != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              AppErrorBanner(
-                message: cart.errorMessage!,
-                onRetry: () => ref.read(posCartControllerProvider.notifier).recalculate(),
-              ),
-            ],
-            if (cart.lines.isEmpty) ...[
-              const SizedBox(height: AppSpacing.md),
-              if (cart.lastCheckout != null && cart.infoMessage != null)
-                AppCard(
-                  backgroundColor: colors.successSoft,
-                  borderColor: colors.success,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.check_circle_outline, color: colors.success),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Semantics(
-                              container: true,
-                              liveRegion: true,
-                              child: Text(
-                                cart.infoMessage!,
-                                style: AppTypography.bodyStrong(colors.success, myanmar: isMyanmar),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        children: [
-                          AppButton(
-                            label: l10n.viewInvoiceLabel,
-                            icon: Icons.receipt_long_outlined,
-                            variant: AppButtonVariant.primary,
-                            onPressed: () {
-                              final invoiceId = cart.lastCheckout!.invoice.id;
-                              Navigator.of(context).pop();
-                              context.push('/staff/invoices/$invoiceId');
-                            },
-                          ),
-                          AppButton(
-                            label: l10n.closeTooltip,
-                            variant: AppButtonVariant.secondary,
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                )
-              else if (cart.infoMessage != null)
-                AppCard(
-                  backgroundColor: colors.loyaltySoft,
-                  borderColor: colors.loyalty,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.cloud_off_outlined, color: colors.loyalty),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Semantics(
-                              container: true,
-                              liveRegion: true,
-                              child: Text(
-                                cart.infoMessage!,
-                                style: AppTypography.bodyStrong(colors.loyalty, myanmar: isMyanmar),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      AppButton(
-                        label: l10n.closeTooltip,
-                        fullWidth: true,
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                AppEmptyState(
-                  icon: Icons.shopping_cart_outlined,
-                  title: l10n.cartEmptyTitle,
-                  message: l10n.cartEmptyMessage,
-                ),
-            ] else ...[
-              const SizedBox(height: AppSpacing.sm),
-              AppSectionHeader(
-                title: '${l10n.activeCartTitle} (${cart.lines.length})',
-                actionLabel: l10n.clearLabel,
-                onActionPressed: cart.isSubmitting ? null : _confirmClearCart,
-              ),
-              const SizedBox(height: 6),
-              for (final line in cart.lines) ...[
-                AppCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppResponsiveHeader(
-                        leading: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AppBilingualName(
-                              primary: line.product.name,
-                              secondary: line.product.nameSecondary,
-                              primaryStyle: theme.textTheme.titleSmall,
-                            ),
-                            Text(
-                              '${line.product.sku} • ${line.product.baseUnitCode}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        trailing: AppMoneyText(
-                          amount: _lineTotalFor(cart.preview, line),
-                          currency: currency,
-                          scale: scale,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          IconButton(
-                            tooltip: l10n.decreaseQuantitySemantic(line.product.name),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: AppTouchTarget.minSize,
-                              minHeight: AppTouchTarget.minSize,
-                            ),
-                            onPressed: cart.isSubmitting
-                                ? null
-                                : () => ref
-                                      .read(posCartControllerProvider.notifier)
-                                      .decrementLine(line.product.id),
-                            icon: const Icon(Icons.remove_circle_outline, size: 20),
-                          ),
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(44, 34),
-                              tapTargetSize: MaterialTapTargetSize.padded,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              side: BorderSide(color: colors.border),
-                              backgroundColor: colors.surfaceSubtle,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(AppRadius.control),
-                              ),
-                            ),
-                            onPressed: cart.isSubmitting
-                                ? null
-                                : () => showQuantityEditDialog(context, ref, line),
-                            child: Semantics(
-                              label: l10n.editQuantitySemantic(
-                                line.product.name,
-                                MoneyFormatter.formatDecimalCompact(line.quantity),
-                                line.product.baseUnitCode,
-                              ),
-                              child: ExcludeSemantics(
-                                child: Text(
-                                  MoneyFormatter.formatDecimalCompact(line.quantity),
-                                  style: const TextStyle(
-                                    fontFeatures: AppTypography.tabularFeatures,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: l10n.increaseQuantitySemantic(line.product.name),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: AppTouchTarget.minSize,
-                              minHeight: AppTouchTarget.minSize,
-                            ),
-                            onPressed: cart.isSubmitting
-                                ? null
-                                : () => ref
-                                      .read(posCartControllerProvider.notifier)
-                                      .incrementLine(line.product.id),
-                            icon: const Icon(Icons.add_circle_outline, size: 20),
-                          ),
-                          if (_hasInsufficientStock(cart.preview, line.product.id))
-                            AppStatusBadge.lowStock(),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 6),
-              ],
-              const SizedBox(height: 6),
+          ],
+          if (cart.errorMessage != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            AppErrorBanner(
+              message: cart.errorMessage!,
+              onRetry: () => ref.read(posCartControllerProvider.notifier).recalculate(),
+            ),
+          ],
+          if (cart.lines.isEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            if (cart.lastCheckout != null && cart.infoMessage != null)
               AppCard(
-                padding: const EdgeInsets.all(12),
+                backgroundColor: colors.successSoft,
+                borderColor: colors.success,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
+                        Icon(Icons.check_circle_outline, color: colors.success),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Semantics(
-                            header: true,
+                            container: true,
+                            liveRegion: true,
                             child: Text(
-                              l10n.checkoutSummaryTitle,
-                              style: theme.textTheme.titleMedium,
+                              cart.infoMessage!,
+                              style: AppTypography.bodyStrong(colors.success, myanmar: isMyanmar),
                             ),
                           ),
                         ),
-                        if (cart.isCalculating)
-                          const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        AppButton(
+                          label: l10n.viewInvoiceLabel,
+                          icon: Icons.receipt_long_outlined,
+                          variant: AppButtonVariant.primary,
+                          onPressed: () {
+                            final invoiceId = cart.lastCheckout!.invoice.id;
+                            Navigator.of(context).pop();
+                            context.push('/staff/invoices/$invoiceId');
+                          },
+                        ),
+                        AppButton(
+                          label: l10n.closeTooltip,
+                          variant: AppButtonVariant.secondary,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              )
+            else if (cart.infoMessage != null)
+              AppCard(
+                backgroundColor: colors.loyaltySoft,
+                borderColor: colors.loyalty,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.cloud_off_outlined, color: colors.loyalty),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Semantics(
+                            container: true,
+                            liveRegion: true,
+                            child: Text(
+                              cart.infoMessage!,
+                              style: AppTypography.bodyStrong(colors.loyalty, myanmar: isMyanmar),
+                            ),
                           ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppButton(
+                      label: l10n.closeTooltip,
+                      fullWidth: true,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              )
+            else
+              AppEmptyState(
+                icon: Icons.shopping_cart_outlined,
+                title: l10n.cartEmptyTitle,
+                message: l10n.cartEmptyMessage,
+              ),
+          ] else ...[
+            const SizedBox(height: AppSpacing.sm),
+            AppSectionHeader(
+              title: '${l10n.activeCartTitle} (${cart.lines.length})',
+              actionLabel: l10n.clearLabel,
+              onActionPressed: cart.isSubmitting ? null : _confirmClearCart,
+            ),
+            const SizedBox(height: 6),
+            for (final line in cart.lines) ...[
+              AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppResponsiveHeader(
+                      leading: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppBilingualName(
+                            primary: line.product.name,
+                            secondary: line.product.nameSecondary,
+                            primaryStyle: theme.textTheme.titleSmall,
+                          ),
+                          Text(
+                            '${line.product.sku} • ${line.product.baseUnitCode}',
+                            style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+                          ),
+                        ],
+                      ),
+                      trailing: AppMoneyText(
+                        amount: _lineTotalFor(cart.preview, line),
+                        currency: currency,
+                        scale: scale,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    AppQuantityStepper(
+                      quantityLabel: MoneyFormatter.formatDecimalCompact(line.quantity),
+                      decreaseTooltip: l10n.decreaseQuantitySemantic(line.product.name),
+                      increaseTooltip: l10n.increaseQuantitySemantic(line.product.name),
+                      editSemanticLabel: l10n.editQuantitySemantic(
+                        line.product.name,
+                        MoneyFormatter.formatDecimalCompact(line.quantity),
+                        line.product.baseUnitCode,
+                      ),
+                      valueBackgroundColor: colors.surfaceSubtle,
+                      onDecrement: cart.isSubmitting
+                          ? null
+                          : () => ref
+                                .read(posCartControllerProvider.notifier)
+                                .decrementLine(line.product.id),
+                      onEditQuantity: cart.isSubmitting
+                          ? null
+                          : () => showQuantityEditDialog(context, ref, line),
+                      onIncrement: cart.isSubmitting
+                          ? null
+                          : () => ref
+                                .read(posCartControllerProvider.notifier)
+                                .incrementLine(line.product.id),
+                      trailing: _hasInsufficientStock(cart.preview, line.product.id)
+                          ? AppStatusBadge.lowStock()
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+            const SizedBox(height: 6),
+            AppCard(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            l10n.checkoutSummaryTitle,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                      if (cart.isCalculating)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (cart.preview != null) ...[
+                    AppKeyValueRow(
+                      label: l10n.catalogSubtotalLabel,
+                      value: MoneyFormatter.formatMoney(
+                        cart.preview!.catalogSubtotal,
+                        scale: scale,
+                        currency: currency,
+                      ),
+                    ),
+                    if (MoneyFormatter.isGreaterThanZero(cart.preview!.discountTotal))
+                      AppKeyValueRow(
+                        label: l10n.discountLabel,
+                        value: MoneyFormatter.formatMoney(
+                          cart.preview!.discountTotal,
+                          scale: scale,
+                          currency: currency,
+                        ),
+                      ),
+                    if (MoneyFormatter.isGreaterThanZero(cart.preview!.taxTotal))
+                      AppKeyValueRow(
+                        label: l10n.taxLabel,
+                        value: MoneyFormatter.formatMoney(
+                          cart.preview!.taxTotal,
+                          scale: scale,
+                          currency: currency,
+                        ),
+                      ),
+                    Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: AppKeyValueRow(
+                        label: l10n.authoritativeGrandTotalLabel,
+                        value: MoneyFormatter.formatMoney(
+                          cart.preview!.grandTotal,
+                          scale: scale,
+                          currency: currency,
+                        ),
+                        valueStyle: AppTypography.sectionTitle(colors.accent, myanmar: isMyanmar),
+                      ),
+                    ),
+                  ] else
+                    AppKeyValueRow(
+                      label: l10n.estimatedSubtotalLabel,
+                      value: MoneyFormatter.formatMoney(
+                        activeGrandTotal,
+                        scale: scale,
+                        currency: currency,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.paymentMethodTitle,
+                style: AppTypography.withMyanmarSafety(
+                  theme.textTheme.labelLarge ??
+                      AppTypography.label(colors.textPrimary, myanmar: true),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final option in paymentOrder)
+                  ChoiceChip(
+                    avatar: Icon(
+                      cart.paymentOption == option
+                          ? Icons.check_circle
+                          : _iconForPaymentOption(option),
+                      size: 18,
+                      color: cart.paymentOption == option ? colors.accent : colors.textSecondary,
+                    ),
+                    label: Text(
+                      option.localizedLabel(l10n),
+                      style: AppTypography.withMyanmarSafety(
+                        AppTypography.label(
+                          cart.paymentOption == option ? colors.accent : colors.textPrimary,
+                          myanmar: true,
+                        ),
+                      ),
+                    ),
+                    selected: cart.paymentOption == option,
+                    showCheckmark: false,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: cart.isSubmitting
+                        ? null
+                        : (_) =>
+                              ref.read(posCartControllerProvider.notifier).setPaymentOption(option),
+                  ),
+              ],
+            ),
+            if (cart.paymentOption == PosPaymentOption.bankTransfer &&
+                shopProfile != null &&
+                shopProfile.hasWalletReceiver) ...[
+              const SizedBox(height: AppSpacing.md),
+              AppCard(
+                backgroundColor: colors.accentSoft,
+                borderColor: colors.accentSoftBorder,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.account_balance_wallet_outlined, color: colors.accent),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            l10n.shopWalletReceiverTitle,
+                            style: AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    if (cart.preview != null) ...[
+                    if (shopProfile.hasKbzPay)
                       AppKeyValueRow(
-                        label: l10n.catalogSubtotalLabel,
-                        value: MoneyFormatter.formatMoney(
-                          cart.preview!.catalogSubtotal,
-                          scale: scale,
-                          currency: currency,
-                        ),
+                        label: shopProfile.kbzPayName.trim().isNotEmpty
+                            ? '${l10n.kbzPayLabel} (${shopProfile.kbzPayName.trim()})'
+                            : l10n.kbzPayLabel,
+                        value: shopProfile.kbzPayPhone.trim(),
                       ),
-                      if (MoneyFormatter.isGreaterThanZero(cart.preview!.discountTotal))
-                        AppKeyValueRow(
-                          label: l10n.discountLabel,
-                          value: MoneyFormatter.formatMoney(
-                            cart.preview!.discountTotal,
-                            scale: scale,
-                            currency: currency,
-                          ),
-                        ),
-                      if (MoneyFormatter.isGreaterThanZero(cart.preview!.taxTotal))
-                        AppKeyValueRow(
-                          label: l10n.taxLabel,
-                          value: MoneyFormatter.formatMoney(
-                            cart.preview!.taxTotal,
-                            scale: scale,
-                            currency: currency,
-                          ),
-                        ),
-                      Semantics(
-                        container: true,
-                        liveRegion: true,
-                        child: AppKeyValueRow(
-                          label: l10n.authoritativeGrandTotalLabel,
-                          value: MoneyFormatter.formatMoney(
-                            cart.preview!.grandTotal,
-                            scale: scale,
-                            currency: currency,
-                          ),
-                          valueStyle: AppTypography.sectionTitle(
-                            colors.accent,
-                            myanmar: isMyanmar,
-                          ),
-                        ),
-                      ),
-                    ] else
+                    if (shopProfile.hasWavePay)
                       AppKeyValueRow(
-                        label: l10n.estimatedSubtotalLabel,
-                        value: MoneyFormatter.formatMoney(
-                          activeGrandTotal,
-                          scale: scale,
-                          currency: currency,
-                        ),
+                        label: shopProfile.wavePayName.trim().isNotEmpty
+                            ? '${l10n.wavePayLabel} (${shopProfile.wavePayName.trim()})'
+                            : l10n.wavePayLabel,
+                        value: shopProfile.wavePayPhone.trim(),
                       ),
                   ],
                 ),
               ),
+            ],
+            if (cart.paymentOption == PosPaymentOption.cash) ...[
               const SizedBox(height: AppSpacing.md),
-              Semantics(
-                header: true,
-                child: Text(
-                  l10n.paymentMethodTitle,
-                  style: AppTypography.withMyanmarSafety(
-                    theme.textTheme.labelLarge ??
-                        AppTypography.label(colors.textPrimary, myanmar: true),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  for (final option in paymentOrder)
-                    ChoiceChip(
-                      avatar: Icon(
-                        cart.paymentOption == option
-                            ? Icons.check_circle
-                            : _iconForPaymentOption(option),
-                        size: 18,
-                        color: cart.paymentOption == option ? colors.accent : colors.textSecondary,
-                      ),
-                      label: Text(
-                        option.localizedLabel(l10n),
-                        style: AppTypography.withMyanmarSafety(
-                          AppTypography.label(
-                            cart.paymentOption == option ? colors.accent : colors.textPrimary,
-                            myanmar: true,
-                          ),
-                        ),
-                      ),
-                      selected: cart.paymentOption == option,
-                      showCheckmark: false,
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
-                      onSelected: cart.isSubmitting
-                          ? null
-                          : (_) => ref
-                                .read(posCartControllerProvider.notifier)
-                                .setPaymentOption(option),
+              AppCard(
+                backgroundColor: colors.surfaceSubtle,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppTextField(
+                      label: l10n.cashTenderedOptionalLabel,
+                      hintText: l10n.cashTenderedHint,
+                      controller: _cashTenderedController,
+                      enabled: !cart.isSubmitting,
+                      keyboardType: TextInputType.numberWithOptions(decimal: scale > 0),
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                      onChanged: (_) => setState(() {}),
                     ),
-                ],
-              ),
-              if (cart.paymentOption == PosPaymentOption.bankTransfer &&
-                  shopProfile != null &&
-                  shopProfile.hasWalletReceiver) ...[
-                const SizedBox(height: AppSpacing.md),
-                AppCard(
-                  backgroundColor: colors.accentSoft,
-                  borderColor: colors.accent.withValues(alpha: 0.35),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.account_balance_wallet_outlined, color: colors.accent),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              l10n.shopWalletReceiverTitle,
-                              style: AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
-                            ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        ActionChip(
+                          avatar: Icon(Icons.payments_outlined, size: 18, color: colors.accent),
+                          label: Text(
+                            '${l10n.exactAmountLabel} (${MoneyFormatter.formatMoney(activeGrandTotal, scale: scale, currency: currency)})',
+                            style: AppTypography.withMyanmarSafety(
+                              AppTypography.label(colors.accent, myanmar: true),
+                            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      if (shopProfile.hasKbzPay)
-                        AppKeyValueRow(
-                          label: shopProfile.kbzPayName.trim().isNotEmpty
-                              ? '${l10n.kbzPayLabel} (${shopProfile.kbzPayName.trim()})'
-                              : l10n.kbzPayLabel,
-                          value: shopProfile.kbzPayPhone.trim(),
-                        ),
-                      if (shopProfile.hasWavePay)
-                        AppKeyValueRow(
-                          label: shopProfile.wavePayName.trim().isNotEmpty
-                              ? '${l10n.wavePayLabel} (${shopProfile.wavePayName.trim()})'
-                              : l10n.wavePayLabel,
-                          value: shopProfile.wavePayPhone.trim(),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-              if (cart.paymentOption == PosPaymentOption.cash) ...[
-                const SizedBox(height: AppSpacing.md),
-                AppCard(
-                  backgroundColor: colors.surfaceSubtle,
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppTextField(
-                        label: l10n.cashTenderedOptionalLabel,
-                        hintText: l10n.cashTenderedHint,
-                        controller: _cashTenderedController,
-                        enabled: !cart.isSubmitting,
-                        keyboardType: TextInputType.numberWithOptions(decimal: scale > 0),
-                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        children: [
-                          ActionChip(
-                            avatar: Icon(Icons.payments_outlined, size: 18, color: colors.accent),
-                            label: Text(
-                              '${l10n.exactAmountLabel} (${MoneyFormatter.formatMoney(activeGrandTotal, scale: scale, currency: currency)})',
-                              style: AppTypography.withMyanmarSafety(
-                                AppTypography.label(colors.accent, myanmar: true),
-                              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                            ),
-                            materialTapTargetSize: MaterialTapTargetSize.padded,
-                            onPressed: cart.isSubmitting
-                                ? null
-                                : () {
-                                    final parsedExact = MoneyFormatter.tryParse(activeGrandTotal);
-                                    final exactInput = parsedExact == null
-                                        ? activeGrandTotal.replaceAll(',', '').trim()
-                                        : parsedExact.toStringAsFixed(scale.clamp(0, 4));
-                                    setState(() {
-                                      _cashTenderedController.text = exactInput;
-                                    });
-                                  },
-                          ),
-                        ],
-                      ),
-                      if (cashSummary.isValid) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Semantics(
-                          container: true,
-                          liveRegion: true,
-                          child: (cashSummary.balanceDue ?? Decimal.zero) > Decimal.zero
-                              ? AppKeyValueRow(
-                                  label: l10n.balanceShortfallLabel,
-                                  value: MoneyFormatter.formatMoney(
-                                    cashSummary.balanceDue.toString(),
-                                    scale: scale,
-                                    currency: currency,
-                                  ),
-                                  valueStyle: AppTypography.sectionTitle(
-                                    colors.loyalty,
-                                    myanmar: isMyanmar,
-                                  ),
-                                )
-                              : AppKeyValueRow(
-                                  label: l10n.changeDueLabel,
-                                  value: MoneyFormatter.formatMoney(
-                                    (cashSummary.changeDue ?? Decimal.zero).toString(),
-                                    scale: scale,
-                                    currency: currency,
-                                  ),
-                                  valueStyle: AppTypography.sectionTitle(
-                                    colors.success,
-                                    myanmar: isMyanmar,
-                                  ),
-                                ),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onPressed: cart.isSubmitting
+                              ? null
+                              : () {
+                                  final parsedExact = MoneyFormatter.tryParse(activeGrandTotal);
+                                  final exactInput = parsedExact == null
+                                      ? activeGrandTotal.replaceAll(',', '').trim()
+                                      : parsedExact.toStringAsFixed(scale.clamp(0, 4));
+                                  setState(() {
+                                    _cashTenderedController.text = exactInput;
+                                  });
+                                },
                         ),
                       ],
+                    ),
+                    if (cashSummary.isValid) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Semantics(
+                        container: true,
+                        liveRegion: true,
+                        child: (cashSummary.balanceDue ?? Decimal.zero) > Decimal.zero
+                            ? AppKeyValueRow(
+                                label: l10n.balanceShortfallLabel,
+                                value: MoneyFormatter.formatMoney(
+                                  cashSummary.balanceDue.toString(),
+                                  scale: scale,
+                                  currency: currency,
+                                ),
+                                valueStyle: AppTypography.sectionTitle(
+                                  colors.loyalty,
+                                  myanmar: isMyanmar,
+                                ),
+                              )
+                            : AppKeyValueRow(
+                                label: l10n.changeDueLabel,
+                                value: MoneyFormatter.formatMoney(
+                                  (cashSummary.changeDue ?? Decimal.zero).toString(),
+                                  scale: scale,
+                                  currency: currency,
+                                ),
+                                valueStyle: AppTypography.sectionTitle(
+                                  colors.success,
+                                  myanmar: isMyanmar,
+                                ),
+                              ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              AppTextField(
-                label: l10n.receiptNotesOptionalLabel,
-                hintText: l10n.receiptNotesHint,
-                controller: _notesController,
-                enabled: !cart.isSubmitting,
-                onChanged: (value) => ref.read(posCartControllerProvider.notifier).setNotes(value),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              AppButton(
-                label: l10n.completeSaleLabel,
-                icon: Icons.check_circle_outline,
-                fullWidth: true,
-                isLoading: cart.isSubmitting,
-                onPressed: (widget.canCreateSales && branch != null && customer != null)
-                    ? () => ref
-                          .read(posCartControllerProvider.notifier)
-                          .submitCheckout(branch: branch!, customer: customer!)
-                    : null,
               ),
             ],
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              label: l10n.receiptNotesOptionalLabel,
+              hintText: l10n.receiptNotesHint,
+              controller: _notesController,
+              enabled: !cart.isSubmitting,
+              onChanged: (value) => ref.read(posCartControllerProvider.notifier).setNotes(value),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

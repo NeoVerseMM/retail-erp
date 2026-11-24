@@ -343,6 +343,9 @@ class AppL10n {
     required this.shopPhoneLabel,
     required this.shopAddressLabel,
     required this.walletInfoTitle,
+    required this.projectedOnHandLabel,
+    required this.viewQueueLabel,
+    required this.creditUtilizationLabel,
   });
 
   final AppLocaleCode localeCode;
@@ -660,6 +663,9 @@ class AppL10n {
   final String shopPhoneLabel;
   final String shopAddressLabel;
   final String walletInfoTitle;
+  final String projectedOnHandLabel;
+  final String viewQueueLabel;
+  final String creditUtilizationLabel;
 
   static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
 
@@ -704,6 +710,25 @@ class AppL10n {
     'SHRINKAGE' => reasonShrinkage,
     'OPENING' => reasonOpening,
     _ => reasonCode,
+  };
+
+  String loyaltyTxTypeLabel(String txType) => switch (txType.toUpperCase()) {
+    'EARN' => localeCode == AppLocaleCode.my ? 'ရရှိအမှတ်' : 'Earned',
+    'REDEEM' => localeCode == AppLocaleCode.my ? 'အသုံးပြုအမှတ်' : 'Redeemed',
+    'ADJUST' => localeCode == AppLocaleCode.my ? 'ပြင်ဆင်ချက်' : 'Adjustment',
+    'EXPIRE' => localeCode == AppLocaleCode.my ? 'သက်တမ်းကုန်' : 'Expired',
+    'REVERSAL' => localeCode == AppLocaleCode.my ? 'ပယ်ဖျက်ချက်' : 'Reversal',
+    _ => txType,
+  };
+
+  String loyaltyReferenceTypeLabel(String refType) => switch (refType.toUpperCase()) {
+    'INVOICE' => localeCode == AppLocaleCode.my ? 'ဘောင်ချာ' : 'Invoice',
+    'PAYMENT' => localeCode == AppLocaleCode.my ? 'ငွေပေးချေမှု' : 'Payment',
+    'MANUAL_ADJUSTMENT' =>
+      localeCode == AppLocaleCode.my ? 'လက်ဖြင့်ပြင်ဆင်မှု' : 'Manual Adjustment',
+    'RETURN' => localeCode == AppLocaleCode.my ? 'ပြန်သွင်းကုန်' : 'Return',
+    'SYSTEM' => localeCode == AppLocaleCode.my ? 'စနစ်' : 'System',
+    _ => refType,
   };
 
   String queuedOfflineMessage(int count) =>
@@ -1055,6 +1080,9 @@ class AppL10n {
     shopPhoneLabel: 'Shop Phone',
     shopAddressLabel: 'Shop Address',
     walletInfoTitle: 'Accepted E-Wallets',
+    projectedOnHandLabel: 'Projected On Hand',
+    viewQueueLabel: 'View Queue',
+    creditUtilizationLabel: 'Credit Used',
   );
 
   static const AppL10n my = AppL10n._(
@@ -1370,5 +1398,8 @@ class AppL10n {
     shopPhoneLabel: 'ဆိုင်ဖုန်း',
     shopAddressLabel: 'ဆိုင်လိပ်စာ',
     walletInfoTitle: 'လက်ခံသော အီးပိုက်ဆံအိတ်များ',
+    projectedOnHandLabel: 'ပြင်ဆင်ပြီး လက်ကျန်',
+    viewQueueLabel: 'စာရင်းကြည့်မည်',
+    creditUtilizationLabel: 'အကြွေးသုံးစွဲမှု',
   );
 }

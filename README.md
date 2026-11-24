@@ -23,6 +23,7 @@ retail-erp/
 ├── packages/
 │   ├── api-client/          # Typed openapi-fetch REST client
 │   ├── api-contracts/       # OpenAPI 3.1 contracts & generated TS schema types
+│   ├── design-tokens/       # Canonical Liquid Mist v3.0 tokens -> Web CSS & Flutter Dart
 │   ├── shared-config/       # Shared TypeScript & ESLint configs
 │   └── shared-utils/        # Exact decimal money helpers & shared API envelopes
 ├── infrastructure/
@@ -75,5 +76,5 @@ corepack pnpm run build
 - **Requirements**: [docs/requirements/SRS.md](./docs/requirements/SRS.md)
 - **Architecture & Multi-Tenancy**: [docs/architecture/SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md) · [docs/architecture/MULTI_TENANT_DESIGN.md](./docs/architecture/MULTI_TENANT_DESIGN.md)
 - **Database & ERD**: [docs/database/DATABASE_DESIGN.md](./docs/database/DATABASE_DESIGN.md) · [docs/database/ERD.md](./docs/database/ERD.md)
-- **API & Security**: [docs/api/API_SPECIFICATION.md](./docs/api/API_SPECIFICATION.md) · [docs/security/SECURITY_DESIGN.md](./docs/security/SECURITY_DESIGN.md)
+- **API, Security & Design System**: [docs/api/API_SPECIFICATION.md](./docs/api/API_SPECIFICATION.md) · [docs/security/SECURITY_DESIGN.md](./docs/security/SECURITY_DESIGN.md) · [docs/design-system/DESIGN_SYSTEM.md](./docs/design-system/DESIGN_SYSTEM.md)
 - **Workflow, Roadmap & ADRs**: [docs/development/DEVELOPMENT_WORKFLOW.md](./docs/development/DEVELOPMENT_WORKFLOW.md) · [docs/development/ROADMAP.md](./docs/development/ROADMAP.md) · [docs/adr/README.md](./docs/adr/README.md)

@@ -2,27 +2,27 @@
 
 import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
+import { sumMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FolderTree, Plus, Receipt } from "lucide-react";
+import { AlertCircle, CheckCircle2, FolderTree, Plus, Receipt, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
+  MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -114,6 +114,7 @@ export default function AdminExpensesPage() {
   const [filterBranchId, setFilterBranchId] = useState("");
   const [filterCategoryId, setFilterCategoryId] = useState("");
   const [filterStatus, setFilterStatus] = useState<"" | "POSTED" | "VOIDED">("");
+  const [missingReceiptOnly, setMissingReceiptOnly] = useState(false);
   const [filterFromDate, setFilterFromDate] = useState("");
   const [filterToDate, setFilterToDate] = useState("");
   const [filterSearch, setFilterSearch] = useState("");
@@ -441,7 +442,7 @@ export default function AdminExpensesPage() {
   if (!canViewExpenses) {
     return (
       <div className="space-y-4">
-        <PageHeader eyebrow={t.domains.finance} title={t.pages.expenses.title} />
+        <PageHeader compact title={t.pages.expenses.title} />
         <PermissionDeniedAlert permission="expenses.write or reports.read" />
       </div>
     );
@@ -450,62 +451,35 @@ export default function AdminExpensesPage() {
   const expenses = expensesQuery.data?.data ?? [];
   const meta = expensesQuery.data?.meta;
 
+  const postedExpenses = expenses.filter((e) => e.status === "POSTED");
+  const visiblePostedSpend = sumMoney(
+    postedExpenses.map((e) => e.amount),
+    currencyScale,
+  );
+  const missingReceiptCount = postedExpenses.filter((e) => !e.attachmentId).length;
+  const visibleExpenses = missingReceiptOnly
+    ? expenses.filter((e) => e.status === "POSTED" && !e.attachmentId)
+    : expenses;
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow={t.domains.finance}
+        compact
         title={t.pages.expenses.title}
         subtitle={t.pages.expenses.subtitle}
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div
-              role="tablist"
-              aria-label="Expense views"
-              className="erp-surface-subtle flex items-center rounded-lg p-0.5"
+          canWriteExpenses ? (
+            <Button
+              type="button"
+              size="sm"
+              data-testid="expenses-record-button"
+              onClick={() => setRecordDrawerOpen(true)}
+              className="gap-1.5"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "expenses"}
-                onClick={() => setActiveTab("expenses")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                  activeTab === "expenses"
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <Receipt className="size-3.5" aria-hidden="true" />
-                <span>Operating Expenses</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "categories"}
-                onClick={() => setActiveTab("categories")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                  activeTab === "categories"
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <FolderTree className="size-3.5" aria-hidden="true" />
-                <span>Expense Categories</span>
-              </button>
-            </div>
-
-            {canWriteExpenses && activeTab === "expenses" ? (
-              <Button
-                type="button"
-                size="sm"
-                data-testid="expenses-record-button"
-                onClick={() => setRecordDrawerOpen(true)}
-                className="gap-1.5"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                <span>{t.actions.recordExpense}</span>
-              </Button>
-            ) : null}
-          </div>
+              <Plus className="size-4" aria-hidden="true" />
+              <span>{t.actions.recordExpense}</span>
+            </Button>
+          ) : null
         }
       />
 
@@ -523,134 +497,245 @@ export default function AdminExpensesPage() {
         </Alert>
       ) : null}
 
-      {activeTab === "expenses" ? (
-        <div className="space-y-3">
-          <FilterToolbar
-            searchValue={filterSearch}
-            onSearchChange={(val) => {
-              setFilterSearch(val);
+      <MetricStrip
+        ariaLabel="Expenses summary"
+        items={[
+          {
+            id: "exp-posted-spend",
+            label: "Visible Posted Spend",
+            value: formatMoneyDisplay(visiblePostedSpend, currencyScale, currency),
+            detail: `${postedExpenses.length} posted on page`,
+            tone: "accent",
+            icon: <Wallet className="size-4" />,
+            active: activeTab === "expenses" && !missingReceiptOnly && filterStatus === "",
+            onClick: () => {
+              setActiveTab("expenses");
+              setMissingReceiptOnly(false);
+              setFilterStatus("");
+            },
+          },
+          {
+            id: "exp-posted-count",
+            label: "Posted Entries",
+            value: postedExpenses.length,
+            detail: "Verified operational spend",
+            tone: "success",
+            icon: <CheckCircle2 className="size-4" />,
+            active: activeTab === "expenses" && filterStatus === "POSTED" && !missingReceiptOnly,
+            onClick: () => {
+              setActiveTab("expenses");
+              setMissingReceiptOnly(false);
+              setFilterStatus((prev) => (prev === "POSTED" ? "" : "POSTED"));
               setPage(1);
-            }}
-            searchInputId="filter-exp-search"
-            searchLabel="Search"
-            searchPlaceholder="Search EXP-# or description..."
-            summaryText={`${meta?.totalItems ?? expenses.length} entries`}
-            filters={
-              <div className="flex flex-wrap items-center gap-2">
-                <Label htmlFor="filter-exp-branch" className="sr-only">
-                  Branch
-                </Label>
-                <select
-                  id="filter-exp-branch"
-                  aria-label="Branch"
-                  className={`${SELECT_FIELD_CLASSNAME} w-40`}
-                  value={filterBranchId}
-                  onChange={(event) => {
-                    setFilterBranchId(event.target.value);
+            },
+          },
+          {
+            id: "exp-missing-proof",
+            label: "Missing Receipt Proof",
+            value: missingReceiptCount,
+            detail: missingReceiptOnly ? "Audit filter active" : "Posted without attachment",
+            tone: missingReceiptCount > 0 ? "warning" : "neutral",
+            icon: <AlertCircle className="size-4" />,
+            active: activeTab === "expenses" && missingReceiptOnly,
+            onClick: () => {
+              setActiveTab("expenses");
+              setMissingReceiptOnly((prev) => !prev);
+            },
+          },
+          {
+            id: "exp-categories-count",
+            label: "Active Categories",
+            value: activeCategories.length,
+            detail: `${categories.length} total buckets`,
+            icon: <FolderTree className="size-4" />,
+            active: activeTab === "categories",
+            onClick: () => setActiveTab("categories"),
+          },
+        ]}
+      />
+
+      <Card variant="worklist">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+          <div role="tablist" aria-label="Expense views" className="erp-tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "expenses"}
+              onClick={() => setActiveTab("expenses")}
+              className="erp-tab inline-flex items-center gap-1.5"
+            >
+              <Receipt className="size-3.5" aria-hidden="true" />
+              <span>Operating Expenses</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "categories"}
+              onClick={() => setActiveTab("categories")}
+              className="erp-tab inline-flex items-center gap-1.5"
+            >
+              <FolderTree className="size-3.5" aria-hidden="true" />
+              <span>Expense Categories</span>
+            </button>
+          </div>
+
+          {activeTab === "expenses" ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { value: "", label: "All statuses" },
+                  { value: "POSTED", label: "Posted" },
+                  { value: "VOIDED", label: "Voided" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  aria-pressed={!missingReceiptOnly && filterStatus === opt.value}
+                  onClick={() => {
+                    setMissingReceiptOnly(false);
+                    setFilterStatus(opt.value);
                     setPage(1);
                   }}
+                  className="erp-chip"
                 >
-                  <option value="">{t.common.allBranches}</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.code} — {b.name}
-                    </option>
-                  ))}
-                </select>
+                  {opt.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={missingReceiptOnly}
+                onClick={() => setMissingReceiptOnly((prev) => !prev)}
+                className="erp-chip"
+              >
+                Missing receipt ({missingReceiptCount})
+              </button>
+            </div>
+          ) : (
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+              <Checkbox
+                checked={includeArchivedCats}
+                onChange={(event) => setIncludeArchivedCats(event.target.checked)}
+              />
+              <span>Include archived</span>
+            </label>
+          )}
+        </div>
 
-                <Label htmlFor="filter-exp-category" className="sr-only">
-                  Category
-                </Label>
-                <select
-                  id="filter-exp-category"
-                  aria-label="Category"
-                  className={`${SELECT_FIELD_CLASSNAME} w-44`}
-                  value={filterCategoryId}
-                  onChange={(event) => {
-                    setFilterCategoryId(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All categories</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {formatBilingualName(c.name, c.nameSecondary).combined}
-                    </option>
-                  ))}
-                </select>
+        {activeTab === "expenses" ? (
+          <>
+            <FilterToolbar
+              embedded
+              searchValue={filterSearch}
+              onSearchChange={(val) => {
+                setFilterSearch(val);
+                setPage(1);
+              }}
+              searchInputId="filter-exp-search"
+              searchLabel="Search"
+              searchPlaceholder="Search EXP-# or description..."
+              summaryText={`${meta?.totalItems ?? expenses.length} entries`}
+              filters={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor="filter-exp-branch" className="sr-only">
+                    Branch
+                  </Label>
+                  <Select
+                    id="filter-exp-branch"
+                    aria-label="Branch"
+                    className="w-36"
+                    value={filterBranchId}
+                    onChange={(event) => {
+                      setFilterBranchId(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">{t.common.allBranches}</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.code} — {b.name}
+                      </option>
+                    ))}
+                  </Select>
 
-                <Label htmlFor="filter-exp-status" className="sr-only">
-                  Status
-                </Label>
-                <select
-                  id="filter-exp-status"
-                  aria-label="Status"
-                  className={`${SELECT_FIELD_CLASSNAME} w-36`}
-                  value={filterStatus}
-                  onChange={(event) => {
-                    setFilterStatus(event.target.value as "" | "POSTED" | "VOIDED");
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All statuses</option>
-                  <option value="POSTED">Posted</option>
-                  <option value="VOIDED">Voided</option>
-                </select>
+                  <Label htmlFor="filter-exp-category" className="sr-only">
+                    Category
+                  </Label>
+                  <Select
+                    id="filter-exp-category"
+                    aria-label="Category"
+                    className="w-40"
+                    value={filterCategoryId}
+                    onChange={(event) => {
+                      setFilterCategoryId(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All categories</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {formatBilingualName(c.name, c.nameSecondary).combined}
+                      </option>
+                    ))}
+                  </Select>
 
-                <Label htmlFor="filter-exp-from" className="sr-only">
-                  From date
-                </Label>
-                <Input
-                  id="filter-exp-from"
-                  type="date"
-                  aria-label="From date"
-                  className="w-36"
-                  value={filterFromDate}
-                  onChange={(event) => {
-                    setFilterFromDate(event.target.value);
-                    setPage(1);
-                  }}
-                />
+                  <Label htmlFor="filter-exp-from" className="sr-only">
+                    From date
+                  </Label>
+                  <Input
+                    id="filter-exp-from"
+                    type="date"
+                    aria-label="From date"
+                    className="w-36"
+                    value={filterFromDate}
+                    onChange={(event) => {
+                      setFilterFromDate(event.target.value);
+                      setPage(1);
+                    }}
+                  />
 
-                <Label htmlFor="filter-exp-to" className="sr-only">
-                  To date
-                </Label>
-                <Input
-                  id="filter-exp-to"
-                  type="date"
-                  aria-label="To date"
-                  className="w-36"
-                  value={filterToDate}
-                  onChange={(event) => {
-                    setFilterToDate(event.target.value);
-                    setPage(1);
-                  }}
-                />
-              </div>
-            }
-          />
+                  <Label htmlFor="filter-exp-to" className="sr-only">
+                    To date
+                  </Label>
+                  <Input
+                    id="filter-exp-to"
+                    type="date"
+                    aria-label="To date"
+                    className="w-36"
+                    value={filterToDate}
+                    onChange={(event) => {
+                      setFilterToDate(event.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </div>
+              }
+            />
 
-          <Card>
-            <CardHeader>
-              <CardTitle id="expenses-ledger-heading" className="text-base">
+            <CardContent className="p-0">
+              <h2 id="expenses-ledger-heading" className="sr-only">
                 Operating Expense Ledger
-              </CardTitle>
-              <CardDescription>
-                Posted disbursements feed P&amp;L and branch expense reports immediately.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
+              </h2>
               {expensesQuery.isLoading ? (
-                <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
-              ) : expenses.length === 0 ? (
-                <EmptyState
-                  title={t.emptyStates.noRecords}
-                  description={t.emptyStates.tryDifferentFilter}
-                  actionLabel={canWriteExpenses ? t.actions.recordExpense : undefined}
-                  onAction={canWriteExpenses ? () => setRecordDrawerOpen(true) : undefined}
-                />
+                <div className="p-4">
+                  <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+                </div>
+              ) : visibleExpenses.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    title={t.emptyStates.noRecords}
+                    description={t.emptyStates.tryDifferentFilter}
+                    actionLabel={canWriteExpenses ? t.actions.recordExpense : undefined}
+                    onAction={canWriteExpenses ? () => setRecordDrawerOpen(true) : undefined}
+                  />
+                </div>
               ) : (
-                <ResponsiveTableWrapper headingId="expenses-ledger-heading" mode="scroll">
+                <ResponsiveTableWrapper
+                  headingId="expenses-ledger-heading"
+                  mode="scroll"
+                  flush
+                  stickyHeader
+                >
                   <table className="responsive-table">
                     <thead>
                       <tr>
@@ -658,14 +743,14 @@ export default function AdminExpensesPage() {
                         <th>{t.table.branch}</th>
                         <th>{t.table.category}</th>
                         <th>Incurred At</th>
-                        <th>{t.table.amount}</th>
+                        <th className="text-right">{t.table.amount}</th>
                         <th>{t.table.status}</th>
                         <th>Receipt</th>
-                        <th>{t.table.actions}</th>
+                        <th className="text-end">{t.table.actions}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {expenses.map((exp) => (
+                      {visibleExpenses.map((exp) => (
                         <tr key={exp.id}>
                           <td data-label="Expense #">
                             <div className="font-mono text-xs font-semibold whitespace-nowrap text-[var(--text-primary)]">
@@ -692,7 +777,7 @@ export default function AdminExpensesPage() {
                           </td>
                           <td
                             data-label={t.table.amount}
-                            className="font-mono font-semibold whitespace-nowrap tabular-nums"
+                            className="text-right font-mono font-semibold whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(exp.amount, currencyScale, currency)}
                           </td>
@@ -721,20 +806,21 @@ export default function AdminExpensesPage() {
                             ) : canWriteExpenses && exp.status === "POSTED" ? (
                               <Button
                                 type="button"
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
+                                className="border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:opacity-90"
                                 onClick={() => {
                                   setAttachTarget(exp);
                                   setAttachModalFile(null);
                                 }}
                               >
-                                Attach Receipt
+                                Missing · Attach Receipt
                               </Button>
                             ) : (
                               <span className="text-xs text-[var(--text-muted)]">—</span>
                             )}
                           </td>
-                          <td data-label={t.table.actions}>
+                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
                             {canWriteExpenses && exp.status === "POSTED" ? (
                               <Button
                                 type="button"
@@ -759,7 +845,7 @@ export default function AdminExpensesPage() {
               )}
 
               {meta && meta.totalPages > 1 ? (
-                <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                   <span>
                     Page {meta.page} of {meta.totalPages} ({meta.totalItems} total)
                   </span>
@@ -786,212 +872,194 @@ export default function AdminExpensesPage() {
                 </div>
               ) : null}
             </CardContent>
-          </Card>
-        </div>
-      ) : (
-        <div className="grid gap-3 lg:grid-cols-3">
-          {canWriteExpenses ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Add Expense Category</CardTitle>
-                <CardDescription>
-                  Organize store disbursements for branch and consolidated financial reporting.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form
-                  className="space-y-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    createCategoryMutation.mutate();
-                  }}
-                >
-                  <div className="space-y-1">
-                    <Label htmlFor="cat-name">Category Name</Label>
-                    <Input
-                      id="cat-name"
-                      value={newCategoryName}
-                      onChange={(event) => setNewCategoryName(event.target.value)}
-                      placeholder="e.g., Delivery & Fuel"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="cat-name-secondary">{t.common.secondaryNameLabel}</Label>
-                    <Input
-                      id="cat-name-secondary"
-                      name="nameSecondary"
-                      value={newCategoryNameSecondary}
-                      onChange={(event) => setNewCategoryNameSecondary(event.target.value)}
-                      placeholder={t.common.secondaryNamePlaceholder}
-                    />
-                  </div>
-                  <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
-                    <input
-                      type="checkbox"
-                      checked={newCategoryActive}
-                      onChange={(event) => setNewCategoryActive(event.target.checked)}
-                    />
-                    <span>Active category</span>
-                  </label>
-                  <Button type="submit" size="sm" disabled={createCategoryMutation.isPending}>
-                    {createCategoryMutation.isPending ? "Adding..." : "Add Category"}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          ) : null}
+          </>
+        ) : (
+          <CardContent className="p-4">
+            <div className="grid gap-4 lg:grid-cols-12">
+              {canWriteExpenses ? (
+                <div className="erp-surface-subtle rounded-[var(--radius-md)] p-3.5 lg:col-span-4">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Add Expense Category
+                  </h2>
+                  <p className="mt-0.5 mb-3 text-xs text-[var(--text-secondary)]">
+                    Organize store disbursements for branch and consolidated financial reporting.
+                  </p>
+                  <form
+                    className="space-y-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      createCategoryMutation.mutate();
+                    }}
+                  >
+                    <div className="space-y-1">
+                      <Label htmlFor="cat-name">Category Name</Label>
+                      <Input
+                        id="cat-name"
+                        value={newCategoryName}
+                        onChange={(event) => setNewCategoryName(event.target.value)}
+                        placeholder="e.g., Delivery & Fuel"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="cat-name-secondary">{t.common.secondaryNameLabel}</Label>
+                      <Input
+                        id="cat-name-secondary"
+                        name="nameSecondary"
+                        value={newCategoryNameSecondary}
+                        onChange={(event) => setNewCategoryNameSecondary(event.target.value)}
+                        placeholder={t.common.secondaryNamePlaceholder}
+                      />
+                    </div>
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                      <Checkbox
+                        checked={newCategoryActive}
+                        onChange={(event) => setNewCategoryActive(event.target.checked)}
+                      />
+                      <span>Active category</span>
+                    </label>
+                    <Button type="submit" size="sm" disabled={createCategoryMutation.isPending}>
+                      {createCategoryMutation.isPending ? "Adding..." : "Add Category"}
+                    </Button>
+                  </form>
+                </div>
+              ) : null}
 
-          <Card className={canWriteExpenses ? "lg:col-span-2" : "lg:col-span-3"}>
-            <CardHeader className="flex flex-row items-center justify-between gap-2">
-              <div>
-                <CardTitle id="exp-categories-heading" className="text-base">
+              <div className={canWriteExpenses ? "lg:col-span-8" : "lg:col-span-12"}>
+                <h2 id="exp-categories-heading" className="sr-only">
                   Expense Categories
-                </CardTitle>
-                <CardDescription>
-                  Rename, activate/deactivate, or archive unused buckets.
-                </CardDescription>
-              </div>
-              <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
-                <input
-                  type="checkbox"
-                  checked={includeArchivedCats}
-                  onChange={(event) => setIncludeArchivedCats(event.target.checked)}
-                />
-                <span>Include archived</span>
-              </label>
-            </CardHeader>
-            <CardContent>
-              <ResponsiveTableWrapper headingId="exp-categories-heading" mode="scroll">
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th>{t.table.name}</th>
-                      <th>{t.table.status}</th>
-                      <th>{t.table.date}</th>
-                      <th>{t.table.actions}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {categories.map((cat) => {
-                      const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
-                      return (
-                        <tr key={cat.id}>
-                          <td data-label={t.table.name}>
-                            {editingCategory?.id === cat.id ? (
-                              <form
-                                className="flex items-center gap-2"
-                                onSubmit={(event) => {
-                                  event.preventDefault();
-                                  updateCategoryMutation.mutate({
-                                    id: cat.id,
-                                    name: editingCategoryName.trim(),
-                                  });
-                                }}
-                              >
-                                <Label htmlFor={`edit-cat-${cat.id}`} className="sr-only">
-                                  Category name
-                                </Label>
-                                <Input
-                                  id={`edit-cat-${cat.id}`}
-                                  value={editingCategoryName}
-                                  onChange={(event) => setEditingCategoryName(event.target.value)}
-                                  className="h-8 w-44"
-                                  required
-                                />
-                                <Button type="submit" size="sm">
-                                  Save
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setEditingCategory(null)}
-                                >
-                                  Cancel
-                                </Button>
-                              </form>
-                            ) : (
-                              <div>
-                                <div className="font-medium text-[var(--text-primary)]">
-                                  {catLabel.primary}
-                                </div>
-                                {catLabel.secondary ? (
-                                  <div className="text-xs text-[var(--text-muted)]">
-                                    {catLabel.secondary}
-                                  </div>
-                                ) : null}
-                              </div>
-                            )}
-                          </td>
-                          <td data-label={t.table.status}>
-                            <StatusBadge
-                              status={
-                                cat.archivedAt ? "ARCHIVED" : cat.isActive ? "ACTIVE" : "INACTIVE"
-                              }
-                              label={
-                                cat.archivedAt ? "Archived" : cat.isActive ? "Active" : "Inactive"
-                              }
-                            />
-                          </td>
-                          <td
-                            data-label={t.table.date}
-                            className="text-xs text-[var(--text-secondary)]"
-                          >
-                            {new Date(cat.createdAt).toLocaleDateString()}
-                          </td>
-                          <td data-label={t.table.actions}>
-                            {!cat.archivedAt && canWriteExpenses ? (
-                              <div className="flex flex-wrap gap-1.5">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setEditingCategory(cat);
-                                    setEditingCategoryName(cat.name);
-                                  }}
-                                >
-                                  Rename
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() =>
+                </h2>
+                <ResponsiveTableWrapper headingId="exp-categories-heading" mode="scroll" flush>
+                  <table className="responsive-table">
+                    <thead>
+                      <tr>
+                        <th>{t.table.name}</th>
+                        <th>{t.table.status}</th>
+                        <th>{t.table.date}</th>
+                        <th className="text-end">{t.table.actions}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {categories.map((cat) => {
+                        const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
+                        return (
+                          <tr key={cat.id}>
+                            <td data-label={t.table.name}>
+                              {editingCategory?.id === cat.id ? (
+                                <form
+                                  className="flex items-center gap-2"
+                                  onSubmit={(event) => {
+                                    event.preventDefault();
                                     updateCategoryMutation.mutate({
                                       id: cat.id,
-                                      isActive: !cat.isActive,
-                                    })
-                                  }
+                                      name: editingCategoryName.trim(),
+                                    });
+                                  }}
                                 >
-                                  {cat.isActive ? "Deactivate" : "Activate"}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="destructive"
-                                  onClick={() =>
-                                    updateCategoryMutation.mutate({ id: cat.id, archive: true })
-                                  }
-                                >
-                                  Archive
-                                </Button>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-[var(--text-muted)]">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+                                  <Label htmlFor={`edit-cat-${cat.id}`} className="sr-only">
+                                    Category name
+                                  </Label>
+                                  <Input
+                                    id={`edit-cat-${cat.id}`}
+                                    value={editingCategoryName}
+                                    onChange={(event) => setEditingCategoryName(event.target.value)}
+                                    className="h-8 w-44"
+                                    required
+                                  />
+                                  <Button type="submit" size="sm">
+                                    Save
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => setEditingCategory(null)}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </form>
+                              ) : (
+                                <div>
+                                  <div className="font-medium text-[var(--text-primary)]">
+                                    {catLabel.primary}
+                                  </div>
+                                  {catLabel.secondary ? (
+                                    <div className="text-xs text-[var(--text-muted)]">
+                                      {catLabel.secondary}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              )}
+                            </td>
+                            <td data-label={t.table.status}>
+                              <StatusBadge
+                                status={
+                                  cat.archivedAt ? "ARCHIVED" : cat.isActive ? "ACTIVE" : "INACTIVE"
+                                }
+                                label={
+                                  cat.archivedAt ? "Archived" : cat.isActive ? "Active" : "Inactive"
+                                }
+                              />
+                            </td>
+                            <td
+                              data-label={t.table.date}
+                              className="text-xs text-[var(--text-secondary)]"
+                            >
+                              {new Date(cat.createdAt).toLocaleDateString()}
+                            </td>
+                            <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                              {!cat.archivedAt && canWriteExpenses ? (
+                                <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setEditingCategory(cat);
+                                      setEditingCategoryName(cat.name);
+                                    }}
+                                  >
+                                    Rename
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      updateCategoryMutation.mutate({
+                                        id: cat.id,
+                                        isActive: !cat.isActive,
+                                      })
+                                    }
+                                  >
+                                    {cat.isActive ? "Deactivate" : "Activate"}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() =>
+                                      updateCategoryMutation.mutate({ id: cat.id, archive: true })
+                                    }
+                                  >
+                                    Archive
+                                  </Button>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-[var(--text-muted)]">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+              </div>
+            </div>
+          </CardContent>
+        )}
+      </Card>
 
       {/* Record Expense Slide-Over Drawer */}
       <SlideOverDrawer
@@ -1001,13 +1069,30 @@ export default function AdminExpensesPage() {
         description="Post a branch disbursement with optional verified receipt attachment."
         testId="expenses-record-drawer"
         size="lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setRecordDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              form="expenses-record-form"
+              disabled={createExpenseMutation.isPending}
+            >
+              {createExpenseMutation.isPending ? "Recording..." : "Record Expense"}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleCreateExpenseSubmit} className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
+        <form
+          id="expenses-record-form"
+          onSubmit={handleCreateExpenseSubmit}
+          className="grid gap-3 sm:grid-cols-2"
+        >
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="exp-branch">Branch</Label>
-            <select
+            <Select
               id="exp-branch"
-              className={SELECT_FIELD_CLASSNAME}
               value={effectiveBranchId}
               onChange={(event) => setBranchId(event.target.value)}
               required
@@ -1017,15 +1102,14 @@ export default function AdminExpensesPage() {
                   {b.code} — {b.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="exp-category">Expense Category</Label>
-            <select
+            <Select
               id="exp-category"
               name="categoryId"
-              className={SELECT_FIELD_CLASSNAME}
               required
               value={effectiveCategoryId}
               onChange={(event) => setCategoryId(event.target.value)}
@@ -1035,7 +1119,7 @@ export default function AdminExpensesPage() {
                   {formatBilingualName(c.name, c.nameSecondary).combined}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
@@ -1071,7 +1155,7 @@ export default function AdminExpensesPage() {
             />
           </div>
 
-          <div className="erp-surface-subtle space-y-2 rounded-xl p-3 sm:col-span-2">
+          <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3 sm:col-span-2">
             <Label htmlFor="exp-receipt-file">Receipt Image / PDF (optional)</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -1096,19 +1180,10 @@ export default function AdminExpensesPage() {
               </Button>
             </div>
             {verifiedAttachment ? (
-              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              <p className="text-xs font-medium text-[var(--status-success-fg)]">
                 Verified receipt attached: {verifiedAttachment.filename}
               </p>
             ) : null}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
-            <Button type="button" variant="ghost" onClick={() => setRecordDrawerOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={createExpenseMutation.isPending}>
-              {createExpenseMutation.isPending ? "Recording..." : "Record Expense"}
-            </Button>
           </div>
         </form>
       </SlideOverDrawer>

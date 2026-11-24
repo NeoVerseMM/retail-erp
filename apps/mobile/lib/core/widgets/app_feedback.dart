@@ -164,11 +164,13 @@ class AppOfflineSyncBanner extends StatelessWidget {
     required this.pendingCount,
     required this.isSyncing,
     required this.onSyncPressed,
+    this.onViewQueuePressed,
   });
 
   final int pendingCount;
   final bool isSyncing;
   final VoidCallback onSyncPressed;
+  final VoidCallback? onViewQueuePressed;
 
   @override
   Widget build(BuildContext context) {
@@ -203,6 +205,27 @@ class AppOfflineSyncBanner extends StatelessWidget {
       ],
     );
 
+    final actions = Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      alignment: WrapAlignment.end,
+      children: <Widget>[
+        if (onViewQueuePressed != null)
+          AppButton(
+            label: l10n.viewQueueLabel,
+            variant: AppButtonVariant.secondary,
+            compact: true,
+            onPressed: onViewQueuePressed,
+          ),
+        AppButton(
+          label: l10n.syncNowLabel,
+          compact: true,
+          isLoading: isSyncing,
+          onPressed: onSyncPressed,
+        ),
+      ],
+    );
+
     return AppCard(
       backgroundColor: colors.loyaltySoft,
       borderColor: colors.loyalty,
@@ -224,6 +247,16 @@ class AppOfflineSyncBanner extends StatelessWidget {
                   isLoading: isSyncing,
                   onPressed: onSyncPressed,
                 ),
+                if (onViewQueuePressed != null) ...<Widget>[
+                  const SizedBox(height: AppSpacing.xs),
+                  AppButton(
+                    label: l10n.viewQueueLabel,
+                    variant: AppButtonVariant.secondary,
+                    fullWidth: true,
+                    compact: true,
+                    onPressed: onViewQueuePressed,
+                  ),
+                ],
               ],
             );
           }
@@ -231,12 +264,7 @@ class AppOfflineSyncBanner extends StatelessWidget {
             children: <Widget>[
               Expanded(child: copyBlock),
               const SizedBox(width: AppSpacing.sm),
-              AppButton(
-                label: l10n.syncNowLabel,
-                compact: true,
-                isLoading: isSyncing,
-                onPressed: onSyncPressed,
-              ),
+              actions,
             ],
           );
         },

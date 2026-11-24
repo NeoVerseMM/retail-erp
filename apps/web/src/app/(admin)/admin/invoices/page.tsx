@@ -1,28 +1,26 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { compareDecimal } from "@retail-erp/shared-utils";
+import { compareDecimal, sumMoney } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
-import { FilePlus2, Trash2 } from "lucide-react";
+import { CheckCircle2, Clock, FilePlus2, FileText, Receipt, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
+  MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -33,6 +31,17 @@ import { useToast } from "@/providers/toast-provider";
 
 type InvoiceDetail = components["schemas"]["InvoiceDetailDto"];
 type InvoiceStatusFilter = "" | "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
+
+const STATUS_CHIP_OPTIONS: readonly {
+  readonly value: InvoiceStatusFilter;
+  readonly label: string;
+}[] = [
+  { value: "", label: "All statuses" },
+  { value: "DRAFT", label: "Draft" },
+  { value: "FINALIZED", label: "Finalized" },
+  { value: "MIGRATED", label: "Migrated" },
+  { value: "VOIDED", label: "Voided" },
+];
 
 interface DraftLine {
   readonly key: string;
@@ -62,6 +71,7 @@ export default function InvoicesPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<InvoiceStatusFilter>("");
   const [unpaidOnly, setUnpaidOnly] = useState(false);
+  const [page, setPage] = useState(1);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
 
   // Draft creation drawer
@@ -131,14 +141,14 @@ export default function InvoicesPage() {
   });
 
   const invoicesQuery = useQuery({
-    queryKey: ["invoices", searchTerm, statusFilter, unpaidOnly],
+    queryKey: ["invoices", searchTerm, statusFilter, unpaidOnly, page],
     enabled: canRead,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/invoices", {
         params: {
           query: {
-            page: 1,
-            limit: 50,
+            page,
+            limit: 25,
             sortOrder: "desc",
             unpaidOnly,
             ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
@@ -360,12 +370,30 @@ export default function InvoicesPage() {
   }
 
   const invoices = invoicesQuery.data?.data ?? [];
+  const invoicesMeta = invoicesQuery.data?.meta;
   const selectedDetail = invoiceDetailQuery.data;
 
+  const openArTotal = sumMoney(
+    invoices.map((inv) => inv.outstandingAmount),
+    currencyScale,
+  );
+  const unpaidCount = invoices.filter((inv) => {
+    try {
+      return compareDecimal(inv.outstandingAmount, "0") > 0;
+    } catch {
+      return false;
+    }
+  }).length;
+  const draftCount = invoices.filter((inv) => inv.status === "DRAFT").length;
+  const activeVolumeTotal = sumMoney(
+    invoices.filter((inv) => inv.status !== "VOIDED").map((inv) => inv.grandTotal),
+    currencyScale,
+  );
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow={t.domains.sales}
+        compact
         title={t.pages.invoices.title}
         subtitle={t.pages.invoices.subtitle}
         actions={
@@ -398,133 +426,245 @@ export default function InvoicesPage() {
         </Alert>
       ) : null}
 
-      <FilterToolbar
-        searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchInputId="inv-search-input"
-        searchLabel="Search invoice"
-        searchPlaceholder="Invoice # or customer..."
-        summaryText={`${invoices.length} invoices`}
-        filters={
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Label htmlFor="inv-status-filter" className="sr-only">
-              Status
-            </Label>
-            <select
-              id="inv-status-filter"
-              aria-label="Status"
-              className={`${SELECT_FIELD_CLASSNAME} w-40`}
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as InvoiceStatusFilter)}
-            >
-              <option value="">All statuses</option>
-              <option value="DRAFT">Draft</option>
-              <option value="FINALIZED">Finalized</option>
-              <option value="MIGRATED">Migrated</option>
-              <option value="VOIDED">Voided</option>
-            </select>
-
-            <label className="erp-surface-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-              <input
-                type="checkbox"
-                checked={unpaidOnly}
-                onChange={(event) => setUnpaidOnly(event.target.checked)}
-              />
-              <span>Unpaid AR only</span>
-            </label>
-          </div>
-        }
+      <MetricStrip
+        ariaLabel="Sales invoices receivables summary"
+        items={[
+          {
+            id: "inv-total-count",
+            label: "Total Invoices",
+            value: invoicesMeta?.totalItems ?? invoices.length,
+            detail: statusFilter || unpaidOnly ? "Filtered view (click to reset)" : "All vouchers",
+            icon: <FileText className="size-4" />,
+            active: !statusFilter && !unpaidOnly,
+            onClick: () => {
+              setStatusFilter("");
+              setUnpaidOnly(false);
+              setPage(1);
+            },
+          },
+          {
+            id: "inv-open-ar",
+            label: "Visible Open AR",
+            value: formatMoneyDisplay(openArTotal, currencyScale, currency),
+            detail: `${unpaidCount} unpaid on page`,
+            tone: unpaidCount > 0 ? "warning" : "neutral",
+            icon: <Receipt className="size-4" />,
+            active: unpaidOnly,
+            onClick: () => {
+              setUnpaidOnly((prev) => !prev);
+              setPage(1);
+            },
+          },
+          {
+            id: "inv-drafts",
+            label: "Draft Invoices",
+            value: draftCount,
+            detail: statusFilter === "DRAFT" ? "Showing drafts only" : "Pending finalization",
+            tone: draftCount > 0 ? "accent" : "neutral",
+            icon: <Clock className="size-4" />,
+            active: statusFilter === "DRAFT",
+            onClick: () => {
+              setStatusFilter((prev) => (prev === "DRAFT" ? "" : "DRAFT"));
+              setPage(1);
+            },
+          },
+          {
+            id: "inv-billed-volume",
+            label: "Visible Billed Volume",
+            value: formatMoneyDisplay(activeVolumeTotal, currencyScale, currency),
+            detail: "Excludes voided",
+            tone: "success",
+            icon: <CheckCircle2 className="size-4" />,
+          },
+        ]}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle id="invoices-list-heading" className="text-base">
+      <Card variant="worklist">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STATUS_CHIP_OPTIONS.map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                aria-pressed={statusFilter === opt.value}
+                onClick={() => {
+                  setStatusFilter(opt.value);
+                  setPage(1);
+                }}
+                className="erp-chip"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={unpaidOnly}
+            onClick={() => {
+              setUnpaidOnly((prev) => !prev);
+              setPage(1);
+            }}
+            className="erp-chip"
+          >
+            Unpaid AR only
+          </button>
+        </div>
+
+        <FilterToolbar
+          embedded
+          searchValue={searchTerm}
+          onSearchChange={(val) => {
+            setSearchTerm(val);
+            setPage(1);
+          }}
+          searchInputId="inv-search-input"
+          searchLabel="Search invoice"
+          searchPlaceholder="Invoice # or customer..."
+          summaryText={`${invoicesMeta?.totalItems ?? invoices.length} invoices`}
+        />
+
+        <CardContent className="p-0">
+          <h2 id="invoices-list-heading" className="sr-only">
             Sales Invoices Ledger
-          </CardTitle>
-          <CardDescription>
-            Inspect invoice details, finalize draft invoices, post sales returns, or void unpaid
-            documents.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </h2>
           {invoicesQuery.isLoading ? (
-            <TableSkeleton rows={6} columns={6} label={t.actions.loading} />
+            <div className="p-4">
+              <TableSkeleton rows={6} columns={7} label={t.actions.loading} />
+            </div>
           ) : invoices.length === 0 ? (
-            <EmptyState
-              title={t.emptyStates.noRecords}
-              description={t.emptyStates.tryDifferentFilter}
-              actionLabel={canCreateSale ? "New Draft Invoice" : undefined}
-              onAction={canCreateSale ? () => setShowDraftDrawer(true) : undefined}
-            />
+            <div className="p-4">
+              <EmptyState
+                title={t.emptyStates.noRecords}
+                description={t.emptyStates.tryDifferentFilter}
+                actionLabel={canCreateSale ? "New Draft Invoice" : undefined}
+                onAction={canCreateSale ? () => setShowDraftDrawer(true) : undefined}
+              />
+            </div>
           ) : (
-            <ResponsiveTableWrapper headingId="invoices-list-heading" mode="scroll">
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th>Invoice #</th>
-                    <th>{t.table.customer}</th>
-                    <th>{t.table.status}</th>
-                    <th>{t.table.total}</th>
-                    <th>{t.table.balance}</th>
-                    <th>{t.table.actions}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map((inv) => {
-                    const matchedCust = customerMap.get(inv.customerId);
-                    const custLabel = formatBilingualName(
-                      inv.customerName,
-                      matchedCust?.nameSecondary ?? null,
-                    );
-                    return (
-                      <tr key={inv.id}>
-                        <td
-                          data-label="Invoice #"
-                          className="font-mono text-xs font-semibold whitespace-nowrap"
-                        >
-                          {inv.invoiceNumber ?? "(DRAFT)"}
-                        </td>
-                        <td data-label={t.table.customer}>
-                          <div className="font-medium text-[var(--text-primary)]">
-                            {custLabel.primary}
-                          </div>
-                          {custLabel.secondary ? (
-                            <div className="text-xs text-[var(--text-muted)]">
-                              {custLabel.secondary}
-                            </div>
-                          ) : null}
-                        </td>
-                        <td data-label={t.table.status}>
-                          <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
-                        </td>
-                        <td
-                          data-label={t.table.total}
-                          className="font-mono text-xs whitespace-nowrap tabular-nums"
-                        >
-                          {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
-                        </td>
-                        <td
-                          data-label={t.table.balance}
-                          className="font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
-                        >
-                          {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
-                        </td>
-                        <td data-label={t.table.actions}>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={selectedInvoiceId === inv.id ? "default" : "outline"}
-                            onClick={() => setSelectedInvoiceId(inv.id)}
+            <>
+              <ResponsiveTableWrapper
+                headingId="invoices-list-heading"
+                mode="scroll"
+                flush
+                stickyHeader
+              >
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th>Invoice #</th>
+                      <th>{t.table.customer}</th>
+                      <th>{t.table.date}</th>
+                      <th>{t.table.status}</th>
+                      <th className="text-right">{t.table.total}</th>
+                      <th className="text-right">{t.table.balance}</th>
+                      <th className="text-end">{t.table.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoices.map((inv) => {
+                      const matchedCust = customerMap.get(inv.customerId);
+                      const custLabel = formatBilingualName(
+                        inv.customerName,
+                        matchedCust?.nameSecondary ?? null,
+                      );
+                      const hasBalance = (() => {
+                        try {
+                          return compareDecimal(inv.outstandingAmount, "0") > 0;
+                        } catch {
+                          return false;
+                        }
+                      })();
+
+                      return (
+                        <tr key={inv.id}>
+                          <td
+                            data-label="Invoice #"
+                            className="font-mono text-xs font-semibold whitespace-nowrap"
                           >
-                            {selectedInvoiceId === inv.id ? "Inspecting" : "Inspect"}
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
+                            {inv.invoiceNumber ?? "(DRAFT)"}
+                          </td>
+                          <td data-label={t.table.customer}>
+                            <div className="font-medium text-[var(--text-primary)]">
+                              {custLabel.primary}
+                            </div>
+                            {custLabel.secondary ? (
+                              <div className="text-xs text-[var(--text-muted)]">
+                                {custLabel.secondary}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td
+                            data-label={t.table.date}
+                            className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                          >
+                            {inv.issuedAt ? new Date(inv.issuedAt).toLocaleDateString() : "Draft"}
+                          </td>
+                          <td data-label={t.table.status}>
+                            <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
+                          </td>
+                          <td
+                            data-label={t.table.total}
+                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                          >
+                            {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
+                          </td>
+                          <td
+                            data-label={t.table.balance}
+                            className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                              hasBalance
+                                ? "text-[var(--status-danger-fg)]"
+                                : "text-[var(--text-muted)]"
+                            }`}
+                          >
+                            {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
+                          </td>
+                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={selectedInvoiceId === inv.id ? "default" : "outline"}
+                              onClick={() => setSelectedInvoiceId(inv.id)}
+                            >
+                              {selectedInvoiceId === inv.id ? "Inspecting" : "Inspect"}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
+
+              {invoicesMeta && invoicesMeta.totalPages > 1 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                  <span className="tabular-nums">
+                    Page {invoicesMeta.page} of {invoicesMeta.totalPages} ({invoicesMeta.totalItems}{" "}
+                    invoices)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!invoicesMeta.hasPreviousPage}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!invoicesMeta.hasNextPage}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </>
           )}
         </CardContent>
       </Card>
@@ -537,8 +677,23 @@ export default function InvoicesPage() {
         description="Reserve a draft invoice with flexible unit pricing before inventory finalization."
         testId="invoices-create-draft-drawer"
         size="lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setShowDraftDrawer(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              form="invoices-create-draft-form"
+              disabled={createDraftMutation.isPending}
+            >
+              {createDraftMutation.isPending ? "Saving..." : "Save Draft Invoice"}
+            </Button>
+          </div>
+        }
       >
         <form
+          id="invoices-create-draft-form"
           className="space-y-3"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
@@ -548,9 +703,8 @@ export default function InvoicesPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="draft-inv-branch">Branch</Label>
-              <select
+              <Select
                 id="draft-inv-branch"
-                className={SELECT_FIELD_CLASSNAME}
                 value={effectiveBranchId}
                 onChange={(event) => setDraftBranchId(event.target.value)}
               >
@@ -559,13 +713,12 @@ export default function InvoicesPage() {
                     {b.code} — {b.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="draft-inv-customer">Customer</Label>
-              <select
+              <Select
                 id="draft-inv-customer"
-                className={SELECT_FIELD_CLASSNAME}
                 value={effectiveCustomerId}
                 onChange={(event) => setDraftCustomerId(event.target.value)}
               >
@@ -574,7 +727,7 @@ export default function InvoicesPage() {
                     {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="draft-inv-notes">Notes (optional)</Label>
@@ -616,13 +769,12 @@ export default function InvoicesPage() {
             {draftLines.map((line, idx) => (
               <div
                 key={line.key}
-                className="erp-surface-subtle grid gap-2 rounded-xl p-2.5 sm:grid-cols-12"
+                className="erp-surface-subtle grid gap-2 rounded-[var(--radius-md)] p-2.5 sm:grid-cols-12"
               >
                 <div className="space-y-1 sm:col-span-5">
                   <Label htmlFor={`draft-prod-${line.key}`}>Product #{idx + 1}</Label>
-                  <select
+                  <Select
                     id={`draft-prod-${line.key}`}
-                    className={SELECT_FIELD_CLASSNAME}
                     value={line.productId || products[0]?.id || ""}
                     onChange={(event) => {
                       const prod = productMap.get(event.target.value);
@@ -645,7 +797,7 @@ export default function InvoicesPage() {
                         {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-1 sm:col-span-3">
@@ -690,7 +842,7 @@ export default function InvoicesPage() {
                         onClick={() =>
                           setDraftLines((prev) => prev.filter((row) => row.key !== line.key))
                         }
-                        className="shrink-0 text-rose-600 dark:text-rose-400"
+                        className="shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                       >
                         <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
@@ -699,15 +851,6 @@ export default function InvoicesPage() {
                 </div>
               </div>
             ))}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setShowDraftDrawer(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={createDraftMutation.isPending}>
-              {createDraftMutation.isPending ? "Saving..." : "Save Draft Invoice"}
-            </Button>
           </div>
         </form>
       </SlideOverDrawer>
@@ -728,6 +871,56 @@ export default function InvoicesPage() {
         }
         testId="invoices-inspector-drawer"
         size="lg"
+        footer={
+          selectedDetail ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="font-mono text-xs text-[var(--accent-interactive)] tabular-nums">
+                Open AR:{" "}
+                {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
+              </strong>
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedDetail.status === "DRAFT" && canFinalize ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={finalizeMutation.isPending}
+                    onClick={() => finalizeMutation.mutate(selectedDetail.id)}
+                  >
+                    {finalizeMutation.isPending ? "Finalizing..." : "Finalize Invoice"}
+                  </Button>
+                ) : null}
+
+                {selectedDetail.status === "FINALIZED" &&
+                compareDecimal(selectedDetail.paidTotal, "0") === 0 &&
+                compareDecimal(selectedDetail.returnedTotal, "0") === 0 &&
+                canVoid ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => setVoidTarget(selectedDetail)}
+                  >
+                    Void Invoice
+                  </Button>
+                ) : null}
+
+                {selectedDetail.status === "FINALIZED" && canVoid ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setReturnTarget(selectedDetail);
+                      setReturnQtyByItem({});
+                    }}
+                  >
+                    Issue Sales Return
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : undefined
+        }
       >
         {invoiceDetailQuery.isLoading ? (
           <TableSkeleton rows={5} columns={4} label={t.actions.loading} />
@@ -735,55 +928,69 @@ export default function InvoicesPage() {
           <EmptyState title="No invoice selected." />
         ) : (
           <div className="space-y-3.5 text-xs sm:text-[13px]">
-            <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl p-3">
-              <StatusBadge
-                status={selectedDetail.status}
-                label={localizeStatus(selectedDetail.status)}
-              />
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs tabular-nums sm:grid-cols-4">
-                <span>
-                  Subtotal: {formatMoneyDisplay(selectedDetail.subtotal, currencyScale, currency)}
-                </span>
-                <span>
-                  Discount:{" "}
-                  {formatMoneyDisplay(selectedDetail.discountTotal, currencyScale, currency)}
-                </span>
-                <span>
-                  Tax: {formatMoneyDisplay(selectedDetail.taxTotal, currencyScale, currency)}
-                </span>
-                <span className="font-bold text-[var(--text-primary)]">
-                  Total: {formatMoneyDisplay(selectedDetail.grandTotal, currencyScale, currency)}
-                </span>
+            <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-4">
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">Status</p>
+                <StatusBadge
+                  status={selectedDetail.status}
+                  label={localizeStatus(selectedDetail.status)}
+                />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">Grand Total</p>
+                <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                  {formatMoneyDisplay(selectedDetail.grandTotal, currencyScale, currency)}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">Paid / Returned</p>
+                <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                  {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} /{" "}
+                  {formatMoneyDisplay(selectedDetail.returnedTotal, currencyScale, currency)}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  Outstanding Balance
+                </p>
+                <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
+                  {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
+                </p>
               </div>
             </div>
 
-            <div className="erp-surface-subtle rounded-lg px-3 py-2 font-mono text-xs tabular-nums">
-              Paid: {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} |{" "}
-              Returned: {formatMoneyDisplay(selectedDetail.returnedTotal, currencyScale, currency)}{" "}
-              |{" "}
-              <strong className="text-[var(--accent-interactive)]">
-                Open AR:{" "}
-                {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
-              </strong>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+              <span>
+                Subtotal: {formatMoneyDisplay(selectedDetail.subtotal, currencyScale, currency)}
+              </span>
+              <span>
+                Discount:{" "}
+                {formatMoneyDisplay(selectedDetail.discountTotal, currencyScale, currency)}
+              </span>
+              <span>
+                Tax: {formatMoneyDisplay(selectedDetail.taxTotal, currencyScale, currency)}
+              </span>
             </div>
 
             <div>
               <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
-                Line Items
+                Line Items ({selectedDetail.items.length})
               </h3>
-              <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-xl">
+              <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
                 {selectedDetail.items.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-medium text-[var(--text-primary)]">
                         {item.descriptionSnapshot}
                       </p>
                       <p className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
                         {formatQuantityDisplay(item.quantity, quantityScale, item.unitCode)} @{" "}
-                        {item.actualUnitPrice} (Catalog: {item.catalogUnitPrice})
+                        {formatMoneyDisplay(item.actualUnitPrice, currencyScale, currency)}{" "}
+                        (Catalog:{" "}
+                        {formatMoneyDisplay(item.catalogUnitPrice, currencyScale, currency)})
                       </p>
                     </div>
-                    <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                    <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
                       {formatMoneyDisplay(item.lineTotal, currencyScale, currency)}
                     </span>
                   </li>
@@ -796,7 +1003,7 @@ export default function InvoicesPage() {
                 <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
                   Sales Returns
                 </h3>
-                <ul className="erp-surface-subtle space-y-1.5 rounded-xl p-2.5 text-xs">
+                <ul className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-2.5 text-xs">
                   {selectedDetail.returns.map((ret) => (
                     <li key={ret.id} className="flex items-center justify-between">
                       <span className="font-mono font-medium">
@@ -810,47 +1017,6 @@ export default function InvoicesPage() {
                 </ul>
               </div>
             ) : null}
-
-            <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
-              {selectedDetail.status === "DRAFT" && canFinalize ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={finalizeMutation.isPending}
-                  onClick={() => finalizeMutation.mutate(selectedDetail.id)}
-                >
-                  {finalizeMutation.isPending ? "Finalizing..." : "Finalize Invoice"}
-                </Button>
-              ) : null}
-
-              {selectedDetail.status === "FINALIZED" &&
-              compareDecimal(selectedDetail.paidTotal, "0") === 0 &&
-              compareDecimal(selectedDetail.returnedTotal, "0") === 0 &&
-              canVoid ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => setVoidTarget(selectedDetail)}
-                >
-                  Void Invoice
-                </Button>
-              ) : null}
-
-              {selectedDetail.status === "FINALIZED" && canVoid ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setReturnTarget(selectedDetail);
-                    setReturnQtyByItem({});
-                  }}
-                >
-                  Issue Sales Return
-                </Button>
-              ) : null}
-            </div>
           </div>
         )}
       </SlideOverDrawer>
@@ -909,7 +1075,7 @@ export default function InvoicesPage() {
               {returnTarget.items.map((item) => (
                 <div
                   key={item.id}
-                  className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg p-2.5"
+                  className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] p-2.5"
                 >
                   <div>
                     <p className="text-sm font-medium text-[var(--text-primary)]">
@@ -942,9 +1108,8 @@ export default function InvoicesPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="ret-settlement">Settlement type</Label>
-              <select
+              <Select
                 id="ret-settlement"
-                className={SELECT_FIELD_CLASSNAME}
                 value={returnSettlementType}
                 onChange={(event) =>
                   setReturnSettlementType(event.target.value as "CREDIT_NOTE" | "CASH_REFUND")
@@ -952,7 +1117,7 @@ export default function InvoicesPage() {
               >
                 <option value="CREDIT_NOTE">Issue Store Credit Note (CREDIT_NOTE)</option>
                 <option value="CASH_REFUND">Cash Refund (CASH_REFUND)</option>
-              </select>
+              </Select>
             </div>
 
             <div className="space-y-1.5">

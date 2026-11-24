@@ -6,9 +6,9 @@ import '../preferences/preferences_controller.dart';
 import '../preferences/preferences_models.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import 'app_bottom_sheet_scaffold.dart';
 import 'app_button.dart';
 import 'app_feedback.dart';
-import 'app_layout_primitives.dart';
 import 'diagnostics_sheet.dart';
 
 /// Accessible AppBar icon button (`>= 48 x 48 dp`) opening [PreferencesSheet].
@@ -30,10 +30,8 @@ class PreferencesAppBarButton extends StatelessWidget {
 }
 
 Future<void> showPreferencesSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => const PreferencesSheet(),
   );
 }
@@ -49,37 +47,13 @@ class PreferencesSheet extends ConsumerWidget {
     final l10n = context.l10n;
     final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
-    final bottomPadding = MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, bottomPadding),
+    return AppBottomSheetScaffold(
+      title: l10n.preferencesTitle,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const AppSheetDragHandle(),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.preferencesTitle,
-                    style: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: l10n.closeTooltip,
-                constraints: const BoxConstraints(
-                  minWidth: AppTouchTarget.minSize,
-                  minHeight: AppTouchTarget.minSize,
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
           if (prefs.isUpdating) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
             const LinearProgressIndicator(),

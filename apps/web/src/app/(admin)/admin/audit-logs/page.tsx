@@ -1,19 +1,69 @@
 "use client";
 
+import type { components } from "@retail-erp/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState, type FormEvent } from "react";
-import { PageHeader } from "@/components/erp-ui";
+import { FileDiff, Search } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { EmptyState, PageHeader, TableSkeleton } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
+type AuditLogEntryDto = components["schemas"]["AuditLogItemDto"];
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ENTITY_PRESETS = ["", "EXPENSE", "SETTING", "INVOICE", "ROLE"] as const;
+
+type DiffKind = "ADDED" | "REMOVED" | "CHANGED" | "UNCHANGED";
+
+interface AuditFieldDiff {
+  readonly field: string;
+  readonly before: string;
+  readonly after: string;
+  readonly kind: DiffKind;
+}
+
+function formatDiffValue(val: unknown): string {
+  if (val === undefined) return "—";
+  if (val === null) return "null";
+  if (typeof val === "string") return val;
+  return JSON.stringify(val);
+}
+
+function buildAuditFieldDiffs(
+  oldValues: Record<string, unknown> | null | undefined,
+  newValues: Record<string, unknown> | null | undefined,
+): readonly AuditFieldDiff[] {
+  const keys = new Set<string>([...Object.keys(oldValues ?? {}), ...Object.keys(newValues ?? {})]);
+  const diffs: AuditFieldDiff[] = [];
+  for (const key of [...keys].sort()) {
+    const hasOld = oldValues !== null && oldValues !== undefined && key in oldValues;
+    const hasNew = newValues !== null && newValues !== undefined && key in newValues;
+    const oldVal = hasOld ? oldValues[key] : undefined;
+    const newVal = hasNew ? newValues[key] : undefined;
+    const before = formatDiffValue(oldVal);
+    const after = formatDiffValue(newVal);
+    const kind: DiffKind = !hasOld
+      ? "ADDED"
+      : !hasNew
+        ? "REMOVED"
+        : before !== after
+          ? "CHANGED"
+          : "UNCHANGED";
+    diffs.push({ field: key, before, after, kind });
+  }
+  return diffs.sort((a, b) => {
+    const rank = (k: DiffKind) => (k === "UNCHANGED" ? 1 : 0);
+    return rank(a.kind) - rank(b.kind);
+  });
+}
 
 export default function AdminAuditLogsPage() {
   const { hasPermission } = useAuth();
@@ -33,7 +83,8 @@ export default function AdminAuditLogsPage() {
   }>({ entityType: "", action: "", entityId: "" });
 
   const [page, setPage] = useState(1);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [inspectedEntry, setInspectedEntry] = useState<AuditLogEntryDto | null>(null);
+  const [showRawJson, setShowRawJson] = useState(false);
 
   const auditQuery = useQuery({
     queryKey: ["audit-logs", { page, ...appliedFilters }],
@@ -83,12 +134,31 @@ export default function AdminAuditLogsPage() {
     setAppliedFilters({ entityType: "", action: "", entityId: "" });
   }
 
+  function handlePresetSelect(preset: string): void {
+    const trimmedId = draftEntityId.trim();
+    if (trimmedId && !UUID_REGEX.test(trimmedId)) {
+      setFilterError("Entity ID filter must be a valid UUID or left blank.");
+      return;
+    }
+    setFilterError(null);
+    setDraftEntityType(preset);
+    setPage(1);
+    setAppliedFilters({
+      entityType: preset,
+      action: draftAction.trim().toUpperCase(),
+      entityId: trimmedId,
+    });
+  }
+
   if (!canReadAuditLogs) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-          {t.pages.auditLogs.title}
-        </h1>
+        <PageHeader
+          compact
+          eyebrow={t.domains.admin}
+          title={t.pages.auditLogs.title}
+          subtitle={t.pages.auditLogs.subtitle}
+        />
         <PermissionDeniedAlert permission="audit_logs.read" />
       </div>
     );
@@ -96,23 +166,48 @@ export default function AdminAuditLogsPage() {
 
   const rows = auditQuery.data?.data ?? [];
   const meta = auditQuery.data?.meta;
+  const inspectedDiffs = inspectedEntry
+    ? buildAuditFieldDiffs(
+        inspectedEntry.oldValues as Record<string, unknown> | null | undefined,
+        inspectedEntry.newValues as Record<string, unknown> | null | undefined,
+      )
+    : [];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
+        compact
         eyebrow={t.domains.admin}
         title={t.pages.auditLogs.title}
         subtitle={t.pages.auditLogs.subtitle}
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Filter Audit Trail</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleApplyFilters} className="space-y-3">
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className="space-y-1.5">
+        <CardContent className="space-y-3 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {ENTITY_PRESETS.map((preset) => (
+                <button
+                  key={preset || "all"}
+                  type="button"
+                  onClick={() => handlePresetSelect(preset)}
+                  data-active={appliedFilters.entityType === preset ? "true" : "false"}
+                  className="erp-chip"
+                >
+                  {preset || "All Events"}
+                </button>
+              ))}
+            </div>
+            {meta ? (
+              <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                {meta.totalItems} matching event{meta.totalItems === 1 ? "" : "s"}
+              </span>
+            ) : null}
+          </div>
+
+          <form onSubmit={handleApplyFilters} className="space-y-2.5">
+            <div className="grid gap-3 md:grid-cols-12 md:items-end">
+              <div className="space-y-1.5 md:col-span-3">
                 <Label htmlFor="audit-entity-type">Entity Type</Label>
                 <Input
                   id="audit-entity-type"
@@ -121,7 +216,7 @@ export default function AdminAuditLogsPage() {
                   onChange={(e) => setDraftEntityType(e.target.value)}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 md:col-span-4">
                 <Label htmlFor="audit-action">Action</Label>
                 <Input
                   id="audit-action"
@@ -130,7 +225,7 @@ export default function AdminAuditLogsPage() {
                   onChange={(e) => setDraftAction(e.target.value)}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 md:col-span-3">
                 <Label htmlFor="audit-entity-id">Entity UUID (optional)</Label>
                 <Input
                   id="audit-entity-id"
@@ -139,18 +234,25 @@ export default function AdminAuditLogsPage() {
                   onChange={(e) => setDraftEntityId(e.target.value)}
                 />
               </div>
+              <div className="flex flex-wrap gap-2 md:col-span-2 md:justify-end">
+                <Button type="submit" size="sm" className="gap-1.5">
+                  <Search className="size-3.5" aria-hidden="true" />
+                  <span>Apply Filters</span>
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
+                  Reset
+                </Button>
+              </div>
             </div>
             {filterError ? (
-              <p className="text-sm font-medium text-red-600" role="status" aria-live="polite">
+              <p
+                className="text-sm font-medium text-[var(--status-danger-fg)]"
+                role="status"
+                aria-live="polite"
+              >
                 {filterError}
               </p>
             ) : null}
-            <div className="flex gap-2">
-              <Button type="submit">Apply Filters</Button>
-              <Button type="button" variant="outline" onClick={handleResetFilters}>
-                Reset
-              </Button>
-            </div>
           </form>
         </CardContent>
       </Card>
@@ -162,115 +264,100 @@ export default function AdminAuditLogsPage() {
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle id="audit-logs-heading">Audit Events</CardTitle>
-          <CardDescription>
-            Database triggers enforce append-only immutability on every tenant audit log entry.
-          </CardDescription>
+      <Card variant="worklist">
+        <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+          <div>
+            <CardTitle id="audit-logs-heading">Audit Events</CardTitle>
+            <CardDescription>
+              Database triggers enforce append-only immutability on every tenant audit log entry.
+            </CardDescription>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <ResponsiveTableWrapper headingId="audit-logs-heading">
-            <table className="responsive-table dashboard-compact-table">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                  <th className="px-3 py-2">Timestamp</th>
-                  <th className="px-3 py-2">Action</th>
-                  <th className="px-3 py-2">Entity</th>
-                  <th className="px-3 py-2">Actor</th>
-                  <th className="px-3 py-2">Request ID</th>
-                  <th className="px-3 py-2">Diff</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-[var(--text-muted)]">
-                      {auditQuery.isLoading
-                        ? "Loading audit events..."
-                        : "No audit log entries match the selected filter."}
-                    </td>
+        <CardContent className="p-0">
+          {auditQuery.isLoading ? (
+            <div className="p-4">
+              <TableSkeleton rows={6} columns={6} label="Loading audit events..." />
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                title="No audit events found"
+                description="No audit log entries match the selected filter."
+              />
+            </div>
+          ) : (
+            <ResponsiveTableWrapper headingId="audit-logs-heading" className="erp-table-flush">
+              <table className="responsive-table dashboard-compact-table">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="px-3 py-2">Timestamp</th>
+                    <th className="px-3 py-2">Action</th>
+                    <th className="px-3 py-2">Entity</th>
+                    <th className="px-3 py-2">Actor</th>
+                    <th className="px-3 py-2">Request ID</th>
+                    <th className="px-3 py-2">Diff</th>
                   </tr>
-                ) : (
-                  rows.map((entry) => {
-                    const isExpanded = expandedId === entry.id;
+                </thead>
+                <tbody>
+                  {rows.map((entry) => {
+                    const isOpen = inspectedEntry?.id === entry.id;
                     return (
-                      <Fragment key={entry.id}>
-                        <tr className="border-b border-[var(--border-subtle)] align-top">
-                          <td className="px-3 py-2 text-xs text-[var(--text-secondary)]">
-                            {new Date(entry.createdAt).toLocaleString()}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-xs font-medium text-[var(--text-primary)]">
+                      <tr
+                        key={entry.id}
+                        className="border-b border-[var(--border-subtle)] align-top"
+                      >
+                        <td className="px-3 py-2 text-xs text-[var(--text-secondary)] tabular-nums">
+                          {new Date(entry.createdAt).toLocaleString()}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-xs font-medium text-[var(--text-primary)]">
+                          <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5">
                             {entry.action}
-                          </td>
-                          <td className="px-3 py-2 text-xs">
-                            <div className="font-medium text-[var(--text-primary)]">
-                              {entry.entityType}
-                            </div>
-                            <div className="font-mono text-[var(--text-muted)]">
-                              {entry.entityId}
-                            </div>
-                          </td>
-                          <td className="px-3 py-2 text-xs">
-                            <div>{entry.actorType}</div>
-                            <div className="font-mono text-[var(--text-muted)]">
-                              {entry.actorId.slice(0, 8)}...
-                            </div>
-                          </td>
-                          <td className="px-3 py-2 font-mono text-xs text-[var(--text-secondary)]">
-                            {entry.requestId}
-                          </td>
-                          <td className="px-3 py-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              aria-expanded={isExpanded}
-                              onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                            >
-                              {isExpanded ? "Hide Diff" : "Inspect Diff"}
-                            </Button>
-                          </td>
-                        </tr>
-                        {isExpanded ? (
-                          <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]">
-                            <td colSpan={6} className="p-3">
-                              <div className="grid gap-3 md:grid-cols-2">
-                                <div>
-                                  <p className="mb-1 text-xs font-semibold uppercase text-[var(--text-muted)]">
-                                    Old Values
-                                  </p>
-                                  <pre className="erp-surface-subtle max-h-56 overflow-auto rounded p-2 font-mono text-xs text-[var(--text-primary)]">
-                                    {entry.oldValues
-                                      ? JSON.stringify(entry.oldValues, null, 2)
-                                      : "null"}
-                                  </pre>
-                                </div>
-                                <div>
-                                  <p className="mb-1 text-xs font-semibold uppercase text-[var(--text-muted)]">
-                                    New Values
-                                  </p>
-                                  <pre className="erp-surface-subtle max-h-56 overflow-auto rounded p-2 font-mono text-xs text-[var(--text-primary)]">
-                                    {entry.newValues
-                                      ? JSON.stringify(entry.newValues, null, 2)
-                                      : "null"}
-                                  </pre>
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        ) : null}
-                      </Fragment>
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-xs">
+                          <div className="font-medium text-[var(--text-primary)]">
+                            {entry.entityType}
+                          </div>
+                          <div className="font-mono text-[11px] text-[var(--text-muted)]">
+                            {entry.entityId}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-xs">
+                          <div>{entry.actorType}</div>
+                          <div className="font-mono text-[11px] text-[var(--text-muted)]">
+                            {entry.actorId.slice(0, 8)}...
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 font-mono text-xs text-[var(--text-secondary)]">
+                          {entry.requestId}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-expanded={isOpen}
+                            onClick={() => {
+                              setShowRawJson(false);
+                              setInspectedEntry(entry);
+                            }}
+                            className="gap-1.5"
+                          >
+                            <FileDiff className="size-3.5" aria-hidden="true" />
+                            <span>Inspect Diff</span>
+                          </Button>
+                        </td>
+                      </tr>
                     );
-                  })
-                )}
-              </tbody>
-            </table>
-          </ResponsiveTableWrapper>
+                  })}
+                </tbody>
+              </table>
+            </ResponsiveTableWrapper>
+          )}
 
           {meta && meta.totalPages > 1 ? (
-            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-              <span>
+            <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+              <span className="tabular-nums">
                 Page {meta.page} of {meta.totalPages} ({meta.totalItems} events)
               </span>
               <div className="flex gap-2">
@@ -297,6 +384,149 @@ export default function AdminAuditLogsPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      <SlideOverDrawer
+        open={Boolean(inspectedEntry)}
+        onClose={() => {
+          setShowRawJson(false);
+          setInspectedEntry(null);
+        }}
+        title={inspectedEntry?.action ?? "Audit Diff"}
+        description={
+          inspectedEntry ? `${inspectedEntry.entityType} · ${inspectedEntry.entityId}` : undefined
+        }
+        size="lg"
+        testId="audit-diff-drawer"
+      >
+        {inspectedEntry ? (
+          <div className="space-y-4">
+            <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 text-xs sm:grid-cols-2">
+              <div>
+                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                  Timestamp
+                </p>
+                <p className="mt-0.5 text-[var(--text-primary)] tabular-nums">
+                  {new Date(inspectedEntry.createdAt).toLocaleString()}
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                  Actor
+                </p>
+                <p className="mt-0.5 font-mono text-[var(--text-primary)]">
+                  {inspectedEntry.actorType} · {inspectedEntry.actorId}
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                  Entity
+                </p>
+                <p className="mt-0.5 font-mono break-all text-[var(--text-primary)]">
+                  {inspectedEntry.entityType} ({inspectedEntry.entityId})
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                  Request ID
+                </p>
+                <p className="mt-0.5 font-mono break-all text-[var(--text-primary)]">
+                  {inspectedEntry.requestId}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
+                Field-Level Changes ({inspectedDiffs.length})
+              </h3>
+              {inspectedDiffs.length === 0 ? (
+                <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] p-4 text-center text-xs text-[var(--text-muted)]">
+                  No structured field changes recorded on this event.
+                </p>
+              ) : (
+                <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11px] uppercase text-[var(--text-muted)]">
+                      <tr>
+                        <th className="px-3 py-2">Field</th>
+                        <th className="px-3 py-2">Change</th>
+                        <th className="px-3 py-2">Before</th>
+                        <th className="px-3 py-2">After</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)]">
+                      {inspectedDiffs.map((diff) => {
+                        const badgeClass =
+                          diff.kind === "ADDED"
+                            ? "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
+                            : diff.kind === "REMOVED"
+                              ? "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]"
+                              : diff.kind === "CHANGED"
+                                ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+                                : "bg-[var(--bg-surface-muted)] text-[var(--text-muted)]";
+                        return (
+                          <tr key={diff.field} className="align-top">
+                            <td className="px-3 py-2 font-mono font-medium text-[var(--text-primary)]">
+                              {diff.field}
+                            </td>
+                            <td className="px-3 py-2">
+                              <span
+                                className={`inline-block rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}
+                              >
+                                {diff.kind}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 font-mono break-all text-[var(--text-secondary)]">
+                              {diff.before}
+                            </td>
+                            <td className="px-3 py-2 font-mono break-all text-[var(--text-primary)]">
+                              {diff.after}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <details
+              className="erp-disclosure"
+              open={showRawJson}
+              onToggle={(e) => setShowRawJson(e.currentTarget.open)}
+            >
+              <summary className="cursor-pointer text-xs font-semibold text-[var(--text-secondary)]">
+                Raw JSON Payloads (Old Values &amp; New Values)
+              </summary>
+              {showRawJson ? (
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <div>
+                    <p className="mb-1 text-xs font-semibold uppercase text-[var(--text-muted)]">
+                      Old Values
+                    </p>
+                    <pre className="erp-surface-subtle max-h-64 overflow-auto rounded-[var(--radius-control-web)] p-2 font-mono text-xs text-[var(--text-primary)]">
+                      {inspectedEntry.oldValues
+                        ? JSON.stringify(inspectedEntry.oldValues, null, 2)
+                        : "null"}
+                    </pre>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-xs font-semibold uppercase text-[var(--text-muted)]">
+                      New Values
+                    </p>
+                    <pre className="erp-surface-subtle max-h-64 overflow-auto rounded-[var(--radius-control-web)] p-2 font-mono text-xs text-[var(--text-primary)]">
+                      {inspectedEntry.newValues
+                        ? JSON.stringify(inspectedEntry.newValues, null, 2)
+                        : "null"}
+                    </pre>
+                  </div>
+                </div>
+              ) : null}
+            </details>
+          </div>
+        ) : null}
+      </SlideOverDrawer>
     </div>
   );
 }

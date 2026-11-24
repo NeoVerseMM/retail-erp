@@ -1,0 +1,345 @@
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+
+const API_BASE_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
+
+const DEFAULT_PREFERENCES = {
+  navigationLayout: "DRAWER",
+  themeMode: "LIGHT",
+  locale: "EN",
+  tableDensity: "COMFORTABLE",
+  defaultWorkspaceMode: "LIVE",
+  sidebarCollapsed: false,
+} as const;
+
+async function resetManagerPreferences(apiRequest: APIRequestContext): Promise<void> {
+  const loginRes = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
+    data: {
+      email: "manager@duwun-star.local",
+      password: process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!",
+      surface: "staff",
+      tenantSlug: "duwun-star",
+    },
+  });
+  expect(loginRes.ok()).toBe(true);
+  const body = (await loginRes.json()) as { accessToken: string };
+
+  const patchRes = await apiRequest.patch(`${API_BASE_URL}/api/v1/users/me/preferences`, {
+    headers: {
+      Authorization: `Bearer ${body.accessToken}`,
+    },
+    data: DEFAULT_PREFERENCES,
+  });
+  expect(patchRes.ok()).toBe(true);
+}
+
+async function signInAsManager(page: Page): Promise<void> {
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await page.getByLabel("Work email").fill("manager@duwun-star.local");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill(process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!");
+  await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+  await page.waitForURL("**/admin");
+  await expect(page.getByRole("heading", { name: "Shop Overview", level: 1 })).toBeVisible();
+}
+
+async function readEffectiveBackdropFilter(page: Page, testId: string): Promise<string[]> {
+  return page.getByTestId(testId).evaluate((element) => {
+    const main = getComputedStyle(element).backdropFilter;
+    const before = getComputedStyle(element, "::before").backdropFilter;
+    return [main || "none", before || "none"];
+  });
+}
+
+async function countVisibleBlurLayers(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const seen = new Set<Element>();
+    for (const el of document.querySelectorAll("*")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        continue;
+      }
+      const style = getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") {
+        continue;
+      }
+      const before = getComputedStyle(el, "::before");
+      const hasMainBlur = Boolean(style.backdropFilter && style.backdropFilter !== "none");
+      const hasBeforeBlur =
+        before.content !== "none" &&
+        Boolean(before.backdropFilter && before.backdropFilter !== "none");
+      if (hasMainBlur || hasBeforeBlur) {
+        seen.add(el);
+      }
+    }
+    return seen.size;
+  });
+}
+
+async function assertOperationalSurfacesOpaque(page: Page): Promise<void> {
+  const blurredDataCount = await page.evaluate(() => {
+    const targets = document.querySelectorAll(
+      ".erp-surface-card, .responsive-table, input, select, textarea, main .grid button",
+    );
+    let failures = 0;
+    for (const node of targets) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        continue;
+      }
+      const cs = getComputedStyle(node);
+      const before = getComputedStyle(node, "::before");
+      if (
+        (cs.backdropFilter && cs.backdropFilter !== "none") ||
+        (before.content !== "none" && before.backdropFilter && before.backdropFilter !== "none")
+      ) {
+        failures += 1;
+      }
+    }
+    return failures;
+  });
+  expect(blurredDataCount).toBe(0);
+}
+
+test("Liquid Mist v3.0 Design System Explorer, Accessibility Fallbacks, Material Audit & Scoped Blur Budget", async ({
+  page,
+  request: apiRequest,
+}) => {
+  test.setTimeout(90_000);
+
+  await resetManagerPreferences(apiRequest);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInAsManager(page);
+
+  await page.goto("/admin/design-system");
+  await expect(page.getByTestId("design-system-page")).toBeVisible();
+  await expect(page.getByText("v3.0.0 · WCAG AA")).toBeVisible();
+
+  await expect(page.locator('[data-testid^="foundation-swatch-"]')).toHaveCount(5);
+
+  const showcase = page.getByTestId("ds-materials-showcase");
+  await expect(showcase).toBeVisible();
+
+  const stage = page.getByTestId("ds-mist-stage");
+  await expect(stage).not.toHaveAttribute("data-mist-fallback", /.+/);
+  expect(await countVisibleBlurLayers(page)).toBeLessThanOrEqual(2);
+
+  // Verify Reduced Transparency & High Contrast disable backdrop blur completely
+  await page.getByTestId("ds-mist-mode-reduced-transparency").click();
+  await expect(stage).toHaveAttribute("data-mist-fallback", "reduced-transparency");
+  expect(await readEffectiveBackdropFilter(page, "ds-live-mist-sample")).toEqual(["none", "none"]);
+
+  await page.getByTestId("ds-mist-mode-high-contrast").click();
+  await expect(stage).toHaveAttribute("data-mist-fallback", "high-contrast");
+  expect(await readEffectiveBackdropFilter(page, "ds-live-mist-sample")).toEqual(["none", "none"]);
+
+  // Switch back to Standard Mist and verify Floating/Overlay tiers also respect <= 2 blur budget
+  await page.getByTestId("ds-mist-mode-standard").click();
+  await expect(stage).not.toHaveAttribute("data-mist-fallback", /.+/);
+  await page.getByTestId("ds-mist-tier-floating").click();
+  expect(await countVisibleBlurLayers(page)).toBeLessThanOrEqual(2);
+  await page.getByTestId("ds-mist-tier-overlay").click();
+  expect(await countVisibleBlurLayers(page)).toBeLessThanOrEqual(2);
+  await page.getByTestId("ds-mist-tier-chrome").click();
+
+  // Verify zero FAIL badges across both Light & Dark opaque + material composited contrast audits
+  for (const modeButtonTestId of ["ds-scheme-light", "ds-scheme-dark"] as const) {
+    await page.getByTestId(modeButtonTestId).click();
+    const opaquePills = page.locator('[data-testid^="contrast-pill-"]');
+    const materialPills = page.locator('[data-testid^="material-contrast-pill-"]');
+    expect(await opaquePills.count()).toBeGreaterThanOrEqual(12);
+    expect(await materialPills.count()).toBeGreaterThanOrEqual(9);
+    await expect(opaquePills.filter({ hasText: "FAIL" })).toHaveCount(0);
+    await expect(materialPills.filter({ hasText: "FAIL" })).toHaveCount(0);
+  }
+  await page.getByTestId("ds-scheme-light").click();
+
+  // Switch to Live Components tab and verify shared primitives & overlays
+  await page.getByTestId("ds-tab-components").click();
+  await expect(page.getByTestId("ds-panel-components")).toBeVisible();
+
+  const branchSelect = page.getByTestId("ds-preview-branch");
+  await branchSelect.selectOption("MDY-01");
+  await expect(branchSelect).toHaveValue("MDY-01");
+
+  const lowStockCheckbox = page.getByTestId("ds-preview-low-stock");
+  await expect(lowStockCheckbox).toBeChecked();
+  await lowStockCheckbox.uncheck();
+  await expect(lowStockCheckbox).not.toBeChecked();
+  await lowStockCheckbox.check();
+  await expect(lowStockCheckbox).toBeChecked();
+
+  const toolbarSearch = page.locator("#ds-toolbar-search");
+  await toolbarSearch.fill("DW-CBL");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(toolbarSearch).toHaveValue("");
+
+  // ModalDialog Escape close
+  await page.getByRole("button", { name: "Open ModalDialog" }).click();
+  await expect(page.getByTestId("ds-preview-modal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ds-preview-modal")).toBeHidden();
+
+  // SlideOverDrawer Escape close
+  await page.getByTestId("ds-open-drawer-btn").click();
+  await expect(page.getByTestId("ds-preview-drawer")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ds-preview-drawer")).toBeHidden();
+
+  // Native HTML Mist Popover Escape close
+  await page.getByTestId("ds-mist-popover-trigger").click();
+  await expect(page.getByTestId("ds-mist-popover")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ds-mist-popover")).toBeHidden();
+
+  // Top-layer Toast notification
+  await page.getByTestId("ds-trigger-toast-btn").click();
+  await expect(page.getByTestId("erp-toast-info")).toBeVisible();
+
+  // Verify Rounded Geometry tab: 8 canonical tokens, side-by-side Light + Dark stages & <= 2 blur budget
+  await page.getByTestId("ds-tab-geometry").click();
+  await expect(page.getByTestId("ds-panel-geometry")).toBeVisible();
+  await expect(page.getByTestId("ds-geometry-showcase")).toBeVisible();
+  await expect(page.locator('[data-testid^="ds-radius-token-"]')).toHaveCount(8);
+
+  const lightStage = page.getByTestId("ds-geometry-light-stage");
+  const darkStage = page.getByTestId("ds-geometry-dark-stage");
+  await expect(lightStage).toBeVisible();
+  await expect(darkStage).toBeVisible();
+  await expect(lightStage).toHaveAttribute("data-theme-preview", "light");
+  await expect(darkStage).toHaveAttribute("data-theme-preview", "dark");
+
+  // Enforce <= 2 active blur regions when toggling active Mist preview between Light and Dark stages
+  expect(await countVisibleBlurLayers(page)).toBeLessThanOrEqual(2);
+  await page.getByTestId("ds-geometry-mist-dark").click();
+  expect(await countVisibleBlurLayers(page)).toBeLessThanOrEqual(2);
+  await page.getByTestId("ds-geometry-mist-light").click();
+  expect(await countVisibleBlurLayers(page)).toBeLessThanOrEqual(2);
+
+  // Step 2.5 Fix #2: Light & Dark stage mist header buttons remain aligned on one line at 1440x900
+  const lightBtnBox = await page.getByTestId("ds-geom-light-activate-mist").boundingBox();
+  const darkBtnBox = await page.getByTestId("ds-geom-dark-activate-mist").boundingBox();
+  expect(lightBtnBox).not.toBeNull();
+  expect(darkBtnBox).not.toBeNull();
+  expect(Math.abs(darkBtnBox!.y - lightBtnBox!.y)).toBeLessThanOrEqual(8);
+  expect(lightBtnBox!.height).toBeLessThanOrEqual(36);
+  expect(darkBtnBox!.height).toBeLessThanOrEqual(36);
+
+  for (const scheme of ["light", "dark"] as const) {
+    const p = `ds-geom-${scheme}`;
+    const btnRadius = await page
+      .getByTestId(`${p}-btn-primary`)
+      .evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopLeftRadius));
+    expect(btnRadius).toBeGreaterThanOrEqual(999);
+
+    const searchRadius = await page
+      .getByTestId(`${p}-search`)
+      .evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopLeftRadius));
+    expect(searchRadius).toBeGreaterThanOrEqual(999);
+
+    const inputRadius = await page
+      .getByTestId(`${p}-input`)
+      .evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+    expect(inputRadius).toBe("10px");
+
+    const selectMetrics = await page.getByTestId(`${p}-select`).evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        paddingRight: Number.parseFloat(cs.paddingRight),
+        backgroundImage: cs.backgroundImage,
+      };
+    });
+    expect(selectMetrics.paddingRight).toBeGreaterThanOrEqual(38);
+    expect(selectMetrics.backgroundImage).toBe("none");
+
+    const textareaRadius = await page
+      .getByTestId(`${p}-textarea`)
+      .evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+    expect(textareaRadius).toBe("14px");
+
+    const checkboxRadius = await page
+      .getByTestId(`${p}-checkbox`)
+      .evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+    expect(checkboxRadius).toBe("6px");
+
+    const cardRadius = await page
+      .getByTestId(`${p}-product-card`)
+      .evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+    expect(cardRadius).toBe("18px");
+
+    const dialogRadius = await page
+      .getByTestId(`${p}-dialog`)
+      .evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+    expect(dialogRadius).toBe("24px");
+
+    const sheetRadii = await page.getByTestId(`${p}-sheet`).evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        topLeft: cs.borderTopLeftRadius,
+        topRight: cs.borderTopRightRadius,
+        bottomLeft: cs.borderBottomLeftRadius,
+      };
+    });
+    expect(sheetRadii.topLeft).toBe("28px");
+    expect(sheetRadii.topRight).toBe("28px");
+    expect(sheetRadii.bottomLeft).toBe("0px");
+
+    const navRadius = await page
+      .getByTestId(`${p}-floating-nav`)
+      .evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopLeftRadius));
+    expect(navRadius).toBeGreaterThanOrEqual(999);
+  }
+
+  await page
+    .getByTestId("ds-geometry-light-stage")
+    .getByRole("button", { name: "Open Live Dialog" })
+    .click();
+  await expect(page.getByTestId("ds-preview-modal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ds-preview-modal")).toBeHidden();
+
+  // Zero horizontal overflow at 1440x900 and 390x844 across Foundations & Rounded Geometry tabs
+  for (const tabTestId of ["ds-tab-geometry", "ds-tab-foundations"] as const) {
+    await page.getByTestId(tabTestId).click();
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      );
+      expect(
+        hasOverflow,
+        `Horizontal overflow on /admin/design-system (${tabTestId}) at ${vp.width}x${vp.height}`,
+      ).toBe(false);
+    }
+  }
+
+  // Enforce Scoped Material Contract caps & non-zero button/input geometry on /admin and /admin/pos
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const route of ["/admin", "/admin/pos"] as const) {
+    await page.goto(route);
+    const headerBox = await page.locator("header").first().boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(headerBox!.height).toBeLessThanOrEqual(72);
+    expect(await countVisibleBlurLayers(page), `Active blur cap on ${route}`).toBeLessThanOrEqual(
+      2,
+    );
+    await assertOperationalSurfacesOpaque(page);
+    const squareControlCount = await page.evaluate(() => {
+      let count = 0;
+      for (const el of document.querySelectorAll(
+        "main button, main input, main select, main textarea",
+      )) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        const r = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius);
+        if (r === 0) count += 1;
+      }
+      return count;
+    });
+    expect(squareControlCount, `Unexpected 0px square controls on ${route}`).toBe(0);
+  }
+});

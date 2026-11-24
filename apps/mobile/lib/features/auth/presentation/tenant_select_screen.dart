@@ -83,6 +83,9 @@ class TenantSelectScreen extends ConsumerWidget {
               for (final membership in memberships) ...[
                 AppCard(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  accentStripeColor: membership.workspaceMode == AppWorkspaceMode.live
+                      ? colors.success
+                      : colors.loyalty,
                   semanticLabel: isBusy ? null : membership.tenantName,
                   onTap: isBusy
                       ? null

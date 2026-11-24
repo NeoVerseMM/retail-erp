@@ -13,6 +13,7 @@ import {
   Percent,
   Receipt,
   ShoppingCart,
+  Sliders,
   TrendingUp,
   UserCircle,
   Users,
@@ -22,13 +23,15 @@ import { getVisibleDomainGroups, getVisibleModules } from "@/components/erp-shel
 import {
   DashboardTrendChart,
   EmptyState,
+  MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import { ResponsiveTableWrapper, SELECT_FIELD_CLASSNAME } from "@/components/responsive-table";
+import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -249,19 +252,65 @@ export default function AdminDashboardPage() {
       }
     : {};
 
+  const heroSalesKpi = kpiCards.find((kpi) => kpi.id === "net-sales") ?? null;
+  const supportingKpis = kpiCards.filter((kpi) => kpi.id !== "net-sales");
+
+  const collectionRatePercent = (() => {
+    if (!dashboard) {
+      return "0.0";
+    }
+    try {
+      const salesDec = toDecimal(dashboard.kpis.netSales);
+      const collectedDec = toDecimal(dashboard.kpis.collectedPayments);
+      if (!salesDec.gt(0)) {
+        return "0.0";
+      }
+      const pct = collectedDec.div(salesDec).mul(100);
+      if (pct.gte(100)) {
+        return "100.0";
+      }
+      return pct.lte(0) ? "0.0" : pct.toDecimalPlaces(1).toFixed(1);
+    } catch {
+      return "0.0";
+    }
+  })();
+
+  const ownerQuickActions = [
+    hasPermission("sales.create")
+      ? { href: "/admin/pos", label: t.dashboard.sections.openPosAction, icon: ShoppingCart }
+      : null,
+    hasPermission("inventory.adjust")
+      ? { href: "/admin/inventory", label: t.actions.adjustStock, icon: Sliders }
+      : null,
+    hasPermission("expenses.write")
+      ? { href: "/admin/expenses", label: t.actions.recordExpense, icon: Wallet }
+      : null,
+    hasPermission("purchases.write")
+      ? { href: "/admin/purchases", label: t.actions.createPo, icon: Package }
+      : null,
+  ].filter((item): item is { href: string; label: string; icon: typeof ShoppingCart } =>
+    Boolean(item),
+  );
+
+  const hasOperationalAlerts =
+    Boolean(dashboard) &&
+    (dashboard!.kpis.lowStockCount > 0 ||
+      dashboard!.kpis.overdueInvoiceCount > 0 ||
+      dashboard!.kpis.pendingPurchaseCount > 0);
+
   return (
     <div className="space-y-3.5">
       <PageHeader
-        eyebrow={t.domains.executive}
+        compact
         title={t.pages.dashboard.title}
         subtitle={
           <span>
-            {t.pages.dashboard.subtitle} · {tenant.name}
+            {tenant.name}
             {tenant.nameSecondary ? ` · ${tenant.nameSecondary}` : ""} ({tenant.slug})
           </span>
         }
         badge={
-          <span className="erp-surface-subtle inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span className="erp-surface-subtle inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
             <span className="font-mono font-semibold text-[var(--text-primary)]">
               {tenant.defaultCurrency}
             </span>
@@ -272,11 +321,7 @@ export default function AdminDashboardPage() {
         actions={
           canReadReports ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <div
-                role="group"
-                aria-label="Date range"
-                className="erp-surface-subtle flex items-center rounded-[var(--radius-control-web)] p-0.5"
-              >
+              <div role="group" aria-label="Date range" className="erp-segmented shrink-0">
                 {(["7D", "30D", "MTD"] as const).map((preset) => {
                   const presetLabel =
                     preset === "7D"
@@ -292,7 +337,7 @@ export default function AdminDashboardPage() {
                       data-testid={`dashboard-range-${preset}`}
                       aria-pressed={active}
                       onClick={() => setDatePreset(preset)}
-                      className={`rounded-[var(--radius-control-web)] px-2.5 py-1 text-xs font-medium transition-colors ${
+                      className={`rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
                         active
                           ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                           : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
@@ -305,13 +350,13 @@ export default function AdminDashboardPage() {
               </div>
 
               {canReadBranches ? (
-                <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                <label className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
                   <span className="sr-only">{t.dashboard.branchFilter}</span>
-                  <select
+                  <Select
                     aria-label={t.dashboard.branchFilter}
                     value={branchId}
                     onChange={(event) => setBranchId(event.target.value)}
-                    className={`${SELECT_FIELD_CLASSNAME} w-44`}
+                    className="w-44"
                   >
                     <option value="">{t.common.allBranches}</option>
                     {(branchesQuery.data ?? []).map((b) => (
@@ -319,7 +364,7 @@ export default function AdminDashboardPage() {
                         {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               ) : null}
             </div>
@@ -329,6 +374,66 @@ export default function AdminDashboardPage() {
 
       {canReadReports ? (
         <section className="space-y-3.5" aria-label={t.pages.dashboard.title}>
+          {ownerQuickActions.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {ownerQuickActions.map((action) => {
+                  const ActionIcon = action.icon;
+                  return (
+                    <Link
+                      key={action.href}
+                      href={action.href}
+                      className="erp-surface-card inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
+                    >
+                      <ActionIcon
+                        className="size-3.5 text-[var(--accent-interactive)]"
+                        aria-hidden="true"
+                      />
+                      <span>{action.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {hasOperationalAlerts && dashboard ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {dashboard.kpis.overdueInvoiceCount > 0 ? (
+                    <Link
+                      href="/admin/invoices"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 font-medium text-[var(--status-danger-fg)]"
+                    >
+                      <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {dashboard.kpis.overdueInvoiceCount} {t.dashboard.kpis.overdueInvoices}
+                      </span>
+                    </Link>
+                  ) : null}
+                  {dashboard.kpis.lowStockCount > 0 ? (
+                    <Link
+                      href="/admin/inventory"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-0.5 font-medium text-[var(--status-warning-fg)]"
+                    >
+                      <Package className="size-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {dashboard.kpis.lowStockCount} {t.dashboard.kpis.lowStockAlerts}
+                      </span>
+                    </Link>
+                  ) : null}
+                  {dashboard.kpis.pendingPurchaseCount > 0 ? (
+                    <Link
+                      href="/admin/purchases"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2.5 py-0.5 font-medium text-[var(--status-info-fg)]"
+                    >
+                      <span>
+                        {dashboard.kpis.pendingPurchaseCount} {t.dashboard.kpis.pendingPurchases}
+                      </span>
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {dashboardQuery.error ? (
             <Alert variant="destructive">
               <AlertTitle>{t.pages.dashboard.title}</AlertTitle>
@@ -338,17 +443,14 @@ export default function AdminDashboardPage() {
 
           {dashboardQuery.isLoading ? (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-6">
-                {Array.from({ length: 6 }, (_, idx) => (
-                  <Card key={`kpi-skel-${idx}`} variant="metric">
-                    <CardHeader className="px-3 pt-2.5 pb-1">
-                      <div className="h-3 w-20 animate-pulse rounded bg-[var(--border-subtle)]" />
-                    </CardHeader>
-                    <CardContent className="px-3 pb-2.5">
-                      <div className="h-6 w-28 animate-pulse rounded bg-[var(--bg-surface-muted)]" />
-                    </CardContent>
-                  </Card>
-                ))}
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+                <Card variant="metric" className="lg:col-span-5">
+                  <CardContent className="space-y-2 p-4">
+                    <div className="h-3.5 w-28 animate-pulse rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+                    <div className="h-8 w-44 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
+                  </CardContent>
+                </Card>
+                <div className="h-24 animate-pulse rounded-[var(--radius-card)] bg-[var(--bg-surface-muted)] lg:col-span-7" />
               </div>
               <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
             </div>
@@ -356,74 +458,89 @@ export default function AdminDashboardPage() {
 
           {dashboard ? (
             <>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-6">
-                {kpiCards.map((kpi) => {
-                  const Icon = kpi.icon;
-                  const exceptionAccentClass =
-                    kpi.tone === "danger"
-                      ? "border-s-[3px] border-s-[var(--status-danger-solid)]"
-                      : kpi.tone === "warning"
-                        ? "border-s-[3px] border-s-[var(--status-warning-fg)]"
-                        : "";
-                  const iconToneClass =
-                    kpi.tone === "danger"
-                      ? "text-[var(--status-danger-fg)]"
-                      : kpi.tone === "warning"
-                        ? "text-[var(--status-warning-fg)]"
-                        : "text-[var(--text-muted)]";
-                  const valueToneClass =
-                    kpi.tone === "danger"
-                      ? "text-[var(--status-danger-fg)]"
-                      : "text-[var(--text-primary)]";
-                  const hintToneClass =
-                    kpi.tone === "danger"
-                      ? "font-medium text-[var(--status-danger-fg)]"
-                      : kpi.tone === "warning"
-                        ? "font-medium text-[var(--status-warning-fg)]"
-                        : "text-[var(--text-muted)]";
-
-                  return (
-                    <Link
-                      key={kpi.id}
-                      href={kpi.href}
-                      data-testid={`kpi-card-${kpi.id}`}
-                      className="group block rounded-[var(--radius-card)] focus-visible:outline-none"
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+                {heroSalesKpi ? (
+                  <Link
+                    href={heroSalesKpi.href}
+                    data-testid="kpi-card-net-sales"
+                    className="group block min-w-0 rounded-[var(--radius-card)] focus-visible:outline-none lg:col-span-5"
+                  >
+                    <Card
+                      variant="metric"
+                      className="flex h-full flex-col justify-between border-s-[3px] border-s-[var(--accent-primary)] p-4 transition-[border-color] group-hover:border-[var(--border-default)] dark:border-s-[var(--accent-interactive)]"
                     >
-                      <Card
-                        variant="metric"
-                        className={`h-full transition-[border-color] group-hover:border-[var(--border-default)] ${exceptionAccentClass}`}
-                      >
-                        <CardHeader className="flex flex-row items-center justify-between gap-1.5 space-y-0 px-3 pt-2.5 pb-1">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <Icon
-                              className={`size-3.5 shrink-0 ${iconToneClass}`}
-                              aria-hidden="true"
-                            />
-                            <CardDescription className="line-clamp-2 text-[11px] leading-snug font-medium text-[var(--text-secondary)]">
-                              {kpi.label}
-                            </CardDescription>
-                          </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-xs font-medium text-[var(--text-secondary)]">
+                            {heroSalesKpi.label}
+                          </p>
+                          <p className="text-2xl font-bold tracking-tight whitespace-nowrap text-[var(--text-primary)] tabular-nums sm:text-[1.75rem]">
+                            {heroSalesKpi.value}
+                          </p>
+                          <p className="text-xs text-[var(--text-muted)]">{heroSalesKpi.hint}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className="inline-flex items-center rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)] tabular-nums">
+                            {dashboard.kpis.grossMarginPercent}%
+                          </span>
                           <ArrowUpRight
-                            className="size-3.5 shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
+                            className="size-4 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
                             aria-hidden="true"
                           />
-                        </CardHeader>
-                        <CardContent className="space-y-0.5 px-3 pb-2.5">
-                          <p
-                            className={`text-base font-bold whitespace-nowrap tabular-nums sm:text-lg ${valueToneClass}`}
-                          >
-                            {kpi.value}
-                          </p>
-                          <p className={`text-[11px] leading-snug ${hintToneClass}`}>{kpi.hint}</p>
-                        </CardContent>
-                      </Card>
-                    </Link>
-                  );
-                })}
+                        </div>
+                      </div>
+
+                      <div className="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-2.5">
+                        <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                          <span>{t.dashboard.kpis.collectedPayments}</span>
+                          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                            {collectionRatePercent}% (
+                            {formatMoneyDisplay(
+                              dashboard.kpis.collectedPayments,
+                              currencyScale,
+                              currency,
+                            )}
+                            )
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
+                          <div
+                            style={{ width: `${collectionRatePercent}%` }}
+                            className="h-full rounded-[var(--radius-pill)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
+                          />
+                        </div>
+                      </div>
+                    </Card>
+                  </Link>
+                ) : null}
+
+                <MetricStrip
+                  ariaLabel={t.pages.dashboard.title}
+                  className="lg:col-span-7"
+                  columnsClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"
+                  items={supportingKpis.map((kpi) => {
+                    const KpiIcon = kpi.icon;
+                    return {
+                      id: kpi.id,
+                      testId: `kpi-card-${kpi.id}`,
+                      href: kpi.href,
+                      label: kpi.label,
+                      value: kpi.value,
+                      detail: kpi.hint,
+                      tone:
+                        kpi.tone === "danger"
+                          ? "danger"
+                          : kpi.tone === "warning"
+                            ? "warning"
+                            : "neutral",
+                      icon: <KpiIcon className="size-3.5" />,
+                    };
+                  })}
+                />
               </div>
 
-              <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-                <Card className="xl:col-span-2">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+                <Card variant="worklist" className="lg:col-span-8">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                       <TrendingUp className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -439,12 +556,13 @@ export default function AdminDashboardPage() {
                       title={t.dashboard.sections.dailyTrendTitle}
                       emptyLabel={t.common.noData}
                       salesLabel={t.dashboard.sections.salesLegend}
+                      collectionsLabel={t.dashboard.kpis.collectedPayments}
                       expensesLabel={t.dashboard.sections.expensesLegend}
                     />
                   </CardContent>
                 </Card>
 
-                <Card variant="worklist">
+                <Card variant="worklist" className="lg:col-span-4">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                       <BarChart3 className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -468,10 +586,10 @@ export default function AdminDashboardPage() {
                                 {formatMoneyDisplay(item.amount, currencyScale, currency)}
                               </span>
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
+                            <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
                               <div
                                 style={{ width: `${widthPct}%` }}
-                                className="h-full rounded-full bg-[var(--accent-teal)]"
+                                className="h-full rounded-[var(--radius-pill)] bg-[var(--accent-teal)]"
                               />
                             </div>
                           </div>
@@ -482,18 +600,24 @@ export default function AdminDashboardPage() {
                 </Card>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <Card variant="worklist">
-                  <CardHeader>
+                  <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
                     <CardTitle id="dash-top-products-heading" className="text-base">
                       {t.dashboard.sections.topProductsTitle}
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="p-0">
                     {dashboard.topProducts.length === 0 ? (
-                      <EmptyState title={t.common.noData} />
+                      <div className="p-4">
+                        <EmptyState title={t.common.noData} />
+                      </div>
                     ) : (
-                      <ResponsiveTableWrapper headingId="dash-top-products-heading" mode="scroll">
+                      <ResponsiveTableWrapper
+                        headingId="dash-top-products-heading"
+                        mode="scroll"
+                        flush
+                      >
                         <table className="responsive-table dashboard-compact-table">
                           <thead>
                             <tr>
@@ -520,7 +644,7 @@ export default function AdminDashboardPage() {
                                         {label.secondary}
                                       </div>
                                     ) : null}
-                                    <div className="erp-surface-subtle mt-0.5 inline-block rounded px-1.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-[var(--text-secondary)]">
+                                    <div className="erp-surface-subtle mt-0.5 inline-block rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-[var(--text-secondary)]">
                                       {prod.sku}
                                     </div>
                                   </td>
@@ -550,8 +674,8 @@ export default function AdminDashboardPage() {
                   </CardContent>
                 </Card>
 
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <Card variant="worklist">
+                  <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] py-2.5">
                     <CardTitle
                       id="dash-low-stock-heading"
                       className="flex items-center gap-2 text-base"
@@ -569,11 +693,17 @@ export default function AdminDashboardPage() {
                       {t.dashboard.sections.viewInventory}
                     </Link>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="p-0">
                     {dashboard.lowStockItems.length === 0 ? (
-                      <EmptyState title={t.common.noData} />
+                      <div className="p-4">
+                        <EmptyState title={t.common.noData} />
+                      </div>
                     ) : (
-                      <ResponsiveTableWrapper headingId="dash-low-stock-heading" mode="scroll">
+                      <ResponsiveTableWrapper
+                        headingId="dash-low-stock-heading"
+                        mode="scroll"
+                        flush
+                      >
                         <table className="responsive-table dashboard-compact-table">
                           <thead>
                             <tr>
@@ -626,8 +756,8 @@ export default function AdminDashboardPage() {
                 </Card>
               </div>
 
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <Card variant="worklist">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] py-2.5">
                   <CardTitle
                     id="dash-recent-invoices-heading"
                     className="flex items-center gap-2 text-sm sm:text-base"
@@ -642,11 +772,17 @@ export default function AdminDashboardPage() {
                     {t.dashboard.sections.viewAllInvoices}
                   </Link>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                   {dashboard.recentInvoices.length === 0 ? (
-                    <EmptyState title={t.common.noData} />
+                    <div className="p-4">
+                      <EmptyState title={t.common.noData} />
+                    </div>
                   ) : (
-                    <ResponsiveTableWrapper headingId="dash-recent-invoices-heading" mode="scroll">
+                    <ResponsiveTableWrapper
+                      headingId="dash-recent-invoices-heading"
+                      mode="scroll"
+                      flush
+                    >
                       <table className="responsive-table dashboard-compact-table">
                         <thead>
                           <tr>
@@ -654,8 +790,12 @@ export default function AdminDashboardPage() {
                             <th scope="col">{t.table.customer}</th>
                             <th scope="col">{t.table.date}</th>
                             <th scope="col">{t.table.status}</th>
-                            <th scope="col">{t.table.total}</th>
-                            <th scope="col">{t.table.balance}</th>
+                            <th scope="col" className="text-right">
+                              {t.table.total}
+                            </th>
+                            <th scope="col" className="text-right">
+                              {t.table.balance}
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -664,6 +804,7 @@ export default function AdminDashboardPage() {
                               inv.customerName,
                               inv.customerNameSecondary,
                             );
+                            const hasBalance = toDecimal(inv.outstandingAmount).gt(0);
                             return (
                               <tr key={inv.id}>
                                 <td
@@ -701,13 +842,17 @@ export default function AdminDashboardPage() {
                                 </td>
                                 <td
                                   data-label={t.table.total}
-                                  className="font-medium whitespace-nowrap tabular-nums"
+                                  className="text-right font-medium whitespace-nowrap tabular-nums"
                                 >
                                   {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
                                 </td>
                                 <td
                                   data-label={t.table.balance}
-                                  className="font-semibold whitespace-nowrap tabular-nums"
+                                  className={`text-right font-semibold whitespace-nowrap tabular-nums ${
+                                    hasBalance
+                                      ? "text-[var(--status-danger-fg)]"
+                                      : "text-[var(--text-muted)]"
+                                  }`}
                                 >
                                   {formatMoneyDisplay(
                                     inv.outstandingAmount,
@@ -926,7 +1071,7 @@ export default function AdminDashboardPage() {
                             <Icon className="size-4" aria-hidden="true" />
                           </span>
                           {badgeInfo && badgeInfo.count > 0 ? (
-                            <span className="rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+                            <span className="rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
                               {badgeInfo.count}
                             </span>
                           ) : null}

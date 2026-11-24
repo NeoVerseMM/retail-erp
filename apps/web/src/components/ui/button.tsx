@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control-web)] text-xs sm:text-[13px] font-medium transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-button)] text-xs sm:text-[13px] font-medium transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -21,10 +21,10 @@ const buttonVariants = cva(
           "border border-transparent bg-[var(--status-danger-solid)] text-[var(--status-danger-on-solid)] shadow-2xs enabled:hover:bg-[var(--status-danger-solid-hover)]",
       },
       size: {
-        default: "min-h-8 px-3 py-1.5",
-        sm: "min-h-7 rounded-[var(--radius-control-web)] px-2.5 py-1 text-xs",
-        lg: "min-h-9 rounded-[var(--radius-control-web)] px-5 py-2 text-sm",
-        icon: "size-8",
+        default: "min-h-8 rounded-[var(--radius-button)] px-3.5 py-1.5",
+        sm: "min-h-7 rounded-[var(--radius-button)] px-3 py-1 text-xs",
+        lg: "min-h-9 rounded-[var(--radius-button)] px-5 py-2 text-sm",
+        icon: "size-8 rounded-[var(--radius-circle)] p-0",
       },
     },
     defaultVariants: {

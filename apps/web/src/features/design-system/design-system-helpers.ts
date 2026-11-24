@@ -1,16 +1,22 @@
 import {
   componentSpecs,
+  compositeOver,
+  compositedContrastRatio,
   contrastRatio,
   designPrinciples,
+  materials,
   semanticColors,
   spacing,
+  surfacePresets,
   touchTargets,
   typography,
   type ComponentSpec,
+  type LiquidMistMaterialLayer,
   type SemanticColorScheme,
 } from "@retail-erp/design-tokens";
 
 export type PaletteSchemeMode = "light" | "dark";
+export type MistLayerTier = "chrome" | "floating" | "overlay";
 
 export interface ContrastAuditEntry {
   readonly id: string;
@@ -19,6 +25,27 @@ export interface ContrastAuditEntry {
   readonly backgroundName: string;
   readonly foregroundHex: string;
   readonly backgroundHex: string;
+  readonly ratio: number;
+  readonly ratioFormatted: string;
+  readonly minimumRequired: number;
+  readonly levelLabel: "AA" | "UI 3:1" | "FAIL";
+  readonly passes: boolean;
+}
+
+export interface MaterialContrastAuditEntry {
+  readonly id: string;
+  readonly tier: MistLayerTier;
+  readonly tierLabel: string;
+  readonly label: string;
+  readonly foregroundName: string;
+  readonly underlayName: string;
+  readonly foregroundHex: string;
+  readonly underlayHex: string;
+  readonly baseHex: string;
+  readonly alpha: number;
+  readonly compositedHex: string;
+  readonly webBlurPx: number;
+  readonly flutterBlurSigma: number;
   readonly ratio: number;
   readonly ratioFormatted: string;
   readonly minimumRequired: number;
@@ -155,6 +182,24 @@ export function buildContrastAudit(mode: PaletteSchemeMode): readonly ContrastAu
       bg: scheme.canvas,
       min: 3.0,
     },
+    {
+      id: "focus-ring-surface",
+      label: "Focus Ring / Surface",
+      fgName: "focusRing",
+      bgName: "surface",
+      fg: scheme.focusRing,
+      bg: scheme.surface,
+      min: 3.0,
+    },
+    {
+      id: "accent-teal-surface",
+      label: "Ocean Teal Chart / Surface",
+      fgName: "accentTeal",
+      bgName: "surface",
+      fg: surfacePresets[mode].accentTeal.toUpperCase(),
+      bg: scheme.surface,
+      min: 3.0,
+    },
   ];
 
   return pairs.map((item) => {
@@ -174,6 +219,94 @@ export function buildContrastAudit(mode: PaletteSchemeMode): readonly ContrastAu
       passes: badge.passes,
     };
   });
+}
+
+const MIST_TIERS: ReadonlyArray<{
+  readonly tier: MistLayerTier;
+  readonly tierLabel: string;
+}> = [
+  { tier: "chrome", tierLabel: "Chrome Bar" },
+  { tier: "floating", tierLabel: "Floating Pill" },
+  { tier: "overlay", tierLabel: "Overlay Sheet" },
+];
+
+export function buildMaterialContrastAudit(
+  mode: PaletteSchemeMode,
+): readonly MaterialContrastAuditEntry[] {
+  const scheme: SemanticColorScheme = semanticColors[mode];
+  const materialScheme = materials[mode];
+
+  const checks: ReadonlyArray<{
+    readonly suffix: string;
+    readonly label: string;
+    readonly fgName: string;
+    readonly fgHex: string;
+    readonly underlayName: string;
+    readonly underlayHex: string;
+  }> = [
+    {
+      suffix: "text-primary",
+      label: "Primary Text over high-contrast underlay",
+      fgName: "textPrimary",
+      fgHex: scheme.textPrimary,
+      underlayName: "textPrimary",
+      underlayHex: scheme.textPrimary,
+    },
+    {
+      suffix: "text-muted",
+      label: "Muted Text over high-contrast underlay",
+      fgName: "textMuted",
+      fgHex: scheme.textMuted,
+      underlayName: "textPrimary",
+      underlayHex: scheme.textPrimary,
+    },
+    {
+      suffix: "accent-primary",
+      label: "Interactive Accent over Royal Indigo underlay",
+      fgName: "accent",
+      fgHex: scheme.accent,
+      underlayName: "primary",
+      underlayHex: scheme.primary,
+    },
+  ];
+
+  const entries: MaterialContrastAuditEntry[] = [];
+
+  for (const { tier, tierLabel } of MIST_TIERS) {
+    const layer: LiquidMistMaterialLayer = materialScheme[tier];
+    for (const check of checks) {
+      const compositedHex = compositeOver(layer.baseHex, layer.alpha, check.underlayHex);
+      const ratio = compositedContrastRatio(
+        check.fgHex,
+        layer.baseHex,
+        layer.alpha,
+        check.underlayHex,
+      );
+      const badge = formatContrastBadge(ratio, 4.5);
+      entries.push({
+        id: `${tier}-${check.suffix}`,
+        tier,
+        tierLabel,
+        label: check.label,
+        foregroundName: check.fgName,
+        underlayName: check.underlayName,
+        foregroundHex: check.fgHex,
+        underlayHex: check.underlayHex,
+        baseHex: layer.baseHex,
+        alpha: layer.alpha,
+        compositedHex,
+        webBlurPx: layer.webBlurPx,
+        flutterBlurSigma: layer.flutterBlurSigma,
+        ratio,
+        ratioFormatted: badge.ratioFormatted,
+        minimumRequired: 4.5,
+        levelLabel: badge.levelLabel,
+        passes: badge.passes,
+      });
+    }
+  }
+
+  return entries;
 }
 
 export interface ComponentSpecIntegrityReport {

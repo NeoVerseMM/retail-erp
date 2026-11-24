@@ -1,26 +1,24 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { compareDecimal } from "@retail-erp/shared-utils";
-import { Building2, ClipboardList, Plus, Trash2 } from "lucide-react";
+import { compareDecimal, sumMoney } from "@retail-erp/shared-utils";
+import { Building2, ClipboardList, Clock, Plus, Trash2, Truck, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
+  MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -32,6 +30,14 @@ import { useToast } from "@/providers/toast-provider";
 type PurchasesTab = "orders" | "suppliers";
 type SupplierPayMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
 type PoStatusFilter = "" | "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+
+const PO_STATUS_CHIPS: readonly { readonly value: PoStatusFilter; readonly label: string }[] = [
+  { value: "", label: "All statuses" },
+  { value: "DRAFT", label: "Draft" },
+  { value: "PARTIALLY_RECEIVED", label: "Partial" },
+  { value: "RECEIVED", label: "Received" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
 
 interface DraftLineRow {
   readonly key: string;
@@ -58,6 +64,8 @@ export default function PurchasesPage() {
   const [activeTab, setActiveTab] = useState<PurchasesTab>("orders");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<PoStatusFilter>("");
+  const [supplierSearch, setSupplierSearch] = useState("");
+  const [suppliersApOnly, setSuppliersApOnly] = useState(false);
   const [selectedPurchaseId, setSelectedPurchaseId] = useState<string | null>(null);
   const [poDrawerOpen, setPoDrawerOpen] = useState(false);
   const [supplierDrawerOpen, setSupplierDrawerOpen] = useState(false);
@@ -414,24 +422,50 @@ export default function PurchasesPage() {
   const suppliers = suppliersQuery.data?.data ?? [];
   const detail = purchaseDetailQuery.data;
 
+  const normalizedSupplierSearch = supplierSearch.trim().toLowerCase();
+  const visibleSuppliers = suppliers.filter((sup) => {
+    const matchesSearch =
+      !normalizedSupplierSearch ||
+      sup.code.toLowerCase().includes(normalizedSupplierSearch) ||
+      sup.name.toLowerCase().includes(normalizedSupplierSearch) ||
+      (sup.nameSecondary ?? "").toLowerCase().includes(normalizedSupplierSearch) ||
+      (sup.phone ?? "").toLowerCase().includes(normalizedSupplierSearch);
+    const hasAp = (() => {
+      try {
+        return compareDecimal(sup.outstandingApBalance, "0") > 0;
+      } catch {
+        return false;
+      }
+    })();
+    return matchesSearch && (!suppliersApOnly || hasAp);
+  });
+
+  const awaitingReceivingCount = purchases.filter(
+    (po) => po.status === "DRAFT" || po.status === "PARTIALLY_RECEIVED",
+  ).length;
+  const visiblePoOutstandingAp = sumMoney(
+    purchases.map((po) => po.outstandingAmount),
+    currencyScale,
+  );
+  const totalSupplierAp = sumMoney(
+    suppliers.map((sup) => sup.outstandingApBalance),
+    currencyScale,
+  );
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow={t.domains.supplyChain}
+        compact
         title={t.pages.purchases.title}
         subtitle={t.pages.purchases.subtitle}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <div
-              role="group"
-              aria-label="Purchasing views"
-              className="erp-surface-subtle flex items-center rounded-lg p-0.5"
-            >
+            <div role="group" aria-label="Purchasing views" className="erp-segmented shrink-0">
               <button
                 type="button"
                 aria-pressed={activeTab === "orders"}
                 onClick={() => setActiveTab("orders")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
                   activeTab === "orders"
                     ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
@@ -444,7 +478,7 @@ export default function PurchasesPage() {
                 type="button"
                 aria-pressed={activeTab === "suppliers"}
                 onClick={() => setActiveTab("suppliers")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
                   activeTab === "suppliers"
                     ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
@@ -498,40 +532,129 @@ export default function PurchasesPage() {
         </Alert>
       ) : null}
 
+      <MetricStrip
+        ariaLabel="Procurement and AP summary"
+        items={[
+          {
+            id: "po-total-count",
+            label: "Replenishment POs",
+            value: purchasesQuery.data?.meta.totalItems ?? purchases.length,
+            detail: "Tracked stock restocks",
+            tone: "accent",
+            icon: <ClipboardList className="size-4" />,
+            active: activeTab === "orders" && !statusFilter,
+            onClick: () => {
+              setActiveTab("orders");
+              setStatusFilter("");
+            },
+          },
+          {
+            id: "po-awaiting-receiving",
+            label: "Awaiting Receiving",
+            value: awaitingReceivingCount,
+            detail: "Draft or partial receipts",
+            tone: awaitingReceivingCount > 0 ? "warning" : "neutral",
+            icon: <Clock className="size-4" />,
+            active: activeTab === "orders" && statusFilter === "DRAFT",
+            onClick: () => {
+              setActiveTab("orders");
+              setStatusFilter((prev) => (prev === "DRAFT" ? "" : "DRAFT"));
+            },
+          },
+          {
+            id: "po-visible-ap",
+            label: "Visible PO Open AP",
+            value: formatMoneyDisplay(visiblePoOutstandingAp, currencyScale, currency),
+            detail: "Unpaid PO balances",
+            tone: compareDecimal(visiblePoOutstandingAp, "0") > 0 ? "warning" : "neutral",
+            icon: <Truck className="size-4" />,
+          },
+          {
+            id: "suppliers-ap-total",
+            label: "Supplier AP Balance",
+            value: formatMoneyDisplay(totalSupplierAp, currencyScale, currency),
+            detail: `${suppliers.length} suppliers`,
+            icon: <Wallet className="size-4" />,
+            active: activeTab === "suppliers",
+            onClick: () => setActiveTab("suppliers"),
+          },
+        ]}
+      />
+
       {activeTab === "suppliers" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle id="suppliers-heading" className="text-base">
-              Suppliers & Payable Balances
-            </CardTitle>
-            <CardDescription>
+        <Card variant="worklist">
+          <div className="border-b border-[var(--border-subtle)] px-4 pt-3 pb-2">
+            <h2
+              id="suppliers-heading"
+              className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+            >
+              Suppliers &amp; Payable Balances
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
               Track supplier payment terms and live outstanding accounts payable.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+            </p>
+          </div>
+
+          <FilterToolbar
+            embedded
+            searchValue={supplierSearch}
+            onSearchChange={setSupplierSearch}
+            searchInputId="suppliers-search"
+            searchLabel="Search suppliers"
+            searchPlaceholder="Code, supplier name, Burmese name, or phone..."
+            summaryText={`${visibleSuppliers.length} of ${suppliers.length} suppliers`}
+            filters={
+              <button
+                type="button"
+                aria-pressed={suppliersApOnly}
+                onClick={() => setSuppliersApOnly((prev) => !prev)}
+                className="erp-chip"
+              >
+                Open AP only
+              </button>
+            }
+          />
+
+          <CardContent className="p-0">
             {suppliersQuery.isLoading ? (
-              <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
-            ) : suppliers.length === 0 ? (
-              <EmptyState
-                title={t.emptyStates.noRecords}
-                actionLabel={canWrite ? "New Supplier" : undefined}
-                onAction={canWrite ? () => setSupplierDrawerOpen(true) : undefined}
-              />
+              <div className="p-4">
+                <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
+              </div>
+            ) : visibleSuppliers.length === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  title={t.emptyStates.noRecords}
+                  actionLabel={canWrite ? "New Supplier" : undefined}
+                  onAction={canWrite ? () => setSupplierDrawerOpen(true) : undefined}
+                />
+              </div>
             ) : (
-              <ResponsiveTableWrapper headingId="suppliers-heading" mode="scroll">
+              <ResponsiveTableWrapper
+                headingId="suppliers-heading"
+                mode="scroll"
+                flush
+                stickyHeader
+              >
                 <table className="responsive-table">
                   <thead>
                     <tr>
                       <th>{t.table.code}</th>
                       <th>{t.table.name}</th>
                       <th>{t.table.phone}</th>
-                      <th>Terms</th>
-                      <th>Outstanding AP</th>
+                      <th className="text-right">Terms</th>
+                      <th className="text-right">Outstanding AP</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {suppliers.map((sup) => {
+                    {visibleSuppliers.map((sup) => {
                       const supLabel = formatBilingualName(sup.name, sup.nameSecondary);
+                      const hasAp = (() => {
+                        try {
+                          return compareDecimal(sup.outstandingApBalance, "0") > 0;
+                        } catch {
+                          return false;
+                        }
+                      })();
                       return (
                         <tr key={sup.id}>
                           <td
@@ -556,12 +679,17 @@ export default function PurchasesPage() {
                           >
                             {sup.phone ?? "—"}
                           </td>
-                          <td data-label="Terms" className="whitespace-nowrap tabular-nums">
+                          <td
+                            data-label="Terms"
+                            className="text-right text-xs whitespace-nowrap tabular-nums"
+                          >
                             {sup.paymentTermsDays} days
                           </td>
                           <td
                             data-label="Outstanding AP"
-                            className="font-mono font-semibold whitespace-nowrap tabular-nums"
+                            className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                              hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
+                            }`}
                           >
                             {formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency)}
                           </td>
@@ -575,73 +703,83 @@ export default function PurchasesPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <Card variant="worklist">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+            <div>
+              <h2
+                id="po-list-heading"
+                className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+              >
+                Purchase Orders
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Inspect orders, receive stock into inventory, or record supplier AP payments.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PO_STATUS_CHIPS.map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  aria-pressed={statusFilter === opt.value}
+                  onClick={() => setStatusFilter(opt.value)}
+                  className="erp-chip"
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <FilterToolbar
+            embedded
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
             searchInputId="po-search"
             searchLabel="Search PO or supplier"
             searchPlaceholder="PO number or supplier name..."
             summaryText={`${purchases.length} orders`}
-            filters={
-              <div className="flex items-center gap-2">
-                <Label htmlFor="po-status-filter" className="sr-only">
-                  Status
-                </Label>
-                <select
-                  id="po-status-filter"
-                  aria-label="Status"
-                  className={`${SELECT_FIELD_CLASSNAME} w-44`}
-                  value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value as PoStatusFilter)}
-                >
-                  <option value="">All statuses</option>
-                  <option value="DRAFT">Draft</option>
-                  <option value="PARTIALLY_RECEIVED">Partially Received</option>
-                  <option value="RECEIVED">Received</option>
-                  <option value="CANCELLED">Cancelled</option>
-                </select>
-              </div>
-            }
           />
 
-          <Card>
-            <CardHeader>
-              <CardTitle id="po-list-heading" className="text-base">
-                Purchase Orders
-              </CardTitle>
-              <CardDescription>
-                Select any PO to inspect line items, receive stock into inventory, or post AP
-                payments.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {purchasesQuery.isLoading ? (
+          <CardContent className="p-0">
+            {purchasesQuery.isLoading ? (
+              <div className="p-4">
                 <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
-              ) : purchases.length === 0 ? (
+              </div>
+            ) : purchases.length === 0 ? (
+              <div className="p-4">
                 <EmptyState
                   title={t.emptyStates.noRecords}
                   description={t.emptyStates.tryDifferentFilter}
                   actionLabel={canWrite ? t.actions.createPo : undefined}
                   onAction={canWrite ? () => setPoDrawerOpen(true) : undefined}
                 />
-              ) : (
-                <ResponsiveTableWrapper headingId="po-list-heading" mode="scroll">
-                  <table className="responsive-table">
-                    <thead>
-                      <tr>
-                        <th>PO #</th>
-                        <th>{t.table.branch}</th>
-                        <th>{t.table.supplier}</th>
-                        <th>{t.table.status}</th>
-                        <th>{t.table.total}</th>
-                        <th>Paid</th>
-                        <th>{t.table.balance}</th>
-                        <th>{t.table.actions}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {purchases.map((po) => (
+              </div>
+            ) : (
+              <ResponsiveTableWrapper headingId="po-list-heading" mode="scroll" flush stickyHeader>
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th>PO #</th>
+                      <th>{t.table.branch}</th>
+                      <th>{t.table.supplier}</th>
+                      <th>{t.table.status}</th>
+                      <th className="text-right">{t.table.total}</th>
+                      <th className="text-right">Paid</th>
+                      <th className="text-right">{t.table.balance}</th>
+                      <th className="text-end">{t.table.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {purchases.map((po) => {
+                      const hasAp = (() => {
+                        try {
+                          return compareDecimal(po.outstandingAmount, "0") > 0;
+                        } catch {
+                          return false;
+                        }
+                      })();
+                      return (
                         <tr key={po.id}>
                           <td
                             data-label="PO #"
@@ -656,30 +794,33 @@ export default function PurchasesPage() {
                             {po.branchCode}
                           </td>
                           <td data-label={t.table.supplier}>
-                            {po.supplierCode} — {po.supplierName}
+                            <span className="font-mono text-xs">{po.supplierCode}</span> —{" "}
+                            {po.supplierName}
                           </td>
                           <td data-label={t.table.status}>
                             <StatusBadge status={po.status} label={localizeStatus(po.status)} />
                           </td>
                           <td
                             data-label={t.table.total}
-                            className="font-mono whitespace-nowrap tabular-nums"
+                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(po.totalAmount, currencyScale, currency)}
                           </td>
                           <td
                             data-label="Paid"
-                            className="font-mono whitespace-nowrap tabular-nums"
+                            className="text-right font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                           >
                             {formatMoneyDisplay(po.paidAmount, currencyScale, currency)}
                           </td>
                           <td
                             data-label={t.table.balance}
-                            className="font-mono font-semibold whitespace-nowrap tabular-nums"
+                            className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                              hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
+                            }`}
                           >
                             {formatMoneyDisplay(po.outstandingAmount, currencyScale, currency)}
                           </td>
-                          <td data-label={t.table.actions}>
+                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
                             <Button
                               type="button"
                               size="sm"
@@ -693,14 +834,14 @@ export default function PurchasesPage() {
                             </Button>
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </ResponsiveTableWrapper>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* Create Supplier Drawer */}
@@ -710,8 +851,23 @@ export default function PurchasesPage() {
         title="Add Supplier"
         description="Register a hardware or electrical supplier with AP payment terms."
         testId="purchases-create-supplier-drawer"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setSupplierDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              form="purchases-create-supplier-form"
+              disabled={createSupplierMutation.isPending}
+            >
+              {createSupplierMutation.isPending ? "Saving..." : "Create Supplier"}
+            </Button>
+          </div>
+        }
       >
         <form
+          id="purchases-create-supplier-form"
           className="grid gap-3 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
@@ -784,14 +940,6 @@ export default function PurchasesPage() {
               placeholder="Industrial Zone, Yangon"
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
-            <Button type="button" variant="ghost" onClick={() => setSupplierDrawerOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={createSupplierMutation.isPending}>
-              {createSupplierMutation.isPending ? "Saving..." : "Create Supplier"}
-            </Button>
-          </div>
         </form>
       </SlideOverDrawer>
 
@@ -803,14 +951,27 @@ export default function PurchasesPage() {
         description="Draft POs reserve line costs without posting inventory until goods are received."
         testId="purchases-create-po-drawer"
         size="lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setPoDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              form="purchases-create-po-form"
+              disabled={createPurchaseMutation.isPending}
+            >
+              {createPurchaseMutation.isPending ? "Creating..." : "Create Draft PO"}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleCreatePoSubmit} className="space-y-3">
+        <form id="purchases-create-po-form" onSubmit={handleCreatePoSubmit} className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="po-branch">Receiving Branch</Label>
-              <select
+              <Select
                 id="po-branch"
-                className={SELECT_FIELD_CLASSNAME}
                 value={effectiveBranchId}
                 onChange={(event) => setPoBranchId(event.target.value)}
                 required
@@ -820,13 +981,12 @@ export default function PurchasesPage() {
                     {branch.code} — {branch.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="po-supplier">Supplier</Label>
-              <select
+              <Select
                 id="po-supplier"
-                className={SELECT_FIELD_CLASSNAME}
                 value={effectiveSupplierId}
                 onChange={(event) => setPoSupplierId(event.target.value)}
                 required
@@ -836,7 +996,7 @@ export default function PurchasesPage() {
                     {sup.code} — {formatBilingualName(sup.name, sup.nameSecondary).combined}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="po-discount">Header discount ({currency})</Label>
@@ -860,7 +1020,7 @@ export default function PurchasesPage() {
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
+              <span className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                 Order Line Items
               </span>
               <Button
@@ -887,13 +1047,12 @@ export default function PurchasesPage() {
             {draftLines.map((line, idx) => (
               <div
                 key={line.key}
-                className="erp-surface-subtle grid gap-2.5 rounded-xl p-2.5 sm:grid-cols-12"
+                className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-2.5 sm:grid-cols-12"
               >
-                <div className="space-y-1 sm:col-span-5">
+                <div className="min-w-0 space-y-1 sm:col-span-5">
                   <Label htmlFor={`po-line-prod-${line.key}`}>Product #{idx + 1}</Label>
-                  <select
+                  <Select
                     id={`po-line-prod-${line.key}`}
-                    className={SELECT_FIELD_CLASSNAME}
                     value={line.productId || defaultProductId}
                     onChange={(event) =>
                       setDraftLines((prev) =>
@@ -911,14 +1070,13 @@ export default function PurchasesPage() {
                         {p.baseUnitCode})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
-                <div className="space-y-1 sm:col-span-2">
+                <div className="min-w-0 space-y-1 sm:col-span-2">
                   <Label htmlFor={`po-line-unit-${line.key}`}>Unit (optional)</Label>
-                  <select
+                  <Select
                     id={`po-line-unit-${line.key}`}
-                    className={SELECT_FIELD_CLASSNAME}
                     value={line.unitId}
                     onChange={(event) =>
                       setDraftLines((prev) =>
@@ -934,7 +1092,7 @@ export default function PurchasesPage() {
                         {u.code}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="space-y-1 sm:col-span-2">
@@ -983,7 +1141,7 @@ export default function PurchasesPage() {
                         onClick={() =>
                           setDraftLines((prev) => prev.filter((entry) => entry.key !== line.key))
                         }
-                        className="shrink-0 text-rose-600 dark:text-rose-400"
+                        className="shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                       >
                         <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
@@ -992,15 +1150,6 @@ export default function PurchasesPage() {
                 </div>
               </div>
             ))}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setPoDrawerOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={createPurchaseMutation.isPending}>
-              {createPurchaseMutation.isPending ? "Creating..." : "Create Draft PO"}
-            </Button>
           </div>
         </form>
       </SlideOverDrawer>
@@ -1019,43 +1168,53 @@ export default function PurchasesPage() {
         size="lg"
       >
         {detail ? (
-          <div className="space-y-3.5">
-            <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2.5 rounded-xl p-3">
-              <StatusBadge status={detail.status} label={localizeStatus(detail.status)} />
-              <div className="flex flex-wrap gap-4 text-xs font-mono tabular-nums">
-                <span>
-                  Total:{" "}
-                  <strong>{formatMoneyDisplay(detail.totalAmount, currencyScale, currency)}</strong>
-                </span>
-                <span>
-                  Paid:{" "}
-                  <strong>{formatMoneyDisplay(detail.paidAmount, currencyScale, currency)}</strong>
-                </span>
-                <span>
-                  Outstanding:{" "}
-                  <strong>
-                    {formatMoneyDisplay(detail.outstandingAmount, currencyScale, currency)}
-                  </strong>
-                </span>
+          <div className="space-y-4">
+            <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-4">
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">Order Status</p>
+                <StatusBadge status={detail.status} label={localizeStatus(detail.status)} />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">Order Total</p>
+                <p className="font-mono text-sm font-semibold tabular-nums">
+                  {formatMoneyDisplay(detail.totalAmount, currencyScale, currency)}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">Paid to Date</p>
+                <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                  {formatMoneyDisplay(detail.paidAmount, currencyScale, currency)}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">Outstanding AP</p>
+                <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
+                  {formatMoneyDisplay(detail.outstandingAmount, currencyScale, currency)}
+                </p>
               </div>
             </div>
 
             <div className="space-y-2.5">
-              <h3
-                id="po-detail-lines-heading"
-                className="text-sm font-semibold text-[var(--text-primary)]"
-              >
-                Line Items & Goods Receiving
-              </h3>
-              <ResponsiveTableWrapper headingId="po-detail-lines-heading" mode="scroll">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="po-detail-lines-heading"
+                  className="text-sm font-semibold text-[var(--text-primary)]"
+                >
+                  Stage 1 · Goods Receiving ({detail.items.length})
+                </h3>
+                <span className="text-xs text-[var(--text-muted)]">
+                  Receiving updates inventory balance &amp; WAC
+                </span>
+              </div>
+              <ResponsiveTableWrapper headingId="po-detail-lines-heading" mode="scroll" flush>
                 <table className="responsive-table">
                   <thead>
                     <tr>
                       <th>{t.table.name}</th>
                       <th>{t.table.unit}</th>
-                      <th>Ordered</th>
-                      <th>Received</th>
-                      <th>Unit Cost</th>
+                      <th className="text-right">Ordered</th>
+                      <th className="text-right">Received</th>
+                      <th className="text-right">Unit Cost</th>
                       <th>Receive Now</th>
                     </tr>
                   </thead>
@@ -1075,19 +1234,19 @@ export default function PurchasesPage() {
                           </td>
                           <td
                             data-label="Ordered"
-                            className="font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {formatQuantityDisplay(item.orderedQuantity, quantityScale)}
                           </td>
                           <td
                             data-label="Received"
-                            className="font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {formatQuantityDisplay(item.receivedQuantity, quantityScale)}
                           </td>
                           <td
                             data-label="Unit Cost"
-                            className="font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(item.unitCost, currencyScale, currency)}
                           </td>
@@ -1151,17 +1310,25 @@ export default function PurchasesPage() {
                   event.preventDefault();
                   paymentMutation.mutate();
                 }}
-                className="erp-surface-subtle space-y-2.5 rounded-xl p-3"
+                className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
               >
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  Supplier Accounts Payable Settlement
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Stage 2 · Supplier AP Settlement
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setPayAmount(detail.outstandingAmount)}
+                    className="text-xs font-semibold text-[var(--accent-interactive)] hover:underline"
+                  >
+                    Fill Full AP
+                  </button>
+                </div>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <Label htmlFor="pay-method">Payment Method</Label>
-                    <select
+                    <Select
                       id="pay-method"
-                      className={SELECT_FIELD_CLASSNAME}
                       value={payMethod}
                       onChange={(event) => setPayMethod(event.target.value as SupplierPayMethod)}
                     >
@@ -1169,7 +1336,7 @@ export default function PurchasesPage() {
                       <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
                       <option value="CARD">{localizeStatus("CARD")}</option>
                       <option value="OTHER">{localizeStatus("OTHER")}</option>
-                    </select>
+                    </Select>
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="pay-amount">Payment amount ({currency})</Label>

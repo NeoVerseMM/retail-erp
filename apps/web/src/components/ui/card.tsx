@@ -9,8 +9,10 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const cardVariantClasses: Record<CardVariant, string> = {
   surface: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
-  metric: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
-  worklist: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
+  metric:
+    "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)] transition-colors",
+  worklist:
+    "erp-surface-card overflow-hidden rounded-[var(--radius-card)] text-[var(--text-primary)]",
   form: "erp-surface-card rounded-[var(--radius-card)] border-[var(--border-default)] text-[var(--text-primary)]",
   inspector: "erp-surface-subtle rounded-[var(--radius-card)] text-[var(--text-primary)]",
   warning:
@@ -20,7 +22,11 @@ const cardVariantClasses: Record<CardVariant, string> = {
 /** Semantic ERP surfaces distinguish worklists, KPI summaries, forms, and warnings cleanly. */
 export function Card({ className, variant = "surface", ...props }: CardProps) {
   return (
-    <div className={cn(cardVariantClasses[variant], className)} data-variant={variant} {...props} />
+    <div
+      className={cn("min-w-0", cardVariantClasses[variant], className)}
+      data-variant={variant}
+      {...props}
+    />
   );
 }
 

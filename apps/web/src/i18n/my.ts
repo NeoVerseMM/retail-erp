@@ -331,6 +331,9 @@ export const myDictionary: ErpDictionary = {
     resetSubmitButton: "အတည်ပြုပြီး လုပ်ငန်းခွင် အသစ်ပြန်စမည်",
     resetSuccessMessage: "လုပ်ငန်းခွင်ကို အောင်မြင်စွာ အသစ်ပြန်စပြီး ဖြစ်ပါသည်။",
     tenantConfigRestrictedNote: "ဆိုင် ဘဏ္ဍာရေးဆက်တင်နှင့် ရာထူးလုပ်ပိုင်ခွင့် ကြည့်ရှုရန် မန်နေဂျာ/ဆိုင်ရှင် ခွင့်ပြုချက် လိုအပ်ပါသည်။",
+    fiscalSectionLabel: "ဘဏ္ဍာရေးနှင့် လုပ်ငန်းစည်းမျဉ်း",
+    sequencesSectionLabel: "စာရွက်စာတမ်း နံပါတ်စဉ်များ",
+    rolesSectionLabel: "ဝန်ထမ်း ရာထူးများ",
   },
   actions: {
     save: "သိမ်းဆည်းမည်",

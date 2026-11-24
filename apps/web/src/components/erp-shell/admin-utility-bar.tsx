@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { LiveWorkspaceBadge } from "@/components/erp-shell/environment-banner";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -115,7 +116,7 @@ export function AdminUtilityBar({
   }
 
   return (
-    <header className="erp-surface-bar sticky top-0 z-30 border-b px-3 sm:px-4 print-hidden">
+    <header className="erp-mist-bar sticky top-0 z-30 border-b px-3 sm:px-4 print-hidden">
       <div className="flex min-h-12 items-center justify-between gap-2">
         {/* Left cluster: menu trigger / collapse / single TILES nav + tenant identity */}
         <div
@@ -193,7 +194,7 @@ export function AdminUtilityBar({
             >
               {tenant.name}
             </span>
-            <span className="erp-surface-subtle hidden rounded px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] 2xl:inline">
+            <span className="erp-surface-subtle hidden rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] 2xl:inline">
               {tenant.defaultCurrency}
             </span>
             <LiveWorkspaceBadge />
@@ -212,19 +213,19 @@ export function AdminUtilityBar({
             data-testid="command-palette-trigger"
             onClick={onOpenCommandPalette}
             aria-label={t.shell.commandPaletteTitle}
-            className="min-h-7 gap-1.5 px-2 text-xs leading-snug 2xl:gap-2"
+            className="min-h-7 gap-1.5 px-2.5 text-xs leading-snug xl:gap-2"
           >
             <Search className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden 2xl:inline">{t.shell.commandPaletteButton}</span>
-            <kbd className="erp-surface-subtle hidden rounded px-1 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] 2xl:inline">
+            <span className="hidden xl:inline">{t.shell.commandPaletteButton}</span>
+            <kbd className="erp-surface-subtle hidden rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] xl:inline">
               ⌘K
             </kbd>
           </Button>
 
           {activeMemberships.length > 1 ? (
-            <label className="hidden items-center md:inline-flex">
+            <label className="hidden min-w-0 items-center md:inline-flex">
               <span className="sr-only">{t.shell.workspaceSwitcherLabel}</span>
-              <select
+              <Select
                 aria-label={t.shell.workspaceSwitcherLabel}
                 data-testid="header-workspace-switcher"
                 value={tenant.id}
@@ -234,14 +235,14 @@ export function AdminUtilityBar({
                     void switchTenant(nextId);
                   }
                 }}
-                className="erp-select inline-block min-h-8 h-8 w-36 truncate rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] py-1 pr-7 pl-2.5 text-xs leading-normal font-medium text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] lg:w-44 2xl:w-48"
+                className="w-36 font-medium lg:w-44 2xl:w-48"
               >
                 {activeMemberships.map((membership) => (
                   <option key={membership.tenantId} value={membership.tenantId}>
                     {formatWorkspaceOptionLabel(membership.tenantName, membership.workspaceMode)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null}
 
@@ -274,7 +275,7 @@ export function AdminUtilityBar({
             >
               <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t.shell.viewDisplayButton}</span>
-              <span className="hidden rounded bg-[var(--accent-soft-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-interactive)] md:inline">
+              <span className="hidden rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-interactive)] md:inline">
                 {preferences.locale === "MY" ? "မြန်မာ" : "EN"}
               </span>
               <ChevronDown className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
@@ -288,7 +289,7 @@ export function AdminUtilityBar({
               data-erp-popover-align="end"
               style={popoverStyle}
               data-testid="header-view-display-popover"
-              className="w-72 max-w-[calc(100vw-1rem)] space-y-2.5 p-3"
+              className="erp-mist-overlay w-72 max-w-[calc(100vw-1rem)] space-y-2.5 p-3"
             >
               {activeMemberships.length > 1 ? (
                 <div className="space-y-1 md:hidden">
@@ -298,7 +299,7 @@ export function AdminUtilityBar({
                   >
                     {t.shell.workspaceSwitcherLabel}
                   </label>
-                  <select
+                  <Select
                     id="popover-workspace-select"
                     aria-label={t.shell.workspaceSwitcherLabel}
                     data-testid="popover-workspace-switcher"
@@ -314,7 +315,7 @@ export function AdminUtilityBar({
                         // Ignore if already closed.
                       }
                     }}
-                    className="erp-select inline-block min-h-8 h-8 w-full truncate rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] py-1 pr-7 pl-2.5 text-xs leading-normal font-medium text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                    className="font-medium"
                   >
                     {activeMemberships.map((membership) => (
                       <option key={membership.tenantId} value={membership.tenantId}>
@@ -324,7 +325,7 @@ export function AdminUtilityBar({
                         )}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               ) : null}
 
@@ -351,7 +352,7 @@ export function AdminUtilityBar({
                             // Ignore if already closed.
                           }
                         }}
-                        className={`flex flex-col items-center justify-center gap-1 rounded-[var(--radius-control-web)] border px-2 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors ${
+                        className={`flex flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors ${
                           active
                             ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                             : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -381,7 +382,7 @@ export function AdminUtilityBar({
                         aria-pressed={active}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ themeMode: opt.value })}
-                        className={`flex flex-col items-center justify-center gap-1 rounded-[var(--radius-control-web)] border px-2 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors ${
+                        className={`flex flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors ${
                           active
                             ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                             : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -399,17 +400,17 @@ export function AdminUtilityBar({
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
                   {t.shell.localeLabel}
                 </p>
-                <div className="grid grid-cols-2 gap-1">
+                <div className="erp-segmented grid w-full grid-cols-2 gap-1">
                   <button
                     type="button"
                     data-testid="locale-option-EN"
                     aria-pressed={preferences.locale === "EN"}
                     disabled={isSaving}
                     onClick={() => void updatePreferences({ locale: "EN" })}
-                    className={`flex items-center justify-center gap-1 rounded-[var(--radius-control-web)] border px-2 py-1 text-xs font-semibold transition-colors ${
+                    className={`flex items-center justify-center gap-1 rounded-[var(--radius-pill)] border px-2.5 py-1 text-xs font-semibold transition-colors ${
                       preferences.locale === "EN"
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                        : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                        ? "border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                        : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     {preferences.locale === "EN" ? (
@@ -423,10 +424,10 @@ export function AdminUtilityBar({
                     aria-pressed={preferences.locale === "MY"}
                     disabled={isSaving}
                     onClick={() => void updatePreferences({ locale: "MY" })}
-                    className={`font-myanmar flex min-h-7 items-center justify-center gap-1 rounded-[var(--radius-control-web)] border px-2.5 py-1 text-xs leading-relaxed font-semibold transition-colors ${
+                    className={`font-myanmar flex min-h-7 items-center justify-center gap-1 rounded-[var(--radius-pill)] border px-2.5 py-1 text-xs leading-relaxed font-semibold transition-colors ${
                       preferences.locale === "MY"
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                        : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                        ? "border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                        : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                     }`}
                   >
                     {preferences.locale === "MY" ? (

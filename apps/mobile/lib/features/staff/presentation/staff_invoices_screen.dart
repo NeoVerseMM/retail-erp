@@ -50,7 +50,12 @@ class StaffInvoicesScreen extends ConsumerWidget {
         await ref.read(staffInvoicesProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -220,146 +225,158 @@ class StaffInvoiceDetailScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(staffInvoiceDetailProvider(invoiceId)),
             ),
           ),
-          data: (detail) => ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppResponsiveHeader(
-                      rowCrossAxisAlignment: CrossAxisAlignment.center,
-                      leading: Text(detail.displayNumber, style: theme.textTheme.titleLarge),
-                      trailing: AppStatusBadge.invoiceStatus(detail.status),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    AppBilingualName(
-                      primary: '${detail.customerName} (${detail.customerCode})',
-                      secondary: detail.customerNameSecondary,
-                      primaryStyle: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${formatInlineBilingual(detail.branchName, detail.branchNameSecondary)} • ${l10n.issuedLabel} ${DateFormatter.formatDateTime(detail.issuedAt)}',
-                      style: AppTypography.withMyanmarSafety(
-                        theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
-                            AppTypography.caption(colors.textMuted, myanmar: true),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppKeyValueRow(
-                      label: l10n.subtotalLabel,
-                      value: MoneyFormatter.formatMoney(
-                        detail.subtotal,
-                        scale: scale,
-                        currency: currency,
-                      ),
-                    ),
-                    if (MoneyFormatter.isGreaterThanZero(detail.discountTotal))
-                      AppKeyValueRow(
-                        label: l10n.discountLabel,
-                        value: MoneyFormatter.formatMoney(
-                          detail.discountTotal,
-                          scale: scale,
-                          currency: currency,
-                        ),
-                      ),
-                    if (MoneyFormatter.isGreaterThanZero(detail.taxTotal))
-                      AppKeyValueRow(
-                        label: l10n.taxLabel,
-                        value: MoneyFormatter.formatMoney(
-                          detail.taxTotal,
-                          scale: scale,
-                          currency: currency,
-                        ),
-                      ),
-                    AppKeyValueRow(
-                      label: l10n.grandTotalLabel,
-                      value: MoneyFormatter.formatMoney(
-                        detail.grandTotal,
-                        scale: scale,
-                        currency: currency,
-                      ),
-                    ),
-                    AppKeyValueRow(
-                      label: l10n.paidTotalLabel,
-                      value: MoneyFormatter.formatMoney(
-                        detail.paidTotal,
-                        scale: scale,
-                        currency: currency,
-                      ),
-                    ),
-                    AppKeyValueRow(
-                      label: l10n.outstandingDueLabel,
-                      value: MoneyFormatter.formatMoney(
-                        detail.outstandingAmount,
-                        scale: scale,
-                        currency: currency,
-                      ),
-                      valueStyle: AppTypography.bodyStrong(
-                        MoneyFormatter.isGreaterThanZero(detail.outstandingAmount)
-                            ? colors.danger
-                            : colors.success,
-                        myanmar: isMyanmar,
-                      ),
-                    ),
-                    if (detail.voidReason != null && detail.voidReason!.trim().isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        '${l10n.voidReasonPrefix}: ${detail.voidReason}',
-                        style: AppTypography.withMyanmarSafety(
-                          theme.textTheme.bodySmall?.copyWith(color: colors.danger) ??
-                              AppTypography.caption(colors.danger, myanmar: true),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              AppSectionHeader(title: l10n.lineItemsTitle),
-              const SizedBox(height: 6),
-              if (detail.items.isEmpty)
-                AppEmptyState(
-                  icon: Icons.list_alt_outlined,
-                  title: l10n.noItemizedLinesTitle,
-                  message: l10n.noStaffLinesMessage,
-                )
-              else
+          data: (detail) => SelectionArea(
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              children: [
                 AppCard(
+                  accentStripeColor: MoneyFormatter.isGreaterThanZero(detail.outstandingAmount)
+                      ? colors.danger
+                      : colors.success,
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (var i = 0; i < detail.items.length; i++) ...[
-                        if (i > 0) const Divider(height: 14),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              detail.items[i].descriptionSnapshot,
-                              style: AppTypography.withMyanmarSafety(
-                                theme.textTheme.titleSmall ??
-                                    AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            AppKeyValueRow(
-                              label:
-                                  '${MoneyFormatter.formatDecimalCompact(detail.items[i].quantity)} ${detail.items[i].unitCode} × ${MoneyFormatter.formatMoney(detail.items[i].actualUnitPrice, scale: scale, currency: currency)}',
-                              value: MoneyFormatter.formatMoney(
-                                detail.items[i].lineTotal,
-                                scale: scale,
-                                currency: currency,
-                              ),
-                            ),
-                          ],
+                      AppResponsiveHeader(
+                        rowCrossAxisAlignment: CrossAxisAlignment.center,
+                        leading: Text(detail.displayNumber, style: theme.textTheme.titleLarge),
+                        trailing: AppStatusBadge.invoiceStatus(detail.status),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      AppMoneyText(
+                        amount: detail.grandTotal,
+                        currency: currency,
+                        scale: scale,
+                        style: AppTypography.displayHero(colors.accent, myanmar: isMyanmar),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      AppBilingualName(
+                        primary: '${detail.customerName} (${detail.customerCode})',
+                        secondary: detail.customerNameSecondary,
+                        primaryStyle: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${formatInlineBilingual(detail.branchName, detail.branchNameSecondary)} • ${l10n.issuedLabel} ${DateFormatter.formatDateTime(detail.issuedAt)}',
+                        style: AppTypography.withMyanmarSafety(
+                          theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
+                              AppTypography.caption(colors.textMuted, myanmar: true),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      AppKeyValueRow(
+                        label: l10n.subtotalLabel,
+                        value: MoneyFormatter.formatMoney(
+                          detail.subtotal,
+                          scale: scale,
+                          currency: currency,
+                        ),
+                      ),
+                      if (MoneyFormatter.isGreaterThanZero(detail.discountTotal))
+                        AppKeyValueRow(
+                          label: l10n.discountLabel,
+                          value: MoneyFormatter.formatMoney(
+                            detail.discountTotal,
+                            scale: scale,
+                            currency: currency,
+                          ),
+                        ),
+                      if (MoneyFormatter.isGreaterThanZero(detail.taxTotal))
+                        AppKeyValueRow(
+                          label: l10n.taxLabel,
+                          value: MoneyFormatter.formatMoney(
+                            detail.taxTotal,
+                            scale: scale,
+                            currency: currency,
+                          ),
+                        ),
+                      AppKeyValueRow(
+                        label: l10n.grandTotalLabel,
+                        value: MoneyFormatter.formatMoney(
+                          detail.grandTotal,
+                          scale: scale,
+                          currency: currency,
+                        ),
+                      ),
+                      AppKeyValueRow(
+                        label: l10n.paidTotalLabel,
+                        value: MoneyFormatter.formatMoney(
+                          detail.paidTotal,
+                          scale: scale,
+                          currency: currency,
+                        ),
+                      ),
+                      AppKeyValueRow(
+                        label: l10n.outstandingDueLabel,
+                        value: MoneyFormatter.formatMoney(
+                          detail.outstandingAmount,
+                          scale: scale,
+                          currency: currency,
+                        ),
+                        valueStyle: AppTypography.bodyStrong(
+                          MoneyFormatter.isGreaterThanZero(detail.outstandingAmount)
+                              ? colors.danger
+                              : colors.success,
+                          myanmar: isMyanmar,
+                        ),
+                      ),
+                      if (detail.voidReason != null && detail.voidReason!.trim().isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          '${l10n.voidReasonPrefix}: ${detail.voidReason}',
+                          style: AppTypography.withMyanmarSafety(
+                            theme.textTheme.bodySmall?.copyWith(color: colors.danger) ??
+                                AppTypography.caption(colors.danger, myanmar: true),
+                          ),
                         ),
                       ],
                     ],
                   ),
                 ),
-            ],
+                const SizedBox(height: AppSpacing.md),
+                AppSectionHeader(title: l10n.lineItemsTitle),
+                const SizedBox(height: 6),
+                if (detail.items.isEmpty)
+                  AppEmptyState(
+                    icon: Icons.list_alt_outlined,
+                    title: l10n.noItemizedLinesTitle,
+                    message: l10n.noStaffLinesMessage,
+                  )
+                else
+                  AppCard(
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < detail.items.length; i++) ...[
+                          if (i > 0) const Divider(height: 14),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                detail.items[i].descriptionSnapshot,
+                                style: AppTypography.withMyanmarSafety(
+                                  theme.textTheme.titleSmall ??
+                                      AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              AppKeyValueRow(
+                                label:
+                                    '${MoneyFormatter.formatDecimalCompact(detail.items[i].quantity)} ${detail.items[i].unitCode} × ${MoneyFormatter.formatMoney(detail.items[i].actualUnitPrice, scale: scale, currency: currency)}',
+                                value: MoneyFormatter.formatMoney(
+                                  detail.items[i].lineTotal,
+                                  scale: scale,
+                                  currency: currency,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

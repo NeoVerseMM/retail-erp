@@ -8,6 +8,7 @@ import '../l10n/app_l10n.dart';
 import '../logging/app_logger.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import 'app_bottom_sheet_scaffold.dart';
 import 'app_button.dart';
 import 'app_card.dart';
 import 'app_feedback.dart';
@@ -18,10 +19,8 @@ import 'app_text_field.dart';
 enum _LogFilter { all, errors, http }
 
 Future<void> showDiagnosticsSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppGlassModalBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => const DiagnosticsSheet(),
   );
 }
@@ -151,223 +150,196 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
       _LogFilter.http => entries.where((e) => e.isHttpEntry).toList(growable: false),
     };
     final newestFirst = filtered.reversed.toList(growable: false);
-    final bottomPadding = MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl;
 
-    return SelectionArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, bottomPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            const AppSheetDragHandle(),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.diagnosticsTitle,
-                      style: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.closeTooltip,
-                  constraints: const BoxConstraints(
-                    minWidth: AppTouchTarget.minSize,
-                    minHeight: AppTouchTarget.minSize,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            if (!kReleaseMode) ...<Widget>[
-              const SizedBox(height: AppSpacing.md),
-              AppCard(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    AppResponsiveHeader(
-                      rowCrossAxisAlignment: CrossAxisAlignment.center,
-                      leading: Semantics(
-                        header: true,
-                        child: Text(
-                          l10n.serverConnectionTitle,
-                          style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
-                        ),
-                      ),
-                      trailing: AppStatusBadge(
-                        label: serverState.isOverridden
-                            ? l10n.customUrlBadge
-                            : l10n.defaultUrlBadge,
-                        icon: serverState.isOverridden ? Icons.edit_outlined : Icons.link_outlined,
-                        tone: serverState.isOverridden ? AppStatusTone.info : AppStatusTone.neutral,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      '${l10n.activeServerUrlLabel}:',
-                      style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      serverState.activeUrl,
-                      style: AppTypography.bodyStrong(
-                        colors.textPrimary,
-                        myanmar: isMyanmar,
-                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      l10n.serverUrlLanHelper,
-                      style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Form(
-                      key: _formKey,
-                      child: AppTextField(
-                        label: l10n.serverUrlInputLabel,
-                        hintText: l10n.serverUrlHint,
-                        controller: _urlController,
-                        enabled: !serverState.isTesting,
-                        keyboardType: TextInputType.url,
-                        textInputAction: TextInputAction.done,
-                        prefixIcon: const Icon(Icons.dns_outlined),
-                        validator: (value) => normalizeDevServerUrl(value ?? '') == null
-                            ? l10n.serverUrlInvalidError
-                            : null,
-                        onChanged: (_) {
-                          _userEditedUrl = true;
-                          if (_serverFeedback != null) {
-                            setState(() {
-                              _serverFeedback = null;
-                            });
-                          }
-                        },
-                        onFieldSubmitted: (_) => _saveUrl(),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: <Widget>[
-                        AppButton(
-                          label: l10n.saveLabel,
-                          icon: Icons.save_outlined,
-                          onPressed: serverState.isTesting ? null : _saveUrl,
-                        ),
-                        AppButton(
-                          label: l10n.testConnectionLabel,
-                          icon: Icons.network_check_outlined,
-                          variant: AppButtonVariant.secondary,
-                          isLoading: serverState.isTesting,
-                          onPressed: _testConnection,
-                        ),
-                        AppButton(
-                          label: l10n.resetLabel,
-                          icon: Icons.restart_alt_outlined,
-                          variant: AppButtonVariant.ghost,
-                          onPressed: (!serverState.isTesting && serverState.isOverridden)
-                              ? _resetUrl
-                              : null,
-                        ),
-                      ],
-                    ),
-                    if (_serverFeedback != null) ...<Widget>[
-                      const SizedBox(height: AppSpacing.sm),
-                      _DiagnosticsStatusBanner(
-                        isSuccess: true,
-                        title: _serverFeedback!,
-                        detail: serverState.activeUrl,
-                      ),
-                    ],
-                    if (serverState.lastTestResult != null) ...<Widget>[
-                      const SizedBox(height: AppSpacing.sm),
-                      _DiagnosticsStatusBanner(
-                        isSuccess: serverState.lastTestResult!.ok,
-                        title: serverState.lastTestResult!.ok
-                            ? '${l10n.connectionSuccessLabel} (${serverState.lastTestResult!.latencyMs} ms)'
-                            : l10n.connectionFailedLabel,
-                        detail: serverState.lastTestResult!.detail,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.lg),
-            AppResponsiveHeader(
-              rowCrossAxisAlignment: CrossAxisAlignment.center,
-              leading: Semantics(
-                header: true,
-                child: Text(
-                  '${l10n.errorAndNetworkLogsTitle} (${filtered.length})',
-                  style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
-                ),
-              ),
-              trailing: Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
+    return AppBottomSheetScaffold(
+      title: l10n.diagnosticsTitle,
+      enableSelectionArea: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (!kReleaseMode) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            AppCard(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  AppButton(
-                    label: l10n.copyLogsLabel,
-                    icon: Icons.copy_all_outlined,
-                    variant: AppButtonVariant.secondary,
-                    onPressed: () => _copyLogs(serverState.activeUrl),
+                  AppResponsiveHeader(
+                    rowCrossAxisAlignment: CrossAxisAlignment.center,
+                    leading: Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.serverConnectionTitle,
+                        style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
+                      ),
+                    ),
+                    trailing: AppStatusBadge(
+                      label: serverState.isOverridden ? l10n.customUrlBadge : l10n.defaultUrlBadge,
+                      icon: serverState.isOverridden ? Icons.edit_outlined : Icons.link_outlined,
+                      tone: serverState.isOverridden ? AppStatusTone.info : AppStatusTone.neutral,
+                    ),
                   ),
-                  AppButton(
-                    label: l10n.clearLogsLabel,
-                    icon: Icons.delete_outline,
-                    variant: AppButtonVariant.ghost,
-                    onPressed: entries.isEmpty ? null : _clearLogs,
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    '${l10n.activeServerUrlLabel}:',
+                    style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    serverState.activeUrl,
+                    style: AppTypography.bodyStrong(
+                      colors.textPrimary,
+                      myanmar: isMyanmar,
+                    ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    l10n.serverUrlLanHelper,
+                    style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Form(
+                    key: _formKey,
+                    child: AppTextField(
+                      label: l10n.serverUrlInputLabel,
+                      hintText: l10n.serverUrlHint,
+                      controller: _urlController,
+                      enabled: !serverState.isTesting,
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.done,
+                      prefixIcon: const Icon(Icons.dns_outlined),
+                      validator: (value) => normalizeDevServerUrl(value ?? '') == null
+                          ? l10n.serverUrlInvalidError
+                          : null,
+                      onChanged: (_) {
+                        _userEditedUrl = true;
+                        if (_serverFeedback != null) {
+                          setState(() {
+                            _serverFeedback = null;
+                          });
+                        }
+                      },
+                      onFieldSubmitted: (_) => _saveUrl(),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: <Widget>[
+                      AppButton(
+                        label: l10n.saveLabel,
+                        icon: Icons.save_outlined,
+                        onPressed: serverState.isTesting ? null : _saveUrl,
+                      ),
+                      AppButton(
+                        label: l10n.testConnectionLabel,
+                        icon: Icons.network_check_outlined,
+                        variant: AppButtonVariant.secondary,
+                        isLoading: serverState.isTesting,
+                        onPressed: _testConnection,
+                      ),
+                      AppButton(
+                        label: l10n.resetLabel,
+                        icon: Icons.restart_alt_outlined,
+                        variant: AppButtonVariant.ghost,
+                        onPressed: (!serverState.isTesting && serverState.isOverridden)
+                            ? _resetUrl
+                            : null,
+                      ),
+                    ],
+                  ),
+                  if (_serverFeedback != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.sm),
+                    _DiagnosticsStatusBanner(
+                      isSuccess: true,
+                      title: _serverFeedback!,
+                      detail: serverState.activeUrl,
+                    ),
+                  ],
+                  if (serverState.lastTestResult != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.sm),
+                    _DiagnosticsStatusBanner(
+                      isSuccess: serverState.lastTestResult!.ok,
+                      title: serverState.lastTestResult!.ok
+                          ? '${l10n.connectionSuccessLabel} (${serverState.lastTestResult!.latencyMs} ms)'
+                          : l10n.connectionFailedLabel,
+                      detail: serverState.lastTestResult!.detail,
+                    ),
+                  ],
                 ],
               ),
             ),
-            if (_logFeedback != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.sm),
-              _DiagnosticsStatusBanner(isSuccess: true, title: _logFeedback!),
-            ],
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          AppResponsiveHeader(
+            rowCrossAxisAlignment: CrossAxisAlignment.center,
+            leading: Semantics(
+              header: true,
+              child: Text(
+                '${l10n.errorAndNetworkLogsTitle} (${filtered.length})',
+                style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
+              ),
+            ),
+            trailing: Wrap(
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
               children: <Widget>[
-                FilterChip(
-                  label: Text('${l10n.logFilterAll} (${entries.length})'),
-                  selected: _filter == _LogFilter.all,
-                  onSelected: (_) => setState(() => _filter = _LogFilter.all),
+                AppButton(
+                  label: l10n.copyLogsLabel,
+                  icon: Icons.copy_all_outlined,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => _copyLogs(serverState.activeUrl),
                 ),
-                FilterChip(
-                  label: Text('${l10n.logFilterErrors} ($errorCount)'),
-                  selected: _filter == _LogFilter.errors,
-                  onSelected: (_) => setState(() => _filter = _LogFilter.errors),
-                ),
-                FilterChip(
-                  label: Text('${l10n.logFilterHttp} ($httpCount)'),
-                  selected: _filter == _LogFilter.http,
-                  onSelected: (_) => setState(() => _filter = _LogFilter.http),
+                AppButton(
+                  label: l10n.clearLogsLabel,
+                  icon: Icons.delete_outline,
+                  variant: AppButtonVariant.ghost,
+                  onPressed: entries.isEmpty ? null : _clearLogs,
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            if (newestFirst.isEmpty)
-              AppEmptyState(
-                icon: Icons.receipt_long_outlined,
-                title: l10n.noLogsTitle,
-                message: l10n.noLogsMessage,
-              )
-            else
-              for (final entry in newestFirst) ...<Widget>[
-                _LogEntryCard(entry: entry),
-                const SizedBox(height: AppSpacing.sm),
-              ],
+          ),
+          if (_logFeedback != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            _DiagnosticsStatusBanner(isSuccess: true, title: _logFeedback!),
           ],
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: <Widget>[
+              FilterChip(
+                label: Text('${l10n.logFilterAll} (${entries.length})'),
+                selected: _filter == _LogFilter.all,
+                onSelected: (_) => setState(() => _filter = _LogFilter.all),
+              ),
+              FilterChip(
+                label: Text('${l10n.logFilterErrors} ($errorCount)'),
+                selected: _filter == _LogFilter.errors,
+                onSelected: (_) => setState(() => _filter = _LogFilter.errors),
+              ),
+              FilterChip(
+                label: Text('${l10n.logFilterHttp} ($httpCount)'),
+                selected: _filter == _LogFilter.http,
+                onSelected: (_) => setState(() => _filter = _LogFilter.http),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (newestFirst.isEmpty)
+            AppEmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: l10n.noLogsTitle,
+              message: l10n.noLogsMessage,
+            )
+          else
+            for (final entry in newestFirst) ...<Widget>[
+              _LogEntryCard(entry: entry),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+        ],
       ),
     );
   }
@@ -386,6 +358,7 @@ class _DiagnosticsStatusBanner extends StatelessWidget {
     final isMyanmar = context.isMyanmarLocale;
     final bg = isSuccess ? colors.successSoft : colors.dangerSoft;
     final fg = isSuccess ? colors.success : colors.danger;
+    final border = isSuccess ? colors.successBorder : colors.dangerBorder;
     final icon = isSuccess ? Icons.check_circle_outline : Icons.error_outline;
 
     return Semantics(
@@ -396,7 +369,7 @@ class _DiagnosticsStatusBanner extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(AppRadius.control),
-          border: Border.all(color: fg, width: 1),
+          border: Border.all(color: border, width: 1),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

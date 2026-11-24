@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../domain/portal_models.dart';
 import 'portal_providers.dart';
 
 class PortalLoyaltyScreen extends ConsumerWidget {
@@ -29,7 +30,12 @@ class PortalLoyaltyScreen extends ConsumerWidget {
         await ref.read(portalLoyaltyProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
         children: [
           if (tenant != null &&
               tenant.nameSecondary != null &&
@@ -54,7 +60,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                 AppCard(
                   padding: const EdgeInsets.all(14),
                   backgroundColor: colors.loyaltySoft,
-                  borderColor: colors.loyalty.withValues(alpha: 0.3),
+                  borderColor: colors.loyaltyBorder,
                   accentStripeColor: colors.loyalty,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,13 +117,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                       softBackgroundColor: colors.accentSoft,
                     );
                     if (stack) {
-                      return Column(
-                        children: [
-                          earned,
-                          const SizedBox(height: 8),
-                          redeemed,
-                        ],
-                      );
+                      return Column(children: [earned, const SizedBox(height: 8), redeemed]);
                     }
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,71 +140,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                   )
                 else
                   for (final tx in summary.transactions) ...[
-                    Builder(
-                      builder: (context) {
-                        final isNeg = MoneyFormatter.isNegative(tx.pointsDelta);
-                        return AppCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                          accentStripeColor: isNeg ? colors.danger : colors.success,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppResponsiveHeader(
-                                rowCrossAxisAlignment: CrossAxisAlignment.center,
-                                leading: Text(
-                                  tx.txType,
-                                  style: AppTypography.bodyStrong(
-                                    colors.textPrimary,
-                                    myanmar: isMyanmar,
-                                  ),
-                                ),
-                                trailing: Text(
-                                  MoneyFormatter.formatPoints(
-                                    tx.pointsDelta,
-                                    showPlusSign: true,
-                                    unitLabel: l10n.pointsUnitLabel,
-                                  ),
-                                  style: AppTypography.bodyStrong(
-                                    isNeg ? colors.danger : colors.success,
-                                    myanmar: isMyanmar,
-                                  ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              AppResponsiveHeader(
-                                rowCrossAxisAlignment: CrossAxisAlignment.center,
-                                leading: Text(
-                                  '${tx.referenceType} • ${DateFormatter.formatDateTime(tx.createdAt)}',
-                                  style: AppTypography.caption(
-                                    colors.textSecondary,
-                                    myanmar: isMyanmar,
-                                  ),
-                                ),
-                                trailing: Text(
-                                  '${l10n.balanceAfterLabel}: ${MoneyFormatter.formatPoints(tx.balanceAfter, unitLabel: l10n.pointsUnitLabel)}',
-                                  style: AppTypography.caption(
-                                    colors.textMuted,
-                                    myanmar: isMyanmar,
-                                  ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                                ),
-                              ),
-                              if (tx.notes != null && tx.notes!.trim().isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  tx.notes!,
-                                  style: AppTypography.withMyanmarSafety(
-                                    AppTypography.caption(
-                                      colors.textSecondary,
-                                      myanmar: true,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                    _LoyaltyTransactionCard(tx: tx, isMyanmar: isMyanmar),
                     const SizedBox(height: 6),
                   ],
               ],
@@ -212,6 +148,100 @@ class PortalLoyaltyScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LoyaltyTransactionCard extends StatelessWidget {
+  const _LoyaltyTransactionCard({required this.tx, required this.isMyanmar});
+
+  final PortalLoyaltyTransaction tx;
+  final bool isMyanmar;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final l10n = context.l10n;
+    final isNeg = MoneyFormatter.isNegative(tx.pointsDelta);
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+    final txTypeLabel = l10n.loyaltyTxTypeLabel(tx.txType);
+    final refTypeLabel = l10n.loyaltyReferenceTypeLabel(tx.referenceType);
+
+    final detailsColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppResponsiveHeader(
+          rowCrossAxisAlignment: CrossAxisAlignment.center,
+          leading: Text(
+            txTypeLabel,
+            style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
+          ),
+          trailing: Text(
+            MoneyFormatter.formatPoints(
+              tx.pointsDelta,
+              showPlusSign: true,
+              unitLabel: l10n.pointsUnitLabel,
+            ),
+            style: AppTypography.bodyStrong(
+              isNeg ? colors.danger : colors.success,
+              myanmar: isMyanmar,
+            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+          ),
+        ),
+        const SizedBox(height: 3),
+        AppResponsiveHeader(
+          rowCrossAxisAlignment: CrossAxisAlignment.center,
+          leading: Text(
+            '$refTypeLabel • ${DateFormatter.formatDateTime(tx.createdAt)}',
+            style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+          ),
+          trailing: Text(
+            '${l10n.balanceAfterLabel}: ${MoneyFormatter.formatPoints(tx.balanceAfter, unitLabel: l10n.pointsUnitLabel)}',
+            style: AppTypography.caption(
+              colors.textMuted,
+              myanmar: isMyanmar,
+            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+          ),
+        ),
+        if (tx.notes != null && tx.notes!.trim().isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            tx.notes!,
+            style: AppTypography.withMyanmarSafety(
+              AppTypography.caption(colors.textSecondary, myanmar: true),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      accentStripeColor: isNeg ? colors.danger : colors.success,
+      child: isLargeText
+          ? detailsColumn
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                ExcludeSemantics(
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: isNeg ? colors.dangerSoft : colors.successSoft,
+                      borderRadius: BorderRadius.circular(AppRadius.metricIcon),
+                    ),
+                    child: Icon(
+                      isNeg ? Icons.north_east_rounded : Icons.south_west_rounded,
+                      size: 18,
+                      color: isNeg ? colors.danger : colors.success,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: detailsColumn),
+              ],
+            ),
     );
   }
 }

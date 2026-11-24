@@ -358,6 +358,9 @@ export const enDictionary: ErpDictionary = {
     resetSuccessMessage: "Workspace reset cleanly and session refreshed.",
     tenantConfigRestrictedNote:
       "Shop fiscal rules, number sequences, and role ceilings require manager/owner permissions.",
+    fiscalSectionLabel: "Fiscal & Operational",
+    sequencesSectionLabel: "Number Sequences",
+    rolesSectionLabel: "Staff Roles",
   },
   actions: {
     save: "Save",

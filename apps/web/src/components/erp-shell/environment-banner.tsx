@@ -20,7 +20,7 @@ export function LiveWorkspaceBadge() {
     <span
       data-testid="workspace-environment-banner"
       data-workspace-mode="LIVE"
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-success-fg)] sm:gap-1.5 sm:px-2 sm:text-[11px]"
+      className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-success-fg)] sm:gap-1.5 sm:px-2.5 sm:text-[11px]"
       title={`${t.shell.banners.LIVE} · ${session.tenant.slug}`}
     >
       <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />

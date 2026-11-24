@@ -1,7 +1,9 @@
 "use client";
 
+import { toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  CheckCircle2,
   Lock,
   MailPlus,
   Plus,
@@ -16,20 +18,18 @@ import { Suspense, useMemo, useRef, useState, type FormEvent, type KeyboardEvent
 import {
   EmptyState,
   FilterToolbar,
+  MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { RoleDeleteDialog } from "@/features/users/role-delete-dialog";
 import { RoleEditorDrawer } from "@/features/users/role-editor-drawer";
@@ -358,6 +358,15 @@ function UsersPageContent() {
     () => (invitationsQuery.data ?? []).filter((inv) => inv.status === "PENDING"),
     [invitationsQuery.data],
   );
+  const activeMembersCount = useMemo(
+    () => members.filter((m) => m.status === "ACTIVE").length,
+    [members],
+  );
+  const suspendedMembersCount = useMemo(
+    () => members.filter((m) => m.status === "SUSPENDED").length,
+    [members],
+  );
+  const customRolesCount = useMemo(() => roles.filter((r) => !r.isSystem).length, [roles]);
 
   const assignedCountByRoleId = useMemo(() => {
     const counts = new Map<string, number>();
@@ -388,8 +397,9 @@ function UsersPageContent() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
+        compact
         eyebrow={t.domains.admin}
         title={t.pages.users.title}
         subtitle={t.pages.users.subtitle}
@@ -411,6 +421,7 @@ function UsersPageContent() {
                 <Button
                   type="button"
                   size="sm"
+                  variant={activeTab === "roles" && canWriteRoles ? "outline" : "default"}
                   data-testid="users-add-button"
                   onClick={() => setAddDrawerOpen(true)}
                   className="gap-1.5"
@@ -423,7 +434,7 @@ function UsersPageContent() {
             {canWriteRoles ? (
               <Button
                 type="button"
-                variant={canWriteUsers ? "outline" : "default"}
+                variant={activeTab === "roles" || !canWriteUsers ? "default" : "outline"}
                 size="sm"
                 data-testid="roles-create-button"
                 onClick={() => setRoleDrawerState({ open: true, mode: "create", role: null })}
@@ -435,6 +446,71 @@ function UsersPageContent() {
             ) : null}
           </div>
         }
+      />
+
+      <MetricStrip
+        ariaLabel="Staff governance overview"
+        items={[
+          {
+            id: "roster",
+            label: "Team Roster",
+            value: canReadUsers ? (usersQuery.data?.meta.totalItems ?? members.length) : "—",
+            detail: canReadUsers ? "Tenant directory memberships" : "Restricted",
+            icon: <Users className="size-4" />,
+            active: activeTab === "staff" && statusFilter === "",
+            onClick: canReadUsers
+              ? () => {
+                  setSelectedTab("staff");
+                  setStatusFilter("");
+                }
+              : undefined,
+          },
+          {
+            id: "active-access",
+            label: "Active Access",
+            value: canReadUsers ? activeMembersCount : "—",
+            detail:
+              suspendedMembersCount > 0
+                ? `${suspendedMembersCount} suspended`
+                : "No suspended accounts",
+            tone: "success",
+            icon: <CheckCircle2 className="size-4" />,
+            active: activeTab === "staff" && statusFilter === "ACTIVE",
+            onClick: canReadUsers
+              ? () => {
+                  setSelectedTab("staff");
+                  setStatusFilter((prev) => (prev === "ACTIVE" ? "" : "ACTIVE"));
+                }
+              : undefined,
+          },
+          {
+            id: "pending-invites",
+            label: "Pending Invites",
+            value: canReadUsers ? pendingInvites.length : "—",
+            detail: pendingInvites.length > 0 ? "Awaiting acceptance" : "Queue clear",
+            tone: pendingInvites.length > 0 ? "warning" : "neutral",
+            icon: <MailPlus className="size-4" />,
+            active: activeTab === "staff" && statusFilter === "INVITED",
+            onClick: canReadUsers
+              ? () => {
+                  setSelectedTab("staff");
+                  setStatusFilter((prev) => (prev === "INVITED" ? "" : "INVITED"));
+                }
+              : undefined,
+          },
+          {
+            id: "rbac-roles",
+            label: "RBAC Roles",
+            value: canReadRoles ? roles.length : "—",
+            detail: canReadRoles
+              ? `${customRolesCount} custom · ${roles.length - customRolesCount} system`
+              : "Restricted",
+            tone: "accent",
+            icon: <ShieldCheck className="size-4" />,
+            active: activeTab === "roles",
+            onClick: canReadUsers && canReadRoles ? () => setSelectedTab("roles") : undefined,
+          },
+        ]}
       />
 
       {feedbackError ? (
@@ -451,295 +527,350 @@ function UsersPageContent() {
         </Alert>
       ) : null}
 
-      {canReadUsers && canReadRoles ? (
-        <div role="tablist" aria-label={sp.tablistLabel} className="erp-tablist">
-          <button
-            ref={staffTabRef}
-            id="tab-staff-members"
-            type="button"
-            role="tab"
-            data-testid="tab-staff-members"
-            aria-selected={activeTab === "staff"}
-            tabIndex={activeTab === "staff" ? 0 : -1}
-            onClick={() => setSelectedTab("staff")}
-            onKeyDown={handleTabKeyDown}
-            className="erp-tab"
-          >
-            <Users className="size-4" aria-hidden="true" />
-            <span>
-              {sp.tabStaffMembers} ({usersQuery.data?.meta.totalItems ?? members.length})
-            </span>
-          </button>
-          <button
-            ref={rolesTabRef}
-            id="tab-roles-permissions"
-            type="button"
-            role="tab"
-            data-testid="tab-roles-permissions"
-            aria-selected={activeTab === "roles"}
-            tabIndex={activeTab === "roles" ? 0 : -1}
-            onClick={() => setSelectedTab("roles")}
-            onKeyDown={handleTabKeyDown}
-            className="erp-tab"
-          >
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            <span>
-              {sp.tabRolesPermissions} ({roles.length})
-            </span>
-          </button>
-        </div>
-      ) : null}
-
-      {canReadUsers ? (
-        <div
-          role="tabpanel"
-          aria-labelledby={canReadRoles ? "tab-staff-members" : undefined}
-          hidden={activeTab !== "staff"}
-          tabIndex={activeTab === "staff" && members.length === 0 ? 0 : undefined}
-        >
-          <div className="space-y-3">
-            {pendingInvites.length > 0 ? (
-              <Alert>
-                <AlertTitle>Pending Invitations ({pendingInvites.length})</AlertTitle>
-                <AlertDescription>
-                  {pendingInvites.map((inv) => `${inv.email} (${inv.status})`).join(" · ")}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-
-            <FilterToolbar
-              searchValue={searchTerm}
-              onSearchChange={setSearchTerm}
-              searchInputId="staff-search"
-              searchLabel="Search staff"
-              searchPlaceholder="Search email or name..."
-              summaryText={`${usersQuery.data?.meta.totalItems ?? members.length} staff members`}
-              filters={
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="staff-status-filter" className="sr-only">
-                    Status
-                  </Label>
-                  <select
-                    id="staff-status-filter"
-                    aria-label="Status"
-                    className={`${SELECT_FIELD_CLASSNAME} w-40`}
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value as UserStatusFilter)}
-                  >
-                    <option value="">All statuses</option>
-                    <option value="ACTIVE">Active</option>
-                    <option value="INVITED">Invited</option>
-                    <option value="SUSPENDED">Suspended</option>
-                  </select>
-                </div>
-              }
-            />
-
-            <Card>
-              <CardHeader>
-                <CardTitle id="staff-table-heading" className="flex items-center gap-2 text-base">
+      <Card variant="worklist">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+          {canReadUsers && canReadRoles ? (
+            <div role="tablist" aria-label={sp.tablistLabel} className="erp-tablist">
+              <button
+                ref={staffTabRef}
+                id="tab-staff-members"
+                type="button"
+                role="tab"
+                data-testid="tab-staff-members"
+                aria-selected={activeTab === "staff"}
+                tabIndex={activeTab === "staff" ? 0 : -1}
+                onClick={() => setSelectedTab("staff")}
+                onKeyDown={handleTabKeyDown}
+                className="erp-tab"
+              >
+                <Users className="size-4" aria-hidden="true" />
+                <span>
+                  {sp.tabStaffMembers} ({usersQuery.data?.meta.totalItems ?? members.length})
+                </span>
+              </button>
+              <button
+                ref={rolesTabRef}
+                id="tab-roles-permissions"
+                type="button"
+                role="tab"
+                data-testid="tab-roles-permissions"
+                aria-selected={activeTab === "roles"}
+                tabIndex={activeTab === "roles" ? 0 : -1}
+                onClick={() => setSelectedTab("roles")}
+                onKeyDown={handleTabKeyDown}
+                className="erp-tab"
+              >
+                <ShieldCheck className="size-4" aria-hidden="true" />
+                <span>
+                  {sp.tabRolesPermissions} ({roles.length})
+                </span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+              {canReadUsers ? (
+                <>
                   <Users className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-                  <span>Tenant Staff Directory</span>
-                </CardTitle>
-                <CardDescription>
-                  Role assignments, branch restrictions, effective permissions, and active
-                  membership status.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {usersQuery.isLoading ? (
+                  <span>{sp.tabStaffMembers}</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck
+                    className="size-4 text-[var(--accent-interactive)]"
+                    aria-hidden="true"
+                  />
+                  <span>{sp.tabRolesPermissions}</span>
+                </>
+              )}
+            </div>
+          )}
+
+          {activeTab === "staff" ? (
+            <h2
+              id="staff-table-heading"
+              className="hidden text-xs font-medium text-[var(--text-muted)] md:block"
+            >
+              Tenant Staff Directory · Role &amp; branch access matrix
+            </h2>
+          ) : (
+            <h2
+              id="roles-table-heading"
+              className="hidden text-xs font-medium text-[var(--text-muted)] md:block"
+            >
+              {sp.rolesDirectoryTitle} · {sp.rolesDirectoryDesc}
+            </h2>
+          )}
+        </div>
+
+        <CardContent className="p-0">
+          {canReadUsers ? (
+            <div
+              role="tabpanel"
+              aria-labelledby={canReadRoles ? "tab-staff-members" : undefined}
+              hidden={activeTab !== "staff"}
+              tabIndex={activeTab === "staff" && members.length === 0 ? 0 : undefined}
+            >
+              {pendingInvites.length > 0 ? (
+                <div className="border-b border-[var(--border-subtle)] bg-[var(--status-warning-bg)]/45 px-4 py-2 text-xs text-[var(--text-secondary)]">
+                  <span className="font-semibold text-[var(--status-warning-fg)]">
+                    Pending Invitations ({pendingInvites.length}):
+                  </span>{" "}
+                  {pendingInvites.map((inv) => `${inv.email} (${inv.status})`).join(" · ")}
+                </div>
+              ) : null}
+
+              <div className="border-b border-[var(--border-subtle)] px-4 py-3">
+                <FilterToolbar
+                  className="rounded-none border-0 bg-transparent p-0 shadow-none"
+                  searchValue={searchTerm}
+                  onSearchChange={setSearchTerm}
+                  searchInputId="staff-search"
+                  searchLabel="Search staff"
+                  searchPlaceholder="Search email or name..."
+                  summaryText={`${usersQuery.data?.meta.totalItems ?? members.length} staff members`}
+                  filters={
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(
+                        [
+                          { value: "", label: "All" },
+                          { value: "ACTIVE", label: "Active" },
+                          { value: "INVITED", label: "Invited" },
+                          { value: "SUSPENDED", label: "Suspended" },
+                        ] as const
+                      ).map((chip) => (
+                        <button
+                          key={chip.value || "all"}
+                          type="button"
+                          onClick={() => setStatusFilter(chip.value)}
+                          data-active={statusFilter === chip.value ? "true" : "false"}
+                          className="erp-chip"
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
+                      <div className="flex min-w-0 items-center">
+                        <Label htmlFor="staff-status-filter" className="sr-only">
+                          Status
+                        </Label>
+                        <Select
+                          id="staff-status-filter"
+                          aria-label="Status"
+                          className="w-36"
+                          value={statusFilter}
+                          onChange={(event) =>
+                            setStatusFilter(event.target.value as UserStatusFilter)
+                          }
+                        >
+                          <option value="">All statuses</option>
+                          <option value="ACTIVE">Active</option>
+                          <option value="INVITED">Invited</option>
+                          <option value="SUSPENDED">Suspended</option>
+                        </Select>
+                      </div>
+                    </div>
+                  }
+                />
+              </div>
+
+              {usersQuery.isLoading ? (
+                <div className="p-4">
                   <TableSkeleton
                     rows={5}
                     columns={canReadRoles ? 6 : 5}
                     label={t.actions.loading}
                   />
-                ) : members.length === 0 ? (
+                </div>
+              ) : members.length === 0 ? (
+                <div className="p-6">
                   <EmptyState
                     title={t.emptyStates.noRecords}
                     description={t.emptyStates.tryDifferentFilter}
                     actionLabel={canWriteUsers ? t.actions.addStaff : undefined}
                     onAction={canWriteUsers ? () => setAddDrawerOpen(true) : undefined}
                   />
-                ) : (
-                  <ResponsiveTableWrapper headingId="staff-table-heading" mode="scroll">
-                    <table className="responsive-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{t.table.email}</th>
-                          <th scope="col">{t.table.name}</th>
-                          <th scope="col">{t.table.role}</th>
-                          {canReadRoles ? <th scope="col">{sp.accessSummaryHeader}</th> : null}
-                          <th scope="col">{t.table.status}</th>
-                          {canWriteUsers || canReadRoles ? (
-                            <th scope="col">{t.table.actions}</th>
-                          ) : null}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {members.map((member) => {
-                          const isSelf = member.userId === currentUserId;
-                          const canEditMemberAccess =
-                            canWriteUsers && !isSelf && (!member.isOwner || callerIsOwner);
-                          const accessSummary = canReadRoles
-                            ? computeEffectiveStaffAccess(member.roleAssignments, roles)
-                            : null;
+                </div>
+              ) : (
+                <ResponsiveTableWrapper
+                  headingId="staff-table-heading"
+                  mode="scroll"
+                  className="erp-table-flush"
+                >
+                  <table className="responsive-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{t.table.email}</th>
+                        <th scope="col">{t.table.name}</th>
+                        <th scope="col">{t.table.role}</th>
+                        {canReadRoles ? <th scope="col">{sp.accessSummaryHeader}</th> : null}
+                        <th scope="col">{t.table.status}</th>
+                        {canWriteUsers || canReadRoles ? (
+                          <th scope="col">{t.table.actions}</th>
+                        ) : null}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {members.map((member) => {
+                        const isSelf = member.userId === currentUserId;
+                        const canEditMemberAccess =
+                          canWriteUsers && !isSelf && (!member.isOwner || callerIsOwner);
+                        const accessSummary = canReadRoles
+                          ? computeEffectiveStaffAccess(member.roleAssignments, roles)
+                          : null;
 
-                          return (
-                            <tr key={member.membershipId}>
-                              <td data-label={t.table.email} className="font-mono text-xs">
-                                {member.email}
+                        return (
+                          <tr key={member.membershipId}>
+                            <td data-label={t.table.email} className="font-mono text-xs">
+                              {member.email}
+                            </td>
+                            <td data-label={t.table.name} className="font-medium">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>{member.fullName}</span>
+                                {member.isOwner ? (
+                                  <span className="rounded-[var(--radius-pill)] bg-[var(--accent-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)]">
+                                    (Owner)
+                                  </span>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td data-label={t.table.role} className="text-xs">
+                              <div className="flex flex-wrap gap-1">
+                                {member.roleAssignments.map((r, idx) => (
+                                  <span
+                                    key={`${r.roleId}-${r.branchId ?? "all"}-${idx}`}
+                                    className="rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                                  >
+                                    {r.branchCode ? `${r.roleName} @ ${r.branchCode}` : r.roleName}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                            {canReadRoles ? (
+                              <td
+                                data-label={sp.accessSummaryHeader}
+                                className="text-xs text-[var(--text-secondary)] tabular-nums"
+                              >
+                                {accessSummary
+                                  ? `${accessSummary.permissionCodes.length} ${sp.permissionCountSuffix} · ${sp.maxDiscountPrefix} ${accessSummary.maxDiscountPercent}%`
+                                  : "—"}
                               </td>
-                              <td data-label={t.table.name} className="font-medium">
-                                {member.fullName}
-                                {member.isOwner ? " (Owner)" : ""}
-                              </td>
-                              <td data-label={t.table.role} className="text-xs">
-                                {member.roleAssignments
-                                  .map((r) =>
-                                    r.branchCode ? `${r.roleName} @ ${r.branchCode}` : r.roleName,
-                                  )
-                                  .join(", ")}
-                              </td>
-                              {canReadRoles ? (
-                                <td
-                                  data-label={sp.accessSummaryHeader}
-                                  className="text-xs tabular-nums text-[var(--text-secondary)]"
-                                >
-                                  {accessSummary
-                                    ? `${accessSummary.permissionCodes.length} ${sp.permissionCountSuffix} · ${sp.maxDiscountPrefix} ${accessSummary.maxDiscountPercent}%`
-                                    : "—"}
-                                </td>
-                              ) : null}
-                              <td data-label={t.table.status}>
-                                <StatusBadge
-                                  status={member.status}
-                                  label={localizeStatus(member.status)}
-                                />
-                              </td>
-                              {canWriteUsers || canReadRoles ? (
-                                <td data-label={t.table.actions}>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    {canReadRoles ? (
+                            ) : null}
+                            <td data-label={t.table.status}>
+                              <StatusBadge
+                                status={member.status}
+                                label={localizeStatus(member.status)}
+                              />
+                            </td>
+                            {canWriteUsers || canReadRoles ? (
+                              <td data-label={t.table.actions}>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {canReadRoles ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      aria-label={
+                                        canEditMemberAccess
+                                          ? `${sp.editAccess} for ${member.fullName}`
+                                          : `${sp.viewAccess} for ${member.fullName}`
+                                      }
+                                      onClick={() => setAccessTarget(member)}
+                                      className="gap-1.5"
+                                    >
+                                      <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                                      <span>
+                                        {canEditMemberAccess ? sp.editAccess : sp.viewAccess}
+                                      </span>
+                                    </Button>
+                                  ) : null}
+
+                                  {canWriteUsers ? (
+                                    member.isOwner ? (
+                                      <span className="text-xs text-[var(--text-muted)]">
+                                        {sp.protectedLabel}
+                                      </span>
+                                    ) : isSelf ? null : member.status === "ACTIVE" ? (
                                       <Button
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        aria-label={
-                                          canEditMemberAccess
-                                            ? `${sp.editAccess} for ${member.fullName}`
-                                            : `${sp.viewAccess} for ${member.fullName}`
+                                        aria-label={`Suspend ${member.fullName}`}
+                                        disabled={updateStatusMutation.isPending}
+                                        onClick={() =>
+                                          updateStatusMutation.mutate({
+                                            membershipId: member.membershipId,
+                                            nextStatus: "SUSPENDED",
+                                          })
                                         }
-                                        onClick={() => setAccessTarget(member)}
-                                        className="gap-1.5"
                                       >
-                                        <SlidersHorizontal
-                                          className="size-3.5"
-                                          aria-hidden="true"
-                                        />
-                                        <span>
-                                          {canEditMemberAccess ? sp.editAccess : sp.viewAccess}
-                                        </span>
+                                        Suspend
                                       </Button>
-                                    ) : null}
+                                    ) : (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        aria-label={`Activate ${member.fullName}`}
+                                        disabled={updateStatusMutation.isPending}
+                                        onClick={() =>
+                                          updateStatusMutation.mutate({
+                                            membershipId: member.membershipId,
+                                            nextStatus: "ACTIVE",
+                                          })
+                                        }
+                                      >
+                                        Activate
+                                      </Button>
+                                    )
+                                  ) : null}
+                                </div>
+                              </td>
+                            ) : null}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+              )}
+            </div>
+          ) : null}
 
-                                    {canWriteUsers ? (
-                                      member.isOwner ? (
-                                        <span className="text-xs text-[var(--text-muted)]">
-                                          {sp.protectedLabel}
-                                        </span>
-                                      ) : isSelf ? null : member.status === "ACTIVE" ? (
-                                        <Button
-                                          type="button"
-                                          size="sm"
-                                          variant="outline"
-                                          aria-label={`Suspend ${member.fullName}`}
-                                          disabled={updateStatusMutation.isPending}
-                                          onClick={() =>
-                                            updateStatusMutation.mutate({
-                                              membershipId: member.membershipId,
-                                              nextStatus: "SUSPENDED",
-                                            })
-                                          }
-                                        >
-                                          Suspend
-                                        </Button>
-                                      ) : (
-                                        <Button
-                                          type="button"
-                                          size="sm"
-                                          variant="outline"
-                                          aria-label={`Activate ${member.fullName}`}
-                                          disabled={updateStatusMutation.isPending}
-                                          onClick={() =>
-                                            updateStatusMutation.mutate({
-                                              membershipId: member.membershipId,
-                                              nextStatus: "ACTIVE",
-                                            })
-                                          }
-                                        >
-                                          Activate
-                                        </Button>
-                                      )
-                                    ) : null}
-                                  </div>
-                                </td>
-                              ) : null}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </ResponsiveTableWrapper>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      ) : null}
+          {canReadRoles ? (
+            <div
+              role="tabpanel"
+              aria-labelledby={canReadUsers ? "tab-roles-permissions" : undefined}
+              hidden={activeTab !== "roles"}
+              tabIndex={activeTab === "roles" && filteredRoles.length === 0 ? 0 : undefined}
+            >
+              <div className="border-b border-[var(--border-subtle)] px-4 py-3">
+                <FilterToolbar
+                  className="rounded-none border-0 bg-transparent p-0 shadow-none"
+                  searchValue={roleSearch}
+                  onSearchChange={setRoleSearch}
+                  searchInputId="roles-search"
+                  searchLabel={sp.roleSearchLabel}
+                  searchPlaceholder={sp.roleSearchPlaceholder}
+                  summaryText={`${filteredRoles.length} roles`}
+                />
+              </div>
 
-      {canReadRoles ? (
-        <div
-          role="tabpanel"
-          aria-labelledby={canReadUsers ? "tab-roles-permissions" : undefined}
-          hidden={activeTab !== "roles"}
-          tabIndex={activeTab === "roles" && filteredRoles.length === 0 ? 0 : undefined}
-        >
-          <div className="space-y-3">
-            <FilterToolbar
-              searchValue={roleSearch}
-              onSearchChange={setRoleSearch}
-              searchInputId="roles-search"
-              searchLabel={sp.roleSearchLabel}
-              searchPlaceholder={sp.roleSearchPlaceholder}
-              summaryText={`${filteredRoles.length} roles`}
-            />
-
-            <Card>
-              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <CardTitle id="roles-table-heading" className="flex items-center gap-2 text-base">
-                    <ShieldCheck
-                      className="size-4 text-[var(--accent-interactive)]"
-                      aria-hidden="true"
-                    />
-                    <span>{sp.rolesDirectoryTitle}</span>
-                  </CardTitle>
-                  <CardDescription>{sp.rolesDirectoryDesc}</CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {rolesQuery.isError ? (
+              {rolesQuery.isError ? (
+                <div className="p-4">
                   <Alert variant="destructive">
                     <AlertTitle>Roles unavailable</AlertTitle>
                     <AlertDescription>{rolesQuery.error.message}</AlertDescription>
                   </Alert>
-                ) : rolesQuery.isLoading ? (
+                </div>
+              ) : rolesQuery.isLoading ? (
+                <div className="p-4">
                   <TableSkeleton
                     rows={4}
                     columns={canReadUsers ? 6 : 5}
                     label={t.actions.loading}
                   />
-                ) : filteredRoles.length === 0 ? (
+                </div>
+              ) : filteredRoles.length === 0 ? (
+                <div className="p-6">
                   <EmptyState
                     title={t.emptyStates.noRecords}
                     description={t.emptyStates.tryDifferentFilter}
@@ -750,149 +881,177 @@ function UsersPageContent() {
                         : undefined
                     }
                   />
-                ) : (
-                  <ResponsiveTableWrapper headingId="roles-table-heading" mode="scroll">
-                    <table className="responsive-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{t.table.role}</th>
-                          <th scope="col">Type</th>
-                          {canReadUsers ? <th scope="col">{sp.assignedStaffHeader}</th> : null}
-                          <th scope="col">{sp.maxDiscountHeader}</th>
-                          <th scope="col">Permissions</th>
-                          <th scope="col">{t.table.actions}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredRoles.map((role) => {
-                          const ownerRole = isProtectedOwnerRole(role);
-                          const assignedCount = assignedCountByRoleId.get(role.id) ?? 0;
-                          const previewCodes = role.permissionCodes.slice(0, 4);
-                          const remainingCount = role.permissionCodes.length - previewCodes.length;
+                </div>
+              ) : (
+                <ResponsiveTableWrapper
+                  headingId="roles-table-heading"
+                  mode="scroll"
+                  className="erp-table-flush"
+                >
+                  <table className="responsive-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{t.table.role}</th>
+                        <th scope="col">Type</th>
+                        {canReadUsers ? <th scope="col">{sp.assignedStaffHeader}</th> : null}
+                        <th scope="col">{sp.maxDiscountHeader}</th>
+                        <th scope="col">Permissions</th>
+                        <th scope="col">{t.table.actions}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredRoles.map((role) => {
+                        const ownerRole = isProtectedOwnerRole(role);
+                        const assignedCount = assignedCountByRoleId.get(role.id) ?? 0;
+                        const previewCodes = role.permissionCodes.slice(0, 4);
+                        const remainingCount = role.permissionCodes.length - previewCodes.length;
+                        const discountDec = toDecimal(role.maxDiscountPercent);
+                        const barWidthPct = discountDec.lessThan(0)
+                          ? "0"
+                          : discountDec.greaterThan(100)
+                            ? "100"
+                            : discountDec.toFixed(0);
 
-                          return (
-                            <tr key={role.id}>
-                              <td data-label={t.table.role}>
-                                <div className="font-medium text-[var(--text-primary)]">
-                                  {role.name}
-                                </div>
-                                {role.description ? (
-                                  <p className="text-xs text-[var(--text-muted)]">
-                                    {role.description}
-                                  </p>
-                                ) : null}
-                              </td>
-                              <td data-label="Type" className="text-xs">
-                                {role.isSystem ? sp.systemRoleBadge : sp.customRoleBadge}
-                              </td>
-                              {canReadUsers ? (
-                                <td
-                                  data-label={sp.assignedStaffHeader}
-                                  className="tabular-nums text-xs font-medium"
-                                >
-                                  {assignedCount}
-                                </td>
+                        return (
+                          <tr key={role.id}>
+                            <td data-label={t.table.role}>
+                              <div className="font-medium text-[var(--text-primary)]">
+                                {role.name}
+                              </div>
+                              {role.description ? (
+                                <p className="text-xs text-[var(--text-muted)]">
+                                  {role.description}
+                                </p>
                               ) : null}
-                              <td
-                                data-label={sp.maxDiscountHeader}
-                                className="tabular-nums font-medium"
+                            </td>
+                            <td data-label="Type" className="text-xs whitespace-nowrap">
+                              <span
+                                className={
+                                  role.isSystem
+                                    ? "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                                    : "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--accent-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-interactive)]"
+                                }
                               >
-                                {role.maxDiscountPercent}%
+                                {role.isSystem ? sp.systemRoleBadge : sp.customRoleBadge}
+                              </span>
+                            </td>
+                            {canReadUsers ? (
+                              <td
+                                data-label={sp.assignedStaffHeader}
+                                className="text-xs font-medium tabular-nums"
+                              >
+                                {assignedCount}
                               </td>
-                              <td data-label="Permissions">
-                                <div className="space-y-1">
-                                  <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
-                                    {role.permissionCodes.length}
-                                    {permissionsCatalog.length > 0
-                                      ? ` / ${permissionsCatalog.length}`
-                                      : ""}{" "}
-                                    {sp.permissionCountSuffix}
-                                  </span>
-                                  <div className="flex flex-wrap gap-1">
-                                    {previewCodes.map((code) => (
-                                      <span
-                                        key={code}
-                                        className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                            ) : null}
+                            <td data-label={sp.maxDiscountHeader} className="whitespace-nowrap">
+                              <div className="flex items-center gap-2 font-medium tabular-nums">
+                                <span className="whitespace-nowrap">
+                                  {role.maxDiscountPercent}%
+                                </span>
+                                <span
+                                  aria-hidden="true"
+                                  className="hidden h-1.5 w-14 shrink-0 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] sm:inline-block"
+                                >
+                                  <span
+                                    className="block h-full rounded-[var(--radius-pill)] bg-[var(--accent-interactive)]"
+                                    style={{ width: `${barWidthPct}%` }}
+                                  />
+                                </span>
+                              </div>
+                            </td>
+                            <td data-label="Permissions">
+                              <div className="space-y-1">
+                                <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
+                                  {role.permissionCodes.length}
+                                  {permissionsCatalog.length > 0
+                                    ? ` / ${permissionsCatalog.length}`
+                                    : ""}{" "}
+                                  {sp.permissionCountSuffix}
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  {previewCodes.map((code) => (
+                                    <span
+                                      key={code}
+                                      className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                                    >
+                                      {code}
+                                    </span>
+                                  ))}
+                                  {remainingCount > 0 ? (
+                                    <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                                      +{remainingCount} more
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                            </td>
+                            <td data-label={t.table.actions}>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {ownerRole ? (
+                                  <>
+                                    <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                                      <Lock className="size-3" aria-hidden="true" />
+                                      {sp.protectedLabel}
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      aria-label={`${sp.viewPermissions} for ${role.name}`}
+                                      onClick={() =>
+                                        setRoleDrawerState({ open: true, mode: "view", role })
+                                      }
+                                    >
+                                      {sp.viewPermissions}
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      aria-label={`${
+                                        canWriteRoles ? sp.editPermissions : sp.viewPermissions
+                                      } for ${role.name}`}
+                                      onClick={() =>
+                                        setRoleDrawerState({
+                                          open: true,
+                                          mode: canWriteRoles ? "edit" : "view",
+                                          role,
+                                        })
+                                      }
+                                    >
+                                      {canWriteRoles ? sp.editPermissions : sp.viewPermissions}
+                                    </Button>
+                                    {canWriteRoles && !role.isSystem ? (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        aria-label={`${sp.deleteRole} ${role.name}`}
+                                        onClick={() => setDeleteRoleTarget(role)}
+                                        className="gap-1 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                                       >
-                                        {code}
-                                      </span>
-                                    ))}
-                                    {remainingCount > 0 ? (
-                                      <span className="rounded bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                                        +{remainingCount} more
-                                      </span>
+                                        <Trash2 className="size-3.5" aria-hidden="true" />
+                                        <span>{sp.deleteRole}</span>
+                                      </Button>
                                     ) : null}
-                                  </div>
-                                </div>
-                              </td>
-                              <td data-label={t.table.actions}>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  {ownerRole ? (
-                                    <>
-                                      <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                                        <Lock className="size-3" aria-hidden="true" />
-                                        {sp.protectedLabel}
-                                      </span>
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        aria-label={`${sp.viewPermissions} for ${role.name}`}
-                                        onClick={() =>
-                                          setRoleDrawerState({ open: true, mode: "view", role })
-                                        }
-                                      >
-                                        {sp.viewPermissions}
-                                      </Button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        aria-label={`${
-                                          canWriteRoles ? sp.editPermissions : sp.viewPermissions
-                                        } for ${role.name}`}
-                                        onClick={() =>
-                                          setRoleDrawerState({
-                                            open: true,
-                                            mode: canWriteRoles ? "edit" : "view",
-                                            role,
-                                          })
-                                        }
-                                      >
-                                        {canWriteRoles ? sp.editPermissions : sp.viewPermissions}
-                                      </Button>
-                                      {canWriteRoles && !role.isSystem ? (
-                                        <Button
-                                          type="button"
-                                          size="sm"
-                                          variant="outline"
-                                          aria-label={`${sp.deleteRole} ${role.name}`}
-                                          onClick={() => setDeleteRoleTarget(role)}
-                                          className="gap-1 text-red-700 hover:text-red-800 dark:text-red-400"
-                                        >
-                                          <Trash2 className="size-3.5" aria-hidden="true" />
-                                          <span>{sp.deleteRole}</span>
-                                        </Button>
-                                      ) : null}
-                                    </>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </ResponsiveTableWrapper>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      ) : null}
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+              )}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {/* Add Staff Drawer */}
       <SlideOverDrawer
@@ -901,8 +1060,18 @@ function UsersPageContent() {
         title="Add Staff Member"
         description="Provision a new active team member with scoped RBAC role and optional branch lock."
         testId="users-add-drawer"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setAddDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" form="users-add-form" disabled={createUserMutation.isPending}>
+              {createUserMutation.isPending ? "Saving..." : "Add Staff Member"}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleCreateStaff} className="space-y-4">
+        <form id="users-add-form" onSubmit={handleCreateStaff} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="staff-email">Work email</Label>
             <Input
@@ -951,11 +1120,10 @@ function UsersPageContent() {
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="staff-role">Role</Label>
-            <select
+            <Select
               id="staff-role"
-              className={SELECT_FIELD_CLASSNAME}
               value={effectiveRoleId}
               onChange={(event) => setRoleId(event.target.value)}
             >
@@ -964,14 +1132,13 @@ function UsersPageContent() {
                   {role.name} (Max {role.maxDiscountPercent}% disc.)
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="staff-branch">Branch restriction</Label>
-            <select
+            <Select
               id="staff-branch"
-              className={SELECT_FIELD_CLASSNAME}
               value={branchId}
               onChange={(event) => setBranchId(event.target.value)}
             >
@@ -981,16 +1148,7 @@ function UsersPageContent() {
                   {branch.code} — {branch.name}
                 </option>
               ))}
-            </select>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setAddDrawerOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={createUserMutation.isPending}>
-              {createUserMutation.isPending ? "Saving..." : "Add Staff Member"}
-            </Button>
+            </Select>
           </div>
         </form>
       </SlideOverDrawer>
@@ -1002,8 +1160,18 @@ function UsersPageContent() {
         title="Invite Existing Platform User"
         description="Send a single-use consent invitation without revealing external account profiles."
         testId="users-invite-drawer"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setInviteDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" form="users-invite-form" disabled={inviteMutation.isPending}>
+              {inviteMutation.isPending ? "Sending..." : "Send Invitation"}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleSendInvite} className="space-y-4">
+        <form id="users-invite-form" onSubmit={handleSendInvite} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="invite-email">Invitee email</Label>
             <Input
@@ -1019,11 +1187,10 @@ function UsersPageContent() {
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="invite-role">Role</Label>
-            <select
+            <Select
               id="invite-role"
-              className={SELECT_FIELD_CLASSNAME}
               value={effectiveInviteRoleId}
               onChange={(event) => setInviteRoleId(event.target.value)}
             >
@@ -1032,14 +1199,13 @@ function UsersPageContent() {
                   {role.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="invite-branch">Branch restriction</Label>
-            <select
+            <Select
               id="invite-branch"
-              className={SELECT_FIELD_CLASSNAME}
               value={inviteBranchId}
               onChange={(event) => setInviteBranchId(event.target.value)}
             >
@@ -1049,16 +1215,7 @@ function UsersPageContent() {
                   {branch.code} — {branch.name}
                 </option>
               ))}
-            </select>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setInviteDrawerOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={inviteMutation.isPending}>
-              {inviteMutation.isPending ? "Sending..." : "Send Invitation"}
-            </Button>
+            </Select>
           </div>
         </form>
       </SlideOverDrawer>

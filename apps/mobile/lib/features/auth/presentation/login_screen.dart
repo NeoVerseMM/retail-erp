@@ -103,12 +103,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          width: 44,
-                          height: 44,
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
                             color: colors.accentSoft,
-                            border: Border.all(color: colors.border),
-                            borderRadius: BorderRadius.circular(AppRadius.control),
+                            border: Border.all(color: colors.accentSoftBorder),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                           ),
                           child: Icon(Icons.storefront_outlined, color: colors.accent, size: 24),
                         ),
@@ -316,6 +316,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 tooltip: _obscureSecret
                                     ? l10n.showPasscodeTooltip
                                     : l10n.hidePasscodeTooltip,
+                                constraints: const BoxConstraints(
+                                  minWidth: AppTouchTarget.minSize,
+                                  minHeight: AppTouchTarget.minSize,
+                                ),
                                 onPressed: () {
                                   setState(() {
                                     _obscureSecret = !_obscureSecret;
@@ -369,6 +373,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 tooltip: _obscureSecret
                                     ? l10n.showPasswordTooltip
                                     : l10n.hidePasswordTooltip,
+                                constraints: const BoxConstraints(
+                                  minWidth: AppTouchTarget.minSize,
+                                  minHeight: AppTouchTarget.minSize,
+                                ),
                                 onPressed: () {
                                   setState(() {
                                     _obscureSecret = !_obscureSecret;

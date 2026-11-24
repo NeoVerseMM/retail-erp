@@ -6,13 +6,7 @@ export type RoleItemDto = components["schemas"]["RoleItemDto"];
 export type StaffMemberItemDto = components["schemas"]["StaffMemberItemDto"];
 
 export type PermissionDomainKey =
-  | "sales"
-  | "catalog"
-  | "procurement"
-  | "customers"
-  | "finance"
-  | "admin"
-  | "other";
+  "sales" | "catalog" | "procurement" | "customers" | "finance" | "admin" | "other";
 
 export interface PermissionDomainDefinition {
   readonly key: PermissionDomainKey;
@@ -31,6 +25,11 @@ export const PERMISSION_DOMAIN_GROUPS: readonly PermissionDomainDefinition[] = [
 export interface GroupedPermissionDomain {
   readonly key: PermissionDomainKey;
   readonly permissions: readonly PermissionItemDto[];
+}
+
+export interface GroupedPermissionCodeDomain {
+  readonly key: PermissionDomainKey;
+  readonly codes: readonly string[];
 }
 
 export interface EffectiveStaffAccessSummary {
@@ -59,6 +58,21 @@ export function isProtectedOwnerRole(role: {
   return role.isSystem && role.name === "Owner";
 }
 
+function buildModuleToGroupMap(): Map<string, PermissionDomainKey> {
+  const moduleToGroup = new Map<string, PermissionDomainKey>();
+  for (const def of PERMISSION_DOMAIN_GROUPS) {
+    for (const mod of def.modules) {
+      moduleToGroup.set(mod, def.key);
+    }
+  }
+  return moduleToGroup;
+}
+
+const ORDERED_DOMAIN_KEYS: readonly PermissionDomainKey[] = [
+  ...PERMISSION_DOMAIN_GROUPS.map((def) => def.key),
+  "other",
+];
+
 /**
  * Groups backend permissions into ordered retail ERP workflow domains and optionally
  * filters by permission code, description, or module name.
@@ -77,38 +91,48 @@ export function groupPermissionsByDomain(
       )
     : permissions;
 
-  const moduleToGroup = new Map<string, PermissionDomainKey>();
-  for (const def of PERMISSION_DOMAIN_GROUPS) {
-    for (const mod of def.modules) {
-      moduleToGroup.set(mod, def.key);
-    }
-  }
-
-  const buckets = new Map<PermissionDomainKey, PermissionItemDto[]>([
-    ["sales", []],
-    ["catalog", []],
-    ["procurement", []],
-    ["customers", []],
-    ["finance", []],
-    ["admin", []],
-    ["other", []],
-  ]);
+  const moduleToGroup = buildModuleToGroupMap();
+  const buckets = new Map<PermissionDomainKey, PermissionItemDto[]>(
+    ORDERED_DOMAIN_KEYS.map((key) => [key, []]),
+  );
 
   for (const perm of filtered) {
     const groupKey = moduleToGroup.get(perm.module) ?? "other";
     buckets.get(groupKey)?.push(perm);
   }
 
-  const orderedKeys: readonly PermissionDomainKey[] = [
-    ...PERMISSION_DOMAIN_GROUPS.map((def) => def.key),
-    "other",
-  ];
-
   const result: GroupedPermissionDomain[] = [];
-  for (const key of orderedKeys) {
+  for (const key of ORDERED_DOMAIN_KEYS) {
     const items = buckets.get(key) ?? [];
     if (items.length > 0) {
       result.push({ key, permissions: items });
+    }
+  }
+  return result;
+}
+
+/**
+ * Groups dotted `<module>.<action>` permission codes into workflow domains for effective-access previews.
+ */
+export function groupPermissionCodesByDomain(
+  codes: readonly string[],
+): readonly GroupedPermissionCodeDomain[] {
+  const moduleToGroup = buildModuleToGroupMap();
+  const buckets = new Map<PermissionDomainKey, string[]>(
+    ORDERED_DOMAIN_KEYS.map((key) => [key, []]),
+  );
+
+  for (const code of codes) {
+    const moduleName = code.split(".")[0] ?? "";
+    const groupKey = moduleToGroup.get(moduleName) ?? "other";
+    buckets.get(groupKey)?.push(code);
+  }
+
+  const result: GroupedPermissionCodeDomain[] = [];
+  for (const key of ORDERED_DOMAIN_KEYS) {
+    const domainCodes = buckets.get(key) ?? [];
+    if (domainCodes.length > 0) {
+      result.push({ key, codes: domainCodes });
     }
   }
   return result;
@@ -136,7 +160,11 @@ export function computeEffectiveStaffAccess(
       continue;
     }
 
-    if (assignment.branchId === null || assignment.branchId === undefined || assignment.branchId === "") {
+    if (
+      assignment.branchId === null ||
+      assignment.branchId === undefined ||
+      assignment.branchId === ""
+    ) {
       hasTenantWideAssignment = true;
     } else {
       branchIdSet.add(assignment.branchId);

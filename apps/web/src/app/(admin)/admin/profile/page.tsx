@@ -193,6 +193,25 @@ export default function MyProfilePage() {
   const activeTenant = session?.tenant;
   const activeMembership = session?.memberships.find((m) => m.tenantId === activeTenant?.id);
   const roleDisplay = activeMembership?.isOwner ? p.ownerRoleLabel : p.staffRoleLabel;
+  const userInitials = (fullNameValue || session?.user.email || "U")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+  const passwordChecks = [
+    { key: "length", met: newPassword.length >= 10, label: "10+ chars" },
+    {
+      key: "mixed",
+      met: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword),
+      label: "Upper & lowercase",
+    },
+    {
+      key: "special",
+      met: /[\d\W_]/.test(newPassword),
+      label: "Number or symbol",
+    },
+  ] as const;
 
   const layoutOptions: ReadonlyArray<{
     readonly value: NavigationLayout;
@@ -215,16 +234,52 @@ export default function MyProfilePage() {
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
+        compact
         eyebrow={t.domains.admin}
         title={t.pages.profile.title}
         subtitle={t.pages.profile.subtitle}
       />
 
-      <div className="grid gap-3.5 lg:grid-cols-2 lg:items-start">
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div
+              aria-hidden="true"
+              className="flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-sm font-bold text-[var(--accent-primary-ink)]"
+            >
+              {userInitials || "U"}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-base font-semibold text-[var(--text-primary)]">
+                {fullNameValue || session?.user.email || "-"}
+              </p>
+              <p className="truncate font-mono text-xs text-[var(--text-muted)]">
+                <span className="sr-only">{p.emailLabel}: </span>
+                {serverProfile?.email ?? session?.user.email ?? "-"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1 font-semibold whitespace-nowrap text-[var(--accent-interactive)]">
+              <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{p.roleLabel}: </span>
+              <span>{roleDisplay}</span>
+            </span>
+            <span className="erp-surface-subtle inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-1 font-medium text-[var(--text-primary)]">
+              <Store className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+              <span className="sr-only">{p.workspaceLabel}: </span>
+              <span className="truncate">{activeTenant?.name ?? "-"}</span>
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
         {/* Card 1: Personal Information */}
-        <Card>
+        <Card className="lg:col-span-5">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <UserCircle className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
@@ -233,35 +288,6 @@ export default function MyProfilePage() {
             <CardDescription>{p.personalCardDesc}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="erp-surface-subtle grid grid-cols-1 gap-2.5 rounded-lg p-3 text-xs sm:grid-cols-2">
-              <div className="min-w-0 sm:col-span-2">
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
-                  {p.emailLabel}
-                </p>
-                <p className="mt-1 font-mono break-words text-[var(--text-primary)]">
-                  {serverProfile?.email ?? session?.user.email ?? "-"}
-                </p>
-              </div>
-              <div className="min-w-0">
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
-                  {p.roleLabel}
-                </p>
-                <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2 py-0.5 font-semibold whitespace-nowrap text-[var(--accent-interactive)]">
-                  <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
-                  <span>{roleDisplay}</span>
-                </span>
-              </div>
-              <div className="min-w-0">
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
-                  {p.workspaceLabel}
-                </p>
-                <span className="erp-surface-subtle mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 font-medium text-[var(--text-primary)]">
-                  <Store className="size-3 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{activeTenant?.name ?? "-"}</span>
-                </span>
-              </div>
-            </div>
-
             {userProfileQuery.isError ? (
               <Alert variant="destructive" role="alert">
                 <AlertTitle>Profile error</AlertTitle>
@@ -337,7 +363,7 @@ export default function MyProfilePage() {
         </Card>
 
         {/* Card 2: Security & Password */}
-        <Card>
+        <Card className="lg:col-span-7">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <KeyRound className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
@@ -377,7 +403,7 @@ export default function MyProfilePage() {
                     autoComplete="current-password"
                     required
                     aria-invalid={Boolean(passwordError && !currentPassword)}
-                    className="pr-20"
+                    className="pr-11"
                     value={currentPassword}
                     onChange={(e) => {
                       setPasswordError(null);
@@ -388,98 +414,127 @@ export default function MyProfilePage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="absolute top-1 right-1 h-8 px-2 text-xs text-[var(--text-secondary)]"
+                    className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
                     aria-pressed={showCurrentPassword}
                     aria-label={showCurrentPassword ? t.auth.hidePassword : t.auth.showPassword}
                     onClick={() => setShowCurrentPassword((prev) => !prev)}
                   >
                     {showCurrentPassword ? (
-                      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      <EyeOff className="size-4" aria-hidden="true" />
                     ) : (
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Eye className="size-4" aria-hidden="true" />
                     )}
-                    <span>{showCurrentPassword ? t.auth.hidePassword : t.auth.showPassword}</span>
                   </Button>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="new-password">{p.newPasswordLabel}</Label>
-                <p id="new-password-hint" className="text-xs text-[var(--text-muted)]">
-                  {p.passwordRuleHint}
-                </p>
-                <div className="relative">
-                  <Input
-                    ref={newPwdRef}
-                    id="new-password"
-                    name="newPassword"
-                    type={showNewPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    minLength={10}
-                    required
-                    aria-describedby="new-password-hint"
-                    aria-invalid={Boolean(passwordError && newPassword.length < 10)}
-                    className="pr-20"
-                    value={newPassword}
-                    onChange={(e) => {
-                      setPasswordError(null);
-                      setNewPassword(e.target.value);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="absolute top-1 right-1 h-8 px-2 text-xs text-[var(--text-secondary)]"
-                    aria-pressed={showNewPassword}
-                    aria-label={showNewPassword ? t.auth.hidePassword : t.auth.showPassword}
-                    onClick={() => setShowNewPassword((prev) => !prev)}
-                  >
-                    {showNewPassword ? (
-                      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>{showNewPassword ? t.auth.hidePassword : t.auth.showPassword}</span>
-                  </Button>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-password">{p.newPasswordLabel}</Label>
+                  <div className="relative">
+                    <Input
+                      ref={newPwdRef}
+                      id="new-password"
+                      name="newPassword"
+                      type={showNewPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      minLength={10}
+                      required
+                      aria-describedby="new-password-hint"
+                      aria-invalid={Boolean(passwordError && newPassword.length < 10)}
+                      className="pr-11"
+                      value={newPassword}
+                      onChange={(e) => {
+                        setPasswordError(null);
+                        setNewPassword(e.target.value);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
+                      aria-pressed={showNewPassword}
+                      aria-label={showNewPassword ? t.auth.hidePassword : t.auth.showPassword}
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
+                  <p id="new-password-hint" className="text-xs text-[var(--text-muted)]">
+                    {p.passwordRuleHint}
+                  </p>
+                  {newPassword.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {passwordChecks.map((check) => (
+                        <span
+                          key={check.key}
+                          className={
+                            check.met
+                              ? "inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--status-success-fg)]"
+                              : "inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]"
+                          }
+                        >
+                          {check.met ? <Check className="size-3" aria-hidden="true" /> : null}
+                          <span>{check.label}</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="confirm-new-password">{p.confirmPasswordLabel}</Label>
-                <div className="relative">
-                  <Input
-                    ref={confirmPwdRef}
-                    id="confirm-new-password"
-                    name="confirmNewPassword"
-                    type={showConfirmPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    minLength={10}
-                    required
-                    aria-invalid={Boolean(passwordError && confirmNewPassword !== newPassword)}
-                    className="pr-20"
-                    value={confirmNewPassword}
-                    onChange={(e) => {
-                      setPasswordError(null);
-                      setConfirmNewPassword(e.target.value);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="absolute top-1 right-1 h-8 px-2 text-xs text-[var(--text-secondary)]"
-                    aria-pressed={showConfirmPassword}
-                    aria-label={showConfirmPassword ? t.auth.hidePassword : t.auth.showPassword}
-                    onClick={() => setShowConfirmPassword((prev) => !prev)}
-                  >
-                    {showConfirmPassword ? (
-                      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>{showConfirmPassword ? t.auth.hidePassword : t.auth.showPassword}</span>
-                  </Button>
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirm-new-password">{p.confirmPasswordLabel}</Label>
+                  <div className="relative">
+                    <Input
+                      ref={confirmPwdRef}
+                      id="confirm-new-password"
+                      name="confirmNewPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      minLength={10}
+                      required
+                      aria-invalid={Boolean(passwordError && confirmNewPassword !== newPassword)}
+                      className="pr-11"
+                      value={confirmNewPassword}
+                      onChange={(e) => {
+                        setPasswordError(null);
+                        setConfirmNewPassword(e.target.value);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
+                      aria-pressed={showConfirmPassword}
+                      aria-label={showConfirmPassword ? t.auth.hidePassword : t.auth.showPassword}
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
+                  {confirmNewPassword.length > 0 ? (
+                    <p
+                      className={
+                        confirmNewPassword === newPassword
+                          ? "text-xs font-medium text-[var(--status-success-fg)]"
+                          : "text-xs font-medium text-[var(--status-danger-fg)]"
+                      }
+                    >
+                      {confirmNewPassword === newPassword
+                        ? "Passwords match"
+                        : "Passwords do not match"}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -503,13 +558,13 @@ export default function MyProfilePage() {
             <CardTitle className="text-base">{p.quickPreferencesTitle}</CardTitle>
             <CardDescription>{p.quickPreferencesDesc}</CardDescription>
           </div>
-          <span className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
+          <span className="erp-surface-subtle inline-flex items-center rounded-[var(--radius-pill)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
             {isSavingPreferences ? t.settings.savingPreferences : t.settings.preferencesSaved}
           </span>
         </CardHeader>
         <CardContent className="grid gap-3.5 md:grid-cols-3">
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
+            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
               {t.shell.layoutLabel}
             </p>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t.shell.layoutLabel}>
@@ -523,7 +578,7 @@ export default function MyProfilePage() {
                     aria-pressed={active}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ navigationLayout: opt.value })}
-                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
+                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-2 text-xs font-medium transition-colors ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
@@ -538,7 +593,7 @@ export default function MyProfilePage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
+            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
               {t.shell.themeLabel}
             </p>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t.shell.themeLabel}>
@@ -552,7 +607,7 @@ export default function MyProfilePage() {
                     aria-pressed={active}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ themeMode: opt.value })}
-                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
+                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-2 text-xs font-medium transition-colors ${
                       active
                         ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
@@ -567,19 +622,23 @@ export default function MyProfilePage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
+            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
               {t.shell.localeLabel}
             </p>
-            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={t.shell.localeLabel}>
+            <div
+              className="erp-segmented flex w-full gap-1"
+              role="group"
+              aria-label={t.shell.localeLabel}
+            >
               <button
                 type="button"
                 aria-pressed={preferences.locale === "EN"}
                 disabled={isSavingPreferences}
                 onClick={() => void updatePreferences({ locale: "EN" })}
-                className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-semibold transition-colors ${
                   preferences.locale === "EN"
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {preferences.locale === "EN" ? (
@@ -592,10 +651,10 @@ export default function MyProfilePage() {
                 aria-pressed={preferences.locale === "MY"}
                 disabled={isSavingPreferences}
                 onClick={() => void updatePreferences({ locale: "MY" })}
-                className={`font-myanmar flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs leading-relaxed font-semibold transition-colors ${
+                className={`font-myanmar flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs leading-relaxed font-semibold transition-colors ${
                   preferences.locale === "MY"
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {preferences.locale === "MY" ? (

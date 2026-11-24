@@ -2,13 +2,16 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, relativeLuminance } from "./contrast.js";
+import { compositedContrastRatio, contrastRatio, relativeLuminance } from "./contrast.js";
 import { generateFlutterTokensDart, generateWebTokensCss } from "./generators.js";
 import {
   componentSpecs,
+  DESIGN_SYSTEM_VERSION,
   designPrinciples,
   foundationSwatches,
+  materials,
   radii,
+  radiusTokenCatalog,
   semanticColors,
   spacing,
   touchTargets,
@@ -67,11 +70,34 @@ describe("@retail-erp/design-tokens", () => {
     expect(relativeLuminance(dark.surface)).toBeLessThan(relativeLuminance(dark.surfaceSubtle));
   });
 
-  it("enforces 4-based spatial scale, accessible touch floors, and Myanmar safe line height", () => {
+  it("enforces 4-based spatial scale, 8-step rounded geometry radii, accessible touch floors, and Myanmar safe line height", () => {
     for (const [key, value] of Object.entries(spacing)) {
       expect(value % 4, `spacing.${key} should be multiple of 4`).toBe(0);
     }
-    expect(radii.badge).toBe(999);
+    expect(radii.xs).toBe(6);
+    expect(radii.sm).toBe(10);
+    expect(radii.md).toBe(14);
+    expect(radii.lg).toBe(18);
+    expect(radii.xl).toBe(24);
+    expect(radii["2xl"]).toBe(28);
+    expect(radii.pill).toBe(9999);
+    expect(radii.circle).toBe("50%");
+    expect(radii.xs).toBeLessThan(radii.sm);
+    expect(radii.sm).toBeLessThan(radii.md);
+    expect(radii.md).toBeLessThan(radii.lg);
+    expect(radii.lg).toBeLessThan(radii.xl);
+    expect(radii.xl).toBeLessThan(radii["2xl"]);
+    expect(radii["2xl"]).toBeLessThan(radii.pill);
+    expect(radii.checkbox).toBe(radii.xs);
+    expect(radii.controlWeb).toBe(radii.sm);
+    expect(radii.control).toBe(radii.md);
+    expect(radii.button).toBe(radii.pill);
+    expect(radii.search).toBe(radii.pill);
+    expect(radii.card).toBe(radii.lg);
+    expect(radii.dialog).toBe(radii.xl);
+    expect(radii.sheet).toBe(radii["2xl"]);
+    expect(radii.badge).toBe(radii.pill);
+    expect(radiusTokenCatalog).toHaveLength(8);
     expect(touchTargets.webCoarsePx).toBeGreaterThanOrEqual(44);
     expect(touchTargets.mobileMinDp).toBeGreaterThanOrEqual(48);
     expect(typography.myanmarLineHeight).toBeGreaterThanOrEqual(1.55);
@@ -91,6 +117,7 @@ describe("@retail-erp/design-tokens", () => {
   });
 
   it("exposes the 5 approved foundation swatches with >= 3:1 Ocean Teal chart contrast", () => {
+    expect(DESIGN_SYSTEM_VERSION).toBe("3.0.0");
     expect(foundationSwatches.map((swatch) => swatch.hex)).toEqual([
       "#2D43D6",
       "#6898F9",
@@ -99,6 +126,54 @@ describe("@retail-erp/design-tokens", () => {
       "#283347",
     ]);
     expect(contrastRatio("#2A97A6", semanticColors.light.surface)).toBeGreaterThanOrEqual(3.0);
+  });
+
+  it("enforces bounded blur caps and >= 4.5:1 alpha-composited WCAG AA contrast for Liquid Mist materials", () => {
+    expect(materials.maxActiveBlurRegions).toBeLessThanOrEqual(2);
+    expect(materials.webMaxBlurPx).toBeLessThanOrEqual(16);
+    expect(materials.flutterMaxBlurSigma).toBeLessThanOrEqual(14);
+
+    for (const [modeName, scheme] of [
+      ["light", semanticColors.light],
+      ["dark", semanticColors.dark],
+    ] as const) {
+      const materialScheme = materials[modeName];
+      const underlays: ReadonlyArray<readonly [string, string]> = [
+        ["canvas", scheme.canvas],
+        ["surface", scheme.surface],
+        ["surfaceSubtle", scheme.surfaceSubtle],
+        ["primary", scheme.primary],
+        ["danger", scheme.danger],
+        ["textPrimary", scheme.textPrimary],
+      ];
+      const textTokens: ReadonlyArray<readonly [string, string]> = [
+        ["textPrimary", scheme.textPrimary],
+        ["textSecondary", scheme.textSecondary],
+        ["textMuted", scheme.textMuted],
+        ["accent", scheme.accent],
+      ];
+
+      for (const layerName of ["chrome", "floating", "overlay"] as const) {
+        const layer = materialScheme[layerName];
+        expect(layer.webBlurPx, `${modeName}.${layerName}.webBlurPx`).toBeLessThanOrEqual(
+          materials.webMaxBlurPx,
+        );
+        expect(
+          layer.flutterBlurSigma,
+          `${modeName}.${layerName}.flutterBlurSigma`,
+        ).toBeLessThanOrEqual(materials.flutterMaxBlurSigma);
+
+        for (const [underlayName, underlayHex] of underlays) {
+          for (const [textName, textHex] of textTokens) {
+            const ratio = compositedContrastRatio(textHex, layer.baseHex, layer.alpha, underlayHex);
+            expect(
+              ratio,
+              `${modeName}.${layerName} ${textName} over ${underlayName}`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
+    }
   });
 
   it("keeps generated Web CSS and Flutter Dart token artifacts synchronized with zero drift", () => {

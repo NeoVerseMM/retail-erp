@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { SELECT_FIELD_CLASSNAME } from "@/components/responsive-table";
+import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth, type ResetDemoWorkspaceDto, type WorkspaceMode } from "@/providers/auth-provider";
 
@@ -79,15 +79,14 @@ export function DemoResetDialog({ open, onClose, workspaceMode, onSuccess }: Dem
 
         <div className="space-y-1.5">
           <Label htmlFor="reset-workspace-preset">{t.settings.resetPresetLabel}</Label>
-          <select
+          <Select
             id="reset-workspace-preset"
-            className={SELECT_FIELD_CLASSNAME}
             value={preset}
             onChange={(e) => setPreset(e.target.value as ResetDemoWorkspaceDto["preset"])}
           >
             <option value="FULL_DEMO_DATA">{t.settings.presetFullDemo}</option>
             <option value="CLEAN_MASTER_ONLY">{t.settings.presetCleanMaster}</option>
-          </select>
+          </Select>
         </div>
 
         <div className="space-y-1.5">

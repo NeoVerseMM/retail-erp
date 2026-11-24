@@ -1,25 +1,24 @@
 "use client";
 
+import { compareDecimal, multiplyMoney, roundQuantity, sumMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpDown, Sliders } from "lucide-react";
+import { AlertTriangle, ArrowUpDown, Boxes, PackageX, Sliders, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
+  MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -29,6 +28,45 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type AdjustmentReason = "OPENING" | "COUNT_CORRECTION" | "DAMAGE" | "SHRINKAGE";
+type InventoryTab = "balances" | "movements";
+type MovementTypeFilter =
+  | ""
+  | "PURCHASE_IN"
+  | "SALE_OUT"
+  | "RETURN_IN"
+  | "ADJUSTMENT"
+  | "OPENING_BALANCE"
+  | "TRANSFER_IN"
+  | "TRANSFER_OUT";
+
+const MOVEMENT_TYPE_FILTERS: readonly {
+  readonly value: MovementTypeFilter;
+  readonly label: string;
+}[] = [
+  { value: "", label: "All Types" },
+  { value: "PURCHASE_IN", label: "Purchase In" },
+  { value: "SALE_OUT", label: "Sale Out" },
+  { value: "RETURN_IN", label: "Return In" },
+  { value: "ADJUSTMENT", label: "Adjustment" },
+  { value: "OPENING_BALANCE", label: "Opening" },
+  { value: "TRANSFER_IN", label: "Transfer In" },
+  { value: "TRANSFER_OUT", label: "Transfer Out" },
+];
+
+function computeLineStockValue(
+  quantityOnHand: string,
+  averageCost: string,
+  currencyScale: number,
+): string {
+  try {
+    if (compareDecimal(quantityOnHand, "0") <= 0) {
+      return multiplyMoney("0", "0", currencyScale);
+    }
+    return multiplyMoney(quantityOnHand, averageCost, currencyScale);
+  } catch {
+    return "0";
+  }
+}
 
 export default function AdminInventoryPage() {
   const queryClient = useQueryClient();
@@ -44,9 +82,20 @@ export default function AdminInventoryPage() {
   const currencyScale = session?.tenant?.currencyScale ?? 0;
   const quantityScale = useTenantQuantityScale();
 
+  const [activeTab, setActiveTab] = useState<InventoryTab>("balances");
   const [branchFilter, setBranchFilter] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [outOfStockOnly, setOutOfStockOnly] = useState(false);
+  const [balancesPage, setBalancesPage] = useState(1);
+
+  const [movementTypeFilter, setMovementTypeFilter] = useState<MovementTypeFilter>("");
+  const [ledgerProductFilter, setLedgerProductFilter] = useState<{
+    readonly id: string;
+    readonly label: string;
+  } | null>(null);
+  const [movementsPage, setMovementsPage] = useState(1);
+
   const [adjustDrawerOpen, setAdjustDrawerOpen] = useState(false);
 
   const [adjBranchId, setAdjBranchId] = useState("");
@@ -106,14 +155,14 @@ export default function AdminInventoryPage() {
   });
 
   const inventoryQuery = useQuery({
-    queryKey: ["inventory-balances", branchFilter, searchTerm, lowStockOnly],
+    queryKey: ["inventory-balances", branchFilter, searchTerm, lowStockOnly, balancesPage],
     enabled: canRead,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/inventory", {
         params: {
           query: {
-            page: 1,
-            limit: 50,
+            page: balancesPage,
+            limit: 25,
             sortOrder: "desc",
             lowStockOnly,
             ...(branchFilter ? { branchId: branchFilter } : {}),
@@ -129,16 +178,24 @@ export default function AdminInventoryPage() {
   });
 
   const movementsQuery = useQuery({
-    queryKey: ["inventory-movements", branchFilter],
+    queryKey: [
+      "inventory-movements",
+      branchFilter,
+      movementTypeFilter,
+      ledgerProductFilter?.id ?? "",
+      movementsPage,
+    ],
     enabled: canRead,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/inventory/movements", {
         params: {
           query: {
-            page: 1,
+            page: movementsPage,
             limit: 25,
             sortOrder: "desc",
             ...(branchFilter ? { branchId: branchFilter } : {}),
+            ...(movementTypeFilter ? { movementType: movementTypeFilter } : {}),
+            ...(ledgerProductFilter ? { productId: ledgerProductFilter.id } : {}),
           },
         },
       });
@@ -191,6 +248,23 @@ export default function AdminInventoryPage() {
     },
   });
 
+  function openHeaderAdjustmentDrawer(): void {
+    setReasonCode("OPENING");
+    setAdjUnitId("");
+    setAdjustDrawerOpen(true);
+  }
+
+  function openRowAdjustmentDrawer(branchId: string, productId: string): void {
+    setAdjBranchId(branchId);
+    setAdjProductId(productId);
+    setAdjUnitId("");
+    setReasonCode("COUNT_CORRECTION");
+    setQuantityDelta("");
+    setUnitCost("");
+    setNotes("");
+    setAdjustDrawerOpen(true);
+  }
+
   function handleAdjustmentSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
@@ -202,13 +276,77 @@ export default function AdminInventoryPage() {
     return <PermissionDeniedAlert permission="inventory.read" />;
   }
 
-  const balances = inventoryQuery.data?.data ?? [];
+  const allBalances = inventoryQuery.data?.data ?? [];
+  const visibleBalances = outOfStockOnly
+    ? allBalances.filter((bal) => {
+        try {
+          return compareDecimal(bal.quantityOnHand, "0") <= 0;
+        } catch {
+          return false;
+        }
+      })
+    : allBalances;
   const movements = movementsQuery.data?.data ?? [];
 
+  const totalBranchSkus = inventoryQuery.data?.meta.totalItems ?? allBalances.length;
+  const lowStockCount = allBalances.filter((bal) => bal.isLowStock).length;
+  const outOfStockCount = allBalances.filter((bal) => {
+    try {
+      return compareDecimal(bal.quantityOnHand, "0") <= 0;
+    } catch {
+      return false;
+    }
+  }).length;
+  const visibleStockValue = sumMoney(
+    allBalances.map((bal) =>
+      computeLineStockValue(bal.quantityOnHand, bal.averageCost, currencyScale),
+    ),
+    currencyScale,
+  );
+
+  // Lookup live balance inside drawer so operators see current stock & projected post-adjustment balance
+  const selectedBalance = allBalances.find(
+    (bal) => bal.branchId === effectiveAdjBranchId && bal.productId === effectiveAdjProductId,
+  );
+  const selectedConversion = selectedProductDetailQuery.data?.unitConversions?.find(
+    (conv) => conv.unitId === adjUnitId,
+  );
+  const conversionFactor = selectedConversion?.factorToBase ?? "1";
+  const baseUnitCode =
+    selectedProductDetailQuery.data?.baseUnitCode ?? selectedBalance?.baseUnitCode ?? "";
+
+  let convertedDeltaDisplay: string | null = null;
+  let projectedBalanceDisplay: string | null = null;
+  if (quantityDelta.trim()) {
+    try {
+      const converted = multiplyMoney(quantityDelta.trim(), conversionFactor, 4);
+      convertedDeltaDisplay = `${compareDecimal(converted, "0") > 0 ? "+" : ""}${formatQuantityDisplay(
+        roundQuantity(converted, quantityScale),
+        quantityScale,
+        baseUnitCode || undefined,
+      )}`;
+      if (selectedBalance) {
+        const currentDec = selectedBalance.quantityOnHand;
+        const projectedRaw = sumMoney([currentDec, converted], 4);
+        projectedBalanceDisplay = formatQuantityDisplay(
+          roundQuantity(projectedRaw, quantityScale),
+          quantityScale,
+          baseUnitCode || undefined,
+        );
+      }
+    } catch {
+      convertedDeltaDisplay = null;
+      projectedBalanceDisplay = null;
+    }
+  }
+
+  const balancesMeta = inventoryQuery.data?.meta;
+  const movementsMeta = movementsQuery.data?.meta;
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow={t.domains.supplyChain}
+        compact
         title={t.pages.inventory.title}
         subtitle={t.pages.inventory.subtitle}
         actions={
@@ -217,7 +355,7 @@ export default function AdminInventoryPage() {
               type="button"
               size="sm"
               data-testid="inventory-adjust-stock-button"
-              onClick={() => setAdjustDrawerOpen(true)}
+              onClick={openHeaderAdjustmentDrawer}
               className="gap-1.5"
             >
               <Sliders className="size-4" aria-hidden="true" />
@@ -241,24 +379,113 @@ export default function AdminInventoryPage() {
         </Alert>
       ) : null}
 
-      <FilterToolbar
-        searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchInputId="inv-search"
-        searchLabel="Search SKU or product"
-        searchPlaceholder="Filter balances by SKU or product name..."
-        summaryText={`${inventoryQuery.data?.meta.totalItems ?? balances.length} SKUs`}
-        filters={
-          <div className="flex flex-wrap items-center gap-2.5">
+      <MetricStrip
+        ariaLabel="Inventory summary metrics"
+        items={[
+          {
+            id: "total-skus",
+            label: "Branch SKUs",
+            value: totalBranchSkus,
+            detail: branchFilter ? "Filtered branch" : "Across branches",
+            icon: <Boxes className="size-4" />,
+            active: activeTab === "balances" && !lowStockOnly && !outOfStockOnly,
+            onClick: () => {
+              setActiveTab("balances");
+              setLowStockOnly(false);
+              setOutOfStockOnly(false);
+              setBalancesPage(1);
+            },
+          },
+          {
+            id: "low-stock",
+            label: "Low Stock Alerts",
+            value: lowStockCount,
+            detail: lowStockOnly ? "Filter active (click to clear)" : "At or below reorder",
+            tone: lowStockCount > 0 ? "warning" : "neutral",
+            icon: <AlertTriangle className="size-4" />,
+            active: lowStockOnly,
+            onClick: () => {
+              setActiveTab("balances");
+              setLowStockOnly((prev) => !prev);
+              setOutOfStockOnly(false);
+              setBalancesPage(1);
+            },
+          },
+          {
+            id: "out-of-stock",
+            label: "Out of Stock",
+            value: outOfStockCount,
+            detail: outOfStockOnly ? "Filter active (click to clear)" : "Zero or negative on-hand",
+            tone: outOfStockCount > 0 ? "danger" : "neutral",
+            icon: <PackageX className="size-4" />,
+            active: outOfStockOnly,
+            onClick: () => {
+              setActiveTab("balances");
+              setOutOfStockOnly((prev) => !prev);
+              setLowStockOnly(false);
+            },
+          },
+          {
+            id: "visible-wac-value",
+            label: "Visible Stock Value (WAC)",
+            value: formatMoneyDisplay(visibleStockValue, currencyScale, currency),
+            detail: `${allBalances.length} loaded rows`,
+            tone: "accent",
+            icon: <Wallet className="size-4" />,
+          },
+        ]}
+      />
+
+      <Card variant="worklist">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+          <div
+            className="erp-tablist max-w-full min-w-0"
+            role="tablist"
+            aria-label="Inventory views"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "balances"}
+              onClick={() => setActiveTab("balances")}
+              className="erp-tab"
+            >
+              <span>Stock Balances</span>
+              <span className="ml-1.5 text-[11px] font-medium opacity-75 tabular-nums">
+                ({totalBranchSkus})
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "movements"}
+              onClick={() => setActiveTab("movements")}
+              className="erp-tab flex items-center gap-1.5"
+            >
+              <ArrowUpDown className="size-3.5" aria-hidden="true" />
+              <span>Movement Ledger</span>
+              {movementsMeta ? (
+                <span className="text-[11px] font-medium opacity-75 tabular-nums">
+                  ({movementsMeta.totalItems})
+                </span>
+              ) : null}
+            </button>
+          </div>
+
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Label htmlFor="inv-branch-filter" className="sr-only">
               Branch
             </Label>
-            <select
+            <Select
               id="inv-branch-filter"
               aria-label="Branch"
-              className={`${SELECT_FIELD_CLASSNAME} w-44`}
+              className="w-full sm:w-52"
               value={branchFilter}
-              onChange={(event) => setBranchFilter(event.target.value)}
+              onChange={(event) => {
+                setBranchFilter(event.target.value);
+                setBalancesPage(1);
+                setMovementsPage(1);
+              }}
             >
               <option value="">{t.common.allBranches}</option>
               {(branchesQuery.data ?? []).map((branch) => (
@@ -266,184 +493,445 @@ export default function AdminInventoryPage() {
                   {branch.code} — {branch.name}
                 </option>
               ))}
-            </select>
-
-            <label className="erp-surface-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-              <input
-                type="checkbox"
-                checked={lowStockOnly}
-                onChange={(event) => setLowStockOnly(event.target.checked)}
-              />
-              <span>Low stock only</span>
-            </label>
+            </Select>
           </div>
-        }
-      />
+        </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle id="stock-balances-heading" className="text-base">
-            Stock Balances
-          </CardTitle>
-          <CardDescription>
-            Showing {balances.length} of {inventoryQuery.data?.meta.totalItems ?? 0} branch SKU
-            records.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {inventoryQuery.isLoading ? (
-            <TableSkeleton rows={6} columns={6} label={t.actions.loading} />
-          ) : balances.length === 0 ? (
-            <EmptyState
-              title={t.emptyStates.noRecords}
-              description={t.emptyStates.tryDifferentFilter}
-              actionLabel={canAdjust ? t.actions.adjustStock : undefined}
-              onAction={canAdjust ? () => setAdjustDrawerOpen(true) : undefined}
-            />
-          ) : (
-            <ResponsiveTableWrapper headingId="stock-balances-heading" mode="scroll">
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th>{t.table.branch}</th>
-                    <th>{t.table.sku}</th>
-                    <th>{t.table.name}</th>
-                    <th>On Hand</th>
-                    <th>Reorder</th>
-                    <th>WAC Cost</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {balances.map((bal) => (
-                    <tr key={bal.id}>
-                      <td
-                        data-label={t.table.branch}
-                        className="font-mono text-xs whitespace-nowrap"
-                      >
-                        {bal.branchCode}
-                      </td>
-                      <td
-                        data-label={t.table.sku}
-                        className="font-mono text-xs font-semibold whitespace-nowrap"
-                      >
-                        {bal.sku}
-                      </td>
-                      <td data-label={t.table.name}>{bal.productName}</td>
-                      <td data-label="On Hand" className="whitespace-nowrap">
-                        <div className="flex flex-wrap items-center gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
-                          <span>
-                            {formatQuantityDisplay(
-                              bal.quantityOnHand,
-                              quantityScale,
-                              bal.baseUnitCode,
-                            )}
-                          </span>
-                          {bal.isLowStock ? (
-                            <StatusBadge status="LOW_STOCK" label={localizeStatus("LOW_STOCK")} />
-                          ) : null}
-                        </div>
-                      </td>
-                      <td
-                        data-label="Reorder"
-                        className="font-mono text-xs whitespace-nowrap tabular-nums"
-                      >
-                        {formatQuantityDisplay(bal.reorderLevel, quantityScale, bal.baseUnitCode)}
-                      </td>
-                      <td
-                        data-label="WAC Cost"
-                        className="font-mono whitespace-nowrap tabular-nums"
-                      >
-                        {formatMoneyDisplay(bal.averageCost, currencyScale, currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
-          )}
-        </CardContent>
-      </Card>
+        {activeTab === "balances" ? (
+          <FilterToolbar
+            embedded
+            searchValue={searchTerm}
+            onSearchChange={(val) => {
+              setSearchTerm(val);
+              setBalancesPage(1);
+            }}
+            searchInputId="inv-search"
+            searchLabel="Search SKU or product"
+            searchPlaceholder="Filter balances by SKU or product name..."
+            summaryText={`Showing ${visibleBalances.length} of ${totalBranchSkus} SKUs`}
+            filters={
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={lowStockOnly}
+                  onClick={() => {
+                    setLowStockOnly((prev) => !prev);
+                    setOutOfStockOnly(false);
+                    setBalancesPage(1);
+                  }}
+                  className="erp-chip"
+                >
+                  Low stock only
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={outOfStockOnly}
+                  onClick={() => {
+                    setOutOfStockOnly((prev) => !prev);
+                    setLowStockOnly(false);
+                  }}
+                  className="erp-chip"
+                >
+                  Out of stock
+                </button>
+              </div>
+            }
+          />
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {MOVEMENT_TYPE_FILTERS.map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  aria-pressed={movementTypeFilter === opt.value}
+                  onClick={() => {
+                    setMovementTypeFilter(opt.value);
+                    setMovementsPage(1);
+                  }}
+                  className="erp-chip"
+                >
+                  {opt.label}
+                </button>
+              ))}
+              {ledgerProductFilter ? (
+                <button
+                  type="button"
+                  aria-pressed="true"
+                  onClick={() => {
+                    setLedgerProductFilter(null);
+                    setMovementsPage(1);
+                  }}
+                  className="erp-chip"
+                >
+                  SKU: {ledgerProductFilter.label} ×
+                </button>
+              ) : null}
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+              {movementsMeta?.totalItems ?? movements.length} ledger entries
+            </p>
+          </div>
+        )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle
-            id="stock-movements-heading"
-            className="flex items-center gap-2 text-sm sm:text-base"
-          >
-            <ArrowUpDown className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-            <span>Recent Stock Movements Ledger</span>
-          </CardTitle>
-          <CardDescription>
-            Immutable inventory ledger entries ordered newest first.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {movementsQuery.isLoading ? (
-            <TableSkeleton rows={5} columns={7} label={t.actions.loading} />
-          ) : movements.length === 0 ? (
-            <EmptyState title={t.common.noData} />
+        <CardContent className="p-0">
+          {activeTab === "balances" ? (
+            <>
+              <h2 id="stock-balances-heading" className="sr-only">
+                Stock Balances
+              </h2>
+              {inventoryQuery.isLoading ? (
+                <div className="p-4">
+                  <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+                </div>
+              ) : visibleBalances.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    title={t.emptyStates.noRecords}
+                    description={t.emptyStates.tryDifferentFilter}
+                    actionLabel={canAdjust ? t.actions.adjustStock : undefined}
+                    onAction={canAdjust ? openHeaderAdjustmentDrawer : undefined}
+                  />
+                </div>
+              ) : (
+                <>
+                  <ResponsiveTableWrapper
+                    headingId="stock-balances-heading"
+                    mode="scroll"
+                    flush
+                    stickyHeader
+                  >
+                    <table className="responsive-table">
+                      <thead>
+                        <tr>
+                          <th>{t.table.branch}</th>
+                          <th>{t.table.sku}</th>
+                          <th className="min-w-[170px]">{t.table.name}</th>
+                          <th>On Hand</th>
+                          <th>Reorder</th>
+                          <th>WAC Cost</th>
+                          <th>Stock Value</th>
+                          <th className="text-end">{t.table.actions}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleBalances.map((bal) => {
+                          const bilingual = formatBilingualName(
+                            bal.productName,
+                            bal.productNameSecondary,
+                          );
+                          const isOut = (() => {
+                            try {
+                              return compareDecimal(bal.quantityOnHand, "0") <= 0;
+                            } catch {
+                              return false;
+                            }
+                          })();
+                          const rowValue = computeLineStockValue(
+                            bal.quantityOnHand,
+                            bal.averageCost,
+                            currencyScale,
+                          );
+
+                          return (
+                            <tr key={bal.id}>
+                              <td
+                                data-label={t.table.branch}
+                                className="font-mono text-xs whitespace-nowrap"
+                              >
+                                {bal.branchCode}
+                              </td>
+                              <td
+                                data-label={t.table.sku}
+                                className="font-mono text-xs font-semibold whitespace-nowrap"
+                              >
+                                {bal.sku}
+                              </td>
+                              <td
+                                data-label={t.table.name}
+                                className="min-w-[170px] [overflow-wrap:break-word]"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-medium text-[var(--text-primary)]">
+                                    {bilingual.primary}
+                                  </p>
+                                  {bilingual.secondary ? (
+                                    <p className="truncate text-xs text-[var(--text-muted)]">
+                                      {bilingual.secondary}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td data-label="On Hand" className="whitespace-nowrap">
+                                <div className="flex flex-wrap items-center gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
+                                  <span
+                                    className={
+                                      isOut
+                                        ? "font-semibold text-[var(--status-danger-fg)]"
+                                        : bal.isLowStock
+                                          ? "font-semibold text-[var(--status-warning-fg)]"
+                                          : "font-medium text-[var(--text-primary)]"
+                                    }
+                                  >
+                                    {formatQuantityDisplay(
+                                      bal.quantityOnHand,
+                                      quantityScale,
+                                      bal.baseUnitCode,
+                                    )}
+                                  </span>
+                                  {bal.isLowStock ? (
+                                    <StatusBadge
+                                      status="LOW_STOCK"
+                                      label={localizeStatus("LOW_STOCK")}
+                                    />
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td
+                                data-label="Reorder"
+                                className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                              >
+                                {formatQuantityDisplay(
+                                  bal.reorderLevel,
+                                  quantityScale,
+                                  bal.baseUnitCode,
+                                )}
+                              </td>
+                              <td
+                                data-label="WAC Cost"
+                                className="font-mono text-xs whitespace-nowrap tabular-nums"
+                              >
+                                {formatMoneyDisplay(bal.averageCost, currencyScale, currency)}
+                              </td>
+                              <td
+                                data-label="Stock Value"
+                                className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                              >
+                                {formatMoneyDisplay(rowValue, currencyScale, currency)}
+                              </td>
+                              <td
+                                data-label={t.table.actions}
+                                className="whitespace-nowrap text-end"
+                              >
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setBranchFilter(bal.branchId);
+                                      setLedgerProductFilter({ id: bal.productId, label: bal.sku });
+                                      setMovementsPage(1);
+                                      setActiveTab("movements");
+                                    }}
+                                  >
+                                    Ledger
+                                  </Button>
+                                  {canAdjust ? (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() =>
+                                        openRowAdjustmentDrawer(bal.branchId, bal.productId)
+                                      }
+                                    >
+                                      Adjust
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </ResponsiveTableWrapper>
+
+                  {balancesMeta && balancesMeta.totalPages > 1 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                      <span className="tabular-nums">
+                        Page {balancesMeta.page} of {balancesMeta.totalPages} (
+                        {balancesMeta.totalItems} SKUs)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!balancesMeta.hasPreviousPage}
+                          onClick={() => setBalancesPage((p) => Math.max(1, p - 1))}
+                        >
+                          Previous
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!balancesMeta.hasNextPage}
+                          onClick={() => setBalancesPage((p) => p + 1)}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </>
           ) : (
-            <ResponsiveTableWrapper headingId="stock-movements-heading" mode="scroll">
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th>{t.table.date}</th>
-                    <th>{t.table.branch}</th>
-                    <th>{t.table.name}</th>
-                    <th>Type</th>
-                    <th>Delta</th>
-                    <th>Balance After</th>
-                    <th>Unit Cost</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {movements.map((mov) => (
-                    <tr key={mov.id}>
-                      <td
-                        data-label={t.table.date}
-                        className="text-xs text-[var(--text-secondary)]"
-                      >
-                        {new Date(mov.createdAt).toLocaleString()}
-                      </td>
-                      <td
-                        data-label={t.table.branch}
-                        className="font-mono text-xs whitespace-nowrap"
-                      >
-                        {mov.branchCode}
-                      </td>
-                      <td data-label={t.table.name}>
-                        <span className="font-mono text-xs whitespace-nowrap">{mov.sku}</span> —{" "}
-                        {mov.productName}
-                      </td>
-                      <td data-label="Type">
-                        <StatusBadge
-                          status={mov.movementType}
-                          label={localizeStatus(mov.movementType)}
-                        />
-                      </td>
-                      <td
-                        data-label="Delta"
-                        className="font-mono text-xs whitespace-nowrap tabular-nums"
-                      >
-                        {formatQuantityDisplay(mov.quantityDelta, quantityScale)}
-                      </td>
-                      <td
-                        data-label="Balance After"
-                        className="font-mono text-xs whitespace-nowrap tabular-nums"
-                      >
-                        {formatQuantityDisplay(mov.balanceAfter, quantityScale)}
-                      </td>
-                      <td
-                        data-label="Unit Cost"
-                        className="font-mono whitespace-nowrap tabular-nums"
-                      >
-                        {formatMoneyDisplay(mov.unitCost, currencyScale, currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
+            <>
+              <h2 id="stock-movements-heading" className="sr-only">
+                Recent Stock Movements Ledger
+              </h2>
+              {movementsQuery.isLoading ? (
+                <div className="p-4">
+                  <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+                </div>
+              ) : movements.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState title={t.common.noData} />
+                </div>
+              ) : (
+                <>
+                  <ResponsiveTableWrapper
+                    headingId="stock-movements-heading"
+                    mode="scroll"
+                    flush
+                    stickyHeader
+                  >
+                    <table className="responsive-table">
+                      <thead>
+                        <tr>
+                          <th>{t.table.date}</th>
+                          <th>{t.table.branch}</th>
+                          <th className="min-w-[170px]">{t.table.name}</th>
+                          <th>Type</th>
+                          <th>Delta</th>
+                          <th>Balance After</th>
+                          <th>Unit Cost</th>
+                          <th>Reference</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {movements.map((mov) => {
+                          const bilingual = formatBilingualName(
+                            mov.productName,
+                            mov.productNameSecondary,
+                          );
+                          const deltaSign = (() => {
+                            try {
+                              return compareDecimal(mov.quantityDelta, "0");
+                            } catch {
+                              return 0;
+                            }
+                          })();
+
+                          return (
+                            <tr key={mov.id}>
+                              <td
+                                data-label={t.table.date}
+                                className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                              >
+                                {new Date(mov.createdAt).toLocaleString()}
+                              </td>
+                              <td
+                                data-label={t.table.branch}
+                                className="font-mono text-xs whitespace-nowrap"
+                              >
+                                {mov.branchCode}
+                              </td>
+                              <td
+                                data-label={t.table.name}
+                                className="min-w-[170px] [overflow-wrap:break-word]"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-medium text-[var(--text-primary)]">
+                                    <span className="font-mono text-xs">{mov.sku}</span> —{" "}
+                                    {bilingual.primary}
+                                  </p>
+                                  {bilingual.secondary ? (
+                                    <p className="truncate text-xs text-[var(--text-muted)]">
+                                      {bilingual.secondary}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td data-label="Type">
+                                <StatusBadge
+                                  status={mov.movementType}
+                                  label={localizeStatus(mov.movementType)}
+                                />
+                              </td>
+                              <td
+                                data-label="Delta"
+                                className={
+                                  deltaSign > 0
+                                    ? "font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
+                                    : deltaSign < 0
+                                      ? "font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-danger-fg)] tabular-nums"
+                                      : "font-mono text-xs whitespace-nowrap tabular-nums"
+                                }
+                              >
+                                {deltaSign > 0 ? "+" : ""}
+                                {formatQuantityDisplay(mov.quantityDelta, quantityScale)}
+                              </td>
+                              <td
+                                data-label="Balance After"
+                                className="font-mono text-xs whitespace-nowrap tabular-nums"
+                              >
+                                {formatQuantityDisplay(mov.balanceAfter, quantityScale)}
+                              </td>
+                              <td
+                                data-label="Unit Cost"
+                                className="font-mono text-xs whitespace-nowrap tabular-nums"
+                              >
+                                {formatMoneyDisplay(mov.unitCost, currencyScale, currency)}
+                              </td>
+                              <td
+                                data-label="Reference"
+                                className="font-mono text-[11px] whitespace-nowrap text-[var(--text-muted)]"
+                              >
+                                {mov.referenceType}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </ResponsiveTableWrapper>
+
+                  {movementsMeta && movementsMeta.totalPages > 1 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                      <span className="tabular-nums">
+                        Page {movementsMeta.page} of {movementsMeta.totalPages} (
+                        {movementsMeta.totalItems} movements)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!movementsMeta.hasPreviousPage}
+                          onClick={() => setMovementsPage((p) => Math.max(1, p - 1))}
+                        >
+                          Previous
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!movementsMeta.hasNextPage}
+                          onClick={() => setMovementsPage((p) => p + 1)}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
@@ -455,13 +943,68 @@ export default function AdminInventoryPage() {
         description="Record opening stock (required unit cost), count corrections, or damage deductions in any converted packaging unit."
         testId="inventory-adjust-drawer"
         size="lg"
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-[var(--text-muted)]">
+              Positive additions require a unit cost; movement writes are atomic.
+            </span>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="ghost" onClick={() => setAdjustDrawerOpen(false)}>
+                {t.common.cancel}
+              </Button>
+              <Button
+                type="submit"
+                form="inventory-adjust-form"
+                disabled={adjustMutation.isPending}
+              >
+                {adjustMutation.isPending ? "Posting..." : "Submit Adjustment"}
+              </Button>
+            </div>
+          </div>
+        }
       >
-        <form onSubmit={handleAdjustmentSubmit} className="grid gap-3 sm:grid-cols-2">
+        <form
+          id="inventory-adjust-form"
+          onSubmit={handleAdjustmentSubmit}
+          className="grid gap-3.5 sm:grid-cols-2"
+        >
+          <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 sm:col-span-2">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">Current On Hand</p>
+              <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                {selectedBalance
+                  ? formatQuantityDisplay(
+                      selectedBalance.quantityOnHand,
+                      quantityScale,
+                      selectedBalance.baseUnitCode,
+                    )
+                  : "0.00 (no ledger row yet)"}
+              </p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">Current WAC</p>
+              <p className="font-mono text-sm font-medium text-[var(--text-secondary)] tabular-nums">
+                {selectedBalance
+                  ? formatMoneyDisplay(selectedBalance.averageCost, currencyScale, currency)
+                  : "—"}
+              </p>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                Base Delta / Projected
+              </p>
+              <p className="font-mono text-sm font-semibold text-[var(--accent-interactive)] tabular-nums">
+                {convertedDeltaDisplay
+                  ? `${convertedDeltaDisplay}${projectedBalanceDisplay ? ` → ${projectedBalanceDisplay}` : ""}`
+                  : "Enter delta"}
+              </p>
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="adj-branch">Branch</Label>
-            <select
+            <Select
               id="adj-branch"
-              className={SELECT_FIELD_CLASSNAME}
               value={effectiveAdjBranchId}
               onChange={(event) => setAdjBranchId(event.target.value)}
               required
@@ -471,14 +1014,13 @@ export default function AdminInventoryPage() {
                   {branch.code} — {branch.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="adj-product">Product</Label>
-            <select
+            <Select
               id="adj-product"
-              className={SELECT_FIELD_CLASSNAME}
               value={effectiveAdjProductId}
               onChange={(event) => {
                 setAdjProductId(event.target.value);
@@ -493,14 +1035,13 @@ export default function AdminInventoryPage() {
                   {product.baseUnitCode})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="adj-unit">Measurement Unit</Label>
-            <select
+            <Select
               id="adj-unit"
-              className={SELECT_FIELD_CLASSNAME}
               value={adjUnitId}
               onChange={(event) => setAdjUnitId(event.target.value)}
             >
@@ -514,14 +1055,13 @@ export default function AdminInventoryPage() {
                   {conv.unitCode} (× {formatQuantityDisplay(conv.factorToBase, quantityScale)})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="adj-reason">Reason</Label>
-            <select
+            <Select
               id="adj-reason"
-              className={SELECT_FIELD_CLASSNAME}
               value={reasonCode}
               onChange={(event) => setReasonCode(event.target.value as AdjustmentReason)}
             >
@@ -529,7 +1069,7 @@ export default function AdminInventoryPage() {
               <option value="COUNT_CORRECTION">Count Correction</option>
               <option value="DAMAGE">Damage Deduction</option>
               <option value="SHRINKAGE">Shrinkage</option>
-            </select>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
@@ -563,15 +1103,6 @@ export default function AdminInventoryPage() {
               onChange={(event) => setNotes(event.target.value)}
               placeholder="Initial physical shelf audit"
             />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
-            <Button type="button" variant="ghost" onClick={() => setAdjustDrawerOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={adjustMutation.isPending}>
-              {adjustMutation.isPending ? "Posting..." : "Submit Adjustment"}
-            </Button>
           </div>
         </form>
       </SlideOverDrawer>

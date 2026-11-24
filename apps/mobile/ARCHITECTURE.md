@@ -12,22 +12,24 @@
 ```text
 apps/mobile/lib/
 ├── core/
-│   ├── config/          # Environment flavor config (API base URL, timeouts)
-│   ├── network/         # Dio client, auth refresh interceptor, x-request-id, idempotency
-│   ├── router/          # GoRouter 18 configuration + auth/role route guards
-│   ├── security/        # flutter_secure_storage token manager
-│   ├── money/           # Decimal parsing/formatting utilities (no IEEE-754 double math; MMK 0-decimal display)
-│   └── errors/          # Typed Failure hierarchy mapped from ApiErrorEnvelope
+│   ├── config/          # Environment flavor config & dev server URL controller
+│   ├── di/              # Core Riverpod providers
+│   ├── errors/          # Typed Failure hierarchy mapped from ApiErrorEnvelope
+│   ├── format/          # Date formatter & Myanmar Unicode search normalization
+│   ├── l10n/            # English (EN) & Myanmar (MY) string localizations
+│   ├── logging/         # In-memory diagnostic & HTTP access logger
+│   ├── money/           # Decimal parsing/formatting utilities (no double math; MMK 0-decimal display)
+│   ├── network/         # Dio client, auth refresh interceptor, x-request-id, Idempotency-Key
+│   ├── offline/         # Tenant-scoped offline POS checkout queue
+│   ├── preferences/     # Server-persisted themeMode & locale controller (ADR-0009)
+│   ├── router/          # GoRouter configuration + auth/audience route guards
+│   ├── security/        # Secure token storage
+│   ├── theme/           # Generated tokens (app_tokens.g.dart), Semantic & Liquid Mist ThemeExtensions
+│   └── widgets/         # Mandatory shared component kit (AppCard, AppButton, AppGlassSurface, AppBottomSheetScaffold, etc.)
 └── features/
-    ├── auth/
-    │   ├── domain/      # Entities, repository interface, phone+passcode / staff login & refresh use cases
-    │   ├── data/        # DTOs, remote data source, repository implementation
-    │   └── presentation/# Riverpod providers/notifiers, phone+passcode screen, widgets
-    ├── portal/          # Customer invoices, receipts, outstanding balance & loyalty ledger (/api/v1/portal/*)
-    ├── pos/             # Optional staff mobile POS (Milestone 6A)
-    ├── inventory/
-    ├── customers/
-    └── invoices_receipts/
+    ├── auth/            # Phone+Passcode / Staff login, tenant switcher & refresh use cases
+    ├── portal/          # Customer Portal (Overview, Invoices, Receipts, Loyalty -> /api/v1/portal/*)
+    └── staff/           # Staff Mobile workspace (POS Counter, Stock Inventory, Invoices, Receipts)
 ```
 
 ## Mandatory Rules

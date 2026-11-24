@@ -4,7 +4,6 @@ import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_bilingual_name.dart';
-import 'app_card.dart';
 import 'app_layout_primitives.dart';
 
 /// Returns a trimmed [candidate] string only when it is non-empty and not a
@@ -153,9 +152,13 @@ class AppReceiptWalletCard extends StatelessWidget {
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
 
-    return AppCard(
-      backgroundColor: colors.surfaceSubtle,
+    return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        border: Border.all(color: colors.border, width: 1),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

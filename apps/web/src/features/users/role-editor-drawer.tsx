@@ -1,12 +1,14 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Lock, Search, ShieldCheck } from "lucide-react";
-import { useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { Lock, ShieldCheck } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SearchInput } from "@/components/ui/search-input";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -31,20 +33,22 @@ interface RoleEditorDrawerProps {
 }
 
 interface RoleEditorFormProps {
+  readonly formId: string;
   readonly mode: "create" | "edit" | "view";
   readonly role: RoleItemDto | null;
   readonly permissions: readonly PermissionItemDto[];
   readonly permissionsLoading: boolean;
-  readonly onClose: () => void;
+  readonly onPendingChange: (pending: boolean) => void;
   readonly onSaved: (role: RoleItemDto, action: "created" | "updated") => void;
 }
 
 function RoleEditorForm({
+  formId,
   mode,
   role,
   permissions,
   permissionsLoading,
-  onClose,
+  onPendingChange,
   onSaved,
 }: RoleEditorFormProps) {
   const queryClient = useQueryClient();
@@ -125,6 +129,11 @@ function RoleEditorForm({
     },
   });
 
+  useEffect(() => {
+    onPendingChange(saveMutation.isPending);
+    return () => onPendingChange(false);
+  }, [onPendingChange, saveMutation.isPending]);
+
   function togglePermission(code: string): void {
     if (isReadOnly) {
       return;
@@ -198,7 +207,13 @@ function RoleEditorForm({
         : `${sp.roleDrawerEditTitle}${role ? ` — ${role.name}` : ""}`;
 
   return (
-    <form aria-labelledby={formTitleId} onSubmit={handleSubmit} noValidate className="space-y-3.5">
+    <form
+      id={formId}
+      aria-labelledby={formTitleId}
+      onSubmit={handleSubmit}
+      noValidate
+      className="space-y-4"
+    >
       <h3 id={formTitleId} className="sr-only">
         {formAccessibleTitle}
       </h3>
@@ -253,7 +268,7 @@ function RoleEditorForm({
             }}
           />
           {fieldErrors.name ? (
-            <p id="role-editor-name-error" className="text-xs text-red-700 dark:text-red-400">
+            <p id="role-editor-name-error" className="text-xs text-[var(--status-danger-fg)]">
               {fieldErrors.name}
             </p>
           ) : null}
@@ -288,7 +303,7 @@ function RoleEditorForm({
             }}
           />
           {fieldErrors.maxDiscountPercent ? (
-            <p id="role-editor-discount-error" className="text-xs text-red-700 dark:text-red-400">
+            <p id="role-editor-discount-error" className="text-xs text-[var(--status-danger-fg)]">
               {fieldErrors.maxDiscountPercent}
             </p>
           ) : (
@@ -321,7 +336,7 @@ function RoleEditorForm({
           {fieldErrors.description ? (
             <p
               id="role-editor-description-error"
-              className="text-xs text-red-700 dark:text-red-400"
+              className="text-xs text-[var(--status-danger-fg)]"
             >
               {fieldErrors.description}
             </p>
@@ -330,44 +345,45 @@ function RoleEditorForm({
       </div>
 
       <section className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-            {selectedSet.size} / {permissions.length} {sp.permissionsSelectedSummary}
-          </p>
-          {!isReadOnly ? (
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setSelectedCodes(permissions.map((p) => p.code))}
-              >
-                {sp.selectAllPermissions}
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedCodes([])}>
-                {sp.clearAllPermissions}
-              </Button>
-            </div>
-          ) : null}
-        </div>
+        <div className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+              {selectedSet.size} / {permissions.length} {sp.permissionsSelectedSummary}
+            </p>
+            {!isReadOnly ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelectedCodes(permissions.map((p) => p.code))}
+                >
+                  {sp.selectAllPermissions}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setSelectedCodes([])}
+                >
+                  {sp.clearAllPermissions}
+                </Button>
+              </div>
+            ) : null}
+          </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="role-editor-perm-search" className="sr-only">
-            {sp.permissionSearchLabel}
-          </Label>
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--text-muted)]"
-              aria-hidden="true"
-            />
-            <Input
+          <div>
+            <Label htmlFor="role-editor-perm-search" className="sr-only">
+              {sp.permissionSearchLabel}
+            </Label>
+            <SearchInput
               id="role-editor-perm-search"
               name="permissionSearch"
-              type="search"
               placeholder={sp.permissionSearchPlaceholder}
               value={permSearch}
               onChange={(event) => setPermSearch(event.target.value)}
-              className="pl-9"
+              onClear={() => setPermSearch("")}
+              clearLabel="Clear permission search"
             />
           </div>
         </div>
@@ -375,7 +391,7 @@ function RoleEditorForm({
         {permissionsLoading ? (
           <p className="py-4 text-sm text-[var(--text-muted)]">{t.actions.loading}</p>
         ) : groupedDomains.length === 0 ? (
-          <p className="rounded-md border border-dashed border-[var(--border-default)] p-4 text-center text-sm text-[var(--text-muted)]">
+          <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] p-4 text-center text-sm text-[var(--text-muted)]">
             {sp.noMatchingPermissions}
           </p>
         ) : (
@@ -392,7 +408,7 @@ function RoleEditorForm({
                 <fieldset
                   key={group.key}
                   data-testid={`perm-group-${group.key}`}
-                  className="rounded-lg erp-surface-subtle p-2.5"
+                  className="erp-surface-subtle rounded-[var(--radius-md)] p-2.5"
                 >
                   <legend className="px-1 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
                     {groupLabel}
@@ -400,10 +416,8 @@ function RoleEditorForm({
 
                   <div className="mb-2 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
                     <div className="flex items-center gap-2.5">
-                      <input
+                      <Checkbox
                         id={groupToggleId}
-                        type="checkbox"
-                        className="erp-checkbox"
                         disabled={isReadOnly}
                         checked={allSelected}
                         ref={(el) => {
@@ -432,13 +446,12 @@ function RoleEditorForm({
                       return (
                         <div
                           key={perm.code}
-                          className="flex items-start gap-2.5 rounded-md px-2 py-1 hover:bg-[var(--bg-surface-muted)]"
+                          className="flex items-start gap-2.5 rounded-[var(--radius-control-web)] px-2 py-1 hover:bg-[var(--bg-surface-muted)]"
                         >
-                          <input
+                          <Checkbox
                             id={inputId}
                             name="permissionCodes"
-                            type="checkbox"
-                            className="erp-checkbox mt-3"
+                            className="mt-3"
                             disabled={isReadOnly}
                             checked={checked}
                             onChange={() => togglePermission(perm.code)}
@@ -464,25 +477,6 @@ function RoleEditorForm({
           </div>
         )}
       </section>
-
-      <div className="flex justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
-        <Button type="button" variant="outline" onClick={onClose}>
-          {isReadOnly ? t.common.close : t.common.cancel}
-        </Button>
-        {!isReadOnly ? (
-          <Button
-            type="submit"
-            data-testid="role-editor-submit"
-            disabled={saveMutation.isPending || permissionsLoading}
-          >
-            {saveMutation.isPending
-              ? sp.savingRole
-              : mode === "create"
-                ? sp.createRoleSubmitButton
-                : sp.saveRoleButton}
-          </Button>
-        ) : null}
-      </div>
     </form>
   );
 }
@@ -498,6 +492,8 @@ export function RoleEditorDrawer({
 }: RoleEditorDrawerProps) {
   const { t } = useI18n();
   const sp = t.staffPermissions;
+  const formId = useId();
+  const [isSaving, setIsSaving] = useState(false);
 
   const isOwnerRole = Boolean(role && isProtectedOwnerRole(role));
   const isReadOnly = mode === "view" || isOwnerRole;
@@ -524,15 +520,37 @@ export function RoleEditorDrawer({
       description={drawerDescription}
       size="lg"
       testId="role-editor-drawer"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            {isReadOnly ? t.common.close : t.common.cancel}
+          </Button>
+          {!isReadOnly ? (
+            <Button
+              type="submit"
+              form={formId}
+              data-testid="role-editor-submit"
+              disabled={isSaving || permissionsLoading}
+            >
+              {isSaving
+                ? sp.savingRole
+                : mode === "create"
+                  ? sp.createRoleSubmitButton
+                  : sp.saveRoleButton}
+            </Button>
+          ) : null}
+        </div>
+      }
     >
       {open ? (
         <RoleEditorForm
           key={`${mode}:${role?.id ?? "new"}:${role?.updatedAt ?? ""}`}
+          formId={formId}
           mode={mode}
           role={role}
           permissions={permissions}
           permissionsLoading={permissionsLoading}
-          onClose={onClose}
+          onPendingChange={setIsSaving}
           onSaved={onSaved}
         />
       ) : null}

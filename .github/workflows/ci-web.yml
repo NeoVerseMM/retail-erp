@@ -51,6 +51,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Verify cross-platform design token sync
+        run: pnpm --filter @retail-erp/design-tokens check:sync
+
       - name: Build shared packages and Next.js Web
         run: pnpm turbo run build --filter=@retail-erp/web...
 

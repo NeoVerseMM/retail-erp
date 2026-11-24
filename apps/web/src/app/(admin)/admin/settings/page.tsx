@@ -2,18 +2,31 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, Plus, RotateCcw, ShieldCheck, Store } from "lucide-react";
+import {
+  Hash,
+  Layers,
+  Lock,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Sliders,
+  Store,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/erp-ui";
 import { DemoResetDialog } from "@/components/erp-shell/demo-reset-dialog";
-import { ResponsiveTableWrapper, SELECT_FIELD_CLASSNAME } from "@/components/responsive-table";
+import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
 import { RoleEditorDrawer } from "@/features/users/role-editor-drawer";
 import { isProtectedOwnerRole, type RoleItemDto } from "@/features/users/permission-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -503,9 +516,25 @@ export default function AdminSettingsPage() {
     );
   });
 
+  const anchorItems = [
+    { href: "#settings-shop-profile", label: sp.jumpLabel, icon: Store },
+    { href: "#settings-preferences", label: t.settings.personalPreferencesTitle, icon: Sliders },
+    { href: "#settings-workspaces", label: t.settings.workspacesTitle, icon: Layers },
+    ...(canReadSettings
+      ? [
+          { href: "#settings-fiscal", label: t.settings.fiscalSectionLabel, icon: ShieldCheck },
+          { href: "#settings-sequences", label: t.settings.sequencesSectionLabel, icon: Hash },
+        ]
+      : []),
+    ...(canReadRoles
+      ? [{ href: "#settings-roles", label: t.settings.rolesSectionLabel, icon: Users }]
+      : []),
+  ];
+
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       <PageHeader
+        compact
         eyebrow={t.domains.admin}
         title={t.pages.settings.title}
         subtitle={t.pages.settings.subtitle}
@@ -514,56 +543,13 @@ export default function AdminSettingsPage() {
       <div
         role="region"
         aria-label="Settings sections"
-        className="erp-surface-card flex flex-wrap items-center gap-1.5 rounded-xl px-2.5 py-2"
+        className="erp-surface-card flex flex-wrap items-center gap-1.5 rounded-[var(--radius-card)] px-3 py-2 lg:hidden"
       >
-        <a
-          href="#settings-shop-profile"
-          data-erp-control="true"
-          className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)]"
-        >
-          {sp.jumpLabel}
-        </a>
-        <a
-          href="#settings-preferences"
-          data-erp-control="true"
-          className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)]"
-        >
-          {t.settings.personalPreferencesTitle}
-        </a>
-        <a
-          href="#settings-workspaces"
-          data-erp-control="true"
-          className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)]"
-        >
-          {t.settings.workspacesTitle}
-        </a>
-        {canReadSettings ? (
-          <>
-            <a
-              href="#settings-fiscal"
-              data-erp-control="true"
-              className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)]"
-            >
-              Fiscal &amp; Operational
-            </a>
-            <a
-              href="#settings-sequences"
-              data-erp-control="true"
-              className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)]"
-            >
-              Number Sequences
-            </a>
-          </>
-        ) : null}
-        {canReadRoles ? (
-          <a
-            href="#settings-roles"
-            data-erp-control="true"
-            className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)]"
-          >
-            Staff Roles
+        {anchorItems.map((item) => (
+          <a key={item.href} href={item.href} data-erp-control="true" className="erp-chip">
+            {item.label}
           </a>
-        ) : null}
+        ))}
       </div>
 
       {feedbackError ? (
@@ -579,989 +565,1067 @@ export default function AdminSettingsPage() {
         </Alert>
       ) : null}
 
-      {/* 0. Current Shop Profile & Receipt Branding */}
-      <Card id="settings-shop-profile" data-testid="shop-profile-card">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Store className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-            <span>{sp.cardTitle}</span>
-          </CardTitle>
-          <CardDescription>{sp.cardDesc}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3.5">
-          {!canWriteSettings ? (
-            <p className="erp-surface-subtle rounded-md px-3 py-2 text-xs text-[var(--text-secondary)]">
-              {sp.readOnlyHint}
-            </p>
-          ) : null}
-
-          {shopProfileQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>Shop profile unavailable</AlertTitle>
-              <AlertDescription>{shopProfileQuery.error.message}</AlertDescription>
-            </Alert>
-          ) : (
-            <div className="grid gap-3.5 xl:grid-cols-12 xl:items-start">
-              <form
-                data-testid="shop-profile-form"
-                onSubmit={handleSaveShopProfileSubmit}
-                className="space-y-3 xl:col-span-8"
-              >
-                <fieldset className="erp-surface-subtle space-y-2 rounded-lg p-3">
-                  <legend className="px-1 text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-                    {sp.identityGroupTitle}
-                  </legend>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-name">{sp.nameLabel}</Label>
-                      <Input
-                        id="shop-name"
-                        name="name"
-                        required
-                        maxLength={120}
-                        disabled={!canWriteSettings}
-                        value={shopName}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, name: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-name-secondary">{sp.nameSecondaryLabel}</Label>
-                      <Input
-                        id="shop-name-secondary"
-                        name="nameSecondary"
-                        maxLength={160}
-                        disabled={!canWriteSettings}
-                        className="font-myanmar"
-                        value={shopNameSecondary}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, nameSecondary: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-tagline">{sp.taglineLabel}</Label>
-                      <Input
-                        id="shop-tagline"
-                        name="tagline"
-                        maxLength={200}
-                        disabled={!canWriteSettings}
-                        value={shopTagline}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, tagline: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-timezone">{sp.timezoneLabel}</Label>
-                      <select
-                        id="shop-timezone"
-                        name="timezone"
-                        disabled={!canWriteSettings}
-                        className={SELECT_FIELD_CLASSNAME}
-                        value={shopTimezone}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, timezone: e.target.value }))
-                        }
-                      >
-                        {timezoneOptions.map((tz) => (
-                          <option key={tz} value={tz}>
-                            {tz}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </fieldset>
-
-                <fieldset className="erp-surface-subtle space-y-2 rounded-lg p-3">
-                  <legend className="px-1 text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-                    {sp.contactGroupTitle}
-                  </legend>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-phone">{sp.phoneLabel}</Label>
-                      <Input
-                        id="shop-phone"
-                        name="phone"
-                        type="tel"
-                        maxLength={40}
-                        disabled={!canWriteSettings}
-                        value={shopPhone}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, phone: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-email">{sp.emailLabel}</Label>
-                      <Input
-                        id="shop-email"
-                        name="email"
-                        type="email"
-                        maxLength={120}
-                        disabled={!canWriteSettings}
-                        value={shopEmail}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, email: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5 sm:col-span-2">
-                      <Label htmlFor="shop-address">{sp.addressLabel}</Label>
-                      <Input
-                        id="shop-address"
-                        name="address"
-                        maxLength={240}
-                        disabled={!canWriteSettings}
-                        value={shopAddress}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, address: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-tax-id">{sp.taxIdLabel}</Label>
-                      <Input
-                        id="shop-tax-id"
-                        name="taxId"
-                        maxLength={80}
-                        disabled={!canWriteSettings}
-                        value={shopTaxId}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, taxId: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-facebook">{sp.facebookLabel}</Label>
-                      <Input
-                        id="shop-facebook"
-                        name="facebookPage"
-                        maxLength={120}
-                        disabled={!canWriteSettings}
-                        value={shopFacebookPage}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, facebookPage: e.target.value }))
-                        }
-                      />
-                    </div>
-                  </div>
-                </fieldset>
-
-                <fieldset className="erp-surface-subtle space-y-2 rounded-lg p-3">
-                  <legend className="px-1 text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-                    {sp.walletsGroupTitle}
-                  </legend>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-kbzpay-phone">{sp.kbzPayPhoneLabel}</Label>
-                      <Input
-                        id="shop-kbzpay-phone"
-                        name="kbzPayPhone"
-                        type="tel"
-                        maxLength={40}
-                        disabled={!canWriteSettings}
-                        value={shopKbzPayPhone}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, kbzPayPhone: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-kbzpay-name">{sp.kbzPayNameLabel}</Label>
-                      <Input
-                        id="shop-kbzpay-name"
-                        name="kbzPayName"
-                        maxLength={120}
-                        disabled={!canWriteSettings}
-                        value={shopKbzPayName}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, kbzPayName: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-wavepay-phone">{sp.wavePayPhoneLabel}</Label>
-                      <Input
-                        id="shop-wavepay-phone"
-                        name="wavePayPhone"
-                        type="tel"
-                        maxLength={40}
-                        disabled={!canWriteSettings}
-                        value={shopWavePayPhone}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, wavePayPhone: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-wavepay-name">{sp.wavePayNameLabel}</Label>
-                      <Input
-                        id="shop-wavepay-name"
-                        name="wavePayName"
-                        maxLength={120}
-                        disabled={!canWriteSettings}
-                        value={shopWavePayName}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, wavePayName: e.target.value }))
-                        }
-                      />
-                    </div>
-                  </div>
-                </fieldset>
-
-                <fieldset className="erp-surface-subtle space-y-2 rounded-lg p-3">
-                  <legend className="px-1 text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-                    {sp.receiptNotesGroupTitle}
-                  </legend>
-                  <div className="grid gap-2.5">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-receipt-header">{sp.receiptHeaderNoteLabel}</Label>
-                      <Input
-                        id="shop-receipt-header"
-                        name="receiptHeaderNote"
-                        maxLength={240}
-                        disabled={!canWriteSettings}
-                        value={shopReceiptHeaderNote}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, receiptHeaderNote: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="shop-receipt-footer">{sp.receiptFooterNoteLabel}</Label>
-                      <Input
-                        id="shop-receipt-footer"
-                        name="receiptFooterNote"
-                        maxLength={500}
-                        disabled={!canWriteSettings}
-                        value={shopReceiptFooterNote}
-                        onChange={(e) =>
-                          setShopDraft((prev) => ({ ...prev, receiptFooterNote: e.target.value }))
-                        }
-                      />
-                    </div>
-                  </div>
-                </fieldset>
-
-                {canWriteSettings ? (
-                  <Button
-                    type="submit"
-                    data-testid="save-shop-profile-button"
-                    className="min-h-[44px]"
-                    disabled={updateShopProfileMutation.isPending}
-                  >
-                    {updateShopProfileMutation.isPending ? sp.savingButton : sp.saveButton}
-                  </Button>
-                ) : null}
-              </form>
-
-              {/* Compact Live Receipt Header Preview */}
-              <div
-                data-testid="shop-receipt-preview"
-                className="erp-surface-subtle rounded-[var(--radius-card)] p-3 text-xs xl:col-span-4"
-              >
-                <p className="mb-2 text-xs font-medium text-[var(--text-muted)]">
-                  {sp.previewTitle}
-                </p>
-                <div className="space-y-1.5 rounded-[var(--radius-control)] border border-dashed border-[var(--border-default)] bg-[var(--bg-surface)] p-3 text-center text-[var(--text-secondary)]">
-                  <p className="text-sm font-bold text-[var(--text-primary)]">
-                    {shopName || "Duwun Star"}
-                  </p>
-                  {shopNameSecondary ? (
-                    <p className="font-myanmar text-xs font-semibold text-[var(--text-secondary)]">
-                      {shopNameSecondary}
-                    </p>
-                  ) : null}
-                  {shopTagline.trim() &&
-                  !areEquivalentBilingualLabels(shopTagline, shopNameSecondary) ? (
-                    <p className="text-[11px] text-[var(--text-secondary)]">{shopTagline}</p>
-                  ) : null}
-                  {shopReceiptHeaderNote ? (
-                    <p className="erp-surface-subtle rounded px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                      {shopReceiptHeaderNote}
-                    </p>
-                  ) : null}
-                  <div className="space-y-0.5 pt-1 text-[11px] text-[var(--text-muted)]">
-                    {shopAddress ? <p>{shopAddress}</p> : null}
-                    {shopPhone ? <p>Tel: {shopPhone}</p> : null}
-                    {shopTaxId ? <p>Reg / Tax: {shopTaxId}</p> : null}
-                    {shopFacebookPage ? <p>{shopFacebookPage}</p> : null}
-                  </div>
-                  {shopKbzPayPhone || shopWavePayPhone ? (
-                    <div className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-left text-[11px]">
-                      <p className="font-semibold text-[var(--text-secondary)]">
-                        {sp.previewWalletHeading}
-                      </p>
-                      {shopKbzPayPhone ? (
-                        <p className="font-mono text-[var(--text-secondary)]">
-                          KBZPay: {shopKbzPayPhone}
-                          {shopKbzPayName ? ` (${shopKbzPayName})` : ""}
-                        </p>
-                      ) : null}
-                      {shopWavePayPhone ? (
-                        <p className="font-mono text-[var(--text-secondary)]">
-                          WavePay: {shopWavePayPhone}
-                          {shopWavePayName ? ` (${shopWavePayName})` : ""}
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {shopReceiptFooterNote ? (
-                    <p className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] italic text-[var(--text-muted)]">
-                      {shopReceiptFooterNote}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 1. My Personal ERP Preferences (Accessible to ALL authenticated staff) */}
-      <Card id="settings-preferences" data-testid="personal-preferences-card">
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle>{t.settings.personalPreferencesTitle}</CardTitle>
-            <CardDescription>{t.settings.personalPreferencesDesc}</CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {canReadSettings ? (
-              <Button asChild variant="outline" size="sm" data-testid="open-design-system-link">
-                <Link href="/admin/design-system">{t.nav.designSystem}</Link>
-              </Button>
-            ) : null}
-            <span className="erp-surface-subtle inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-              {isSaving ? t.settings.savingPreferences : t.settings.preferencesSaved}
-            </span>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
-            <div className="space-y-1.5">
-              <Label htmlFor="pref-nav-layout">{t.settings.navigationLayoutLabel}</Label>
-              <select
-                id="pref-nav-layout"
-                data-testid="pref-navigation-layout"
-                className={SELECT_FIELD_CLASSNAME}
-                value={preferences.navigationLayout}
-                onChange={(e) =>
-                  void updatePreferences({
-                    navigationLayout: e.target.value as NavigationLayout,
-                  })
-                }
-              >
-                <option value="DRAWER">{t.shell.layoutOptions.DRAWER}</option>
-                <option value="TOP_MENU">{t.shell.layoutOptions.TOP_MENU}</option>
-                <option value="TILES">{t.shell.layoutOptions.TILES}</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="pref-theme-mode">{t.settings.themeModeLabel}</Label>
-              <select
-                id="pref-theme-mode"
-                data-testid="pref-theme-mode"
-                className={SELECT_FIELD_CLASSNAME}
-                value={preferences.themeMode}
-                onChange={(e) =>
-                  void updatePreferences({ themeMode: e.target.value as ThemePreference })
-                }
-              >
-                <option value="LIGHT">{t.shell.themeOptions.LIGHT}</option>
-                <option value="DARK">{t.shell.themeOptions.DARK}</option>
-                <option value="SYSTEM">
-                  {t.shell.themeOptions.SYSTEM} ({systemTheme === "DARK" ? "Dark" : "Light"})
-                </option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="pref-locale">{t.settings.languageLabel}</Label>
-              <select
-                id="pref-locale"
-                data-testid="pref-locale"
-                className={SELECT_FIELD_CLASSNAME}
-                value={preferences.locale}
-                onChange={(e) => void updatePreferences({ locale: e.target.value as AppLocale })}
-              >
-                <option value="EN">English (EN)</option>
-                <option value="MY">မြန်မာ (MY)</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="pref-table-density">{t.settings.tableDensityLabel}</Label>
-              <select
-                id="pref-table-density"
-                data-testid="pref-table-density"
-                className={SELECT_FIELD_CLASSNAME}
-                value={preferences.tableDensity}
-                onChange={(e) =>
-                  void updatePreferences({ tableDensity: e.target.value as TableDensity })
-                }
-              >
-                <option value="COMFORTABLE">{t.settings.densityOptions.COMFORTABLE}</option>
-                <option value="COMPACT">{t.settings.densityOptions.COMPACT}</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="pref-default-ws">{t.settings.defaultWorkspaceLabel}</Label>
-              <select
-                id="pref-default-ws"
-                data-testid="pref-default-workspace"
-                className={SELECT_FIELD_CLASSNAME}
-                value={preferences.defaultWorkspaceMode}
-                onChange={(e) =>
-                  void updatePreferences({
-                    defaultWorkspaceMode: e.target.value as WorkspaceMode,
-                  })
-                }
-              >
-                <option value="LIVE">{t.settings.workspaceModeLive}</option>
-                <option value="UAT">{t.settings.workspaceModeUat}</option>
-                <option value="DEMO">{t.settings.workspaceModeDemo}</option>
-              </select>
-            </div>
-          </div>
-
-          <label
-            htmlFor="pref-sidebar-collapsed"
-            className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"
-          >
-            <input
-              id="pref-sidebar-collapsed"
-              type="checkbox"
-              checked={preferences.sidebarCollapsed}
-              onChange={(e) => void updatePreferences({ sidebarCollapsed: e.target.checked })}
-            />
-            {t.settings.sidebarCollapsedLabel}
-          </label>
-        </CardContent>
-      </Card>
-
-      {/* 2. Environment Workspaces & Demo Reset */}
-      <Card id="settings-workspaces" data-testid="workspaces-card">
-        <CardHeader>
-          <CardTitle>{t.settings.workspacesTitle}</CardTitle>
-          <CardDescription>{t.settings.workspacesDesc}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3.5">
-          <div className="grid gap-2.5 md:grid-cols-3">
-            {(session?.memberships ?? [])
-              .filter((m) => m.status === "ACTIVE" && m.tenantStatus !== "SUSPENDED")
-              .map((membership) => {
-                const isCurrent = membership.tenantId === activeTenant?.id;
-                const badgeClass =
-                  membership.workspaceMode === "DEMO"
-                    ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
-                    : membership.workspaceMode === "UAT"
-                      ? "bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"
-                      : "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]";
-                return (
-                  <div
-                    key={membership.membershipId}
-                    data-testid={`workspace-card-${membership.tenantSlug}`}
-                    className={`flex flex-col justify-between rounded-[var(--radius-control)] border p-3 ${
-                      isCurrent
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-                    }`}
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`rounded px-2 py-0.5 text-[11px] font-semibold ${badgeClass}`}
-                        >
-                          {localizeStatus(membership.workspaceMode)}
-                        </span>
-                        {membership.isOwner ? (
-                          <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                            Owner
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="text-sm font-semibold text-[var(--text-primary)]">
-                        {membership.tenantName}
-                      </p>
-                      {membership.tenantNameSecondary ? (
-                        <p className="font-myanmar text-xs text-[var(--text-secondary)]">
-                          {membership.tenantNameSecondary}
-                        </p>
-                      ) : null}
-                      <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                        {membership.tenantSlug} · {membership.defaultCurrency}
-                      </p>
-                    </div>
-                    <div className="mt-2.5">
-                      {isCurrent ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                          {t.common.activeWorkspace}
-                        </span>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          data-testid={`switch-workspace-${membership.tenantSlug}`}
-                          disabled={switchingTenantId !== null}
-                          onClick={() => void handleSwitchWorkspace(membership.tenantId)}
-                        >
-                          {switchingTenantId === membership.tenantId
-                            ? "..."
-                            : t.common.switchWorkspace}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-
-          <div className="border-t border-[var(--border-subtle)] pt-3">
-            <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
-              {t.settings.resetSectionTitle}
-            </h3>
-            {activeTenant?.workspaceMode === "LIVE" ? (
-              <div
-                data-testid="live-workspace-reset-lock"
-                className="erp-surface-subtle flex items-center gap-2 rounded-md p-2.5 text-xs text-[var(--text-secondary)] sm:text-sm"
-              >
-                <Lock className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                <span>{t.settings.liveResetBlockedNotice}</span>
-              </div>
-            ) : canResetSandbox ? (
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-2.5">
-                <p className="text-xs text-[var(--status-warning-fg)] sm:text-sm">
-                  {activeTenant?.workspaceMode === "UAT"
-                    ? t.shell.banners.UAT
-                    : t.shell.banners.DEMO}
-                </p>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  data-testid="open-reset-workspace-modal"
-                  className="gap-1.5"
-                  onClick={() => setResetDialogOpen(true)}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {activeTenant?.workspaceMode === "UAT"
-                      ? t.settings.resetUatTrigger
-                      : t.settings.resetDemoTrigger}
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+        <aside className="hidden lg:sticky lg:top-20 lg:col-span-3 lg:block">
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">{t.nav.settings}</p>
+                {activeTenant ? (
+                  <span className="rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)]">
+                    {localizeStatus(activeTenant.workspaceMode)}
                   </span>
-                </Button>
+                ) : null}
               </div>
-            ) : (
-              <p className="text-xs text-[var(--text-muted)]">
-                Only workspace Owners with <code>settings.write</code> permission may reset sandbox
-                workspaces.
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {!canReadSettings && !canReadRoles ? (
-        <Alert>
-          <AlertTitle>Tenant administration restricted</AlertTitle>
-          <AlertDescription>{t.settings.tenantConfigRestrictedNote}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {canReadSettings ? (
-        <>
-          <Card id="settings-fiscal">
-            <CardHeader>
-              <CardTitle>Shop Fiscal &amp; Operational Policies</CardTitle>
-              <CardDescription>
-                Default currency and currency scale lock automatically once transactions exist;
-                quantity decimal scale can be adjusted anytime. Timezone:{" "}
-                {settingsQuery.data?.timezone ?? "Asia/Yangon"}.
+              <CardDescription className="truncate text-xs">
+                {activeTenant?.name ?? "Workspace"}
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              {settingsQuery.isError ? (
+            <CardContent className="pt-1">
+              <nav aria-label="Settings navigation" className="space-y-1">
+                {anchorItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <a
+                      key={item.href}
+                      href={item.href}
+                      data-erp-control="true"
+                      className="flex min-h-[38px] items-center gap-2 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                    >
+                      <Icon
+                        className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </a>
+                  );
+                })}
+              </nav>
+            </CardContent>
+          </Card>
+        </aside>
+
+        <div className="min-w-0 space-y-4 lg:col-span-9">
+          {/* 0. Current Shop Profile & Receipt Branding */}
+          <Card id="settings-shop-profile" data-testid="shop-profile-card">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Store className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                <span>{sp.cardTitle}</span>
+              </CardTitle>
+              <CardDescription>{sp.cardDesc}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3.5">
+              {!canWriteSettings ? (
+                <p className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                  {sp.readOnlyHint}
+                </p>
+              ) : null}
+
+              {shopProfileQuery.isError ? (
                 <Alert variant="destructive">
-                  <AlertTitle>Settings unavailable</AlertTitle>
-                  <AlertDescription>{settingsQuery.error.message}</AlertDescription>
+                  <AlertTitle>Shop profile unavailable</AlertTitle>
+                  <AlertDescription>{shopProfileQuery.error.message}</AlertDescription>
                 </Alert>
               ) : (
-                <form method="post" onSubmit={handleSaveSettingsSubmit} className="space-y-3">
-                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="set-currency">Default Currency (ISO-4217)</Label>
-                      <Input
-                        id="set-currency"
-                        name="currencyCode"
-                        maxLength={3}
-                        required
-                        disabled={!canWriteSettings}
-                        value={currencyCode}
-                        onChange={(e) =>
-                          setSettingsDraft((prev) => ({ ...prev, currencyCode: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="set-scale">Currency Decimal Scale (0–4)</Label>
-                      <Input
-                        id="set-scale"
-                        name="currencyScale"
-                        inputMode="numeric"
-                        required
-                        disabled={!canWriteSettings}
-                        value={currencyScale}
-                        onChange={(e) =>
-                          setSettingsDraft((prev) => ({ ...prev, currencyScale: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="set-quantity-scale">Quantity Decimal Scale (0–4)</Label>
-                      <Input
-                        id="set-quantity-scale"
-                        name="quantityScale"
-                        inputMode="numeric"
-                        required
-                        disabled={!canWriteSettings}
-                        value={quantityScale}
-                        onChange={(e) =>
-                          setSettingsDraft((prev) => ({ ...prev, quantityScale: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="set-tax">Default Tax Rate (%)</Label>
-                      <Input
-                        id="set-tax"
-                        name="defaultTaxRate"
-                        inputMode="decimal"
-                        required
-                        disabled={!canWriteSettings}
-                        value={defaultTaxRate}
-                        onChange={(e) =>
-                          setSettingsDraft((prev) => ({ ...prev, defaultTaxRate: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="set-void-hours">Invoice Void Window (hours)</Label>
-                      <Input
-                        id="set-void-hours"
-                        name="voidWindowHours"
-                        inputMode="numeric"
-                        required
-                        disabled={!canWriteSettings}
-                        value={voidWindowHours}
-                        onChange={(e) =>
-                          setSettingsDraft((prev) => ({ ...prev, voidWindowHours: e.target.value }))
-                        }
-                      />
+                <div className="grid gap-4 xl:grid-cols-12 xl:items-start">
+                  <form
+                    data-testid="shop-profile-form"
+                    onSubmit={handleSaveShopProfileSubmit}
+                    className="space-y-4 xl:col-span-7"
+                  >
+                    <fieldset className="space-y-2.5">
+                      <legend className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                        {sp.identityGroupTitle}
+                      </legend>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-name">{sp.nameLabel}</Label>
+                          <Input
+                            id="shop-name"
+                            name="name"
+                            required
+                            maxLength={120}
+                            disabled={!canWriteSettings}
+                            value={shopName}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, name: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-name-secondary">{sp.nameSecondaryLabel}</Label>
+                          <Input
+                            id="shop-name-secondary"
+                            name="nameSecondary"
+                            maxLength={160}
+                            disabled={!canWriteSettings}
+                            className="font-myanmar"
+                            value={shopNameSecondary}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, nameSecondary: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-tagline">{sp.taglineLabel}</Label>
+                          <Input
+                            id="shop-tagline"
+                            name="tagline"
+                            maxLength={200}
+                            disabled={!canWriteSettings}
+                            value={shopTagline}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, tagline: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="min-w-0 space-y-1.5">
+                          <Label htmlFor="shop-timezone">{sp.timezoneLabel}</Label>
+                          <Select
+                            id="shop-timezone"
+                            name="timezone"
+                            disabled={!canWriteSettings}
+                            value={shopTimezone}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, timezone: e.target.value }))
+                            }
+                          >
+                            {timezoneOptions.map((tz) => (
+                              <option key={tz} value={tz}>
+                                {tz}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
+                      <legend className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                        {sp.contactGroupTitle}
+                      </legend>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-phone">{sp.phoneLabel}</Label>
+                          <Input
+                            id="shop-phone"
+                            name="phone"
+                            type="tel"
+                            maxLength={40}
+                            disabled={!canWriteSettings}
+                            value={shopPhone}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, phone: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-email">{sp.emailLabel}</Label>
+                          <Input
+                            id="shop-email"
+                            name="email"
+                            type="email"
+                            maxLength={120}
+                            disabled={!canWriteSettings}
+                            value={shopEmail}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, email: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label htmlFor="shop-address">{sp.addressLabel}</Label>
+                          <Input
+                            id="shop-address"
+                            name="address"
+                            maxLength={240}
+                            disabled={!canWriteSettings}
+                            value={shopAddress}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, address: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-tax-id">{sp.taxIdLabel}</Label>
+                          <Input
+                            id="shop-tax-id"
+                            name="taxId"
+                            maxLength={80}
+                            disabled={!canWriteSettings}
+                            value={shopTaxId}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, taxId: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-facebook">{sp.facebookLabel}</Label>
+                          <Input
+                            id="shop-facebook"
+                            name="facebookPage"
+                            maxLength={120}
+                            disabled={!canWriteSettings}
+                            value={shopFacebookPage}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, facebookPage: e.target.value }))
+                            }
+                          />
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
+                      <legend className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                        {sp.walletsGroupTitle}
+                      </legend>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-kbzpay-phone">{sp.kbzPayPhoneLabel}</Label>
+                          <Input
+                            id="shop-kbzpay-phone"
+                            name="kbzPayPhone"
+                            type="tel"
+                            maxLength={40}
+                            disabled={!canWriteSettings}
+                            value={shopKbzPayPhone}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, kbzPayPhone: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-kbzpay-name">{sp.kbzPayNameLabel}</Label>
+                          <Input
+                            id="shop-kbzpay-name"
+                            name="kbzPayName"
+                            maxLength={120}
+                            disabled={!canWriteSettings}
+                            value={shopKbzPayName}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, kbzPayName: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-wavepay-phone">{sp.wavePayPhoneLabel}</Label>
+                          <Input
+                            id="shop-wavepay-phone"
+                            name="wavePayPhone"
+                            type="tel"
+                            maxLength={40}
+                            disabled={!canWriteSettings}
+                            value={shopWavePayPhone}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, wavePayPhone: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-wavepay-name">{sp.wavePayNameLabel}</Label>
+                          <Input
+                            id="shop-wavepay-name"
+                            name="wavePayName"
+                            maxLength={120}
+                            disabled={!canWriteSettings}
+                            value={shopWavePayName}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({ ...prev, wavePayName: e.target.value }))
+                            }
+                          />
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
+                      <legend className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                        {sp.receiptNotesGroupTitle}
+                      </legend>
+                      <div className="grid gap-2.5">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-receipt-header">{sp.receiptHeaderNoteLabel}</Label>
+                          <Input
+                            id="shop-receipt-header"
+                            name="receiptHeaderNote"
+                            maxLength={240}
+                            disabled={!canWriteSettings}
+                            value={shopReceiptHeaderNote}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({
+                                ...prev,
+                                receiptHeaderNote: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-receipt-footer">{sp.receiptFooterNoteLabel}</Label>
+                          <Input
+                            id="shop-receipt-footer"
+                            name="receiptFooterNote"
+                            maxLength={500}
+                            disabled={!canWriteSettings}
+                            value={shopReceiptFooterNote}
+                            onChange={(e) =>
+                              setShopDraft((prev) => ({
+                                ...prev,
+                                receiptFooterNote: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+                    </fieldset>
+
+                    {canWriteSettings ? (
+                      <Button
+                        type="submit"
+                        data-testid="save-shop-profile-button"
+                        className="min-h-[44px]"
+                        disabled={updateShopProfileMutation.isPending}
+                      >
+                        {updateShopProfileMutation.isPending ? sp.savingButton : sp.saveButton}
+                      </Button>
+                    ) : null}
+                  </form>
+
+                  {/* Compact Live Receipt Header Preview */}
+                  <div
+                    data-testid="shop-receipt-preview"
+                    className="space-y-2 text-xs xl:sticky xl:top-20 xl:col-span-5"
+                  >
+                    <p className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      {sp.previewTitle}
+                    </p>
+                    <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] p-3.5 text-center text-[var(--text-secondary)]">
+                      <p className="text-sm font-bold text-[var(--text-primary)]">
+                        {shopName || "Duwun Star"}
+                      </p>
+                      {shopNameSecondary ? (
+                        <p className="font-myanmar text-xs font-semibold text-[var(--text-secondary)]">
+                          {shopNameSecondary}
+                        </p>
+                      ) : null}
+                      {shopTagline.trim() &&
+                      !areEquivalentBilingualLabels(shopTagline, shopNameSecondary) ? (
+                        <p className="text-[11px] text-[var(--text-secondary)]">{shopTagline}</p>
+                      ) : null}
+                      {shopReceiptHeaderNote ? (
+                        <p className="inline-block rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                          {shopReceiptHeaderNote}
+                        </p>
+                      ) : null}
+                      <div className="space-y-0.5 pt-1 text-[11px] text-[var(--text-muted)]">
+                        {shopAddress ? <p>{shopAddress}</p> : null}
+                        {shopPhone ? <p>Tel: {shopPhone}</p> : null}
+                        {shopTaxId ? <p>Reg / Tax: {shopTaxId}</p> : null}
+                        {shopFacebookPage ? <p>{shopFacebookPage}</p> : null}
+                      </div>
+                      {shopKbzPayPhone || shopWavePayPhone ? (
+                        <div className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-left text-[11px]">
+                          <p className="font-semibold text-[var(--text-secondary)]">
+                            {sp.previewWalletHeading}
+                          </p>
+                          {shopKbzPayPhone ? (
+                            <p className="font-mono text-[var(--text-secondary)]">
+                              KBZPay: {shopKbzPayPhone}
+                              {shopKbzPayName ? ` (${shopKbzPayName})` : ""}
+                            </p>
+                          ) : null}
+                          {shopWavePayPhone ? (
+                            <p className="font-mono text-[var(--text-secondary)]">
+                              WavePay: {shopWavePayPhone}
+                              {shopWavePayName ? ` (${shopWavePayName})` : ""}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {shopReceiptFooterNote ? (
+                        <p className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] italic text-[var(--text-muted)]">
+                          {shopReceiptFooterNote}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="set-footer">Receipt Footer Note (max 500 characters)</Label>
-                    <Input
-                      id="set-footer"
-                      name="receiptFooterNote"
-                      maxLength={500}
-                      disabled={!canWriteSettings}
-                      placeholder="Thank you for shopping with us."
-                      value={receiptFooterNote}
-                      onChange={(e) =>
-                        setSettingsDraft((prev) => ({
-                          ...prev,
-                          receiptFooterNote: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap gap-6 pt-1">
-                    <label
-                      htmlFor="set-neg-stock"
-                      className="flex items-center gap-2 text-sm text-[var(--text-primary)]"
-                    >
-                      <input
-                        id="set-neg-stock"
-                        type="checkbox"
-                        checked={allowNegativeStock}
-                        disabled={!canWriteSettings}
-                        onChange={(e) =>
-                          setSettingsDraft((prev) => ({
-                            ...prev,
-                            allowNegativeStock: e.target.checked,
-                          }))
-                        }
-                      />
-                      Allow negative inventory stock
-                    </label>
-
-                    <label
-                      htmlFor="set-mgr-pin"
-                      className="flex items-center gap-2 text-sm text-[var(--text-primary)]"
-                    >
-                      <input
-                        id="set-mgr-pin"
-                        type="checkbox"
-                        checked={requireManagerPin}
-                        disabled={!canWriteSettings}
-                        onChange={(e) =>
-                          setSettingsDraft((prev) => ({
-                            ...prev,
-                            requireManagerPin: e.target.checked,
-                          }))
-                        }
-                      />
-                      Require manager approval for POS discount overrides
-                    </label>
-                  </div>
-
-                  {canWriteSettings ? (
-                    <Button type="submit" disabled={updateSettingsMutation.isPending}>
-                      {updateSettingsMutation.isPending ? "Saving..." : "Save Settings"}
-                    </Button>
-                  ) : null}
-                </form>
+                </div>
               )}
             </CardContent>
           </Card>
 
-          <Card id="settings-sequences">
-            <CardHeader>
-              <CardTitle id="number-sequences-heading">Document Number Sequences</CardTitle>
-              <CardDescription>
-                Configure document prefixes, YEARLY vs. NONE reset policies, and strictly
-                non-decreasing next sequence counters.
-              </CardDescription>
+          {/* 1. My Personal ERP Preferences (Accessible to ALL authenticated staff) */}
+          <Card id="settings-preferences" data-testid="personal-preferences-card">
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <CardTitle>{t.settings.personalPreferencesTitle}</CardTitle>
+                <CardDescription>{t.settings.personalPreferencesDesc}</CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {canReadSettings ? (
+                  <Button asChild variant="outline" size="sm" data-testid="open-design-system-link">
+                    <Link href="/admin/design-system">{t.nav.designSystem}</Link>
+                  </Button>
+                ) : null}
+                <span className="erp-surface-subtle inline-flex items-center rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                  {isSaving ? t.settings.savingPreferences : t.settings.preferencesSaved}
+                </span>
+              </div>
             </CardHeader>
-            <CardContent>
-              <ResponsiveTableWrapper headingId="number-sequences-heading">
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Document Type</th>
-                      <th scope="col">Scope / Branch</th>
-                      <th scope="col">Prefix</th>
-                      <th scope="col">Reset Policy</th>
-                      <th scope="col">Current Period</th>
-                      <th scope="col">Next Value</th>
-                      {canWriteSettings ? <th scope="col">Actions</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(sequencesQuery.data ?? []).length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="px-3 py-4 text-center text-[var(--text-muted)]">
-                          {sequencesQuery.isLoading
-                            ? "Loading number sequences..."
-                            : "No number sequences initialized yet."}
-                        </td>
-                      </tr>
-                    ) : (
-                      (sequencesQuery.data ?? []).map((seq) => (
-                        <tr key={seq.id}>
-                          <td data-label="Document Type" className="font-medium">
-                            {seq.entityType}
-                          </td>
-                          <td
-                            data-label="Scope / Branch"
-                            className="text-xs text-[var(--text-secondary)]"
-                          >
-                            {seq.branchId
-                              ? (branchById.get(seq.branchId) ?? seq.branchId)
-                              : "Tenant-wide"}
-                          </td>
-                          <td data-label="Prefix" className="font-mono text-xs">
-                            {seq.prefix}
-                          </td>
-                          <td data-label="Reset Policy">{seq.resetPeriod}</td>
-                          <td data-label="Current Period" className="font-mono text-xs">
-                            {seq.currentPeriodKey}
-                          </td>
-                          <td data-label="Next Value" className="tabular-nums font-medium">
-                            {seq.nextValue}
-                          </td>
-                          {canWriteSettings ? (
-                            <td data-label="Actions">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setEditingSeq(seq);
-                                  setSeqPrefix(seq.prefix);
-                                  setSeqResetPeriod(seq.resetPeriod);
-                                  setSeqNextValue(String(seq.nextValue));
-                                }}
-                              >
-                                Configure
-                              </Button>
-                            </td>
-                          ) : null}
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
+            <CardContent className="space-y-3">
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="pref-nav-layout">{t.settings.navigationLayoutLabel}</Label>
+                  <Select
+                    id="pref-nav-layout"
+                    data-testid="pref-navigation-layout"
+                    value={preferences.navigationLayout}
+                    onChange={(e) =>
+                      void updatePreferences({
+                        navigationLayout: e.target.value as NavigationLayout,
+                      })
+                    }
+                  >
+                    <option value="DRAWER">{t.shell.layoutOptions.DRAWER}</option>
+                    <option value="TOP_MENU">{t.shell.layoutOptions.TOP_MENU}</option>
+                    <option value="TILES">{t.shell.layoutOptions.TILES}</option>
+                  </Select>
+                </div>
+
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="pref-theme-mode">{t.settings.themeModeLabel}</Label>
+                  <Select
+                    id="pref-theme-mode"
+                    data-testid="pref-theme-mode"
+                    value={preferences.themeMode}
+                    onChange={(e) =>
+                      void updatePreferences({ themeMode: e.target.value as ThemePreference })
+                    }
+                  >
+                    <option value="LIGHT">{t.shell.themeOptions.LIGHT}</option>
+                    <option value="DARK">{t.shell.themeOptions.DARK}</option>
+                    <option value="SYSTEM">
+                      {t.shell.themeOptions.SYSTEM} ({systemTheme === "DARK" ? "Dark" : "Light"})
+                    </option>
+                  </Select>
+                </div>
+
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="pref-locale">{t.settings.languageLabel}</Label>
+                  <Select
+                    id="pref-locale"
+                    data-testid="pref-locale"
+                    value={preferences.locale}
+                    onChange={(e) =>
+                      void updatePreferences({ locale: e.target.value as AppLocale })
+                    }
+                  >
+                    <option value="EN">English (EN)</option>
+                    <option value="MY">မြန်မာ (MY)</option>
+                  </Select>
+                </div>
+
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="pref-table-density">{t.settings.tableDensityLabel}</Label>
+                  <Select
+                    id="pref-table-density"
+                    data-testid="pref-table-density"
+                    value={preferences.tableDensity}
+                    onChange={(e) =>
+                      void updatePreferences({ tableDensity: e.target.value as TableDensity })
+                    }
+                  >
+                    <option value="COMFORTABLE">{t.settings.densityOptions.COMFORTABLE}</option>
+                    <option value="COMPACT">{t.settings.densityOptions.COMPACT}</option>
+                  </Select>
+                </div>
+
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="pref-default-ws">{t.settings.defaultWorkspaceLabel}</Label>
+                  <Select
+                    id="pref-default-ws"
+                    data-testid="pref-default-workspace"
+                    value={preferences.defaultWorkspaceMode}
+                    onChange={(e) =>
+                      void updatePreferences({
+                        defaultWorkspaceMode: e.target.value as WorkspaceMode,
+                      })
+                    }
+                  >
+                    <option value="LIVE">{t.settings.workspaceModeLive}</option>
+                    <option value="UAT">{t.settings.workspaceModeUat}</option>
+                    <option value="DEMO">{t.settings.workspaceModeDemo}</option>
+                  </Select>
+                </div>
+              </div>
+
+              <label
+                htmlFor="pref-sidebar-collapsed"
+                className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]"
+              >
+                <Checkbox
+                  id="pref-sidebar-collapsed"
+                  checked={preferences.sidebarCollapsed}
+                  onChange={(e) => void updatePreferences({ sidebarCollapsed: e.target.checked })}
+                />
+                {t.settings.sidebarCollapsedLabel}
+              </label>
             </CardContent>
           </Card>
-        </>
-      ) : null}
 
-      {canReadRoles ? (
-        <Card id="settings-roles">
-          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle id="roles-overview-heading">Staff Roles &amp; Discount Limits</CardTitle>
-              <CardDescription>
-                Inspect and customize staff roles, POS discount caps, and granted permissions.
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="w-full space-y-1 sm:w-56">
-                <Label htmlFor="role-filter" className="sr-only">
-                  Filter roles or permission codes
-                </Label>
-                <Input
-                  id="role-filter"
-                  placeholder="Filter role or permission..."
-                  value={roleSearch}
-                  onChange={(e) => setRoleSearch(e.target.value)}
-                />
+          {/* 2. Environment Workspaces & Demo Reset */}
+          <Card id="settings-workspaces" data-testid="workspaces-card">
+            <CardHeader>
+              <CardTitle>{t.settings.workspacesTitle}</CardTitle>
+              <CardDescription>{t.settings.workspacesDesc}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3.5">
+              <div className="grid gap-2.5 md:grid-cols-3">
+                {(session?.memberships ?? [])
+                  .filter((m) => m.status === "ACTIVE" && m.tenantStatus !== "SUSPENDED")
+                  .map((membership) => {
+                    const isCurrent = membership.tenantId === activeTenant?.id;
+                    const badgeClass =
+                      membership.workspaceMode === "DEMO"
+                        ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+                        : membership.workspaceMode === "UAT"
+                          ? "bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"
+                          : "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]";
+                    return (
+                      <div
+                        key={membership.membershipId}
+                        data-testid={`workspace-card-${membership.tenantSlug}`}
+                        className={`flex flex-col justify-between rounded-[var(--radius-control)] border p-3 ${
+                          isCurrent
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-semibold ${badgeClass}`}
+                            >
+                              {localizeStatus(membership.workspaceMode)}
+                            </span>
+                            {membership.isOwner ? (
+                              <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                                Owner
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="text-sm font-semibold text-[var(--text-primary)]">
+                            {membership.tenantName}
+                          </p>
+                          {membership.tenantNameSecondary ? (
+                            <p className="font-myanmar text-xs text-[var(--text-secondary)]">
+                              {membership.tenantNameSecondary}
+                            </p>
+                          ) : null}
+                          <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                            {membership.tenantSlug} · {membership.defaultCurrency}
+                          </p>
+                        </div>
+                        <div className="mt-2.5">
+                          {isCurrent ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--status-success-fg)]">
+                              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                              {t.common.activeWorkspace}
+                            </span>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              data-testid={`switch-workspace-${membership.tenantSlug}`}
+                              disabled={switchingTenantId !== null}
+                              onClick={() => void handleSwitchWorkspace(membership.tenantId)}
+                            >
+                              {switchingTenantId === membership.tenantId
+                                ? "..."
+                                : t.common.switchWorkspace}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/admin/users?tab=roles">{staffPerms.manageInUsersLink}</Link>
-              </Button>
-              {canWriteRoles ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  data-testid="settings-create-role-button"
-                  onClick={() => setRoleDrawerState({ open: true, mode: "create", role: null })}
-                  className="gap-1.5"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  <span>{staffPerms.createRoleButton}</span>
-                </Button>
-              ) : null}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {rolesQuery.isError ? (
-              <Alert variant="destructive">
-                <AlertTitle>Roles unavailable</AlertTitle>
-                <AlertDescription>{rolesQuery.error.message}</AlertDescription>
-              </Alert>
-            ) : (
-              <ResponsiveTableWrapper headingId="roles-overview-heading">
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Role</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Max Discount</th>
-                      <th scope="col">Permissions</th>
-                      <th scope="col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredRoles.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="px-3 py-4 text-center text-[var(--text-muted)]">
-                          {rolesQuery.isLoading
-                            ? "Loading roles..."
-                            : "No roles match your search."}
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredRoles.map((role) => {
-                        const ownerRole = isProtectedOwnerRole(role);
-                        return (
-                          <tr key={role.id}>
-                            <td data-label="Role">
-                              <div className="font-medium">{role.name}</div>
-                              {role.description ? (
-                                <p className="text-xs text-[var(--text-muted)]">
-                                  {role.description}
-                                </p>
-                              ) : null}
-                            </td>
-                            <td data-label="Type" className="text-xs">
-                              {role.isSystem ? "System" : "Custom"}
-                            </td>
-                            <td data-label="Max Discount" className="tabular-nums font-medium">
-                              {role.maxDiscountPercent}%
-                            </td>
-                            <td data-label="Permissions">
-                              <div className="flex flex-wrap gap-1">
-                                {role.permissionCodes.map((code) => (
-                                  <span
-                                    key={code}
-                                    className="erp-surface-subtle rounded px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
-                                  >
-                                    {code}
-                                  </span>
-                                ))}
-                              </div>
-                            </td>
-                            <td data-label="Actions">
-                              {ownerRole ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  aria-label={`${staffPerms.viewPermissions} for ${role.name}`}
-                                  onClick={() =>
-                                    setRoleDrawerState({ open: true, mode: "view", role })
-                                  }
-                                >
-                                  {staffPerms.viewPermissions}
-                                </Button>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  aria-label={`${
-                                    canWriteRoles
-                                      ? staffPerms.editPermissions
-                                      : staffPerms.viewPermissions
-                                  } for ${role.name}`}
-                                  onClick={() =>
-                                    setRoleDrawerState({
-                                      open: true,
-                                      mode: canWriteRoles ? "edit" : "view",
-                                      role,
-                                    })
-                                  }
-                                >
-                                  {canWriteRoles
-                                    ? staffPerms.editPermissions
-                                    : staffPerms.viewPermissions}
-                                </Button>
-                              )}
+
+              <div className="border-t border-[var(--border-subtle)] pt-3">
+                <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
+                  {t.settings.resetSectionTitle}
+                </h3>
+                {activeTenant?.workspaceMode === "LIVE" ? (
+                  <div
+                    data-testid="live-workspace-reset-lock"
+                    className="erp-surface-subtle flex items-center gap-2 rounded-[var(--radius-md)] p-2.5 text-xs text-[var(--text-secondary)] sm:text-sm"
+                  >
+                    <Lock
+                      className="h-4 w-4 shrink-0 text-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
+                    <span>{t.settings.liveResetBlockedNotice}</span>
+                  </div>
+                ) : canResetSandbox ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-2.5">
+                    <p className="text-xs text-[var(--status-warning-fg)] sm:text-sm">
+                      {activeTenant?.workspaceMode === "UAT"
+                        ? t.shell.banners.UAT
+                        : t.shell.banners.DEMO}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      data-testid="open-reset-workspace-modal"
+                      className="gap-1.5"
+                      onClick={() => setResetDialogOpen(true)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {activeTenant?.workspaceMode === "UAT"
+                          ? t.settings.resetUatTrigger
+                          : t.settings.resetDemoTrigger}
+                      </span>
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Only workspace Owners with <code>settings.write</code> permission may reset
+                    sandbox workspaces.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {!canReadSettings && !canReadRoles ? (
+            <Alert>
+              <AlertTitle>Tenant administration restricted</AlertTitle>
+              <AlertDescription>{t.settings.tenantConfigRestrictedNote}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {canReadSettings ? (
+            <>
+              <Card id="settings-fiscal">
+                <CardHeader>
+                  <CardTitle>Shop Fiscal &amp; Operational Policies</CardTitle>
+                  <CardDescription>
+                    Default currency and currency scale lock automatically once transactions exist;
+                    quantity decimal scale can be adjusted anytime. Timezone:{" "}
+                    {settingsQuery.data?.timezone ?? "Asia/Yangon"}.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {settingsQuery.isError ? (
+                    <Alert variant="destructive">
+                      <AlertTitle>Settings unavailable</AlertTitle>
+                      <AlertDescription>{settingsQuery.error.message}</AlertDescription>
+                    </Alert>
+                  ) : (
+                    <form method="post" onSubmit={handleSaveSettingsSubmit} className="space-y-3">
+                      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="set-currency">Default Currency (ISO-4217)</Label>
+                          <Input
+                            id="set-currency"
+                            name="currencyCode"
+                            maxLength={3}
+                            required
+                            disabled={!canWriteSettings}
+                            value={currencyCode}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                currencyCode: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="set-scale">Currency Decimal Scale (0–4)</Label>
+                          <Input
+                            id="set-scale"
+                            name="currencyScale"
+                            inputMode="numeric"
+                            required
+                            disabled={!canWriteSettings}
+                            value={currencyScale}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                currencyScale: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="set-quantity-scale">Quantity Decimal Scale (0–4)</Label>
+                          <Input
+                            id="set-quantity-scale"
+                            name="quantityScale"
+                            inputMode="numeric"
+                            required
+                            disabled={!canWriteSettings}
+                            value={quantityScale}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                quantityScale: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="set-tax">Default Tax Rate (%)</Label>
+                          <Input
+                            id="set-tax"
+                            name="defaultTaxRate"
+                            inputMode="decimal"
+                            required
+                            disabled={!canWriteSettings}
+                            value={defaultTaxRate}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                defaultTaxRate: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="set-void-hours">Invoice Void Window (hours)</Label>
+                          <Input
+                            id="set-void-hours"
+                            name="voidWindowHours"
+                            inputMode="numeric"
+                            required
+                            disabled={!canWriteSettings}
+                            value={voidWindowHours}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                voidWindowHours: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="set-footer">Receipt Footer Note (max 500 characters)</Label>
+                        <Input
+                          id="set-footer"
+                          name="receiptFooterNote"
+                          maxLength={500}
+                          disabled={!canWriteSettings}
+                          placeholder="Thank you for shopping with us."
+                          value={receiptFooterNote}
+                          onChange={(e) =>
+                            setSettingsDraft((prev) => ({
+                              ...prev,
+                              receiptFooterNote: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap gap-6 pt-1">
+                        <label
+                          htmlFor="set-neg-stock"
+                          className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]"
+                        >
+                          <Checkbox
+                            id="set-neg-stock"
+                            checked={allowNegativeStock}
+                            disabled={!canWriteSettings}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                allowNegativeStock: e.target.checked,
+                              }))
+                            }
+                          />
+                          Allow negative inventory stock
+                        </label>
+
+                        <label
+                          htmlFor="set-mgr-pin"
+                          className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]"
+                        >
+                          <Checkbox
+                            id="set-mgr-pin"
+                            checked={requireManagerPin}
+                            disabled={!canWriteSettings}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                requireManagerPin: e.target.checked,
+                              }))
+                            }
+                          />
+                          Require manager approval for POS discount overrides
+                        </label>
+                      </div>
+
+                      {canWriteSettings ? (
+                        <Button type="submit" disabled={updateSettingsMutation.isPending}>
+                          {updateSettingsMutation.isPending ? "Saving..." : "Save Settings"}
+                        </Button>
+                      ) : null}
+                    </form>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card id="settings-sequences" variant="worklist">
+                <CardHeader>
+                  <CardTitle id="number-sequences-heading">Document Number Sequences</CardTitle>
+                  <CardDescription>
+                    Configure document prefixes, YEARLY vs. NONE reset policies, and strictly
+                    non-decreasing next sequence counters.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <ResponsiveTableWrapper
+                    headingId="number-sequences-heading"
+                    className="erp-table-flush"
+                  >
+                    <table className="responsive-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Document Type</th>
+                          <th scope="col">Scope / Branch</th>
+                          <th scope="col">Prefix</th>
+                          <th scope="col">Reset Policy</th>
+                          <th scope="col">Current Period</th>
+                          <th scope="col">Next Value</th>
+                          {canWriteSettings ? <th scope="col">Actions</th> : null}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(sequencesQuery.data ?? []).length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={7}
+                              className="px-3 py-4 text-center text-[var(--text-muted)]"
+                            >
+                              {sequencesQuery.isLoading
+                                ? "Loading number sequences..."
+                                : "No number sequences initialized yet."}
                             </td>
                           </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
+                        ) : (
+                          (sequencesQuery.data ?? []).map((seq) => (
+                            <tr key={seq.id}>
+                              <td data-label="Document Type" className="font-medium">
+                                {seq.entityType}
+                              </td>
+                              <td
+                                data-label="Scope / Branch"
+                                className="text-xs text-[var(--text-secondary)]"
+                              >
+                                {seq.branchId
+                                  ? (branchById.get(seq.branchId) ?? seq.branchId)
+                                  : "Tenant-wide"}
+                              </td>
+                              <td data-label="Prefix" className="font-mono text-xs">
+                                {seq.prefix}
+                              </td>
+                              <td data-label="Reset Policy">{seq.resetPeriod}</td>
+                              <td data-label="Current Period" className="font-mono text-xs">
+                                {seq.currentPeriodKey}
+                              </td>
+                              <td data-label="Next Value" className="tabular-nums font-medium">
+                                {seq.nextValue}
+                              </td>
+                              {canWriteSettings ? (
+                                <td data-label="Actions">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setEditingSeq(seq);
+                                      setSeqPrefix(seq.prefix);
+                                      setSeqResetPeriod(seq.resetPeriod);
+                                      setSeqNextValue(String(seq.nextValue));
+                                    }}
+                                  >
+                                    Configure
+                                  </Button>
+                                </td>
+                              ) : null}
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </ResponsiveTableWrapper>
+                </CardContent>
+              </Card>
+            </>
+          ) : null}
+
+          {canReadRoles ? (
+            <Card id="settings-roles" variant="worklist">
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle id="roles-overview-heading">
+                    Staff Roles &amp; Discount Limits
+                  </CardTitle>
+                  <CardDescription>
+                    Inspect and customize staff roles, POS discount caps, and granted permissions.
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="w-full space-y-1 sm:w-56">
+                    <Label htmlFor="role-filter" className="sr-only">
+                      Filter roles or permission codes
+                    </Label>
+                    <SearchInput
+                      id="role-filter"
+                      placeholder="Filter role or permission..."
+                      value={roleSearch}
+                      onChange={(e) => setRoleSearch(e.target.value)}
+                      onClear={() => setRoleSearch("")}
+                      clearLabel="Clear role filter"
+                    />
+                  </div>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/admin/users?tab=roles">{staffPerms.manageInUsersLink}</Link>
+                  </Button>
+                  {canWriteRoles ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      data-testid="settings-create-role-button"
+                      onClick={() => setRoleDrawerState({ open: true, mode: "create", role: null })}
+                      className="gap-1.5"
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      <span>{staffPerms.createRoleButton}</span>
+                    </Button>
+                  ) : null}
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                {rolesQuery.isError ? (
+                  <div className="p-4">
+                    <Alert variant="destructive">
+                      <AlertTitle>Roles unavailable</AlertTitle>
+                      <AlertDescription>{rolesQuery.error.message}</AlertDescription>
+                    </Alert>
+                  </div>
+                ) : (
+                  <ResponsiveTableWrapper
+                    headingId="roles-overview-heading"
+                    className="erp-table-flush"
+                  >
+                    <table className="responsive-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Role</th>
+                          <th scope="col">Type</th>
+                          <th scope="col">Max Discount</th>
+                          <th scope="col">Permissions</th>
+                          <th scope="col">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredRoles.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={5}
+                              className="px-3 py-4 text-center text-[var(--text-muted)]"
+                            >
+                              {rolesQuery.isLoading
+                                ? "Loading roles..."
+                                : "No roles match your search."}
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredRoles.map((role) => {
+                            const ownerRole = isProtectedOwnerRole(role);
+                            return (
+                              <tr key={role.id}>
+                                <td data-label="Role">
+                                  <div className="font-medium">{role.name}</div>
+                                  {role.description ? (
+                                    <p className="text-xs text-[var(--text-muted)]">
+                                      {role.description}
+                                    </p>
+                                  ) : null}
+                                </td>
+                                <td data-label="Type" className="text-xs">
+                                  {role.isSystem ? "System" : "Custom"}
+                                </td>
+                                <td data-label="Max Discount" className="tabular-nums font-medium">
+                                  {role.maxDiscountPercent}%
+                                </td>
+                                <td data-label="Permissions">
+                                  <div className="flex flex-wrap gap-1">
+                                    {role.permissionCodes.map((code) => (
+                                      <span
+                                        key={code}
+                                        className="erp-surface-subtle rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                                      >
+                                        {code}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </td>
+                                <td data-label="Actions">
+                                  {ownerRole ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      aria-label={`${staffPerms.viewPermissions} for ${role.name}`}
+                                      onClick={() =>
+                                        setRoleDrawerState({ open: true, mode: "view", role })
+                                      }
+                                    >
+                                      {staffPerms.viewPermissions}
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      aria-label={`${
+                                        canWriteRoles
+                                          ? staffPerms.editPermissions
+                                          : staffPerms.viewPermissions
+                                      } for ${role.name}`}
+                                      onClick={() =>
+                                        setRoleDrawerState({
+                                          open: true,
+                                          mode: canWriteRoles ? "edit" : "view",
+                                          role,
+                                        })
+                                      }
+                                    >
+                                      {canWriteRoles
+                                        ? staffPerms.editPermissions
+                                        : staffPerms.viewPermissions}
+                                    </Button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </ResponsiveTableWrapper>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+      </div>
 
       <ModalDialog
         open={Boolean(editingSeq)}
@@ -1582,18 +1646,17 @@ export default function AdminSettingsPage() {
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="seq-reset">Reset Policy</Label>
-              <select
+              <Select
                 id="seq-reset"
                 name="resetPeriod"
-                className={SELECT_FIELD_CLASSNAME}
                 value={seqResetPeriod}
                 onChange={(e) => setSeqResetPeriod(e.target.value as "YEARLY" | "NONE")}
               >
                 <option value="YEARLY">YEARLY</option>
                 <option value="NONE">NONE</option>
-              </select>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="seq-next">Next Value</Label>

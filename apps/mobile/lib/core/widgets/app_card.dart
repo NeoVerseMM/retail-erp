@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// Shared card surface implementing `DESIGN.md`: `surface` background,
-/// `1 dp` hairline border, `10 dp` radius, optional leading accent stripe,
+/// `1 dp` hairline border, `18 dp` radius, optional leading accent stripe,
 /// and accessible tap surface.
 class AppCard extends StatelessWidget {
   const AppCard({
@@ -70,7 +70,11 @@ class AppCard extends StatelessWidget {
     );
 
     if (onTap != null) {
-      content = MergeSemantics(child: Semantics(button: true, enabled: true, child: content));
+      content = MergeSemantics(
+        child: Semantics(button: true, enabled: true, label: semanticLabel, child: content),
+      );
+    } else if (semanticLabel != null) {
+      content = Semantics(label: semanticLabel, child: content);
     }
 
     if (margin != null) {

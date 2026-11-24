@@ -40,7 +40,12 @@ class PortalReceiptsScreen extends ConsumerWidget {
         await ref.read(portalReceiptsProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
         children: [
           if (tenant != null &&
               tenant.nameSecondary != null &&
@@ -208,119 +213,154 @@ class PortalReceiptDetailScreen extends ConsumerWidget {
                 (detail.kbzPayPhone != null && detail.kbzPayPhone!.trim().isNotEmpty) ||
                 (detail.wavePayPhone != null && detail.wavePayPhone!.trim().isNotEmpty);
 
-            return ListView(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              children: [
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppResponsiveHeader(
-                        rowCrossAxisAlignment: CrossAxisAlignment.center,
-                        leading: Text(detail.receiptNumber, style: theme.textTheme.titleLarge),
-                        trailing: AppStatusBadge.paymentStatus(detail.paymentStatus),
-                      ),
-                      if (shopName != null && shopName.isNotEmpty) ...[
+            return SelectionArea(
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                children: [
+                  AppCard(
+                    accentStripeColor: detail.paymentStatus.toUpperCase() == 'REVERSED'
+                        ? colors.danger
+                        : colors.success,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppResponsiveHeader(
+                          rowCrossAxisAlignment: CrossAxisAlignment.center,
+                          leading: Text(detail.receiptNumber, style: theme.textTheme.titleLarge),
+                          trailing: AppStatusBadge.paymentStatus(detail.paymentStatus),
+                        ),
                         const SizedBox(height: AppSpacing.xs),
-                        AppReceiptShopHeader(
-                          shopTitle: shopName,
-                          shopSecondary: shopSecondary,
-                          tagline: detail.shopTagline,
-                          headerNote: detail.receiptHeaderNote,
-                          phone: detail.shopPhone,
-                          address: detail.shopAddress,
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        '${l10n.issuedLabel} ${DateFormatter.formatDateTime(detail.issuedAt)}',
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      AppKeyValueRow(label: l10n.paymentNumberLabel, value: detail.paymentNumber),
-                      AppKeyValueRow(
-                        label: l10n.paymentMethodLabel,
-                        value: l10n.paymentOptionLabel(detail.paymentMethod),
-                      ),
-                      if (detail.referenceNo != null && detail.referenceNo!.isNotEmpty)
-                        AppKeyValueRow(label: l10n.referenceNoLabel, value: detail.referenceNo!),
-                      AppKeyValueRow(
-                        label: l10n.amountReceivedLabel,
-                        value: MoneyFormatter.formatMoney(
-                          detail.amount,
-                          scale: scale,
+                        AppMoneyText(
+                          amount: detail.amount,
                           currency: currency,
+                          scale: scale,
+                          style: AppTypography.displayHero(
+                            colors.accent,
+                            myanmar: context.isMyanmarLocale,
+                          ),
                         ),
-                      ),
-                      if (MoneyFormatter.isGreaterThanZero(detail.unallocatedAmount))
+                        if (shopName != null && shopName.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          AppReceiptShopHeader(
+                            shopTitle: shopName,
+                            shopSecondary: shopSecondary,
+                            tagline: detail.shopTagline,
+                            headerNote: detail.receiptHeaderNote,
+                            phone: detail.shopPhone,
+                            address: detail.shopAddress,
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          '${l10n.issuedLabel} ${DateFormatter.formatDateTime(detail.issuedAt)}',
+                          style: theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppKeyValueRow(label: l10n.paymentNumberLabel, value: detail.paymentNumber),
                         AppKeyValueRow(
-                          label: l10n.unallocatedCreditLabel,
+                          label: l10n.paymentMethodLabel,
+                          value: l10n.paymentOptionLabel(detail.paymentMethod),
+                        ),
+                        if (detail.referenceNo != null && detail.referenceNo!.isNotEmpty)
+                          AppKeyValueRow(label: l10n.referenceNoLabel, value: detail.referenceNo!),
+                        AppKeyValueRow(
+                          label: l10n.amountReceivedLabel,
                           value: MoneyFormatter.formatMoney(
-                            detail.unallocatedAmount,
+                            detail.amount,
                             scale: scale,
                             currency: currency,
                           ),
                         ),
-                      if (hasWallets) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        AppReceiptWalletCard(
-                          kbzPayPhone: detail.kbzPayPhone,
-                          kbzPayName: detail.kbzPayName,
-                          wavePayPhone: detail.wavePayPhone,
-                          wavePayName: detail.wavePayName,
-                        ),
-                      ],
-                      if (detail.notes != null && detail.notes!.trim().isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          '${l10n.notesPrefix}: ${detail.notes}',
-                          style: AppTypography.withMyanmarSafety(
-                            theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
-                                AppTypography.caption(colors.textSecondary, myanmar: true),
-                          ),
-                        ),
-                      ],
-                      if (detail.footerNote != null && detail.footerNote!.trim().isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          detail.footerNote!,
-                          style: AppTypography.withMyanmarSafety(
-                            theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
-                                AppTypography.caption(colors.textMuted, myanmar: true),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppSectionHeader(title: l10n.allocatedInvoicesTitle),
-                const SizedBox(height: 6),
-                if (detail.allocations.isEmpty)
-                  AppEmptyState(
-                    icon: Icons.link_off_outlined,
-                    title: l10n.noInvoiceAllocationsTitle,
-                    message: l10n.noInvoiceAllocationsMessage,
-                  )
-                else
-                  AppCard(
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < detail.allocations.length; i++) ...[
-                          if (i > 0) const Divider(height: 14),
+                        if (MoneyFormatter.isGreaterThanZero(detail.unallocatedAmount))
                           AppKeyValueRow(
-                            label: detail.allocations[i].displayInvoiceNumber,
+                            label: l10n.unallocatedCreditLabel,
                             value: MoneyFormatter.formatMoney(
-                              detail.allocations[i].allocatedAmount,
+                              detail.unallocatedAmount,
                               scale: scale,
                               currency: currency,
+                            ),
+                          ),
+                        if (hasWallets) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          AppReceiptWalletCard(
+                            kbzPayPhone: detail.kbzPayPhone,
+                            kbzPayName: detail.kbzPayName,
+                            wavePayPhone: detail.wavePayPhone,
+                            wavePayName: detail.wavePayName,
+                          ),
+                        ],
+                        if (detail.notes != null && detail.notes!.trim().isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            '${l10n.notesPrefix}: ${detail.notes}',
+                            style: AppTypography.withMyanmarSafety(
+                              theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
+                                  AppTypography.caption(colors.textSecondary, myanmar: true),
+                            ),
+                          ),
+                        ],
+                        if (detail.footerNote != null && detail.footerNote!.trim().isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            detail.footerNote!,
+                            style: AppTypography.withMyanmarSafety(
+                              theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
+                                  AppTypography.caption(colors.textMuted, myanmar: true),
                             ),
                           ),
                         ],
                       ],
                     ),
                   ),
-              ],
+                  const SizedBox(height: AppSpacing.md),
+                  AppSectionHeader(title: l10n.allocatedInvoicesTitle),
+                  const SizedBox(height: 6),
+                  if (detail.allocations.isEmpty)
+                    AppEmptyState(
+                      icon: Icons.link_off_outlined,
+                      title: l10n.noInvoiceAllocationsTitle,
+                      message: l10n.noInvoiceAllocationsMessage,
+                    )
+                  else
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < detail.allocations.length; i++) ...[
+                            if (i > 0) const Divider(height: 1),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(AppRadius.control),
+                              onTap: () => context.push(
+                                '/portal/invoices/${detail.allocations[i].invoiceId}',
+                              ),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: AppTouchTarget.minSize,
+                                ),
+                                child: Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: AppKeyValueRow(
+                                        label: detail.allocations[i].displayInvoiceNumber,
+                                        value: MoneyFormatter.formatMoney(
+                                          detail.allocations[i].allocatedAmount,
+                                          scale: scale,
+                                          currency: currency,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(Icons.chevron_right, size: 18, color: colors.textMuted),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             );
           },
         ),

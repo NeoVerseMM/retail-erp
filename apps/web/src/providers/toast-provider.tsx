@@ -198,7 +198,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
         {toasts.map((item) => (
           <div
             key={item.id}
-            className={`erp-toast-card erp-surface-elevated flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] border p-3 text-[var(--text-primary)] ${VARIANT_STYLES[item.variant]}`}
+            className={`erp-toast-card erp-mist-overlay flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] border p-3 text-[var(--text-primary)] ${VARIANT_STYLES[item.variant]}`}
             data-testid={`erp-toast-${item.variant}`}
           >
             <div className="flex min-w-0 items-start gap-2.5">
@@ -214,7 +214,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
               type="button"
               onClick={() => dismissToast(item.id)}
               aria-label={`Dismiss notification: ${item.title}`}
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
             >
               <X className="size-4" aria-hidden="true" />
             </button>

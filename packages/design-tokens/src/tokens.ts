@@ -1,5 +1,5 @@
 /** Semantic version of the Retail ERP unified design system contract. */
-export const DESIGN_SYSTEM_VERSION = "2.1.0" as const;
+export const DESIGN_SYSTEM_VERSION = "3.0.0" as const;
 
 export interface FoundationSwatch {
   readonly id: string;
@@ -258,6 +258,145 @@ export const surfacePresets = {
   },
 } as const;
 
+export interface LiquidMistMaterialLayer {
+  readonly baseHex: string;
+  readonly alpha: number;
+  readonly webBlurPx: number;
+  readonly flutterBlurSigma: number;
+  readonly borderHex: string;
+  readonly borderAlpha: number;
+  readonly specularHex: string;
+  readonly specularAlpha: number;
+  readonly fallbackHex: string;
+}
+
+export interface LiquidMistScrimToken {
+  readonly baseHex: string;
+  readonly alpha: number;
+  readonly webBlurPx: number;
+}
+
+export interface LiquidMistElevationTokens {
+  readonly card: string;
+  readonly floating: string;
+  readonly overlay: string;
+}
+
+export interface LiquidMistScheme {
+  readonly chrome: LiquidMistMaterialLayer;
+  readonly floating: LiquidMistMaterialLayer;
+  readonly overlay: LiquidMistMaterialLayer;
+  readonly scrim: LiquidMistScrimToken;
+  readonly elevation: LiquidMistElevationTokens;
+}
+
+/**
+ * Bounded Liquid Mist v3.0 translucent material layers (`ADR-0011`) paired with
+ * verified WCAG 2.1 AA composited contrast and opaque accessibility fallbacks.
+ * Strictly reserved for floating chrome/overlays (`<= 2` active blur regions/viewport).
+ */
+export const materials = {
+  maxActiveBlurRegions: 2,
+  webMaxBlurPx: 16,
+  flutterMaxBlurSigma: 14,
+  light: {
+    chrome: {
+      baseHex: "#FFFFFF",
+      alpha: 0.86,
+      webBlurPx: 12,
+      flutterBlurSigma: 10,
+      borderHex: "#DADDE8",
+      borderAlpha: 0.9,
+      specularHex: "#FFFFFF",
+      specularAlpha: 0.92,
+      fallbackHex: "#FFFFFF",
+    },
+    floating: {
+      baseHex: "#FFFFFF",
+      alpha: 0.88,
+      webBlurPx: 10,
+      flutterBlurSigma: 10,
+      borderHex: "#C5D0FA",
+      borderAlpha: 0.9,
+      specularHex: "#FFFFFF",
+      specularAlpha: 0.95,
+      fallbackHex: "#FFFFFF",
+    },
+    overlay: {
+      baseHex: "#FFFFFF",
+      alpha: 0.92,
+      webBlurPx: 16,
+      flutterBlurSigma: 12,
+      borderHex: "#DADDE8",
+      borderAlpha: 0.95,
+      specularHex: "#FFFFFF",
+      specularAlpha: 0.95,
+      fallbackHex: "#FFFFFF",
+    },
+    scrim: {
+      baseHex: "#0D1B31",
+      alpha: 0.45,
+      webBlurPx: 4,
+    },
+    elevation: {
+      card: "0 1px 3px 0 rgb(13 27 49 / 0.05), 0 1px 2px -1px rgb(13 27 49 / 0.04)",
+      floating: "0 8px 24px -6px rgb(13 27 49 / 0.12), 0 2px 6px -1px rgb(13 27 49 / 0.06)",
+      overlay: "0 16px 36px -8px rgb(13 27 49 / 0.16), 0 4px 12px -2px rgb(13 27 49 / 0.06)",
+    },
+  },
+  dark: {
+    chrome: {
+      baseHex: "#151C2C",
+      alpha: 0.9,
+      webBlurPx: 12,
+      flutterBlurSigma: 10,
+      borderHex: "#283347",
+      borderAlpha: 0.95,
+      specularHex: "#F4F6FB",
+      specularAlpha: 0.1,
+      fallbackHex: "#151C2C",
+    },
+    floating: {
+      baseHex: "#151C2C",
+      alpha: 0.9,
+      webBlurPx: 10,
+      flutterBlurSigma: 10,
+      borderHex: "#2E437A",
+      borderAlpha: 0.9,
+      specularHex: "#F4F6FB",
+      specularAlpha: 0.12,
+      fallbackHex: "#151C2C",
+    },
+    overlay: {
+      baseHex: "#192133",
+      alpha: 0.92,
+      webBlurPx: 16,
+      flutterBlurSigma: 12,
+      borderHex: "#3D4B66",
+      borderAlpha: 0.95,
+      specularHex: "#F4F6FB",
+      specularAlpha: 0.12,
+      fallbackHex: "#192133",
+    },
+    scrim: {
+      baseHex: "#0E131F",
+      alpha: 0.62,
+      webBlurPx: 4,
+    },
+    elevation: {
+      card: "none",
+      floating: "0 10px 26px -6px rgb(0 0 0 / 0.45), 0 2px 8px -2px rgb(0 0 0 / 0.3)",
+      overlay: "0 18px 40px -8px rgb(0 0 0 / 0.6), 0 4px 12px -2px rgb(0 0 0 / 0.35)",
+    },
+  },
+} as const satisfies {
+  readonly maxActiveBlurRegions: number;
+  readonly webMaxBlurPx: number;
+  readonly flutterMaxBlurSigma: number;
+  readonly light: LiquidMistScheme;
+  readonly dark: LiquidMistScheme;
+};
+
 export interface TypographyRoleToken {
   readonly fontSizePx: number;
   readonly lineHeightPx: number;
@@ -350,15 +489,117 @@ export const spacing = {
   xxxl: 32,
 } as const;
 
-/** Shared architectural corner radii scale. */
+export interface RadiusTokenSpec {
+  readonly id: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "pill" | "circle";
+  readonly name: string;
+  readonly cssVar: string;
+  readonly dartConst: string;
+  readonly valueDisplay: string;
+  readonly numericPx: number;
+  readonly usage: string;
+}
+
+/**
+ * Shared Global Rounded Geometry scale (`Liquid Mist v3.0`) across Web and Flutter:
+ * zero sharp square corners, with semantic aliases mapping to `xs`–`circle`.
+ */
 export const radii = {
-  controlWeb: 6,
-  control: 8,
-  metricIcon: 8,
-  card: 10,
-  sheet: 16,
-  badge: 999,
+  xs: 6,
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 24,
+  "2xl": 28,
+  pill: 9999,
+  circle: "50%",
+  checkbox: 6,
+  controlWeb: 10,
+  control: 14,
+  metricIcon: 10,
+  button: 9999,
+  search: 9999,
+  card: 18,
+  dialog: 24,
+  sheet: 28,
+  badge: 9999,
 } as const;
+
+/** Ordered catalog of the 8 canonical corner-radius primitives for documentation & Explorer UI. */
+export const radiusTokenCatalog: readonly RadiusTokenSpec[] = [
+  {
+    id: "xs",
+    name: "Extra Small",
+    cssVar: "--radius-xs",
+    dartConst: "AppRadius.xs",
+    valueDisplay: "6px",
+    numericPx: 6,
+    usage: "Checkboxes, shortcut keycaps, and micro-indicators",
+  },
+  {
+    id: "sm",
+    name: "Small",
+    cssVar: "--radius-sm",
+    dartConst: "AppRadius.sm",
+    valueDisplay: "10px",
+    numericPx: 10,
+    usage: "Compact desktop inputs, select fields, nav items, menu rows, metric icons, tooltips",
+  },
+  {
+    id: "md",
+    name: "Medium",
+    cssVar: "--radius-md",
+    dartConst: "AppRadius.md",
+    valueDisplay: "14px",
+    numericPx: 14,
+    usage: "Mobile inputs, textareas, inline alerts, sub-panels, stacked mobile table cards",
+  },
+  {
+    id: "lg",
+    name: "Large",
+    cssVar: "--radius-lg",
+    dartConst: "AppRadius.lg",
+    valueDisplay: "18px",
+    numericPx: 18,
+    usage: "Operational cards, table outer containers, popovers/menus, toasts, empty states",
+  },
+  {
+    id: "xl",
+    name: "Extra Large",
+    cssVar: "--radius-xl",
+    dartConst: "AppRadius.xl",
+    valueDisplay: "24px",
+    numericPx: 24,
+    usage: "Modal dialogs and exposed slide-over drawer edges",
+  },
+  {
+    id: "2xl",
+    name: "2X Large",
+    cssVar: "--radius-2xl",
+    dartConst: "AppRadius.xxl",
+    valueDisplay: "28px",
+    numericPx: 28,
+    usage: "Bottom sheet generous top corners and login spotlight containers",
+  },
+  {
+    id: "pill",
+    name: "Capsule Pill",
+    cssVar: "--radius-pill",
+    dartConst: "AppRadius.pill",
+    valueDisplay: "9999px",
+    numericPx: 9999,
+    usage:
+      "Primary/secondary/ghost buttons, search bars, segmented controls, filter chips, switches, status badges, capsule tabs, floating action bars",
+  },
+  {
+    id: "circle",
+    name: "Full Circle",
+    cssVar: "--radius-circle",
+    dartConst: "AppRadius.circle",
+    valueDisplay: "50%",
+    numericPx: 9999,
+    usage: "Circular icon buttons, circular FABs, radio controls, switch thumbs, avatars",
+  },
+] as const;
 
 /** Shared calm UI transition timings and easing curve. */
 export const motion = {
@@ -386,11 +627,11 @@ export interface DesignPrinciple {
 export const designPrinciples: readonly DesignPrinciple[] = [
   {
     id: "calm-daylight-clarity",
-    title: "Crisp Mist & Royal Indigo Hierarchy",
+    title: "Opaque Ledgers & Scoped Liquid Mist",
     summary:
-      "Shop counters run in bright daylight and long shifts; crisp mist surfaces (#F8F9FC / #FFFFFF), Royal Indigo (#2D43D6) primary actions, Ocean Teal (#2A97A6) accents, and Deep Slate (#283347) typography keep focus on transactions without visual clutter.",
+      "Shop counters run in bright daylight and long shifts; operational ledgers, POS tiles, totals, and inputs stay 100% opaque on crisp Cool Mist (#F8F9FC / #FFFFFF) and 3-tier Deep Slate Dark surfaces, while Royal Indigo (#2D43D6) leads actions and bounded Liquid Mist chrome separates floating bars and overlays.",
     enforcement:
-      "Reject decorative glass blurs, ambient gradients, rainbow KPI borders, and neon glows across all Web and Mobile views.",
+      "Enforce ADR-0011 Scoped Material Contract: keep all data cards/tables opaque, limit blur to <= 2 floating chrome/overlay regions (Web <= 16px, Flutter sigma <= 14), never animate backdrop-filter, and provide reduced-transparency/high-contrast opaque fallbacks.",
   },
   {
     id: "consistency-creates-trust",
@@ -425,6 +666,14 @@ export const designPrinciples: readonly DesignPrinciple[] = [
       "Shared semantic tokens map to native Web HTML/Tailwind primitives and native Flutter Material 3 ThemeExtensions.",
   },
   {
+    id: "rounded-geometry",
+    title: "Global Rounded Geometry",
+    summary:
+      "Inspired by iOS Liquid Glass, every surface and control uses soft, intentional curvature across an 8-step radius scale (6px to pill/circle) with zero sharp square corners, restrained pill usage on dense tables, and consistent Web/Flutter geometry.",
+    enforcement:
+      "All components bind exclusively to canonical radius tokens (--radius-xs through --radius-circle / AppRadius.*); hardcoded arbitrary border-radius values and square-corner interactive controls are prohibited.",
+  },
+  {
     id: "operational-myanmar-clarity",
     title: "Operational Precision & Myanmar Clarity",
     summary:
@@ -454,23 +703,24 @@ export const componentSpecs: readonly ComponentSpec[] = [
     webSymbol: "Button (apps/web/src/components/ui/button.tsx)",
     mobileSymbol: "AppButton (apps/mobile/lib/core/widgets/app_button.dart)",
     purpose:
-      "Triggers primary transactions, secondary bordered actions, tertiary text actions, or destructive voids/deletes with consistent density and focus rings.",
+      "Triggers primary transactions, secondary bordered capsule actions, tertiary/ghost capsule actions, circular icon actions, or destructive voids with unified pill/circle geometry.",
     whenToUse:
-      "Use primary once per decision group for checkout, save, or submit; use secondary/outline for complementary actions and tertiary/ghost for low-emphasis links; reserve destructive exclusively for voiding invoices or deleting records.",
+      "Use primary capsule once per decision group for checkout, save, or submit; use outline/secondary/ghost capsules for complementary actions; use circular icon buttons (50%) and pill/circle FABs for compact tools; reserve destructive exclusively for voiding invoices or deleting records.",
     whenToAvoid:
-      "Avoid putting multiple high-emphasis primary buttons side-by-side or turning clickable div blocks into fake buttons.",
+      "Avoid putting multiple high-emphasis primary buttons side-by-side, using square corners on buttons, or turning clickable div blocks into fake buttons.",
     a11yRequirements: [
       "Visible focus indicator using --focus-ring on Web",
       "Minimum hit target >= 24px fine / >= 44px coarse on Web and >= 48dp on Mobile",
-      "Descriptive aria-label / semanticLabel whenever button shows compact icon content",
+      "Capsule (--radius-pill / StadiumBorder) or circular (--radius-circle / CircleBorder) geometry with descriptive aria-label on icon buttons",
     ],
     variants: [
-      "default / primary",
-      "outline / secondary",
-      "tertiary",
-      "secondary",
-      "ghost",
-      "destructive",
+      "default / primary (pill)",
+      "outline / secondary (pill)",
+      "tertiary (pill)",
+      "secondary (pill)",
+      "ghost (pill)",
+      "destructive (pill)",
+      "icon (circle)",
     ],
   },
   {
@@ -527,39 +777,57 @@ export const componentSpecs: readonly ComponentSpec[] = [
   },
   {
     id: "input",
-    name: "Input & Label",
-    webSymbol: "Input + Label (apps/web/src/components/ui/input.tsx, label.tsx)",
+    name: "Input, Textarea & Label",
+    webSymbol:
+      "Input + Textarea + Label (apps/web/src/components/ui/input.tsx, textarea.tsx, label.tsx)",
     mobileSymbol: "AppTextField (apps/mobile/lib/core/widgets/app_text_field.dart)",
     purpose:
-      "Captures validated user input (SKUs, quantities, MMK amounts, search queries, auth credentials) with explicit accessible naming.",
+      "Captures validated single-line or multi-line user input (SKUs, quantities, MMK amounts, notes, auth credentials) with explicit accessible naming and rounded form geometry.",
     whenToUse:
-      "Pair every Web Input with a Label htmlFor or aria-label; set explicit label on AppTextField with validation hints.",
+      "Pair every Web Input/Textarea with a Label htmlFor or aria-label (--radius-control-web 10px for compact inputs, --radius-md 14px for Textarea & Mobile inputs); set explicit label on AppTextField.",
     whenToAvoid:
-      "Avoid placeholder-only inputs without semantic labels or custom unstyled input tags that drift from token borders.",
+      "Avoid placeholder-only inputs without semantic labels, nested card wrappers around individual fields, or unstyled sharp-cornered inputs.",
     a11yRequirements: [
       "Explicit label-for association on Web and Semantics(textField: true) on Mobile",
       "Visible error states and keyboard focus rings via --focus-ring",
     ],
-    variants: ["default", "search", "disabled", "error"],
+    variants: ["default (10px/14dp)", "textarea (14px/14dp)", "disabled", "error"],
+  },
+  {
+    id: "search-input",
+    name: "SearchInput",
+    webSymbol: "SearchInput (apps/web/src/components/ui/search-input.tsx)",
+    mobileSymbol: "AppSearchField (apps/mobile/lib/core/widgets/app_search_field.dart)",
+    purpose:
+      "Provides unified pill-shaped search entry for catalogs, worklists, stock lookups, and the command palette with aligned icon and clear affordance.",
+    whenToUse:
+      "Use for every catalog, filter-toolbar, palette, or screen search input with full --radius-pill / StadiumBorder geometry, comfortable padding, and circular clear button.",
+    whenToAvoid:
+      "Avoid sharp rectangular search inputs or misaligned search icons lacking clear-query feedback.",
+    a11yRequirements: [
+      "Explicit accessible search landmark or label association",
+      "Aligned leading search icon and accessible circular clear action",
+    ],
+    variants: ["toolbar pill (9999px)", "palette pill (9999px)", "mobile search pill"],
   },
   {
     id: "modal-sheet",
-    name: "ModalDialog & BottomSheet",
+    name: "ModalDialog, Drawer & BottomSheet",
     webSymbol:
       "ModalDialog / SlideOverDrawer (apps/web/src/components/ui/modal-dialog.tsx, slide-over-drawer.tsx)",
     mobileSymbol:
-      "AppSheetDragHandle + ModalBottomSheet (apps/mobile/lib/core/widgets/app_layout_primitives.dart)",
+      "AppSheetDragHandle + AppBottomSheetScaffold (apps/mobile/lib/core/widgets/app_bottom_sheet_scaffold.dart)",
     purpose:
-      "Isolates focused transactional confirmations, receipt previews, preferences, and create/edit forms.",
+      "Isolates focused transactional confirmations, receipt previews, preferences, and create/edit forms inside generous curved containers (--radius-xl 24px dialogs/exposed drawer edges, --radius-2xl 28px bottom sheets).",
     whenToUse:
-      "Use ModalDialog for discrete decisions/receipts, SlideOverDrawer for desktop inspector panels, and bottom sheets for mobile thumb-reachable actions.",
+      "Use ModalDialog (24px) for discrete confirmations/receipts, SlideOverDrawer (24px exposed start edge) for desktop inspector panels, and AppBottomSheetScaffold (28dp top corners) for mobile thumb sheets.",
     whenToAvoid:
-      "Avoid stacking multiple modals over one another or losing background scroll lock (overscroll-behavior: contain).",
+      "Avoid square-cornered dialog/drawer containers, stacking multiple modals, or losing background scroll lock (overscroll-behavior: contain).",
     a11yRequirements: [
       "Focus trapping via native dialog top-layer showModal() and Escape key dismissal",
       "Explicit Close button label and ExcludeSemantics on decorative mobile drag handle",
     ],
-    variants: ["centered dialog", "slide-over drawer", "modal bottom sheet"],
+    variants: ["centered dialog (24px)", "slide-over drawer (24px)", "modal bottom sheet (28dp)"],
   },
   {
     id: "page-header",
@@ -610,5 +878,62 @@ export const componentSpecs: readonly ComponentSpec[] = [
       "Zero page-level horizontal overflow across 390px mobile to 1536px desktop",
     ],
     variants: ["scroll analytics table", "stackable worklist table", "mobile ledger row"],
+  },
+  {
+    id: "select-checkbox",
+    name: "Select & Checkbox",
+    webSymbol: "Select / Checkbox (apps/web/src/components/ui/select.tsx, checkbox.tsx)",
+    mobileSymbol: "DropdownButtonFormField / Checkbox / FilterChip (material_ui + AppTheme)",
+    purpose:
+      "Standardizes branch/customer/status selectors and boolean multi-select toggles with --radius-sm (10px) selects, --radius-xs (6px) checkboxes, uniform borders, and keyboard focus indicators.",
+    whenToUse:
+      "Use Select and Checkbox in filter toolbars, POS cart lines, invoice builders, and drawers rather than unstyled native controls.",
+    whenToAvoid:
+      "Avoid duplicating raw <select> class strings or leaving checkboxes with sharp unstyled corners.",
+    a11yRequirements: [
+      "Explicit Label htmlFor or aria-label paired with >= 3:1 --border-default boundaries",
+      "Visible :focus-visible outline via --focus-ring on Web and >= 48dp touch height on Mobile",
+    ],
+    variants: ["default select (10px/14dp)", "disabled select", "rounded checkbox (6px)"],
+  },
+  {
+    id: "switch-radio",
+    name: "Switch & Radio",
+    webSymbol: "Switch / Radio (apps/web/src/components/ui/switch.tsx, radio.tsx)",
+    mobileSymbol: "Switch / RadioListTile (material_ui + AppTheme.switchTheme)",
+    purpose:
+      "Provides accessible capsule boolean switches (--radius-pill track + --radius-circle thumb) and circular mutually exclusive radio controls (--radius-circle).",
+    whenToUse:
+      "Use Switch for instant binary toggles (with role='switch' and aria-checked) and Radio for mutually exclusive single-choice selections.",
+    whenToAvoid:
+      "Avoid using Switch for multi-step form submissions without clear immediate effect or square-cornered toggles.",
+    a11yRequirements: [
+      "role='switch' with aria-checked and visible label on Web",
+      "forced-colors: active preserves native OS contrast for Switch and Radio",
+    ],
+    variants: ["capsule switch (pill)", "circular radio (50%)"],
+  },
+  {
+    id: "glass-material",
+    name: "Liquid Mist Chrome & Overlays",
+    webSymbol:
+      ".erp-mist-bar / .erp-mist-overlay / .erp-mist-floating (apps/web/src/app/globals.css)",
+    mobileSymbol:
+      "AppGlassSurface / AppBottomSheetScaffold (apps/mobile/lib/core/widgets/app_glass_surface.dart, app_bottom_sheet_scaffold.dart)",
+    purpose:
+      "Provides restrained translucent depth exclusively for sticky top chrome, floating POS cart bars, popovers, command palettes, drawers, toasts, and modal bottom sheets per ADR-0011.",
+    whenToUse:
+      "Apply strictly to approved Layer B floating chrome/overlays (<= 2 simultaneous blur layers per viewport) where scrolling content sits beneath persistent controls.",
+    whenToAvoid:
+      "NEVER apply blur/translucency inside scrolling POS product grids, ledger tables, Cards, inputs, Alert banners, NavigationBar (Wave 3B deferred), or printable receipts.",
+    a11yRequirements: [
+      "Alpha-composited WCAG 2.1 AA contrast (>= 4.5:1) over worst-case underlying colors",
+      "Mandatory opaque fallback under prefers-reduced-transparency, prefers-contrast, forced-colors, print, and Flutter highContrast/disableAnimations",
+    ],
+    variants: [
+      "chrome (12px / sigma 10)",
+      "floating (10px / sigma 10)",
+      "overlay (16px / sigma 12)",
+    ],
   },
 ] as const;

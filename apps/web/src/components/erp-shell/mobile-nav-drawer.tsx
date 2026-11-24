@@ -145,7 +145,7 @@ export function MobileNavDrawer({
       data-testid="mobile-nav-drawer"
     >
       <div ref={scrollerRef} className="nav-drawer-scroller">
-        <div ref={panelRef} className="nav-drawer-panel flex flex-col">
+        <div ref={panelRef} className="nav-drawer-panel erp-mist-overlay flex flex-col">
           <div className="flex items-start justify-between gap-2.5 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
@@ -159,7 +159,7 @@ export function MobileNavDrawer({
               type="button"
               onClick={dismissDrawer}
               aria-label={t.shell.closeNavMenu}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -181,9 +181,10 @@ export function MobileNavDrawer({
                           <li key={mod.key}>
                             <Link
                               href={mod.href}
+                              data-erp-control="true"
                               aria-current={active ? "page" : undefined}
                               onClick={() => dialogRef.current?.close("navigate")}
-                              className={`relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-[13px] transition-colors ${
+                              className={`relative flex min-h-10 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-2 text-[13px] transition-colors ${
                                 active
                                   ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                                   : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -192,7 +193,7 @@ export function MobileNavDrawer({
                               {active ? (
                                 <span
                                   aria-hidden="true"
-                                  className="absolute inset-y-1.5 start-0.5 w-[2.5px] rounded-full bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
+                                  className="absolute inset-y-1.5 start-0.5 w-[2.5px] rounded-[var(--radius-pill)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
                                 />
                               ) : null}
                               <Icon

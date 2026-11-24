@@ -7,11 +7,24 @@ interface PageHeaderProps {
   readonly badge?: ReactNode;
   readonly actions?: ReactNode;
   readonly titleId?: string;
+  readonly compact?: boolean;
 }
 
-export function PageHeader({ title, subtitle, eyebrow, badge, actions, titleId }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  subtitle,
+  eyebrow,
+  badge,
+  actions,
+  titleId,
+  compact = false,
+}: PageHeaderProps) {
   return (
-    <header className="flex flex-col gap-2.5 border-b border-[var(--border-subtle)] pb-2.5 sm:flex-row sm:items-end sm:justify-between">
+    <header
+      className={`flex flex-col gap-2 border-b border-[var(--border-subtle)] ${
+        compact ? "pb-2" : "pb-2.5"
+      } sm:flex-row sm:items-end sm:justify-between`}
+    >
       <div className="min-w-0 space-y-0.5">
         {eyebrow ? <p className="text-xs font-medium text-[var(--text-muted)]">{eyebrow}</p> : null}
         <div className="flex flex-wrap items-center gap-2">

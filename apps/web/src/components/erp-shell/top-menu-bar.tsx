@@ -144,7 +144,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
               key={mod.key}
               href={mod.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control-web)] px-2.5 py-1 text-[13px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-[13px] font-medium transition-colors ${
                 active
                   ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -197,7 +197,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                   }
                   pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control-web)] px-2.5 py-1 text-[13px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-[13px] font-medium transition-colors ${
                   containsActive
                     ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -217,7 +217,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                 style={popoverStyle}
                 onMouseEnter={clearPendingClose}
                 onMouseLeave={() => scheduleClosePreview(group.domain)}
-                className="min-w-52 space-y-0.5"
+                className="erp-mist-overlay min-w-52 space-y-0.5"
               >
                 {group.modules.map((mod) => {
                   const Icon = mod.icon;

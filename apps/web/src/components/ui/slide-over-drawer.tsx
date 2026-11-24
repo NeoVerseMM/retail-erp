@@ -59,7 +59,7 @@ export function SlideOverDrawer({
       {...closedByProps}
     >
       <div className="flex min-h-full flex-col">
-        <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-3">
+        <header className="erp-mist-bar sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
           <div className="min-w-0">
             <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
               {title}
@@ -83,7 +83,7 @@ export function SlideOverDrawer({
         <div className="flex-1 px-4 py-3.5">{children}</div>
 
         {footer ? (
-          <footer className="sticky bottom-0 z-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-3">
+          <footer className="erp-mist-bar sticky bottom-0 z-10 border-t border-[var(--border-subtle)] px-4 py-3">
             {footer}
           </footer>
         ) : null}

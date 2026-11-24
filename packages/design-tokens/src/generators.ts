@@ -1,4 +1,6 @@
+import { toCssRgbAlpha, toDartColorWithAlphaLiteral } from "./contrast.js";
 import {
+  materials,
   motion,
   radii,
   semanticColors,
@@ -6,12 +8,14 @@ import {
   surfacePresets,
   touchTargets,
   typography,
+  type LiquidMistScheme,
   type SemanticColorScheme,
 } from "./tokens.js";
 
 function emitSchemeVars(
   scheme: SemanticColorScheme,
   surface: typeof surfacePresets.light | typeof surfacePresets.dark,
+  mist: LiquidMistScheme,
 ): readonly string[] {
   return [
     `--bg-canvas: ${scheme.canvas.toLowerCase()};`,
@@ -56,6 +60,19 @@ function emitSchemeVars(
     `--status-neutral-fg: ${scheme.neutral.toLowerCase()};`,
     `--status-neutral-bg: ${surface.statusNeutralBg};`,
     `--status-neutral-border: ${scheme.neutralBorder.toLowerCase()};`,
+    `--mist-chrome-bg: ${toCssRgbAlpha(mist.chrome.baseHex, mist.chrome.alpha)};`,
+    `--mist-chrome-border: ${toCssRgbAlpha(mist.chrome.borderHex, mist.chrome.borderAlpha)};`,
+    `--mist-chrome-specular: ${toCssRgbAlpha(mist.chrome.specularHex, mist.chrome.specularAlpha)};`,
+    `--mist-floating-bg: ${toCssRgbAlpha(mist.floating.baseHex, mist.floating.alpha)};`,
+    `--mist-floating-border: ${toCssRgbAlpha(mist.floating.borderHex, mist.floating.borderAlpha)};`,
+    `--mist-floating-specular: ${toCssRgbAlpha(mist.floating.specularHex, mist.floating.specularAlpha)};`,
+    `--mist-overlay-bg: ${toCssRgbAlpha(mist.overlay.baseHex, mist.overlay.alpha)};`,
+    `--mist-overlay-border: ${toCssRgbAlpha(mist.overlay.borderHex, mist.overlay.borderAlpha)};`,
+    `--mist-overlay-specular: ${toCssRgbAlpha(mist.overlay.specularHex, mist.overlay.specularAlpha)};`,
+    `--mist-scrim-bg: ${toCssRgbAlpha(mist.scrim.baseHex, mist.scrim.alpha)};`,
+    `--elevation-card: ${mist.elevation.card};`,
+    `--elevation-floating: ${mist.elevation.floating};`,
+    `--elevation-overlay: ${mist.elevation.overlay};`,
   ];
 }
 
@@ -64,6 +81,8 @@ function emitLightDarkPairs(): readonly string[] {
   const d = semanticColors.dark;
   const sl = surfacePresets.light;
   const sd = surfacePresets.dark;
+  const ml = materials.light;
+  const md = materials.dark;
 
   const pair = (name: string, lightVal: string, darkVal: string): string =>
     `${name}: light-dark(${lightVal}, ${darkVal});`;
@@ -115,6 +134,56 @@ function emitLightDarkPairs(): readonly string[] {
     pair("--status-neutral-fg", l.neutral.toLowerCase(), d.neutral.toLowerCase()),
     pair("--status-neutral-bg", sl.statusNeutralBg, sd.statusNeutralBg),
     pair("--status-neutral-border", l.neutralBorder.toLowerCase(), d.neutralBorder.toLowerCase()),
+    pair(
+      "--mist-chrome-bg",
+      toCssRgbAlpha(ml.chrome.baseHex, ml.chrome.alpha),
+      toCssRgbAlpha(md.chrome.baseHex, md.chrome.alpha),
+    ),
+    pair(
+      "--mist-chrome-border",
+      toCssRgbAlpha(ml.chrome.borderHex, ml.chrome.borderAlpha),
+      toCssRgbAlpha(md.chrome.borderHex, md.chrome.borderAlpha),
+    ),
+    pair(
+      "--mist-chrome-specular",
+      toCssRgbAlpha(ml.chrome.specularHex, ml.chrome.specularAlpha),
+      toCssRgbAlpha(md.chrome.specularHex, md.chrome.specularAlpha),
+    ),
+    pair(
+      "--mist-floating-bg",
+      toCssRgbAlpha(ml.floating.baseHex, ml.floating.alpha),
+      toCssRgbAlpha(md.floating.baseHex, md.floating.alpha),
+    ),
+    pair(
+      "--mist-floating-border",
+      toCssRgbAlpha(ml.floating.borderHex, ml.floating.borderAlpha),
+      toCssRgbAlpha(md.floating.borderHex, md.floating.borderAlpha),
+    ),
+    pair(
+      "--mist-floating-specular",
+      toCssRgbAlpha(ml.floating.specularHex, ml.floating.specularAlpha),
+      toCssRgbAlpha(md.floating.specularHex, md.floating.specularAlpha),
+    ),
+    pair(
+      "--mist-overlay-bg",
+      toCssRgbAlpha(ml.overlay.baseHex, ml.overlay.alpha),
+      toCssRgbAlpha(md.overlay.baseHex, md.overlay.alpha),
+    ),
+    pair(
+      "--mist-overlay-border",
+      toCssRgbAlpha(ml.overlay.borderHex, ml.overlay.borderAlpha),
+      toCssRgbAlpha(md.overlay.borderHex, md.overlay.borderAlpha),
+    ),
+    pair(
+      "--mist-overlay-specular",
+      toCssRgbAlpha(ml.overlay.specularHex, ml.overlay.specularAlpha),
+      toCssRgbAlpha(md.overlay.specularHex, md.overlay.specularAlpha),
+    ),
+    pair(
+      "--mist-scrim-bg",
+      toCssRgbAlpha(ml.scrim.baseHex, ml.scrim.alpha),
+      toCssRgbAlpha(md.scrim.baseHex, md.scrim.alpha),
+    ),
   ];
 }
 
@@ -172,22 +241,38 @@ export function generateWebTokensCss(): string {
     `--space-xl: ${spacing.xl}px;`,
     `--space-xxl: ${spacing.xxl}px;`,
     `--space-xxxl: ${spacing.xxxl}px;`,
-    `--radius-control-web: ${radii.controlWeb}px;`,
-    `--radius-control: ${radii.control}px;`,
-    `--radius-card: ${radii.card}px;`,
-    `--radius-sheet: ${radii.sheet}px;`,
-    `--radius-badge: ${radii.badge}px;`,
+    `--radius-xs: ${radii.xs}px;`,
+    `--radius-sm: ${radii.sm}px;`,
+    `--radius-md: ${radii.md}px;`,
+    `--radius-lg: ${radii.lg}px;`,
+    `--radius-xl: ${radii.xl}px;`,
+    `--radius-2xl: ${radii["2xl"]}px;`,
+    `--radius-pill: ${radii.pill}px;`,
+    `--radius-circle: ${radii.circle};`,
+    "--radius-checkbox: var(--radius-xs);",
+    "--radius-control-web: var(--radius-sm);",
+    "--radius-control: var(--radius-md);",
+    "--radius-button: var(--radius-pill);",
+    "--radius-search: var(--radius-pill);",
+    "--radius-card: var(--radius-lg);",
+    "--radius-dialog: var(--radius-xl);",
+    "--radius-sheet: var(--radius-2xl);",
+    "--radius-badge: var(--radius-pill);",
     `--motion-fast: ${motion.fastMs}ms;`,
     `--motion-normal: ${motion.normalMs}ms;`,
     `--motion-slow: ${motion.slowMs}ms;`,
     `--ease-standard: ${motion.easingStandard};`,
+    `--mist-blur-floating: ${materials.light.floating.webBlurPx}px;`,
+    `--mist-blur-chrome: ${materials.light.chrome.webBlurPx}px;`,
+    `--mist-blur-overlay: ${materials.light.overlay.webBlurPx}px;`,
+    `--mist-blur-scrim: ${materials.light.scrim.webBlurPx}px;`,
     `--font-sans: ${typography.latinFontStack};`,
     `--font-myanmar: ${typography.myanmarFontStack};`,
     `--line-height-myanmar: ${typography.myanmarLineHeight};`,
   ];
 
-  const lightVars = emitSchemeVars(semanticColors.light, surfacePresets.light);
-  const darkVars = emitSchemeVars(semanticColors.dark, surfacePresets.dark);
+  const lightVars = emitSchemeVars(semanticColors.light, surfacePresets.light, materials.light);
+  const darkVars = emitSchemeVars(semanticColors.dark, surfacePresets.dark, materials.dark);
   const lightDarkPairs = emitLightDarkPairs();
 
   const rootBody = [...foundationVars, ...lightVars]
@@ -215,12 +300,14 @@ export function generateWebTokensCss(): string {
     "  }",
     "}",
     "",
-    "html.dark {",
+    "html.dark,",
+    '[data-theme-preview="dark"] {',
     "  color-scheme: dark;",
     indent(darkVars, "  "),
     "}",
     "",
-    'html[data-theme="LIGHT"]:not(.dark) {',
+    'html[data-theme="LIGHT"]:not(.dark),',
+    '[data-theme-preview="light"] {',
     "  color-scheme: light;",
     indent(lightVars, "  "),
     "}",
@@ -239,6 +326,10 @@ function dartHex(hex: string): string {
 export function generateFlutterTokensDart(): string {
   const l = semanticColors.light;
   const d = semanticColors.dark;
+  const sl = surfacePresets.light;
+  const sd = surfacePresets.dark;
+  const ml = materials.light;
+  const md = materials.dark;
 
   return [
     "// GENERATED CODE — DO NOT MODIFY BY HAND.",
@@ -256,14 +347,29 @@ export function generateFlutterTokensDart(): string {
     `  static const double spaceXxl = ${spacing.xxl};`,
     `  static const double spaceXxxl = ${spacing.xxxl};`,
     "",
-    `  static const double radiusBadge = ${radii.badge};`,
+    `  static const double radiusXs = ${radii.xs};`,
+    `  static const double radiusSm = ${radii.sm};`,
+    `  static const double radiusMd = ${radii.md};`,
+    `  static const double radiusLg = ${radii.lg};`,
+    `  static const double radiusXl = ${radii.xl};`,
+    `  static const double radiusXxl = ${radii["2xl"]};`,
+    `  static const double radiusPill = ${radii.pill};`,
+    `  static const double radiusCircle = ${radii.pill};`,
+    `  static const double radiusCheckbox = ${radii.checkbox};`,
     `  static const double radiusMetricIcon = ${radii.metricIcon};`,
     `  static const double radiusControl = ${radii.control};`,
+    `  static const double radiusButton = ${radii.button};`,
+    `  static const double radiusSearch = ${radii.search};`,
     `  static const double radiusCard = ${radii.card};`,
+    `  static const double radiusDialog = ${radii.dialog};`,
     `  static const double radiusSheet = ${radii.sheet};`,
+    `  static const double radiusBadge = ${radii.badge};`,
     "",
     `  static const double touchTargetMinSize = ${touchTargets.mobileMinDp};`,
     `  static const double myanmarLineHeight = ${typography.myanmarLineHeight};`,
+    `  static const double mistBlurFloatingSigma = ${ml.floating.flutterBlurSigma};`,
+    `  static const double mistBlurChromeSigma = ${ml.chrome.flutterBlurSigma};`,
+    `  static const double mistBlurOverlaySigma = ${ml.overlay.flutterBlurSigma};`,
     "",
     `  static const Duration motionFast = Duration(milliseconds: ${motion.fastMs});`,
     `  static const Duration motionNormal = Duration(milliseconds: ${motion.normalMs});`,
@@ -272,42 +378,76 @@ export function generateFlutterTokensDart(): string {
     `  static const Color lightCanvas = ${dartHex(l.canvas)};`,
     `  static const Color lightSurface = ${dartHex(l.surface)};`,
     `  static const Color lightSurfaceSubtle = ${dartHex(l.surfaceSubtle)};`,
+    `  static const Color lightSurfaceElevated = ${dartHex(l.surfaceElevated)};`,
     `  static const Color lightBorder = ${dartHex(l.border)};`,
     `  static const Color lightControlBorder = ${dartHex(l.controlBorder)};`,
     `  static const Color lightPrimary = ${dartHex(l.primary)};`,
     `  static const Color lightOnPrimary = ${dartHex(l.onPrimary)};`,
     `  static const Color lightAccent = ${dartHex(l.accent)};`,
+    `  static const Color lightAccentTeal = ${dartHex(sl.accentTeal)};`,
     `  static const Color lightAccentSoft = ${dartHex(l.accentSoft)};`,
+    `  static const Color lightAccentSoftBorder = ${dartHex(l.accentSoftBorder)};`,
     `  static const Color lightLoyalty = ${dartHex(l.warning)};`,
     `  static const Color lightLoyaltySoft = ${dartHex(l.warningSoft)};`,
+    `  static const Color lightLoyaltyBorder = ${dartHex(l.warningBorder)};`,
     `  static const Color lightSuccess = ${dartHex(l.success)};`,
     `  static const Color lightSuccessSoft = ${dartHex(l.successSoft)};`,
+    `  static const Color lightSuccessBorder = ${dartHex(l.successBorder)};`,
     `  static const Color lightDanger = ${dartHex(l.danger)};`,
     `  static const Color lightOnDanger = ${dartHex(l.onDanger)};`,
     `  static const Color lightDangerSoft = ${dartHex(l.dangerSoft)};`,
+    `  static const Color lightDangerBorder = ${dartHex(l.dangerBorder)};`,
+    `  static const Color lightNeutralBorder = ${dartHex(l.neutralBorder)};`,
     `  static const Color lightTextPrimary = ${dartHex(l.textPrimary)};`,
     `  static const Color lightTextSecondary = ${dartHex(l.textSecondary)};`,
     `  static const Color lightTextMuted = ${dartHex(l.textMuted)};`,
+    `  static const Color lightMistChromeBg = ${toDartColorWithAlphaLiteral(ml.chrome.baseHex, ml.chrome.alpha)};`,
+    `  static const Color lightMistChromeBorder = ${toDartColorWithAlphaLiteral(ml.chrome.borderHex, ml.chrome.borderAlpha)};`,
+    `  static const Color lightMistChromeSpecular = ${toDartColorWithAlphaLiteral(ml.chrome.specularHex, ml.chrome.specularAlpha)};`,
+    `  static const Color lightMistFloatingBg = ${toDartColorWithAlphaLiteral(ml.floating.baseHex, ml.floating.alpha)};`,
+    `  static const Color lightMistFloatingBorder = ${toDartColorWithAlphaLiteral(ml.floating.borderHex, ml.floating.borderAlpha)};`,
+    `  static const Color lightMistFloatingSpecular = ${toDartColorWithAlphaLiteral(ml.floating.specularHex, ml.floating.specularAlpha)};`,
+    `  static const Color lightMistOverlayBg = ${toDartColorWithAlphaLiteral(ml.overlay.baseHex, ml.overlay.alpha)};`,
+    `  static const Color lightMistOverlayBorder = ${toDartColorWithAlphaLiteral(ml.overlay.borderHex, ml.overlay.borderAlpha)};`,
+    `  static const Color lightMistOverlaySpecular = ${toDartColorWithAlphaLiteral(ml.overlay.specularHex, ml.overlay.specularAlpha)};`,
+    `  static const Color lightMistScrimBg = ${toDartColorWithAlphaLiteral(ml.scrim.baseHex, ml.scrim.alpha)};`,
     "",
     `  static const Color darkCanvas = ${dartHex(d.canvas)};`,
     `  static const Color darkSurface = ${dartHex(d.surface)};`,
     `  static const Color darkSurfaceSubtle = ${dartHex(d.surfaceSubtle)};`,
+    `  static const Color darkSurfaceElevated = ${dartHex(d.surfaceElevated)};`,
     `  static const Color darkBorder = ${dartHex(d.border)};`,
     `  static const Color darkControlBorder = ${dartHex(d.controlBorder)};`,
     `  static const Color darkPrimary = ${dartHex(d.primary)};`,
     `  static const Color darkOnPrimary = ${dartHex(d.onPrimary)};`,
     `  static const Color darkAccent = ${dartHex(d.accent)};`,
+    `  static const Color darkAccentTeal = ${dartHex(sd.accentTeal)};`,
     `  static const Color darkAccentSoft = ${dartHex(d.accentSoft)};`,
+    `  static const Color darkAccentSoftBorder = ${dartHex(d.accentSoftBorder)};`,
     `  static const Color darkLoyalty = ${dartHex(d.warning)};`,
     `  static const Color darkLoyaltySoft = ${dartHex(d.warningSoft)};`,
+    `  static const Color darkLoyaltyBorder = ${dartHex(d.warningBorder)};`,
     `  static const Color darkSuccess = ${dartHex(d.success)};`,
     `  static const Color darkSuccessSoft = ${dartHex(d.successSoft)};`,
+    `  static const Color darkSuccessBorder = ${dartHex(d.successBorder)};`,
     `  static const Color darkDanger = ${dartHex(d.danger)};`,
     `  static const Color darkOnDanger = ${dartHex(d.onDanger)};`,
     `  static const Color darkDangerSoft = ${dartHex(d.dangerSoft)};`,
+    `  static const Color darkDangerBorder = ${dartHex(d.dangerBorder)};`,
+    `  static const Color darkNeutralBorder = ${dartHex(d.neutralBorder)};`,
     `  static const Color darkTextPrimary = ${dartHex(d.textPrimary)};`,
     `  static const Color darkTextSecondary = ${dartHex(d.textSecondary)};`,
     `  static const Color darkTextMuted = ${dartHex(d.textMuted)};`,
+    `  static const Color darkMistChromeBg = ${toDartColorWithAlphaLiteral(md.chrome.baseHex, md.chrome.alpha)};`,
+    `  static const Color darkMistChromeBorder = ${toDartColorWithAlphaLiteral(md.chrome.borderHex, md.chrome.borderAlpha)};`,
+    `  static const Color darkMistChromeSpecular = ${toDartColorWithAlphaLiteral(md.chrome.specularHex, md.chrome.specularAlpha)};`,
+    `  static const Color darkMistFloatingBg = ${toDartColorWithAlphaLiteral(md.floating.baseHex, md.floating.alpha)};`,
+    `  static const Color darkMistFloatingBorder = ${toDartColorWithAlphaLiteral(md.floating.borderHex, md.floating.borderAlpha)};`,
+    `  static const Color darkMistFloatingSpecular = ${toDartColorWithAlphaLiteral(md.floating.specularHex, md.floating.specularAlpha)};`,
+    `  static const Color darkMistOverlayBg = ${toDartColorWithAlphaLiteral(md.overlay.baseHex, md.overlay.alpha)};`,
+    `  static const Color darkMistOverlayBorder = ${toDartColorWithAlphaLiteral(md.overlay.borderHex, md.overlay.borderAlpha)};`,
+    `  static const Color darkMistOverlaySpecular = ${toDartColorWithAlphaLiteral(md.overlay.specularHex, md.overlay.specularAlpha)};`,
+    `  static const Color darkMistScrimBg = ${toDartColorWithAlphaLiteral(md.scrim.baseHex, md.scrim.alpha)};`,
     "}",
     "",
   ].join("\n");

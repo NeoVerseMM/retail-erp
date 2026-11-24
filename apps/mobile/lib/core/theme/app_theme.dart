@@ -7,19 +7,41 @@ extension AppThemeBuildContext on BuildContext {
   AppSemanticColors get appColors =>
       Theme.of(this).extension<AppSemanticColors>() ?? AppSemanticColors.light;
 
+  AppMaterialTokens get appMaterials =>
+      Theme.of(this).extension<AppMaterialTokens>() ?? AppMaterialTokens.light;
+
   bool get isMyanmarLocale => Localizations.maybeLocaleOf(this)?.languageCode == 'my';
 }
 
 abstract final class AppTheme {
-  static ThemeData light({AppLocaleCode locale = AppLocaleCode.en}) =>
-      _buildTheme(Brightness.light, AppSemanticColors.light, locale: locale);
+  static ThemeData light({AppLocaleCode locale = AppLocaleCode.en}) => _buildTheme(
+    Brightness.light,
+    AppSemanticColors.light,
+    AppMaterialTokens.light,
+    locale: locale,
+  );
 
   static ThemeData dark({AppLocaleCode locale = AppLocaleCode.en}) =>
-      _buildTheme(Brightness.dark, AppSemanticColors.dark, locale: locale);
+      _buildTheme(Brightness.dark, AppSemanticColors.dark, AppMaterialTokens.dark, locale: locale);
+
+  static ThemeData highContrastLight({AppLocaleCode locale = AppLocaleCode.en}) => _buildTheme(
+    Brightness.light,
+    AppSemanticColors.highContrastLight,
+    AppMaterialTokens.highContrastLight,
+    locale: locale,
+  );
+
+  static ThemeData highContrastDark({AppLocaleCode locale = AppLocaleCode.en}) => _buildTheme(
+    Brightness.dark,
+    AppSemanticColors.highContrastDark,
+    AppMaterialTokens.highContrastDark,
+    locale: locale,
+  );
 
   static ThemeData _buildTheme(
     Brightness brightness,
-    AppSemanticColors colors, {
+    AppSemanticColors colors,
+    AppMaterialTokens materials, {
     AppLocaleCode locale = AppLocaleCode.en,
   }) {
     final isDark = brightness == Brightness.dark;
@@ -29,7 +51,7 @@ abstract final class AppTheme {
       primary: colors.primary,
       onPrimary: colors.onPrimary,
       secondary: colors.accent,
-      onSecondary: isDark ? AppPalette.darkOnDanger : Colors.white,
+      onSecondary: isDark ? colors.onDanger : colors.onPrimary,
       error: colors.danger,
       onError: colors.onDanger,
       surface: colors.surface,
@@ -45,7 +67,7 @@ abstract final class AppTheme {
       materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colors.canvas,
-      extensions: <ThemeExtension<dynamic>>[colors],
+      extensions: <ThemeExtension<dynamic>>[colors, materials],
       cardTheme: CardThemeData(
         color: colors.surface,
         elevation: 0,
@@ -69,9 +91,7 @@ abstract final class AppTheme {
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: colors.accentSoft,
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.control),
-        ),
+        indicatorShape: AppRadius.pillShape,
         height: isMyanmar ? 72 : 62,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
@@ -100,9 +120,9 @@ abstract final class AppTheme {
         secondarySelectedColor: colors.accentSoft,
         checkmarkColor: colors.accent,
         deleteIconColor: colors.textSecondary,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.badge)),
+        shape: AppRadius.pillShape,
         side: WidgetStateBorderSide.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return BorderSide(color: colors.accent, width: 1.5);
@@ -136,9 +156,7 @@ abstract final class AppTheme {
             return colors.textPrimary;
           }),
           side: WidgetStatePropertyAll(BorderSide(color: colors.border)),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
-          ),
+          shape: const WidgetStatePropertyAll(AppRadius.pillShape),
           textStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
             final fg = states.contains(WidgetState.selected) ? colors.accent : colors.textPrimary;
             return AppTypography.label(fg, myanmar: isMyanmar);
@@ -151,7 +169,7 @@ abstract final class AppTheme {
         filled: true,
         fillColor: colors.surfaceSubtle,
         constraints: const BoxConstraints(minHeight: AppTouchTarget.minSize),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         prefixIconConstraints: const BoxConstraints(
           minWidth: 42,
           minHeight: AppTouchTarget.minSize,
@@ -179,17 +197,40 @@ abstract final class AppTheme {
         hintStyle: AppTypography.body(colors.textMuted, myanmar: isMyanmar),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colors.surface,
+        backgroundColor: colors.surfaceElevated,
         surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
         ),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: colors.textPrimary,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        textStyle: AppTypography.caption(colors.surface, myanmar: isMyanmar),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          borderRadius: BorderRadius.circular(AppRadius.dialog),
+          side: BorderSide(color: colors.border),
+        ),
+      ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadiusDirectional.horizontal(end: Radius.circular(AppRadius.dialog)),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: colors.surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(color: colors.border),
         ),
       ),
@@ -201,9 +242,46 @@ abstract final class AppTheme {
           myanmar: isMyanmar,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.control),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           side: isDark ? BorderSide(color: colors.border) : BorderSide.none,
         ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(shape: AppRadius.circleShape),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
+        shape: AppRadius.pillShape,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: colors.primary,
+        linearTrackColor: colors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.checkbox)),
+        side: BorderSide(color: colors.controlBorder, width: 1.5),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.selected)) {
+            return colors.onPrimary;
+          }
+          return colors.textSecondary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.selected)) {
+            return colors.primary;
+          }
+          return colors.surfaceSubtle;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Colors.transparent;
+          }
+          return colors.controlBorder;
+        }),
       ),
       textTheme: TextTheme(
         headlineMedium: AppTypography.displayHero(colors.textPrimary, myanmar: isMyanmar),

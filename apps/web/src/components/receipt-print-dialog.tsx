@@ -77,7 +77,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                   </p>
                 ) : null}
                 {detail.receiptHeaderNote ? (
-                  <p className="mt-1 inline-block rounded bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] print:bg-neutral-100 print:text-neutral-800">
+                  <p className="mt-1 inline-block rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)] print:bg-neutral-100 print:text-neutral-800">
                     {detail.receiptHeaderNote}
                   </p>
                 ) : null}
@@ -117,7 +117,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                   {new Date(detail.issuedAt).toLocaleString()}
                 </p>
                 {detail.paymentStatus === "REVERSED" ? (
-                  <span className="mt-1 inline-block rounded bg-[var(--status-danger-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)]">
+                  <span className="mt-1 inline-block rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)]">
                     {r.reversedTag}
                   </span>
                 ) : null}

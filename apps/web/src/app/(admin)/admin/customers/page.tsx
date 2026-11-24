@@ -1,12 +1,14 @@
 "use client";
 
+import { compareDecimal, sumMoney, toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@retail-erp/api-client";
-import { UserPlus } from "lucide-react";
+import { CreditCard, Smartphone, UserPlus, Users, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
+  MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
@@ -14,7 +16,8 @@ import {
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
@@ -26,6 +29,33 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type CustomerItem = components["schemas"]["CustomerItemDto"];
+type CustomerQuickFilter = "ALL" | "OPEN_AR" | "STORE_CREDIT" | "PORTAL_ACTIVE";
+
+function computeCreditUtilization(
+  openAr: string,
+  creditLimit: string | null | undefined,
+): string | null {
+  if (!creditLimit) {
+    return null;
+  }
+  try {
+    const arDec = toDecimal(openAr);
+    const limitDec = toDecimal(creditLimit);
+    if (!limitDec.gt(0)) {
+      return null;
+    }
+    const pct = arDec.div(limitDec).mul(100);
+    if (pct.lte(0)) {
+      return "0.0";
+    }
+    if (pct.gte(100)) {
+      return "100.0";
+    }
+    return pct.toDecimalPlaces(1).toFixed(1);
+  } catch {
+    return null;
+  }
+}
 
 export default function CustomersPage() {
   const queryClient = useQueryClient();
@@ -39,6 +69,7 @@ export default function CustomersPage() {
   const currencyScale = session?.tenant?.currencyScale ?? 0;
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [quickFilter, setQuickFilter] = useState<CustomerQuickFilter>("ALL");
   const [includeArchived, setIncludeArchived] = useState(false);
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
 
@@ -236,11 +267,41 @@ export default function CustomersPage() {
   }
 
   const customers = customersQuery.data?.data ?? [];
+  const totalOpenAr = sumMoney(
+    customers.map((c) => c.outstandingArBalance),
+    currencyScale,
+  );
+  const totalStoreCredit = sumMoney(
+    customers.map((c) => c.availableCreditBalance),
+    currencyScale,
+  );
+  const portalEnabledCount = customers.filter((c) => Boolean(c.portalAccount?.isActive)).length;
+
+  const visibleCustomers = customers.filter((c) => {
+    if (quickFilter === "OPEN_AR") {
+      try {
+        return compareDecimal(c.outstandingArBalance, "0") > 0;
+      } catch {
+        return false;
+      }
+    }
+    if (quickFilter === "STORE_CREDIT") {
+      try {
+        return compareDecimal(c.availableCreditBalance, "0") > 0;
+      } catch {
+        return false;
+      }
+    }
+    if (quickFilter === "PORTAL_ACTIVE") {
+      return Boolean(c.portalAccount?.isActive);
+    }
+    return true;
+  });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow={t.domains.crm}
+        compact
         title={t.pages.customers.title}
         subtitle={t.pages.customers.subtitle}
         actions={
@@ -273,47 +334,128 @@ export default function CustomersPage() {
         </Alert>
       ) : null}
 
-      <FilterToolbar
-        searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchInputId="cust-search"
-        searchLabel="Search customers"
-        searchPlaceholder="Filter by customer code, name, or phone..."
-        summaryText={`${customers.length} customers`}
-        filters={
-          <label className="erp-surface-subtle flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-            <input
-              type="checkbox"
-              checked={includeArchived}
-              onChange={(event) => setIncludeArchived(event.target.checked)}
-            />
-            <span>Include archived</span>
-          </label>
-        }
+      <MetricStrip
+        ariaLabel="Customer CRM and credit summary"
+        items={[
+          {
+            id: "cust-total-count",
+            label: "Customer Accounts",
+            value: customersQuery.data?.meta.totalItems ?? customers.length,
+            detail: "Filtered roster",
+            icon: <Users className="size-4" />,
+            active: quickFilter === "ALL",
+            onClick: () => setQuickFilter("ALL"),
+          },
+          {
+            id: "cust-open-ar",
+            label: "Total Open AR",
+            value: formatMoneyDisplay(totalOpenAr, currencyScale, currency),
+            detail: "Filter accounts with AR",
+            tone: compareDecimal(totalOpenAr, "0") > 0 ? "warning" : "neutral",
+            icon: <CreditCard className="size-4" />,
+            active: quickFilter === "OPEN_AR",
+            onClick: () => setQuickFilter((prev) => (prev === "OPEN_AR" ? "ALL" : "OPEN_AR")),
+          },
+          {
+            id: "cust-store-credit",
+            label: "Store Credit Pool",
+            value: formatMoneyDisplay(totalStoreCredit, currencyScale, currency),
+            detail: "Usable tender credit",
+            tone: "accent",
+            icon: <Wallet className="size-4" />,
+            active: quickFilter === "STORE_CREDIT",
+            onClick: () =>
+              setQuickFilter((prev) => (prev === "STORE_CREDIT" ? "ALL" : "STORE_CREDIT")),
+          },
+          {
+            id: "cust-portal-active",
+            label: "Mobile Portal Active",
+            value: portalEnabledCount,
+            detail: "Filter portal-enabled",
+            tone: portalEnabledCount > 0 ? "success" : "neutral",
+            icon: <Smartphone className="size-4" />,
+            active: quickFilter === "PORTAL_ACTIVE",
+            onClick: () =>
+              setQuickFilter((prev) => (prev === "PORTAL_ACTIVE" ? "ALL" : "PORTAL_ACTIVE")),
+          },
+        ]}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle id="customers-table-heading" className="text-base">
-            Customer Accounts
-          </CardTitle>
-          <CardDescription>
-            Monitor credit ceilings, outstanding AR balances, store credit balances, and Mobile
-            Customer Portal credentials.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Card variant="worklist">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+          <div>
+            <h2
+              id="customers-table-heading"
+              className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+            >
+              Customer Accounts
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Credit ceilings, live AR utilization, store credit notes, and Mobile Portal access.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "ALL", label: "All Accounts" },
+                { id: "OPEN_AR", label: "Open AR" },
+                { id: "STORE_CREDIT", label: "Store Credit" },
+                { id: "PORTAL_ACTIVE", label: "Portal Active" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={quickFilter === opt.id}
+                onClick={() => setQuickFilter(opt.id)}
+                className="erp-chip"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <FilterToolbar
+          embedded
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchInputId="cust-search"
+          searchLabel="Search customers"
+          searchPlaceholder="Filter by customer code, name, or phone..."
+          summaryText={`${visibleCustomers.length} of ${customers.length} customers`}
+          filters={
+            <label className="erp-surface-subtle flex cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
+              <Checkbox
+                checked={includeArchived}
+                onChange={(event) => setIncludeArchived(event.target.checked)}
+              />
+              <span>Include archived</span>
+            </label>
+          }
+        />
+
+        <CardContent className="p-0">
           {customersQuery.isLoading ? (
-            <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
-          ) : customers.length === 0 ? (
-            <EmptyState
-              title={t.emptyStates.noRecords}
-              description={t.emptyStates.tryDifferentFilter}
-              actionLabel={canWrite ? t.actions.newCustomer : undefined}
-              onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
-            />
+            <div className="p-4">
+              <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+            </div>
+          ) : visibleCustomers.length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                title={t.emptyStates.noRecords}
+                description={t.emptyStates.tryDifferentFilter}
+                actionLabel={canWrite ? t.actions.newCustomer : undefined}
+                onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
+              />
+            </div>
           ) : (
-            <ResponsiveTableWrapper headingId="customers-table-heading" mode="scroll">
+            <ResponsiveTableWrapper
+              headingId="customers-table-heading"
+              mode="scroll"
+              flush
+              stickyHeader
+            >
               <table className="responsive-table">
                 <thead>
                   <tr>
@@ -321,15 +463,26 @@ export default function CustomersPage() {
                     <th>{t.table.name}</th>
                     <th>{t.table.phone}</th>
                     <th>Credit Limit</th>
-                    <th>Open AR</th>
-                    <th>Store Credit</th>
+                    <th className="text-right">Open AR</th>
+                    <th className="text-right">Store Credit</th>
                     <th>Mobile Portal</th>
-                    <th>{t.table.actions}</th>
+                    <th className="text-end">{t.table.actions}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {customers.map((customer) => {
+                  {visibleCustomers.map((customer) => {
                     const custLabel = formatBilingualName(customer.name, customer.nameSecondary);
+                    const utilPct = computeCreditUtilization(
+                      customer.outstandingArBalance,
+                      customer.creditLimit,
+                    );
+                    const hasAr = (() => {
+                      try {
+                        return compareDecimal(customer.outstandingArBalance, "0") > 0;
+                      } catch {
+                        return false;
+                      }
+                    })();
                     return (
                       <tr key={customer.id}>
                         <td
@@ -338,7 +491,7 @@ export default function CustomersPage() {
                         >
                           <span>{customer.code}</span>
                           {customer.isWalkIn ? (
-                            <span className="erp-surface-subtle ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                            <span className="erp-surface-subtle ml-1.5 rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                               Walk-In
                             </span>
                           ) : null}
@@ -365,17 +518,37 @@ export default function CustomersPage() {
                         >
                           {customer.phone ?? "—"}
                         </td>
-                        <td
-                          data-label="Credit Limit"
-                          className="font-mono text-xs whitespace-nowrap tabular-nums"
-                        >
-                          {customer.creditLimit
-                            ? formatMoneyDisplay(customer.creditLimit, currencyScale, currency)
-                            : "Unrestricted"}
+                        <td data-label="Credit Limit" className="min-w-[8rem]">
+                          <div className="font-mono text-xs whitespace-nowrap tabular-nums">
+                            {customer.creditLimit
+                              ? formatMoneyDisplay(customer.creditLimit, currencyScale, currency)
+                              : "Unrestricted"}
+                          </div>
+                          {utilPct !== null ? (
+                            <div className="mt-1 space-y-0.5">
+                              <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
+                                <div
+                                  style={{ width: `${utilPct}%` }}
+                                  className={`h-full rounded-[var(--radius-pill)] ${
+                                    toDecimal(utilPct).gte(95)
+                                      ? "bg-[var(--status-danger-fg)]"
+                                      : toDecimal(utilPct).gte(75)
+                                        ? "bg-[var(--status-warning-fg)]"
+                                        : "bg-[var(--accent-teal)]"
+                                  }`}
+                                />
+                              </div>
+                              <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                                {utilPct}% utilized
+                              </p>
+                            </div>
+                          ) : null}
                         </td>
                         <td
                           data-label="Open AR"
-                          className="font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
+                          className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                            hasAr ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
+                          }`}
                         >
                           {formatMoneyDisplay(
                             customer.outstandingArBalance,
@@ -385,7 +558,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label="Store Credit"
-                          className="font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(
                             customer.availableCreditBalance,
@@ -410,8 +583,8 @@ export default function CustomersPage() {
                             <span className="text-[var(--text-muted)]">Not enabled</span>
                           )}
                         </td>
-                        <td data-label={t.table.actions}>
-                          <div className="flex flex-wrap gap-1.5">
+                        <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                          <div className="inline-flex flex-wrap justify-end gap-1.5">
                             {!customer.isWalkIn && canWrite ? (
                               <Button
                                 type="button"
@@ -463,8 +636,26 @@ export default function CustomersPage() {
         description="Register a contractor, retail account, or credit customer with optional AR limit."
         testId="customers-create-drawer"
         size="lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              form="customers-create-form"
+              disabled={createCustomerMutation.isPending}
+            >
+              {createCustomerMutation.isPending ? "Creating..." : "Create Customer"}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleCreateSubmit} className="grid gap-3 sm:grid-cols-2">
+        <form
+          id="customers-create-form"
+          onSubmit={handleCreateSubmit}
+          className="grid gap-3 sm:grid-cols-2"
+        >
           <div className="space-y-1.5">
             <Label htmlFor="cust-code">Customer code</Label>
             <Input
@@ -538,15 +729,6 @@ export default function CustomersPage() {
               placeholder="No. 45, Kabar Aye Pagoda Rd, Yangon"
             />
           </div>
-
-          <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
-            <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={createCustomerMutation.isPending}>
-              {createCustomerMutation.isPending ? "Creating..." : "Create Customer"}
-            </Button>
-          </div>
         </form>
       </SlideOverDrawer>
 
@@ -607,9 +789,8 @@ export default function CustomersPage() {
             </div>
 
             {portalTarget.portalAccount ? (
-              <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-                <input
-                  type="checkbox"
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
+                <Checkbox
                   checked={portalActive}
                   onChange={(event) => setPortalActive(event.target.checked)}
                 />
@@ -639,7 +820,7 @@ export default function CustomersPage() {
         {creditsQuery.isLoading ? (
           <p className="text-sm text-[var(--text-secondary)]">Loading credit ledger...</p>
         ) : creditsQuery.isError ? (
-          <p className="text-sm text-rose-700 dark:text-rose-400">{creditsQuery.error.message}</p>
+          <p className="text-sm text-[var(--status-danger-fg)]">{creditsQuery.error.message}</p>
         ) : (creditsQuery.data?.length ?? 0) === 0 ? (
           <EmptyState title="No active store credits for this customer." />
         ) : (
@@ -647,7 +828,7 @@ export default function CustomersPage() {
             {creditsQuery.data!.map((credit) => (
               <div
                 key={credit.id}
-                className="erp-surface-subtle flex items-center justify-between rounded-lg px-3 py-2 text-xs sm:text-[13px]"
+                className="erp-surface-subtle flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2 text-xs sm:text-[13px]"
               >
                 <div>
                   <p className="font-medium text-[var(--text-primary)]">{credit.sourceType}</p>

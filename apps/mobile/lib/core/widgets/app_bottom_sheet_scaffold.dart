@@ -1,0 +1,149 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/app_l10n.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
+import 'app_glass_surface.dart';
+import 'app_layout_primitives.dart';
+
+/// Opens a modal bottom sheet framed with Liquid Mist (`ADR-0011` Wave 3A)
+/// and transparent sheet corners so blur/rim render seamlessly.
+Future<T?> showAppGlassModalBottomSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: context.appMaterials.scrimBg,
+    elevation: 0,
+    builder: builder,
+  );
+}
+
+/// Shared modal bottom sheet frame encapsulating [AppGlassSurface],
+/// [AppSheetDragHandle], accessible header, 48 dp Close action, keyboard inset
+/// scroll handling, and optional [SelectionArea].
+class AppBottomSheetScaffold extends StatelessWidget {
+  const AppBottomSheetScaffold({
+    super.key,
+    required this.child,
+    this.title,
+    this.titleWidget,
+    this.footer,
+    this.onClose,
+    this.enableSelectionArea = false,
+    this.bottomPadding = AppSpacing.xl,
+  }) : assert(title != null || titleWidget != null, 'Provide title or titleWidget');
+
+  final Widget child;
+  final String? title;
+  final Widget? titleWidget;
+  final Widget? footer;
+  final VoidCallback? onClose;
+  final bool enableSelectionArea;
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final isMyanmar = context.isMyanmarLocale;
+    final viewInsetBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+    final pinFooter = footer != null && !isLargeText;
+
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 10, AppSpacing.lg, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const AppSheetDragHandle(),
+          Row(
+            crossAxisAlignment: titleWidget != null
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: <Widget>[
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child:
+                      titleWidget ??
+                      Text(
+                        title!,
+                        style: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
+                      ),
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.closeTooltip,
+                constraints: const BoxConstraints(
+                  minWidth: AppTouchTarget.minSize,
+                  minHeight: AppTouchTarget.minSize,
+                ),
+                onPressed: onClose ?? () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final scrollBody = Flexible(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          4,
+          AppSpacing.lg,
+          pinFooter ? AppSpacing.md : bottomPadding + viewInsetBottom,
+        ),
+        child: isLargeText && footer != null
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  child,
+                  const SizedBox(height: AppSpacing.md),
+                  footer!,
+                ],
+              )
+            : child,
+      ),
+    );
+
+    final sheetColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        header,
+        scrollBody,
+        if (pinFooter)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: colors.border, width: 1)),
+            ),
+            child: SafeArea(
+              top: false,
+              minimum: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                viewInsetBottom > 0 ? viewInsetBottom + AppSpacing.sm : AppSpacing.md,
+              ),
+              child: footer!,
+            ),
+          ),
+      ],
+    );
+
+    return AppGlassSurface(
+      tier: AppGlassTier.overlay,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+      child: enableSelectionArea ? SelectionArea(child: sheetColumn) : sheetColumn,
+    );
+  }
+}

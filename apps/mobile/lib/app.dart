@@ -19,6 +19,8 @@ class RetailErpApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(locale: prefs.locale),
       darkTheme: AppTheme.dark(locale: prefs.locale),
+      highContrastTheme: AppTheme.highContrastLight(locale: prefs.locale),
+      highContrastDarkTheme: AppTheme.highContrastDark(locale: prefs.locale),
       themeMode: prefs.themeMode.toThemeMode(),
       locale: prefs.locale.toLocale(),
       supportedLocales: const <Locale>[Locale('en'), Locale('my')],

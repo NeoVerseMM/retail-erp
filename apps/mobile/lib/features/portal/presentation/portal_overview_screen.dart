@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../domain/portal_models.dart';
 import 'portal_providers.dart';
 
 class PortalOverviewScreen extends ConsumerWidget {
@@ -48,6 +50,23 @@ class PortalOverviewScreen extends ConsumerWidget {
               final heroBackground = hasBalance ? colors.dangerSoft : colors.successSoft;
               final hasCreditLimit =
                   profile.creditLimit != null && profile.creditLimit!.trim().isNotEmpty;
+              final creditLimitDec = hasCreditLimit
+                  ? MoneyFormatter.tryParse(profile.creditLimit)
+                  : null;
+              final outstandingDec = MoneyFormatter.parseOrZero(profile.outstandingArBalance);
+              final rawUtilization = (creditLimitDec != null && creditLimitDec > Decimal.zero)
+                  ? (outstandingDec / creditLimitDec).toDecimal(scaleOnInfinitePrecision: 4)
+                  : null;
+              final clampedUtilization = rawUtilization == null
+                  ? null
+                  : rawUtilization < Decimal.zero
+                  ? Decimal.zero
+                  : rawUtilization > Decimal.one
+                  ? Decimal.one
+                  : rawUtilization;
+              final utilizationPercent = clampedUtilization == null
+                  ? null
+                  : '${(clampedUtilization * Decimal.fromInt(100)).round()}%';
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,7 +74,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                   AppCard(
                     padding: const EdgeInsets.all(14),
                     backgroundColor: heroBackground,
-                    borderColor: heroAccent.withValues(alpha: 0.4),
+                    borderColor: hasBalance ? colors.dangerBorder : colors.successBorder,
                     accentStripeColor: heroAccent,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,6 +113,40 @@ class PortalOverviewScreen extends ConsumerWidget {
                             forceLineHeight: isMyanmar,
                           ),
                         ),
+                        if (clampedUtilization != null && utilizationPercent != null) ...[
+                          const SizedBox(height: 10),
+                          AppResponsiveHeader(
+                            rowCrossAxisAlignment: CrossAxisAlignment.center,
+                            leading: Text(
+                              l10n.creditUtilizationLabel,
+                              style: AppTypography.caption(
+                                colors.textSecondary,
+                                myanmar: isMyanmar,
+                              ),
+                            ),
+                            trailing: Text(
+                              utilizationPercent,
+                              style: AppTypography.label(
+                                hasBalance ? colors.danger : colors.success,
+                                myanmar: isMyanmar,
+                              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          ExcludeSemantics(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              child: LinearProgressIndicator(
+                                value: clampedUtilization.toDouble(),
+                                minHeight: 6,
+                                backgroundColor: colors.surface.withValues(alpha: 0.7),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  hasBalance ? colors.danger : colors.success,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         AppButton(
                           label: hasBalance ? l10n.reviewInvoicesAction : l10n.viewInvoicesAction,
@@ -149,11 +202,7 @@ class PortalOverviewScreen extends ConsumerWidget {
 
                       if (stackMetrics) {
                         return Column(
-                          children: [
-                            loyaltyTile,
-                            const SizedBox(height: 8),
-                            creditTile,
-                          ],
+                          children: [loyaltyTile, const SizedBox(height: 8), creditTile],
                         );
                       }
                       return Row(
@@ -249,80 +298,94 @@ class PortalOverviewScreen extends ConsumerWidget {
               final scale = profileAsync.asData?.value.currencyScale ?? 0;
               final recent = invoices.take(5).toList(growable: false);
               final isMyanmar = context.isMyanmarLocale;
-              final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
 
               return Column(
                 children: [
                   for (final invoice in recent) ...[
-                    Builder(
-                      builder: (context) {
-                        final hasDue = MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount);
-                        return AppCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                          accentStripeColor: hasDue ? colors.danger : null,
-                          semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
-                          onTap: () => context.push('/portal/invoices/${invoice.id}'),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppResponsiveHeader(
-                                rowCrossAxisAlignment: CrossAxisAlignment.center,
-                                leading: Text(
-                                  invoice.displayNumber,
-                                  style: AppTypography.bodyStrong(
-                                    colors.textPrimary,
-                                    myanmar: isMyanmar,
-                                  ),
-                                ),
-                                trailing: AppMoneyText(
-                                  amount: invoice.grandTotal,
-                                  currency: currency,
-                                  scale: scale,
-                                  style: AppTypography.sectionTitle(
-                                    colors.textPrimary,
-                                    myanmar: isMyanmar,
-                                  ).copyWith(fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              AppResponsiveHeader(
-                                rowCrossAxisAlignment: CrossAxisAlignment.end,
-                                leading: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      DateFormatter.formatDate(invoice.issuedAt),
-                                      style: AppTypography.caption(
-                                        colors.textSecondary,
-                                        myanmar: isMyanmar,
-                                      ),
-                                    ),
-                                    if (hasDue) ...[
-                                      const SizedBox(height: 1),
-                                      Text(
-                                        '${l10n.remainingDueLabel}: ${MoneyFormatter.formatMoney(invoice.outstandingAmount, scale: scale, currency: currency)}',
-                                        style: AppTypography.label(
-                                          colors.danger,
-                                          myanmar: isMyanmar,
-                                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                trailing: isLargeText
-                                    ? AppStatusBadge.invoiceStatus(invoice.status)
-                                    : AppStatusBadge.invoiceStatus(invoice.status),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                    _PortalRecentInvoiceCard(
+                      invoice: invoice,
+                      currency: currency,
+                      scale: scale,
+                      isMyanmar: isMyanmar,
                     ),
                     const SizedBox(height: 6),
                   ],
                 ],
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PortalRecentInvoiceCard extends StatelessWidget {
+  const _PortalRecentInvoiceCard({
+    required this.invoice,
+    required this.currency,
+    required this.scale,
+    required this.isMyanmar,
+  });
+
+  final PortalInvoiceSummary invoice;
+  final String currency;
+  final int scale;
+  final bool isMyanmar;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final l10n = context.l10n;
+    final hasDue = MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount);
+
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      accentStripeColor: hasDue ? colors.danger : null,
+      semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
+      onTap: () => context.push('/portal/invoices/${invoice.id}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppResponsiveHeader(
+            rowCrossAxisAlignment: CrossAxisAlignment.center,
+            leading: Text(
+              invoice.displayNumber,
+              style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
+            ),
+            trailing: AppMoneyText(
+              amount: invoice.grandTotal,
+              currency: currency,
+              scale: scale,
+              style: AppTypography.sectionTitle(
+                colors.textPrimary,
+                myanmar: isMyanmar,
+              ).copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 4),
+          AppResponsiveHeader(
+            rowCrossAxisAlignment: CrossAxisAlignment.end,
+            leading: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  DateFormatter.formatDate(invoice.issuedAt),
+                  style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                ),
+                if (hasDue) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    '${l10n.remainingDueLabel}: ${MoneyFormatter.formatMoney(invoice.outstandingAmount, scale: scale, currency: currency)}',
+                    style: AppTypography.label(
+                      colors.danger,
+                      myanmar: isMyanmar,
+                    ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                  ),
+                ],
+              ],
+            ),
+            trailing: AppStatusBadge.invoiceStatus(invoice.status),
           ),
         ],
       ),

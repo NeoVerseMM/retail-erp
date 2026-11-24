@@ -200,7 +200,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                           {active ? (
                             <span
                               aria-hidden="true"
-                              className="absolute inset-y-1.5 start-0.5 w-[2.5px] rounded-full bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
+                              className="absolute inset-y-1.5 start-0.5 w-[2.5px] rounded-[var(--radius-pill)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
                             />
                           ) : null}
                           <Icon
@@ -225,7 +225,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                 href="/admin/profile"
                 data-testid="sidebar-user-profile-link"
                 title={t.shell.myProfileLinkLabel}
-                className="block rounded-[var(--radius-control-web)] px-2 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                className="block rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               >
                 <p className="truncate font-semibold text-[var(--text-primary)]">
                   {session.user.fullName}

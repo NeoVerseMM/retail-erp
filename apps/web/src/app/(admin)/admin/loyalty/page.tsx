@@ -2,22 +2,28 @@
 
 import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
+import { compareDecimal, multiplyMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Clock, Gift } from "lucide-react";
+import { Award, Clock, Coins, Gift, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { EmptyState, PageHeader, StatusBadge, TableSkeleton } from "@/components/erp-ui";
 import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+  EmptyState,
+  MetricStrip,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
+import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -32,6 +38,7 @@ export default function AdminLoyaltyPage() {
   const canReadCustomers = hasPermission("customers.read");
   const canManageLoyalty = hasPermission("loyalty.manage");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
+  const currencyScale = session?.tenant?.currencyScale ?? 0;
 
   // Program state
   const [programName, setProgramName] = useState("Pilot Shop Loyalty");
@@ -263,10 +270,36 @@ export default function AdminLoyaltyPage() {
   const rules = programQuery.data?.rules ?? [];
   const account = accountQuery.data;
 
+  const sample100PtsValue = (() => {
+    try {
+      return formatMoneyDisplay(
+        multiplyMoney("100", pointsCurrencyRatio.trim() || "0", currencyScale),
+        currencyScale,
+        currency,
+      );
+    } catch {
+      return null;
+    }
+  })();
+
+  const balanceRedemptionValue = account
+    ? (() => {
+        try {
+          return formatMoneyDisplay(
+            multiplyMoney(account.currentBalance, pointsCurrencyRatio.trim() || "0", currencyScale),
+            currencyScale,
+            currency,
+          );
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow={t.domains.crm}
+        compact
         title={t.pages.loyalty.title}
         subtitle={t.pages.loyalty.subtitle}
         actions={
@@ -300,255 +333,58 @@ export default function AdminLoyaltyPage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <Award className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-              <span>Program Configuration</span>
+      <MetricStrip
+        ariaLabel="Loyalty program summary"
+        items={[
+          {
+            id: "loyalty-status",
+            label: "Program Status",
+            value: programActive ? "Active" : "Paused",
+            detail: programName,
+            tone: programActive ? "success" : "warning",
+            icon: <Award className="size-4" />,
+          },
+          {
+            id: "loyalty-ratio",
+            label: "Redemption Rate",
+            value: `1 pt = ${pointsCurrencyRatio || "0"} ${currency}`,
+            detail: sample100PtsValue ? `100 pts = ${sample100PtsValue}` : undefined,
+            tone: "accent",
+            icon: <Coins className="size-4" />,
+          },
+          {
+            id: "loyalty-selected-balance",
+            label: "Selected Balance",
+            value: `${account?.currentBalance ?? "0.0000"} pts`,
+            detail: balanceRedemptionValue ? `Worth ${balanceRedemptionValue}` : "Select member",
+            icon: <Sparkles className="size-4" />,
+          },
+          {
+            id: "loyalty-rules-count",
+            label: "Configured Rules",
+            value: `${rules.filter((r) => r.isActive).length} active`,
+            detail: `${rules.length} total rules`,
+            icon: <Gift className="size-4" />,
+          },
+        ]}
+      />
+
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+        {/* Left: Customer Balance, Adjustment & Ledger */}
+        <Card variant="worklist" className="xl:col-span-5">
+          <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+            <CardTitle id="loyalty-ledger-heading" className="text-sm sm:text-base">
+              Member Balance &amp; Ledger
             </CardTitle>
             <CardDescription>
-              Configure points-to-{currency} redemption value, expiration, and return clawback
-              policy.
+              Inspect customer point balances and apply audited goodwill/correction adjustments.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSaveProgram} className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="program-name">Program name</Label>
-                <Input
-                  id="program-name"
-                  name="programName"
-                  required
-                  value={programName}
-                  disabled={!canManageLoyalty}
-                  onChange={(event) => setProgramName(event.target.value)}
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="program-ratio">Point currency value ({currency} / pt)</Label>
-                  <Input
-                    id="program-ratio"
-                    value={pointsCurrencyRatio}
-                    disabled={!canManageLoyalty}
-                    onChange={(event) => setPointsCurrencyRatio(event.target.value)}
-                    className="font-mono tabular-nums"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="program-expiry">Expiry days (blank = never)</Label>
-                  <Input
-                    id="program-expiry"
-                    type="number"
-                    value={expiryDays}
-                    disabled={!canManageLoyalty}
-                    onChange={(event) => setExpiryDays(event.target.value)}
-                    className="font-mono tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-4 pt-1">
-                <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
-                  <input
-                    type="checkbox"
-                    checked={programActive}
-                    disabled={!canManageLoyalty}
-                    onChange={(event) => setProgramActive(event.target.checked)}
-                  />
-                  <span>Program active</span>
-                </label>
-
-                <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
-                  <input
-                    type="checkbox"
-                    checked={allowNegativeClawback}
-                    disabled={!canManageLoyalty}
-                    onChange={(event) => setAllowNegativeClawback(event.target.checked)}
-                  />
-                  <span>Allow negative balance on return clawback</span>
-                </label>
-              </div>
-
-              {canManageLoyalty ? (
-                <Button type="submit" disabled={saveProgramMutation.isPending}>
-                  {saveProgramMutation.isPending ? "Saving..." : "Save Program Settings"}
-                </Button>
-              ) : null}
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <Gift className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-              <span>Add Earn / Redeem Rule</span>
-            </CardTitle>
-            <CardDescription>
-              Define accrual rates per settled payment or invoice redemption caps.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {canManageLoyalty ? (
-              <form onSubmit={handleCreateRule} className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="rule-type">Rule type</Label>
-                    <select
-                      id="rule-type"
-                      name="ruleType"
-                      className={SELECT_FIELD_CLASSNAME}
-                      value={ruleType}
-                      onChange={(event) => setRuleType(event.target.value as LoyaltyRuleType)}
-                    >
-                      <option value="EARN_ON_PAID">Earn on Paid (points / {currency})</option>
-                      <option value="REDEEM_VALUE">Redeem Cap (% max)</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="rule-min-amount">Min eligible amount ({currency})</Label>
-                    <Input
-                      id="rule-min-amount"
-                      value={minEligibleAmount}
-                      onChange={(event) => setMinEligibleAmount(event.target.value)}
-                      className="font-mono tabular-nums"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="rule-points-unit">Points per unit / Bonus points</Label>
-                    <Input
-                      id="rule-points-unit"
-                      value={pointsPerUnit}
-                      onChange={(event) => setPointsPerUnit(event.target.value)}
-                      className="font-mono tabular-nums"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="rule-max-redeem">Max redeem %</Label>
-                    <Input
-                      id="rule-max-redeem"
-                      value={maxRedeemPercent}
-                      onChange={(event) => setMaxRedeemPercent(event.target.value)}
-                      className="font-mono tabular-nums"
-                    />
-                  </div>
-                </div>
-
-                <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
-                  <input
-                    type="checkbox"
-                    checked={ruleActive}
-                    onChange={(event) => setRuleActive(event.target.checked)}
-                  />
-                  <span>Active rule</span>
-                </label>
-
-                <Button type="submit" disabled={createRuleMutation.isPending}>
-                  {createRuleMutation.isPending ? "Creating..." : "Create Rule"}
-                </Button>
-              </form>
-            ) : (
-              <PermissionDeniedAlert permission="loyalty.manage" />
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle id="loyalty-rules-heading" className="text-base">
-            Configured Loyalty Rules
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {programQuery.isLoading ? (
-            <TableSkeleton rows={3} columns={6} label={t.actions.loading} />
-          ) : rules.length === 0 ? (
-            <EmptyState title="No loyalty rules configured yet." />
-          ) : (
-            <ResponsiveTableWrapper headingId="loyalty-rules-heading" mode="scroll">
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th>Rule Type</th>
-                    <th>Min Eligible</th>
-                    <th>Points / Unit</th>
-                    <th>Max Redeem %</th>
-                    <th>{t.table.status}</th>
-                    {canManageLoyalty ? <th>{t.table.actions}</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rules.map((r) => (
-                    <tr key={r.id}>
-                      <th
-                        scope="row"
-                        data-label="Rule Type"
-                        className="font-medium text-[var(--text-primary)]"
-                      >
-                        {r.ruleType}
-                      </th>
-                      <td data-label="Min Eligible" className="font-mono tabular-nums">
-                        {r.minEligibleAmount}
-                      </td>
-                      <td data-label="Points / Unit" className="font-mono tabular-nums">
-                        {r.pointsPerUnit}
-                      </td>
-                      <td data-label="Max Redeem %" className="font-mono tabular-nums">
-                        {r.maxRedeemPercent}%
-                      </td>
-                      <td data-label={t.table.status}>
-                        <StatusBadge
-                          status={r.isActive ? "ACTIVE" : "INACTIVE"}
-                          label={r.isActive ? "Active" : "Inactive"}
-                        />
-                      </td>
-                      {canManageLoyalty ? (
-                        <td data-label={t.table.actions}>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={toggleRuleMutation.isPending}
-                            onClick={() =>
-                              toggleRuleMutation.mutate({ ruleId: r.id, isActive: !r.isActive })
-                            }
-                          >
-                            {r.isActive ? "Disable" : "Enable"}
-                          </Button>
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle id="loyalty-ledger-heading" className="text-base">
-            Customer Loyalty Points Ledger &amp; Manual Adjustments
-          </CardTitle>
-          <CardDescription>
-            Inspect immutable point ledger history and issue manual adjustments.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1">
+          <CardContent className="space-y-3.5 pt-3.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="loyalty-customer">Select Customer</Label>
-              <select
+              <Select
                 id="loyalty-customer"
-                className={SELECT_FIELD_CLASSNAME}
                 value={effectiveCustomerId}
                 onChange={(event) => setSelectedCustomerId(event.target.value)}
               >
@@ -557,116 +393,392 @@ export default function AdminLoyaltyPage() {
                     {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
-            <div className="erp-surface-subtle rounded-xl p-2.5">
-              <p className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Current Balance
-              </p>
-              <p className="font-mono text-base font-bold text-[var(--accent-interactive)] tabular-nums">
-                {account?.currentBalance ?? "0.0000"} pts
-              </p>
-            </div>
-
-            <div className="erp-surface-subtle rounded-xl p-2.5">
-              <p className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Lifetime Earned / Redeemed
-              </p>
-              <p className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums sm:text-sm">
-                +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}{" "}
-                pts
-              </p>
-            </div>
-          </div>
-
-          {canManageLoyalty && effectiveCustomerId ? (
-            <form
-              onSubmit={handleAdjustPoints}
-              className="erp-surface-subtle grid gap-2.5 rounded-xl p-3 sm:grid-cols-3"
-            >
-              <div className="space-y-1">
-                <Label htmlFor="adjust-delta">Points delta (+ or -)</Label>
-                <Input
-                  id="adjust-delta"
-                  value={adjustDelta}
-                  onChange={(event) => setAdjustDelta(event.target.value)}
-                  placeholder="25.0000"
-                  className="font-mono tabular-nums"
-                  required
-                />
+            <div className="erp-surface-subtle grid grid-cols-2 gap-3 rounded-[var(--radius-md)] p-3">
+              <div>
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">Current Balance</p>
+                <p className="font-mono text-base font-bold text-[var(--accent-interactive)] tabular-nums">
+                  {account?.currentBalance ?? "0.0000"} pts
+                </p>
+                {balanceRedemptionValue ? (
+                  <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    ≈ {balanceRedemptionValue}
+                  </p>
+                ) : null}
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="adjust-notes">Adjustment reason</Label>
-                <Input
-                  id="adjust-notes"
-                  value={adjustNotes}
-                  onChange={(event) => setAdjustNotes(event.target.value)}
-                  placeholder="Customer goodwill bonus"
-                  required
-                />
+              <div>
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  Lifetime Earned / Redeemed
+                </p>
+                <p className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                  +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}
+                </p>
               </div>
-              <div className="flex items-end">
-                <Button type="submit" disabled={adjustPointsMutation.isPending}>
+            </div>
+
+            {canManageLoyalty && effectiveCustomerId ? (
+              <form
+                onSubmit={handleAdjustPoints}
+                className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
+              >
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="adjust-delta">Points delta (+ or -)</Label>
+                    <Input
+                      id="adjust-delta"
+                      value={adjustDelta}
+                      onChange={(event) => setAdjustDelta(event.target.value)}
+                      placeholder="25.0000"
+                      className="font-mono tabular-nums"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="adjust-notes">Adjustment reason</Label>
+                    <Input
+                      id="adjust-notes"
+                      value={adjustNotes}
+                      onChange={(event) => setAdjustNotes(event.target.value)}
+                      placeholder="Customer goodwill bonus"
+                      required
+                    />
+                  </div>
+                </div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="w-full"
+                  disabled={adjustPointsMutation.isPending}
+                >
                   {adjustPointsMutation.isPending ? "Applying..." : "Apply Points Adjustment"}
                 </Button>
-              </div>
-            </form>
-          ) : null}
+              </form>
+            ) : null}
 
-          {accountQuery.isLoading ? (
-            <TableSkeleton rows={4} columns={6} label={t.actions.loading} />
-          ) : !account || account.transactions.length === 0 ? (
-            <EmptyState title="No loyalty transactions for this customer yet." />
-          ) : (
-            <ResponsiveTableWrapper headingId="loyalty-ledger-heading" mode="scroll">
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th>Type</th>
-                    <th>Delta</th>
-                    <th>Balance After</th>
-                    <th>Reference</th>
-                    <th>{t.table.notes}</th>
-                    <th>{t.table.date}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {account.transactions.map((tx) => (
-                    <tr key={tx.id}>
-                      <th
-                        scope="row"
-                        data-label="Type"
-                        className="font-medium text-[var(--text-primary)]"
-                      >
-                        {tx.txType}
-                      </th>
-                      <td data-label="Delta" className="font-mono text-xs tabular-nums">
-                        {tx.pointsDelta}
-                      </td>
-                      <td data-label="Balance After" className="font-mono text-xs tabular-nums">
-                        {tx.balanceAfter}
-                      </td>
-                      <td data-label="Reference" className="text-xs">
-                        {tx.referenceType}
-                      </td>
-                      <td data-label={t.table.notes} className="text-xs">
-                        {tx.notes ?? "—"}
-                      </td>
-                      <td
-                        data-label={t.table.date}
-                        className="text-xs text-[var(--text-secondary)]"
-                      >
-                        {new Date(tx.createdAt).toLocaleString()}
-                      </td>
+            {accountQuery.isLoading ? (
+              <TableSkeleton rows={4} columns={4} label={t.actions.loading} />
+            ) : !account || account.transactions.length === 0 ? (
+              <EmptyState title="No loyalty transactions for this customer yet." />
+            ) : (
+              <ResponsiveTableWrapper headingId="loyalty-ledger-heading" mode="scroll" flush>
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th>Type</th>
+                      <th className="text-right">Delta</th>
+                      <th className="text-right">Balance</th>
+                      <th>{t.table.notes}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
-          )}
-        </CardContent>
-      </Card>
+                  </thead>
+                  <tbody>
+                    {account.transactions.map((tx) => {
+                      const deltaSign = (() => {
+                        try {
+                          return compareDecimal(tx.pointsDelta, "0");
+                        } catch {
+                          return 0;
+                        }
+                      })();
+                      return (
+                        <tr key={tx.id}>
+                          <td data-label="Type" className="text-xs font-medium whitespace-nowrap">
+                            <div>{tx.txType}</div>
+                            <div className="text-[11px] text-[var(--text-muted)]">
+                              {new Date(tx.createdAt).toLocaleDateString()}
+                            </div>
+                          </td>
+                          <td
+                            data-label="Delta"
+                            className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                              deltaSign > 0
+                                ? "text-[var(--status-success-fg)]"
+                                : deltaSign < 0
+                                  ? "text-[var(--status-danger-fg)]"
+                                  : ""
+                            }`}
+                          >
+                            {deltaSign > 0 ? "+" : ""}
+                            {tx.pointsDelta}
+                          </td>
+                          <td
+                            data-label="Balance After"
+                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                          >
+                            {tx.balanceAfter}
+                          </td>
+                          <td data-label={t.table.notes} className="text-xs">
+                            {tx.notes ?? tx.referenceType}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Right: Program Settings & Configured Rules */}
+        <div className="space-y-4 xl:col-span-7">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card variant="form">
+              <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+                <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                  <Award className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                  <span>Program Configuration</span>
+                </CardTitle>
+                <CardDescription>
+                  Points-to-{currency} redemption rate, expiry, and clawback policy.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-3.5">
+                <form onSubmit={handleSaveProgram} className="space-y-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="program-name">Program name</Label>
+                    <Input
+                      id="program-name"
+                      name="programName"
+                      required
+                      value={programName}
+                      disabled={!canManageLoyalty}
+                      onChange={(event) => setProgramName(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="program-ratio">Point currency value ({currency} / pt)</Label>
+                      <Input
+                        id="program-ratio"
+                        value={pointsCurrencyRatio}
+                        disabled={!canManageLoyalty}
+                        onChange={(event) => setPointsCurrencyRatio(event.target.value)}
+                        className="font-mono tabular-nums"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="program-expiry">Expiry days (blank = never)</Label>
+                      <Input
+                        id="program-expiry"
+                        type="number"
+                        value={expiryDays}
+                        disabled={!canManageLoyalty}
+                        onChange={(event) => setExpiryDays(event.target.value)}
+                        className="font-mono tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  {sample100PtsValue ? (
+                    <p className="erp-surface-subtle rounded-[var(--radius-sm)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                      Conversion preview: 1 pt = {pointsCurrencyRatio} {currency} · 100 pts ={" "}
+                      <strong className="text-[var(--accent-interactive)]">
+                        {sample100PtsValue}
+                      </strong>
+                    </p>
+                  ) : null}
+
+                  <div className="flex flex-col gap-2 pt-0.5">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                      <Checkbox
+                        checked={programActive}
+                        disabled={!canManageLoyalty}
+                        onChange={(event) => setProgramActive(event.target.checked)}
+                      />
+                      <span>Program active</span>
+                    </label>
+
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                      <Checkbox
+                        checked={allowNegativeClawback}
+                        disabled={!canManageLoyalty}
+                        onChange={(event) => setAllowNegativeClawback(event.target.checked)}
+                      />
+                      <span>Allow negative balance on return clawback</span>
+                    </label>
+                  </div>
+
+                  {canManageLoyalty ? (
+                    <Button type="submit" size="sm" disabled={saveProgramMutation.isPending}>
+                      {saveProgramMutation.isPending ? "Saving..." : "Save Program Settings"}
+                    </Button>
+                  ) : null}
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card variant="form">
+              <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+                <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                  <Gift className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                  <span>Add Earn / Redeem Rule</span>
+                </CardTitle>
+                <CardDescription>
+                  Accrual rates per settled payment or invoice redemption caps.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-3.5">
+                {canManageLoyalty ? (
+                  <form onSubmit={handleCreateRule} className="space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="min-w-0 space-y-1.5">
+                        <Label htmlFor="rule-type">Rule type</Label>
+                        <Select
+                          id="rule-type"
+                          name="ruleType"
+                          value={ruleType}
+                          onChange={(event) => setRuleType(event.target.value as LoyaltyRuleType)}
+                        >
+                          <option value="EARN_ON_PAID">Earn on Paid (points / {currency})</option>
+                          <option value="REDEEM_VALUE">Redeem Cap (% max)</option>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="rule-min-amount">Min eligible amount ({currency})</Label>
+                        <Input
+                          id="rule-min-amount"
+                          value={minEligibleAmount}
+                          onChange={(event) => setMinEligibleAmount(event.target.value)}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="rule-points-unit">Points per unit / Bonus points</Label>
+                        <Input
+                          id="rule-points-unit"
+                          value={pointsPerUnit}
+                          onChange={(event) => setPointsPerUnit(event.target.value)}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="rule-max-redeem">Max redeem %</Label>
+                        <Input
+                          id="rule-max-redeem"
+                          value={maxRedeemPercent}
+                          onChange={(event) => setMaxRedeemPercent(event.target.value)}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+                    </div>
+
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                      <Checkbox
+                        checked={ruleActive}
+                        onChange={(event) => setRuleActive(event.target.checked)}
+                      />
+                      <span>Active rule</span>
+                    </label>
+
+                    <Button type="submit" size="sm" disabled={createRuleMutation.isPending}>
+                      {createRuleMutation.isPending ? "Creating..." : "Create Rule"}
+                    </Button>
+                  </form>
+                ) : (
+                  <PermissionDeniedAlert permission="loyalty.manage" />
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card variant="worklist">
+            <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+              <CardTitle id="loyalty-rules-heading" className="text-sm sm:text-base">
+                Configured Loyalty Rules
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {programQuery.isLoading ? (
+                <div className="p-4">
+                  <TableSkeleton rows={3} columns={6} label={t.actions.loading} />
+                </div>
+              ) : rules.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState title="No loyalty rules configured yet." />
+                </div>
+              ) : (
+                <ResponsiveTableWrapper
+                  headingId="loyalty-rules-heading"
+                  mode="scroll"
+                  flush
+                  stickyHeader
+                >
+                  <table className="responsive-table">
+                    <thead>
+                      <tr>
+                        <th>Rule Type</th>
+                        <th className="text-right">Min Eligible</th>
+                        <th className="text-right">Points / Unit</th>
+                        <th className="text-right">Max Redeem %</th>
+                        <th>{t.table.status}</th>
+                        {canManageLoyalty ? <th className="text-end">{t.table.actions}</th> : null}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rules.map((r) => (
+                        <tr key={r.id}>
+                          <th
+                            scope="row"
+                            data-label="Rule Type"
+                            className="font-medium text-[var(--text-primary)]"
+                          >
+                            {r.ruleType}
+                          </th>
+                          <td
+                            data-label="Min Eligible"
+                            className="text-right font-mono tabular-nums"
+                          >
+                            {r.minEligibleAmount}
+                          </td>
+                          <td
+                            data-label="Points / Unit"
+                            className="text-right font-mono tabular-nums"
+                          >
+                            {r.pointsPerUnit}
+                          </td>
+                          <td
+                            data-label="Max Redeem %"
+                            className="text-right font-mono tabular-nums"
+                          >
+                            {r.maxRedeemPercent}%
+                          </td>
+                          <td data-label={t.table.status}>
+                            <StatusBadge
+                              status={r.isActive ? "ACTIVE" : "INACTIVE"}
+                              label={r.isActive ? "Active" : "Inactive"}
+                            />
+                          </td>
+                          {canManageLoyalty ? (
+                            <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={toggleRuleMutation.isPending}
+                                onClick={() =>
+                                  toggleRuleMutation.mutate({ ruleId: r.id, isActive: !r.isActive })
+                                }
+                              >
+                                {r.isActive ? "Disable" : "Enable"}
+                              </Button>
+                            </td>
+                          ) : null}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

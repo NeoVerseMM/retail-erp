@@ -1,0 +1,60 @@
+import * as React from "react";
+import { Search, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export interface SearchInputProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "type"
+> {
+  readonly onClear?: () => void;
+  readonly clearLabel?: string;
+  readonly containerClassName?: string;
+}
+
+export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
+  (
+    {
+      className,
+      containerClassName,
+      value,
+      onClear,
+      clearLabel = "Clear search",
+      disabled,
+      ...props
+    },
+    ref,
+  ) => {
+    const hasValue = typeof value === "string" ? value.length > 0 : Boolean(value);
+
+    return (
+      <div className={cn("relative flex items-center", containerClassName)}>
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
+          aria-hidden="true"
+        />
+        <input
+          ref={ref}
+          type="search"
+          value={value}
+          disabled={disabled}
+          className={cn(
+            "erp-search-input flex min-h-8 h-8 w-full rounded-[var(--radius-search)] border border-[var(--border-default)] bg-[var(--bg-input)] py-1 pr-9 pl-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors hover:border-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 sm:text-[13px]",
+            className,
+          )}
+          {...props}
+        />
+        {hasValue && onClear && !disabled ? (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label={clearLabel}
+            className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+    );
+  },
+);
+SearchInput.displayName = "SearchInput";

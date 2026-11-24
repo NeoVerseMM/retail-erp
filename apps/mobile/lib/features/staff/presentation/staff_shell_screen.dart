@@ -67,7 +67,7 @@ class StaffShellScreen extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: colors.successSoft,
                         borderRadius: BorderRadius.circular(AppRadius.badge),
-                        border: Border.all(color: colors.success.withValues(alpha: 0.35), width: 1),
+                        border: Border.all(color: colors.successBorder, width: 1),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -167,7 +167,9 @@ class StaffShellScreen extends ConsumerWidget {
         ),
       ),
       bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.border))),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.border)),
+        ),
         child: NavigationBar(
           selectedIndex: navigationShell.currentIndex,
           onDestinationSelected: (index) {

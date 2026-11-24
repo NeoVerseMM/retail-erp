@@ -40,10 +40,44 @@ export function contrastRatio(foregroundHex: string, backgroundHex: string): num
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** Alpha-composites a semi-transparent foreground hex color over an opaque background hex color. */
+export function compositeOver(foregroundHex: string, alpha: number, backgroundHex: string): string {
+  const clamped = Math.min(1, Math.max(0, alpha));
+  const fg = hexToRgb(foregroundHex);
+  const bg = hexToRgb(backgroundHex);
+  const r = Math.round(fg.r * clamped + bg.r * (1 - clamped));
+  const g = Math.round(fg.g * clamped + bg.g * (1 - clamped));
+  const b = Math.round(fg.b * clamped + bg.b * (1 - clamped));
+  return `#${[r, g, b]
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase()}`;
+}
+
+/**
+ * Computes WCAG 2.1 contrast ratio of `textHex` rendered on top of a translucent
+ * `surfaceHex` at `surfaceAlpha` composited over an opaque `underlayHex`.
+ */
+export function compositedContrastRatio(
+  textHex: string,
+  surfaceHex: string,
+  surfaceAlpha: number,
+  underlayHex: string,
+): number {
+  const compositedSurface = compositeOver(surfaceHex, surfaceAlpha, underlayHex);
+  return contrastRatio(textHex, compositedSurface);
+}
+
 /** Formats a `#RRGGBB` color as space-separated RGB channels (`R G B`) for CSS `rgb()`. */
 export function toRgbChannels(hex: string): string {
   const { r, g, b } = hexToRgb(hex);
   return `${r} ${g} ${b}`;
+}
+
+/** Formats a `#RRGGBB` color + alpha as modern CSS `rgb(R G B / alpha)`. */
+export function toCssRgbAlpha(hex: string, alpha: number): string {
+  const clamped = Math.min(1, Math.max(0, alpha));
+  return `rgb(${toRgbChannels(hex)} / ${clamped})`;
 }
 
 /** Formats a `#RRGGBB` color as uppercase Dart `Color(0xFFRRGGBB)` literal. */
@@ -53,4 +87,18 @@ export function toDartColorLiteral(hex: string): string {
     throw new Error(`Invalid 6-digit hex color: "${hex}"`);
   }
   return `Color(0xFF${match[1].toUpperCase()})`;
+}
+
+/** Formats a `#RRGGBB` color + alpha as uppercase Dart `Color(0xAARRGGBB)` literal. */
+export function toDartColorWithAlphaLiteral(hex: string, alpha: number): string {
+  const match = HEX_COLOR_RE.exec(hex.trim());
+  if (!match || !match[1]) {
+    throw new Error(`Invalid 6-digit hex color: "${hex}"`);
+  }
+  const clamped = Math.min(1, Math.max(0, alpha));
+  const alphaByte = Math.round(clamped * 255)
+    .toString(16)
+    .padStart(2, "0")
+    .toUpperCase();
+  return `Color(0x${alphaByte}${match[1].toUpperCase()})`;
 }

@@ -2,23 +2,21 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Plus } from "lucide-react";
+import { Building2, CheckCircle2, MapPin, Plus, PowerOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
+  MetricStrip,
   PageHeader,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import {
-  PermissionDeniedAlert,
-  ResponsiveTableWrapper,
-  SELECT_FIELD_CLASSNAME,
-} from "@/components/responsive-table";
+import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
@@ -300,13 +298,16 @@ export default function AdminBranchesPage() {
 
   const branches = branchesQuery.data?.data ?? [];
   const totalCount = branchesQuery.data?.meta?.totalItems ?? branches.length;
+  const activeCount = branches.filter((b) => b.isActive).length;
+  const inactiveCount = branches.filter((b) => !b.isActive).length;
+  const defaultBranch = branches.find((b) => b.isDefault) ?? null;
   const isRowActionPending =
     setDefaultMutation.isPending || toggleStatusMutation.isPending || deleteMutation.isPending;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
-        eyebrow={t.domains.admin}
+        compact
         title={t.pages.branches.title}
         subtitle={t.pages.branches.subtitle}
         actions={
@@ -339,53 +340,117 @@ export default function AdminBranchesPage() {
         </Alert>
       ) : null}
 
-      <FilterToolbar
-        searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchPlaceholder="Search by branch code or name..."
-        searchLabel="Search branches"
-        summaryText={`${totalCount} branches`}
-        filters={
-          <select
-            aria-label="Filter by branch status"
-            className={SELECT_FIELD_CLASSNAME}
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as BranchStatusFilter)}
-          >
-            <option value="">All statuses</option>
-            <option value="active">Active only</option>
-            <option value="inactive">Inactive only</option>
-          </select>
-        }
+      <MetricStrip
+        ariaLabel="Branches summary"
+        items={[
+          {
+            id: "branches-total",
+            label: "Total Locations",
+            value: totalCount,
+            detail: "Counters & warehouses",
+            icon: <Building2 className="size-4" />,
+            active: statusFilter === "",
+            onClick: () => setStatusFilter(""),
+          },
+          {
+            id: "branches-active",
+            label: "Active Counters",
+            value: activeCount,
+            detail: "Open for POS & stock",
+            tone: "success",
+            icon: <CheckCircle2 className="size-4" />,
+            active: statusFilter === "active",
+            onClick: () => setStatusFilter((prev) => (prev === "active" ? "" : "active")),
+          },
+          {
+            id: "branches-inactive",
+            label: "Inactive",
+            value: inactiveCount,
+            detail: "Archived / paused",
+            tone: inactiveCount > 0 ? "warning" : "neutral",
+            icon: <PowerOff className="size-4" />,
+            active: statusFilter === "inactive",
+            onClick: () => setStatusFilter((prev) => (prev === "inactive" ? "" : "inactive")),
+          },
+          {
+            id: "branches-default",
+            label: "Default Counter",
+            value: defaultBranch?.code ?? "—",
+            detail: defaultBranch
+              ? formatBilingualName(defaultBranch.name, defaultBranch.nameSecondary).primary
+              : "None assigned",
+            tone: "accent",
+            icon: <MapPin className="size-4" />,
+          },
+        ]}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle id="branches-heading" className="flex items-center gap-2 text-base">
-            <Building2 className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-            <span>Branches ({totalCount})</span>
-          </CardTitle>
-          <CardDescription>
-            Store counters and warehouse locations scoped to the active tenant workspace.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Card variant="worklist">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+          <div>
+            <h2
+              id="branches-heading"
+              className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+            >
+              Branch Directory ({totalCount})
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Store counters and warehouse locations scoped to the active tenant workspace.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { value: "", label: "All statuses" },
+                { value: "active", label: "Active only" },
+                { value: "inactive", label: "Inactive only" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                aria-pressed={statusFilter === opt.value}
+                onClick={() => setStatusFilter(opt.value)}
+                className="erp-chip"
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <FilterToolbar
+          embedded
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder="Search by branch code or name..."
+          searchLabel="Search branches"
+          summaryText={`${totalCount} branches`}
+        />
+
+        <CardContent className="p-0">
           {branchesQuery.isLoading ? (
-            <TableSkeleton rows={4} columns={canWrite ? 7 : 6} label={t.actions.loading} />
+            <div className="p-4">
+              <TableSkeleton rows={4} columns={canWrite ? 7 : 6} label={t.actions.loading} />
+            </div>
           ) : branchesQuery.error ? (
-            <Alert variant="destructive">
-              <AlertTitle>Unable to load branches</AlertTitle>
-              <AlertDescription>{branchesQuery.error.message}</AlertDescription>
-            </Alert>
+            <div className="p-4">
+              <Alert variant="destructive">
+                <AlertTitle>Unable to load branches</AlertTitle>
+                <AlertDescription>{branchesQuery.error.message}</AlertDescription>
+              </Alert>
+            </div>
           ) : branches.length === 0 ? (
-            <EmptyState
-              title={t.emptyStates.noRecords}
-              description={t.emptyStates.tryDifferentFilter}
-              actionLabel={canWrite ? t.actions.newBranch : undefined}
-              onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
-            />
+            <div className="p-4">
+              <EmptyState
+                title={t.emptyStates.noRecords}
+                description={t.emptyStates.tryDifferentFilter}
+                actionLabel={canWrite ? t.actions.newBranch : undefined}
+                onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
+              />
+            </div>
           ) : (
-            <ResponsiveTableWrapper headingId="branches-heading" mode="scroll">
+            <ResponsiveTableWrapper headingId="branches-heading" mode="scroll" flush stickyHeader>
               <table className="responsive-table">
                 <thead>
                   <tr>
@@ -395,7 +460,7 @@ export default function AdminBranchesPage() {
                     <th>Address</th>
                     <th>Default</th>
                     <th>{t.table.status}</th>
-                    {canWrite ? <th>{t.table.actions}</th> : null}
+                    {canWrite ? <th className="text-end">{t.table.actions}</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -418,7 +483,7 @@ export default function AdminBranchesPage() {
                         </td>
                         <td
                           data-label={t.table.phone}
-                          className="font-mono text-xs whitespace-nowrap tabular-nums text-[var(--text-secondary)]"
+                          className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                         >
                           {branch.phone ?? "—"}
                         </td>
@@ -439,8 +504,8 @@ export default function AdminBranchesPage() {
                           />
                         </td>
                         {canWrite ? (
-                          <td data-label={t.table.actions}>
-                            <div className="flex flex-wrap items-center gap-1.5">
+                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                               <Button
                                 type="button"
                                 size="sm"
@@ -478,7 +543,7 @@ export default function AdminBranchesPage() {
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                className="text-red-700 hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+                                className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                                 disabled={branch.isDefault || isRowActionPending}
                                 title={
                                   branch.isDefault
@@ -508,8 +573,18 @@ export default function AdminBranchesPage() {
         title="Add Branch"
         description="Create an additional shop counter or warehouse location."
         testId="branches-create-drawer"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" form="branches-create-form" disabled={createMutation.isPending}>
+              {createMutation.isPending ? "Creating..." : "Create Branch"}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleCreateSubmit} className="space-y-3">
+        <form id="branches-create-form" onSubmit={handleCreateSubmit} className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="branch-code">Code</Label>
             <Input
@@ -562,25 +637,14 @@ export default function AdminBranchesPage() {
             />
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-            <input
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
+            <Checkbox
               id="branch-is-default"
-              type="checkbox"
               checked={createIsDefault}
               onChange={(event) => setCreateIsDefault(event.target.checked)}
-              className="erp-checkbox"
             />
             <span>Set as default branch</span>
           </label>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Creating..." : "Create Branch"}
-            </Button>
-          </div>
         </form>
       </SlideOverDrawer>
 
@@ -590,8 +654,18 @@ export default function AdminBranchesPage() {
         title={editingBranch ? `Edit Branch — ${editingBranch.code}` : "Edit Branch"}
         description="Update branch details, contact phone, address, or default counter assignment."
         testId="branches-edit-drawer"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setEditingBranch(null)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" form="branches-edit-form" disabled={editMutation.isPending}>
+              {editMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleEditSubmit} className="space-y-3">
+        <form id="branches-edit-form" onSubmit={handleEditSubmit} className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="edit-branch-code">Code</Label>
             <Input id="edit-branch-code" value={editingBranch?.code ?? ""} disabled />
@@ -639,26 +713,15 @@ export default function AdminBranchesPage() {
           </div>
 
           {editingBranch && editingBranch.isActive && !editingBranch.isDefault ? (
-            <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-              <input
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
+              <Checkbox
                 id="edit-branch-is-default"
-                type="checkbox"
                 checked={editIsDefault}
                 onChange={(event) => setEditIsDefault(event.target.checked)}
-                className="erp-checkbox"
               />
               <span>Set as default branch</span>
             </label>
           ) : null}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setEditingBranch(null)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit" disabled={editMutation.isPending}>
-              {editMutation.isPending ? "Saving..." : "Save Changes"}
-            </Button>
-          </div>
         </form>
       </SlideOverDrawer>
 

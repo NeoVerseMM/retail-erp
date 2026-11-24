@@ -13,7 +13,7 @@ All **Duwun Star** (`ဓူ၀ံကြယ် လျှပ်စစ်နှင�
 
 | Role                             | Name                             | Email                      | Password         | Workspaces Assigned                                                         | Where to Sign In                                                        |
 | :------------------------------- | :------------------------------- | :------------------------- | :--------------- | :-------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| **Owner** (`Admin`)              | `U Aung Kyaw (Duwun Star Owner)` | `owner@duwun-star.local`   | `DevAdmin#2026!` | `duwun-star` (`LIVE`), `duwun-star-uat` (`UAT`), `duwun-star-demo` (`DEMO`) | Web `/login/admin` · Mobile **Staff** tab                               |
+| **Owner** (`Admin`)              | `U Aung Kyaw (Duwun Star Owner)` | `owner@duwun-star.local`   | `Aung1935@@` | `duwun-star` (`LIVE`), `duwun-star-uat` (`UAT`), `duwun-star-demo` (`DEMO`) | Web `/login/admin` · Mobile **Staff** tab                               |
 | **Manager** (`Admin + POS`)      | `Daw Thandar (Shop Manager)`     | `manager@duwun-star.local` | `DevAdmin#2026!` | `duwun-star` (`LIVE`), `duwun-star-uat` (`UAT`), `duwun-star-demo` (`DEMO`) | Web `/login/admin` or `/login/staff` · Mobile **Staff** tab             |
 | **Cashier** (`POS Counter Only`) | `Ko Min Htet (Cashier)`          | `cashier@duwun-star.local` | `DevAdmin#2026!` | `duwun-star` (`LIVE`), `duwun-star-uat` (`UAT`), `duwun-star-demo` (`DEMO`) | Web `/login/staff` _(blocked on `/login/admin`)_ · Mobile **Staff** tab |
 
@@ -26,8 +26,8 @@ Per `ADR-0008`, Customer Portal login exists **exclusively on Mobile** (never on
 
 | Shop Workspace                      | Shop Code (`tenantSlug`) | Customer Name            | Phone         | Passcode | Sample Data Included                                |
 | :---------------------------------- | :----------------------- | :----------------------- | :------------ | :------- | :-------------------------------------------------- |
-| **Duwun Star Demo** _(Recommended)_ | `duwun-star-demo`        | `ဦးကျော်မင်း (လျှပ်စစ်ကန်ထရိုက်)` | `09400000001` | `246810` | Invoices, receipts, credit balance & loyalty points |
-| **Duwun Star UAT**                  | `duwun-star-uat`         | `ဦးကျော်မင်း (လျှပ်စစ်ကန်ထရိုက်)` | `09400000001` | `246810` | Catalog + contractor profile for clean UAT testing  |
+| **Duwun Star Demo** _(Recommended)_ | `duwun-star-demo`        | `ဦးကျော်မင်း (လျှပ်စစ်ကန်ထရိုက်)` | `09690991935` | `246810` | Invoices, receipts, credit balance & loyalty points |
+| **Duwun Star UAT**                  | `duwun-star-uat`         | `ဦးကျော်မင်း (လျှပ်စစ်ကန်ထရိုက်)` | `09690991935` | `246810` | Catalog + contractor profile for clean UAT testing  |
 | **Pilot Electronics** _(Baseline)_  | `pilot-electronics`      | `U Kyaw Contractor`      | `09250000001` | `246810` | Baseline regression tenant data                     |
 
 ### 1.3 Additional Baseline Accounts

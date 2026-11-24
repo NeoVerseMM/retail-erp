@@ -254,6 +254,9 @@ export interface ErpDictionary {
     readonly resetSubmitButton: string;
     readonly resetSuccessMessage: string;
     readonly tenantConfigRestrictedNote: string;
+    readonly fiscalSectionLabel: string;
+    readonly sequencesSectionLabel: string;
+    readonly rolesSectionLabel: string;
   };
   readonly actions: {
     readonly save: string;

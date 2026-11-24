@@ -111,12 +111,12 @@ class AppStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final resolvedLabel = labelBuilder != null ? labelBuilder!(context.l10n) : label;
-    final (Color bg, Color fg) = switch (tone) {
-      AppStatusTone.neutral => (colors.surfaceSubtle, colors.textSecondary),
-      AppStatusTone.info => (colors.accentSoft, colors.accent),
-      AppStatusTone.success => (colors.successSoft, colors.success),
-      AppStatusTone.warning => (colors.loyaltySoft, colors.loyalty),
-      AppStatusTone.danger => (colors.dangerSoft, colors.danger),
+    final (Color bg, Color fg, Color border) = switch (tone) {
+      AppStatusTone.neutral => (colors.surfaceSubtle, colors.textSecondary, colors.neutralBorder),
+      AppStatusTone.info => (colors.accentSoft, colors.accent, colors.accentSoftBorder),
+      AppStatusTone.success => (colors.successSoft, colors.success, colors.successBorder),
+      AppStatusTone.warning => (colors.loyaltySoft, colors.loyalty, colors.loyaltyBorder),
+      AppStatusTone.danger => (colors.dangerSoft, colors.danger, colors.dangerBorder),
     };
 
     return Container(
@@ -124,7 +124,7 @@ class AppStatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.badge),
-        border: Border.all(color: fg.withValues(alpha: 0.28), width: 1),
+        border: Border.all(color: border, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

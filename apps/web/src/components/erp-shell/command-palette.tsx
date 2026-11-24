@@ -4,7 +4,7 @@ import { ArrowRight, Building2, Globe, LayoutGrid, Moon, Search, Sun } from "luc
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { useNativeModalDialog } from "@/components/ui/use-native-modal-dialog";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
@@ -201,7 +201,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       data-testid="command-palette-dialog"
-      className="erp-modal max-w-xl"
+      className="erp-modal erp-mist-overlay max-w-xl"
       {...closedByProps}
     >
       <div className="space-y-2.5 p-3">
@@ -222,12 +222,16 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           </Button>
         </div>
 
-        <Input
+        <SearchInput
           autoFocus
           data-testid="command-palette-input"
           aria-label={t.shell.commandPaletteTitle}
           placeholder={t.shell.commandPalettePlaceholder}
           value={query}
+          onClear={() => {
+            setQuery("");
+            setActiveIndex(0);
+          }}
           onChange={(e) => {
             setQuery(e.target.value);
             setActiveIndex(0);
@@ -251,7 +255,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           }}
         />
 
-        <div className="erp-surface-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-[var(--radius-control-web)]">
+        <div className="erp-surface-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
           {filtered.length === 0 ? (
             <p className="p-3 text-center text-xs text-[var(--text-muted)]">
               {t.shell.commandPaletteEmpty}

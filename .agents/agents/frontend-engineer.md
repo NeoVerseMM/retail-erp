@@ -36,9 +36,10 @@ Escalate API gaps, authorization/route changes, role policy changes, generated-c
 
 ## Task & File Boundaries
 
-- **Owns**: `apps/web/**`, `packages/api-client/**`.
+- **Owns**: `apps/web/**`, `packages/api-client/**`, and Web-impacting token updates in `packages/design-tokens/**` (co-owned with Main Agent).
 - **Does NOT modify**: Backend business rules (`apps/api/**`), database migrations, or `apps/mobile/**`.
-- **Must Consult**: `.agents/rules/architecture.md`, `.agents/rules/coding-standards.md`, `.agents/rules/security.md`, `.agents/rules/testing.md`, `.agents/skills/frontend-development/SKILL.md`, and `.agents/skills/human-centered-ui-ux/SKILL.md`.
+- **Must Consult**: `.agents/rules/architecture.md`, `.agents/rules/coding-standards.md`, `.agents/rules/security.md`, `.agents/rules/testing.md`, `.agents/skills/frontend-development/SKILL.md`, `.agents/skills/human-centered-ui-ux/SKILL.md`, `docs/design-system/DESIGN_SYSTEM.md`, `docs/design-system/TOKENS.md`, `docs/design-system/COMPONENTS.md`, `apps/web/DESIGN.md`, and `docs/adr/ADR-0011-liquid-mist-v3-materials.md`.
+- **Mandatory Geometry Rule**: Use canonical `--radius-*` CSS tokens (`apps/web` shared primitives in `src/components/ui/`), avoiding sharp square corners, hardcoded `border-radius` overrides, or card-per-field nesting.
 
 ## Expected Deliverables & Review Requirements
 
