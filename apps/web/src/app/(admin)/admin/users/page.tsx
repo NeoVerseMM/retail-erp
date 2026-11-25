@@ -570,15 +570,12 @@ function UsersPageContent() {
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               {canReadUsers ? (
                 <>
-                  <Users className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                  <Users className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                   <span>{sp.tabStaffMembers}</span>
                 </>
               ) : (
                 <>
-                  <ShieldCheck
-                    className="size-4 text-[var(--accent-interactive)]"
-                    aria-hidden="true"
-                  />
+                  <ShieldCheck className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                   <span>{sp.tabRolesPermissions}</span>
                 </>
               )}
@@ -699,12 +696,16 @@ function UsersPageContent() {
                     <thead>
                       <tr>
                         <th scope="col">{t.table.email}</th>
-                        <th scope="col">{t.table.name}</th>
+                        <th scope="col" className="min-w-[180px]">
+                          {t.table.name}
+                        </th>
                         <th scope="col">{t.table.role}</th>
                         {canReadRoles ? <th scope="col">{sp.accessSummaryHeader}</th> : null}
                         <th scope="col">{t.table.status}</th>
                         {canWriteUsers || canReadRoles ? (
-                          <th scope="col">{t.table.actions}</th>
+                          <th scope="col" className="text-end">
+                            {t.table.actions}
+                          </th>
                         ) : null}
                       </tr>
                     </thead>
@@ -722,11 +723,11 @@ function UsersPageContent() {
                             <td data-label={t.table.email} className="font-mono text-xs">
                               {member.email}
                             </td>
-                            <td data-label={t.table.name} className="font-medium">
+                            <td data-label={t.table.name} className="min-w-[180px] font-medium">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span>{member.fullName}</span>
                                 {member.isOwner ? (
-                                  <span className="rounded-[var(--radius-pill)] bg-[var(--accent-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)]">
+                                  <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                                     (Owner)
                                   </span>
                                 ) : null}
@@ -737,7 +738,7 @@ function UsersPageContent() {
                                 {member.roleAssignments.map((r, idx) => (
                                   <span
                                     key={`${r.roleId}-${r.branchId ?? "all"}-${idx}`}
-                                    className="rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                                    className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
                                   >
                                     {r.branchCode ? `${r.roleName} @ ${r.branchCode}` : r.roleName}
                                   </span>
@@ -929,7 +930,7 @@ function UsersPageContent() {
                                 className={
                                   role.isSystem
                                     ? "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
-                                    : "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--accent-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-interactive)]"
+                                    : "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
                                 }
                               >
                                 {role.isSystem ? sp.systemRoleBadge : sp.customRoleBadge}

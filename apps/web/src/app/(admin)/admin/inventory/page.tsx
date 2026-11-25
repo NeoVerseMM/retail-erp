@@ -405,7 +405,7 @@ function AdminInventoryContent({
   const movementsMeta = movementsQuery.data?.meta;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader
         compact
         title={t.pages.inventory.title}
@@ -610,7 +610,7 @@ function AdminInventoryContent({
             }
           />
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {MOVEMENT_TYPE_FILTERS.map((opt) => (
                 <button
@@ -679,10 +679,10 @@ function AdminInventoryContent({
                           <th className="min-w-[85px]">{t.table.branch}</th>
                           <th className="min-w-[120px]">{t.table.sku}</th>
                           <th className="min-w-[210px]">{t.table.name}</th>
-                          <th className="min-w-[135px]">On Hand</th>
-                          <th className="min-w-[100px]">Reorder</th>
-                          <th className="min-w-[115px]">WAC Cost</th>
-                          <th className="min-w-[125px]">Stock Value</th>
+                          <th className="min-w-[135px] text-end">On Hand</th>
+                          <th className="min-w-[100px] text-end">Reorder</th>
+                          <th className="min-w-[115px] text-end">WAC Cost</th>
+                          <th className="min-w-[125px] text-end">Stock Value</th>
                           <th className="min-w-[145px] text-end">{t.table.actions}</th>
                         </tr>
                       </thead>
@@ -721,6 +721,7 @@ function AdminInventoryContent({
                               </td>
                               <td
                                 data-label={t.table.name}
+                                data-stack-primary
                                 className="min-w-[210px] [overflow-wrap:break-word]"
                               >
                                 <div className="min-w-0">
@@ -728,14 +729,14 @@ function AdminInventoryContent({
                                     {bilingual.primary}
                                   </p>
                                   {bilingual.secondary ? (
-                                    <p className="truncate text-xs text-[var(--text-muted)]">
+                                    <p className="truncate font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
                                       {bilingual.secondary}
                                     </p>
                                   ) : null}
                                 </div>
                               </td>
-                              <td data-label="On Hand" className="whitespace-nowrap">
-                                <div className="flex flex-wrap items-center gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
+                              <td data-label="On Hand" className="text-end whitespace-nowrap">
+                                <div className="flex flex-wrap items-center justify-end gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
                                   <span
                                     className={
                                       isOut
@@ -761,7 +762,7 @@ function AdminInventoryContent({
                               </td>
                               <td
                                 data-label="Reorder"
-                                className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                                className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 {formatQuantityDisplay(
                                   bal.reorderLevel,
@@ -771,13 +772,13 @@ function AdminInventoryContent({
                               </td>
                               <td
                                 data-label="WAC Cost"
-                                className="font-mono text-xs whitespace-nowrap tabular-nums"
+                                className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(bal.averageCost, currencyScale, currency)}
                               </td>
                               <td
                                 data-label="Stock Value"
-                                className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                                className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 {formatMoneyDisplay(rowValue, currencyScale, currency)}
                               </td>
@@ -915,6 +916,7 @@ function AdminInventoryContent({
                               </td>
                               <td
                                 data-label={t.table.name}
+                                data-stack-primary
                                 className="min-w-[170px] [overflow-wrap:break-word]"
                               >
                                 <div className="min-w-0">
@@ -923,7 +925,7 @@ function AdminInventoryContent({
                                     {bilingual.primary}
                                   </p>
                                   {bilingual.secondary ? (
-                                    <p className="truncate text-xs text-[var(--text-muted)]">
+                                    <p className="truncate font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
                                       {bilingual.secondary}
                                     </p>
                                   ) : null}

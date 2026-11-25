@@ -13,7 +13,7 @@ const cardVariantClasses: Record<CardVariant, string> = {
     "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)] transition-colors",
   worklist:
     "erp-surface-card overflow-hidden rounded-[var(--radius-card)] text-[var(--text-primary)]",
-  form: "erp-surface-card rounded-[var(--radius-card)] border-[var(--border-default)] text-[var(--text-primary)]",
+  form: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
   inspector: "erp-surface-subtle rounded-[var(--radius-card)] text-[var(--text-primary)]",
   warning:
     "rounded-[var(--radius-card)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--text-primary)]",

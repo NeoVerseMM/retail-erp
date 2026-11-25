@@ -392,12 +392,12 @@ export default function AdminReportsPage() {
     : toDecimal("0");
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader compact title={t.pages.reports.title} subtitle={t.pages.reports.subtitle} />
 
       {/* Unified Tab + Filter Workspace Control Bar */}
-      <Card variant="surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+      <section aria-label="Report controls" className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="tablist" aria-label="Business report views" className="erp-tablist">
             {REPORT_TABS.map((tab, idx) => (
               <button
@@ -432,7 +432,7 @@ export default function AdminReportsPage() {
           ) : null}
         </div>
 
-        <CardContent className="flex flex-wrap items-end gap-3 pt-3">
+        <div className="erp-surface-subtle flex flex-wrap items-end gap-3 rounded-[var(--radius-card)] p-3">
           {showBranch ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-shared-branch" className="text-[11px]">
@@ -600,8 +600,8 @@ export default function AdminReportsPage() {
               </Select>
             </div>
           ) : null}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* SALES & MARGIN TAB */}
       <div
@@ -691,7 +691,7 @@ export default function AdminReportsPage() {
 
             <div className="grid gap-4 lg:grid-cols-2">
               <Card variant="worklist">
-                <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+                <CardHeader className="py-2.5">
                   <CardTitle id="sales-payments-heading" className="text-sm sm:text-base">
                     Payments by Method
                   </CardTitle>
@@ -702,8 +702,8 @@ export default function AdminReportsPage() {
                       <thead>
                         <tr>
                           <th>Method</th>
-                          <th className="text-right">Count</th>
-                          <th className="text-right">Total</th>
+                          <th className="text-end">Count</th>
+                          <th className="text-end">Total</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -732,10 +732,10 @@ export default function AdminReportsPage() {
                                     />
                                   </div>
                                 </td>
-                                <td className="text-right whitespace-nowrap tabular-nums">
+                                <td className="text-end whitespace-nowrap tabular-nums">
                                   {pm.count}
                                 </td>
-                                <td className="text-right font-mono font-medium whitespace-nowrap tabular-nums">
+                                <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
                                   {formatMoneyDisplay(
                                     pm.totalAmount,
                                     salesQuery.data.currencyScale,
@@ -753,7 +753,7 @@ export default function AdminReportsPage() {
               </Card>
 
               <Card variant="worklist">
-                <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+                <CardHeader className="py-2.5">
                   <CardTitle id="sales-top-products-heading" className="text-sm sm:text-base">
                     Top Products
                   </CardTitle>
@@ -765,8 +765,8 @@ export default function AdminReportsPage() {
                         <tr>
                           <th>SKU</th>
                           <th>Product</th>
-                          <th className="text-right">Net Qty</th>
-                          <th className="text-right">Net Sales</th>
+                          <th className="text-end">Net Qty</th>
+                          <th className="text-end">Net Sales</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -798,10 +798,10 @@ export default function AdminReportsPage() {
                                     />
                                   </div>
                                 </td>
-                                <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                                <td className="text-end font-mono whitespace-nowrap tabular-nums">
                                   {formatQuantityDisplay(tp.netBaseQuantity, quantityScale)}
                                 </td>
-                                <td className="text-right font-mono font-medium whitespace-nowrap tabular-nums">
+                                <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
                                   {formatMoneyDisplay(
                                     tp.netSalesAmount,
                                     salesQuery.data.currencyScale,
@@ -820,7 +820,7 @@ export default function AdminReportsPage() {
             </div>
 
             <Card variant="worklist">
-              <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+              <CardHeader className="py-2.5">
                 <CardTitle id="sales-daily-heading" className="text-sm sm:text-base">
                   Daily Sales Trend
                 </CardTitle>
@@ -831,10 +831,10 @@ export default function AdminReportsPage() {
                     <thead>
                       <tr>
                         <th>Date</th>
-                        <th className="text-right">Invoices</th>
-                        <th className="text-right">Gross Sales</th>
-                        <th className="text-right">Returns</th>
-                        <th className="text-right">Net Sales</th>
+                        <th className="text-end">Invoices</th>
+                        <th className="text-end">Gross Sales</th>
+                        <th className="text-end">Returns</th>
+                        <th className="text-end">Net Sales</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -853,24 +853,24 @@ export default function AdminReportsPage() {
                             <td className="font-mono text-xs font-medium whitespace-nowrap">
                               {day.date}
                             </td>
-                            <td className="text-right whitespace-nowrap tabular-nums">
+                            <td className="text-end whitespace-nowrap tabular-nums">
                               {day.invoiceCount}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 day.salesTotal,
                                 salesQuery.data.currencyScale,
                                 salesQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                               {formatMoneyDisplay(
                                 day.returnsTotal,
                                 salesQuery.data.currencyScale,
                                 salesQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 day.netSalesTotal,
                                 salesQuery.data.currencyScale,
@@ -945,7 +945,7 @@ export default function AdminReportsPage() {
             />
 
             <Card variant="worklist">
-              <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+              <CardHeader className="py-2.5">
                 <CardTitle id="rep-inv-table-heading" className="text-sm sm:text-base">
                   Stock Valuation Breakdown
                 </CardTitle>
@@ -958,11 +958,11 @@ export default function AdminReportsPage() {
                         <th>Branch</th>
                         <th>SKU</th>
                         <th>Product</th>
-                        <th className="text-right">On Hand</th>
-                        <th className="text-right">Available</th>
-                        <th className="text-right">WAC</th>
-                        <th className="text-right">Stock Value</th>
-                        <th className="text-right">Reorder</th>
+                        <th className="text-end">On Hand</th>
+                        <th className="text-end">Available</th>
+                        <th className="text-end">WAC</th>
+                        <th className="text-end">Stock Value</th>
+                        <th className="text-end">Reorder</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -994,31 +994,31 @@ export default function AdminReportsPage() {
                                 </p>
                               ) : null}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatQuantityDisplay(
                                 row.quantityOnHand,
                                 quantityScale,
                                 row.baseUnitCode,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatQuantityDisplay(row.availableQuantity, quantityScale)}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 row.averageCost,
                                 inventoryQuery.data.currencyScale,
                                 inventoryQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 row.stockValue,
                                 inventoryQuery.data.currencyScale,
                                 inventoryQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right whitespace-nowrap tabular-nums">
+                            <td className="text-end whitespace-nowrap tabular-nums">
                               {row.isLowStock ? (
                                 <StatusBadge
                                   status="LOW_STOCK"
@@ -1097,7 +1097,7 @@ export default function AdminReportsPage() {
               scale={arQuery.data.currencyScale}
             />
             <Card variant="worklist">
-              <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+              <CardHeader className="py-2.5">
                 <CardTitle id="rep-ar-table-heading" className="text-sm sm:text-base">
                   Customer Receivable Aging
                 </CardTitle>
@@ -1108,13 +1108,13 @@ export default function AdminReportsPage() {
                     <thead>
                       <tr>
                         <th>Customer</th>
-                        <th className="text-right">Open Inv</th>
-                        <th className="text-right">Current</th>
-                        <th className="text-right">1–30d</th>
-                        <th className="text-right">31–60d</th>
-                        <th className="text-right">61–90d</th>
-                        <th className="text-right">90+d</th>
-                        <th className="text-right">Total</th>
+                        <th className="text-end">Open Inv</th>
+                        <th className="text-end">Current</th>
+                        <th className="text-end">1–30d</th>
+                        <th className="text-end">31–60d</th>
+                        <th className="text-end">61–90d</th>
+                        <th className="text-end">90+d</th>
+                        <th className="text-end">Total</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1134,45 +1134,45 @@ export default function AdminReportsPage() {
                               <span className="font-mono text-xs">{c.customerCode}</span> —{" "}
                               {c.customerName}
                             </td>
-                            <td className="text-right whitespace-nowrap tabular-nums">
+                            <td className="text-end whitespace-nowrap tabular-nums">
                               {c.openInvoiceCount}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.current,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.days1To30,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.days31To60,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.days61To90,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.days90Plus,
                                 arQuery.data.currencyScale,
                                 arQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 c.totalOutstanding,
                                 arQuery.data.currencyScale,
@@ -1217,7 +1217,7 @@ export default function AdminReportsPage() {
               scale={apQuery.data.currencyScale}
             />
             <Card variant="worklist">
-              <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+              <CardHeader className="py-2.5">
                 <CardTitle id="rep-ap-table-heading" className="text-sm sm:text-base">
                   Supplier Payable Aging
                 </CardTitle>
@@ -1228,14 +1228,14 @@ export default function AdminReportsPage() {
                     <thead>
                       <tr>
                         <th>Supplier</th>
-                        <th className="text-right">Terms</th>
-                        <th className="text-right">Open POs</th>
-                        <th className="text-right">Current</th>
-                        <th className="text-right">1–30d</th>
-                        <th className="text-right">31–60d</th>
-                        <th className="text-right">61–90d</th>
-                        <th className="text-right">90+d</th>
-                        <th className="text-right">Total</th>
+                        <th className="text-end">Terms</th>
+                        <th className="text-end">Open POs</th>
+                        <th className="text-end">Current</th>
+                        <th className="text-end">1–30d</th>
+                        <th className="text-end">31–60d</th>
+                        <th className="text-end">61–90d</th>
+                        <th className="text-end">90+d</th>
+                        <th className="text-end">Total</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1255,48 +1255,48 @@ export default function AdminReportsPage() {
                               <span className="font-mono text-xs">{s.supplierCode}</span> —{" "}
                               {s.supplierName}
                             </td>
-                            <td className="text-right whitespace-nowrap tabular-nums">
+                            <td className="text-end whitespace-nowrap tabular-nums">
                               {s.paymentTermsDays}d
                             </td>
-                            <td className="text-right whitespace-nowrap tabular-nums">
+                            <td className="text-end whitespace-nowrap tabular-nums">
                               {s.openPurchaseCount}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.current,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.days1To30,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.days31To60,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.days61To90,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.days90Plus,
                                 apQuery.data.currencyScale,
                                 apQuery.data.currency,
                               )}
                             </td>
-                            <td className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
                                 s.totalOutstanding,
                                 apQuery.data.currencyScale,
@@ -1373,7 +1373,7 @@ export default function AdminReportsPage() {
 
             <div className="grid gap-4 lg:grid-cols-12">
               <Card variant="worklist" className="lg:col-span-6">
-                <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+                <CardHeader className="py-2.5">
                   <CardTitle id="rep-exp-cat-heading" className="text-sm sm:text-base">
                     By Category
                   </CardTitle>
@@ -1384,9 +1384,9 @@ export default function AdminReportsPage() {
                       <thead>
                         <tr>
                           <th>Category</th>
-                          <th className="text-right">Count</th>
-                          <th className="text-right">Total</th>
-                          <th className="text-right">Share</th>
+                          <th className="text-end">Count</th>
+                          <th className="text-end">Total</th>
+                          <th className="text-end">Share</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1415,17 +1415,17 @@ export default function AdminReportsPage() {
                                     />
                                   </div>
                                 </td>
-                                <td className="text-right whitespace-nowrap tabular-nums">
+                                <td className="text-end whitespace-nowrap tabular-nums">
                                   {c.expenseCount}
                                 </td>
-                                <td className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
+                                <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
                                   {formatMoneyDisplay(
                                     c.totalAmount,
                                     expensesQuery.data.currencyScale,
                                     expensesQuery.data.currency,
                                   )}
                                 </td>
-                                <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                                <td className="text-end font-mono whitespace-nowrap tabular-nums">
                                   {c.sharePercent}%
                                 </td>
                               </tr>
@@ -1440,7 +1440,7 @@ export default function AdminReportsPage() {
 
               <div className="grid gap-4 lg:col-span-6">
                 <Card variant="worklist">
-                  <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+                  <CardHeader className="py-2.5">
                     <CardTitle id="rep-exp-branch-heading" className="text-sm sm:text-base">
                       By Branch
                     </CardTitle>
@@ -1451,8 +1451,8 @@ export default function AdminReportsPage() {
                         <thead>
                           <tr>
                             <th>Branch</th>
-                            <th className="text-right">Count</th>
-                            <th className="text-right">Total</th>
+                            <th className="text-end">Count</th>
+                            <th className="text-end">Total</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1472,10 +1472,10 @@ export default function AdminReportsPage() {
                                   <span className="font-mono text-xs">{b.branchCode}</span> —{" "}
                                   {b.branchName}
                                 </td>
-                                <td className="text-right whitespace-nowrap tabular-nums">
+                                <td className="text-end whitespace-nowrap tabular-nums">
                                   {b.expenseCount}
                                 </td>
-                                <td className="text-right font-mono font-medium whitespace-nowrap tabular-nums">
+                                <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
                                   {formatMoneyDisplay(
                                     b.totalAmount,
                                     expensesQuery.data.currencyScale,
@@ -1492,7 +1492,7 @@ export default function AdminReportsPage() {
                 </Card>
 
                 <Card variant="worklist">
-                  <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+                  <CardHeader className="py-2.5">
                     <CardTitle id="rep-exp-month-heading" className="text-sm sm:text-base">
                       Monthly Spend
                     </CardTitle>
@@ -1503,8 +1503,8 @@ export default function AdminReportsPage() {
                         <thead>
                           <tr>
                             <th>Month</th>
-                            <th className="text-right">Count</th>
-                            <th className="text-right">Total</th>
+                            <th className="text-end">Count</th>
+                            <th className="text-end">Total</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1523,10 +1523,10 @@ export default function AdminReportsPage() {
                                 <td className="font-mono text-xs font-medium whitespace-nowrap">
                                   {m.month}
                                 </td>
-                                <td className="text-right whitespace-nowrap tabular-nums">
+                                <td className="text-end whitespace-nowrap tabular-nums">
                                   {m.expenseCount}
                                 </td>
-                                <td className="text-right font-mono font-medium whitespace-nowrap tabular-nums">
+                                <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
                                   {formatMoneyDisplay(
                                     m.totalAmount,
                                     expensesQuery.data.currencyScale,
@@ -1605,7 +1605,7 @@ export default function AdminReportsPage() {
             />
 
             <Card variant="worklist">
-              <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
+              <CardHeader className="py-2.5">
                 <CardTitle id="rep-loy-top-heading" className="text-sm sm:text-base">
                   Top Loyalty Balances
                 </CardTitle>
@@ -1616,9 +1616,9 @@ export default function AdminReportsPage() {
                     <thead>
                       <tr>
                         <th>Customer</th>
-                        <th className="text-right">Current Balance</th>
-                        <th className="text-right">Lifetime Earned</th>
-                        <th className="text-right">Lifetime Redeemed</th>
+                        <th className="text-end">Current Balance</th>
+                        <th className="text-end">Lifetime Earned</th>
+                        <th className="text-end">Lifetime Redeemed</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1638,13 +1638,13 @@ export default function AdminReportsPage() {
                               <span className="font-mono text-xs">{acc.customerCode}</span> —{" "}
                               {acc.customerName}
                             </td>
-                            <td className="text-right font-mono font-semibold whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
                               {acc.currentBalance} pts
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {acc.lifetimeEarned}
                             </td>
-                            <td className="text-right font-mono whitespace-nowrap tabular-nums">
+                            <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {acc.lifetimeRedeemed}
                             </td>
                           </tr>

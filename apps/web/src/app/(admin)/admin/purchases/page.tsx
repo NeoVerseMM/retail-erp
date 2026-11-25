@@ -8,9 +8,8 @@ import {
   sumMoney,
 } from "@retail-erp/shared-utils";
 import {
-  Building2,
-  ClipboardList,
   Clock,
+  ClipboardList,
   PackageMinus,
   Plus,
   Receipt,
@@ -35,6 +34,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -768,34 +768,16 @@ export default function PurchasesPage() {
         subtitle={t.pages.purchases.subtitle}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <div role="group" aria-label="Purchasing views" className="erp-segmented shrink-0">
-              <button
-                type="button"
-                aria-pressed={activeTab === "orders"}
-                onClick={() => setActiveTab("orders")}
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
-                  activeTab === "orders"
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <ClipboardList className="size-3.5" aria-hidden="true" />
-                <span>Purchase Orders</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={activeTab === "suppliers"}
-                onClick={() => setActiveTab("suppliers")}
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
-                  activeTab === "suppliers"
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <Building2 className="size-3.5" aria-hidden="true" />
-                <span>Suppliers & AP</span>
-              </button>
-            </div>
+            <SegmentedControl<PurchasesTab>
+              ariaLabel="Purchasing views"
+              size="md"
+              value={activeTab}
+              onChange={setActiveTab}
+              options={[
+                { value: "orders", label: "Purchase Orders" },
+                { value: "suppliers", label: "Suppliers & AP" },
+              ]}
+            />
 
             {canWrite ? (
               activeTab === "orders" ? (
@@ -947,10 +929,10 @@ export default function PurchasesPage() {
                   <thead>
                     <tr>
                       <th>{t.table.code}</th>
-                      <th>{t.table.name}</th>
+                      <th className="min-w-[180px]">{t.table.name}</th>
                       <th>{t.table.phone}</th>
-                      <th className="text-right">Terms</th>
-                      <th className="text-right">Outstanding AP</th>
+                      <th className="text-end">Terms</th>
+                      <th className="text-end">Outstanding AP</th>
                       <th className="text-end">{t.table.actions}</th>
                     </tr>
                   </thead>
@@ -972,12 +954,12 @@ export default function PurchasesPage() {
                           >
                             {sup.code}
                           </td>
-                          <td data-label={t.table.name}>
+                          <td data-label={t.table.name} className="min-w-[180px]">
                             <div className="font-medium text-[var(--text-primary)]">
                               {supLabel.primary}
                             </div>
                             {supLabel.secondary ? (
-                              <div className="text-xs text-[var(--text-muted)]">
+                              <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
                                 {supLabel.secondary}
                               </div>
                             ) : null}
@@ -990,13 +972,13 @@ export default function PurchasesPage() {
                           </td>
                           <td
                             data-label="Terms"
-                            className="text-right text-xs whitespace-nowrap tabular-nums"
+                            className="text-end text-xs whitespace-nowrap tabular-nums"
                           >
                             {sup.paymentTermsDays} days
                           </td>
                           <td
                             data-label="Outstanding AP"
-                            className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                            className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                               hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                             }`}
                           >
@@ -1089,11 +1071,11 @@ export default function PurchasesPage() {
                     <tr>
                       <th>PO #</th>
                       <th>{t.table.branch}</th>
-                      <th>{t.table.supplier}</th>
+                      <th className="min-w-[180px]">{t.table.supplier}</th>
                       <th>{t.table.status}</th>
-                      <th className="text-right">{t.table.total}</th>
-                      <th className="text-right">Paid</th>
-                      <th className="text-right">{t.table.balance}</th>
+                      <th className="text-end">{t.table.total}</th>
+                      <th className="text-end">Paid</th>
+                      <th className="text-end">{t.table.balance}</th>
                       <th className="text-end">{t.table.actions}</th>
                     </tr>
                   </thead>
@@ -1120,7 +1102,7 @@ export default function PurchasesPage() {
                           >
                             {po.branchCode}
                           </td>
-                          <td data-label={t.table.supplier}>
+                          <td data-label={t.table.supplier} className="min-w-[180px]">
                             <span className="font-mono text-xs">{po.supplierCode}</span> —{" "}
                             {po.supplierName}
                           </td>
@@ -1129,19 +1111,19 @@ export default function PurchasesPage() {
                           </td>
                           <td
                             data-label={t.table.total}
-                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(po.totalAmount, currencyScale, currency)}
                           </td>
                           <td
                             data-label="Paid"
-                            className="text-right font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                            className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                           >
                             {formatMoneyDisplay(po.paidAmount, currencyScale, currency)}
                           </td>
                           <td
                             data-label={t.table.balance}
-                            className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                            className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                               hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                             }`}
                           >

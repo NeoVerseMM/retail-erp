@@ -49,15 +49,11 @@ const TONE_MAP: Record<string, StatusTone> = {
 };
 
 const TONE_CLASSES: Record<StatusTone, string> = {
-  success:
-    "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]",
-  warning:
-    "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]",
-  danger:
-    "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]",
-  info: "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-fg)]",
-  neutral:
-    "border-[var(--status-neutral-border)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]",
+  success: "border-transparent bg-[var(--status-success-bg)] text-[var(--status-success-fg)]",
+  warning: "border-transparent bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]",
+  danger: "border-transparent bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]",
+  info: "border-transparent bg-[var(--status-info-bg)] text-[var(--status-info-fg)]",
+  neutral: "border-transparent bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]",
 };
 
 function ToneIcon({ tone }: { readonly tone: StatusTone }) {

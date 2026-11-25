@@ -557,11 +557,11 @@ export default function InvoicesPage() {
                   <thead>
                     <tr>
                       <th>Invoice #</th>
-                      <th>{t.table.customer}</th>
+                      <th className="min-w-[180px]">{t.table.customer}</th>
                       <th>{t.table.date}</th>
                       <th>{t.table.status}</th>
-                      <th className="text-right">{t.table.total}</th>
-                      <th className="text-right">{t.table.balance}</th>
+                      <th className="text-end">{t.table.total}</th>
+                      <th className="text-end">{t.table.balance}</th>
                       <th className="text-end">{t.table.actions}</th>
                     </tr>
                   </thead>
@@ -588,12 +588,12 @@ export default function InvoicesPage() {
                           >
                             {inv.invoiceNumber ?? "(DRAFT)"}
                           </td>
-                          <td data-label={t.table.customer}>
+                          <td data-label={t.table.customer} className="min-w-[180px]">
                             <div className="font-medium text-[var(--text-primary)]">
                               {custLabel.primary}
                             </div>
                             {custLabel.secondary ? (
-                              <div className="text-xs text-[var(--text-muted)]">
+                              <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
                                 {custLabel.secondary}
                               </div>
                             ) : null}
@@ -609,13 +609,13 @@ export default function InvoicesPage() {
                           </td>
                           <td
                             data-label={t.table.total}
-                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
                           </td>
                           <td
                             data-label={t.table.balance}
-                            className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                            className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                               hasBalance
                                 ? "text-[var(--status-danger-fg)]"
                                 : "text-[var(--text-muted)]"

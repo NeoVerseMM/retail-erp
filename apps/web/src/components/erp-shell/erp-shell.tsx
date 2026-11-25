@@ -189,16 +189,10 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                             isCollapsed ? "justify-center" : ""
                           } ${
                             active
-                              ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
+                              ? "bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
                               : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                           }`}
                         >
-                          {active ? (
-                            <span
-                              aria-hidden="true"
-                              className="absolute inset-y-1.5 start-0.5 w-[2.5px] rounded-[var(--radius-pill)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
-                            />
-                          ) : null}
                           <Icon
                             className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                             aria-hidden="true"

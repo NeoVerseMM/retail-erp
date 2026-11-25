@@ -114,7 +114,7 @@ test("Liquid Mist v3.0 Design System Explorer, Accessibility Fallbacks, Material
 
   await page.goto("/admin/design-system");
   await expect(page.getByTestId("design-system-page")).toBeVisible();
-  await expect(page.getByText("v3.0.0 · WCAG AA")).toBeVisible();
+  await expect(page.getByText("v3.1.0 · WCAG AA")).toBeVisible();
 
   await expect(page.locator('[data-testid^="foundation-swatch-"]')).toHaveCount(5);
 

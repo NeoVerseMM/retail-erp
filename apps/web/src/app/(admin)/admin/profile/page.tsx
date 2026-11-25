@@ -233,7 +233,7 @@ export default function MyProfilePage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader
         compact
         eyebrow={t.domains.admin}
@@ -266,7 +266,7 @@ export default function MyProfilePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1 font-semibold whitespace-nowrap text-[var(--accent-interactive)]">
+            <span className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)] px-2.5 py-1 font-semibold whitespace-nowrap text-[var(--text-secondary)]">
               <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="sr-only">{p.roleLabel}: </span>
               <span>{roleDisplay}</span>
@@ -285,7 +285,7 @@ export default function MyProfilePage() {
         <Card className="lg:col-span-5">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <UserCircle className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+              <UserCircle className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
               <span>{p.personalCardTitle}</span>
             </CardTitle>
             <CardDescription>{p.personalCardDesc}</CardDescription>
@@ -369,7 +369,7 @@ export default function MyProfilePage() {
         <Card className="lg:col-span-7">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+              <KeyRound className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
               <span>{p.securityCardTitle}</span>
             </CardTitle>
             <CardDescription>{p.securityCardDesc}</CardDescription>
@@ -581,11 +581,7 @@ export default function MyProfilePage() {
                     aria-pressed={active}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ navigationLayout: opt.value })}
-                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-2 text-xs font-medium transition-colors ${
-                      active
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
-                    }`}
+                    className="erp-chip min-h-[44px] flex-col justify-center !rounded-[var(--radius-md)] px-2 py-2"
                   >
                     <Icon className="size-4" aria-hidden="true" />
                     <span className="truncate">{opt.label}</span>
@@ -610,11 +606,7 @@ export default function MyProfilePage() {
                     aria-pressed={active}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ themeMode: opt.value })}
-                    className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-2 text-xs font-medium transition-colors ${
-                      active
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
-                    }`}
+                    className="erp-chip min-h-[44px] flex-col justify-center !rounded-[var(--radius-md)] px-2 py-2"
                   >
                     <Icon className="size-4" aria-hidden="true" />
                     <span>{opt.label}</span>
@@ -638,11 +630,7 @@ export default function MyProfilePage() {
                 aria-pressed={preferences.locale === "EN"}
                 disabled={isSavingPreferences}
                 onClick={() => void updatePreferences({ locale: "EN" })}
-                className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  preferences.locale === "EN"
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                }`}
+                className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium transition-colors"
               >
                 {preferences.locale === "EN" ? (
                   <Check className="size-3.5" aria-hidden="true" />
@@ -654,11 +642,7 @@ export default function MyProfilePage() {
                 aria-pressed={preferences.locale === "MY"}
                 disabled={isSavingPreferences}
                 onClick={() => void updatePreferences({ locale: "MY" })}
-                className={`font-myanmar flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs leading-relaxed font-semibold transition-colors ${
-                  preferences.locale === "MY"
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                }`}
+                className="font-myanmar flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs leading-relaxed font-medium transition-colors"
               >
                 {preferences.locale === "MY" ? (
                   <Check className="size-3.5" aria-hidden="true" />

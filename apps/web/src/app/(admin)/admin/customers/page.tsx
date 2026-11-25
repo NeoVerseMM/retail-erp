@@ -299,7 +299,7 @@ export default function CustomersPage() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader
         compact
         title={t.pages.customers.title}
@@ -463,8 +463,8 @@ export default function CustomersPage() {
                     <th className="min-w-[200px]">{t.table.name}</th>
                     <th className="min-w-[125px]">{t.table.phone}</th>
                     <th className="min-w-[140px]">Credit Limit</th>
-                    <th className="min-w-[120px] text-right">Open AR</th>
-                    <th className="min-w-[120px] text-right">Store Credit</th>
+                    <th className="min-w-[120px] text-end">Open AR</th>
+                    <th className="min-w-[120px] text-end">Store Credit</th>
                     <th className="min-w-[135px]">Mobile Portal</th>
                     <th className="min-w-[190px] text-end">{t.table.actions}</th>
                   </tr>
@@ -500,17 +500,18 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label={t.table.name}
+                          data-stack-primary
                           className="min-w-[200px] font-medium text-[var(--text-primary)]"
                         >
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
+                            <div className="flex flex-wrap items-center justify-start gap-1.5">
                               <span>{custLabel.primary}</span>
                               {!customer.isActive ? (
                                 <StatusBadge status="ARCHIVED" label="Archived" />
                               ) : null}
                             </div>
                             {custLabel.secondary ? (
-                              <div className="text-xs text-[var(--text-muted)]">
+                              <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
                                 {custLabel.secondary}
                               </div>
                             ) : null}
@@ -552,7 +553,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label="Open AR"
-                          className={`min-w-[120px] text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                          className={`min-w-[120px] text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                             hasAr ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                           }`}
                         >
@@ -564,7 +565,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label="Store Credit"
-                          className="min-w-[120px] text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="min-w-[120px] text-end font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(
                             customer.availableCreditBalance,

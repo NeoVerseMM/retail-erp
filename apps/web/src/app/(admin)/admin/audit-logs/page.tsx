@@ -174,7 +174,7 @@ export default function AdminAuditLogsPage() {
     : [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader
         compact
         eyebrow={t.domains.admin}
@@ -191,6 +191,7 @@ export default function AdminAuditLogsPage() {
                   key={preset || "all"}
                   type="button"
                   onClick={() => handlePresetSelect(preset)}
+                  aria-pressed={appliedFilters.entityType === preset}
                   data-active={appliedFilters.entityType === preset ? "true" : "false"}
                   className="erp-chip"
                 >
@@ -265,7 +266,7 @@ export default function AdminAuditLogsPage() {
       ) : null}
 
       <Card variant="worklist">
-        <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+        <CardHeader className="pb-2.5">
           <div>
             <CardTitle id="audit-logs-heading">Audit Events</CardTitle>
             <CardDescription>
@@ -289,10 +290,10 @@ export default function AdminAuditLogsPage() {
             <ResponsiveTableWrapper headingId="audit-logs-heading" className="erp-table-flush">
               <table className="responsive-table dashboard-compact-table">
                 <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                    <th className="px-3 py-2">Timestamp</th>
+                  <tr className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="min-w-[160px] px-3 py-2">Timestamp</th>
                     <th className="px-3 py-2">Action</th>
-                    <th className="px-3 py-2">Entity</th>
+                    <th className="min-w-[160px] px-3 py-2">Entity</th>
                     <th className="px-3 py-2">Actor</th>
                     <th className="px-3 py-2">Request ID</th>
                     <th className="px-3 py-2">Diff</th>
@@ -302,10 +303,7 @@ export default function AdminAuditLogsPage() {
                   {rows.map((entry) => {
                     const isOpen = inspectedEntry?.id === entry.id;
                     return (
-                      <tr
-                        key={entry.id}
-                        className="border-b border-[var(--border-subtle)] align-top"
-                      >
+                      <tr key={entry.id} className="align-top">
                         <td className="px-3 py-2 text-xs text-[var(--text-secondary)] tabular-nums">
                           {new Date(entry.createdAt).toLocaleString()}
                         </td>
@@ -440,7 +438,7 @@ export default function AdminAuditLogsPage() {
                 Field-Level Changes ({inspectedDiffs.length})
               </h3>
               {inspectedDiffs.length === 0 ? (
-                <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] p-4 text-center text-xs text-[var(--text-muted)]">
+                <p className="erp-surface-subtle rounded-[var(--radius-md)] p-4 text-center text-xs text-[var(--text-muted)]">
                   No structured field changes recorded on this event.
                 </p>
               ) : (

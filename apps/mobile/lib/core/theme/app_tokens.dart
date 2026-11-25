@@ -54,6 +54,7 @@ abstract final class AppPalette {
   static const Color lightSurface = GeneratedDesignTokens.lightSurface;
   static const Color lightSurfaceSubtle = GeneratedDesignTokens.lightSurfaceSubtle;
   static const Color lightSurfaceElevated = GeneratedDesignTokens.lightSurfaceElevated;
+  static const Color lightSegmentSelectedBg = GeneratedDesignTokens.lightSegmentSelectedBg;
   static const Color lightBorder = GeneratedDesignTokens.lightBorder;
   static const Color lightControlBorder = GeneratedDesignTokens.lightControlBorder;
   static const Color lightPrimary = GeneratedDesignTokens.lightPrimary;
@@ -82,6 +83,7 @@ abstract final class AppPalette {
   static const Color darkSurface = GeneratedDesignTokens.darkSurface;
   static const Color darkSurfaceSubtle = GeneratedDesignTokens.darkSurfaceSubtle;
   static const Color darkSurfaceElevated = GeneratedDesignTokens.darkSurfaceElevated;
+  static const Color darkSegmentSelectedBg = GeneratedDesignTokens.darkSegmentSelectedBg;
   static const Color darkBorder = GeneratedDesignTokens.darkBorder;
   static const Color darkControlBorder = GeneratedDesignTokens.darkControlBorder;
   static const Color darkPrimary = GeneratedDesignTokens.darkPrimary;

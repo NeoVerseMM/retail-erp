@@ -22,6 +22,7 @@ interface MetricStripProps {
   readonly columnsClassName?: string;
   readonly className?: string;
   readonly ariaLabel?: string;
+  readonly bare?: boolean;
 }
 
 const TONE_INDICATOR_CLASSES: Record<MetricStripTone, string> = {
@@ -34,7 +35,7 @@ const TONE_INDICATOR_CLASSES: Record<MetricStripTone, string> = {
 
 const TONE_VALUE_CLASSES: Record<MetricStripTone, string> = {
   neutral: "text-[var(--text-primary)]",
-  accent: "text-[var(--accent-interactive)]",
+  accent: "text-[var(--text-primary)]",
   success: "text-[var(--status-success-fg)]",
   warning: "text-[var(--status-warning-fg)]",
   danger: "text-[var(--status-danger-fg)]",
@@ -87,12 +88,15 @@ export function MetricStrip({
   columnsClassName = "grid-cols-2 lg:grid-cols-4",
   className,
   ariaLabel,
+  bare = false,
 }: MetricStripProps) {
   return (
     <section
       aria-label={ariaLabel}
       className={cn(
-        "erp-surface-card min-w-0 overflow-hidden rounded-[var(--radius-card)] text-[var(--text-primary)]",
+        bare
+          ? "min-w-0 overflow-hidden text-[var(--text-primary)]"
+          : "erp-surface-card min-w-0 overflow-hidden rounded-[var(--radius-card)] text-[var(--text-primary)]",
         className,
       )}
     >
@@ -106,7 +110,7 @@ export function MetricStrip({
           const cellClass = cn(
             "min-w-0 px-3.5 py-2.5 text-left transition-colors",
             item.active
-              ? "bg-[var(--accent-soft-bg)]"
+              ? "bg-[var(--bg-surface-muted)]"
               : item.href || item.onClick
                 ? "hover:bg-[var(--bg-surface-muted)]"
                 : "",

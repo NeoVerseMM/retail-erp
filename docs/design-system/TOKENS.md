@@ -1,4 +1,4 @@
-# Design Tokens Reference — Liquid Mist v3.0.0
+# Design Tokens Reference — Liquid Mist v3.1.0
 
 Canonical source: [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts)
 
@@ -82,3 +82,19 @@ Scoped Material Contract (`ADR-0011`): operational cards, financial tables, POS 
 - **Active Blur Cap**: Maximum `2` simultaneous active blur regions per viewport. Never animate `backdrop-filter`.
 - **Motion**: `--motion-fast: 120ms`, `--motion-normal: 160ms`, `--motion-slow: 220ms`, `--ease-standard: cubic-bezier(0.2, 0, 0, 1)`.
 - **Typography & Myanmar Script**: `--line-height-myanmar: 1.6`, `tabular-nums` / `FontFeature.tabularFigures()` for financial amounts and quantities.
+
+---
+
+## 5. v3.1 Token Changes
+
+Token refinements introduced in `DESIGN_SYSTEM_VERSION = "3.1.0"` (`ADR-0016`):
+
+| Token                                                                | `v3.0.0`                                                                | `v3.1.0`                                         |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
+| `materials.light.elevation.card` (`--elevation-card` light)          | `0 1px 3px 0 rgb(13 27 49 / 0.05), 0 1px 2px -1px rgb(13 27 49 / 0.04)` | `0 1px 2px 0 rgb(13 27 49 / 0.04)`               |
+| `--table-row-hover` (Light / Dark)                                   | `#eef1ff` / `#1c263d`                                                   | `#f1f4fa` / `#1c2538`                            |
+| `--bg-segment-selected` (`AppPalette.{light,dark}SegmentSelectedBg`) | _Not present_                                                           | `#ffffff` (Light) / `#222e46` (Dark)             |
+| `typography.styles.pageTitle`                                        | `18px` / `23px`, weight `700`, tracking `-0.25px`                       | `20px` / `26px`, weight `600`, tracking `-0.3px` |
+
+> [!IMPORTANT]
+> Workspace TypeScript consumers (`apps/web`) import compiled JS from `@retail-erp/design-tokens/dist`. Run both `pnpm --filter @retail-erp/design-tokens generate` and `pnpm --filter @retail-erp/design-tokens build` after editing `tokens.ts`.

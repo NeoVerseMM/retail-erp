@@ -111,54 +111,49 @@ abstract final class AppTheme {
         brightness: brightness,
         color: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return colors.accentSoft;
+            return colors.textPrimary;
           }
-          return colors.surface;
+          return colors.surfaceSubtle;
         }),
-        backgroundColor: colors.surface,
-        selectedColor: colors.accentSoft,
-        secondarySelectedColor: colors.accentSoft,
-        checkmarkColor: colors.accent,
+        backgroundColor: colors.surfaceSubtle,
+        selectedColor: colors.textPrimary,
+        secondarySelectedColor: colors.textPrimary,
+        checkmarkColor: colors.surface,
         deleteIconColor: colors.textSecondary,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         shape: AppRadius.pillShape,
-        side: WidgetStateBorderSide.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return BorderSide(color: colors.accent, width: 1.5);
-          }
-          return BorderSide(
-            color: isDark ? colors.border : colors.controlBorder.withValues(alpha: 0.55),
-          );
-        }),
+        side: WidgetStateBorderSide.resolveWith((states) => BorderSide.none),
         labelStyle: AppTypography.label(colors.textPrimary, myanmar: isMyanmar).copyWith(
           color: WidgetStateColor.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return colors.accent;
+              return colors.surface;
             }
             return colors.textPrimary;
           }),
         ),
-        secondaryLabelStyle: AppTypography.label(colors.accent, myanmar: isMyanmar),
+        secondaryLabelStyle: AppTypography.label(colors.surface, myanmar: isMyanmar),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
             if (states.contains(WidgetState.selected)) {
-              return colors.accentSoft;
+              return isDark ? AppPalette.darkSegmentSelectedBg : AppPalette.lightSegmentSelectedBg;
             }
             return colors.surfaceSubtle;
           }),
           foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
             if (states.contains(WidgetState.selected)) {
-              return colors.accent;
+              return colors.textPrimary;
             }
-            return colors.textPrimary;
+            return colors.textSecondary;
           }),
-          side: WidgetStatePropertyAll(BorderSide(color: colors.border)),
+          side: const WidgetStatePropertyAll(BorderSide.none),
           shape: const WidgetStatePropertyAll(AppRadius.pillShape),
           textStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
-            final fg = states.contains(WidgetState.selected) ? colors.accent : colors.textPrimary;
+            final fg = states.contains(WidgetState.selected)
+                ? colors.textPrimary
+                : colors.textSecondary;
             return AppTypography.label(fg, myanmar: isMyanmar);
           }),
         ),

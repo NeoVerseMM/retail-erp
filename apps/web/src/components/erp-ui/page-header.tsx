@@ -21,7 +21,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <header
-      className={`flex flex-col gap-2 border-b border-[var(--border-subtle)] ${
+      className={`flex flex-col gap-2 ${
         compact ? "pb-2" : "pb-2.5"
       } sm:flex-row sm:items-end sm:justify-between`}
     >
@@ -30,7 +30,7 @@ export function PageHeader({
         <div className="flex flex-wrap items-center gap-2">
           <h1
             id={titleId}
-            className="text-lg font-semibold tracking-tight text-[var(--text-primary)] sm:text-xl"
+            className="text-xl leading-[26px] font-semibold tracking-[-0.3px] text-[var(--text-primary)]"
           >
             {title}
           </h1>

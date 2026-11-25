@@ -1,0 +1,314 @@
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+
+const API_BASE_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
+
+const DEFAULT_PREFERENCES = {
+  navigationLayout: "DRAWER",
+  themeMode: "LIGHT",
+  locale: "EN",
+  tableDensity: "COMFORTABLE",
+  sidebarCollapsed: false,
+} as const;
+
+async function resetManagerPreferences(apiRequest: APIRequestContext): Promise<void> {
+  const loginRes = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
+    data: {
+      domainCode: "DUWUNSTAR",
+      email: "manager@duwun-star.local",
+      password: process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!",
+      surface: "staff",
+    },
+  });
+  expect(loginRes.ok()).toBe(true);
+  const body = (await loginRes.json()) as { accessToken: string };
+
+  const patchRes = await apiRequest.patch(`${API_BASE_URL}/api/v1/users/me/preferences`, {
+    headers: {
+      Authorization: `Bearer ${body.accessToken}`,
+    },
+    data: DEFAULT_PREFERENCES,
+  });
+  expect(patchRes.ok()).toBe(true);
+}
+
+async function assertRegisterLayout(page: Page, label: string): Promise<void> {
+  const items = page.getByTestId("pos-cart-scroll-body");
+  const checkout = page.getByTestId("pos-checkout-region");
+  const footer = page.getByTestId("pos-complete-footer");
+
+  await expect(items, `${label}: items visible`).toBeVisible();
+  await expect(checkout, `${label}: checkout visible`).toBeVisible();
+  await expect(footer, `${label}: footer visible`).toBeVisible();
+
+  const metrics = await page.evaluate(() => {
+    const itemsEl = document.querySelector('[data-testid="pos-cart-scroll-body"]');
+    const checkoutEl = document.querySelector('[data-testid="pos-checkout-region"]');
+    const footerEl = document.querySelector('[data-testid="pos-complete-footer"]');
+    const submitEl = document.querySelector('#pos-checkout-dock button[type="submit"]');
+
+    if (!itemsEl || !checkoutEl || !footerEl || !submitEl) {
+      return { missing: true };
+    }
+
+    const lines = itemsEl.querySelectorAll('[data-testid^="pos-cart-line-"]');
+    const lastEl = lines.length > 0 ? lines[lines.length - 1] : null;
+    if (lastEl) {
+      lastEl.scrollIntoView({ block: "end", behavior: "instant" });
+    }
+
+    const itemsRect = itemsEl.getBoundingClientRect();
+    const checkoutRect = checkoutEl.getBoundingClientRect();
+    const footerRect = footerEl.getBoundingClientRect();
+    const submitRect = submitEl.getBoundingClientRect();
+    const lastRect = lastEl ? lastEl.getBoundingClientRect() : null;
+
+    let lastCovered = true;
+    if (lastEl && lastRect) {
+      const cx = Math.min(
+        lastRect.right - 8,
+        Math.max(lastRect.left + 8, lastRect.left + lastRect.width / 2),
+      );
+      const cy = Math.max(lastRect.top + 4, lastRect.bottom - 4);
+      const hit = document.elementFromPoint(cx, cy);
+      lastCovered = !(hit && (lastEl === hit || lastEl.contains(hit)));
+    }
+
+    const submitCx = submitRect.left + submitRect.width / 2;
+    const submitCy = submitRect.top + submitRect.height / 2;
+    const submitHitEl = document.elementFromPoint(submitCx, submitCy);
+
+    return {
+      missing: false,
+      itemsBottom: itemsRect.bottom,
+      itemsTop: itemsRect.top,
+      itemsClientHeight: itemsEl.clientHeight,
+      itemsOverflowY: getComputedStyle(itemsEl).overflowY,
+      itemsScrollWidth: itemsEl.scrollWidth,
+      itemsClientWidth: itemsEl.clientWidth,
+      checkoutTop: checkoutRect.top,
+      checkoutBottom: checkoutRect.bottom,
+      footerTop: footerRect.top,
+      lastTop: lastRect?.top ?? null,
+      lastBottom: lastRect?.bottom ?? null,
+      lastCovered,
+      submitInViewport: submitRect.top >= -1 && submitRect.bottom <= window.innerHeight + 1,
+      submitHit: Boolean(
+        submitHitEl && (submitEl === submitHitEl || submitEl.contains(submitHitEl)),
+      ),
+      docScrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    };
+  });
+
+  expect(metrics.missing, `${label}: required POS register nodes missing`).toBe(false);
+  expect(metrics.itemsBottom!, `${label}: items overlap checkout`).toBeLessThanOrEqual(
+    metrics.checkoutTop! + 1,
+  );
+  expect(metrics.checkoutBottom!, `${label}: checkout overlaps footer`).toBeLessThanOrEqual(
+    metrics.footerTop! + 1,
+  );
+  expect(
+    metrics.itemsClientHeight!,
+    `${label}: items collapsed under 112px`,
+  ).toBeGreaterThanOrEqual(112);
+  expect(metrics.itemsOverflowY, `${label}: items overflowY must be auto`).toBe("auto");
+  expect(
+    metrics.lastTop!,
+    `${label}: last cart item clipped above scroll body`,
+  ).toBeGreaterThanOrEqual(metrics.itemsTop! - 1);
+  expect(
+    metrics.lastBottom!,
+    `${label}: last cart item clipped below scroll body`,
+  ).toBeLessThanOrEqual(metrics.itemsBottom! + 1);
+  expect(metrics.lastCovered, `${label}: last cart item covered by footer`).toBe(false);
+  expect(metrics.submitInViewport, `${label}: submit outside viewport`).toBe(true);
+  expect(metrics.submitHit, `${label}: submit obscured by overlay`).toBe(true);
+  expect(metrics.docScrollWidth!, `${label}: page horizontal overflow`).toBeLessThanOrEqual(
+    metrics.innerWidth! + 1,
+  );
+  expect(metrics.itemsScrollWidth!, `${label}: cart list horizontal overflow`).toBeLessThanOrEqual(
+    metrics.itemsClientWidth! + 1,
+  );
+}
+
+test("POS Active Cart 4-zone register and 2-step portrait/mobile sheet stay unclipped across viewports", async ({
+  page,
+  request: apiRequest,
+}) => {
+  test.setTimeout(120_000);
+  await resetManagerPreferences(apiRequest);
+
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await page.getByLabel("Domain code").fill("DUWUNSTAR");
+    await page.getByLabel("Work email").fill("manager@duwun-star.local");
+    await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
+    await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+    await page.waitForURL("**/admin");
+
+    await page.getByRole("link", { name: "POS Counter", exact: true }).click();
+    await page.waitForURL("**/admin/pos");
+    await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
+
+    const tiles = page.locator(".erp-pos-grid button");
+    await expect(tiles.first()).toBeVisible();
+    for (let i = 0; i < 8; i += 1) {
+      await tiles.nth(i).click();
+    }
+    await expect
+      .poll(async () => page.locator('[data-testid^="pos-cart-line-"]').count())
+      .toBeGreaterThanOrEqual(8);
+
+    const addPaymentBtn = page.getByRole("button", { name: /Add Payment Line/i });
+    await addPaymentBtn.click();
+    await addPaymentBtn.click();
+
+    for (const vp of [
+      { width: 1440, height: 900, label: "1440x900" },
+      { width: 1180, height: 820, label: "1180x820" },
+      { width: 1024, height: 768, label: "1024x768" },
+    ] as const) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await expect(page.getByTestId("pos-mobile-checkout-pill")).toHaveCount(0);
+      await assertRegisterLayout(page, vp.label);
+    }
+
+    for (const vp of [
+      { width: 768, height: 1024, label: "768x1024" },
+      { width: 390, height: 844, label: "390x844" },
+    ] as const) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      const pill = page.getByTestId("pos-mobile-checkout-pill");
+      await expect(pill, `${vp.label}: floating cart pill visible`).toBeVisible();
+      await pill.click();
+
+      await expect(page.getByTestId("pos-cart-sheet")).toBeVisible();
+      await expect(page.getByTestId("pos-cart-scroll-body")).toBeVisible();
+      await expect(page.getByTestId("pos-cart-step-footer")).toBeVisible();
+      await expect(page.getByTestId("pos-continue-checkout")).toBeVisible();
+
+      // Allow the dialog's slide-up CSS transition to settle before reading viewport rects
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const btn = document.querySelector('[data-testid="pos-continue-checkout"]');
+            if (!btn) return false;
+            const rect = btn.getBoundingClientRect();
+            return rect.bottom <= window.innerHeight + 1;
+          }),
+        )
+        .toBe(true);
+
+      const cartStepMetrics = await page.evaluate(() => {
+        const itemsEl = document.querySelector('[data-testid="pos-cart-scroll-body"]');
+        const cartFooterEl = document.querySelector('[data-testid="pos-cart-step-footer"]');
+        const continueEl = document.querySelector('[data-testid="pos-continue-checkout"]');
+        if (!itemsEl || !cartFooterEl || !continueEl) return { missing: true };
+
+        const lines = itemsEl.querySelectorAll('[data-testid^="pos-cart-line-"]');
+        const lastEl = lines[lines.length - 1];
+        if (lastEl) lastEl.scrollIntoView({ block: "end", behavior: "instant" });
+
+        const itemsRect = itemsEl.getBoundingClientRect();
+        const footerRect = cartFooterEl.getBoundingClientRect();
+        const contRect = continueEl.getBoundingClientRect();
+        const lastRect = lastEl ? lastEl.getBoundingClientRect() : null;
+
+        let lastCovered = true;
+        if (lastEl && lastRect) {
+          const cx = Math.min(
+            lastRect.right - 8,
+            Math.max(lastRect.left + 8, lastRect.left + lastRect.width / 2),
+          );
+          const cy = Math.max(lastRect.top + 4, lastRect.bottom - 4);
+          const hit = document.elementFromPoint(cx, cy);
+          lastCovered = !(hit && (lastEl === hit || lastEl.contains(hit)));
+        }
+
+        const contHit = document.elementFromPoint(
+          contRect.left + contRect.width / 2,
+          contRect.top + contRect.height / 2,
+        );
+
+        return {
+          missing: false,
+          itemsBottom: itemsRect.bottom,
+          itemsTop: itemsRect.top,
+          footerTop: footerRect.top,
+          lastTop: lastRect?.top ?? null,
+          lastBottom: lastRect?.bottom ?? null,
+          lastCovered,
+          continueInViewport: contRect.top >= -1 && contRect.bottom <= window.innerHeight + 1,
+          continueHit: Boolean(contHit && (continueEl === contHit || continueEl.contains(contHit))),
+        };
+      });
+
+      expect(cartStepMetrics.missing).toBe(false);
+      expect(cartStepMetrics.itemsBottom!).toBeLessThanOrEqual(cartStepMetrics.footerTop! + 1);
+      expect(cartStepMetrics.lastTop!).toBeGreaterThanOrEqual(cartStepMetrics.itemsTop! - 1);
+      expect(cartStepMetrics.lastBottom!).toBeLessThanOrEqual(cartStepMetrics.itemsBottom! + 1);
+      expect(cartStepMetrics.lastCovered).toBe(false);
+      expect(cartStepMetrics.continueInViewport).toBe(true);
+      expect(cartStepMetrics.continueHit).toBe(true);
+
+      const qty1 = page.getByLabel("Qty #1", { exact: true });
+      await qty1.fill("2");
+      await page.getByTestId("pos-continue-checkout").click();
+
+      await expect(page.getByTestId("pos-cart-scroll-body")).toBeHidden();
+      await expect(page.getByTestId("pos-checkout-region")).toBeVisible();
+      await expect(page.getByTestId("pos-complete-footer")).toBeVisible();
+
+      const payStepMetrics = await page.evaluate(() => {
+        const checkoutEl = document.querySelector('[data-testid="pos-checkout-region"]');
+        const footerEl = document.querySelector('[data-testid="pos-complete-footer"]');
+        const submitEl = document.querySelector('#pos-checkout-dock button[type="submit"]');
+        if (!checkoutEl || !footerEl || !submitEl) return { missing: true };
+        const checkoutRect = checkoutEl.getBoundingClientRect();
+        const footerRect = footerEl.getBoundingClientRect();
+        const submitRect = submitEl.getBoundingClientRect();
+        const submitHitEl = document.elementFromPoint(
+          submitRect.left + submitRect.width / 2,
+          submitRect.top + submitRect.height / 2,
+        );
+        return {
+          missing: false,
+          checkoutBottom: checkoutRect.bottom,
+          footerTop: footerRect.top,
+          submitInViewport: submitRect.top >= -1 && submitRect.bottom <= window.innerHeight + 1,
+          submitHit: Boolean(
+            submitHitEl && (submitEl === submitHitEl || submitEl.contains(submitHitEl)),
+          ),
+        };
+      });
+
+      expect(payStepMetrics.missing).toBe(false);
+      expect(payStepMetrics.checkoutBottom!).toBeLessThanOrEqual(payStepMetrics.footerTop! + 1);
+      expect(payStepMetrics.submitInViewport).toBe(true);
+      expect(payStepMetrics.submitHit).toBe(true);
+
+      await page.getByTestId("pos-back-to-cart").click();
+      await expect(page.getByTestId("pos-cart-scroll-body")).toBeVisible();
+      await expect(page.getByLabel("Qty #1", { exact: true })).toHaveValue("2");
+      expect(await page.locator('[data-testid^="pos-cart-line-"]').count()).toBeGreaterThanOrEqual(
+        8,
+      );
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("pos-cart-sheet")).not.toBeVisible();
+    }
+
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await expect(page.getByTestId("pos-mobile-checkout-pill")).toBeVisible();
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const clearBtn = page.getByRole("button", { name: "Clear Cart" });
+    if (await clearBtn.isEnabled()) {
+      await clearBtn.click();
+    }
+  } finally {
+    await resetManagerPreferences(apiRequest);
+  }
+});

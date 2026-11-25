@@ -38,7 +38,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           value={value}
           disabled={disabled}
           className={cn(
-            "erp-search-input flex min-h-8 h-8 w-full rounded-[var(--radius-search)] border border-[var(--border-default)] bg-[var(--bg-input)] py-1 pr-9 pl-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors hover:border-[var(--text-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 sm:text-[13px]",
+            "erp-search-input flex min-h-8 h-8 w-full rounded-[var(--radius-search)] border border-transparent bg-[var(--bg-surface-muted)] py-1 pr-9 pl-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors hover:bg-[color-mix(in_oklab,var(--bg-surface-muted)_70%,var(--border-subtle))] focus-visible:bg-[var(--bg-input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 sm:text-[13px]",
             className,
           )}
           {...props}

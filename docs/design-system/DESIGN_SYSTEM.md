@@ -1,4 +1,4 @@
-# Retail ERP SaaS — Unified Cross-Platform Design System (`v3.0.0` · Liquid Mist)
+# Retail ERP SaaS — Unified Cross-Platform Design System (`v3.1.0` · Liquid Mist)
 
 > **"Crisp Cool Mist operational ledgers paired with bounded Liquid Mist floating chrome across Royal Indigo, Periwinkle Sky, Ocean Teal, Cool Mist, and Deep Slate—uniting daylight-legible retail workflows across Web ERP and Flutter Mobile."**
 
@@ -170,3 +170,14 @@ To finish eliminating pre-existing hardcoded Tailwind color utilities (`rose-*`,
 | `apps/web/src/features/users/staff-access-drawer.tsx` | `L293` (`text-red-700`), raw `<select>` / checkboxes                                    | `--status-danger-fg` + `<Select>` / `<Checkbox>`                       |
 
 _(Also adopt `<Select>` / `<Checkbox>` in `catalog/page.tsx`, `loyalty/page.tsx`, `admin/page.tsx`, and `demo-reset-dialog.tsx` during Wave 2.)_
+
+---
+
+## 8. Liquid Mist v3.1 Visual Refinement (`ADR-0016`)
+
+`v3.1.0` refines the established Liquid Mist `v3.0.0` architecture (`ADR-0011`) around **quiet containers and restrained brand accent** ([`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md)):
+
+- **Hairline Containers & Fill-First Surfaces**: Demoted structural containers (elevated surfaces, drawers, dialogs, sheets, popovers, table headers) from `--border-default` to hairline `--border-subtle`, and moved subtle boxes, disclosures (`--bg-surface-muted`), search pills (`SearchInput`), status badges, alerts, and empty states to fill-first rendering without outlines.
+- **Restrained Royal Indigo**: Introduced `SegmentedControl` (`--bg-segment-selected`), neutral ink-filled selected `.erp-chip` filters, borderless neutral active `.erp-tab` navigation, and hairline active sidebar highlighting so solid Royal Indigo anchors primary CTAs (`Complete Sale & Print`, form submits) and purposeful data cues.
+- **Dashboard & POS Visual Hierarchy**: Merged Dashboard Hero Net Sales and KPI metrics into one hairline-divided `<Card variant="metric">`, adopted fill-first POS catalog tiles, elevated Grand Total typography, and added `Button` `loading` + tactile press feedback.
+- **WCAG & Myanmar Parity**: Preserved `>= 3:1` `--border-default` on interactive form inputs/controls, high-contrast/reduced-transparency/forced-colors fallbacks, `<= 2` blur regions/viewport, `line-height: 1.45` on Myanmar `h1–h3`, and Flutter `AppTheme.chipTheme` / `segmentedButtonTheme` parity.

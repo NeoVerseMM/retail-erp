@@ -397,6 +397,9 @@ export interface ErpDictionary {
     readonly totalsOutdated: string;
     readonly totalsPendingHint: string;
     readonly selectProductHint: string;
+    readonly continueToCheckout: string;
+    readonly backToCart: string;
+    readonly checkoutStepTitle: string;
   };
   readonly receipt: {
     readonly modalTitleFallback: string;

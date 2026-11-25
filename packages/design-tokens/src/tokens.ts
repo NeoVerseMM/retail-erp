@@ -1,5 +1,5 @@
 /** Semantic version of the Retail ERP unified design system contract. */
-export const DESIGN_SYSTEM_VERSION = "3.0.0" as const;
+export const DESIGN_SYSTEM_VERSION = "3.1.0" as const;
 
 export interface FoundationSwatch {
   readonly id: string;
@@ -228,7 +228,8 @@ export const surfacePresets = {
     accentSoftBorder: semanticColors.light.accentSoftBorder.toLowerCase(),
     accentTeal: "#2a97a6",
     tableHeaderBg: "#f4f6fb",
-    tableRowHover: "#eef1ff",
+    tableRowHover: "#f1f4fa",
+    segmentSelectedBg: "#ffffff",
     scrollbarThumb: semanticColors.light.controlBorder.toLowerCase(),
     statusSuccessBg: semanticColors.light.successSoft.toLowerCase(),
     statusWarningBg: semanticColors.light.warningSoft.toLowerCase(),
@@ -248,7 +249,8 @@ export const surfacePresets = {
     accentSoftBorder: semanticColors.dark.accentSoftBorder.toLowerCase(),
     accentTeal: "#3cc2cc",
     tableHeaderBg: "#192133",
-    tableRowHover: "#1c263d",
+    tableRowHover: "#1c2538",
+    segmentSelectedBg: "#222e46",
     scrollbarThumb: semanticColors.dark.controlBorder.toLowerCase(),
     statusSuccessBg: semanticColors.dark.successSoft.toLowerCase(),
     statusWarningBg: semanticColors.dark.warningSoft.toLowerCase(),
@@ -339,7 +341,7 @@ export const materials = {
       webBlurPx: 4,
     },
     elevation: {
-      card: "0 1px 3px 0 rgb(13 27 49 / 0.05), 0 1px 2px -1px rgb(13 27 49 / 0.04)",
+      card: "0 1px 2px 0 rgb(13 27 49 / 0.04)",
       floating: "0 8px 24px -6px rgb(13 27 49 / 0.12), 0 2px 6px -1px rgb(13 27 49 / 0.06)",
       overlay: "0 16px 36px -8px rgb(13 27 49 / 0.16), 0 4px 12px -2px rgb(13 27 49 / 0.06)",
     },
@@ -423,10 +425,10 @@ export const typography = {
       usage: "KPI hero balance and primary revenue metrics",
     },
     pageTitle: {
-      fontSizePx: 18,
-      lineHeightPx: 23,
-      fontWeight: 700,
-      letterSpacingPx: -0.25,
+      fontSizePx: 20,
+      lineHeightPx: 26,
+      fontWeight: 600,
+      letterSpacingPx: -0.3,
       tabularNums: false,
       usage: "Web page headings and Mobile app bar titles",
     },
@@ -680,6 +682,14 @@ export const designPrinciples: readonly DesignPrinciple[] = [
       "Tabular numerals prevent digit jitter in MMK totals, while relaxed 1.6 line-height protects stacked Burmese diacritics from clipping.",
     enforcement:
       "Exact server decimals remain authoritative; bilingual views and Myanmar-safe line heights apply globally.",
+  },
+  {
+    id: "quiet-containers-restrained-accent",
+    title: "Quiet Containers & Restrained Brand Accent",
+    summary:
+      "Surfaces separate via clean tonal steps and crisp hairlines rather than heavy 3:1 control borders, reserving solid Royal Indigo exclusively for primary CTAs.",
+    enforcement:
+      "Structural containers bind to --border-subtle or fill-first surfaces; active tabs, segmented switches, and filter chips use neutral elevation and restrained tint instead of solid primary indigo.",
   },
 ] as const;
 
@@ -935,5 +945,23 @@ export const componentSpecs: readonly ComponentSpec[] = [
       "floating (10px / sigma 10)",
       "overlay (16px / sigma 12)",
     ],
+  },
+  {
+    id: "segmented-control",
+    name: "Segmented Control",
+    webSymbol: "SegmentedControl (apps/web/src/components/ui/segmented-control.tsx)",
+    mobileSymbol: "SegmentedButtonThemeData (apps/mobile/lib/core/theme/app_theme.dart)",
+    purpose:
+      "Switches mutually exclusive view scopes (date ranges, chart granularity, metric toggles) inside a quiet pill track without competing with primary action buttons.",
+    whenToUse:
+      "Use for 2-4 compact option toggles embedded inside page headers, toolbars, or chart cards.",
+    whenToAvoid:
+      "Never use for primary page navigation links or form multi-select tags (use Navigation Tabs or Filter Chips).",
+    a11yRequirements: [
+      "role='group' with explicit aria-label and aria-pressed per segment",
+      "High-contrast text contrast >= 4.5:1 on --bg-segment-selected",
+      "Visible focus-visible outline on keyboard navigation",
+    ],
+    variants: ["sm (24px compact chart toggle)", "md (28px header/toolbar toggle)"],
   },
 ] as const;

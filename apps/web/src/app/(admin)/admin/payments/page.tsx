@@ -406,7 +406,7 @@ export default function PaymentsPage() {
     : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader
         compact
         title={t.pages.payments.title}
@@ -714,10 +714,10 @@ export default function PaymentsPage() {
                     <thead>
                       <tr>
                         <th>Payment #</th>
-                        <th>{t.table.customer}</th>
+                        <th className="min-w-[180px]">{t.table.customer}</th>
                         <th>{t.table.method}</th>
-                        <th className="text-right">{t.table.amount}</th>
-                        <th className="text-right">Unallocated</th>
+                        <th className="text-end">{t.table.amount}</th>
+                        <th className="text-end">Unallocated</th>
                         <th>{t.table.status}</th>
                         <th className="text-end">{t.table.actions}</th>
                       </tr>
@@ -739,7 +739,7 @@ export default function PaymentsPage() {
                             >
                               {p.paymentNumber}
                             </td>
-                            <td data-label={t.table.customer} className="text-xs">
+                            <td data-label={t.table.customer} className="min-w-[180px] text-xs">
                               {p.customerName}
                             </td>
                             <td data-label={t.table.method} className="text-xs whitespace-nowrap">
@@ -747,13 +747,13 @@ export default function PaymentsPage() {
                             </td>
                             <td
                               data-label={t.table.amount}
-                              className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                              className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                             >
                               {formatMoneyDisplay(p.amount, currencyScale, currency)}
                             </td>
                             <td
                               data-label="Unallocated"
-                              className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                              className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                                 hasUnallocated
                                   ? "text-[var(--status-warning-fg)]"
                                   : "text-[var(--text-muted)]"
@@ -859,9 +859,9 @@ export default function PaymentsPage() {
                     <tr>
                       <th>Receipt #</th>
                       <th>Payment #</th>
-                      <th>{t.table.customer}</th>
+                      <th className="min-w-[180px]">{t.table.customer}</th>
                       <th>{t.table.method}</th>
-                      <th className="text-right">{t.table.amount}</th>
+                      <th className="text-end">{t.table.amount}</th>
                       <th>Issued At</th>
                       <th className="text-end">{t.table.actions}</th>
                     </tr>
@@ -878,7 +878,7 @@ export default function PaymentsPage() {
                         <td data-label="Payment #" className="font-mono text-xs whitespace-nowrap">
                           {rcp.paymentNumber}
                         </td>
-                        <td data-label={t.table.customer} className="text-xs">
+                        <td data-label={t.table.customer} className="min-w-[180px] text-xs">
                           {rcp.customerName}
                         </td>
                         <td data-label={t.table.method} className="text-xs whitespace-nowrap">
@@ -886,7 +886,7 @@ export default function PaymentsPage() {
                         </td>
                         <td
                           data-label={t.table.amount}
-                          className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(rcp.amount, currencyScale, currency)}
                         </td>

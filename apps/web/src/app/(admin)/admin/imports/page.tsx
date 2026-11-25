@@ -409,7 +409,7 @@ export default function AdminImportsPage() {
   const selectedHistBranch = branches.find((b) => b.id === effectiveBranchId);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader
         compact
         eyebrow={t.domains.admin}
@@ -447,7 +447,7 @@ export default function AdminImportsPage() {
               <span
                 className={
                   isCurrentOrDone
-                    ? "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-subtle)] text-[var(--accent-interactive)]"
+                    ? "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                     : "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--bg-surface-muted)] text-[var(--text-muted)]"
                 }
               >
@@ -628,7 +628,7 @@ export default function AdminImportsPage() {
           <Card className="lg:col-span-4">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm">
-                <Info className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                <Info className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                 <span>Column Guide · {activeGuide.label}</span>
               </CardTitle>
               <CardDescription>{activeGuide.tip}</CardDescription>
@@ -642,7 +642,7 @@ export default function AdminImportsPage() {
                   {activeGuide.requiredColumns.map((col) => (
                     <span
                       key={col}
-                      className="rounded-[var(--radius-xs)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-interactive)]"
+                      className="rounded-[var(--radius-xs)] border border-transparent bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]"
                     >
                       {col}
                     </span>
@@ -696,7 +696,7 @@ export default function AdminImportsPage() {
                       <th>Filename</th>
                       <th>Dataset</th>
                       <th>Status</th>
-                      <th>Rows (Valid / Total)</th>
+                      <th className="text-end">Rows (Valid / Total)</th>
                       <th>Created</th>
                     </tr>
                   </thead>
@@ -724,7 +724,7 @@ export default function AdminImportsPage() {
                               label={locale === "MY" ? localizeStatus(b.status) : b.status}
                             />
                           </td>
-                          <td className="tabular-nums">
+                          <td className="text-end tabular-nums">
                             {b.validRows} / {b.totalRows}
                           </td>
                           <td className="text-xs text-[var(--text-secondary)] tabular-nums">

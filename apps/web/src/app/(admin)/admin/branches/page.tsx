@@ -455,9 +455,9 @@ export default function AdminBranchesPage() {
                 <thead>
                   <tr>
                     <th>{t.table.code}</th>
-                    <th>{t.table.name}</th>
+                    <th className="min-w-[180px]">{t.table.name}</th>
                     <th>{t.table.phone}</th>
-                    <th>Address</th>
+                    <th className="min-w-[180px]">Address</th>
                     <th>Default</th>
                     <th>{t.table.status}</th>
                     {canWrite ? <th className="text-end">{t.table.actions}</th> : null}
@@ -471,12 +471,12 @@ export default function AdminBranchesPage() {
                         <td data-label={t.table.code} className="font-mono text-xs font-semibold">
                           {branch.code}
                         </td>
-                        <td data-label={t.table.name}>
+                        <td data-label={t.table.name} className="min-w-[180px]">
                           <div className="font-medium text-[var(--text-primary)]">
                             {label.primary}
                           </div>
                           {label.secondary ? (
-                            <div className="text-xs text-[var(--text-muted)]">
+                            <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
                               {label.secondary}
                             </div>
                           ) : null}
@@ -487,7 +487,10 @@ export default function AdminBranchesPage() {
                         >
                           {branch.phone ?? "—"}
                         </td>
-                        <td data-label="Address" className="text-xs text-[var(--text-secondary)]">
+                        <td
+                          data-label="Address"
+                          className="min-w-[180px] text-xs text-[var(--text-secondary)]"
+                        >
                           {branch.address ?? "—"}
                         </td>
                         <td data-label="Default">

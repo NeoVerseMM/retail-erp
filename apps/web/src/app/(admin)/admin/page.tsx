@@ -36,6 +36,7 @@ import {
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
@@ -422,35 +423,24 @@ export default function AdminDashboardPage() {
         actions={
           canReadReports ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <div role="group" aria-label="Date range" className="erp-segmented shrink-0">
-                {(["7D", "30D", "90D", "MTD"] as const).map((preset) => {
-                  const presetLabel =
+              <SegmentedControl<DatePreset>
+                ariaLabel="Date range"
+                size="md"
+                value={datePreset}
+                onChange={setDatePreset}
+                options={(["7D", "30D", "90D", "MTD"] as const).map((preset) => ({
+                  value: preset,
+                  label:
                     preset === "7D"
                       ? t.dashboard.range7d
                       : preset === "30D"
                         ? t.dashboard.range30d
                         : preset === "90D"
                           ? t.dashboard.range90d
-                          : t.dashboard.rangeMtd;
-                  const active = datePreset === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      data-testid={`dashboard-range-${preset}`}
-                      aria-pressed={active}
-                      onClick={() => setDatePreset(preset)}
-                      className={`rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
-                        active
-                          ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {presetLabel}
-                    </button>
-                  );
-                })}
-              </div>
+                          : t.dashboard.rangeMtd,
+                  testId: `dashboard-range-${preset}`,
+                }))}
+              />
 
               {canReadBranches ? (
                 <label className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
@@ -486,10 +476,10 @@ export default function AdminDashboardPage() {
                     <Link
                       key={action.href}
                       href={action.href}
-                      className="erp-surface-card inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-elevated)]"
                     >
                       <ActionIcon
-                        className="size-3.5 text-[var(--accent-interactive)]"
+                        className="size-3.5 text-[var(--text-secondary)]"
                         aria-hidden="true"
                       />
                       <span>{action.label}</span>
@@ -503,7 +493,7 @@ export default function AdminDashboardPage() {
                   {dashboard.kpis.overdueInvoiceCount > 0 ? (
                     <Link
                       href="/admin/invoices"
-                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 font-medium text-[var(--status-danger-fg)]"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 font-medium text-[var(--status-danger-fg)]"
                     >
                       <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
                       <span>
@@ -514,7 +504,7 @@ export default function AdminDashboardPage() {
                   {dashboard.kpis.lowStockCount > 0 ? (
                     <Link
                       href="/admin/inventory"
-                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-0.5 font-medium text-[var(--status-warning-fg)]"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-2.5 py-0.5 font-medium text-[var(--status-warning-fg)]"
                     >
                       <Package className="size-3 shrink-0" aria-hidden="true" />
                       <span>
@@ -525,7 +515,7 @@ export default function AdminDashboardPage() {
                   {dashboard.kpis.pendingPurchaseCount > 0 ? (
                     <Link
                       href="/admin/purchases"
-                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2.5 py-0.5 font-medium text-[var(--status-info-fg)]"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-info-bg)] px-2.5 py-0.5 font-medium text-[var(--status-info-fg)]"
                     >
                       <span>
                         {dashboard.kpis.pendingPurchaseCount} {t.dashboard.kpis.pendingPurchases}
@@ -561,29 +551,29 @@ export default function AdminDashboardPage() {
 
           {dashboard ? (
             <>
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+              <Card
+                variant="metric"
+                className="grid grid-cols-1 overflow-hidden p-0 lg:grid-cols-12"
+              >
                 {heroSalesKpi ? (
                   <Link
                     href={heroSalesKpi.href}
                     data-testid="kpi-card-net-sales"
-                    className="group block min-w-0 rounded-[var(--radius-card)] focus-visible:outline-none lg:col-span-5"
+                    className="group block min-w-0 border-b border-[var(--border-subtle)] p-4 transition-colors hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus-ring)] lg:col-span-5 lg:border-e lg:border-b-0"
                   >
-                    <Card
-                      variant="metric"
-                      className="flex h-full flex-col justify-between border-s-[3px] border-s-[var(--accent-primary)] p-4 transition-[border-color] group-hover:border-[var(--border-default)] dark:border-s-[var(--accent-interactive)]"
-                    >
+                    <div className="flex h-full flex-col justify-between">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 space-y-1">
                           <p className="text-xs font-medium text-[var(--text-secondary)]">
                             {heroSalesKpi.label}
                           </p>
-                          <p className="text-xl font-bold tracking-tight whitespace-nowrap text-[var(--text-primary)] tabular-nums sm:text-[1.625rem]">
+                          <p className="text-2xl font-semibold tracking-tight whitespace-nowrap text-[var(--text-primary)] tabular-nums sm:text-[1.75rem]">
                             {heroSalesKpi.value}
                           </p>
                           <p className="text-xs text-[var(--text-muted)]">{heroSalesKpi.hint}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="inline-flex items-center rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)] tabular-nums">
+                          <span className="inline-flex items-center rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
                             {dashboard.kpis.grossMarginPercent}%
                           </span>
                           <ArrowUpRight
@@ -613,13 +603,14 @@ export default function AdminDashboardPage() {
                           />
                         </div>
                       </div>
-                    </Card>
+                    </div>
                   </Link>
                 ) : null}
 
                 <MetricStrip
+                  bare
                   ariaLabel={t.pages.dashboard.title}
-                  className="lg:col-span-7"
+                  className={heroSalesKpi ? "lg:col-span-7" : "lg:col-span-12"}
                   columnsClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"
                   items={supportingKpis.map((kpi) => {
                     const KpiIcon = kpi.icon;
@@ -640,7 +631,7 @@ export default function AdminDashboardPage() {
                     };
                   })}
                 />
-              </div>
+              </Card>
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
                 <Card variant="worklist" className="lg:col-span-7 xl:col-span-8">
@@ -992,7 +983,7 @@ export default function AdminDashboardPage() {
                 {hasPermission("sales.create") ? (
                   <Link
                     href="/admin/pos"
-                    className="erp-surface-subtle group flex flex-col justify-between rounded-[var(--radius-card)] border border-[var(--border-subtle)] border-s-[3px] border-s-[var(--accent-primary)] p-3.5 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--accent-soft-bg)] md:col-span-6 dark:border-s-[var(--accent-interactive)]"
+                    className="erp-surface-subtle group flex flex-col justify-between rounded-[var(--radius-card)] p-3.5 transition-colors hover:bg-[var(--bg-surface-elevated)] md:col-span-6"
                   >
                     <div className="space-y-2">
                       <span
@@ -1010,7 +1001,7 @@ export default function AdminDashboardPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-xs font-semibold text-[var(--accent-interactive)]">
+                    <div className="mt-3 flex items-center justify-between pt-2 text-xs font-semibold text-[var(--accent-interactive)]">
                       <span>{t.nav.pos}</span>
                       <ArrowUpRight className="size-4" aria-hidden="true" />
                     </div>
@@ -1027,11 +1018,11 @@ export default function AdminDashboardPage() {
                   {hasPermission("customers.read") ? (
                     <Link
                       href="/admin/customers"
-                      className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
+                      className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:bg-[var(--bg-surface)]"
                     >
                       <div className="flex min-w-0 items-start gap-2.5">
                         <span
-                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
+                          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                           aria-hidden="true"
                         >
                           <Users className="size-4" />
@@ -1054,11 +1045,11 @@ export default function AdminDashboardPage() {
 
                   <Link
                     href="/admin/profile"
-                    className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
+                    className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:bg-[var(--bg-surface)]"
                   >
                     <div className="flex min-w-0 items-start gap-2.5">
                       <span
-                        className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
+                        className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                         aria-hidden="true"
                       >
                         <UserCircle className="size-4" />

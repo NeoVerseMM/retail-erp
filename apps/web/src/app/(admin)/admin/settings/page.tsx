@@ -495,7 +495,7 @@ export default function AdminSettingsPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader
         compact
         eyebrow={t.domains.admin}
@@ -535,7 +535,7 @@ export default function AdminSettingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">{t.nav.settings}</p>
                 {activeTenant ? (
-                  <span className="rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)]">
+                  <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                     {localizeStatus(activeTenant.workspaceMode)}
                   </span>
                 ) : null}
@@ -573,7 +573,7 @@ export default function AdminSettingsPage() {
           <Card id="settings-shop-profile" data-testid="shop-profile-card">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Store className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                <Store className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                 <span>{sp.cardTitle}</span>
               </CardTitle>
               <CardDescription>{sp.cardDesc}</CardDescription>
@@ -861,7 +861,7 @@ export default function AdminSettingsPage() {
                     <p className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                       {sp.previewTitle}
                     </p>
-                    <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] p-3.5 text-center text-[var(--text-secondary)]">
+                    <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3.5 text-center text-[var(--text-secondary)]">
                       <p className="text-sm font-bold text-[var(--text-primary)]">
                         {shopName || "Duwun Star"}
                       </p>
@@ -1218,8 +1218,14 @@ export default function AdminSettingsPage() {
                           <th scope="col">Prefix</th>
                           <th scope="col">Reset Policy</th>
                           <th scope="col">Current Period</th>
-                          <th scope="col">Next Value</th>
-                          {canWriteSettings ? <th scope="col">Actions</th> : null}
+                          <th scope="col" className="text-end">
+                            Next Value
+                          </th>
+                          {canWriteSettings ? (
+                            <th scope="col" className="text-end">
+                              Actions
+                            </th>
+                          ) : null}
                         </tr>
                       </thead>
                       <tbody>
@@ -1255,11 +1261,14 @@ export default function AdminSettingsPage() {
                               <td data-label="Current Period" className="font-mono text-xs">
                                 {seq.currentPeriodKey}
                               </td>
-                              <td data-label="Next Value" className="tabular-nums font-medium">
+                              <td
+                                data-label="Next Value"
+                                className="text-end font-mono font-medium tabular-nums"
+                              >
                                 {seq.nextValue}
                               </td>
                               {canWriteSettings ? (
-                                <td data-label="Actions">
+                                <td data-label="Actions" className="text-end">
                                   <Button
                                     type="button"
                                     variant="outline"

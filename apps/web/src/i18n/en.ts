@@ -506,6 +506,9 @@ export const enDictionary: ErpDictionary = {
     totalsOutdated: "Recalculate",
     totalsPendingHint: "Tap Calculate Totals to preview exact server total.",
     selectProductHint: "Pick a tile or choose a product",
+    continueToCheckout: "Continue to Checkout",
+    backToCart: "Back to Cart",
+    checkoutStepTitle: "Checkout",
   },
   receipt: {
     modalTitleFallback: "Payment Receipt",

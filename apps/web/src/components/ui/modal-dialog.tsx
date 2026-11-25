@@ -51,7 +51,7 @@ export function ModalDialog({
       {...closedByProps}
     >
       <div className="space-y-3 p-4">
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
+        <div className="flex items-start justify-between gap-3 pb-1">
           <div className="min-w-0">
             <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
               {title}

@@ -1,19 +1,20 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
+import { Loader2 } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-button)] text-xs sm:text-[13px] font-medium transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-button)] text-xs sm:text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default:
           "border border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-2xs enabled:hover:bg-[var(--accent-primary-hover)]",
         outline:
-          "border border-[var(--border-default)] bg-[var(--bg-input)] text-[var(--text-primary)] shadow-2xs enabled:hover:border-[var(--text-secondary)] enabled:hover:bg-[var(--bg-surface-muted)]",
+          "border border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-primary)] enabled:hover:bg-[var(--bg-surface-muted)]",
         secondary:
-          "border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] enabled:hover:border-[var(--border-default)] enabled:hover:bg-[var(--accent-soft-bg)]",
+          "border border-transparent bg-[var(--bg-surface-muted)] text-[var(--text-primary)] enabled:hover:bg-[var(--bg-surface-elevated)]",
         tertiary: "text-[var(--accent-interactive)] enabled:hover:bg-[var(--accent-soft-bg)]",
         ghost:
           "text-[var(--text-secondary)] enabled:hover:bg-[var(--bg-surface-muted)] enabled:hover:text-[var(--text-primary)]",
@@ -37,13 +38,41 @@ const buttonVariants = cva(
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   readonly asChild?: boolean;
+  readonly loading?: boolean;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : "button";
+  ({ className, variant, size, asChild = false, loading = false, children, ...props }, ref) => {
+    if (asChild) {
+      return (
+        <Slot
+          className={cn(buttonVariants({ variant, size, className }))}
+          ref={ref}
+          aria-busy={loading || undefined}
+          {...props}
+        >
+          {children}
+        </Slot>
+      );
+    }
+
+    const isDisabled = Boolean(props.disabled || loading);
     return (
-      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+      <button
+        className={cn(buttonVariants({ variant, size, className }))}
+        ref={ref}
+        aria-busy={loading || undefined}
+        {...props}
+        disabled={isDisabled}
+      >
+        {loading ? (
+          <Loader2
+            className="size-3.5 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+        ) : null}
+        {children}
+      </button>
     );
   },
 );

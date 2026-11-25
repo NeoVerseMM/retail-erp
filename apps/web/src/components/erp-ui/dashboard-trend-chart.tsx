@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { toDecimal } from "@retail-erp/shared-utils";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { formatMoneyDisplay } from "@/lib/money";
 import {
   aggregateTrendPoints,
@@ -221,33 +222,21 @@ export function DashboardTrendChart({
           </button>
         </div>
 
-        <div role="group" aria-label="Trend granularity" className="erp-segmented shrink-0">
-          {(
-            [
-              { key: "DAILY", label: dailyLabel },
-              { key: "WEEKLY", label: weeklyLabel },
-              { key: "MONTHLY", label: monthlyLabel },
-            ] as const
-          ).map((option) => {
-            const active = granularity === option.key;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                data-testid={`dashboard-trend-granularity-${option.key}`}
-                aria-pressed={active}
-                onClick={() => handleSelectGranularity(option.key)}
-                className={`rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                  active
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl<TrendGranularity>
+          ariaLabel="Trend granularity"
+          size="sm"
+          value={granularity}
+          onChange={handleSelectGranularity}
+          options={[
+            { value: "DAILY", label: dailyLabel, testId: "dashboard-trend-granularity-DAILY" },
+            { value: "WEEKLY", label: weeklyLabel, testId: "dashboard-trend-granularity-WEEKLY" },
+            {
+              value: "MONTHLY",
+              label: monthlyLabel,
+              testId: "dashboard-trend-granularity-MONTHLY",
+            },
+          ]}
+        />
       </div>
 
       {activePoint ? (

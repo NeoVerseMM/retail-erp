@@ -646,7 +646,7 @@ export function RoundedGeometryShowcase({ isMy, onOpenModal }: RoundedGeometrySh
             <CardDescription>
               {isMy
                 ? "Apple Liquid Glass စတိုင် ထောင့်ဝိုင်းဒီဇိုင်းစနစ်အတွက် Web (--radius-*) နှင့် Flutter (AppRadius.*) တိုကင်များ။"
-                : `Liquid Mist v3.0.0 iOS-inspired corner scale (${radii.xs}px -> ${radii["2xl"]}px, pill 9999px, circle 50%) eliminating sharp square corners.`}
+                : `Liquid Mist v3.1.0 iOS-inspired corner scale (${radii.xs}px -> ${radii["2xl"]}px, pill 9999px, circle 50%) eliminating sharp square corners.`}
             </CardDescription>
           </CardHeader>
           <CardContent>

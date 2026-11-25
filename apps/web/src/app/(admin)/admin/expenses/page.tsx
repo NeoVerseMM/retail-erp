@@ -739,11 +739,11 @@ export default function AdminExpensesPage() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>Expense #</th>
+                        <th className="min-w-[200px]">Expense #</th>
                         <th>{t.table.branch}</th>
-                        <th>{t.table.category}</th>
+                        <th className="min-w-[180px]">{t.table.category}</th>
                         <th>Incurred At</th>
-                        <th className="text-right">{t.table.amount}</th>
+                        <th className="text-end">{t.table.amount}</th>
                         <th>{t.table.status}</th>
                         <th>Receipt</th>
                         <th className="text-end">{t.table.actions}</th>
@@ -752,12 +752,12 @@ export default function AdminExpensesPage() {
                     <tbody>
                       {visibleExpenses.map((exp) => (
                         <tr key={exp.id}>
-                          <td data-label="Expense #">
+                          <td data-label="Expense #" className="min-w-[200px]">
                             <div className="font-mono text-xs font-semibold whitespace-nowrap text-[var(--text-primary)]">
                               {exp.expenseNumber}
                             </div>
                             {exp.description ? (
-                              <div className="text-xs text-[var(--text-secondary)]">
+                              <div className="font-myanmar text-xs leading-relaxed text-[var(--text-secondary)]">
                                 {exp.description}
                               </div>
                             ) : null}
@@ -768,7 +768,12 @@ export default function AdminExpensesPage() {
                           >
                             {exp.branchCode}
                           </td>
-                          <td data-label={t.table.category}>{exp.categoryName}</td>
+                          <td
+                            data-label={t.table.category}
+                            className="font-myanmar min-w-[180px] leading-relaxed"
+                          >
+                            {exp.categoryName}
+                          </td>
                           <td
                             data-label="Incurred At"
                             className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
@@ -777,7 +782,7 @@ export default function AdminExpensesPage() {
                           </td>
                           <td
                             data-label={t.table.amount}
-                            className="text-right font-mono font-semibold whitespace-nowrap tabular-nums"
+                            className="text-end font-mono font-semibold whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(exp.amount, currencyScale, currency)}
                           </td>
@@ -808,7 +813,7 @@ export default function AdminExpensesPage() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:opacity-90"
+                                className="border-transparent bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:opacity-90"
                                 onClick={() => {
                                   setAttachTarget(exp);
                                   setAttachModalFile(null);

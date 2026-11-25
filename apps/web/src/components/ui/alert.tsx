@@ -3,18 +3,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "relative w-full rounded-[var(--radius-control)] border px-3 py-2.5 text-xs sm:text-[13px]",
+  "relative w-full rounded-[var(--radius-control)] border border-transparent px-3 py-2.5 text-xs sm:text-[13px]",
   {
     variants: {
       variant: {
-        default:
-          "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--text-primary)]",
-        success:
-          "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]",
-        warning:
-          "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]",
-        destructive:
-          "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]",
+        default: "bg-[var(--status-info-bg)] text-[var(--text-primary)]",
+        success: "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]",
+        warning: "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]",
+        destructive: "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]",
       },
     },
     defaultVariants: {

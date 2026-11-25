@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
 import {
   sortTopProducts,
@@ -65,7 +66,7 @@ export function DashboardTopProductsChart({
 
   if (sortedProducts.length === 0) {
     return (
-      <p className="erp-surface-subtle m-4 rounded-[var(--radius-control)] border border-dashed px-4 py-8 text-center text-xs text-[var(--text-secondary)]">
+      <p className="erp-surface-subtle m-4 rounded-[var(--radius-control)] px-4 py-8 text-center text-xs text-[var(--text-secondary)]">
         {emptyLabel}
       </p>
     );
@@ -89,34 +90,24 @@ export function DashboardTopProductsChart({
         <span className="text-[11px] font-medium text-[var(--text-muted)]">
           {metric === "revenue" ? revenueLabel : quantityLabel}
         </span>
-        <div role="group" aria-label={metricColumnLabel} className="erp-segmented shrink-0">
-          <button
-            type="button"
-            data-testid="top-products-metric-revenue"
-            aria-pressed={metric === "revenue"}
-            onClick={() => setMetric("revenue")}
-            className={`rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-              metric === "revenue"
-                ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            {revenueLabel}
-          </button>
-          <button
-            type="button"
-            data-testid="top-products-metric-quantity"
-            aria-pressed={metric === "quantity"}
-            onClick={() => setMetric("quantity")}
-            className={`rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
-              metric === "quantity"
-                ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            {quantityLabel}
-          </button>
-        </div>
+        <SegmentedControl<TopProductMetric>
+          ariaLabel={metricColumnLabel}
+          size="sm"
+          value={metric}
+          onChange={setMetric}
+          options={[
+            {
+              value: "revenue",
+              label: revenueLabel,
+              testId: "top-products-metric-revenue",
+            },
+            {
+              value: "quantity",
+              label: quantityLabel,
+              testId: "top-products-metric-quantity",
+            },
+          ]}
+        />
       </div>
 
       <ResponsiveTableWrapper headingId={headingId} mode="scroll" flush>

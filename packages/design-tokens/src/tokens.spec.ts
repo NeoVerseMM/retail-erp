@@ -117,7 +117,7 @@ describe("@retail-erp/design-tokens", () => {
   });
 
   it("exposes the 5 approved foundation swatches with >= 3:1 Ocean Teal chart contrast", () => {
-    expect(DESIGN_SYSTEM_VERSION).toBe("3.0.0");
+    expect(DESIGN_SYSTEM_VERSION).toBe("3.1.0");
     expect(foundationSwatches.map((swatch) => swatch.hex)).toEqual([
       "#2D43D6",
       "#6898F9",

@@ -525,9 +525,9 @@ export default function AdminLoyaltyPage() {
         <div className="space-y-4 xl:col-span-7">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card variant="form">
-              <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+              <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-                  <Award className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                  <Award className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                   <span>Program Configuration</span>
                 </CardTitle>
                 <CardDescription>
@@ -575,9 +575,7 @@ export default function AdminLoyaltyPage() {
                   {sample100PtsValue ? (
                     <p className="erp-surface-subtle rounded-[var(--radius-sm)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                       Conversion preview: 1 pt = {pointsCurrencyRatio} {currency} · 100 pts ={" "}
-                      <strong className="text-[var(--accent-interactive)]">
-                        {sample100PtsValue}
-                      </strong>
+                      <strong className="text-[var(--text-primary)]">{sample100PtsValue}</strong>
                     </p>
                   ) : null}
 
@@ -611,9 +609,9 @@ export default function AdminLoyaltyPage() {
             </Card>
 
             <Card variant="form">
-              <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+              <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-                  <Gift className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                  <Gift className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                   <span>Add Earn / Redeem Rule</span>
                 </CardTitle>
                 <CardDescription>
@@ -688,7 +686,7 @@ export default function AdminLoyaltyPage() {
           </div>
 
           <Card variant="worklist">
-            <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+            <CardHeader className="pb-2">
               <CardTitle id="loyalty-rules-heading" className="text-sm sm:text-base">
                 Configured Loyalty Rules
               </CardTitle>
@@ -713,9 +711,9 @@ export default function AdminLoyaltyPage() {
                     <thead>
                       <tr>
                         <th>Rule Type</th>
-                        <th className="text-right">Min Eligible</th>
-                        <th className="text-right">Points / Unit</th>
-                        <th className="text-right">Max Redeem %</th>
+                        <th className="text-end">Min Eligible</th>
+                        <th className="text-end">Points / Unit</th>
+                        <th className="text-end">Max Redeem %</th>
                         <th>{t.table.status}</th>
                         {canManageLoyalty ? <th className="text-end">{t.table.actions}</th> : null}
                       </tr>
@@ -730,22 +728,16 @@ export default function AdminLoyaltyPage() {
                           >
                             {r.ruleType}
                           </th>
-                          <td
-                            data-label="Min Eligible"
-                            className="text-right font-mono tabular-nums"
-                          >
+                          <td data-label="Min Eligible" className="text-end font-mono tabular-nums">
                             {r.minEligibleAmount}
                           </td>
                           <td
                             data-label="Points / Unit"
-                            className="text-right font-mono tabular-nums"
+                            className="text-end font-mono tabular-nums"
                           >
                             {r.pointsPerUnit}
                           </td>
-                          <td
-                            data-label="Max Redeem %"
-                            className="text-right font-mono tabular-nums"
-                          >
+                          <td data-label="Max Redeem %" className="text-end font-mono tabular-nums">
                             {r.maxRedeemPercent}%
                           </td>
                           <td data-label={t.table.status}>

@@ -686,7 +686,7 @@ export default function CatalogPage() {
       : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <PageHeader
         compact
         title={t.pages.catalog.title}
@@ -872,10 +872,10 @@ export default function CatalogPage() {
                     <thead>
                       <tr>
                         <th className="min-w-[110px]">{t.table.sku}</th>
-                        <th className="min-w-[220px]">{t.table.name}</th>
+                        <th className="min-w-[240px]">{t.table.name}</th>
                         <th className="min-w-[115px]">{t.table.unit}</th>
-                        <th className="min-w-[130px]">{t.table.price}</th>
-                        <th className="min-w-[115px]">WAC Cost</th>
+                        <th className="min-w-[130px] text-end">{t.table.price}</th>
+                        <th className="min-w-[115px] text-end">WAC Cost</th>
                         <th className="min-w-[130px] text-end">{t.table.actions}</th>
                       </tr>
                     </thead>
@@ -894,17 +894,21 @@ export default function CatalogPage() {
                             >
                               {product.sku}
                             </td>
-                            <td data-label={t.table.name} className="min-w-[220px]">
+                            <td
+                              data-label={t.table.name}
+                              data-stack-primary
+                              className="min-w-[240px]"
+                            >
                               <div className="min-w-0">
-                                <div className="font-medium text-[var(--text-primary)]">
+                                <div className="leading-snug font-medium break-words text-[var(--text-primary)]">
                                   {prodLabel.primary}
                                 </div>
                                 {prodLabel.secondary ? (
-                                  <div className="text-xs text-[var(--text-secondary)]">
+                                  <div className="font-myanmar text-xs leading-relaxed text-[var(--text-secondary)]">
                                     {prodLabel.secondary}
                                   </div>
                                 ) : null}
-                                <div className="text-xs text-[var(--text-muted)]">
+                                <div className="text-xs leading-relaxed text-[var(--text-muted)]">
                                   {product.categoryName ?? "Uncategorized"} ·{" "}
                                   {product.brandName ?? "No brand"}
                                 </div>
@@ -925,7 +929,7 @@ export default function CatalogPage() {
                             </td>
                             <td
                               data-label={t.table.price}
-                              className="min-w-[130px] whitespace-nowrap"
+                              className="min-w-[130px] text-end whitespace-nowrap"
                             >
                               <div className="min-w-0">
                                 <div className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
@@ -950,7 +954,7 @@ export default function CatalogPage() {
                             </td>
                             <td
                               data-label="WAC Cost"
-                              className="min-w-[115px] font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                              className="min-w-[115px] text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                             >
                               {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
                             </td>
@@ -1009,7 +1013,7 @@ export default function CatalogPage() {
           <section id="catalog-setup-panel" aria-label="Catalog setup" className="p-4">
             <div className="grid gap-4 lg:grid-cols-3">
               <Card variant="inspector" className="overflow-hidden">
-                <CardHeader className="border-b border-[var(--border-subtle)]">
+                <CardHeader>
                   <CardTitle className="text-sm sm:text-base">Categories</CardTitle>
                   <CardDescription>
                     Group products for catalog search and POS filters.
@@ -1067,7 +1071,7 @@ export default function CatalogPage() {
                                     {catLabel.primary}
                                   </div>
                                   {catLabel.secondary ? (
-                                    <div className="text-xs text-[var(--text-muted)]">
+                                    <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
                                       {catLabel.secondary}
                                     </div>
                                   ) : null}
@@ -1086,7 +1090,7 @@ export default function CatalogPage() {
               </Card>
 
               <Card variant="inspector" className="overflow-hidden">
-                <CardHeader className="border-b border-[var(--border-subtle)]">
+                <CardHeader>
                   <CardTitle className="text-sm sm:text-base">Brands</CardTitle>
                   <CardDescription>Track hardware and supplier brands.</CardDescription>
                 </CardHeader>
@@ -1142,7 +1146,7 @@ export default function CatalogPage() {
                                     {brandLabel.primary}
                                   </div>
                                   {brandLabel.secondary ? (
-                                    <div className="text-xs text-[var(--text-muted)]">
+                                    <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
                                       {brandLabel.secondary}
                                     </div>
                                   ) : null}

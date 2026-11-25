@@ -45,6 +45,7 @@ abstract final class GeneratedDesignTokens {
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightSurfaceSubtle = Color(0xFFF2F4F9);
   static const Color lightSurfaceElevated = Color(0xFFFFFFFF);
+  static const Color lightSegmentSelectedBg = Color(0xFFFFFFFF);
   static const Color lightBorder = Color(0xFFDADDE8);
   static const Color lightControlBorder = Color(0xFF6C768D);
   static const Color lightPrimary = Color(0xFF2D43D6);
@@ -82,6 +83,7 @@ abstract final class GeneratedDesignTokens {
   static const Color darkSurface = Color(0xFF151C2C);
   static const Color darkSurfaceSubtle = Color(0xFF1E273B);
   static const Color darkSurfaceElevated = Color(0xFF192133);
+  static const Color darkSegmentSelectedBg = Color(0xFF222E46);
   static const Color darkBorder = Color(0xFF283347);
   static const Color darkControlBorder = Color(0xFF6F7C96);
   static const Color darkPrimary = Color(0xFF2D43D6);

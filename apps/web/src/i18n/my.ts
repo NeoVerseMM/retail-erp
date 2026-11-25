@@ -476,6 +476,9 @@ export const myDictionary: ErpDictionary = {
     totalsOutdated: "ပြန်တွက်ပါ",
     totalsPendingHint: "ကျသင့်ငွေ အတိအကျကြည့်ရန် စုစုပေါင်း တွက်ချက်မည် ကို နှိပ်ပါ။",
     selectProductHint: "ကတ်ပြားနှိပ်ပါ သို့မဟုတ် ပစ္စည်းရွေးပါ",
+    continueToCheckout: "ငွေရှင်းရန် ဆက်သွားမည်",
+    backToCart: "ခြင်းတောင်းသို့ ပြန်သွားမည်",
+    checkoutStepTitle: "ငွေရှင်းခြင်း",
   },
   receipt: {
     modalTitleFallback: "ငွေလက်ခံပြေစာ",
