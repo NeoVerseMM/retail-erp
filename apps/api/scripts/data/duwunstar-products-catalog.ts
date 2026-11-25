@@ -1,5 +1,8 @@
+import { Decimal } from "decimal.js";
+import { toDecimal } from "@retail-erp/shared-utils";
+
 export type DuwunStarUnitCode =
-  "PCS" | "UNIT" | "LEN" | "ROLL" | "PKT" | "BOX" | "BDL" | "MTR" | "SET";
+  "PCS" | "UNIT" | "LEN" | "ROLL" | "PKT" | "BOX" | "BDL" | "MTR" | "SET" | "CTN" | "DOZ";
 
 export type DuwunStarCategoryName = (typeof DUWUN_STAR_CATALOG_CATEGORIES)[number]["name"];
 
@@ -13,6 +16,16 @@ export interface DuwunStarCatalogProduct {
   readonly brandName: DuwunStarBrandName | null;
   readonly baseUnitCode: DuwunStarUnitCode;
   readonly defaultSellingPrice: string;
+  readonly rollMeters?: "90.0" | "50.0";
+  readonly defaultRollPrice?: string;
+}
+
+export interface DuwunStarUnitConversionSpec {
+  readonly unitCode: DuwunStarUnitCode;
+  readonly factorToBase: string;
+  readonly defaultUnitPrice: string;
+  readonly isDefaultSaleUnit: boolean;
+  readonly isDefaultPurchaseUnit: boolean;
 }
 
 export const DUWUN_STAR_DEMO_SKUS: readonly string[] = [
@@ -28,7 +41,49 @@ export const DUWUN_STAR_DEMO_SKUS: readonly string[] = [
 
 export const DUWUN_STAR_EXTRA_UNITS = [
   { code: "SET" as const, name: "စုံ", nameSecondary: "Set", allowsDecimal: false },
+  { code: "CTN" as const, name: "ဖာ", nameSecondary: "Carton", allowsDecimal: false },
+  { code: "DOZ" as const, name: "ဒါဇင်", nameSecondary: "Dozen", allowsDecimal: false },
 ] as const;
+
+function meterPriceFromRoll(
+  defaultRollPrice: string,
+  rollMeters: "90.0" | "50.0",
+  markupRatio: string,
+): string {
+  const step = new Decimal("50");
+  const raw = toDecimal(defaultRollPrice).div(toDecimal(rollMeters)).mul(toDecimal(markupRatio));
+  const ceiled = raw.div(step).toDecimalPlaces(0, Decimal.ROUND_CEIL).mul(step);
+  return (ceiled.lt(step) ? step : ceiled).toFixed(2);
+}
+
+function roundMmk(value: Decimal, step: number): string {
+  const stepDec = new Decimal(step);
+  const rounded = value.div(stepDec).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).mul(stepDec);
+  return (rounded.lt(stepDec) ? stepDec : rounded).toFixed(2);
+}
+
+function makeBulkConversion(
+  baseSellingPrice: string,
+  unitCode: DuwunStarUnitCode,
+  factorToBase: string,
+  discountRatio: string,
+  options: { readonly isDefaultSaleUnit?: boolean; readonly isDefaultPurchaseUnit?: boolean } = {},
+): DuwunStarUnitConversionSpec {
+  const baseDec = toDecimal(baseSellingPrice);
+  const factorDec = toDecimal(factorToBase);
+  const raw = baseDec.mul(factorDec).mul(toDecimal(discountRatio));
+  let price = roundMmk(raw, 100);
+  if (toDecimal(price).lte(baseDec)) {
+    price = baseDec.mul(factorDec).toFixed(2);
+  }
+  return {
+    unitCode,
+    factorToBase,
+    defaultUnitPrice: price,
+    isDefaultSaleUnit: options.isDefaultSaleUnit ?? false,
+    isDefaultPurchaseUnit: options.isDefaultPurchaseUnit ?? false,
+  };
+}
 
 // Preserve exact UTF-8 strings from prisma/seed.ts for the 4 existing categories
 // so upserts match existing rows without creating near-duplicate Burmese names.
@@ -617,7 +672,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_LED,
     brandName: "Click",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "4500.00",
   },
   {
     sku: "CLK-UFO-24W",
@@ -626,7 +681,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_LED,
     brandName: "Click",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "6500.00",
   },
   {
     sku: "CLK-UFO-36W",
@@ -635,7 +690,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_LED,
     brandName: "Click",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "9500.00",
   },
   {
     sku: "CLK-SQ-5W",
@@ -644,7 +699,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_LED,
     brandName: "Click",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "2000.00",
   },
   {
     sku: "CLK-SQ-10W",
@@ -653,7 +708,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_LED,
     brandName: "Click",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "2800.00",
   },
   {
     sku: "CLK-SQ-15W",
@@ -662,7 +717,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_LED,
     brandName: "Click",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "3600.00",
   },
   {
     sku: "CLK-SQ-20W",
@@ -862,7 +917,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BOX,
     brandName: "FEC",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "42000.00",
   },
   {
     sku: "FEC-PNL-0",
@@ -898,7 +953,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BOX,
     brandName: "FEC",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "120000.00",
   },
   {
     sku: "FEC-PNL-4",
@@ -907,7 +962,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BOX,
     brandName: "FEC",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "145000.00",
   },
 
   // IMG_9493 (19 items)
@@ -1070,8 +1125,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "AA 13mm Flexible Corrugated Conduit",
     categoryName: CAT_CND,
     brandName: "AA",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "26000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("26000.00", "50.0", "1.08"),
+    rollMeters: "50.0",
+    defaultRollPrice: "26000.00",
   },
   {
     sku: "AA-FLX-16MM",
@@ -1079,8 +1136,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "AA 16mm Flexible Corrugated Conduit",
     categoryName: CAT_CND,
     brandName: "AA",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "35000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("35000.00", "50.0", "1.08"),
+    rollMeters: "50.0",
+    defaultRollPrice: "35000.00",
   },
 
   // IMG_9494 (20 items)
@@ -1410,7 +1469,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BRK,
     brandName: "Safeguard",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "18500.00",
   },
   {
     sku: "SFG-TV-5W-MAIN",
@@ -1419,7 +1478,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BRK,
     brandName: "Safeguard",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "22000.00",
   },
   {
     sku: "SFG-TV-5W-ANLG",
@@ -1428,7 +1487,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BRK,
     brandName: "Safeguard",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "24000.00",
   },
   {
     sku: "SFG-TV-4W-DGT",
@@ -1437,7 +1496,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BRK,
     brandName: "Safeguard",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "26500.00",
   },
   {
     sku: "SFG-TV-6W-DGT",
@@ -1446,7 +1505,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BRK,
     brandName: "Safeguard",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "32000.00",
   },
   {
     sku: "SFG-FRG-DGT",
@@ -1473,7 +1532,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_BRK,
     brandName: "Safeguard",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "28000.00",
   },
   {
     sku: "SFG-25A-DGT",
@@ -1636,8 +1695,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 7/064 2-Core Cable",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "946000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("946000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "946000.00",
   },
   {
     sku: "GM-CBL-7052-2C",
@@ -1645,8 +1706,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 7/052 2-Core Cable",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "675000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("675000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "675000.00",
   },
   {
     sku: "GM-CBL-7044-2C",
@@ -1654,8 +1717,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 7/044 2-Core Cable",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "508000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("508000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "508000.00",
   },
   {
     sku: "GM-CBL-7036-T",
@@ -1663,8 +1728,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 7/036 Twin Flat Cable",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "722000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("722000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "722000.00",
   },
   {
     sku: "GM-CBL-7029-T",
@@ -1672,8 +1739,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 7/029 Twin Flat Cable",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "486000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("486000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "486000.00",
   },
   {
     sku: "GM-CBL-3036-T",
@@ -1681,8 +1750,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 3/036 Twin Flat Cable",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "340000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("340000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "340000.00",
   },
   {
     sku: "GM-CBL-3029-T",
@@ -1690,8 +1761,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 3/029 Twin Flat Cable",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "235000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("235000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "235000.00",
   },
   {
     sku: "GM-WIR-1P5MM",
@@ -1699,8 +1772,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 1.5mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "202000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("202000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "202000.00",
   },
   {
     sku: "GM-WIR-2P5MM",
@@ -1708,8 +1783,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 2.5mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "332000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("332000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "332000.00",
   },
   {
     sku: "GM-WIR-4MM",
@@ -1717,8 +1794,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 4mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "519000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("519000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "519000.00",
   },
   {
     sku: "GM-WIR-6MM",
@@ -1726,8 +1805,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 6mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "764500.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("764500.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "764500.00",
   },
   {
     sku: "GM-WIR-10MM",
@@ -1735,8 +1816,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 10mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "1225000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("1225000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "1225000.00",
   },
   {
     sku: "GM-RB-24P",
@@ -1744,8 +1827,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M Red-Black Twin Wire (24 Strands)",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "77000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("77000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "77000.00",
   },
   {
     sku: "GM-RB-27P",
@@ -1753,8 +1838,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M Red-Black Twin Wire (27 Strands)",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "93000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("93000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "93000.00",
   },
   {
     sku: "GM-RB-32P",
@@ -1762,8 +1849,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M Red-Black Twin Wire (32 Strands)",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "115000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("115000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "115000.00",
   },
   {
     sku: "GM-FLX-28P-GRY",
@@ -1771,8 +1860,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M Flexible Cord Grey (28 Strands)",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "97000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("97000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "97000.00",
   },
   {
     sku: "GM-CBL-3029-S",
@@ -1780,8 +1871,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 3/029 Single Core Wire",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "95000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("95000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "95000.00",
   },
   {
     sku: "GM-CBL-3036-S",
@@ -1789,8 +1882,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 3/036 Single Core Wire",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "140000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("140000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "140000.00",
   },
   {
     sku: "GM-CBL-7029-S",
@@ -1798,8 +1893,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "G/M 7/029 Single Core Wire",
     categoryName: CAT_WIR,
     brandName: "G/M",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "210000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("210000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "210000.00",
   },
   {
     sku: "GEN-BND-20MM",
@@ -1882,7 +1979,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_WSW,
     brandName: "JFresh",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "7600.00",
   },
   {
     sku: "JF-DM-SK-1G2S",
@@ -2895,7 +2992,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_LED,
     brandName: "Glow",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "7000.00",
   },
   {
     sku: "GLW-UFO-18W",
@@ -2986,8 +3083,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "RR 1.5mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "RR",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "193000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("193000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "193000.00",
   },
   {
     sku: "RR-WIR-2P5MM",
@@ -2995,8 +3094,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "RR 2.5mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "RR",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "320000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("320000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "320000.00",
   },
   {
     sku: "RR-WIR-4MM",
@@ -3004,8 +3105,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "RR 4mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "RR",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "444000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("444000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "444000.00",
   },
   {
     sku: "INT-WIR-1P5MM",
@@ -3013,8 +3116,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "International 1.5mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "International",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "98000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("98000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "98000.00",
   },
   {
     sku: "INT-WIR-2P5MM",
@@ -3022,8 +3127,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "International 2.5mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "International",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "165000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("165000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "165000.00",
   },
   {
     sku: "INT-WIR-4MM",
@@ -3031,8 +3138,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "International 4mm2 Electrical Wire",
     categoryName: CAT_WIR,
     brandName: "International",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "265000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("265000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "265000.00",
   },
   {
     sku: "FSU-CBL-7064-2C",
@@ -3040,8 +3149,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "Fusu 7/064 2-Core Cable",
     categoryName: CAT_WIR,
     brandName: "Fusu",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "775000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("775000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "775000.00",
   },
   {
     sku: "FSU-CBL-7052-2C",
@@ -3049,8 +3160,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "Fusu 7/052 2-Core Cable",
     categoryName: CAT_WIR,
     brandName: "Fusu",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "553000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("553000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "553000.00",
   },
   {
     sku: "FSU-CBL-7044-2C",
@@ -3058,8 +3171,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "Fusu 7/044 2-Core Cable",
     categoryName: CAT_WIR,
     brandName: "Fusu",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "416000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("416000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "416000.00",
   },
   {
     sku: "FSU-CBL-7036-T",
@@ -3067,8 +3182,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "Fusu 7/036 Twin Flat Cable",
     categoryName: CAT_WIR,
     brandName: "Fusu",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "590500.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("590500.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "590500.00",
   },
   {
     sku: "FSU-CBL-7029-T",
@@ -3076,8 +3193,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "Fusu 7/029 Twin Flat Cable",
     categoryName: CAT_WIR,
     brandName: "Fusu",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "398000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("398000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "398000.00",
   },
   {
     sku: "FSU-CBL-3036-T",
@@ -3085,8 +3204,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "Fusu 3/036 Twin Flat Cable",
     categoryName: CAT_WIR,
     brandName: "Fusu",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "278000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("278000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "278000.00",
   },
   {
     sku: "FSU-CBL-3029-T",
@@ -3094,8 +3215,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "Fusu 3/029 Twin Flat Cable",
     categoryName: CAT_WIR,
     brandName: "Fusu",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "192000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("192000.00", "90.0", "1.05"),
+    rollMeters: "90.0",
+    defaultRollPrice: "192000.00",
   },
 
   // IMG_9507 (11 items)
@@ -3281,7 +3404,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_WSW,
     brandName: "JFresh",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "4600.00",
   },
   {
     sku: "JF-BLU-1G2S",
@@ -3616,7 +3739,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_CND,
     brandName: "Sogo",
     baseUnitCode: "LEN",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "6000.00",
   },
   {
     sku: "SGO-TRK-1HFIN",
@@ -3625,7 +3748,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_CND,
     brandName: "Sogo",
     baseUnitCode: "LEN",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "9200.00",
   },
   {
     sku: "SGO-TRK-2IN",
@@ -3771,7 +3894,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_SKT,
     brandName: "Vena",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "9500.00",
   },
   {
     sku: "VNA-SKT-4W",
@@ -3890,7 +4013,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_WSW,
     brandName: "KGL",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "7200.00",
   },
   {
     sku: "KGL-SW-2G1W",
@@ -3908,7 +4031,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_WSW,
     brandName: "KGL",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "8200.00",
   },
   {
     sku: "KGL-SW-3G",
@@ -3962,7 +4085,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_WSW,
     brandName: "KGL",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "10200.00",
   },
   {
     sku: "KGL-SK-15A",
@@ -3980,7 +4103,7 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     categoryName: CAT_WSW,
     brandName: "KGL",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "0.00",
+    defaultSellingPrice: "16500.00",
   },
   {
     sku: "KGL-WH-SW",
@@ -4280,8 +4403,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "JFresh 13mm Flexible Corrugated Conduit",
     categoryName: CAT_CND,
     brandName: "JFresh",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "20000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("20000.00", "50.0", "1.08"),
+    rollMeters: "50.0",
+    defaultRollPrice: "20000.00",
   },
   {
     sku: "JF-FLX-16MM",
@@ -4289,8 +4414,10 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     nameSecondary: "JFresh 16mm Flexible Corrugated Conduit",
     categoryName: CAT_CND,
     brandName: "JFresh",
-    baseUnitCode: "ROLL",
-    defaultSellingPrice: "25000.00",
+    baseUnitCode: "MTR",
+    defaultSellingPrice: meterPriceFromRoll("25000.00", "50.0", "1.08"),
+    rollMeters: "50.0",
+    defaultRollPrice: "25000.00",
   },
   {
     sku: "JF-EXFAN-8IN",
@@ -4338,3 +4465,198 @@ export const DUWUN_STAR_CATALOG_PRODUCTS: readonly DuwunStarCatalogProduct[] = [
     defaultSellingPrice: "26000.00",
   },
 ] as const;
+
+export function buildDuwunStarProductConversions(
+  product: DuwunStarCatalogProduct,
+): readonly DuwunStarUnitConversionSpec[] {
+  const basePrice = toDecimal(product.defaultSellingPrice);
+
+  if (product.baseUnitCode === "MTR" && product.rollMeters && product.defaultRollPrice) {
+    const rollPriceDec = toDecimal(product.defaultRollPrice);
+    const isWire90 = product.rollMeters === "90.0";
+    const bundleFactor = isWire90 ? "450.0" : "250.0";
+    const bundlePrice = roundMmk(
+      rollPriceDec.mul("5").mul(isWire90 ? "0.96" : "0.95"),
+      isWire90 ? 1000 : 500,
+    );
+    return [
+      {
+        unitCode: "ROLL",
+        factorToBase: product.rollMeters,
+        defaultUnitPrice: product.defaultRollPrice,
+        isDefaultSaleUnit: true,
+        isDefaultPurchaseUnit: true,
+      },
+      {
+        unitCode: "BDL",
+        factorToBase: bundleFactor,
+        defaultUnitPrice: bundlePrice,
+        isDefaultSaleUnit: false,
+        isDefaultPurchaseUnit: false,
+      },
+    ];
+  }
+
+  const p = product.defaultSellingPrice;
+
+  switch (product.categoryName) {
+    case CAT_CND: {
+      if (product.baseUnitCode === "LEN") {
+        return [
+          makeBulkConversion(p, "PKT", "10.0", "0.97"),
+          makeBulkConversion(p, "BDL", "25.0", "0.94", { isDefaultPurchaseUnit: true }),
+        ];
+      }
+      if (basePrice.lte("5000")) {
+        return [
+          makeBulkConversion(p, "PKT", "10.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "BOX", "50.0", "0.91"),
+        ];
+      }
+      return [
+        makeBulkConversion(p, "BOX", "10.0", "0.95", { isDefaultPurchaseUnit: true }),
+        makeBulkConversion(p, "CTN", "20.0", "0.92"),
+      ];
+    }
+
+    case CAT_LED: {
+      if (product.baseUnitCode === "PCS") {
+        if (basePrice.lt("20000")) {
+          return [
+            makeBulkConversion(p, "BOX", "10.0", "0.95", { isDefaultPurchaseUnit: true }),
+            makeBulkConversion(p, "CTN", "50.0", "0.91"),
+          ];
+        }
+        if (basePrice.lt("50000")) {
+          return [
+            makeBulkConversion(p, "BOX", "6.0", "0.95", { isDefaultPurchaseUnit: true }),
+            makeBulkConversion(p, "CTN", "24.0", "0.92"),
+          ];
+        }
+        return [
+          makeBulkConversion(p, "BOX", "4.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "10.0", "0.92"),
+        ];
+      }
+      if (product.baseUnitCode === "LEN") {
+        return [
+          makeBulkConversion(p, "BDL", "10.0", "0.96"),
+          makeBulkConversion(p, "BOX", "25.0", "0.93", { isDefaultPurchaseUnit: true }),
+        ];
+      }
+      if (product.baseUnitCode === "SET") {
+        return [
+          makeBulkConversion(p, "BOX", "10.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "25.0", "0.92"),
+        ];
+      }
+      return [
+        makeBulkConversion(p, "DOZ", "12.0", "0.95"),
+        makeBulkConversion(p, "BOX", "20.0", "0.92", { isDefaultPurchaseUnit: true }),
+      ];
+    }
+
+    case CAT_WSW: {
+      if (product.baseUnitCode === "SET") {
+        return [
+          makeBulkConversion(p, "BOX", "10.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "50.0", "0.91"),
+        ];
+      }
+      return [
+        makeBulkConversion(p, "BOX", "10.0", "0.95", { isDefaultPurchaseUnit: true }),
+        makeBulkConversion(p, "CTN", "100.0", "0.90"),
+      ];
+    }
+
+    case CAT_BRK: {
+      if (basePrice.lt("20000")) {
+        return [
+          makeBulkConversion(p, "BOX", "12.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "60.0", "0.91"),
+        ];
+      }
+      if (basePrice.lt("80000")) {
+        return [
+          makeBulkConversion(p, "BOX", "6.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "24.0", "0.92"),
+        ];
+      }
+      return [
+        makeBulkConversion(p, "BOX", "2.0", "0.96"),
+        makeBulkConversion(p, "CTN", "6.0", "0.93", { isDefaultPurchaseUnit: true }),
+      ];
+    }
+
+    case CAT_BOX: {
+      if (basePrice.lt("15000")) {
+        return [
+          makeBulkConversion(p, "BDL", "5.0", "0.96"),
+          makeBulkConversion(p, "CTN", "20.0", "0.92", { isDefaultPurchaseUnit: true }),
+        ];
+      }
+      if (basePrice.lt("60000")) {
+        return [
+          makeBulkConversion(p, "BOX", "5.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "10.0", "0.92"),
+        ];
+      }
+      return [
+        makeBulkConversion(p, "BOX", "2.0", "0.96"),
+        makeBulkConversion(p, "CTN", "5.0", "0.93", { isDefaultPurchaseUnit: true }),
+      ];
+    }
+
+    case CAT_SKT: {
+      if (product.baseUnitCode === "BOX") {
+        return [
+          makeBulkConversion(p, "PKT", "10.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "50.0", "0.91"),
+        ];
+      }
+      if (product.baseUnitCode === "PKT") {
+        return [
+          makeBulkConversion(p, "BOX", "10.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "50.0", "0.91"),
+        ];
+      }
+      if (basePrice.lt("8000")) {
+        return [
+          makeBulkConversion(p, "DOZ", "12.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "BOX", "24.0", "0.92"),
+        ];
+      }
+      return [
+        makeBulkConversion(p, "BOX", "6.0", "0.95", { isDefaultPurchaseUnit: true }),
+        makeBulkConversion(p, "CTN", "24.0", "0.91"),
+      ];
+    }
+
+    case CAT_SOL: {
+      if (basePrice.lt("50000")) {
+        return [
+          makeBulkConversion(p, "BOX", "6.0", "0.95", { isDefaultPurchaseUnit: true }),
+          makeBulkConversion(p, "CTN", "20.0", "0.91"),
+        ];
+      }
+      return [
+        makeBulkConversion(p, "BOX", "4.0", "0.95", { isDefaultPurchaseUnit: true }),
+        makeBulkConversion(p, "CTN", "10.0", "0.92"),
+      ];
+    }
+
+    case CAT_FAN:
+    case CAT_KIT: {
+      return [
+        makeBulkConversion(p, "BOX", "2.0", "0.97"),
+        makeBulkConversion(p, "CTN", "4.0", "0.94", { isDefaultPurchaseUnit: true }),
+      ];
+    }
+
+    default: {
+      throw new Error(
+        `Unhandled category/unit combination for "${product.sku}": ${product.categoryName} / ${product.baseUnitCode}`,
+      );
+    }
+  }
+}

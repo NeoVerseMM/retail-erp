@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatQuantityDisplay } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -367,7 +368,7 @@ export default function AdminReportsPage() {
     );
   }
 
-  const branches = branchesQuery.data ?? [];
+  const branches = filterActiveBranches(branchesQuery.data);
 
   function handleTabKeyDown(index: number, key: string): void {
     if (key === "ArrowRight") {
@@ -382,7 +383,7 @@ export default function AdminReportsPage() {
   const showDateRange =
     activeTab === "sales" || activeTab === "expenses" || activeTab === "loyalty";
   const showAsOfDate = activeTab === "ar" || activeTab === "ap";
-  const showBranch = activeTab !== "loyalty";
+  const showBranch = activeTab !== "loyalty" && branches.length > 1;
 
   const paymentMethodMax = salesQuery.data
     ? findMaxDecimal(salesQuery.data.paymentsByMethod.map((pm) => pm.totalAmount))

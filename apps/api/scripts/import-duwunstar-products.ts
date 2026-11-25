@@ -2,7 +2,12 @@ import { config as loadEnv } from "dotenv";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
+import {
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  roundQuantity,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import { Pool } from "pg";
 import { v7 as uuidv7 } from "uuid";
 import { PrismaClient as PlatformPrismaClient } from "../src/generated/prisma-platform/client.js";
@@ -13,6 +18,7 @@ import {
   DUWUN_STAR_CATALOG_PRODUCTS,
   DUWUN_STAR_DEMO_SKUS,
   DUWUN_STAR_EXTRA_UNITS,
+  buildDuwunStarProductConversions,
   type DuwunStarUnitCode,
 } from "./data/duwunstar-products-catalog.js";
 
@@ -31,6 +37,8 @@ const ALLOWED_UNIT_CODES: ReadonlySet<DuwunStarUnitCode> = new Set([
   "BDL",
   "MTR",
   "SET",
+  "CTN",
+  "DOZ",
 ]);
 
 const IMMUTABLE_TRIGGER_TABLES = [
@@ -51,6 +59,7 @@ const IMMUTABLE_TRIGGER_TABLES = [
   "goods_receipts",
   "inventory_movements",
   "stock_adjustments",
+  "expenses",
 ] as const;
 
 const SEQUENCE_ENTITIES_TO_RESET = [
@@ -64,6 +73,7 @@ const SEQUENCE_ENTITIES_TO_RESET = [
   "ADJUSTMENT",
   "RETURN",
   "PURCHASE_RETURN",
+  "EXPENSE",
 ] as const;
 
 function loadEnvironment(): void {
@@ -112,9 +122,9 @@ function validateCatalogInMemory(): void {
       throw new Error(`Secondary name exceeds 200 chars for SKU "${sku}".`);
     }
 
-    if (!pricePattern.test(item.defaultSellingPrice)) {
+    if (!pricePattern.test(item.defaultSellingPrice) || Number(item.defaultSellingPrice) <= 0) {
       throw new Error(
-        `Invalid defaultSellingPrice "${item.defaultSellingPrice}" for SKU "${sku}".`,
+        `Invalid defaultSellingPrice "${item.defaultSellingPrice}" for SKU "${sku}" (must be > 0).`,
       );
     }
 
@@ -128,6 +138,53 @@ function validateCatalogInMemory(): void {
 
     if (!ALLOWED_UNIT_CODES.has(item.baseUnitCode)) {
       throw new Error(`Invalid unit code "${item.baseUnitCode}" for SKU "${sku}".`);
+    }
+
+    const conversions = buildDuwunStarProductConversions(item);
+    if (conversions.length < 2) {
+      throw new Error(
+        `Expected >= 2 unit conversions for SKU "${sku}", found ${conversions.length}.`,
+      );
+    }
+
+    const seenConvUnits = new Set<DuwunStarUnitCode>();
+    const factorPattern = /^\d+\.\d$/;
+    let defaultSaleCount = 0;
+    let defaultPurchaseCount = 0;
+
+    for (const conv of conversions) {
+      if (!ALLOWED_UNIT_CODES.has(conv.unitCode)) {
+        throw new Error(`Invalid conversion unit code "${conv.unitCode}" for SKU "${sku}".`);
+      }
+      if (conv.unitCode === item.baseUnitCode) {
+        throw new Error(`Conversion unit "${conv.unitCode}" equals baseUnitCode for SKU "${sku}".`);
+      }
+      if (seenConvUnits.has(conv.unitCode)) {
+        throw new Error(`Duplicate conversion unit "${conv.unitCode}" for SKU "${sku}".`);
+      }
+      seenConvUnits.add(conv.unitCode);
+
+      if (!factorPattern.test(conv.factorToBase) || toDecimal(conv.factorToBase).lte(0)) {
+        throw new Error(`Invalid factorToBase "${conv.factorToBase}" for SKU "${sku}".`);
+      }
+      if (!pricePattern.test(conv.defaultUnitPrice) || toDecimal(conv.defaultUnitPrice).lte(0)) {
+        throw new Error(`Invalid defaultUnitPrice "${conv.defaultUnitPrice}" for SKU "${sku}".`);
+      }
+      if (toDecimal(conv.defaultUnitPrice).equals(toDecimal(item.defaultSellingPrice))) {
+        throw new Error(
+          `Conversion price "${conv.defaultUnitPrice}" matches base selling price for SKU "${sku}".`,
+        );
+      }
+      if (conv.isDefaultSaleUnit) {
+        defaultSaleCount += 1;
+      }
+      if (conv.isDefaultPurchaseUnit) {
+        defaultPurchaseCount += 1;
+      }
+    }
+
+    if (defaultSaleCount > 1 || defaultPurchaseCount > 1) {
+      throw new Error(`Multiple default sale/purchase units configured for SKU "${sku}".`);
     }
   }
 }
@@ -189,9 +246,10 @@ async function assertConnectedDatabaseName(
   }
 }
 
-async function purgeDemoProductsIfPresent(
+async function purgeTenantTransactionalDataIfNeeded(
   directBusinessUrl: string,
   tenantId: string,
+  options: { readonly resetAllDevData: boolean; readonly purgeDemoProducts: boolean },
 ): Promise<{ readonly purged: boolean; readonly deletedProducts: number }> {
   const pool = new Pool({ connectionString: directBusinessUrl });
   const prisma = new BusinessPrismaClient({
@@ -215,7 +273,7 @@ async function purgeDemoProductsIfPresent(
           select: { id: true, sku: true },
         });
 
-        if (existingDemoProducts.length === 0) {
+        if (!options.resetAllDevData && existingDemoProducts.length === 0) {
           process.stdout.write("No demo products found; skipping purge.\n");
           return { purged: false, deletedProducts: 0 };
         }
@@ -251,13 +309,40 @@ async function purgeDemoProductsIfPresent(
         await tx.$executeRaw`DELETE FROM business.inventory WHERE tenant_id = ${tenantId}::uuid`;
         await tx.$executeRaw`DELETE FROM business.product_unit_conversions WHERE tenant_id = ${tenantId}::uuid`;
         await tx.$executeRaw`DELETE FROM business.supplier_products WHERE tenant_id = ${tenantId}::uuid`;
+        if (options.resetAllDevData) {
+          await tx.$executeRaw`DELETE FROM business.expenses WHERE tenant_id = ${tenantId}::uuid`;
+          await tx.$executeRaw`DELETE FROM business.audit_logs WHERE tenant_id = ${tenantId}::uuid`;
+          await tx.$executeRaw`
+            DELETE FROM business.number_sequences
+            WHERE tenant_id = ${tenantId}::uuid
+              AND branch_id IN (
+                SELECT id FROM business.branches
+                WHERE tenant_id = ${tenantId}::uuid AND code = 'WH1' AND is_default = false
+              )
+          `;
+          await tx.$executeRaw`
+            DELETE FROM business.membership_role_assignments
+            WHERE tenant_id = ${tenantId}::uuid
+              AND branch_id IN (
+                SELECT id FROM business.branches
+                WHERE tenant_id = ${tenantId}::uuid AND code = 'WH1' AND is_default = false
+              )
+          `;
+          await tx.$executeRaw`
+            DELETE FROM business.branches
+            WHERE tenant_id = ${tenantId}::uuid AND code = 'WH1' AND is_default = false
+          `;
+        }
 
-        const deletedProducts = await tx.product.deleteMany({
-          where: {
-            tenantId,
-            sku: { in: [...DUWUN_STAR_DEMO_SKUS] },
-          },
-        });
+        const deletedProducts =
+          options.purgeDemoProducts || existingDemoProducts.length > 0
+            ? await tx.product.deleteMany({
+                where: {
+                  tenantId,
+                  sku: { in: [...DUWUN_STAR_DEMO_SKUS] },
+                },
+              })
+            : { count: 0 };
 
         await tx.loyaltyAccount.updateMany({
           where: { tenantId },
@@ -299,6 +384,7 @@ async function upsertCatalogWithAppRole(
   readonly brandsCount: number;
   readonly createdProducts: number;
   readonly updatedProducts: number;
+  readonly conversionsCount: number;
 }> {
   const pool = new Pool({ connectionString: appBusinessUrl });
   const prisma = new BusinessPrismaClient({
@@ -400,6 +486,7 @@ async function upsertCatalogWithAppRole(
 
         let createdProducts = 0;
         let updatedProducts = 0;
+        let conversionsCount = 0;
 
         for (const item of DUWUN_STAR_CATALOG_PRODUCTS) {
           const baseUnitId = unitIds.get(item.baseUnitCode);
@@ -418,7 +505,7 @@ async function upsertCatalogWithAppRole(
             createdProducts += 1;
           }
 
-          await tx.product.upsert({
+          const upsertedProduct = await tx.product.upsert({
             where: { tenantId_sku: { tenantId, sku: item.sku } },
             update: {
               name,
@@ -429,7 +516,6 @@ async function upsertCatalogWithAppRole(
               defaultSellingPrice: item.defaultSellingPrice,
               taxRate: "0.00",
               isTaxExempt: false,
-              reorderLevel: "0.0",
               isActive: true,
               archivedAt: null,
             },
@@ -449,6 +535,51 @@ async function upsertCatalogWithAppRole(
               reorderLevel: "0.0",
               isActive: true,
             },
+            select: { id: true },
+          });
+
+          const conversions = buildDuwunStarProductConversions(item);
+          const targetConvUnitIds: string[] = [];
+          for (const conv of conversions) {
+            const convUnitId = unitIds.get(conv.unitCode);
+            if (!convUnitId) {
+              throw new Error(`Missing conversion unit "${conv.unitCode}" for SKU "${item.sku}".`);
+            }
+            targetConvUnitIds.push(convUnitId);
+            await tx.productUnitConversion.upsert({
+              where: {
+                tenantId_productId_unitId: {
+                  tenantId,
+                  productId: upsertedProduct.id,
+                  unitId: convUnitId,
+                },
+              },
+              update: {
+                factorToBase: roundQuantity(conv.factorToBase, 1),
+                defaultUnitPrice: conv.defaultUnitPrice,
+                isDefaultSaleUnit: conv.isDefaultSaleUnit,
+                isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
+              },
+              create: {
+                id: uuidv7(),
+                tenantId,
+                productId: upsertedProduct.id,
+                unitId: convUnitId,
+                factorToBase: roundQuantity(conv.factorToBase, 1),
+                defaultUnitPrice: conv.defaultUnitPrice,
+                isDefaultSaleUnit: conv.isDefaultSaleUnit,
+                isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
+              },
+            });
+            conversionsCount += 1;
+          }
+
+          await tx.productUnitConversion.deleteMany({
+            where: {
+              tenantId,
+              productId: upsertedProduct.id,
+              unitId: { notIn: targetConvUnitIds },
+            },
           });
         }
 
@@ -458,9 +589,10 @@ async function upsertCatalogWithAppRole(
           brandsCount: brandIds.size,
           createdProducts,
           updatedProducts,
+          conversionsCount,
         };
       },
-      { timeout: 60000, maxWait: 10000 },
+      { timeout: 120000, maxWait: 10000 },
     );
   } finally {
     await prisma.$disconnect();
@@ -472,6 +604,7 @@ async function main(): Promise<void> {
   loadEnvironment();
   validateCatalogInMemory();
 
+  const shouldResetDevData = process.argv.includes("--reset-dev-data");
   const shouldPurgeDemo = process.argv.includes("--purge-demo-products");
   const platformUrl = requireEnv("PLATFORM_DIRECT_DATABASE_URL");
   const directBusinessUrl = requireEnv("BUSINESS_DIRECT_DATABASE_URL");
@@ -482,16 +615,23 @@ async function main(): Promise<void> {
     `Resolved tenant ${TARGET_DOMAIN_CODE} (${target.tenantId}) -> DB ${target.databaseName}\n`,
   );
 
-  if (shouldPurgeDemo) {
-    const purgeResult = await purgeDemoProductsIfPresent(directBusinessUrl, target.tenantId);
+  if (shouldResetDevData || shouldPurgeDemo) {
+    const purgeResult = await purgeTenantTransactionalDataIfNeeded(
+      directBusinessUrl,
+      target.tenantId,
+      {
+        resetAllDevData: shouldResetDevData,
+        purgeDemoProducts: shouldPurgeDemo,
+      },
+    );
     process.stdout.write(
-      `Demo purge complete: purged=${String(purgeResult.purged)}, deletedProducts=${purgeResult.deletedProducts}\n`,
+      `Data cleanup complete: purged=${String(purgeResult.purged)}, resetAllDevData=${String(shouldResetDevData)}, deletedProducts=${purgeResult.deletedProducts}\n`,
     );
   }
 
   const upsertResult = await upsertCatalogWithAppRole(appBusinessUrl, target.tenantId);
   process.stdout.write(
-    `Catalog upsert complete (retail_erp_app RLS): units=${upsertResult.unitsCount}, categories=${upsertResult.categoriesCount}, brands=${upsertResult.brandsCount}, createdProducts=${upsertResult.createdProducts}, updatedProducts=${upsertResult.updatedProducts}, totalCatalog=${DUWUN_STAR_CATALOG_PRODUCTS.length}\n`,
+    `Catalog upsert complete (retail_erp_app RLS): units=${upsertResult.unitsCount}, categories=${upsertResult.categoriesCount}, brands=${upsertResult.brandsCount}, createdProducts=${upsertResult.createdProducts}, updatedProducts=${upsertResult.updatedProducts}, conversions=${upsertResult.conversionsCount}, totalCatalog=${DUWUN_STAR_CATALOG_PRODUCTS.length}\n`,
   );
 }
 

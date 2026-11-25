@@ -41,6 +41,7 @@ import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { hasMultipleBranches } from "@/lib/branch-helpers";
 import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
@@ -442,7 +443,7 @@ export default function AdminDashboardPage() {
                 }))}
               />
 
-              {canReadBranches ? (
+              {canReadBranches && hasMultipleBranches(branchesQuery.data) ? (
                 <label className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
                   <span className="sr-only">{t.dashboard.branchFilter}</span>
                   <Select

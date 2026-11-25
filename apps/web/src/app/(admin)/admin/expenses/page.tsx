@@ -26,6 +26,7 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
+import { filterActiveBranches } from "@/lib/branch-helpers";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -218,10 +219,12 @@ export default function AdminExpensesPage() {
     },
   });
 
-  const branches = branchesQuery.data ?? [];
+  const branches = filterActiveBranches(branchesQuery.data);
+  const showBranchSelector = branches.length > 1;
   const categories = categoriesQuery.data ?? [];
   const activeCategories = categories.filter((c) => !c.archivedAt && c.isActive);
-  const effectiveBranchId = branchId || branches[0]?.id || "";
+  const effectiveBranchId =
+    branchId || branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
   const effectiveCategoryId = categoryId || activeCategories[0]?.id || "";
 
   const uploadNewReceiptMutation = useMutation({
@@ -637,26 +640,30 @@ export default function AdminExpensesPage() {
               summaryText={`${meta?.totalItems ?? expenses.length} entries`}
               filters={
                 <div className="flex flex-wrap items-center gap-2">
-                  <Label htmlFor="filter-exp-branch" className="sr-only">
-                    Branch
-                  </Label>
-                  <Select
-                    id="filter-exp-branch"
-                    aria-label="Branch"
-                    className="w-36"
-                    value={filterBranchId}
-                    onChange={(event) => {
-                      setFilterBranchId(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="">{t.common.allBranches}</option>
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.code} — {b.name}
-                      </option>
-                    ))}
-                  </Select>
+                  {showBranchSelector ? (
+                    <>
+                      <Label htmlFor="filter-exp-branch" className="sr-only">
+                        Branch
+                      </Label>
+                      <Select
+                        id="filter-exp-branch"
+                        aria-label="Branch"
+                        className="w-36"
+                        value={filterBranchId}
+                        onChange={(event) => {
+                          setFilterBranchId(event.target.value);
+                          setPage(1);
+                        }}
+                      >
+                        <option value="">{t.common.allBranches}</option>
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.code} — {b.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </>
+                  ) : null}
 
                   <Label htmlFor="filter-exp-category" className="sr-only">
                     Category
@@ -1094,21 +1101,23 @@ export default function AdminExpensesPage() {
           onSubmit={handleCreateExpenseSubmit}
           className="grid gap-3 sm:grid-cols-2"
         >
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="exp-branch">Branch</Label>
-            <Select
-              id="exp-branch"
-              value={effectiveBranchId}
-              onChange={(event) => setBranchId(event.target.value)}
-              required
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.code} — {b.name}
-                </option>
-              ))}
-            </Select>
-          </div>
+          {showBranchSelector ? (
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="exp-branch">Branch</Label>
+              <Select
+                id="exp-branch"
+                value={effectiveBranchId}
+                onChange={(event) => setBranchId(event.target.value)}
+                required
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.code} — {b.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
 
           <div className="min-w-0 space-y-1.5">
             <Label htmlFor="exp-category">Expense Category</Label>

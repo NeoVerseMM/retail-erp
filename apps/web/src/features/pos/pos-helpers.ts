@@ -122,3 +122,33 @@ export function resolveProductUnitPrice(
   }
   return product.defaultSellingPrice;
 }
+
+/**
+ * Resolves the default sale unit, unit code, and price for a product in POS.
+ * Prefers a conversion marked `isDefaultSaleUnit`, falling back to `baseUnitId`.
+ */
+export function resolveDefaultSaleUnit(
+  product:
+    | {
+        readonly baseUnitId: string;
+        readonly baseUnitCode: string;
+        readonly defaultSellingPrice: string;
+        readonly unitConversions?: ReadonlyArray<{
+          readonly unitId: string;
+          readonly unitCode: string;
+          readonly factorToBase: string;
+          readonly defaultUnitPrice?: string | null;
+          readonly isDefaultSaleUnit?: boolean;
+        }>;
+      }
+    | undefined,
+): { readonly unitId: string; readonly unitCode: string; readonly unitPrice: string } {
+  if (!product) {
+    return { unitId: "", unitCode: "", unitPrice: "" };
+  }
+  const defaultConversion = product.unitConversions?.find((c) => c.isDefaultSaleUnit);
+  const unitId = defaultConversion?.unitId ?? product.baseUnitId;
+  const unitCode = defaultConversion?.unitCode ?? product.baseUnitCode;
+  const unitPrice = resolveProductUnitPrice(product, unitId);
+  return { unitId, unitCode, unitPrice };
+}

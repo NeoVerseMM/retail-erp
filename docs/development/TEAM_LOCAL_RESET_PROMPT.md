@@ -73,6 +73,7 @@ _(If Flutter is installed on this machine, also run `flutter pub get` inside `ap
 
 ## Companion Guides
 
+- Full Duwun Star catalog, multi-UOM & realistic dev demo data setup: [DUWUNSTAR_DEV_DATA_SETUP.md](./DUWUNSTAR_DEV_DATA_SETUP.md)
 - Manual step-by-step setup & troubleshooting: [LOCAL_RUNNING_GUIDE.md](./LOCAL_RUNNING_GUIDE.md)
 - Seeded local DEV accounts & login flows: [LOCAL_TESTING_ACCOUNTS_AND_FLOWS.md](./LOCAL_TESTING_ACCOUNTS_AND_FLOWS.md)
 - Database bootstrap script: [01-init-roles-and-schemas.sh](../../infrastructure/database/init/01-init-roles-and-schemas.sh)

@@ -51,11 +51,13 @@ import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
   formatCartItemCountLabel,
+  resolveDefaultSaleUnit,
   resolveProductUnitPrice,
   stepQuantity,
 } from "@/features/pos/pos-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { hasMultipleBranches } from "@/lib/branch-helpers";
 import {
   computeTenderSettlement,
   DEFAULT_QUANTITY_DISPLAY_SCALE,
@@ -224,13 +226,33 @@ export default function PosPage() {
     queryKey: ["products-pos"],
     enabled: canCreateSale && canReadProducts,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/products", {
+      const firstPage = await apiClient.GET("/api/v1/products", {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load products."));
+      if (firstPage.error || !firstPage.data) {
+        throw new Error(extractApiErrorMessage(firstPage.error, "Failed to load products."));
       }
-      return data.data;
+      const totalPages = Math.min(firstPage.data.meta.totalPages, 25);
+      if (totalPages <= 1) {
+        return firstPage.data.data;
+      }
+      const remainingPages = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, idx) =>
+          apiClient.GET("/api/v1/products", {
+            params: {
+              query: { page: idx + 2, limit: 100, sortOrder: "asc", includeArchived: false },
+            },
+          }),
+        ),
+      );
+      const allItems = [...firstPage.data.data];
+      for (const res of remainingPages) {
+        if (res.error || !res.data) {
+          throw new Error(extractApiErrorMessage(res.error, "Failed to load products."));
+        }
+        allItems.push(...res.data.data);
+      }
+      return allItems;
     },
   });
 
@@ -323,6 +345,7 @@ export default function PosPage() {
   const defaultBranchId =
     session?.branchId ?? branches.find((b) => b.isDefault)?.id ?? branches[0]?.id ?? "";
   const effectiveBranchId = branchId || defaultBranchId;
+  const showBranchSelector = hasMultipleBranches(branches);
 
   const walkInCustomer = customers.find((c) => c.isWalkIn);
   const effectiveCustomerId = customerId || walkInCustomer?.id || customers[0]?.id || "";
@@ -350,7 +373,7 @@ export default function PosPage() {
     queryKey: ["pos-branch-stock", effectiveBranchId],
     enabled: canCreateSale && canReadInventory && Boolean(effectiveBranchId),
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/inventory", {
+      const firstPage = await apiClient.GET("/api/v1/inventory", {
         params: {
           query: {
             page: 1,
@@ -360,10 +383,34 @@ export default function PosPage() {
           },
         },
       });
-      if (error || !data) {
+      if (firstPage.error || !firstPage.data) {
         return [];
       }
-      return data.data;
+      const totalPages = Math.min(firstPage.data.meta.totalPages, 25);
+      if (totalPages <= 1) {
+        return firstPage.data.data;
+      }
+      const remainingPages = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, idx) =>
+          apiClient.GET("/api/v1/inventory", {
+            params: {
+              query: {
+                page: idx + 2,
+                limit: 100,
+                branchId: effectiveBranchId,
+                sortOrder: "asc",
+              },
+            },
+          }),
+        ),
+      );
+      const allItems = [...firstPage.data.data];
+      for (const res of remainingPages) {
+        if (res.data) {
+          allItems.push(...res.data.data);
+        }
+      }
+      return allItems;
     },
   });
 
@@ -813,9 +860,7 @@ export default function PosPage() {
   }
 
   function handleQuickPickProduct(product: (typeof products)[number]): void {
-    const defaultUnitId =
-      product.unitConversions?.find((c) => c.isDefaultSaleUnit)?.unitId ?? product.baseUnitId;
-    const defaultPrice = resolveProductUnitPrice(product, defaultUnitId);
+    const { unitId: defaultUnitId, unitPrice: defaultPrice } = resolveDefaultSaleUnit(product);
 
     setCartLines((prev) => {
       const emptyPlaceholderIdx = prev.findIndex((row) => !row.productId.trim());
@@ -1188,12 +1233,12 @@ export default function PosPage() {
 
                     {/* Row 2: Inline Unit Selector + Selling Price Area + Tactile Quantity Stepper */}
                     <div className="grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,1.05fr)_auto] items-center gap-1.5 pt-0.5 sm:flex sm:flex-wrap sm:justify-between">
-                      {/* Unit Select (without price label) */}
+                      {/* Unit Select (product base unit + configured conversions only) */}
                       <Select
                         id={`pos-unit-${row.key}`}
                         aria-label={`${t.pos.unitLabel} #${index + 1}`}
                         value={effectiveUnitId}
-                        containerClassName="min-w-0 sm:min-w-[4.5rem] sm:max-w-[6.5rem] sm:flex-1 sm:shrink-0"
+                        containerClassName="min-w-0 sm:min-w-[4.5rem] sm:max-w-[7.75rem] sm:flex-1 sm:shrink-0"
                         className="h-9 min-h-7 py-0.5 text-xs font-medium sm:h-7"
                         onChange={(event) => {
                           const nextUnitId = event.target.value;
@@ -1207,28 +1252,20 @@ export default function PosPage() {
                         <option value={prod.baseUnitId}>
                           {baseUnitOption?.code ?? prod.baseUnitCode} (1x)
                         </option>
-                        {prod.unitConversions && prod.unitConversions.length > 0
-                          ? prod.unitConversions.map((conv) => {
-                              const factorText = (() => {
-                                try {
-                                  return toDecimal(conv.factorToBase).toString();
-                                } catch {
-                                  return conv.factorToBase;
-                                }
-                              })();
-                              return (
-                                <option key={conv.unitId} value={conv.unitId}>
-                                  {conv.unitCode} ({factorText}x)
-                                </option>
-                              );
-                            })
-                          : units
-                              .filter((u) => u.id !== prod.baseUnitId)
-                              .map((u) => (
-                                <option key={u.id} value={u.id}>
-                                  {u.code}
-                                </option>
-                              ))}
+                        {(prod.unitConversions ?? []).map((conv) => {
+                          const factorText = (() => {
+                            try {
+                              return toDecimal(conv.factorToBase).toString();
+                            } catch {
+                              return conv.factorToBase;
+                            }
+                          })();
+                          return (
+                            <option key={conv.unitId} value={conv.unitId}>
+                              {conv.unitCode} ({factorText}x)
+                            </option>
+                          );
+                        })}
                       </Select>
 
                       {/* Selling Price Input Area */}
@@ -1311,11 +1348,8 @@ export default function PosPage() {
                         className="h-8 min-h-8 py-1 text-xs"
                         onChange={(event) => {
                           const nextProd = productMap.get(event.target.value);
-                          const defaultUnitId =
-                            nextProd?.unitConversions?.find((c) => c.isDefaultSaleUnit)?.unitId ??
-                            nextProd?.baseUnitId ??
-                            "";
-                          const defaultPrice = resolveProductUnitPrice(nextProd, defaultUnitId);
+                          const { unitId: defaultUnitId, unitPrice: defaultPrice } =
+                            resolveDefaultSaleUnit(nextProd);
                           updateCartLine(row.key, {
                             productId: event.target.value,
                             unitId: defaultUnitId,
@@ -1324,12 +1358,15 @@ export default function PosPage() {
                         }}
                       >
                         <option value="">{t.pos.selectProductOption}</option>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
-                            {p.defaultSellingPrice})
-                          </option>
-                        ))}
+                        {products.map((p) => {
+                          const defaultSale = resolveDefaultSaleUnit(p);
+                          return (
+                            <option key={p.id} value={p.id}>
+                              {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
+                              {defaultSale.unitPrice} / {defaultSale.unitCode})
+                            </option>
+                          );
+                        })}
                       </Select>
                       {cartLines.length > 1 ? (
                         <Button
@@ -1994,34 +2031,42 @@ export default function PosPage() {
         </Alert>
       ) : null}
 
-      {/* Unified Top Terminal Context Strip: compact 2-col on mobile, inline flex on tablet/laptop */}
+      {/* Unified Top Terminal Context Strip: compact 2-col on mobile when branch selector shown */}
       <section
         aria-label={t.pos.inspectorTitle}
         className="erp-surface-card flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] px-3 py-2 sm:px-3.5"
       >
-        <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-1 sm:flex-wrap sm:items-center sm:gap-2.5">
-          <div className="flex min-w-0 flex-col gap-0.5 sm:flex-1 sm:basis-[200px] sm:flex-row sm:items-center sm:gap-2 sm:max-w-xs">
-            <Label
-              htmlFor="pos-branch"
-              className="shrink-0 text-[11px] text-[var(--text-secondary)] sm:text-xs"
-            >
-              {t.pos.branchSelector}
-            </Label>
-            <Select
-              id="pos-branch"
-              value={effectiveBranchId}
-              disabled={Boolean(activeSaleId)}
-              containerClassName="min-w-0 flex-1"
-              className="h-8 text-xs sm:h-8"
-              onChange={(event) => setBranchId(event.target.value)}
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
-                </option>
-              ))}
-            </Select>
-          </div>
+        <div
+          className={
+            showBranchSelector
+              ? "grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-1 sm:flex-wrap sm:items-center sm:gap-2.5"
+              : "flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1 sm:gap-2.5"
+          }
+        >
+          {showBranchSelector ? (
+            <div className="flex min-w-0 flex-col gap-0.5 sm:flex-1 sm:basis-[200px] sm:flex-row sm:items-center sm:gap-2 sm:max-w-xs">
+              <Label
+                htmlFor="pos-branch"
+                className="shrink-0 text-[11px] text-[var(--text-secondary)] sm:text-xs"
+              >
+                {t.pos.branchSelector}
+              </Label>
+              <Select
+                id="pos-branch"
+                value={effectiveBranchId}
+                disabled={Boolean(activeSaleId)}
+                containerClassName="min-w-0 flex-1"
+                className="h-8 text-xs sm:h-8"
+                onChange={(event) => setBranchId(event.target.value)}
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
 
           <div className="flex min-w-0 flex-col gap-0.5 sm:flex-1 sm:basis-[220px] sm:flex-row sm:items-center sm:gap-2 sm:max-w-sm">
             <Label
@@ -2183,6 +2228,11 @@ export default function PosPage() {
                         ? compareDecimal(availableRaw, "0") <= 0
                         : false;
                       const isLowStock = Boolean(stockRow?.isLowStock) && !isOutOfStock;
+                      const defaultSale = resolveDefaultSaleUnit(prod);
+                      const uomCodes = [
+                        prod.baseUnitCode,
+                        ...(prod.unitConversions ?? []).map((c) => c.unitCode),
+                      ];
 
                       return (
                         <button
@@ -2217,15 +2267,19 @@ export default function PosPage() {
                                 {label.secondary}
                               </p>
                             ) : null}
+                            {uomCodes.length > 1 ? (
+                              <p className="truncate font-mono text-[10px] font-medium text-[var(--text-muted)]">
+                                {uomCodes.join(" · ")}
+                              </p>
+                            ) : null}
                           </div>
 
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[var(--border-subtle)] pt-1.5">
                             <span className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                              {formatMoneyDisplay(
-                                prod.defaultSellingPrice,
-                                currencyScale,
-                                currency,
-                              )}
+                              {formatMoneyDisplay(defaultSale.unitPrice, currencyScale, currency)}
+                              <span className="ml-1 text-[10px] font-medium text-[var(--text-muted)]">
+                                / {defaultSale.unitCode}
+                              </span>
                             </span>
                             {availableDisplay !== null ? (
                               <span

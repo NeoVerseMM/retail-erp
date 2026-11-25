@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { hasMultipleBranches } from "@/lib/branch-helpers";
 import {
   computeEffectiveStaffAccess,
   groupPermissionCodesByDomain,
@@ -97,6 +98,7 @@ function StaffAccessForm({
 
   const isTargetOwnerBlocked = member.isOwner && !callerIsOwner;
   const isReadOnly = !canWriteUsers || isSelf || isTargetOwnerBlocked;
+  const showBranchScope = hasMultipleBranches(branches);
 
   const roleById = useMemo(() => new Map(roles.map((role) => [role.id, role])), [roles]);
   const branchLabelById = useMemo(
@@ -255,7 +257,7 @@ function StaffAccessForm({
                 key={row.key}
                 className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
               >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className={showBranchScope ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
                   <div className="min-w-0 space-y-1">
                     <Label htmlFor={roleSelectId}>{sp.roleAssignmentRoleLabel}</Label>
                     <Select
@@ -273,25 +275,27 @@ function StaffAccessForm({
                     </Select>
                   </div>
 
-                  <div className="min-w-0 space-y-1">
-                    <Label htmlFor={branchSelectId}>{sp.roleAssignmentBranchLabel}</Label>
-                    <Select
-                      id={branchSelectId}
-                      name={`roleAssignments[${index}].branchId`}
-                      disabled={isReadOnly}
-                      value={row.branchId}
-                      onChange={(event) =>
-                        handleRowChange(row.key, { branchId: event.target.value })
-                      }
-                    >
-                      <option value="">{sp.allTenantBranchesOption}</option>
-                      {branches.map((branch) => (
-                        <option key={branch.id} value={branch.id}>
-                          {branch.code} — {branch.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
+                  {showBranchScope ? (
+                    <div className="min-w-0 space-y-1">
+                      <Label htmlFor={branchSelectId}>{sp.roleAssignmentBranchLabel}</Label>
+                      <Select
+                        id={branchSelectId}
+                        name={`roleAssignments[${index}].branchId`}
+                        disabled={isReadOnly}
+                        value={row.branchId}
+                        onChange={(event) =>
+                          handleRowChange(row.key, { branchId: event.target.value })
+                        }
+                      >
+                        <option value="">{sp.allTenantBranchesOption}</option>
+                        {branches.map((branch) => (
+                          <option key={branch.id} value={branch.id}>
+                            {branch.code} — {branch.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                  ) : null}
                 </div>
 
                 {!isReadOnly && assignments.length > 1 ? (

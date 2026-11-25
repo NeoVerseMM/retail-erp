@@ -18,7 +18,7 @@ import {
   Truck,
   Wallet,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
@@ -39,6 +39,7 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { filterActiveBranches } from "@/lib/branch-helpers";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
   formatMoneyDisplay,
@@ -248,7 +249,13 @@ export default function PurchasesPage() {
     },
   });
 
-  const effectiveBranchId = poBranchId || branchesQuery.data?.[0]?.id || "";
+  const activeBranches = useMemo(
+    () => filterActiveBranches(branchesQuery.data),
+    [branchesQuery.data],
+  );
+  const showBranchSelector = activeBranches.length > 1;
+  const effectiveBranchId =
+    poBranchId || activeBranches.find((b) => b.isDefault)?.id || activeBranches[0]?.id || "";
   const effectiveSupplierId = poSupplierId || suppliersQuery.data?.data?.[0]?.id || "";
   const defaultProductId = productsQuery.data?.[0]?.id ?? "";
 
@@ -1277,22 +1284,28 @@ export default function PurchasesPage() {
       >
         <form id="purchases-create-po-form" onSubmit={handleCreatePoSubmit} className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="po-branch">Receiving Branch</Label>
-              <Select
-                id="po-branch"
-                value={effectiveBranchId}
-                onChange={(event) => setPoBranchId(event.target.value)}
-                required
-              >
-                {(branchesQuery.data ?? []).map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.code} — {branch.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="min-w-0 space-y-1.5">
+            {showBranchSelector ? (
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="po-branch">Receiving Branch</Label>
+                <Select
+                  id="po-branch"
+                  value={effectiveBranchId}
+                  onChange={(event) => setPoBranchId(event.target.value)}
+                  required
+                >
+                  {activeBranches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.code} — {branch.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ) : null}
+            <div
+              className={
+                showBranchSelector ? "min-w-0 space-y-1.5" : "min-w-0 space-y-1.5 sm:col-span-2"
+              }
+            >
               <Label htmlFor="po-supplier">Supplier</Label>
               <Select
                 id="po-supplier"

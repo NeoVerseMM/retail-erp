@@ -10,7 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowUpDown, Boxes, PackageX, Sliders, Wallet } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useMemo, useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
@@ -29,6 +29,7 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { filterActiveBranches } from "@/lib/branch-helpers";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
   formatMoneyDisplay,
@@ -189,7 +190,13 @@ function AdminInventoryContent({
     },
   });
 
-  const effectiveAdjBranchId = adjBranchId || branchesQuery.data?.[0]?.id || "";
+  const activeBranches = useMemo(
+    () => filterActiveBranches(branchesQuery.data),
+    [branchesQuery.data],
+  );
+  const showBranchSelector = activeBranches.length > 1;
+  const effectiveAdjBranchId =
+    adjBranchId || activeBranches.find((b) => b.isDefault)?.id || activeBranches[0]?.id || "";
   const effectiveAdjProductId = adjProductId || productsQuery.data?.[0]?.id || "";
 
   const selectedProductDetailQuery = useQuery({
@@ -531,29 +538,31 @@ function AdminInventoryContent({
             </button>
           </div>
 
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <Label htmlFor="inv-branch-filter" className="sr-only">
-              Branch
-            </Label>
-            <Select
-              id="inv-branch-filter"
-              aria-label="Branch"
-              className="w-full sm:w-52"
-              value={branchFilter}
-              onChange={(event) => {
-                setBranchFilter(event.target.value);
-                setBalancesPage(1);
-                setMovementsPage(1);
-              }}
-            >
-              <option value="">{t.common.allBranches}</option>
-              {(branchesQuery.data ?? []).map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.code} — {branch.name}
-                </option>
-              ))}
-            </Select>
-          </div>
+          {showBranchSelector ? (
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <Label htmlFor="inv-branch-filter" className="sr-only">
+                Branch
+              </Label>
+              <Select
+                id="inv-branch-filter"
+                aria-label="Branch"
+                className="w-full sm:w-52"
+                value={branchFilter}
+                onChange={(event) => {
+                  setBranchFilter(event.target.value);
+                  setBalancesPage(1);
+                  setMovementsPage(1);
+                }}
+              >
+                <option value="">{t.common.allBranches}</option>
+                {activeBranches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.code} — {branch.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
         </div>
 
         {activeTab === "balances" ? (
@@ -1075,21 +1084,23 @@ function AdminInventoryContent({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="adj-branch">Branch</Label>
-            <Select
-              id="adj-branch"
-              value={effectiveAdjBranchId}
-              onChange={(event) => setAdjBranchId(event.target.value)}
-              required
-            >
-              {(branchesQuery.data ?? []).map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.code} — {branch.name}
-                </option>
-              ))}
-            </Select>
-          </div>
+          {showBranchSelector ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="adj-branch">Branch</Label>
+              <Select
+                id="adj-branch"
+                value={effectiveAdjBranchId}
+                onChange={(event) => setAdjBranchId(event.target.value)}
+                required
+              >
+                {activeBranches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.code} — {branch.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <Label htmlFor="adj-product">Product</Label>

@@ -24,6 +24,7 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { filterActiveBranches } from "@/lib/branch-helpers";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
   formatMoneyDisplay,
@@ -181,7 +182,8 @@ export default function InvoicesPage() {
     },
   });
 
-  const branches = branchesQuery.data ?? [];
+  const branches = filterActiveBranches(branchesQuery.data);
+  const showBranchSelector = branches.length > 1;
   const customers = customersQuery.data ?? [];
   const products = productsQuery.data ?? [];
   const productMap = new Map(products.map((p) => [p.id, p]));
@@ -705,21 +707,23 @@ export default function InvoicesPage() {
           }}
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="draft-inv-branch">Branch</Label>
-              <Select
-                id="draft-inv-branch"
-                value={effectiveBranchId}
-                onChange={(event) => setDraftBranchId(event.target.value)}
-              >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code} — {b.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1.5">
+            {showBranchSelector ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="draft-inv-branch">Branch</Label>
+                <Select
+                  id="draft-inv-branch"
+                  value={effectiveBranchId}
+                  onChange={(event) => setDraftBranchId(event.target.value)}
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.code} — {b.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ) : null}
+            <div className={showBranchSelector ? "space-y-1.5" : "space-y-1.5 sm:col-span-2"}>
               <Label htmlFor="draft-inv-customer">Customer</Label>
               <Select
                 id="draft-inv-customer"

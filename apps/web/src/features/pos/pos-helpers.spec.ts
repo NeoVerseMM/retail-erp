@@ -3,6 +3,7 @@ import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
   formatCartItemCountLabel,
+  resolveDefaultSaleUnit,
   resolveProductUnitPrice,
   stepQuantity,
 } from "./pos-helpers";
@@ -137,6 +138,110 @@ describe("pos-helpers", () => {
     it("falls back to defaultSellingPrice when unitId is unknown or product is undefined", () => {
       expect(resolveProductUnitPrice(mockProduct, "unit-unknown")).toBe("650.00");
       expect(resolveProductUnitPrice(undefined, "unit-meter")).toBe("");
+    });
+
+    it("resolves prices cleanly across multi-UOM switches (MTR <-> ROLL <-> BDL and PCS <-> BOX <-> CTN)", () => {
+      const wireProduct = {
+        baseUnitId: "unit-mtr",
+        baseUnitCode: "MTR",
+        defaultSellingPrice: "3900.00",
+        unitConversions: [
+          {
+            unitId: "unit-roll",
+            unitCode: "ROLL",
+            factorToBase: "90.0",
+            defaultUnitPrice: "332000.00",
+            isDefaultSaleUnit: true,
+          },
+          {
+            unitId: "unit-bdl",
+            unitCode: "BDL",
+            factorToBase: "450.0",
+            defaultUnitPrice: "1594000.00",
+            isDefaultSaleUnit: false,
+          },
+        ],
+      };
+
+      expect(resolveProductUnitPrice(wireProduct, "unit-mtr")).toBe("3900.00");
+      expect(resolveProductUnitPrice(wireProduct, "unit-roll")).toBe("332000.00");
+      expect(resolveProductUnitPrice(wireProduct, "unit-bdl")).toBe("1594000.00");
+
+      const ledProduct = {
+        baseUnitId: "unit-pcs",
+        baseUnitCode: "PCS",
+        defaultSellingPrice: "9600.00",
+        unitConversions: [
+          {
+            unitId: "unit-box",
+            unitCode: "BOX",
+            factorToBase: "10.0",
+            defaultUnitPrice: "91200.00",
+            isDefaultSaleUnit: false,
+          },
+          {
+            unitId: "unit-ctn",
+            unitCode: "CTN",
+            factorToBase: "50.0",
+            defaultUnitPrice: "436800.00",
+            isDefaultSaleUnit: false,
+          },
+        ],
+      };
+
+      expect(resolveProductUnitPrice(ledProduct, "unit-pcs")).toBe("9600.00");
+      expect(resolveProductUnitPrice(ledProduct, "unit-box")).toBe("91200.00");
+      expect(resolveProductUnitPrice(ledProduct, "unit-ctn")).toBe("436800.00");
+    });
+  });
+
+  describe("resolveDefaultSaleUnit", () => {
+    it("prefers conversion flagged isDefaultSaleUnit and falls back to base unit", () => {
+      const wireProduct = {
+        baseUnitId: "unit-mtr",
+        baseUnitCode: "MTR",
+        defaultSellingPrice: "3900.00",
+        unitConversions: [
+          {
+            unitId: "unit-roll",
+            unitCode: "ROLL",
+            factorToBase: "90.0",
+            defaultUnitPrice: "332000.00",
+            isDefaultSaleUnit: true,
+          },
+        ],
+      };
+      expect(resolveDefaultSaleUnit(wireProduct)).toEqual({
+        unitId: "unit-roll",
+        unitCode: "ROLL",
+        unitPrice: "332000.00",
+      });
+
+      const bulbProduct = {
+        baseUnitId: "unit-pcs",
+        baseUnitCode: "PCS",
+        defaultSellingPrice: "9600.00",
+        unitConversions: [
+          {
+            unitId: "unit-box",
+            unitCode: "BOX",
+            factorToBase: "10.0",
+            defaultUnitPrice: "91200.00",
+            isDefaultSaleUnit: false,
+          },
+        ],
+      };
+      expect(resolveDefaultSaleUnit(bulbProduct)).toEqual({
+        unitId: "unit-pcs",
+        unitCode: "PCS",
+        unitPrice: "9600.00",
+      });
+
+      expect(resolveDefaultSaleUnit(undefined)).toEqual({
+        unitId: "",
+        unitCode: "",
+        unitPrice: "",
+      });
     });
   });
 });

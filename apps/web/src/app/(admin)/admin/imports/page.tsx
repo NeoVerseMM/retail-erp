@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { API_BASE_URL, apiClient, extractApiErrorMessage, getInMemoryAccessToken } from "@/lib/api";
+import { filterActiveBranches } from "@/lib/branch-helpers";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
@@ -195,7 +196,8 @@ export default function AdminImportsPage() {
     },
   });
 
-  const branches = branchesQuery.data ?? [];
+  const branches = filterActiveBranches(branchesQuery.data);
+  const showBranchSelector = branches.length > 1;
   const customers = customersQuery.data ?? [];
   const products = productsQuery.data ?? [];
   const units = unitsQuery.data ?? [];
@@ -757,21 +759,23 @@ export default function AdminImportsPage() {
               ) : (
                 <form method="post" onSubmit={handleHistoricalSubmit} className="space-y-3.5">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="hist-branch">Branch</Label>
-                      <Select
-                        id="hist-branch"
-                        name="branchId"
-                        value={effectiveBranchId}
-                        onChange={(e) => setHistBranchId(e.target.value)}
-                      >
-                        {branches.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.code} — {b.name}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
+                    {showBranchSelector ? (
+                      <div className="min-w-0 space-y-1.5">
+                        <Label htmlFor="hist-branch">Branch</Label>
+                        <Select
+                          id="hist-branch"
+                          name="branchId"
+                          value={effectiveBranchId}
+                          onChange={(e) => setHistBranchId(e.target.value)}
+                        >
+                          {branches.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.code} — {b.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    ) : null}
 
                     <div className="min-w-0 space-y-1.5">
                       <Label htmlFor="hist-customer">Customer</Label>

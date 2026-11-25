@@ -430,29 +430,6 @@ async function seedDuwunStarWorkspaceBase(
         },
       });
 
-      await tx.branch.upsert({
-        where: { tenantId_code: { tenantId: tenant.id, code: "WH1" } },
-        update: {
-          name: "North Okkalapa Warehouse",
-          nameSecondary: "မြောက်ဥက္ကလာပ ဂိုဒေါင်",
-          address: "Plot 18, Industrial Zone 2, North Okkalapa, Yangon",
-          phone: "09250001099",
-          isDefault: false,
-          isActive: true,
-        },
-        create: {
-          id: uuidv7(),
-          tenantId: tenant.id,
-          code: "WH1",
-          name: "North Okkalapa Warehouse",
-          nameSecondary: "မြောက်ဥက္ကလာပ ဂိုဒေါင်",
-          address: "Plot 18, Industrial Zone 2, North Okkalapa, Yangon",
-          phone: "09250001099",
-          isDefault: false,
-          isActive: true,
-        },
-      });
-
       const permissionMap = new Map<string, string>();
       for (const perm of CORE_PERMISSION_CATALOG) {
         const row = await tx.permission.upsert({
