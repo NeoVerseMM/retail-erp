@@ -2,13 +2,13 @@
 
 ## 1. Prerequisites
 
-| Tool           | Required Version                                                 | Notes                                              |
-| :------------- | :--------------------------------------------------------------- | :------------------------------------------------- |
-| Node.js        | `>= 22.12.0` (`22.20.0` verified)                                | Native ESM + NestJS 12 support                     |
-| pnpm           | `10.34.9`                                                        | Run via `npx -y pnpm@10.34.9` or `corepack enable` |
-| PostgreSQL     | `15+` or `16` (`postgres:16-alpine` or Homebrew `postgresql@15`) | Separate `retail_erp_dev` database                 |
-| Docker         | Optional (recommended for Compose parity)                        | Use local PostgreSQL fallback if Docker is absent  |
-| Flutter / Dart | `3.50.1` / `3.14.0` (for `apps/mobile` only)                     | Independent from `pnpm` and Turborepo              |
+| Tool           | Required Version                                                 | Notes                                                                |
+| :------------- | :--------------------------------------------------------------- | :------------------------------------------------------------------- |
+| Node.js        | `>= 22.12.0` (`22.20.0` verified)                                | Native ESM + NestJS 12 support                                       |
+| pnpm           | `10.34.9`                                                        | Run via `npx -y pnpm@10.34.9` or `corepack enable`                   |
+| PostgreSQL     | `15+` or `16` (`postgres:16-alpine` or Homebrew `postgresql@15`) | Separate `duwunstar_platform_dev` + `duwunstardev` (+ `_shadow` DBs) |
+| Docker         | Optional (recommended for Compose parity)                        | Use local PostgreSQL fallback if Docker is absent                    |
+| Flutter / Dart | `3.50.1` / `3.14.0` (for `apps/mobile` only)                     | Independent from `pnpm` and Turborepo                                |
 
 ---
 
@@ -23,12 +23,12 @@ npx -y pnpm@10.34.9 install
 # 2. Create local environment file (never commit .env)
 cp .env.example .env
 
-# 3. Provision local PostgreSQL (`retail_erp_dev` + roles + schemas)
+# 3. Provision local PostgreSQL (`duwunstar_platform_dev` + `duwunstardev` + roles + schemas)
 # Option A (Docker):
 docker compose -f infrastructure/docker/docker-compose.dev.yml up -d postgres
 # Option B (Homebrew PostgreSQL on macOS):
-# createdb retail_erp_dev
-# PGHOST=localhost PGUSER=postgres PGDATABASE=retail_erp_dev bash infrastructure/database/init/01-init-roles-and-schemas.sh
+# PGUSER=$(whoami) PLATFORM_POSTGRES_DB=duwunstar_platform_dev BUSINESS_POSTGRES_DB=duwunstardev CREATE_SHADOW_DB=true \
+#   bash infrastructure/database/init/01-init-roles-and-schemas.sh
 ```
 
 ---
@@ -43,8 +43,8 @@ npx -y pnpm@10.34.9 run test
 npx -y pnpm@10.34.9 run build
 npx -y pnpm@10.34.9 run format:check
 
-# Prisma 7 validation (apps/api)
-npx -y pnpm@10.34.9 --filter @retail-erp/api exec prisma validate
+# Prisma 7 validation (apps/api — Platform + Business schemas)
+corepack pnpm --filter @retail-erp/api prisma:validate
 
 # Mobile checks (once apps/mobile is initialized)
 cd apps/mobile && flutter analyze && flutter test
@@ -56,10 +56,10 @@ cd apps/mobile && flutter analyze && flutter test
 
 ### Prisma 7 Migration Workflow
 
-1. Inspect `apps/api/prisma/schema.prisma` and `docs/database/DATABASE_DESIGN.md`.
-2. Run `prisma migrate dev --create-only --name <change>` using `DIRECT_DATABASE_URL` (`retail_erp_migrator`).
+1. Inspect `apps/api/prisma/platform/schema.prisma`, `apps/api/prisma/business/schema.prisma`, and `docs/database/DATABASE_DESIGN.md`.
+2. Run `prisma migrate dev --config prisma/platform.config.ts` or `prisma migrate dev --config prisma/business.config.ts` (`--create-only --name <change>`) using `PLATFORM_DIRECT_DATABASE_URL` / `BUSINESS_DIRECT_DATABASE_URL` (`retail_erp_migrator`).
 3. Add composite foreign keys, `CHECK` constraints, and `FORCE ROW LEVEL SECURITY` SQL statements into the generated `migration.sql`.
-4. Apply against `retail_erp_dev` only, update `docs/database/*`, and run cross-tenant RLS tests via `retail_erp_app`.
+4. Apply against `duwunstar_platform_dev` / `duwunstardev` only, update `docs/database/*`, and run cross-tenant RLS tests via `retail_erp_app`.
 
 ### OpenAPI Synchronization
 

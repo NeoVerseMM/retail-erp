@@ -7,7 +7,6 @@ const DEFAULT_PREFERENCES = {
   themeMode: "LIGHT",
   locale: "EN",
   tableDensity: "COMFORTABLE",
-  defaultWorkspaceMode: "LIVE",
   sidebarCollapsed: false,
 } as const;
 
@@ -49,7 +48,7 @@ async function closeViewDisplayIfOpen(page: Page): Promise<void> {
   }
 }
 
-test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Server Persistence, Workspace Switch, Immutable Demo Reset & Bilingual Checkout", async ({
+test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Server Persistence & Bilingual Checkout", async ({
   page,
   request: apiRequest,
 }) => {

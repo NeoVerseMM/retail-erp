@@ -23,7 +23,6 @@ function toUserPreferencesDto(record: UserPreferencesRecord): UserPreferencesDto
     themeMode: record.themeMode,
     locale: record.locale,
     tableDensity: record.tableDensity,
-    defaultWorkspaceMode: record.defaultWorkspaceMode,
     sidebarCollapsed: record.sidebarCollapsed,
     updatedAt: record.updatedAt.toISOString(),
   };
@@ -37,7 +36,7 @@ export class UserPreferencesController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @ApiOperation({ summary: "Get server-persisted UI, theme, language, and workspace preferences" })
+  @ApiOperation({ summary: "Get server-persisted UI, theme, and language preferences" })
   @ApiOkResponse({ type: UserPreferencesDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
@@ -50,7 +49,7 @@ export class UserPreferencesController {
 
   @Patch()
   @ApiOperation({
-    summary: "Update server-persisted UI, theme, language, and workspace preferences",
+    summary: "Update server-persisted UI, theme, and language preferences",
   })
   @ApiOkResponse({ type: UserPreferencesDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })

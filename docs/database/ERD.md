@@ -1,9 +1,9 @@
 # Entity Relationship Diagrams (ERD) — Retail ERP SaaS
 
-**Status:** Phase 4 Baseline (`ADR-0015`, Business Migration `0003`)  
+**Status:** Phase 5 Synchronized Baseline (`ADR-0012` through `ADR-0015`, Business Migration `0003`)  
 **Companion Specification:** [DATABASE_DESIGN.md](./DATABASE_DESIGN.md)
 
-> **Reading Guide**: Every table in the `business` schema includes `tenant_id` (`UUID NOT NULL`), exposes `UNIQUE (tenant_id, id)`, and enforces composite foreign keys `(tenant_id, ref_id)` to parent `business` tables.
+> **Reading Guide**: `platform` tables reside in the Platform DB (`duwunstar_platform*`) and `business` tables reside in isolated per-shop Business DBs (`duwunstar*`), so there are no cross-database SQL foreign keys between `platform` and `business` (`ADR-0012`). Every table in `business` includes `tenant_id` (`UUID NOT NULL`), exposes `UNIQUE (tenant_id, id)`, and enforces intra-business composite foreign keys `(tenant_id, ref_id)`.
 
 ---
 
@@ -11,6 +11,7 @@
 
 ```mermaid
 erDiagram
+    tenants ||--o| tenant_databases : "routed via db_key"
     tenants ||--o{ tenant_memberships : "has members"
     users ||--o{ tenant_memberships : "belongs to"
     users ||--o| user_preferences : "persists UI/theme/locale"
@@ -19,17 +20,14 @@ erDiagram
     tenants ||--o{ subscriptions : "subscribes"
     subscription_plans ||--o{ subscriptions : "defines tier"
     tenants ||--o{ platform_audit_logs : "audited in"
-    tenants ||--o{ branches : "owns"
-    tenants ||--o{ roles : "defines"
-    tenants ||--o{ permissions : "catalogs"
     roles ||--o{ role_permissions : "grants"
     permissions ||--o{ role_permissions : "assigned via"
-    tenant_memberships ||--o{ membership_role_assignments : "assigned roles"
     roles ||--o{ membership_role_assignments : "grants role"
     branches ||--o{ membership_role_assignments : "optional branch scope"
 
     tenants {
         uuid id PK
+        string domain_code UK
         string slug UK
         string name
         string name_secondary
@@ -39,6 +37,13 @@ erDiagram
         boolean is_archived_workspace
         string default_currency
         int currency_scale
+    }
+    tenant_databases {
+        uuid id PK
+        uuid tenant_id UK_FK
+        string db_key
+        string database_name
+        string status
     }
     users {
         uuid id PK
@@ -52,7 +57,6 @@ erDiagram
         string theme_mode
         string locale
         string table_density
-        string default_workspace_mode
         boolean sidebar_collapsed
     }
     auth_refresh_tokens {

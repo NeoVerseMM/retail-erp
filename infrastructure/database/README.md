@@ -44,6 +44,8 @@ PGUSER=$(whoami) bash infrastructure/database/scripts/migrate-single-to-dual-db.
 
 ## Backup & Recovery Strategy
 
-- **Production**: Automated daily snapshots + continuous WAL archiving (Point-in-Time Recovery with RPO <= 5 minutes, RTO <= 30 minutes) for **both** `duwunstar_platform` and `duwunstar` (and each future shop Business DB).
-- **Restore Drills**: Quarterly automated restore verification into ephemeral isolated verification databases (never directly into `duwunstar*` dev/UAT instances).
-- **Pre-Migration Gate**: Always take coordinated snapshots of Platform and Business DBs before running production migrations.
+- **Production**: Coordinated daily encrypted snapshots + continuous WAL archiving (targeting RPO `<= 5 minutes`, RTO `<= 30 minutes`) across **both** `duwunstar_platform` and `duwunstar` (and each future shop Business DB).
+- **Restore Drills**: Rehearse coordinated restore of `duwunstar_platform` + `duwunstar` into an isolated verification instance before Production cutover and on a recurring schedule thereafter (never directly into `duwunstar*` dev/UAT/prod instances). Record verified evidence when executed.
+- **Pre-Migration Gate**: Always take coordinated snapshots of Platform and Business DBs at a compatible recovery point before running production migrations.
+
+See [infrastructure/deployment/README.md](../deployment/README.md) for the full ordered recovery sequence and release readiness checklist.

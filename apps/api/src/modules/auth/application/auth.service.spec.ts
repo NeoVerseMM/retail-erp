@@ -479,7 +479,6 @@ describe("AuthService", () => {
           themeMode: "DARK",
           locale: "MY",
           tableDensity: "COMPACT",
-          defaultWorkspaceMode: "LIVE",
           sidebarCollapsed: true,
           updatedAt: new Date("2026-11-21T01:00:00.000Z"),
         },

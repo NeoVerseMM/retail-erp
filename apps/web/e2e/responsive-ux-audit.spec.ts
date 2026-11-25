@@ -7,7 +7,6 @@ const DEFAULT_PREFERENCES = {
   themeMode: "LIGHT",
   locale: "EN",
   tableDensity: "COMFORTABLE",
-  defaultWorkspaceMode: "LIVE",
   sidebarCollapsed: false,
 } as const;
 
@@ -153,6 +152,9 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     for (const route of AUDIT_ROUTES) {
       await page.goto(route.path);
       await expect(page.getByRole("heading", { name: route.heading })).toBeVisible();
+      if (route.path === "/admin/settings") {
+        await expect(page.getByTestId("pref-default-workspace")).toHaveCount(0);
+      }
 
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height });

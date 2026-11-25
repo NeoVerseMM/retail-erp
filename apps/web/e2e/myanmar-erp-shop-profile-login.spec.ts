@@ -8,7 +8,6 @@ const DEFAULT_PREFERENCES = {
   themeMode: "LIGHT",
   locale: "EN",
   tableDensity: "COMFORTABLE",
-  defaultWorkspaceMode: "LIVE",
   sidebarCollapsed: false,
 } as const;
 

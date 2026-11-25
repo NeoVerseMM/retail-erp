@@ -63,14 +63,12 @@ export type NavigationLayoutValue = "DRAWER" | "TOP_MENU" | "TILES";
 export type ThemePreferenceValue = "LIGHT" | "DARK" | "SYSTEM";
 export type AppLocaleValue = "EN" | "MY";
 export type TableDensityValue = "COMFORTABLE" | "COMPACT";
-export type WorkspaceModeValue = "LIVE" | "UAT" | "DEMO";
 
 export interface UserPreferencesRecord {
   readonly navigationLayout: NavigationLayoutValue;
   readonly themeMode: ThemePreferenceValue;
   readonly locale: AppLocaleValue;
   readonly tableDensity: TableDensityValue;
-  readonly defaultWorkspaceMode: WorkspaceModeValue;
   readonly sidebarCollapsed: boolean;
   readonly updatedAt: Date;
 }
@@ -80,7 +78,6 @@ export interface UpdateUserPreferencesInput {
   readonly themeMode?: ThemePreferenceValue;
   readonly locale?: AppLocaleValue;
   readonly tableDensity?: TableDensityValue;
-  readonly defaultWorkspaceMode?: WorkspaceModeValue;
   readonly sidebarCollapsed?: boolean;
 }
 

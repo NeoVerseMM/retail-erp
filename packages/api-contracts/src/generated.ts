@@ -410,14 +410,14 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get server-persisted UI, theme, language, and workspace preferences */
+    /** Get server-persisted UI, theme, and language preferences */
     get: operations["UserPreferencesController_getPreferences_v1"];
     put?: never;
     post?: never;
     delete?: never;
     options?: never;
     head?: never;
-    /** Update server-persisted UI, theme, language, and workspace preferences */
+    /** Update server-persisted UI, theme, and language preferences */
     patch: operations["UserPreferencesController_updatePreferences_v1"];
     trace?: never;
   };
@@ -2429,11 +2429,6 @@ export interface components {
        * @enum {string}
        */
       tableDensity: "COMFORTABLE" | "COMPACT";
-      /**
-       * @example LIVE
-       * @enum {string}
-       */
-      defaultWorkspaceMode: "LIVE" | "UAT" | "DEMO";
       /** @example false */
       sidebarCollapsed: boolean;
       /** Format: date-time */
@@ -2646,8 +2641,6 @@ export interface components {
       locale?: "EN" | "MY";
       /** @enum {string} */
       tableDensity?: "COMFORTABLE" | "COMPACT";
-      /** @enum {string} */
-      defaultWorkspaceMode?: "LIVE" | "UAT" | "DEMO";
       sidebarCollapsed?: boolean;
     };
     StaffRoleAssignmentItemDto: {

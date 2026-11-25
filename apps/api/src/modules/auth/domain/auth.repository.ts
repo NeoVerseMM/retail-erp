@@ -5,7 +5,6 @@ export interface AuthUserPreferencesRecord {
   readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
   readonly locale: "EN" | "MY";
   readonly tableDensity: "COMFORTABLE" | "COMPACT";
-  readonly defaultWorkspaceMode: WorkspaceModeValue;
   readonly sidebarCollapsed: boolean;
   readonly updatedAt: Date;
 }

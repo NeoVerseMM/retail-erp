@@ -19,6 +19,10 @@ import {
   DEFAULT_UNIT_TEMPLATES,
   SYSTEM_ROLE_TEMPLATES,
 } from "../src/common/domain/rbac-catalog.js";
+import {
+  isLocalEnvAutoLoadAllowed,
+  resolveSeedRuntimeConfig,
+} from "../src/common/infrastructure/config/seed-config.js";
 import { encryptTotpSecret } from "../src/common/infrastructure/security/totp-mfa.service.js";
 import {
   DUWUN_STAR_DEFAULT_RECEIPT_FOOTER_NOTE,
@@ -26,37 +30,12 @@ import {
 } from "../src/modules/settings/domain/shop-profile.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: resolve(currentDir, "../../../.env") });
-loadEnv({ path: resolve(currentDir, "../.env") });
+if (isLocalEnvAutoLoadAllowed(process.env)) {
+  loadEnv({ path: resolve(currentDir, "../../../.env") });
+  loadEnv({ path: resolve(currentDir, "../.env") });
+}
 
 type TxClient = BusinessPrisma.TransactionClient;
-
-function extractDatabaseName(connectionUrl: string, fallback: string): string {
-  try {
-    const parsed = new URL(connectionUrl);
-    const dbName = parsed.pathname.replace(/^\/+/, "").trim();
-    return dbName.length > 0 ? dbName : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-type SeedProfile = "dev" | "uat" | "prod";
-
-function resolveSeedProfile(): SeedProfile {
-  const explicit = (process.env["SEED_PROFILE"] ?? "").trim().toLowerCase();
-  if (explicit === "dev" || explicit === "uat" || explicit === "prod") {
-    return explicit;
-  }
-  const nodeEnv = (process.env["NODE_ENV"] ?? "").trim().toLowerCase();
-  if (nodeEnv === "production") {
-    return "prod";
-  }
-  if (nodeEnv === "uat") {
-    return "uat";
-  }
-  return "dev";
-}
 
 interface DuwunStarStaffRefs {
   readonly adminId: string;
@@ -284,7 +263,6 @@ async function ensureStaffUserWithPreference(
       themeMode: "LIGHT",
       locale: "EN",
       tableDensity: "COMFORTABLE",
-      defaultWorkspaceMode: "LIVE",
       sidebarCollapsed: false,
     },
   });
@@ -1943,30 +1921,18 @@ async function seedDuwunStarDemoTransactions(
 }
 
 async function main(): Promise<void> {
-  const seedProfile = resolveSeedProfile();
-  const isProd = process.env["NODE_ENV"] === "production";
-  if (isProd && !process.env["SEED_ADMIN_PASSWORD"]) {
-    throw new Error("SEED_ADMIN_PASSWORD must be provided explicitly in production.");
-  }
-  if (isProd && !process.env["SEED_SUPERADMIN_TOTP_SECRET"]) {
-    throw new Error("SEED_SUPERADMIN_TOTP_SECRET must be provided explicitly in production.");
-  }
-  if (isProd && !process.env["MFA_ENCRYPTION_KEY"]) {
-    throw new Error("MFA_ENCRYPTION_KEY must be provided explicitly in production.");
-  }
-
-  const platformDirectUrl = process.env["PLATFORM_DIRECT_DATABASE_URL"];
-  if (!platformDirectUrl) {
-    throw new Error("PLATFORM_DIRECT_DATABASE_URL must be set to run database seeding.");
-  }
-
-  const businessDirectUrl = process.env["BUSINESS_DIRECT_DATABASE_URL"];
-  if (!businessDirectUrl) {
-    throw new Error("BUSINESS_DIRECT_DATABASE_URL must be set to run database seeding.");
-  }
-
-  const defaultBusinessDbKey = process.env["DEFAULT_BUSINESS_DB_KEY"]?.trim() || "duwunstar";
-  const businessDbName = extractDatabaseName(businessDirectUrl, "duwunstardev");
+  const seedConfig = resolveSeedRuntimeConfig(process.env);
+  const {
+    seedProfile,
+    platformDirectUrl,
+    businessDirectUrl,
+    businessDbName,
+    defaultBusinessDbKey,
+    adminPassword,
+    customerPasscode,
+    superAdminTotpSecret,
+    mfaEncryptionKey,
+  } = seedConfig;
 
   const platformPool = new Pool({ connectionString: platformDirectUrl });
   const platformAdapter = new PrismaPg(platformPool);
@@ -1976,22 +1942,12 @@ async function main(): Promise<void> {
   const businessAdapter = new PrismaPg(businessPool);
   const businessPrisma = new BusinessPrismaClient({ adapter: businessAdapter });
 
-  const defaultDevPassword = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
-  const seedCustomerPasscode = isProd
-    ? process.env["SEED_CUSTOMER_PASSCODE"]
-    : (process.env["SEED_CUSTOMER_PASSCODE"] ?? "246810");
-  const superAdminTotpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
-  const mfaKeyMaterial =
-    process.env["MFA_ENCRYPTION_KEY"] ??
-    process.env["JWT_ACCESS_SECRET"] ??
-    "dev-only-mfa-fallback-key-32-chars!!";
-
   try {
-    const passwordHash = await hash(defaultDevPassword, { algorithm: 2 }); // Algorithm.Argon2id
-    const passcodeHash = seedCustomerPasscode
-      ? await hash(seedCustomerPasscode, { algorithm: 2 }) // Algorithm.Argon2id
+    const passwordHash = await hash(adminPassword, { algorithm: 2 }); // Algorithm.Argon2id
+    const passcodeHash = customerPasscode
+      ? await hash(customerPasscode, { algorithm: 2 }) // Algorithm.Argon2id
       : undefined;
-    const mfaSecretEnc = encryptTotpSecret(superAdminTotpSecret, mfaKeyMaterial);
+    const mfaSecretEnc = encryptTotpSecret(superAdminTotpSecret, mfaEncryptionKey);
 
     const starterPlan = await platformPrisma.subscriptionPlan.upsert({
       where: { code: "starter" },
@@ -2355,7 +2311,7 @@ async function main(): Promise<void> {
             unitMap.set(unitTpl.code, unitRow.id);
           }
 
-          if (!isProd) {
+          {
             const categoryMap = new Map<string, string>();
             for (const catName of ["Wires & Cables", "LED Lighting", "Connectors & Clips"]) {
               const existingCat = await tx.category.findFirst({

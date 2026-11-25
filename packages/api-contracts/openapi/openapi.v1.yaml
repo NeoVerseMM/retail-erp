@@ -1056,7 +1056,7 @@ paths:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
       security:
         - bearer: []
-      summary: Get server-persisted UI, theme, language, and workspace preferences
+      summary: Get server-persisted UI, theme, and language preferences
       tags:
         - User Preferences
     patch:
@@ -1089,7 +1089,7 @@ paths:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
       security:
         - bearer: []
-      summary: Update server-persisted UI, theme, language, and workspace preferences
+      summary: Update server-persisted UI, theme, and language preferences
       tags:
         - User Preferences
   /api/v1/users:
@@ -7069,13 +7069,6 @@ components:
             - COMPACT
           type: string
           example: COMFORTABLE
-        defaultWorkspaceMode:
-          enum: &a8
-            - LIVE
-            - UAT
-            - DEMO
-          type: string
-          example: LIVE
         sidebarCollapsed:
           type: boolean
           example: false
@@ -7087,21 +7080,20 @@ components:
         - themeMode
         - locale
         - tableDensity
-        - defaultWorkspaceMode
         - sidebarCollapsed
         - updatedAt
     PortalPreferencesDto:
       type: object
       properties:
         themeMode:
-          enum: &a9
+          enum: &a8
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a10
+          enum: &a9
             - EN
             - MY
           type: string
@@ -7601,9 +7593,6 @@ components:
           type: string
         tableDensity:
           enum: *a7
-          type: string
-        defaultWorkspaceMode:
-          enum: *a8
           type: string
         sidebarCollapsed:
           type: boolean
@@ -8516,10 +8505,10 @@ components:
       type: object
       properties:
         themeMode:
-          enum: *a9
+          enum: *a8
           type: string
         locale:
-          enum: *a10
+          enum: *a9
           type: string
     PortalInvoiceSummaryDto:
       type: object
@@ -8539,7 +8528,7 @@ components:
           type: string
         status:
           type: string
-          enum: &a11
+          enum: &a10
             - FINALIZED
             - MIGRATED
             - VOIDED
@@ -8685,7 +8674,7 @@ components:
           type: string
         status:
           type: string
-          enum: *a11
+          enum: *a10
         issuedAt:
           type: string
           format: date-time
@@ -9679,7 +9668,7 @@ components:
       type: object
       properties:
         purpose:
-          enum: &a12
+          enum: &a11
             - IMPORT
             - EXPENSE
             - RECEIPT
@@ -9714,7 +9703,7 @@ components:
         byteSize:
           type: number
         purpose:
-          enum: *a12
+          enum: *a11
           type: string
         status:
           type: string
@@ -10010,7 +9999,7 @@ components:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a13
+          enum: &a12
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -10079,7 +10068,7 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a13
+          enum: *a12
           type: string
         quantityDelta:
           type: string
@@ -10424,7 +10413,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a14
+          enum: &a13
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -10847,7 +10836,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: &a15
+          enum: &a14
             - CASH
             - BANK_TRANSFER
             - CARD
@@ -11040,7 +11029,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a14
+          enum: *a13
           type: string
         purchasedAt:
           type: string
@@ -11244,7 +11233,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: *a15
+          enum: *a14
           type: string
         amount:
           type: string
@@ -11428,7 +11417,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a16
+          enum: &a15
             - CASH
             - BANK_TRANSFER
             - CARD
@@ -11548,7 +11537,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a16
+          enum: *a15
           type: string
           example: CASH
         amount:
@@ -11634,7 +11623,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a17
+          enum: &a16
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -11703,7 +11692,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a17
+          enum: *a16
           type: string
         minEligibleAmount:
           type: string
@@ -11848,10 +11837,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a16
+          enum: *a15
           type: string
         paymentStatus:
-          enum: &a18
+          enum: &a17
             - POSTED
             - REVERSED
           type: string
@@ -11964,10 +11953,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a16
+          enum: *a15
           type: string
         paymentStatus:
-          enum: *a18
+          enum: *a17
           type: string
         branchId:
           type: string
@@ -12147,13 +12136,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a20
+          enum: &a19
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a21
+          enum: &a20
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -12249,7 +12238,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a19
+          enum: &a18
             - FIXED
             - PERCENTAGE
           type: string
@@ -12416,7 +12405,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a19
+          enum: *a18
           type: string
         discountValue:
           type: string
@@ -12492,7 +12481,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a22
+          enum: &a21
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -12547,10 +12536,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a20
+          enum: *a19
           type: string
         status:
-          enum: *a21
+          enum: *a20
           type: string
         issuedAt:
           type: string
@@ -12741,7 +12730,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a16
+          enum: *a15
           type: string
           example: CASH
         amount:
@@ -12887,7 +12876,7 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a22
+          enum: *a21
           type: string
         createdById:
           type: string
@@ -12955,7 +12944,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a22
+          enum: *a21
           type: string
           example: CREDIT_NOTE
         items:
@@ -13292,7 +13281,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a23
+          enum: &a22
             - POS
             - BACKOFFICE
           type: string
@@ -13387,7 +13376,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a23
+          enum: *a22
           type: string
         invoiceDiscount:
           anyOf:
@@ -13442,7 +13431,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a23
+          enum: *a22
           type: string
         dueAt:
           type:
@@ -13494,7 +13483,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a24
+          enum: &a23
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -13525,7 +13514,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a24
+          enum: *a23
           type: string
         attachmentId:
           type:

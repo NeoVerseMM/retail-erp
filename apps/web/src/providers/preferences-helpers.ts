@@ -6,14 +6,12 @@ export type ThemePreference = UserPreferencesDto["themeMode"];
 export type NavigationLayout = UserPreferencesDto["navigationLayout"];
 export type AppLocale = UserPreferencesDto["locale"];
 export type TableDensity = UserPreferencesDto["tableDensity"];
-export type WorkspaceMode = UserPreferencesDto["defaultWorkspaceMode"];
 
 export const DEFAULT_USER_PREFERENCES: UserPreferencesDto = {
   navigationLayout: "DRAWER",
   themeMode: "SYSTEM",
   locale: "EN",
   tableDensity: "COMFORTABLE",
-  defaultWorkspaceMode: "LIVE",
   sidebarCollapsed: false,
   updatedAt: "",
 };
@@ -53,9 +51,6 @@ export function buildOptimisticPreferences(
     ...(patch.themeMode !== undefined ? { themeMode: patch.themeMode } : {}),
     ...(patch.locale !== undefined ? { locale: patch.locale } : {}),
     ...(patch.tableDensity !== undefined ? { tableDensity: patch.tableDensity } : {}),
-    ...(patch.defaultWorkspaceMode !== undefined
-      ? { defaultWorkspaceMode: patch.defaultWorkspaceMode }
-      : {}),
     ...(patch.sidebarCollapsed !== undefined ? { sidebarCollapsed: patch.sidebarCollapsed } : {}),
   };
 }

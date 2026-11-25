@@ -107,11 +107,3 @@ export function getUserInitials(
     isMyanmar: false,
   };
 }
-
-/**
- * Formats a compact workspace option label for the user menu workspace `<Select>`.
- */
-export function formatWorkspaceOptionLabel(tenantName: string, workspaceMode: string): string {
-  const compactName = tenantName.replace(/\s*[—-]\s*(Demo Workspace|UAT Sandbox)$/i, "").trim();
-  return `${compactName || tenantName} (${workspaceMode})`;
-}

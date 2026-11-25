@@ -68,7 +68,7 @@ _(`v3.0.0` removes unused `.erp-glass-*` aliases. Every `.erp-mist-*` surface au
 ### Top Chrome Height Budget
 
 - `AdminUtilityBar` (`<header>`) keeps a single-row height budget **<= 72px** (`min-h-12` / `48px` target via `--erp-topbar-height: 3rem`) across all supported viewports.
-- Left brand cluster, live workspace badge (`LiveWorkspaceBadge`), `command-palette-trigger`, and the circular initials `header-user-menu-trigger` avatar button never overlap; `header-user-menu-popover` always renders within viewport bounds (consolidating profile navigation, workspace switching, display/layout/theme/locale preferences, and a modal-confirmed sign-out action via `sign-out-confirm-dialog`).
+- Left brand cluster, live workspace badge (`LiveWorkspaceBadge`), `command-palette-trigger`, and the circular initials `header-user-menu-trigger` avatar button never overlap; `header-user-menu-popover` always renders within viewport bounds (consolidating profile navigation, display/layout/theme/locale preferences, and a modal-confirmed sign-out action via `sign-out-confirm-dialog`).
 
 ### Navigation Shell Blueprints
 

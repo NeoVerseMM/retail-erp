@@ -18,9 +18,11 @@ describe("OpenAPI contract baseline", () => {
     expect(spec).toContain("/api/v1/auth/portal/login:");
     expect(spec).toContain("/api/v1/auth/refresh:");
     expect(spec).not.toContain("/api/v1/auth/staff/switch-tenant:");
+    expect(spec).not.toContain("/api/v1/settings/demo-workspace/reset");
     expect(spec).not.toContain("SwitchTenantDto:");
     expect(spec).not.toContain("PRE_TENANT_STAFF");
     expect(spec).not.toContain("requiresTenantSelection:");
+    expect(spec).not.toContain("defaultWorkspaceMode:");
     expect(spec).toContain("domainCode:");
     expect(spec).toContain("tenantCode:");
     expect(spec).toContain("/api/v1/branches:");

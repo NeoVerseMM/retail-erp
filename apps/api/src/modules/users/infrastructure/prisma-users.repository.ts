@@ -833,7 +833,6 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
           themeMode: "LIGHT",
           locale: "EN",
           tableDensity: "COMFORTABLE",
-          defaultWorkspaceMode: "LIVE",
           sidebarCollapsed: false,
         },
       });
@@ -842,7 +841,6 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         themeMode: row.themeMode,
         locale: row.locale,
         tableDensity: row.tableDensity,
-        defaultWorkspaceMode: row.defaultWorkspaceMode,
         sidebarCollapsed: row.sidebarCollapsed,
         updatedAt: row.updatedAt,
       };
@@ -864,9 +862,6 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
           ...(patch.themeMode !== undefined ? { themeMode: patch.themeMode } : {}),
           ...(patch.locale !== undefined ? { locale: patch.locale } : {}),
           ...(patch.tableDensity !== undefined ? { tableDensity: patch.tableDensity } : {}),
-          ...(patch.defaultWorkspaceMode !== undefined
-            ? { defaultWorkspaceMode: patch.defaultWorkspaceMode }
-            : {}),
           ...(patch.sidebarCollapsed !== undefined
             ? { sidebarCollapsed: patch.sidebarCollapsed }
             : {}),
@@ -877,7 +872,6 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
           themeMode: patch.themeMode ?? "LIGHT",
           locale: patch.locale ?? "EN",
           tableDensity: patch.tableDensity ?? "COMFORTABLE",
-          defaultWorkspaceMode: patch.defaultWorkspaceMode ?? "LIVE",
           sidebarCollapsed: patch.sidebarCollapsed ?? false,
         },
       });
@@ -886,7 +880,6 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         themeMode: row.themeMode,
         locale: row.locale,
         tableDensity: row.tableDensity,
-        defaultWorkspaceMode: row.defaultWorkspaceMode,
         sidebarCollapsed: row.sidebarCollapsed,
         updatedAt: row.updatedAt,
       };

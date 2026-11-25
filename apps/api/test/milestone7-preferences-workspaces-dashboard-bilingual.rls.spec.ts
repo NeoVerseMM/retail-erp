@@ -458,11 +458,11 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       themeMode: "LIGHT",
       locale: "EN",
       tableDensity: "COMFORTABLE",
-      defaultWorkspaceMode: "LIVE",
       sidebarCollapsed: false,
     });
+    expect(initialPrefsA.body).not.toHaveProperty("defaultWorkspaceMode");
 
-    // Update all 6 preference fields as STAFF (Owner A)
+    // Update all 5 active preference fields as STAFF (Owner A)
     const updatedPrefsA = await request(app.getHttpServer())
       .patch("/api/v1/users/me/preferences")
       .set("Authorization", `Bearer ${ownerAToken}`)
@@ -471,7 +471,6 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
         themeMode: "DARK",
         locale: "MY",
         tableDensity: "COMPACT",
-        defaultWorkspaceMode: "DEMO",
         sidebarCollapsed: true,
       })
       .expect(200);
@@ -480,9 +479,9 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       themeMode: "DARK",
       locale: "MY",
       tableDensity: "COMPACT",
-      defaultWorkspaceMode: "DEMO",
       sidebarCollapsed: true,
     });
+    expect(updatedPrefsA.body).not.toHaveProperty("defaultWorkspaceMode");
 
     // Verify persistence in platform.user_preferences and hydration in GET /api/v1/auth/me
     const dbRowA = await platformPool.query<{
@@ -490,10 +489,9 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       theme_mode: string;
       locale: string;
       table_density: string;
-      default_workspace_mode: string;
       sidebar_collapsed: boolean;
     }>(
-      `SELECT navigation_layout::text, theme_mode::text, locale::text, table_density::text, default_workspace_mode::text, sidebar_collapsed
+      `SELECT navigation_layout::text, theme_mode::text, locale::text, table_density::text, sidebar_collapsed
        FROM platform.user_preferences
        WHERE user_id = $1`,
       [ownerAUserId],
@@ -503,7 +501,6 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       theme_mode: "DARK",
       locale: "MY",
       table_density: "COMPACT",
-      default_workspace_mode: "DEMO",
       sidebar_collapsed: true,
     });
 
@@ -516,9 +513,9 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       themeMode: "DARK",
       locale: "MY",
       tableDensity: "COMPACT",
-      defaultWorkspaceMode: "DEMO",
       sidebarCollapsed: true,
     });
+    expect(authMeA.body.preferences).not.toHaveProperty("defaultWorkspaceMode");
 
     // Works for domain-authenticated multi-shop STAFF tokens cleanly
     const multiStaffGet = await request(app.getHttpServer())
@@ -564,7 +561,6 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       themeMode: "LIGHT",
       locale: "EN",
       tableDensity: "COMFORTABLE",
-      defaultWorkspaceMode: "LIVE",
       sidebarCollapsed: false,
     });
 
@@ -579,13 +575,21 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       locale: "EN",
     });
 
-    // Reject unknown fields (400) via forbidNonWhitelisted
+    // Reject unknown and removed workspace-switching fields (400) via forbidNonWhitelisted
     await request(app.getHttpServer())
       .patch("/api/v1/users/me/preferences")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .send({
         themeMode: "LIGHT",
         userId: ownerBUserId,
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .patch("/api/v1/users/me/preferences")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        defaultWorkspaceMode: "DEMO",
       })
       .expect(400);
 

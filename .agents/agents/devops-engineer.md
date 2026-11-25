@@ -32,7 +32,7 @@ Escalate permission expansion, identity/secret changes, production database migr
 
 - Maintain Docker Compose local stacks, multi-stage Dockerfiles (`apps/api`, `apps/web`), and environment templates (`.env.example`).
 - Maintain path-filtered GitHub Actions CI/CD workflows, security scanning, database migration release jobs, backup/PITR verification, and centralized logging/monitoring configs.
-- Enforce environment isolation (`retail_erp_dev`, `retail_erp_staging`, `retail_erp_prod`) and production deployment approval gates.
+- Enforce environment isolation (`duwunstar_platform_dev`/`duwunstardev`, `duwunstar_platform_uat`/`duwunstaruat`, `duwunstar_platform`/`duwunstar`) and production deployment approval gates.
 
 ## Task & File Boundaries
 

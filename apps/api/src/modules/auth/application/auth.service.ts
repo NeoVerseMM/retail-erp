@@ -28,7 +28,6 @@ import {
   type StaffMembershipSummary,
   type StaffUserRecord,
   type TenantSummaryRecord,
-  type WorkspaceModeValue,
 } from "../domain/auth.repository.js";
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -64,7 +63,6 @@ export interface SerializedUserPreferences {
   readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
   readonly locale: "EN" | "MY";
   readonly tableDensity: "COMFORTABLE" | "COMPACT";
-  readonly defaultWorkspaceMode: WorkspaceModeValue;
   readonly sidebarCollapsed: boolean;
   readonly updatedAt: string;
 }
@@ -934,7 +932,6 @@ export class AuthService {
       themeMode: "LIGHT",
       locale: "EN",
       tableDensity: "COMFORTABLE",
-      defaultWorkspaceMode: "LIVE",
       sidebarCollapsed: false,
       updatedAt: new Date(0).toISOString(),
     };
@@ -1050,7 +1047,6 @@ function serializeUserPreferences(pref: AuthUserPreferencesRecord): SerializedUs
     themeMode: pref.themeMode,
     locale: pref.locale,
     tableDensity: pref.tableDensity,
-    defaultWorkspaceMode: pref.defaultWorkspaceMode,
     sidebarCollapsed: pref.sidebarCollapsed,
     updatedAt: pref.updatedAt.toISOString(),
   };

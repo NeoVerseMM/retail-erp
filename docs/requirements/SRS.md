@@ -65,7 +65,7 @@ All tenant-specific catalog structures, unit conversions, numbering formats, dis
 ### 2.2 Explicit Out-of-Scope / Prohibited Items
 
 1. **No IMEI / Serial-Number Inventory**: Inventory is strictly quantity-based with unit conversions. Per-unit serial/IMEI tracking is excluded from initial scope.
-2. **No Dedicated Per-Customer Databases**: Shared-database multi-tenancy only (`platform` and `business` PostgreSQL schemas).
+2. **No Per-Customer Code Forks (`ADR-0012` Database Separation)**: Separate Platform DB + per-shop Business DBs routed via backend-controlled `platform.tenant_databases.db_key` aliases while preserving `tenant_id`, composite FKs, and `FORCE ROW LEVEL SECURITY` defense-in-depth inside `business`.
 3. **No Flutter Web**: Mobile (`apps/mobile`) targets iOS and Android only.
 4. **No Microservices**: Backend remains a NestJS modular monolith unless justified via a future ADR.
 5. **No Business Logic in Clients**: Next.js and Flutter act strictly as presentation/client consumers of the NestJS REST API.
@@ -77,11 +77,11 @@ All tenant-specific catalog structures, unit conversions, numbering formats, dis
 | Persona                        | Surface(s)                                 | Core Workflows                                                                                                               |
 | :----------------------------- | :----------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
 | **Platform Super-Admin**       | Platform Admin API (`retail-erp:platform`) | Tenant provisioning/bootstrap, subscription plan assignment, tenant suspension, platform audit inspection (MFA required).    |
-| **Shop Owner / Tenant Admin**  | Web Admin `(admin)` & Mobile               | Catalog, pricing, role/discount policies, purchases, reports, expenses, historical migration, user management.               |
-| **Cashier / Sales Clerk**      | Web Admin `(admin)` POS & Mobile           | POS checkout, parked carts, unit selection, customer lookup, payment collection, receipt printing, discounts within ceiling. |
-| **Inventory / Purchase Clerk** | Web Admin `(admin)` & Mobile               | Purchase receiving, stock adjustments, low-stock checks, Excel/CSV imports.                                                  |
+| **Shop Owner / Tenant Admin**  | Web Admin `(admin)`                        | Catalog, pricing, role/discount policies, purchases, reports, expenses, historical migration, user management.               |
+| **Cashier / Sales Clerk**      | Web Admin `(admin)` POS                    | POS checkout, parked carts, unit selection, customer lookup, payment collection, receipt printing, discounts within ceiling. |
+| **Inventory / Purchase Clerk** | Web Admin `(admin)`                        | Purchase receiving, stock adjustments, low-stock checks, Excel/CSV imports.                                                  |
 | **Accountant / Bookkeeper**    | Web Admin `(admin)`                        | Payment allocations, AR/AP reconciliation, expense tracking, financial reports, historical invoice entry.                    |
-| **Customer (Portal User)**     | Flutter Mobile App (`apps/mobile`)         | Phone + Passcode login to view own invoices, receipts, outstanding balance, and loyalty ledger.                              |
+| **Customer (Portal User)**     | Flutter Mobile App (`apps/mobile`)         | Phone + Passcode login (`TENANT_CODE`) to view own invoices, receipts, outstanding balance, and loyalty ledger.              |
 
 ---
 

@@ -57,14 +57,24 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     typeof config["JWT_ACCESS_SECRET"] === "string" ? config["JWT_ACCESS_SECRET"].trim() : "";
   const mfaKey =
     typeof config["MFA_ENCRYPTION_KEY"] === "string" ? config["MFA_ENCRYPTION_KEY"].trim() : "";
+  const isUnsafeDevToken = (val: string): boolean => {
+    const lower = val.toLowerCase();
+    return (
+      lower.includes("change_me") ||
+      lower.includes("dev-only") ||
+      lower.includes("dev_only") ||
+      lower.includes("ci-test") ||
+      lower.includes("ci_test")
+    );
+  };
 
   if (strictEnv) {
-    if (jwtSecret.length < 32 || jwtSecret.includes("CHANGE_ME")) {
+    if (jwtSecret.length < 32 || isUnsafeDevToken(jwtSecret)) {
       throw new Error(
         `JWT_ACCESS_SECRET must be at least 32 non-placeholder characters in ${nodeEnv}.`,
       );
     }
-    if (mfaKey.length < 32 || mfaKey.includes("CHANGE_ME")) {
+    if (mfaKey.length < 32 || isUnsafeDevToken(mfaKey)) {
       throw new Error(
         `MFA_ENCRYPTION_KEY must be at least 32 non-placeholder characters in ${nodeEnv}.`,
       );

@@ -19,6 +19,6 @@ labels: ["bug"]
 
 ## Environment
 
-- Surface (API / Web Admin / Web Portal / Mobile):
-- Environment (`retail_erp_dev` / `retail_erp_staging` / `retail_erp_prod`):
+- Surface (API / Web Admin / Customer Mobile):
+- Environment (`DEV (duwunstar_platform_dev / duwunstardev)` / `UAT (duwunstar_platform_uat / duwunstaruat)` / `PROD (duwunstar_platform / duwunstar)`):
 - Request ID (`x-request-id`) if applicable:

@@ -6,7 +6,7 @@
 
 ## 1. Security Objectives & Threat Model
 
-Retail ERP SaaS handles multi-tenant financial records, inventory balances, supplier/customer PII, and Customer Portal access inside a shared PostgreSQL database. Key threat vectors mitigated by design:
+Retail ERP SaaS handles multi-tenant financial records, inventory balances, supplier/customer PII, and Customer Portal access across physically separated Platform and per-shop Business PostgreSQL databases (`ADR-0012`) with tenant-scoped PostgreSQL RLS defense-in-depth. Key threat vectors mitigated by design:
 
 | Threat                                             | Primary Controls                                                                                                                                                                                                                                                                         |
 | :------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,7 +44,7 @@ Retail ERP SaaS handles multi-tenant financial records, inventory balances, supp
 - Refresh tokens (`7d`) are opaque high-entropy secrets stored as SHA-256 hashes (`platform.auth_refresh_tokens` for Staff/Platform; `business.customer_refresh_tokens` for Mobile Customer Portal) with **family rotation and reuse detection**.
 - **Web vs Mobile Transport**:
   - **Web Admin ERP (`apps/web`)**: Uses `HttpOnly; Secure; SameSite=Lax` staff session cookie (`__Host-staff_rt`) plus explicit `x-csrf-token` double-submit header and `Origin` / `Sec-Fetch-Site` validation on state-changing cookie requests.
-  - **Mobile (`apps/mobile` — Customer Portal & Staff Mobile)**: Uses `Authorization: Bearer` tokens + rotating refresh tokens stored in iOS Keychain / Android Keystore (`flutter_secure_storage`).
+  - **Mobile (`apps/mobile` — Customer Portal only, `ADR-0013`)**: Uses `Authorization: Bearer` tokens + rotating refresh tokens stored in iOS Keychain / Android Keystore (`flutter_secure_storage`).
 
 ---
 
@@ -62,8 +62,8 @@ Retail ERP SaaS handles multi-tenant financial records, inventory balances, supp
 ## 4. Database, API & Network Hardening
 
 - **PostgreSQL Role Separation**:
-  - `retail_erp_migrator`: Owns `platform` and `business` schemas; runs CI/CD Prisma migrations via `DIRECT_DATABASE_URL` only.
-  - `retail_erp_app`: `NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`; executes runtime queries via `DATABASE_URL`.
+  - `retail_erp_migrator`: Owns `platform` and `business` schemas; runs CI/CD Prisma migrations via `PLATFORM_DIRECT_DATABASE_URL` and `BUSINESS_DIRECT_DATABASE_URL` only.
+  - `retail_erp_app`: `NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`; executes runtime queries via `PLATFORM_DATABASE_URL` and backend-resolved `BUSINESS_DB_URL_<KEY>`.
 - **Least-Privilege `platform` & Append-Only Ledgers**:
   - `retail_erp_app` receives `SELECT` by default in `platform` plus targeted DML only on session/onboarding tables (`auth_refresh_tokens`, `platform_audit_logs` `INSERT` only).
   - `REVOKE UPDATE, DELETE` from `retail_erp_app` on `business.inventory_movements`, `business.loyalty_transactions`, `business.audit_logs`, and `platform.platform_audit_logs`.

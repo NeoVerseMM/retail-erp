@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { validateEnv } from "./env.validation.js";
+
+describe("validateEnv strict secret hardening", () => {
+  const baseStrictConfig = {
+    PLATFORM_DATABASE_URL:
+      "postgresql://retail_erp_app:app_pw@prod-db.internal:5432/duwunstar_platform",
+    DEFAULT_BUSINESS_DB_KEY: "duwunstar",
+    BUSINESS_DB_URL_DUWUNSTAR: "postgresql://retail_erp_app:app_pw@prod-db.internal:5432/duwunstar",
+    CORS_ORIGIN: "https://erp.example.com",
+    STORAGE_DRIVER: "s3",
+    S3_BUCKET: "duwunstar-erp-prod",
+    S3_REGION: "ap-southeast-1",
+    S3_ACCESS_KEY: "AKIA_PROD_EXAMPLE",
+    S3_SECRET_KEY: "s3-secret-prod-example",
+    JWT_ACCESS_SECRET: "8c2f4a6b9d1e3f5a7c0b2d4e6f8a1c3e",
+    MFA_ENCRYPTION_KEY: "3e1c9a7f5d3b1a8e6c4b2d0f9e7a5c3b",
+  };
+
+  it("accepts non-placeholder strong secrets in production", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...baseStrictConfig,
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects known dev-only and ci-test secret tokens in production and uat", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...baseStrictConfig,
+        MFA_ENCRYPTION_KEY: "dev-only-mfa-fallback-key-32-chars!!",
+      }),
+    ).toThrow(/MFA_ENCRYPTION_KEY/);
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "uat",
+        ...baseStrictConfig,
+        JWT_ACCESS_SECRET: "ci-test-jwt-access-secret-min-32-chars!!",
+      }),
+    ).toThrow(/JWT_ACCESS_SECRET/);
+  });
+});

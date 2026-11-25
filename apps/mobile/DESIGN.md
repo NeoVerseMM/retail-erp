@@ -119,34 +119,28 @@ No feature screen may invent bespoke card shells, custom buttons, unstyled text 
 
 ---
 
-## 6. Screen Architecture & Consistency Checklist
+## 6. Screen Architecture & Consistency Checklist (`ADR-0013`)
 
-1. **Authentication (`/login`, `/select-tenant`)**:
+1. **Authentication (`/login`)**:
    - Unified clean card layout centered inside `SafeArea` + scrollable viewport, with a quiet tinted storefront badge (`accentSoft` fill + `border` outline).
-   - `SegmentedButton` switching between **Customer Portal** (default per `ADR-0008`: Tenant Shop Code, Phone, Passcode) and **Staff Mode** (Work Email, Password), plus top-right Preferences button (`>= 48x48dp`) for pre-login language/theme preview.
-   - Tenant Workspace selection displays `name` + `nameSecondary` and `LIVE`/`UAT`/`DEMO` workspace badges.
+   - **Customer-Only Login (`Phone Number + Passcode`)** bound to build-configured `TENANT_CODE` (validated server-side; zero Domain Code input and zero Staff mode toggle per `ADR-0013`), plus top-right Preferences button (`>= 48x48dp`) for pre-login language/theme preview.
    - Shared `AppTextField`, `AppButton`, `AppErrorBanner`.
-2. **Customer Portal (`/portal/*` — Milestone 6B + 7)**:
+2. **Customer Portal (`/portal/*` — Milestone 6B + 7 + Phase 3 Cleanup)**:
    - AppBar displays shop name + customer code/name + Preferences button + sign-out button (`>= 48x48dp` targets with tooltips & semantic labels).
    - **Overview**: Bilingual shop & customer card, hero KPI `AppMetricTile` grid (Outstanding Balance, Loyalty Points, Credit Limit) + recent open invoices & quick actions.
    - **Invoices & Detail**: Localized filter chips (`All`, `Unpaid`, `Finalized`, `Migrated`, `Voided`), `AppCard` rows with localized `AppStatusBadge` + `AppMoneyText`, detail view with bilingual line-item snapshots, discounts, and payment allocations (`AppKeyValueRow`).
    - **Receipts & Detail**: Receipt number, payment method pill, amount, issued timestamp, bilingual tenant header, and allocated invoice breakdown.
    - **Loyalty**: Hero balance card, lifetime earned vs. redeemed `AppMetricTile`s, chronological transaction ledger (`EARN`, `REDEEM`, `CLAWBACK`, `EXPIRE`, `ADJUST`).
-3. **Staff Mobile (`/staff/*` — Milestone 6A + 7)**:
-   - AppBar displays shop name, active staff mode, Preferences button, Switch Shop button (when multi-workspace), and sign-out button (`>= 48x48dp`), paired with a persistent workspace indicator strip (`LIVE`, `UAT`, `DEMO` badge + tenant slug) distinguishing `duwun-star-demo` from `duwun-star`.
-   - **POS**: `AppOfflineSyncBanner` when queued offline checkouts exist (`Idempotency-Key` preserved across retries), bilingual branch & customer selectors, product search (`၀`/`ဝ` & `င့်`/`င့်` Myanmar equivalence) & quick add-to-cart with `AppBilingualName`, server `POST /api/v1/sales/calculate` summary card, tender picker (`CASH`, `BANK_TRANSFER`, `CARD`, `OTHER`, `CREDIT_ACCOUNT`), atomic checkout CTA.
-   - **Stock**: Product search (`၀`/`ဝ` & `င့်`/`င့်` Myanmar equivalence), `Low Stock Only` filter pill, bilingual product & branch names, per-branch on-hand / reorder / average cost tabular quantities, `AppStatusBadge` low-stock indicator, and modal bottom sheet stock adjustment (`Idempotency-Key`).
-   - **Invoices & Receipts**: Live tenant invoice & receipt lookup lists + detail sheets reusing the exact same ledger components (`AppCard`, `AppStatusBadge`, `AppMoneyText`, `AppKeyValueRow`, `AppBilingualName`).
 
 ---
 
-## 7. Server-Persisted Preferences Sync Contract (`ADR-0009`)
+## 7. Server-Persisted Preferences Sync Contract (`ADR-0009` + `ADR-0013`)
 
-- **Source of Truth**: PostgreSQL (`platform.user_preferences` for Staff; `business.customer_user_preferences` for Customer Portal), never local-only storage.
+- **Source of Truth**: PostgreSQL (`business.customer_user_preferences` for Customer Portal), never local-only storage.
 - **Hydration**:
-  - `AuthSession` (`/api/v1/auth/staff/login`, `/api/v1/auth/portal/login`, `/api/v1/auth/refresh`, `/api/v1/auth/staff/switch-tenant`, `/api/v1/auth/me`) hydrates `preferences` (Staff) and `portalPreferences` (Customer).
+  - `AuthSession` (`/api/v1/auth/portal/login`, `/api/v1/auth/refresh`, `/api/v1/auth/me`) hydrates `portalPreferences` (Customer).
   - `GET /api/v1/portal/me` (`PortalProfile.preferences`) keeps Customer Portal preferences synchronized on refresh.
 - **Optimistic Mutation & Rollback**:
   - `PreferencesController` applies theme (`LIGHT` | `DARK` | `SYSTEM`) and locale (`EN` | `MY`) optimistically and binds directly to `MaterialApp.router` (`themeMode`, `locale`, `AppTheme.light(locale:)`, `AppTheme.dark(locale:)`).
-  - Customer updates call `PATCH /api/v1/portal/me/preferences`; Staff updates call `PATCH /api/v1/users/me/preferences`.
+  - Customer updates call `PATCH /api/v1/portal/me/preferences`.
   - On network or API failure, `PreferencesController` rolls back cleanly to the last confirmed server state and exposes `errorMessage` via `AppErrorBanner`.

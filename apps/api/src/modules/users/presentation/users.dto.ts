@@ -26,7 +26,6 @@ const NAVIGATION_LAYOUTS = ["DRAWER", "TOP_MENU", "TILES"] as const;
 const THEME_MODES = ["LIGHT", "DARK", "SYSTEM"] as const;
 const APP_LOCALES = ["EN", "MY"] as const;
 const TABLE_DENSITIES = ["COMFORTABLE", "COMPACT"] as const;
-const WORKSPACE_MODES = ["LIVE", "UAT", "DEMO"] as const;
 
 export class UserPreferencesDto {
   @ApiProperty({ enum: NAVIGATION_LAYOUTS, example: "DRAWER" })
@@ -40,9 +39,6 @@ export class UserPreferencesDto {
 
   @ApiProperty({ enum: TABLE_DENSITIES, example: "COMFORTABLE" })
   readonly tableDensity!: (typeof TABLE_DENSITIES)[number];
-
-  @ApiProperty({ enum: WORKSPACE_MODES, example: "LIVE" })
-  readonly defaultWorkspaceMode!: (typeof WORKSPACE_MODES)[number];
 
   @ApiProperty({ example: false })
   readonly sidebarCollapsed!: boolean;
@@ -71,11 +67,6 @@ export class UpdateUserPreferencesDto {
   @IsOptional()
   @IsIn(TABLE_DENSITIES)
   readonly tableDensity?: (typeof TABLE_DENSITIES)[number];
-
-  @ApiPropertyOptional({ enum: WORKSPACE_MODES })
-  @IsOptional()
-  @IsIn(WORKSPACE_MODES)
-  readonly defaultWorkspaceMode?: (typeof WORKSPACE_MODES)[number];
 
   @ApiPropertyOptional()
   @IsOptional()

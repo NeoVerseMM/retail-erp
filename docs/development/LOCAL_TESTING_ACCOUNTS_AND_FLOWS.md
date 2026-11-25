@@ -1,13 +1,13 @@
 # Local Testing Accounts, Phone Setup & Testing Flow Guide
 
 > [!IMPORTANT]
-> This guide documents **seeded accounts** across the isolated `DEV`, `UAT`, and `PROD` database pairs (`ADR-0012` / `ADR-0013`) for Web ERP (`http://localhost:3000`) and Flutter Customer Mobile (`apps/mobile`). Never use dev credentials (`DevAdmin#2026!`, `246810`) in production deployments.
+> This guide documents **local development credentials** (`SEED_PROFILE=dev` on `duwunstar_platform_dev` + `duwunstardev`) for Web ERP (`http://localhost:3000`) and Flutter Customer Mobile (`apps/mobile`). Both `SEED_PROFILE=uat` and `SEED_PROFILE=prod` reject dev defaults (`DevAdmin#2026!`, `246810`, `JBSWY3DPEHPK3PXP`) and require explicit secrets in the target environment. Local DB testing is strictly distinct from deployed UAT acceptance and Production release verification.
 
 ---
 
-## 1. Quick Credentials Directory (`Duwun Star`)
+## 1. Quick Credentials Directory (`Duwun Star` — Local `DEV` Defaults Only)
 
-All seeded accounts share the dev password **`DevAdmin#2026!`** (staff, or `SEED_ADMIN_PASSWORD`) and passcode **`246810`** (customer, or `SEED_CUSTOMER_PASSCODE`).
+In `SEED_PROFILE=dev`, seeded accounts default to password **`DevAdmin#2026!`** (staff, or `SEED_ADMIN_PASSWORD`) and passcode **`246810`** (customer, or `SEED_CUSTOMER_PASSCODE`). On UAT and Production databases, operators inject environment-specific credentials via the secrets manager (`SEED_PROFILE=uat` / `SEED_PROFILE=prod`).
 
 ### 1.1 Staff & Admin Accounts (Web ERP `/login` ONLY — Requires `Domain Code`)
 

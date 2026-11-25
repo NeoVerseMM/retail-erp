@@ -75,13 +75,13 @@ Per [ADR-0008](../adr/ADR-0008-web-admin-only-and-mobile-customer-portal.md) (`O
 ```text
 apps/web/src/
 ├── app/
-│   ├── (auth)/          # Staff email/password login, password reset, tenant switch
+│   ├── (auth)/          # Staff Domain Code + email/password login, password reset
 │   └── (admin)/         # Staff ERP layout, sidebar, RBAC route guards (/admin/*)
 ├── features/
-│   ├── auth/            # Staff session & tenant-switch flows
+│   ├── auth/            # Staff Domain Code login & session flows
 │   └── admin/           # POS, inventory, purchases, customers, invoices, payments, reports
 ├── components/ui/       # Reusable shadcn/ui + Tailwind CSS 4 primitives
-├── lib/                 # Formatting helpers (MMK 0-decimal display), session cookies, API client setup
+├── lib/                 # Formatting helpers (2dp money / 1dp quantity display per ADR-0014), session cookies, API client setup
 └── providers/           # TanStack Query 5 client provider
 ```
 

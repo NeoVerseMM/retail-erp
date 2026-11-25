@@ -31,7 +31,6 @@ import type {
   NavigationLayout,
   TableDensity,
   ThemePreference,
-  WorkspaceMode,
 } from "@/providers/preferences-helpers";
 
 type NumberSequenceDto = components["schemas"]["NumberSequenceDto"];
@@ -1000,24 +999,6 @@ export default function AdminSettingsPage() {
                   >
                     <option value="COMFORTABLE">{t.settings.densityOptions.COMFORTABLE}</option>
                     <option value="COMPACT">{t.settings.densityOptions.COMPACT}</option>
-                  </Select>
-                </div>
-
-                <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="pref-default-ws">{t.settings.defaultWorkspaceLabel}</Label>
-                  <Select
-                    id="pref-default-ws"
-                    data-testid="pref-default-workspace"
-                    value={preferences.defaultWorkspaceMode}
-                    onChange={(e) =>
-                      void updatePreferences({
-                        defaultWorkspaceMode: e.target.value as WorkspaceMode,
-                      })
-                    }
-                  >
-                    <option value="LIVE">{t.settings.workspaceModeLive}</option>
-                    <option value="UAT">{t.settings.workspaceModeUat}</option>
-                    <option value="DEMO">{t.settings.workspaceModeDemo}</option>
                   </Select>
                 </div>
               </div>

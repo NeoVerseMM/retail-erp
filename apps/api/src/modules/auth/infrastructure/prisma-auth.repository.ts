@@ -68,7 +68,6 @@ function mapStaffUser(row: {
     themeMode: "LIGHT" | "DARK" | "SYSTEM";
     locale: "EN" | "MY";
     tableDensity: "COMFORTABLE" | "COMPACT";
-    defaultWorkspaceMode: WorkspaceModeValue;
     sidebarCollapsed: boolean;
     updatedAt: Date;
   } | null;
@@ -127,7 +126,6 @@ function mapStaffUser(row: {
           themeMode: row.preference.themeMode,
           locale: row.preference.locale,
           tableDensity: row.preference.tableDensity,
-          defaultWorkspaceMode: row.preference.defaultWorkspaceMode,
           sidebarCollapsed: row.preference.sidebarCollapsed,
           updatedAt: row.preference.updatedAt,
         }
@@ -924,7 +922,6 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           themeMode: "LIGHT",
           locale: "EN",
           tableDensity: "COMFORTABLE",
-          defaultWorkspaceMode: "LIVE",
           sidebarCollapsed: false,
         },
       });
@@ -933,7 +930,6 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         themeMode: row.themeMode,
         locale: row.locale,
         tableDensity: row.tableDensity,
-        defaultWorkspaceMode: row.defaultWorkspaceMode,
         sidebarCollapsed: row.sidebarCollapsed,
         updatedAt: row.updatedAt,
       };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatWorkspaceOptionLabel, getUserInitials } from "./user-initials";
+import { getUserInitials } from "./user-initials";
 
 describe("getUserInitials", () => {
   it("extracts two uppercase initials from multi-word Latin names", () => {
@@ -88,17 +88,5 @@ describe("getUserInitials", () => {
       initials: "U",
       isMyanmar: false,
     });
-  });
-});
-
-describe("formatWorkspaceOptionLabel", () => {
-  it("strips redundant Demo Workspace and UAT Sandbox suffixes while appending mode", () => {
-    expect(formatWorkspaceOptionLabel("Duwun Star — Demo Workspace", "DEMO")).toBe(
-      "Duwun Star (DEMO)",
-    );
-    expect(formatWorkspaceOptionLabel("Duwun Star - UAT Sandbox", "UAT")).toBe("Duwun Star (UAT)");
-    expect(formatWorkspaceOptionLabel("Duwun Star Electrical", "LIVE")).toBe(
-      "Duwun Star Electrical (LIVE)",
-    );
   });
 });
