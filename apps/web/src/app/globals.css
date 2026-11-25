@@ -573,7 +573,7 @@ dialog:not(.nav-drawer-dialog) {
   border: 1px solid var(--border-default);
 }
 
-dialog:modal:not(.nav-drawer-dialog):not(.drawer-dialog) {
+dialog:modal:not(.nav-drawer-dialog):not(.drawer-dialog):not(.pos-cart-sheet-dialog) {
   margin: auto;
   width: min(94vw, 42rem);
   max-height: 90dvh;
@@ -634,6 +634,20 @@ dialog.pos-cart-sheet-dialog:modal {
   overflow: hidden;
   padding: 0;
   box-shadow: var(--elevation-overlay);
+}
+
+@media (max-width: 639px) {
+  dialog.pos-cart-sheet-dialog:modal {
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
 }
 
 .pos-floating-bar {

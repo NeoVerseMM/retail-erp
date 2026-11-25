@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useNativeModalDialog } from "@/components/ui/use-native-modal-dialog";
@@ -51,7 +52,7 @@ export function PosCartSheet({
       {...closedByProps}
     >
       <div className="flex h-full min-h-0 min-w-0 flex-col bg-[var(--bg-surface-elevated)] text-[var(--text-primary)]">
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 py-2.5">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-2.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <h2
               id={headingId}
@@ -70,13 +71,14 @@ export function PosCartSheet({
             autoFocus
             data-testid="pos-cart-sheet-close"
             onClick={requestClose}
-            className="shrink-0"
+            className="h-9 shrink-0 gap-1 px-2.5 text-xs font-semibold sm:h-8"
           >
-            {closeLabel}
+            <ChevronLeft className="size-4 sm:hidden" aria-hidden="true" />
+            <span>{closeLabel}</span>
           </Button>
         </header>
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-hidden p-2.5">{children}</div>
+        <div className="min-h-0 min-w-0 flex-1 overflow-hidden p-0 sm:p-2.5">{children}</div>
       </div>
     </dialog>
   );
