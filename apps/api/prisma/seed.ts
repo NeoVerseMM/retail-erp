@@ -5,7 +5,14 @@ import { hash } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { v7 as uuidv7 } from "uuid";
-import { Prisma, PrismaClient, type WorkspaceMode } from "../src/generated/prisma/client.js";
+import {
+  PrismaClient as PlatformPrismaClient,
+  type WorkspaceMode,
+} from "../src/generated/prisma-platform/client.js";
+import {
+  Prisma as BusinessPrisma,
+  PrismaClient as BusinessPrismaClient,
+} from "../src/generated/prisma-business/client.js";
 import {
   CORE_PERMISSION_CATALOG,
   DEFAULT_SEQUENCE_TEMPLATES,
@@ -22,12 +29,40 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: resolve(currentDir, "../../../.env") });
 loadEnv({ path: resolve(currentDir, "../.env") });
 
-type TxClient = Prisma.TransactionClient;
+type TxClient = BusinessPrisma.TransactionClient;
+
+function extractDatabaseName(connectionUrl: string, fallback: string): string {
+  try {
+    const parsed = new URL(connectionUrl);
+    const dbName = parsed.pathname.replace(/^\/+/, "").trim();
+    return dbName.length > 0 ? dbName : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+type SeedProfile = "dev" | "uat" | "prod";
+
+function resolveSeedProfile(): SeedProfile {
+  const explicit = (process.env["SEED_PROFILE"] ?? "").trim().toLowerCase();
+  if (explicit === "dev" || explicit === "uat" || explicit === "prod") {
+    return explicit;
+  }
+  const nodeEnv = (process.env["NODE_ENV"] ?? "").trim().toLowerCase();
+  if (nodeEnv === "production") {
+    return "prod";
+  }
+  if (nodeEnv === "uat") {
+    return "uat";
+  }
+  return "dev";
+}
 
 interface DuwunStarStaffRefs {
+  readonly adminId: string;
   readonly ownerId: string;
-  readonly managerId: string;
-  readonly cashierId: string;
+  readonly managerId?: string;
+  readonly cashierId?: string;
 }
 
 interface DuwunStarMasterRefs {
@@ -100,14 +135,14 @@ const DUWUN_STAR_PRODUCTS: readonly DemoProductSpec[] = [
     categoryName: "ဝါယာနှင့် ကေဘယ်ကြိုးများ",
     brandName: "Duwun Copper",
     baseUnitCode: "MTR",
-    defaultSellingPrice: "1200.0000",
-    reorderLevel: "180.0000",
-    openingQty: "900.0000",
+    defaultSellingPrice: "1200.00",
+    reorderLevel: "180.0",
+    openingQty: "900.0",
     openingUnitCost: "950.0000",
     conversion: {
       unitCode: "ROLL",
-      factorToBase: "90.0000",
-      defaultUnitPrice: "102000.0000",
+      factorToBase: "90.0",
+      defaultUnitPrice: "102000.00",
       isDefaultSaleUnit: false,
       isDefaultPurchaseUnit: true,
     },
@@ -119,14 +154,14 @@ const DUWUN_STAR_PRODUCTS: readonly DemoProductSpec[] = [
     categoryName: "LED မီးအလင်းရောင်",
     brandName: "Philips Lighting",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "4800.0000",
-    reorderLevel: "24.0000",
-    openingQty: "120.0000",
+    defaultSellingPrice: "4800.00",
+    reorderLevel: "24.0",
+    openingQty: "120.0",
     openingUnitCost: "3600.0000",
     conversion: {
       unitCode: "BOX",
-      factorToBase: "12.0000",
-      defaultUnitPrice: "54000.0000",
+      factorToBase: "12.0",
+      defaultUnitPrice: "54000.00",
       isDefaultSaleUnit: false,
       isDefaultPurchaseUnit: true,
     },
@@ -138,9 +173,9 @@ const DUWUN_STAR_PRODUCTS: readonly DemoProductSpec[] = [
     categoryName: "မိန်းခလုတ်နှင့် ကာကွယ်ရေးပစ္စည်း",
     brandName: "Schneider Electric",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "18500.0000",
-    reorderLevel: "15.0000",
-    openingQty: "12.0000",
+    defaultSellingPrice: "18500.00",
+    reorderLevel: "15.0",
+    openingQty: "12.0",
     openingUnitCost: "14000.0000",
   },
   {
@@ -150,9 +185,9 @@ const DUWUN_STAR_PRODUCTS: readonly DemoProductSpec[] = [
     categoryName: "ပလပ်ခုံနှင့် ဆက်စပ်ပစ္စည်း",
     brandName: "Duwun Copper",
     baseUnitCode: "BOX",
-    defaultSellingPrice: "3500.0000",
-    reorderLevel: "20.0000",
-    openingQty: "80.0000",
+    defaultSellingPrice: "3500.00",
+    reorderLevel: "20.0",
+    openingQty: "80.0",
     openingUnitCost: "2500.0000",
   },
   {
@@ -162,9 +197,9 @@ const DUWUN_STAR_PRODUCTS: readonly DemoProductSpec[] = [
     categoryName: "ပလပ်ခုံနှင့် ဆက်စပ်ပစ္စည်း",
     brandName: "Panasonic Myanmar",
     baseUnitCode: "UNIT",
-    defaultSellingPrice: "16500.0000",
-    reorderLevel: "10.0000",
-    openingQty: "35.0000",
+    defaultSellingPrice: "16500.00",
+    reorderLevel: "10.0",
+    openingQty: "35.0",
     openingUnitCost: "12500.0000",
   },
   {
@@ -174,14 +209,14 @@ const DUWUN_STAR_PRODUCTS: readonly DemoProductSpec[] = [
     categoryName: "ပလပ်ခုံနှင့် ဆက်စပ်ပစ္စည်း",
     brandName: "Duwun Copper",
     baseUnitCode: "LEN",
-    defaultSellingPrice: "2800.0000",
-    reorderLevel: "50.0000",
-    openingQty: "200.0000",
+    defaultSellingPrice: "2800.00",
+    reorderLevel: "50.0",
+    openingQty: "200.0",
     openingUnitCost: "2100.0000",
     conversion: {
       unitCode: "BDL",
-      factorToBase: "25.0000",
-      defaultUnitPrice: "65000.0000",
+      factorToBase: "25.0",
+      defaultUnitPrice: "65000.00",
       isDefaultSaleUnit: false,
       isDefaultPurchaseUnit: true,
     },
@@ -193,9 +228,9 @@ const DUWUN_STAR_PRODUCTS: readonly DemoProductSpec[] = [
     categoryName: "မိန်းခလုတ်နှင့် ကာကွယ်ရေးပစ္စည်း",
     brandName: "Panasonic Myanmar",
     baseUnitCode: "PCS",
-    defaultSellingPrice: "3200.0000",
-    reorderLevel: "25.0000",
-    openingQty: "14.0000",
+    defaultSellingPrice: "3200.00",
+    reorderLevel: "25.0",
+    openingQty: "14.0",
     openingUnitCost: "2200.0000",
   },
 ];
@@ -218,7 +253,7 @@ function buildBilingualSnapshot(name: string, nameSecondary?: string | null): st
 }
 
 async function ensureStaffUserWithPreference(
-  prisma: PrismaClient,
+  platformPrisma: PlatformPrismaClient,
   input: {
     readonly email: string;
     readonly fullName: string;
@@ -226,7 +261,7 @@ async function ensureStaffUserWithPreference(
     readonly passwordHash: string;
   },
 ): Promise<string> {
-  const user = await prisma.user.upsert({
+  const user = await platformPrisma.user.upsert({
     where: { email: input.email },
     update: { fullName: input.fullName, phone: input.phone, isActive: true },
     create: {
@@ -240,7 +275,7 @@ async function ensureStaffUserWithPreference(
     },
   });
 
-  await prisma.userPreference.upsert({
+  await platformPrisma.userPreference.upsert({
     where: { userId: user.id },
     update: {},
     create: {
@@ -258,32 +293,40 @@ async function ensureStaffUserWithPreference(
 }
 
 async function seedDuwunStarWorkspaceBase(
-  prisma: PrismaClient,
+  platformPrisma: PlatformPrismaClient,
+  businessPrisma: BusinessPrismaClient,
   input: {
+    readonly domainCode: string;
     readonly slug: string;
     readonly name: string;
     readonly nameSecondary: string;
     readonly workspaceMode: WorkspaceMode;
     readonly planId: string;
+    readonly dbKey: string;
+    readonly databaseName: string;
     readonly staff: DuwunStarStaffRefs;
+    readonly includeCatalog: boolean;
+    readonly includeOperationalStaff: boolean;
     readonly sequenceMinimums?: Partial<Record<string, bigint>>;
   },
 ): Promise<DuwunStarMasterRefs> {
-  const tenant = await prisma.tenant.upsert({
+  const tenant = await platformPrisma.tenant.upsert({
     where: { slug: input.slug },
     update: {
+      domainCode: input.domainCode,
       name: input.name,
       nameSecondary: input.nameSecondary,
       workspaceMode: input.workspaceMode,
       organizationGroupSlug: DUWUN_STAR_ORG_GROUP,
       isArchivedWorkspace: false,
       defaultCurrency: "MMK",
-      currencyScale: 0,
+      currencyScale: 2,
       timezone: "Asia/Yangon",
       status: "ACTIVE",
     },
     create: {
       id: uuidv7(),
+      domainCode: input.domainCode,
       slug: input.slug,
       name: input.name,
       nameSecondary: input.nameSecondary,
@@ -291,17 +334,33 @@ async function seedDuwunStarWorkspaceBase(
       organizationGroupSlug: DUWUN_STAR_ORG_GROUP,
       isArchivedWorkspace: false,
       defaultCurrency: "MMK",
-      currencyScale: 0,
+      currencyScale: 2,
       timezone: "Asia/Yangon",
       status: "ACTIVE",
     },
   });
 
-  const existingSub = await prisma.subscription.findFirst({
+  await platformPrisma.tenantDatabase.upsert({
+    where: { tenantId: tenant.id },
+    update: {
+      dbKey: input.dbKey,
+      databaseName: input.databaseName,
+      status: "ACTIVE",
+    },
+    create: {
+      id: uuidv7(),
+      tenantId: tenant.id,
+      dbKey: input.dbKey,
+      databaseName: input.databaseName,
+      status: "ACTIVE",
+    },
+  });
+
+  const existingSub = await platformPrisma.subscription.findFirst({
     where: { tenantId: tenant.id, status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
   });
   if (!existingSub) {
-    await prisma.subscription.create({
+    await platformPrisma.subscription.create({
       data: {
         id: uuidv7(),
         tenantId: tenant.id,
@@ -312,7 +371,19 @@ async function seedDuwunStarWorkspaceBase(
     });
   }
 
-  const ownerMembership = await prisma.tenantMembership.upsert({
+  const adminMembership = await platformPrisma.tenantMembership.upsert({
+    where: { tenantId_userId: { tenantId: tenant.id, userId: input.staff.adminId } },
+    update: { isOwner: true, status: "ACTIVE" },
+    create: {
+      id: uuidv7(),
+      tenantId: tenant.id,
+      userId: input.staff.adminId,
+      isOwner: true,
+      status: "ACTIVE",
+    },
+  });
+
+  const ownerMembership = await platformPrisma.tenantMembership.upsert({
     where: { tenantId_userId: { tenantId: tenant.id, userId: input.staff.ownerId } },
     update: { isOwner: true, status: "ACTIVE" },
     create: {
@@ -324,31 +395,37 @@ async function seedDuwunStarWorkspaceBase(
     },
   });
 
-  const managerMembership = await prisma.tenantMembership.upsert({
-    where: { tenantId_userId: { tenantId: tenant.id, userId: input.staff.managerId } },
-    update: { isOwner: false, status: "ACTIVE" },
-    create: {
-      id: uuidv7(),
-      tenantId: tenant.id,
-      userId: input.staff.managerId,
-      isOwner: false,
-      status: "ACTIVE",
-    },
-  });
+  const managerMembership =
+    input.includeOperationalStaff && input.staff.managerId
+      ? await platformPrisma.tenantMembership.upsert({
+          where: { tenantId_userId: { tenantId: tenant.id, userId: input.staff.managerId } },
+          update: { isOwner: false, status: "ACTIVE" },
+          create: {
+            id: uuidv7(),
+            tenantId: tenant.id,
+            userId: input.staff.managerId,
+            isOwner: false,
+            status: "ACTIVE",
+          },
+        })
+      : null;
 
-  const cashierMembership = await prisma.tenantMembership.upsert({
-    where: { tenantId_userId: { tenantId: tenant.id, userId: input.staff.cashierId } },
-    update: { isOwner: false, status: "ACTIVE" },
-    create: {
-      id: uuidv7(),
-      tenantId: tenant.id,
-      userId: input.staff.cashierId,
-      isOwner: false,
-      status: "ACTIVE",
-    },
-  });
+  const cashierMembership =
+    input.includeOperationalStaff && input.staff.cashierId
+      ? await platformPrisma.tenantMembership.upsert({
+          where: { tenantId_userId: { tenantId: tenant.id, userId: input.staff.cashierId } },
+          update: { isOwner: false, status: "ACTIVE" },
+          create: {
+            id: uuidv7(),
+            tenantId: tenant.id,
+            userId: input.staff.cashierId,
+            isOwner: false,
+            status: "ACTIVE",
+          },
+        })
+      : null;
 
-  return prisma.$transaction(
+  return businessPrisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${tenant.id}, true), set_config('app.actor_type', 'SYSTEM', true)`;
 
@@ -456,11 +533,16 @@ async function seedDuwunStarWorkspaceBase(
         }
       }
 
-      const roleAssignments: ReadonlyArray<{ membershipId: string; roleName: string }> = [
+      const roleAssignments: Array<{ membershipId: string; roleName: string }> = [
+        { membershipId: adminMembership.id, roleName: "Owner" },
         { membershipId: ownerMembership.id, roleName: "Owner" },
-        { membershipId: managerMembership.id, roleName: "Manager" },
-        { membershipId: cashierMembership.id, roleName: "Cashier" },
       ];
+      if (managerMembership) {
+        roleAssignments.push({ membershipId: managerMembership.id, roleName: "Manager" });
+      }
+      if (cashierMembership) {
+        roleAssignments.push({ membershipId: cashierMembership.id, roleName: "Cashier" });
+      }
       for (const item of roleAssignments) {
         const roleId = roleIdMap.get(item.roleName);
         if (!roleId) continue;
@@ -487,12 +569,12 @@ async function seedDuwunStarWorkspaceBase(
 
       await tx.setting.upsert({
         where: { tenantId_key: { tenantId: tenant.id, key: "finance.currency" } },
-        update: { value: { currency: "MMK", scale: 0 } },
+        update: { value: { currency: "MMK", scale: 2 } },
         create: {
           id: uuidv7(),
           tenantId: tenant.id,
           key: "finance.currency",
-          value: { currency: "MMK", scale: 0 },
+          value: { currency: "MMK", scale: 2 },
           updatedById: input.staff.ownerId,
         },
       });
@@ -511,12 +593,12 @@ async function seedDuwunStarWorkspaceBase(
 
       await tx.setting.upsert({
         where: { tenantId_key: { tenantId: tenant.id, key: "inventory.quantity_scale" } },
-        update: {},
+        update: { value: { scale: 1 } },
         create: {
           id: uuidv7(),
           tenantId: tenant.id,
           key: "inventory.quantity_scale",
-          value: { scale: 2 },
+          value: { scale: 1 },
           updatedById: input.staff.ownerId,
         },
       });
@@ -542,7 +624,7 @@ async function seedDuwunStarWorkspaceBase(
             id: uuidv7(),
             tenantId: tenant.id,
             key: "shop.profile",
-            value: DUWUN_STAR_DEFAULT_SHOP_PROFILE as unknown as Prisma.InputJsonValue,
+            value: DUWUN_STAR_DEFAULT_SHOP_PROFILE as unknown as BusinessPrisma.InputJsonValue,
             updatedById: input.staff.ownerId,
           },
         });
@@ -573,7 +655,7 @@ async function seedDuwunStarWorkspaceBase(
               value: {
                 ...record,
                 tagline: DUWUN_STAR_DEFAULT_SHOP_PROFILE.tagline,
-              } as unknown as Prisma.InputJsonValue,
+              } as unknown as BusinessPrisma.InputJsonValue,
               updatedById: input.staff.ownerId,
             },
           });
@@ -665,122 +747,125 @@ async function seedDuwunStarWorkspaceBase(
       }
 
       const categoryIds = new Map<string, string>();
-      for (const cat of DUWUN_STAR_CATEGORIES) {
-        const existingCat = await tx.category.findFirst({
-          where: { tenantId: tenant.id, parentId: null, name: cat.name },
-        });
-        const catRow = existingCat
-          ? await tx.category.update({
-              where: { id: existingCat.id },
-              data: { nameSecondary: cat.nameSecondary, isActive: true },
-            })
-          : await tx.category.create({
-              data: {
-                id: uuidv7(),
-                tenantId: tenant.id,
-                parentId: null,
-                name: cat.name,
-                nameSecondary: cat.nameSecondary,
-                isActive: true,
-              },
-            });
-        categoryIds.set(cat.name, catRow.id);
-      }
-
       const brandIds = new Map<string, string>();
-      for (const brand of DUWUN_STAR_BRANDS) {
-        const brandRow = await tx.brand.upsert({
-          where: { tenantId_name: { tenantId: tenant.id, name: brand.name } },
-          update: { nameSecondary: brand.nameSecondary, isActive: true },
-          create: {
-            id: uuidv7(),
-            tenantId: tenant.id,
-            name: brand.name,
-            nameSecondary: brand.nameSecondary,
-            isActive: true,
-          },
-        });
-        brandIds.set(brand.name, brandRow.id);
-      }
-
       const productIds = new Map<string, string>();
-      for (const spec of DUWUN_STAR_PRODUCTS) {
-        const baseUnitId = unitIds.get(spec.baseUnitCode)!;
-        const productRow = await tx.product.upsert({
-          where: { tenantId_sku: { tenantId: tenant.id, sku: spec.sku } },
-          update: {
-            name: spec.name,
-            nameSecondary: spec.nameSecondary,
-            categoryId: categoryIds.get(spec.categoryName) ?? null,
-            brandId: brandIds.get(spec.brandName) ?? null,
-            baseUnitId,
-            defaultSellingPrice: spec.defaultSellingPrice,
-            reorderLevel: spec.reorderLevel,
-            isActive: true,
-          },
-          create: {
-            id: uuidv7(),
-            tenantId: tenant.id,
-            sku: spec.sku,
-            name: spec.name,
-            nameSecondary: spec.nameSecondary,
-            categoryId: categoryIds.get(spec.categoryName) ?? null,
-            brandId: brandIds.get(spec.brandName) ?? null,
-            baseUnitId,
-            defaultSellingPrice: spec.defaultSellingPrice,
-            averageCost: "0.0000",
-            taxRate: "0.00",
-            isTaxExempt: false,
-            reorderLevel: spec.reorderLevel,
-            isActive: true,
-          },
-        });
-        productIds.set(spec.sku, productRow.id);
+      const expenseCategoryIds = new Map<string, string>();
 
-        if (spec.conversion) {
-          const convUnitId = unitIds.get(spec.conversion.unitCode)!;
-          await tx.productUnitConversion.upsert({
-            where: {
-              tenantId_productId_unitId: {
-                tenantId: tenant.id,
-                productId: productRow.id,
-                unitId: convUnitId,
-              },
+      if (input.includeCatalog) {
+        for (const cat of DUWUN_STAR_CATEGORIES) {
+          const existingCat = await tx.category.findFirst({
+            where: { tenantId: tenant.id, parentId: null, name: cat.name },
+          });
+          const catRow = existingCat
+            ? await tx.category.update({
+                where: { id: existingCat.id },
+                data: { nameSecondary: cat.nameSecondary, isActive: true },
+              })
+            : await tx.category.create({
+                data: {
+                  id: uuidv7(),
+                  tenantId: tenant.id,
+                  parentId: null,
+                  name: cat.name,
+                  nameSecondary: cat.nameSecondary,
+                  isActive: true,
+                },
+              });
+          categoryIds.set(cat.name, catRow.id);
+        }
+
+        for (const brand of DUWUN_STAR_BRANDS) {
+          const brandRow = await tx.brand.upsert({
+            where: { tenantId_name: { tenantId: tenant.id, name: brand.name } },
+            update: { nameSecondary: brand.nameSecondary, isActive: true },
+            create: {
+              id: uuidv7(),
+              tenantId: tenant.id,
+              name: brand.name,
+              nameSecondary: brand.nameSecondary,
+              isActive: true,
             },
+          });
+          brandIds.set(brand.name, brandRow.id);
+        }
+
+        for (const spec of DUWUN_STAR_PRODUCTS) {
+          const baseUnitId = unitIds.get(spec.baseUnitCode)!;
+          const productRow = await tx.product.upsert({
+            where: { tenantId_sku: { tenantId: tenant.id, sku: spec.sku } },
             update: {
-              factorToBase: spec.conversion.factorToBase,
-              defaultUnitPrice: spec.conversion.defaultUnitPrice,
-              isDefaultSaleUnit: spec.conversion.isDefaultSaleUnit,
-              isDefaultPurchaseUnit: spec.conversion.isDefaultPurchaseUnit,
+              name: spec.name,
+              nameSecondary: spec.nameSecondary,
+              categoryId: categoryIds.get(spec.categoryName) ?? null,
+              brandId: brandIds.get(spec.brandName) ?? null,
+              baseUnitId,
+              defaultSellingPrice: spec.defaultSellingPrice,
+              reorderLevel: spec.reorderLevel,
+              isActive: true,
             },
             create: {
               id: uuidv7(),
               tenantId: tenant.id,
-              productId: productRow.id,
-              unitId: convUnitId,
-              factorToBase: spec.conversion.factorToBase,
-              defaultUnitPrice: spec.conversion.defaultUnitPrice,
-              isDefaultSaleUnit: spec.conversion.isDefaultSaleUnit,
-              isDefaultPurchaseUnit: spec.conversion.isDefaultPurchaseUnit,
+              sku: spec.sku,
+              name: spec.name,
+              nameSecondary: spec.nameSecondary,
+              categoryId: categoryIds.get(spec.categoryName) ?? null,
+              brandId: brandIds.get(spec.brandName) ?? null,
+              baseUnitId,
+              defaultSellingPrice: spec.defaultSellingPrice,
+              averageCost: "0.0000",
+              taxRate: "0.00",
+              isTaxExempt: false,
+              reorderLevel: spec.reorderLevel,
+              isActive: true,
             },
           });
-        }
-      }
+          productIds.set(spec.sku, productRow.id);
 
-      const expenseCategoryIds = new Map<string, string>();
-      for (const expCat of DUWUN_STAR_EXPENSE_CATEGORIES) {
-        const expCatRow = await tx.expenseCategory.upsert({
-          where: { tenantId_name: { tenantId: tenant.id, name: expCat.name } },
-          update: { nameSecondary: expCat.nameSecondary, isActive: true },
-          create: {
-            id: uuidv7(),
-            tenantId: tenant.id,
-            name: expCat.name,
-            nameSecondary: expCat.nameSecondary,
-            isActive: true,
-          },
-        });
-        expenseCategoryIds.set(expCat.name, expCatRow.id);
+          if (spec.conversion) {
+            const convUnitId = unitIds.get(spec.conversion.unitCode)!;
+            await tx.productUnitConversion.upsert({
+              where: {
+                tenantId_productId_unitId: {
+                  tenantId: tenant.id,
+                  productId: productRow.id,
+                  unitId: convUnitId,
+                },
+              },
+              update: {
+                factorToBase: spec.conversion.factorToBase,
+                defaultUnitPrice: spec.conversion.defaultUnitPrice,
+                isDefaultSaleUnit: spec.conversion.isDefaultSaleUnit,
+                isDefaultPurchaseUnit: spec.conversion.isDefaultPurchaseUnit,
+              },
+              create: {
+                id: uuidv7(),
+                tenantId: tenant.id,
+                productId: productRow.id,
+                unitId: convUnitId,
+                factorToBase: spec.conversion.factorToBase,
+                defaultUnitPrice: spec.conversion.defaultUnitPrice,
+                isDefaultSaleUnit: spec.conversion.isDefaultSaleUnit,
+                isDefaultPurchaseUnit: spec.conversion.isDefaultPurchaseUnit,
+              },
+            });
+          }
+        }
+
+        for (const expCat of DUWUN_STAR_EXPENSE_CATEGORIES) {
+          const expCatRow = await tx.expenseCategory.upsert({
+            where: { tenantId_name: { tenantId: tenant.id, name: expCat.name } },
+            update: { nameSecondary: expCat.nameSecondary, isActive: true },
+            create: {
+              id: uuidv7(),
+              tenantId: tenant.id,
+              name: expCat.name,
+              nameSecondary: expCat.nameSecondary,
+              isActive: true,
+            },
+          });
+          expenseCategoryIds.set(expCat.name, expCatRow.id);
+        }
       }
 
       return {
@@ -807,7 +892,7 @@ async function seedContractorCustomer(
       nameSecondary: "U Kyaw Min Electrical Contractor",
       phone: "09400000001",
       address: "No. 15, Hledan Street, Kamayut, Yangon",
-      creditLimit: "3000000.0000",
+      creditLimit: "3000000.00",
       isWalkIn: false,
       isActive: true,
     },
@@ -819,7 +904,7 @@ async function seedContractorCustomer(
       nameSecondary: "U Kyaw Min Electrical Contractor",
       phone: "09400000001",
       address: "No. 15, Hledan Street, Kamayut, Yangon",
-      creditLimit: "3000000.0000",
+      creditLimit: "3000000.00",
       isWalkIn: false,
       isActive: true,
     },
@@ -909,7 +994,7 @@ async function seedOpeningStockIdempotently(
           branchId: refs.mainBranchId,
           productId,
           quantityOnHand: spec.openingQty,
-          reservedQuantity: "0.0000",
+          reservedQuantity: "0.0",
         },
       });
 
@@ -949,23 +1034,6 @@ async function seedOpeningStockIdempotently(
   }
 
   return balances;
-}
-
-async function seedDuwunStarUatTransactions(
-  prisma: PrismaClient,
-  refs: DuwunStarMasterRefs,
-  staff: DuwunStarStaffRefs,
-  passcodeHash: string | undefined,
-): Promise<void> {
-  const yearKey = new Date().getUTCFullYear().toString();
-  await prisma.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${refs.tenantId}, true), set_config('app.actor_type', 'SYSTEM', true)`;
-      await seedContractorCustomer(tx, refs.tenantId, passcodeHash);
-      await seedOpeningStockIdempotently(tx, refs, staff.ownerId, yearKey, daysAgo(7));
-    },
-    { timeout: 30000, maxWait: 10000 },
-  );
 }
 
 interface DemoInvoiceLineInput {
@@ -1074,12 +1142,12 @@ async function seedDemoInvoiceIdempotently(
       issuedAt: input.issuedAt,
       dueAt: input.dueAt,
       subtotal: input.grandTotal,
-      discountTotal: "0.0000",
-      taxTotal: "0.0000",
+      discountTotal: "0.00",
+      taxTotal: "0.00",
       grandTotal: input.grandTotal,
-      paidTotal: "0.0000",
-      creditedTotal: "0.0000",
-      returnedTotal: "0.0000",
+      paidTotal: "0.00",
+      creditedTotal: "0.00",
+      returnedTotal: "0.00",
       outstandingAmount: input.grandTotal,
       notes: input.notes,
       createdById: input.cashierId,
@@ -1103,16 +1171,16 @@ async function seedDemoInvoiceIdempotently(
         baseQuantity: line.baseQuantity,
         catalogUnitPrice: line.unitPrice,
         actualUnitPrice: line.unitPrice,
-        discountAmount: "0.0000",
+        discountAmount: "0.00",
         taxRate: "0.00",
-        taxAmount: "0.0000",
+        taxAmount: "0.00",
         lineTotal: line.lineTotal,
       },
     });
 
     const currentBal = balances.get(line.sku) ?? 0;
     const delta = Number(line.baseQuantity);
-    const nextBal = (currentBal - delta).toFixed(4);
+    const nextBal = (currentBal - delta).toFixed(1);
     balances.set(line.sku, Number(nextBal));
 
     await tx.inventory.update({
@@ -1133,7 +1201,7 @@ async function seedDemoInvoiceIdempotently(
         branchId: refs.mainBranchId,
         productId,
         movementType: "SALE_OUT",
-        quantityDelta: (-delta).toFixed(4),
+        quantityDelta: (-delta).toFixed(1),
         balanceAfter: nextBal,
         unitCost: spec.openingUnitCost,
         referenceType: "INVOICE",
@@ -1167,7 +1235,7 @@ async function seedDemoInvoiceIdempotently(
         paymentNumber: input.payment.paymentNumber,
         paymentMethod: input.payment.paymentMethod,
         amount: input.payment.amount,
-        unallocatedAmount: "0.0000",
+        unallocatedAmount: "0.00",
         status: "POSTED",
         paidAt: input.payment.paidAt,
         referenceNo: input.payment.referenceNo ?? null,
@@ -1209,13 +1277,17 @@ async function seedDemoInvoiceIdempotently(
 }
 
 async function seedDuwunStarDemoTransactions(
-  prisma: PrismaClient,
+  businessPrisma: BusinessPrismaClient,
   refs: DuwunStarMasterRefs,
-  staff: DuwunStarStaffRefs,
+  staff: {
+    readonly ownerId: string;
+    readonly managerId: string;
+    readonly cashierId: string;
+  },
   passcodeHash: string | undefined,
 ): Promise<void> {
   const yearKey = new Date().getUTCFullYear().toString();
-  await prisma.$transaction(
+  await businessPrisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${refs.tenantId}, true), set_config('app.actor_type', 'SYSTEM', true)`;
 
@@ -1249,6 +1321,60 @@ async function seedDuwunStarDemoTransactions(
         },
       });
 
+      const supplierProductSeeds: ReadonlyArray<{
+        readonly sku: string;
+        readonly supplierProductCode: string;
+        readonly lastPurchasePrice: string;
+        readonly leadTimeDays: number;
+      }> = [
+        {
+          sku: "DW-CBL-25",
+          supplierProductCode: "YCE-CBL-25",
+          lastPurchasePrice: "950.0000",
+          leadTimeDays: 3,
+        },
+        {
+          sku: "DW-LED-12W",
+          supplierProductCode: "YCE-LED-12W",
+          lastPurchasePrice: "3600.0000",
+          leadTimeDays: 2,
+        },
+      ];
+
+      for (const link of supplierProductSeeds) {
+        const productId = refs.productIds.get(link.sku);
+        if (!productId) {
+          continue;
+        }
+        await tx.supplierProduct.upsert({
+          where: {
+            tenantId_supplierId_productId: {
+              tenantId: refs.tenantId,
+              supplierId: supplier.id,
+              productId,
+            },
+          },
+          update: {
+            supplierProductCode: link.supplierProductCode,
+            lastPurchasePrice: link.lastPurchasePrice,
+            isPreferred: true,
+            leadTimeDays: link.leadTimeDays,
+            isActive: true,
+          },
+          create: {
+            id: uuidv7(),
+            tenantId: refs.tenantId,
+            supplierId: supplier.id,
+            productId,
+            supplierProductCode: link.supplierProductCode,
+            lastPurchasePrice: link.lastPurchasePrice,
+            isPreferred: true,
+            leadTimeDays: link.leadTimeDays,
+            isActive: true,
+          },
+        });
+      }
+
       const balances = await seedOpeningStockIdempotently(
         tx,
         refs,
@@ -1257,13 +1383,17 @@ async function seedDuwunStarDemoTransactions(
         daysAgo(8),
       );
 
-      // Received Purchase Order + partial supplier payment (idempotent check first)
+      // Received Purchase Order + Normalized GRN + Supplier Invoice + partial AP payment
       const purchaseNumber = formatDocNumber("PO-", yearKey, 1);
       const existingPurchase = await tx.purchase.findUnique({
         where: { tenantId_purchaseNumber: { tenantId: refs.tenantId, purchaseNumber } },
       });
       if (!existingPurchase) {
         const purchaseId = uuidv7();
+        const cablePurchaseItemId = uuidv7();
+        const ledPurchaseItemId = uuidv7();
+        const goodsReceiptId = uuidv7();
+        const supplierInvoiceId = uuidv7();
         const poTime = daysAgo(6);
         const cableId = refs.productIds.get("DW-CBL-25")!;
         const ledId = refs.productIds.get("DW-LED-12W")!;
@@ -1280,12 +1410,14 @@ async function seedDuwunStarDemoTransactions(
             dueAt: daysFromNow(8),
             receivedAt: poTime,
             receivedById: staff.managerId,
-            subtotal: "600300.0000",
-            discountAmount: "0.0000",
-            taxTotal: "0.0000",
-            totalAmount: "600300.0000",
-            paidAmount: "400000.0000",
-            outstandingAmount: "200300.0000",
+            subtotal: "600300.00",
+            discountAmount: "0.00",
+            taxTotal: "0.00",
+            totalAmount: "600300.00",
+            paidAmount: "400000.00",
+            returnedAmount: "0.00",
+            creditedAmount: "0.00",
+            outstandingAmount: "200300.00",
             notes: "Restock copper cable & 12W LED bulbs",
             createdById: staff.managerId,
             createdAt: poTime,
@@ -1295,34 +1427,112 @@ async function seedDuwunStarDemoTransactions(
         await tx.purchaseItem.createMany({
           data: [
             {
-              id: uuidv7(),
+              id: cablePurchaseItemId,
               tenantId: refs.tenantId,
               purchaseId,
               productId: cableId,
               unitId: refs.unitIds.get("ROLL")!,
-              orderedQuantity: "5.0000",
-              receivedQuantity: "5.0000",
-              conversionFactor: "90.0000",
-              baseQuantity: "450.0000",
-              unitCost: "85500.0000",
-              taxAmount: "0.0000",
-              lineTotal: "427500.0000",
+              orderedQuantity: "5.0",
+              receivedQuantity: "5.0",
+              returnedQuantity: "0.0",
+              conversionFactor: "90.0",
+              baseQuantity: "450.0",
+              unitCost: "85500.00",
+              taxAmount: "0.00",
+              lineTotal: "427500.00",
             },
             {
-              id: uuidv7(),
+              id: ledPurchaseItemId,
               tenantId: refs.tenantId,
               purchaseId,
               productId: ledId,
               unitId: refs.unitIds.get("BOX")!,
-              orderedQuantity: "4.0000",
-              receivedQuantity: "4.0000",
-              conversionFactor: "12.0000",
-              baseQuantity: "48.0000",
-              unitCost: "43200.0000",
-              taxAmount: "0.0000",
-              lineTotal: "172800.0000",
+              orderedQuantity: "4.0",
+              receivedQuantity: "4.0",
+              returnedQuantity: "0.0",
+              conversionFactor: "12.0",
+              baseQuantity: "48.0",
+              unitCost: "43200.00",
+              taxAmount: "0.00",
+              lineTotal: "172800.00",
             },
           ],
+        });
+
+        await tx.goodsReceipt.create({
+          data: {
+            id: goodsReceiptId,
+            tenantId: refs.tenantId,
+            branchId: refs.mainBranchId,
+            purchaseId,
+            supplierId: supplier.id,
+            receiptNumber: formatDocNumber("GRN-", yearKey, 1),
+            receivedAt: poTime,
+            receivedById: staff.managerId,
+            notes: "Initial copper cable & LED stock receipt",
+            createdAt: poTime,
+          },
+        });
+
+        await tx.goodsReceiptItem.createMany({
+          data: [
+            {
+              id: uuidv7(),
+              tenantId: refs.tenantId,
+              goodsReceiptId,
+              purchaseItemId: cablePurchaseItemId,
+              productId: cableId,
+              unitId: refs.unitIds.get("ROLL")!,
+              receivedQuantity: "5.0",
+              conversionFactor: "90.0",
+              baseQuantity: "450.0",
+              unitCost: "85500.00",
+              baseUnitCost: "950.0000",
+              lineTotal: "427500.00",
+              createdAt: poTime,
+            },
+            {
+              id: uuidv7(),
+              tenantId: refs.tenantId,
+              goodsReceiptId,
+              purchaseItemId: ledPurchaseItemId,
+              productId: ledId,
+              unitId: refs.unitIds.get("BOX")!,
+              receivedQuantity: "4.0",
+              conversionFactor: "12.0",
+              baseQuantity: "48.0",
+              unitCost: "43200.00",
+              baseUnitCost: "3600.0000",
+              lineTotal: "172800.00",
+              createdAt: poTime,
+            },
+          ],
+        });
+
+        await tx.supplierInvoice.create({
+          data: {
+            id: supplierInvoiceId,
+            tenantId: refs.tenantId,
+            branchId: refs.mainBranchId,
+            supplierId: supplier.id,
+            purchaseId,
+            goodsReceiptId,
+            invoiceNumber: formatDocNumber("SINV-", yearKey, 1),
+            supplierReferenceNo: "YCE-INV-2026-001",
+            status: "PARTIALLY_PAID",
+            invoiceDate: poTime,
+            dueDate: daysFromNow(8),
+            subtotal: "600300.00",
+            discountAmount: "0.00",
+            taxTotal: "0.00",
+            totalAmount: "600300.00",
+            paidAmount: "400000.00",
+            creditedAmount: "0.00",
+            outstandingAmount: "200300.00",
+            notes: "Vendor commercial bill matched against initial GRN",
+            createdById: staff.managerId,
+            createdAt: poTime,
+          },
         });
 
         await tx.purchasePayment.create({
@@ -1331,8 +1541,9 @@ async function seedDuwunStarDemoTransactions(
             tenantId: refs.tenantId,
             purchaseId,
             supplierId: supplier.id,
+            supplierInvoiceId,
             paymentMethod: "BANK_TRANSFER",
-            amount: "400000.0000",
+            amount: "400000.00",
             paidAt: poTime,
             referenceNo: "CB-SUP-77102",
             notes: "Partial deposit on goods receipt",
@@ -1341,7 +1552,7 @@ async function seedDuwunStarDemoTransactions(
           },
         });
 
-        const nextCableBal = ((balances.get("DW-CBL-25") ?? 0) + 450).toFixed(4);
+        const nextCableBal = ((balances.get("DW-CBL-25") ?? 0) + 450).toFixed(1);
         balances.set("DW-CBL-25", Number(nextCableBal));
         await tx.inventory.update({
           where: {
@@ -1360,7 +1571,7 @@ async function seedDuwunStarDemoTransactions(
             branchId: refs.mainBranchId,
             productId: cableId,
             movementType: "PURCHASE_IN",
-            quantityDelta: "450.0000",
+            quantityDelta: "450.0",
             balanceAfter: nextCableBal,
             unitCost: "950.0000",
             referenceType: "PURCHASE",
@@ -1370,7 +1581,7 @@ async function seedDuwunStarDemoTransactions(
           },
         });
 
-        const nextLedBal = ((balances.get("DW-LED-12W") ?? 0) + 48).toFixed(4);
+        const nextLedBal = ((balances.get("DW-LED-12W") ?? 0) + 48).toFixed(1);
         balances.set("DW-LED-12W", Number(nextLedBal));
         await tx.inventory.update({
           where: {
@@ -1389,7 +1600,7 @@ async function seedDuwunStarDemoTransactions(
             branchId: refs.mainBranchId,
             productId: ledId,
             movementType: "PURCHASE_IN",
-            quantityDelta: "48.0000",
+            quantityDelta: "48.0",
             balanceAfter: nextLedBal,
             unitCost: "3600.0000",
             referenceType: "PURCHASE",
@@ -1408,35 +1619,35 @@ async function seedDuwunStarDemoTransactions(
         cashierId: staff.cashierId,
         issuedAt: daysAgo(6),
         dueAt: null,
-        grandTotal: "81000.0000",
-        paidTotal: "81000.0000",
-        outstandingAmount: "0.0000",
+        grandTotal: "81000.00",
+        paidTotal: "81000.00",
+        outstandingAmount: "0.00",
         notes: "Walk-in retail POS checkout",
         lines: [
           {
             sku: "DW-LED-12W",
             unitCode: "PCS",
-            quantity: "10.0000",
-            conversionFactor: "1.0000",
-            baseQuantity: "10.0000",
-            unitPrice: "4800.0000",
-            lineTotal: "48000.0000",
+            quantity: "10.0",
+            conversionFactor: "1.0",
+            baseQuantity: "10.0",
+            unitPrice: "4800.00",
+            lineTotal: "48000.00",
           },
           {
             sku: "DW-EXT-05M",
             unitCode: "UNIT",
-            quantity: "2.0000",
-            conversionFactor: "1.0000",
-            baseQuantity: "2.0000",
-            unitPrice: "16500.0000",
-            lineTotal: "33000.0000",
+            quantity: "2.0",
+            conversionFactor: "1.0",
+            baseQuantity: "2.0",
+            unitPrice: "16500.00",
+            lineTotal: "33000.00",
           },
         ],
         payment: {
           paymentNumber: formatDocNumber("PAY-", yearKey, 1),
           receiptNumber: formatDocNumber("RCP-", yearKey, 1),
           paymentMethod: "CASH",
-          amount: "81000.0000",
+          amount: "81000.00",
           paidAt: daysAgo(6),
         },
       });
@@ -1448,44 +1659,44 @@ async function seedDuwunStarDemoTransactions(
         cashierId: staff.cashierId,
         issuedAt: daysAgo(5),
         dueAt: daysFromNow(9),
-        grandTotal: "397500.0000",
-        paidTotal: "250000.0000",
-        outstandingAmount: "147500.0000",
+        grandTotal: "397500.00",
+        paidTotal: "250000.00",
+        outstandingAmount: "147500.00",
         notes: "Contractor bulk wiring & MCB supply (partial AR)",
         lines: [
           {
             sku: "DW-CBL-25",
             unitCode: "ROLL",
-            quantity: "3.0000",
-            conversionFactor: "90.0000",
-            baseQuantity: "270.0000",
-            unitPrice: "102000.0000",
-            lineTotal: "306000.0000",
+            quantity: "3.0",
+            conversionFactor: "90.0",
+            baseQuantity: "270.0",
+            unitPrice: "102000.00",
+            lineTotal: "306000.00",
           },
           {
             sku: "DW-MCB-32A",
             unitCode: "PCS",
-            quantity: "4.0000",
-            conversionFactor: "1.0000",
-            baseQuantity: "4.0000",
-            unitPrice: "18500.0000",
-            lineTotal: "74000.0000",
+            quantity: "4.0",
+            conversionFactor: "1.0",
+            baseQuantity: "4.0",
+            unitPrice: "18500.00",
+            lineTotal: "74000.00",
           },
           {
             sku: "DW-CLP-06M",
             unitCode: "BOX",
-            quantity: "5.0000",
-            conversionFactor: "1.0000",
-            baseQuantity: "5.0000",
-            unitPrice: "3500.0000",
-            lineTotal: "17500.0000",
+            quantity: "5.0",
+            conversionFactor: "1.0",
+            baseQuantity: "5.0",
+            unitPrice: "3500.00",
+            lineTotal: "17500.00",
           },
         ],
         payment: {
           paymentNumber: formatDocNumber("PAY-", yearKey, 2),
           receiptNumber: formatDocNumber("RCP-", yearKey, 2),
           paymentMethod: "BANK_TRANSFER",
-          amount: "250000.0000",
+          amount: "250000.00",
           paidAt: daysAgo(3),
           referenceNo: "KBZ-884120",
         },
@@ -1498,28 +1709,28 @@ async function seedDuwunStarDemoTransactions(
         cashierId: staff.managerId,
         issuedAt: daysAgo(4),
         dueAt: daysAgo(1),
-        grandTotal: "142800.0000",
-        paidTotal: "0.0000",
-        outstandingAmount: "142800.0000",
+        grandTotal: "142800.00",
+        paidTotal: "0.00",
+        outstandingAmount: "142800.00",
         notes: "Conduit & wall switches credit delivery",
         lines: [
           {
             sku: "DW-PVC-075",
             unitCode: "BDL",
-            quantity: "2.0000",
-            conversionFactor: "25.0000",
-            baseQuantity: "50.0000",
-            unitPrice: "65000.0000",
-            lineTotal: "130000.0000",
+            quantity: "2.0",
+            conversionFactor: "25.0",
+            baseQuantity: "50.0",
+            unitPrice: "65000.00",
+            lineTotal: "130000.00",
           },
           {
             sku: "DW-SW-1G",
             unitCode: "PCS",
-            quantity: "4.0000",
-            conversionFactor: "1.0000",
-            baseQuantity: "4.0000",
-            unitPrice: "3200.0000",
-            lineTotal: "12800.0000",
+            quantity: "4.0",
+            conversionFactor: "1.0",
+            baseQuantity: "4.0",
+            unitPrice: "3200.00",
+            lineTotal: "12800.00",
           },
         ],
       });
@@ -1531,35 +1742,35 @@ async function seedDuwunStarDemoTransactions(
         cashierId: staff.cashierId,
         issuedAt: daysAgo(1),
         dueAt: null,
-        grandTotal: "82800.0000",
-        paidTotal: "82800.0000",
-        outstandingAmount: "0.0000",
+        grandTotal: "82800.00",
+        paidTotal: "82800.00",
+        outstandingAmount: "0.00",
         notes: "Walk-in cable cut-length & LED purchase",
         lines: [
           {
             sku: "DW-CBL-25",
             unitCode: "MTR",
-            quantity: "45.0000",
-            conversionFactor: "1.0000",
-            baseQuantity: "45.0000",
-            unitPrice: "1200.0000",
-            lineTotal: "54000.0000",
+            quantity: "45.0",
+            conversionFactor: "1.0",
+            baseQuantity: "45.0",
+            unitPrice: "1200.00",
+            lineTotal: "54000.00",
           },
           {
             sku: "DW-LED-12W",
             unitCode: "PCS",
-            quantity: "6.0000",
-            conversionFactor: "1.0000",
-            baseQuantity: "6.0000",
-            unitPrice: "4800.0000",
-            lineTotal: "28800.0000",
+            quantity: "6.0",
+            conversionFactor: "1.0",
+            baseQuantity: "6.0",
+            unitPrice: "4800.00",
+            lineTotal: "28800.00",
           },
         ],
         payment: {
           paymentNumber: formatDocNumber("PAY-", yearKey, 3),
           receiptNumber: formatDocNumber("RCP-", yearKey, 3),
           paymentMethod: "CARD",
-          amount: "82800.0000",
+          amount: "82800.00",
           paidAt: daysAgo(1),
           referenceNo: "POS-CARD-3092",
         },
@@ -1593,7 +1804,7 @@ async function seedDuwunStarDemoTransactions(
             tenantId: refs.tenantId,
             programId: program.id,
             ruleType: "EARN_ON_PAID",
-            minEligibleAmount: "10000.0000",
+            minEligibleAmount: "10000.00",
             pointsPerUnit: "0.0010",
             maxRedeemPercent: "50.00",
             isActive: true,
@@ -1611,7 +1822,7 @@ async function seedDuwunStarDemoTransactions(
             tenantId: refs.tenantId,
             programId: program.id,
             ruleType: "REDEEM_VALUE",
-            minEligibleAmount: "0.0000",
+            minEligibleAmount: "0.00",
             pointsPerUnit: "100.0000",
             maxRedeemPercent: "30.00",
             isActive: true,
@@ -1686,14 +1897,14 @@ async function seedDuwunStarDemoTransactions(
         {
           expenseNumber: formatDocNumber("EXP-", yearKey, 1),
           categoryName: "ဆိုင်ခန်းငှားရမ်းခနှင့် မီတာခ",
-          amount: "125000.0000",
+          amount: "125000.00",
           incurredAt: daysAgo(5),
           description: "Showroom electricity bill & generator diesel / ဆိုင်ခန်း မီတာခနှင့် မီးစက်ဆီ",
         },
         {
           expenseNumber: formatDocNumber("EXP-", yearKey, 2),
           categoryName: "သယ်ယူပို့ဆောင်ရေးနှင့် စက်သုံးဆီ",
-          amount: "35000.0000",
+          amount: "35000.00",
           incurredAt: daysAgo(1),
           description: "Contractor site delivery transport / ကန်ထရိုက်ဆိုက် ပစ္စည်းပို့ခ",
         },
@@ -1732,6 +1943,7 @@ async function seedDuwunStarDemoTransactions(
 }
 
 async function main(): Promise<void> {
+  const seedProfile = resolveSeedProfile();
   const isProd = process.env["NODE_ENV"] === "production";
   if (isProd && !process.env["SEED_ADMIN_PASSWORD"]) {
     throw new Error("SEED_ADMIN_PASSWORD must be provided explicitly in production.");
@@ -1743,14 +1955,26 @@ async function main(): Promise<void> {
     throw new Error("MFA_ENCRYPTION_KEY must be provided explicitly in production.");
   }
 
-  const directUrl = process.env["DIRECT_DATABASE_URL"];
-  if (!directUrl) {
-    throw new Error("DIRECT_DATABASE_URL must be set to run database seeding.");
+  const platformDirectUrl = process.env["PLATFORM_DIRECT_DATABASE_URL"];
+  if (!platformDirectUrl) {
+    throw new Error("PLATFORM_DIRECT_DATABASE_URL must be set to run database seeding.");
   }
 
-  const pool = new Pool({ connectionString: directUrl });
-  const adapter = new PrismaPg(pool);
-  const prisma = new PrismaClient({ adapter });
+  const businessDirectUrl = process.env["BUSINESS_DIRECT_DATABASE_URL"];
+  if (!businessDirectUrl) {
+    throw new Error("BUSINESS_DIRECT_DATABASE_URL must be set to run database seeding.");
+  }
+
+  const defaultBusinessDbKey = process.env["DEFAULT_BUSINESS_DB_KEY"]?.trim() || "duwunstar";
+  const businessDbName = extractDatabaseName(businessDirectUrl, "duwunstardev");
+
+  const platformPool = new Pool({ connectionString: platformDirectUrl });
+  const platformAdapter = new PrismaPg(platformPool);
+  const platformPrisma = new PlatformPrismaClient({ adapter: platformAdapter });
+
+  const businessPool = new Pool({ connectionString: businessDirectUrl });
+  const businessAdapter = new PrismaPg(businessPool);
+  const businessPrisma = new BusinessPrismaClient({ adapter: businessAdapter });
 
   const defaultDevPassword = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
   const seedCustomerPasscode = isProd
@@ -1769,11 +1993,11 @@ async function main(): Promise<void> {
       : undefined;
     const mfaSecretEnc = encryptTotpSecret(superAdminTotpSecret, mfaKeyMaterial);
 
-    const starterPlan = await prisma.subscriptionPlan.upsert({
+    const starterPlan = await platformPrisma.subscriptionPlan.upsert({
       where: { code: "starter" },
       update: {
         name: "Starter Retail Plan",
-        monthlyPrice: "29000.0000",
+        monthlyPrice: "29000.00",
         maxBranches: 3,
         maxUsers: 15,
         isActive: true,
@@ -1782,14 +2006,14 @@ async function main(): Promise<void> {
         id: uuidv7(),
         code: "starter",
         name: "Starter Retail Plan",
-        monthlyPrice: "29000.0000",
+        monthlyPrice: "29000.00",
         maxBranches: 3,
         maxUsers: 15,
         isActive: true,
       },
     });
 
-    await prisma.user.upsert({
+    await platformPrisma.user.upsert({
       where: { email: "superadmin@retail-erp.local" },
       update: {
         fullName: "Platform Super Admin",
@@ -1808,559 +2032,603 @@ async function main(): Promise<void> {
       },
     });
 
-    const ownerUser = await prisma.user.upsert({
-      where: { email: "owner@pilot-electronics.local" },
-      update: { fullName: "Pilot Shop Owner", isActive: true },
-      create: {
-        id: uuidv7(),
-        email: "owner@pilot-electronics.local",
-        passwordHash,
-        fullName: "Pilot Shop Owner",
-        phone: "09100000001",
-        platformRole: "NONE",
-        isActive: true,
-      },
-    });
-
-    const pilotTenant = await prisma.tenant.upsert({
-      where: { slug: "pilot-electronics" },
-      update: {
-        name: "Pilot Electronics & Electrical Shop",
-        defaultCurrency: "MMK",
-        currencyScale: 0,
-        timezone: "Asia/Yangon",
-        status: "ACTIVE",
-      },
-      create: {
-        id: uuidv7(),
-        slug: "pilot-electronics",
-        name: "Pilot Electronics & Electrical Shop",
-        defaultCurrency: "MMK",
-        currencyScale: 0,
-        timezone: "Asia/Yangon",
-        status: "ACTIVE",
-      },
-    });
-
-    const existingSub = await prisma.subscription.findFirst({
-      where: { tenantId: pilotTenant.id, status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
-    });
-    if (!existingSub) {
-      await prisma.subscription.create({
-        data: {
+    if (seedProfile === "dev") {
+      const ownerUser = await platformPrisma.user.upsert({
+        where: { email: "owner@pilot-electronics.local" },
+        update: { fullName: "Pilot Shop Owner", isActive: true },
+        create: {
           id: uuidv7(),
-          tenantId: pilotTenant.id,
-          planId: starterPlan.id,
-          status: "ACTIVE",
-          startsAt: new Date(),
+          email: "owner@pilot-electronics.local",
+          passwordHash,
+          fullName: "Pilot Shop Owner",
+          phone: "09100000001",
+          platformRole: "NONE",
+          isActive: true,
         },
       });
-    }
 
-    const membership = await prisma.tenantMembership.upsert({
-      where: {
-        tenantId_userId: {
-          tenantId: pilotTenant.id,
-          userId: ownerUser.id,
+      const pilotTenant = await platformPrisma.tenant.upsert({
+        where: { slug: "pilot-electronics" },
+        update: {
+          domainCode: "PILOT",
+          name: "Pilot Electronics & Electrical Shop",
+          defaultCurrency: "MMK",
+          currencyScale: 2,
+          timezone: "Asia/Yangon",
+          status: "ACTIVE",
         },
-      },
-      update: { isOwner: true, status: "ACTIVE" },
-      create: {
-        id: uuidv7(),
-        tenantId: pilotTenant.id,
-        userId: ownerUser.id,
-        isOwner: true,
-        status: "ACTIVE",
-      },
-    });
+        create: {
+          id: uuidv7(),
+          domainCode: "PILOT",
+          slug: "pilot-electronics",
+          name: "Pilot Electronics & Electrical Shop",
+          defaultCurrency: "MMK",
+          currencyScale: 2,
+          timezone: "Asia/Yangon",
+          status: "ACTIVE",
+        },
+      });
 
-    await prisma.$transaction(
-      async (tx) => {
-        await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${pilotTenant.id}, true), set_config('app.actor_type', 'SYSTEM', true)`;
+      await platformPrisma.tenantDatabase.upsert({
+        where: { tenantId: pilotTenant.id },
+        update: {
+          dbKey: defaultBusinessDbKey,
+          databaseName: businessDbName,
+          status: "ACTIVE",
+        },
+        create: {
+          id: uuidv7(),
+          tenantId: pilotTenant.id,
+          dbKey: defaultBusinessDbKey,
+          databaseName: businessDbName,
+          status: "ACTIVE",
+        },
+      });
 
-        const mainBranch = await tx.branch.upsert({
-          where: { tenantId_code: { tenantId: pilotTenant.id, code: "MAIN" } },
-          update: { name: "Main Electrical Shop", isDefault: true, isActive: true },
-          create: {
+      const existingSub = await platformPrisma.subscription.findFirst({
+        where: { tenantId: pilotTenant.id, status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
+      });
+      if (!existingSub) {
+        await platformPrisma.subscription.create({
+          data: {
             id: uuidv7(),
             tenantId: pilotTenant.id,
-            code: "MAIN",
-            name: "Main Electrical Shop",
-            isDefault: true,
-            isActive: true,
+            planId: starterPlan.id,
+            status: "ACTIVE",
+            startsAt: new Date(),
           },
         });
+      }
 
-        const permissionMap = new Map<string, string>();
-        for (const perm of CORE_PERMISSION_CATALOG) {
-          const row = await tx.permission.upsert({
-            where: { tenantId_code: { tenantId: pilotTenant.id, code: perm.code } },
-            update: { module: perm.module, description: perm.description },
+      const membership = await platformPrisma.tenantMembership.upsert({
+        where: {
+          tenantId_userId: {
+            tenantId: pilotTenant.id,
+            userId: ownerUser.id,
+          },
+        },
+        update: { isOwner: true, status: "ACTIVE" },
+        create: {
+          id: uuidv7(),
+          tenantId: pilotTenant.id,
+          userId: ownerUser.id,
+          isOwner: true,
+          status: "ACTIVE",
+        },
+      });
+
+      await businessPrisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${pilotTenant.id}, true), set_config('app.actor_type', 'SYSTEM', true)`;
+
+          const mainBranch = await tx.branch.upsert({
+            where: { tenantId_code: { tenantId: pilotTenant.id, code: "MAIN" } },
+            update: { name: "Main Electrical Shop", isDefault: true, isActive: true },
             create: {
               id: uuidv7(),
               tenantId: pilotTenant.id,
-              code: perm.code,
-              module: perm.module,
-              description: perm.description,
-            },
-          });
-          permissionMap.set(perm.code, row.id);
-        }
-
-        let ownerRoleId: string | undefined;
-        for (const roleTpl of SYSTEM_ROLE_TEMPLATES) {
-          const role = await tx.role.upsert({
-            where: { tenantId_name: { tenantId: pilotTenant.id, name: roleTpl.name } },
-            update: {
-              description: roleTpl.description,
-              maxDiscountPercent: roleTpl.maxDiscountPercent,
-              isSystem: true,
-            },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              name: roleTpl.name,
-              description: roleTpl.description,
-              maxDiscountPercent: roleTpl.maxDiscountPercent,
-              isSystem: true,
+              code: "MAIN",
+              name: "Main Electrical Shop",
+              isDefault: true,
+              isActive: true,
             },
           });
 
-          if (roleTpl.name === "Owner") {
-            ownerRoleId = role.id;
+          const permissionMap = new Map<string, string>();
+          for (const perm of CORE_PERMISSION_CATALOG) {
+            const row = await tx.permission.upsert({
+              where: { tenantId_code: { tenantId: pilotTenant.id, code: perm.code } },
+              update: { module: perm.module, description: perm.description },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                code: perm.code,
+                module: perm.module,
+                description: perm.description,
+              },
+            });
+            permissionMap.set(perm.code, row.id);
           }
 
-          for (const permCode of roleTpl.permissionCodes) {
-            const permId = permissionMap.get(permCode);
-            if (!permId) continue;
-            await tx.rolePermission.upsert({
-              where: {
-                tenantId_roleId_permissionId: {
+          let ownerRoleId: string | undefined;
+          for (const roleTpl of SYSTEM_ROLE_TEMPLATES) {
+            const role = await tx.role.upsert({
+              where: { tenantId_name: { tenantId: pilotTenant.id, name: roleTpl.name } },
+              update: {
+                description: roleTpl.description,
+                maxDiscountPercent: roleTpl.maxDiscountPercent,
+                isSystem: true,
+              },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                name: roleTpl.name,
+                description: roleTpl.description,
+                maxDiscountPercent: roleTpl.maxDiscountPercent,
+                isSystem: true,
+              },
+            });
+
+            if (roleTpl.name === "Owner") {
+              ownerRoleId = role.id;
+            }
+
+            for (const permCode of roleTpl.permissionCodes) {
+              const permId = permissionMap.get(permCode);
+              if (!permId) continue;
+              await tx.rolePermission.upsert({
+                where: {
+                  tenantId_roleId_permissionId: {
+                    tenantId: pilotTenant.id,
+                    roleId: role.id,
+                    permissionId: permId,
+                  },
+                },
+                update: {},
+                create: {
+                  id: uuidv7(),
                   tenantId: pilotTenant.id,
                   roleId: role.id,
                   permissionId: permId,
                 },
-              },
-              update: {},
-              create: {
-                id: uuidv7(),
-                tenantId: pilotTenant.id,
-                roleId: role.id,
-                permissionId: permId,
-              },
-            });
+              });
+            }
           }
-        }
 
-        if (ownerRoleId) {
-          const existingAssignment = await tx.membershipRoleAssignment.findFirst({
-            where: {
-              tenantId: pilotTenant.id,
-              membershipId: membership.id,
-              roleId: ownerRoleId,
-              branchId: null,
-            },
-          });
-          if (!existingAssignment) {
-            await tx.membershipRoleAssignment.create({
-              data: {
-                id: uuidv7(),
+          if (ownerRoleId) {
+            const existingAssignment = await tx.membershipRoleAssignment.findFirst({
+              where: {
                 tenantId: pilotTenant.id,
                 membershipId: membership.id,
                 roleId: ownerRoleId,
                 branchId: null,
               },
             });
-          }
-        }
-
-        await tx.setting.upsert({
-          where: { tenantId_key: { tenantId: pilotTenant.id, key: "finance.currency" } },
-          update: { value: { currency: "MMK", scale: 0 } },
-          create: {
-            id: uuidv7(),
-            tenantId: pilotTenant.id,
-            key: "finance.currency",
-            value: { currency: "MMK", scale: 0 },
-            updatedById: ownerUser.id,
-          },
-        });
-
-        await tx.setting.upsert({
-          where: {
-            tenantId_key: { tenantId: pilotTenant.id, key: "inventory.allow_negative_stock" },
-          },
-          update: { value: { enabled: false } },
-          create: {
-            id: uuidv7(),
-            tenantId: pilotTenant.id,
-            key: "inventory.allow_negative_stock",
-            value: { enabled: false },
-            updatedById: ownerUser.id,
-          },
-        });
-
-        await tx.setting.upsert({
-          where: {
-            tenantId_key: { tenantId: pilotTenant.id, key: "inventory.quantity_scale" },
-          },
-          update: {},
-          create: {
-            id: uuidv7(),
-            tenantId: pilotTenant.id,
-            key: "inventory.quantity_scale",
-            value: { scale: 2 },
-            updatedById: ownerUser.id,
-          },
-        });
-
-        await tx.setting.upsert({
-          where: {
-            tenantId_key: { tenantId: pilotTenant.id, key: "invoices.void_window_hours" },
-          },
-          update: { value: { hours: 24 } },
-          create: {
-            id: uuidv7(),
-            tenantId: pilotTenant.id,
-            key: "invoices.void_window_hours",
-            value: { hours: 24 },
-            updatedById: ownerUser.id,
-          },
-        });
-
-        const yearKey = new Date().getUTCFullYear().toString();
-        for (const seq of DEFAULT_SEQUENCE_TEMPLATES) {
-          const existingSeq = await tx.numberSequence.findFirst({
-            where: {
-              tenantId: pilotTenant.id,
-              branchId: null,
-              entityType: seq.entityType,
-              currentPeriodKey: yearKey,
-            },
-          });
-          if (!existingSeq) {
-            await tx.numberSequence.create({
-              data: {
-                id: uuidv7(),
-                tenantId: pilotTenant.id,
-                branchId: null,
-                entityType: seq.entityType,
-                prefix: `${seq.prefix}${yearKey}-`,
-                nextValue: 1n,
-                resetPeriod: "YEARLY",
-                currentPeriodKey: yearKey,
-              },
-            });
-          }
-        }
-
-        await tx.customer.upsert({
-          where: { tenantId_code: { tenantId: pilotTenant.id, code: "WALK-IN" } },
-          update: { name: "Walk-In Customer", isWalkIn: true, isActive: true },
-          create: {
-            id: uuidv7(),
-            tenantId: pilotTenant.id,
-            code: "WALK-IN",
-            name: "Walk-In Customer",
-            isWalkIn: true,
-            isActive: true,
-          },
-        });
-
-        if (passcodeHash) {
-          const sampleCustomer = await tx.customer.upsert({
-            where: { tenantId_code: { tenantId: pilotTenant.id, code: "CUST-0001" } },
-            update: { name: "U Kyaw Contractor", phone: "09250000001", isActive: true },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              code: "CUST-0001",
-              name: "U Kyaw Contractor",
-              phone: "09250000001",
-              isWalkIn: false,
-              isActive: true,
-            },
-          });
-
-          await tx.customerUser.upsert({
-            where: { tenantId_phone: { tenantId: pilotTenant.id, phone: "09250000001" } },
-            update: { passcodeHash, isActive: true },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              customerId: sampleCustomer.id,
-              phone: "09250000001",
-              passcodeHash,
-              isActive: true,
-            },
-          });
-        }
-
-        const unitMap = new Map<string, string>();
-        for (const unitTpl of DEFAULT_UNIT_TEMPLATES) {
-          const unitRow = await tx.unit.upsert({
-            where: { tenantId_code: { tenantId: pilotTenant.id, code: unitTpl.code } },
-            update: { name: unitTpl.name, allowsDecimal: unitTpl.allowsDecimal },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              code: unitTpl.code,
-              name: unitTpl.name,
-              allowsDecimal: unitTpl.allowsDecimal,
-            },
-          });
-          unitMap.set(unitTpl.code, unitRow.id);
-        }
-
-        if (!isProd) {
-          const categoryMap = new Map<string, string>();
-          for (const catName of ["Wires & Cables", "LED Lighting", "Connectors & Clips"]) {
-            const existingCat = await tx.category.findFirst({
-              where: { tenantId: pilotTenant.id, parentId: null, name: catName },
-            });
-            const catRow =
-              existingCat ??
-              (await tx.category.create({
+            if (!existingAssignment) {
+              await tx.membershipRoleAssignment.create({
                 data: {
                   id: uuidv7(),
                   tenantId: pilotTenant.id,
-                  parentId: null,
-                  name: catName,
-                  isActive: true,
+                  membershipId: membership.id,
+                  roleId: ownerRoleId,
+                  branchId: null,
                 },
-              }));
-            categoryMap.set(catName, catRow.id);
+              });
+            }
           }
 
-          const brandMap = new Map<string, string>();
-          for (const brandName of ["Generic Electrical", "Philips Lighting"]) {
-            const brandRow = await tx.brand.upsert({
-              where: { tenantId_name: { tenantId: pilotTenant.id, name: brandName } },
-              update: { isActive: true },
-              create: {
-                id: uuidv7(),
-                tenantId: pilotTenant.id,
-                name: brandName,
-                isActive: true,
-              },
-            });
-            brandMap.set(brandName, brandRow.id);
-          }
-
-          const wireProduct = await tx.product.upsert({
-            where: { tenantId_sku: { tenantId: pilotTenant.id, sku: "WIRE-2.5MM" } },
-            update: { name: "Copper Electrical Wire 2.5mm", isActive: true },
+          await tx.setting.upsert({
+            where: { tenantId_key: { tenantId: pilotTenant.id, key: "finance.currency" } },
+            update: { value: { currency: "MMK", scale: 2 } },
             create: {
               id: uuidv7(),
               tenantId: pilotTenant.id,
-              sku: "WIRE-2.5MM",
-              name: "Copper Electrical Wire 2.5mm",
-              categoryId: categoryMap.get("Wires & Cables") ?? null,
-              brandId: brandMap.get("Generic Electrical") ?? null,
-              baseUnitId: unitMap.get("MTR")!,
-              defaultSellingPrice: "650.0000",
-              averageCost: "0.0000",
-              taxRate: "0.00",
-              isTaxExempt: false,
-              reorderLevel: "180.0000",
+              key: "finance.currency",
+              value: { currency: "MMK", scale: 2 },
+              updatedById: ownerUser.id,
+            },
+          });
+
+          await tx.setting.upsert({
+            where: {
+              tenantId_key: { tenantId: pilotTenant.id, key: "inventory.allow_negative_stock" },
+            },
+            update: { value: { enabled: false } },
+            create: {
+              id: uuidv7(),
+              tenantId: pilotTenant.id,
+              key: "inventory.allow_negative_stock",
+              value: { enabled: false },
+              updatedById: ownerUser.id,
+            },
+          });
+
+          await tx.setting.upsert({
+            where: {
+              tenantId_key: { tenantId: pilotTenant.id, key: "inventory.quantity_scale" },
+            },
+            update: { value: { scale: 1 } },
+            create: {
+              id: uuidv7(),
+              tenantId: pilotTenant.id,
+              key: "inventory.quantity_scale",
+              value: { scale: 1 },
+              updatedById: ownerUser.id,
+            },
+          });
+
+          await tx.setting.upsert({
+            where: {
+              tenantId_key: { tenantId: pilotTenant.id, key: "invoices.void_window_hours" },
+            },
+            update: { value: { hours: 24 } },
+            create: {
+              id: uuidv7(),
+              tenantId: pilotTenant.id,
+              key: "invoices.void_window_hours",
+              value: { hours: 24 },
+              updatedById: ownerUser.id,
+            },
+          });
+
+          const yearKey = new Date().getUTCFullYear().toString();
+          for (const seq of DEFAULT_SEQUENCE_TEMPLATES) {
+            const existingSeq = await tx.numberSequence.findFirst({
+              where: {
+                tenantId: pilotTenant.id,
+                branchId: null,
+                entityType: seq.entityType,
+                currentPeriodKey: yearKey,
+              },
+            });
+            if (!existingSeq) {
+              await tx.numberSequence.create({
+                data: {
+                  id: uuidv7(),
+                  tenantId: pilotTenant.id,
+                  branchId: null,
+                  entityType: seq.entityType,
+                  prefix: `${seq.prefix}${yearKey}-`,
+                  nextValue: 1n,
+                  resetPeriod: "YEARLY",
+                  currentPeriodKey: yearKey,
+                },
+              });
+            }
+          }
+
+          await tx.customer.upsert({
+            where: { tenantId_code: { tenantId: pilotTenant.id, code: "WALK-IN" } },
+            update: { name: "Walk-In Customer", isWalkIn: true, isActive: true },
+            create: {
+              id: uuidv7(),
+              tenantId: pilotTenant.id,
+              code: "WALK-IN",
+              name: "Walk-In Customer",
+              isWalkIn: true,
               isActive: true,
             },
           });
 
-          await tx.productUnitConversion.upsert({
-            where: {
-              tenantId_productId_unitId: {
+          if (passcodeHash) {
+            const sampleCustomer = await tx.customer.upsert({
+              where: { tenantId_code: { tenantId: pilotTenant.id, code: "CUST-0001" } },
+              update: { name: "U Kyaw Contractor", phone: "09250000001", isActive: true },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                code: "CUST-0001",
+                name: "U Kyaw Contractor",
+                phone: "09250000001",
+                isWalkIn: false,
+                isActive: true,
+              },
+            });
+
+            await tx.customerUser.upsert({
+              where: { tenantId_phone: { tenantId: pilotTenant.id, phone: "09250000001" } },
+              update: { passcodeHash, isActive: true },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                customerId: sampleCustomer.id,
+                phone: "09250000001",
+                passcodeHash,
+                isActive: true,
+              },
+            });
+          }
+
+          const unitMap = new Map<string, string>();
+          for (const unitTpl of DEFAULT_UNIT_TEMPLATES) {
+            const unitRow = await tx.unit.upsert({
+              where: { tenantId_code: { tenantId: pilotTenant.id, code: unitTpl.code } },
+              update: { name: unitTpl.name, allowsDecimal: unitTpl.allowsDecimal },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                code: unitTpl.code,
+                name: unitTpl.name,
+                allowsDecimal: unitTpl.allowsDecimal,
+              },
+            });
+            unitMap.set(unitTpl.code, unitRow.id);
+          }
+
+          if (!isProd) {
+            const categoryMap = new Map<string, string>();
+            for (const catName of ["Wires & Cables", "LED Lighting", "Connectors & Clips"]) {
+              const existingCat = await tx.category.findFirst({
+                where: { tenantId: pilotTenant.id, parentId: null, name: catName },
+              });
+              const catRow =
+                existingCat ??
+                (await tx.category.create({
+                  data: {
+                    id: uuidv7(),
+                    tenantId: pilotTenant.id,
+                    parentId: null,
+                    name: catName,
+                    isActive: true,
+                  },
+                }));
+              categoryMap.set(catName, catRow.id);
+            }
+
+            const brandMap = new Map<string, string>();
+            for (const brandName of ["Generic Electrical", "Philips Lighting"]) {
+              const brandRow = await tx.brand.upsert({
+                where: { tenantId_name: { tenantId: pilotTenant.id, name: brandName } },
+                update: { isActive: true },
+                create: {
+                  id: uuidv7(),
+                  tenantId: pilotTenant.id,
+                  name: brandName,
+                  isActive: true,
+                },
+              });
+              brandMap.set(brandName, brandRow.id);
+            }
+
+            const wireProduct = await tx.product.upsert({
+              where: { tenantId_sku: { tenantId: pilotTenant.id, sku: "WIRE-2.5MM" } },
+              update: { name: "Copper Electrical Wire 2.5mm", isActive: true },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                sku: "WIRE-2.5MM",
+                name: "Copper Electrical Wire 2.5mm",
+                categoryId: categoryMap.get("Wires & Cables") ?? null,
+                brandId: brandMap.get("Generic Electrical") ?? null,
+                baseUnitId: unitMap.get("MTR")!,
+                defaultSellingPrice: "650.00",
+                averageCost: "0.0000",
+                taxRate: "0.00",
+                isTaxExempt: false,
+                reorderLevel: "180.0",
+                isActive: true,
+              },
+            });
+
+            await tx.productUnitConversion.upsert({
+              where: {
+                tenantId_productId_unitId: {
+                  tenantId: pilotTenant.id,
+                  productId: wireProduct.id,
+                  unitId: unitMap.get("ROLL")!,
+                },
+              },
+              update: { factorToBase: "90.0", defaultUnitPrice: "55000.00" },
+              create: {
+                id: uuidv7(),
                 tenantId: pilotTenant.id,
                 productId: wireProduct.id,
                 unitId: unitMap.get("ROLL")!,
+                factorToBase: "90.0",
+                defaultUnitPrice: "55000.00",
+                isDefaultSaleUnit: false,
+                isDefaultPurchaseUnit: true,
               },
-            },
-            update: { factorToBase: "90.0000", defaultUnitPrice: "55000.0000" },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              productId: wireProduct.id,
-              unitId: unitMap.get("ROLL")!,
-              factorToBase: "90.0000",
-              defaultUnitPrice: "55000.0000",
-              isDefaultSaleUnit: false,
-              isDefaultPurchaseUnit: true,
-            },
-          });
+            });
 
-          await tx.product.upsert({
-            where: { tenantId_sku: { tenantId: pilotTenant.id, sku: "LED-12W" } },
-            update: { name: "LED Bulb 12W Daylight", isActive: true },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              sku: "LED-12W",
-              name: "LED Bulb 12W Daylight",
-              categoryId: categoryMap.get("LED Lighting") ?? null,
-              brandId: brandMap.get("Philips Lighting") ?? null,
-              baseUnitId: unitMap.get("PCS")!,
-              defaultSellingPrice: "4500.0000",
-              averageCost: "0.0000",
-              taxRate: "0.00",
-              isTaxExempt: false,
-              reorderLevel: "20.0000",
-              isActive: true,
-            },
-          });
-
-          const clipProduct = await tx.product.upsert({
-            where: { tenantId_sku: { tenantId: pilotTenant.id, sku: "CLIP-6MM" } },
-            update: { name: "Nail-In Cable Clip 6mm", isActive: true },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              sku: "CLIP-6MM",
-              name: "Nail-In Cable Clip 6mm",
-              categoryId: categoryMap.get("Connectors & Clips") ?? null,
-              brandId: brandMap.get("Generic Electrical") ?? null,
-              baseUnitId: unitMap.get("PCS")!,
-              defaultSellingPrice: "50.0000",
-              averageCost: "0.0000",
-              taxRate: "0.00",
-              isTaxExempt: false,
-              reorderLevel: "500.0000",
-              isActive: true,
-            },
-          });
-
-          await tx.productUnitConversion.upsert({
-            where: {
-              tenantId_productId_unitId: {
-                tenantId: pilotTenant.id,
-                productId: clipProduct.id,
-                unitId: unitMap.get("PKT")!,
-              },
-            },
-            update: { factorToBase: "100.0000", defaultUnitPrice: "4200.0000" },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              productId: clipProduct.id,
-              unitId: unitMap.get("PKT")!,
-              factorToBase: "100.0000",
-              defaultUnitPrice: "4200.0000",
-              isDefaultSaleUnit: true,
-              isDefaultPurchaseUnit: true,
-            },
-          });
-
-          await tx.supplier.upsert({
-            where: { tenantId_code: { tenantId: pilotTenant.id, code: "SUP-0001" } },
-            update: { name: "Yangon Electrical Wholesale", isActive: true },
-            create: {
-              id: uuidv7(),
-              tenantId: pilotTenant.id,
-              code: "SUP-0001",
-              name: "Yangon Electrical Wholesale",
-              phone: "09111222333",
-              paymentTermsDays: 14,
-              isActive: true,
-            },
-          });
-
-          for (const expenseCatName of [
-            "Rent & Utilities",
-            "Staff Salaries",
-            "Transport & Delivery",
-            "Shop Supplies & Maintenance",
-          ]) {
-            await tx.expenseCategory.upsert({
-              where: { tenantId_name: { tenantId: pilotTenant.id, name: expenseCatName } },
-              update: { isActive: true },
+            await tx.product.upsert({
+              where: { tenantId_sku: { tenantId: pilotTenant.id, sku: "LED-12W" } },
+              update: { name: "LED Bulb 12W Daylight", isActive: true },
               create: {
                 id: uuidv7(),
                 tenantId: pilotTenant.id,
-                name: expenseCatName,
+                sku: "LED-12W",
+                name: "LED Bulb 12W Daylight",
+                categoryId: categoryMap.get("LED Lighting") ?? null,
+                brandId: brandMap.get("Philips Lighting") ?? null,
+                baseUnitId: unitMap.get("PCS")!,
+                defaultSellingPrice: "4500.00",
+                averageCost: "0.0000",
+                taxRate: "0.00",
+                isTaxExempt: false,
+                reorderLevel: "20.0",
                 isActive: true,
               },
             });
-          }
-        }
 
-        console.info(
-          `Seeded Retail ERP dev baseline: tenant=${pilotTenant.slug}, branch=${mainBranch.code}, owner=${ownerUser.email}`,
-        );
-      },
-      { timeout: 30000, maxWait: 10000 },
-    );
+            const clipProduct = await tx.product.upsert({
+              where: { tenantId_sku: { tenantId: pilotTenant.id, sku: "CLIP-6MM" } },
+              update: { name: "Nail-In Cable Clip 6mm", isActive: true },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                sku: "CLIP-6MM",
+                name: "Nail-In Cable Clip 6mm",
+                categoryId: categoryMap.get("Connectors & Clips") ?? null,
+                brandId: brandMap.get("Generic Electrical") ?? null,
+                baseUnitId: unitMap.get("PCS")!,
+                defaultSellingPrice: "50.00",
+                averageCost: "0.0000",
+                taxRate: "0.00",
+                isTaxExempt: false,
+                reorderLevel: "500.0",
+                isActive: true,
+              },
+            });
+
+            await tx.productUnitConversion.upsert({
+              where: {
+                tenantId_productId_unitId: {
+                  tenantId: pilotTenant.id,
+                  productId: clipProduct.id,
+                  unitId: unitMap.get("PKT")!,
+                },
+              },
+              update: { factorToBase: "100.0", defaultUnitPrice: "4200.00" },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                productId: clipProduct.id,
+                unitId: unitMap.get("PKT")!,
+                factorToBase: "100.0",
+                defaultUnitPrice: "4200.00",
+                isDefaultSaleUnit: true,
+                isDefaultPurchaseUnit: true,
+              },
+            });
+
+            await tx.supplier.upsert({
+              where: { tenantId_code: { tenantId: pilotTenant.id, code: "SUP-0001" } },
+              update: { name: "Yangon Electrical Wholesale", isActive: true },
+              create: {
+                id: uuidv7(),
+                tenantId: pilotTenant.id,
+                code: "SUP-0001",
+                name: "Yangon Electrical Wholesale",
+                phone: "09111222333",
+                paymentTermsDays: 14,
+                isActive: true,
+              },
+            });
+
+            for (const expenseCatName of [
+              "Rent & Utilities",
+              "Staff Salaries",
+              "Transport & Delivery",
+              "Shop Supplies & Maintenance",
+            ]) {
+              await tx.expenseCategory.upsert({
+                where: { tenantId_name: { tenantId: pilotTenant.id, name: expenseCatName } },
+                update: { isActive: true },
+                create: {
+                  id: uuidv7(),
+                  tenantId: pilotTenant.id,
+                  name: expenseCatName,
+                  isActive: true,
+                },
+              });
+            }
+          }
+
+          console.info(
+            `Seeded Retail ERP dev baseline: tenant=${pilotTenant.slug}, branch=${mainBranch.code}, owner=${ownerUser.email}`,
+          );
+        },
+        { timeout: 30000, maxWait: 10000 },
+      );
+    }
 
     // Duwun Star Staff Users & Server Preferences
+    const includeOperationalStaff = seedProfile !== "prod";
+    const duwunAdminId = await ensureStaffUserWithPreference(platformPrisma, {
+      email: "admin@duwunstar.com",
+      fullName: "Duwun Star Admin",
+      phone: "09250001000",
+      passwordHash,
+    });
+    const duwunOwnerId = await ensureStaffUserWithPreference(platformPrisma, {
+      email: "owner@duwun-star.local",
+      fullName: "U Aung Kyaw (Duwun Star Owner)",
+      phone: "09250001001",
+      passwordHash,
+    });
+    const duwunManagerId = includeOperationalStaff
+      ? await ensureStaffUserWithPreference(platformPrisma, {
+          email: "manager@duwun-star.local",
+          fullName: "Daw Thandar (Shop Manager)",
+          phone: "09250001002",
+          passwordHash,
+        })
+      : undefined;
+    const duwunCashierId = includeOperationalStaff
+      ? await ensureStaffUserWithPreference(platformPrisma, {
+          email: "cashier@duwun-star.local",
+          fullName: "Ko Min Htet (Cashier)",
+          phone: "09250001003",
+          passwordHash,
+        })
+      : undefined;
+
     const duwunStaff: DuwunStarStaffRefs = {
-      ownerId: await ensureStaffUserWithPreference(prisma, {
-        email: "owner@duwun-star.local",
-        fullName: "U Aung Kyaw (Duwun Star Owner)",
-        phone: "09250001001",
-        passwordHash,
-      }),
-      managerId: await ensureStaffUserWithPreference(prisma, {
-        email: "manager@duwun-star.local",
-        fullName: "Daw Thandar (Shop Manager)",
-        phone: "09250001002",
-        passwordHash,
-      }),
-      cashierId: await ensureStaffUserWithPreference(prisma, {
-        email: "cashier@duwun-star.local",
-        fullName: "Ko Min Htet (Cashier)",
-        phone: "09250001003",
-        passwordHash,
-      }),
+      adminId: duwunAdminId,
+      ownerId: duwunOwnerId,
+      ...(duwunManagerId ? { managerId: duwunManagerId } : {}),
+      ...(duwunCashierId ? { cashierId: duwunCashierId } : {}),
     };
 
-    // 1. Duwun Star LIVE Production Workspace (clean setup, zero sample transactions)
-    await seedDuwunStarWorkspaceBase(prisma, {
+    const workspaceName = seedProfile === "uat" ? "Duwun Star (UAT)" : "Duwun Star";
+    const workspaceMode: WorkspaceMode = seedProfile === "uat" ? "UAT" : "LIVE";
+    const duwunStarRefs = await seedDuwunStarWorkspaceBase(platformPrisma, businessPrisma, {
+      domainCode: "DUWUNSTAR",
       slug: "duwun-star",
-      name: "Duwun Star",
+      name: workspaceName,
       nameSecondary: "ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်",
-      workspaceMode: "LIVE",
+      workspaceMode,
       planId: starterPlan.id,
+      dbKey: defaultBusinessDbKey,
+      databaseName: businessDbName,
       staff: duwunStaff,
+      includeCatalog: seedProfile !== "prod",
+      includeOperationalStaff,
+      ...(seedProfile === "dev"
+        ? {
+            sequenceMinimums: {
+              ADJUSTMENT: 8n,
+              PURCHASE: 2n,
+              GOODS_RECEIPT: 2n,
+              SUPPLIER_INVOICE: 2n,
+              SALE: 5n,
+              INVOICE: 5n,
+              PAYMENT: 4n,
+              RECEIPT: 4n,
+              EXPENSE: 3n,
+            },
+          }
+        : {}),
     });
 
-    // 2. Duwun Star UAT Sandbox Workspace (bilingual catalog + opening inventory + 1 contractor)
-    const uatRefs = await seedDuwunStarWorkspaceBase(prisma, {
-      slug: "duwun-star-uat",
-      name: "Duwun Star — UAT Sandbox",
-      nameSecondary: "ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် (UAT စမ်းသပ်ခန်း)",
-      workspaceMode: "UAT",
-      planId: starterPlan.id,
-      staff: duwunStaff,
-      sequenceMinimums: {
-        ADJUSTMENT: 8n,
-      },
-    });
-    await seedDuwunStarUatTransactions(prisma, uatRefs, duwunStaff, passcodeHash);
-
-    // 3. Duwun Star DEMO Workspace (full electrical showcase dataset)
-    const demoRefs = await seedDuwunStarWorkspaceBase(prisma, {
-      slug: "duwun-star-demo",
-      name: "Duwun Star — Demo Workspace",
-      nameSecondary: "ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် (Demo နမူနာဒေတာ)",
-      workspaceMode: "DEMO",
-      planId: starterPlan.id,
-      staff: duwunStaff,
-      sequenceMinimums: {
-        ADJUSTMENT: 8n,
-        PURCHASE: 2n,
-        SALE: 5n,
-        INVOICE: 5n,
-        PAYMENT: 4n,
-        RECEIPT: 4n,
-        EXPENSE: 3n,
-      },
-    });
-    await seedDuwunStarDemoTransactions(prisma, demoRefs, duwunStaff, passcodeHash);
+    if (seedProfile === "dev" && duwunManagerId && duwunCashierId) {
+      await seedDuwunStarDemoTransactions(
+        businessPrisma,
+        duwunStarRefs,
+        {
+          ownerId: duwunOwnerId,
+          managerId: duwunManagerId,
+          cashierId: duwunCashierId,
+        },
+        passcodeHash,
+      );
+    } else if (seedProfile === "uat") {
+      await businessPrisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${duwunStarRefs.tenantId}, true), set_config('app.actor_type', 'SYSTEM', true)`;
+          await seedContractorCustomer(tx, duwunStarRefs.tenantId, passcodeHash);
+        },
+        { timeout: 15000, maxWait: 5000 },
+      );
+    }
 
     console.info(
-      "Seeded Duwun Star multi-workspace baseline: workspaces=[duwun-star (LIVE), duwun-star-uat (UAT), duwun-star-demo (DEMO)], staff=[owner@duwun-star.local, manager@duwun-star.local, cashier@duwun-star.local]",
+      `Seeded Duwun Star dual-DB [${seedProfile.toUpperCase()}]: db=${businessDbName}, tenant=duwun-star (DUWUNSTAR, ${workspaceMode})`,
     );
   } finally {
-    await prisma.$disconnect();
-    await pool.end();
+    await Promise.all([platformPrisma.$disconnect(), businessPrisma.$disconnect()]);
+    await Promise.all([platformPool.end(), businessPool.end()]);
   }
 }
 

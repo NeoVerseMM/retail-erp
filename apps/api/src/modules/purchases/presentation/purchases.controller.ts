@@ -40,12 +40,17 @@ import {
 import type { PurchaseSummaryRecord } from "../domain/purchase.repository.js";
 import {
   CreatePurchaseDto,
+  CreatePurchaseReturnDto,
+  CreateSupplierInvoiceDto,
+  GoodsReceiptDto,
   ListPurchasesQueryDto,
   PaginatedPurchasesResponseDto,
   PurchaseDetailDto,
+  PurchaseReturnDto,
   PurchaseSummaryDto,
   ReceivePurchaseDto,
   RecordPurchasePaymentDto,
+  SupplierInvoiceDto,
 } from "./purchases.dto.js";
 
 function toSummaryDto(row: PurchaseSummaryRecord): PurchaseSummaryDto {
@@ -69,6 +74,8 @@ function toSummaryDto(row: PurchaseSummaryRecord): PurchaseSummaryDto {
     taxTotal: row.taxTotal,
     totalAmount: row.totalAmount,
     paidAmount: row.paidAmount,
+    returnedAmount: row.returnedAmount,
+    creditedAmount: row.creditedAmount,
     outstandingAmount: row.outstandingAmount,
     notes: row.notes,
     createdById: row.createdById,
@@ -81,7 +88,16 @@ function toDetailDto(detail: SerializedPurchaseDetail): PurchaseDetailDto {
   return {
     ...detail,
     items: detail.items.map((item) => ({ ...item })),
+    goodsReceipts: detail.goodsReceipts.map((grn) => ({
+      ...grn,
+      items: grn.items.map((item) => ({ ...item })),
+    })),
+    supplierInvoices: detail.supplierInvoices.map((inv) => ({ ...inv })),
     payments: detail.payments.map((payment) => ({ ...payment })),
+    returns: detail.returns.map((ret) => ({
+      ...ret,
+      items: ret.items.map((item) => ({ ...item })),
+    })),
   };
 }
 
@@ -192,5 +208,93 @@ export class PurchasesController {
     );
     res.status(result.statusCode);
     return toDetailDto(result.data);
+  }
+
+  @Get(":id/goods-receipts")
+  @RequirePermissions("purchases.read")
+  @ApiOperation({ summary: "List Goods Received Notes (GRNs) created for a purchase order" })
+  @ApiOkResponse({ type: [GoodsReceiptDto] })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async listPurchaseGoodsReceipts(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<GoodsReceiptDto[]> {
+    const receipts = await this.purchasesService.listPurchaseGoodsReceipts(principal, id);
+    return receipts.map((grn) => ({
+      ...grn,
+      items: grn.items.map((item) => ({ ...item })),
+    }));
+  }
+
+  @Post(":id/invoices")
+  @RequirePermissions("purchases.write")
+  @ApiOperation({ summary: "Idempotently record a supplier invoice linked to a purchase order" })
+  @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiCreatedResponse({ type: SupplierInvoiceDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async createSupplierInvoice(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Req() req: RequestWithContext,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: CreateSupplierInvoiceDto,
+  ): Promise<SupplierInvoiceDto> {
+    const idempotencyKey = extractRequiredIdempotencyKey(req);
+    const result = await this.purchasesService.createSupplierInvoice(
+      principal,
+      id,
+      idempotencyKey,
+      body,
+    );
+    res.status(result.statusCode);
+    return { ...result.data };
+  }
+
+  @Get(":id/returns")
+  @RequirePermissions("purchases.read")
+  @ApiOperation({ summary: "List purchase returns recorded against a purchase order" })
+  @ApiOkResponse({ type: [PurchaseReturnDto] })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async listPurchaseReturns(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<PurchaseReturnDto[]> {
+    const returns = await this.purchasesService.listPurchaseReturns(principal, id);
+    return returns.map((ret) => ({
+      ...ret,
+      items: ret.items.map((item) => ({ ...item })),
+    }));
+  }
+
+  @Post(":id/returns")
+  @RequirePermissions("purchases.write")
+  @ApiOperation({
+    summary:
+      "Idempotently create a purchase return, deduct stock via PURCHASE_RETURN movement, recalculate WAC, and credit AP",
+  })
+  @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiCreatedResponse({ type: PurchaseReturnDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async createPurchaseReturn(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Req() req: RequestWithContext,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: CreatePurchaseReturnDto,
+  ): Promise<PurchaseReturnDto> {
+    const idempotencyKey = extractRequiredIdempotencyKey(req);
+    const result = await this.purchasesService.createPurchaseReturn(
+      principal,
+      id,
+      idempotencyKey,
+      body,
+    );
+    res.status(result.statusCode);
+    return {
+      ...result.data,
+      items: result.data.items.map((item) => ({ ...item })),
+    };
   }
 }

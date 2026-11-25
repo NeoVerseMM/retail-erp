@@ -1,14 +1,27 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import {
@@ -18,14 +31,25 @@ import {
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
 import { SuppliersService } from "../application/suppliers.service.js";
-import type { SupplierRecord } from "../domain/supplier.repository.js";
+import type { SupplierProductRecord, SupplierRecord } from "../domain/supplier.repository.js";
 import {
   CreateSupplierDto,
   ListSuppliersQueryDto,
   PaginatedSuppliersResponseDto,
   SupplierItemDto,
+  SupplierProductItemDto,
   UpdateSupplierDto,
+  UpdateSupplierProductDto,
+  UpsertSupplierProductDto,
 } from "./suppliers.dto.js";
+
+function toSupplierProductDto(record: SupplierProductRecord): SupplierProductItemDto {
+  return {
+    ...record,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
 
 function toSupplierDto(supplier: SupplierRecord): SupplierItemDto {
   return {
@@ -108,5 +132,67 @@ export class SuppliersController {
   ): Promise<SupplierItemDto> {
     const updated = await this.suppliersService.updateSupplier(principal, id, body);
     return toSupplierDto(updated);
+  }
+
+  @Get(":id/products")
+  @RequirePermissions("purchases.read")
+  @ApiOperation({ summary: "List products linked to a supplier (M:N supplier_products)" })
+  @ApiOkResponse({ type: [SupplierProductItemDto] })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async listSupplierProducts(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<SupplierProductItemDto[]> {
+    const items = await this.suppliersService.listSupplierProducts(principal, id);
+    return items.map(toSupplierProductDto);
+  }
+
+  @Post(":id/products")
+  @RequirePermissions("purchases.write")
+  @ApiOperation({ summary: "Link or update a product supplied by this supplier" })
+  @ApiCreatedResponse({ type: SupplierProductItemDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async upsertSupplierProduct(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: UpsertSupplierProductDto,
+  ): Promise<SupplierProductItemDto> {
+    const saved = await this.suppliersService.upsertSupplierProduct(principal, id, body);
+    return toSupplierProductDto(saved);
+  }
+
+  @Patch(":id/products/:productId")
+  @RequirePermissions("purchases.write")
+  @ApiOperation({ summary: "Update supplier-product pricing, code, lead time, or preferred flag" })
+  @ApiOkResponse({ type: SupplierProductItemDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async updateSupplierProduct(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("productId", ParseUUIDPipe) productId: string,
+    @Body() body: UpdateSupplierProductDto,
+  ): Promise<SupplierProductItemDto> {
+    const updated = await this.suppliersService.updateSupplierProduct(
+      principal,
+      id,
+      productId,
+      body,
+    );
+    return toSupplierProductDto(updated);
+  }
+
+  @Delete(":id/products/:productId")
+  @HttpCode(204)
+  @RequirePermissions("purchases.write")
+  @ApiOperation({ summary: "Unlink a product from this supplier" })
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async deleteSupplierProduct(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("productId", ParseUUIDPipe) productId: string,
+  ): Promise<void> {
+    await this.suppliersService.deleteSupplierProduct(principal, id, productId);
   }
 }

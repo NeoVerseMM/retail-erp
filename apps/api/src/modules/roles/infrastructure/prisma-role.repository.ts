@@ -3,7 +3,7 @@ import { compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   RoleCallerAuthorityRecord,
   RoleRecord,
@@ -80,26 +80,12 @@ export class PrismaRoleRepository implements RoleRepositoryPort {
     tenantId: string,
     membershipId: string,
   ): Promise<RoleCallerAuthorityRecord | null> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const membership = await tx.tenantMembership.findUnique({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const membership = await platformClient.tenantMembership.findUnique({
       where: { tenantId_id: { tenantId, id: membershipId } },
       select: {
         isOwner: true,
         status: true,
-        roleAssignments: {
-          include: {
-            role: {
-              select: {
-                maxDiscountPercent: true,
-                rolePermissions: {
-                  select: {
-                    permission: { select: { code: true } },
-                  },
-                },
-              },
-            },
-          },
-        },
       },
     });
 
@@ -107,10 +93,27 @@ export class PrismaRoleRepository implements RoleRepositoryPort {
       return null;
     }
 
+    const tx = this.unitOfWork.getActiveTransaction();
+    const roleAssignments = await tx.membershipRoleAssignment.findMany({
+      where: { tenantId, membershipId },
+      include: {
+        role: {
+          select: {
+            maxDiscountPercent: true,
+            rolePermissions: {
+              select: {
+                permission: { select: { code: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
     const permissionCodes = new Set<string>();
     let maxDiscountPercent = membership.isOwner ? "100.00" : "0.00";
 
-    for (const assignment of membership.roleAssignments) {
+    for (const assignment of roleAssignments) {
       const cap = assignment.role.maxDiscountPercent.toFixed(2);
       if (compareDecimal(cap, maxDiscountPercent) > 0) {
         maxDiscountPercent = cap;
@@ -135,8 +138,8 @@ export class PrismaRoleRepository implements RoleRepositoryPort {
   }
 
   async hasPendingInvitationForRole(tenantId: string, roleId: string): Promise<boolean> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const rows = await tx.staffInvitation.findMany({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const rows = await platformClient.staffInvitation.findMany({
       where: {
         tenantId,
         acceptedAt: null,

@@ -6,7 +6,8 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
-import { PrismaService } from "../../common/infrastructure/database/prisma.service.js";
+import { PlatformPrismaService } from "../../common/infrastructure/database/platform-prisma.service.js";
+import { TenantConnectionManager } from "../../common/infrastructure/database/tenant-connection-manager.service.js";
 import { Public } from "../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../common/presentation/dto/common.dto.js";
 
@@ -28,7 +29,10 @@ export class HealthStatusResponseDto {
 @Public()
 @Controller("health")
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly platformPrisma: PlatformPrismaService,
+    private readonly tenantConnectionManager: TenantConnectionManager,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: "Service liveness check" })
@@ -43,18 +47,24 @@ export class HealthController {
   }
 
   @Get("ready")
-  @ApiOperation({ summary: "Service readiness check verifying PostgreSQL connectivity" })
+  @ApiOperation({
+    summary: "Service readiness check verifying Platform and Business PostgreSQL connectivity",
+  })
   @ApiOkResponse({ type: HealthStatusResponseDto, description: "Service is ready" })
   @ApiServiceUnavailableResponse({
     type: ApiErrorResponseDto,
     description: "Service dependencies are not ready",
   })
   async getReadiness(): Promise<HealthStatusResponseDto> {
-    const ready = await this.prisma.checkReadiness();
-    if (!ready) {
+    const [platformReady, businessReady] = await Promise.all([
+      this.platformPrisma.checkReadiness(),
+      this.tenantConnectionManager.checkReadiness(),
+    ]);
+
+    if (!platformReady || !businessReady) {
       throw new ServiceUnavailableException({
         code: "DATABASE_UNAVAILABLE",
-        message: "Database connectivity check failed.",
+        message: "Platform or business database connectivity check failed.",
       });
     }
 

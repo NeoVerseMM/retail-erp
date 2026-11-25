@@ -9,14 +9,29 @@ import {
 } from "./permission-helpers";
 
 const SAMPLE_PERMISSIONS: readonly PermissionItemDto[] = [
-  { id: "p1", code: "sales.create", module: "sales", description: "Create POS and backoffice sales" },
+  {
+    id: "p1",
+    code: "sales.create",
+    module: "sales",
+    description: "Create POS and backoffice sales",
+  },
   { id: "p2", code: "invoices.read", module: "invoices", description: "View finalized invoices" },
   { id: "p3", code: "products.read", module: "products", description: "View catalog products" },
-  { id: "p4", code: "purchases.write", module: "purchases", description: "Receive purchase orders" },
+  {
+    id: "p4",
+    code: "purchases.write",
+    module: "purchases",
+    description: "Receive purchase orders",
+  },
   { id: "p5", code: "customers.read", module: "customers", description: "View customers" },
   { id: "p6", code: "reports.read", module: "reports", description: "Access financial reports" },
   { id: "p7", code: "roles.write", module: "roles", description: "Modify tenant roles" },
-  { id: "p8", code: "future.feature", module: "custom-future", description: "Future module permission" },
+  {
+    id: "p8",
+    code: "future.feature",
+    module: "custom-future",
+    description: "Future module permission",
+  },
 ];
 
 const SAMPLE_ROLES: readonly RoleItemDto[] = [
@@ -94,7 +109,11 @@ describe("staff & role permission helpers", () => {
       ],
       SAMPLE_ROLES,
     );
-    expect(branchRestricted.permissionCodes).toEqual(["invoices.read", "reports.read", "sales.create"]);
+    expect(branchRestricted.permissionCodes).toEqual([
+      "invoices.read",
+      "reports.read",
+      "sales.create",
+    ]);
     expect(branchRestricted.maxDiscountPercent).toBe("12.50");
     expect(branchRestricted.isTenantWide).toBe(false);
     expect(branchRestricted.branchIds).toEqual(["b-1", "b-2"]);

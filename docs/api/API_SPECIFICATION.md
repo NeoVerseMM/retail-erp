@@ -1,6 +1,6 @@
 # API Specification — Retail ERP SaaS (`/api/v1`)
 
-**Status:** Stage 5 Remediated Baseline  
+**Status:** Phase 4 Baseline (`ADR-0015`)  
 **Contract Source of Truth:** [packages/api-contracts/openapi/openapi.v1.yaml](../../packages/api-contracts/openapi/openapi.v1.yaml)
 
 ---
@@ -9,7 +9,12 @@
 
 - **Protocol & Base Prefix**: REST over HTTPS JSON under `/api/v1`.
 - **OpenAPI 3.1**: Auto-generated from NestJS `@nestjs/swagger` DTO decorators (`DocumentBuilder.setOpenAPIVersion("3.1.0")`); exported via `openapi:export` to `packages/api-contracts/openapi/openapi.v1.yaml` and compiled into `@retail-erp/api-contracts` (`openapi-typescript`) and `@retail-erp/api-client` (`openapi-fetch`).
-- **Decimals as Strings**: All monetary amounts, prices, unit costs, stock quantities, and unit conversion factors are serialized in JSON as decimal strings (e.g., `"1250.50"`, `"2.5000"`).
+- **Decimals as Strings (`ADR-0014`)**: All monetary amounts, prices, unit costs, stock quantities, unit conversion factors, and loyalty values are serialized in JSON as fixed-point decimal strings (never IEEE-754 floats):
+  - **Money & Prices (`NUMERIC(18, 2)`)**: 2 decimal places (`"1250.50"`, default tenant `currency_scale = 2`).
+  - **Quantities & UOM Conversion Factors (`NUMERIC(18, 1)`)**: 1 decimal place (`"2.5"`, default `quantity_scale = 1`).
+  - **Internal WAC / Cost & Loyalty Points/Ratios (`NUMERIC(18, 4)`)**: 4 decimal places (`"650.0000"`).
+  - **Percentages (`NUMERIC(5, 2)`)**: 2 decimal places (`"5.00"`).
+  - **Strict Input Validation**: Request payloads exceeding the field's maximum decimal scale (`>2dp` for money/prices/percentages, `>1dp` for quantities/UOM conversion factors, `>4dp` for WAC/loyalty) are rejected with `400 Bad Request` rather than silently rounded.
 - **No Client Tenant Spoofing**: Endpoints never accept an authoritative `X-Tenant-Id` header (ignored if present) or `tenantId` body override (`ValidationPipe` `forbidNonWhitelisted: true` rejects unexpected `tenantId` body fields with `400`).
 
 ---
@@ -30,7 +35,9 @@
   - `POST /api/v1/sales-returns`
   - `POST /api/v1/stock-adjustments`
   - `POST /api/v1/purchases/:id/receive`
+  - `POST /api/v1/purchases/:id/invoices`
   - `POST /api/v1/purchases/:id/payments`
+  - `POST /api/v1/purchases/:id/returns`
   - `POST /api/v1/loyalty/adjustments`
   - `POST /api/v1/imports/excel/commit`
 
@@ -84,19 +91,18 @@ Query convention: `?page=1&limit=20&search=...&sortBy=createdAt&sortOrder=desc` 
 
 ### 3.1 System & Authentication
 
-| Method & Path                                            | Surface                   | Description                                                                                                                                                                                                                   |
-| :------------------------------------------------------- | :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/health`                                     | Public                    | Liveness probe.                                                                                                                                                                                                               |
-| `GET /api/v1/health/ready`                               | Public                    | Readiness probe verifying PostgreSQL connectivity (`SELECT 1`).                                                                                                                                                               |
-| `POST /api/v1/auth/staff/login`                          | Staff / Platform          | Email + password login; auto-selects same-organization workspace matching `user_preferences.defaultWorkspaceMode`, or returns pre-tenant session across distinct orgs. Rejects `isArchivedWorkspace` (`403 TENANT_ARCHIVED`). |
-| `GET /api/v1/auth/staff/memberships`                     | Staff                     | Lists active unarchived tenant memberships (including `tenantNameSecondary`, `workspaceMode`, `organizationGroupSlug`).                                                                                                       |
-| `POST /api/v1/auth/staff/switch-tenant`                  | Staff                     | Exchanges valid staff session + target `tenantId` (verified via `tenant_memberships`) for tenant-scoped tokens.                                                                                                               |
-| `POST /api/v1/auth/portal/login`                         | Mobile Portal             | Tenant slug (`tenantSlug`) + normalized `phone` + `passcode` login; issues `retail-erp:portal` Bearer token + `customer_refresh_tokens` + `portalPreferences`.                                                                |
-| `GET /api/v1/auth/me`                                    | Staff / Portal / Platform | Current authenticated principal, tenant workspace metadata (`nameSecondary`, `workspaceMode`, `organizationGroupSlug`), permissions, and hydrated `preferences` / `portalPreferences`.                                        |
-| `POST /api/v1/auth/refresh`                              | Staff / Portal            | Rotates refresh token family; revokes family on reuse detection and re-hydrates workspace metadata + preferences.                                                                                                             |
-| `POST /api/v1/auth/logout`                               | Staff / Portal            | Revokes active refresh token family (and clears auth cookies).                                                                                                                                                                |
-| `GET/PATCH /api/v1/users/me/preferences`                 | Staff / Platform          | Reads or updates authenticated staff personal UX preferences (`navigationLayout`, `themeMode`, `locale`, `tableDensity`, `defaultWorkspaceMode`, `sidebarCollapsed`) stored in `platform.user_preferences`.                   |
-| `POST /api/v1/auth/password/forgot`, `/reset`, `/change` | Staff / Portal            | Authenticated password change and token-verified password reset flows.                                                                                                                                                        |
+| Method & Path                                            | Surface                   | Description                                                                                                                                                                                                                                                                                                                                                                                                              |
+| :------------------------------------------------------- | :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`                                     | Public                    | Liveness probe.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `GET /api/v1/health/ready`                               | Public                    | Readiness probe verifying PostgreSQL connectivity (`SELECT 1`).                                                                                                                                                                                                                                                                                                                                                          |
+| `POST /api/v1/auth/staff/login`                          | Staff / Platform          | Domain Code (`domainCode`, required for Staff/Admin ERP surfaces) + email + password login. Validates active tenant in Platform DB (rejecting unknown or non-member `domainCode` with uniform `401 INVALID_CREDENTIALS`, and valid members of suspended/archived tenants with `403 TENANT_SUSPENDED` / `403 TENANT_ARCHIVED`), scopes `memberships` to the authenticated tenant, and resolves `tenant_databases.db_key`. |
+| `GET /api/v1/auth/staff/memberships`                     | Staff                     | Returns the active tenant membership scoped to the authenticated staff session's tenant (including `tenantDomainCode` and `tenantNameSecondary`).                                                                                                                                                                                                                                                                        |
+| `POST /api/v1/auth/portal/login`                         | Mobile Portal             | Build-configured Tenant Code (`tenantCode`) + normalized `phone` + `passcode` login; validates active tenant via `platform.tenants.domain_code` and issues `retail-erp:portal` Bearer token + `customer_refresh_tokens` + `portalPreferences`.                                                                                                                                                                           |
+| `GET /api/v1/auth/me`                                    | Staff / Portal / Platform | Current authenticated principal, tenant metadata (`domainCode`, `nameSecondary`), scoped membership (`ADR-0013`), permissions, and hydrated `preferences` / `portalPreferences`.                                                                                                                                                                                                                                         |
+| `POST /api/v1/auth/refresh`                              | Staff / Portal            | Rotates refresh token family; revokes family on reuse detection and re-hydrates workspace metadata + preferences.                                                                                                                                                                                                                                                                                                        |
+| `POST /api/v1/auth/logout`                               | Staff / Portal            | Revokes active refresh token family (and clears auth cookies).                                                                                                                                                                                                                                                                                                                                                           |
+| `GET/PATCH /api/v1/users/me/preferences`                 | Staff / Platform          | Reads or updates authenticated staff personal UX preferences (`navigationLayout`, `themeMode`, `locale`, `tableDensity`, `defaultWorkspaceMode`, `sidebarCollapsed`) stored in `platform.user_preferences`.                                                                                                                                                                                                              |
+| `POST /api/v1/auth/password/forgot`, `/reset`, `/change` | Staff / Portal            | Authenticated password change and token-verified password reset flows.                                                                                                                                                                                                                                                                                                                                                   |
 
 ### 3.2 Platform Admin (`/api/v1/platform/*`, `retail-erp:platform` + MFA)
 
@@ -107,9 +113,9 @@ Query convention: `?page=1&limit=20&search=...&sortBy=createdAt&sortOrder=desc` 
 ### 3.3 Staff ERP Core (`/api/v1/*`, `retail-erp:staff` + RBAC)
 
 - **Identity & Settings**: `/branches` (`GET/POST /branches`, `GET/PATCH/DELETE /branches/:id`), `/users` (invite/membership status), `/users/me/preferences`, `/roles`, `/permissions`, `/settings`, `POST /settings/demo-workspace/reset` (owner-only immutable workspace rotation for `DEMO`/`UAT`; `403 LIVE_WORKSPACE_RESET_FORBIDDEN` on `LIVE`), `/number-sequences`, `/audit-logs`
-- **Catalog & Units (Bilingual `nameSecondary` + Myanmar Unicode Search)**: `/categories`, `/brands`, `/units`, `/products`, `/products/:id/unit-conversions`
-- **Inventory**: `/inventory`, `/inventory/movements`, `/stock-adjustments`
-- **Procurement**: `/suppliers` (bilingual `nameSecondary`), `/purchases`, `POST /purchases/:id/receive` (partial or full), `POST /purchases/:id/cancel`, `POST /purchases/:id/payments`
+- **Catalog & Units (Bilingual `nameSecondary` + Myanmar Unicode Search)**: `/categories`, `/brands`, `/units`, `/products` (supports optional `attachmentId` with `AttachmentPurpose.PRODUCT`), `/products/:id/unit-conversions`, `GET /products/:id/suppliers`
+- **Inventory**: `/inventory`, `/inventory/movements` (includes `PURCHASE_RETURN`), `/stock-adjustments`
+- **Procurement**: `/suppliers` (bilingual `nameSecondary`), `GET/POST /suppliers/:id/products`, `PATCH/DELETE /suppliers/:id/products/:productId`, `/purchases`, `POST /purchases/:id/receive` (partial/full GRN creation), `GET /purchases/:id/goods-receipts`, `/goods-receipts`, `POST /purchases/:id/invoices`, `/supplier-invoices`, `POST /supplier-invoices/:id/void`, `POST /purchases/:id/cancel`, `POST /purchases/:id/payments` (optional `supplierInvoiceId`), `GET/POST /purchases/:id/returns`
 - **Customers & Sales/POS**:
   - `/customers` (bilingual `nameSecondary`), `POST/PATCH/DELETE /customers/:id/portal-access`
   - `/sales`, `PATCH /sales/:id`, `POST /sales/calculate` (authoritative server preview with `"Name / Secondary"` snapshots), `POST /sales/checkout`, `POST /sales/:id/void`, `POST /sales/discount-overrides`

@@ -19,6 +19,30 @@ export interface ProductBranchBalanceRecord {
   readonly updatedAt: Date;
 }
 
+export interface ProductAttachmentSummaryRecord {
+  readonly id: string;
+  readonly filename: string;
+  readonly mimeType: string;
+  readonly byteSize: number;
+}
+
+export interface ProductSupplierLinkRecord {
+  readonly id: string;
+  readonly supplierId: string;
+  readonly supplierCode: string;
+  readonly supplierName: string;
+  readonly supplierNameSecondary: string | null;
+  readonly supplierIsActive: boolean;
+  readonly productId: string;
+  readonly supplierProductCode: string | null;
+  readonly lastPurchasePrice: string | null;
+  readonly isPreferred: boolean;
+  readonly leadTimeDays: number | null;
+  readonly isActive: boolean;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
 export interface ProductSummaryRecord {
   readonly id: string;
   readonly tenantId: string;
@@ -34,6 +58,8 @@ export interface ProductSummaryRecord {
   readonly baseUnitCode: string;
   readonly baseUnitName: string;
   readonly baseUnitAllowsDecimal: boolean;
+  readonly attachmentId: string | null;
+  readonly attachment: ProductAttachmentSummaryRecord | null;
   readonly defaultSellingPrice: string;
   readonly averageCost: string;
   readonly taxRate: string;
@@ -97,6 +123,7 @@ export interface ProductRepositoryPort {
       readonly categoryId: string | null;
       readonly brandId: string | null;
       readonly baseUnitId: string;
+      readonly attachmentId?: string | null;
       readonly defaultSellingPrice: string;
       readonly taxRate: string;
       readonly isTaxExempt: boolean;
@@ -114,6 +141,7 @@ export interface ProductRepositoryPort {
       readonly categoryId?: string | null;
       readonly brandId?: string | null;
       readonly baseUnitId?: string;
+      readonly attachmentId?: string | null;
       readonly defaultSellingPrice?: string;
       readonly taxRate?: string;
       readonly isTaxExempt?: boolean;
@@ -128,6 +156,7 @@ export interface ProductRepositoryPort {
     productId: string,
     conversions: readonly UnitConversionInput[],
   ): Promise<readonly ProductConversionRecord[]>;
+  listProductSuppliers(productId: string): Promise<readonly ProductSupplierLinkRecord[]>;
   findDetailBySku(tenantId: string, sku: string): Promise<ProductDetailRecord | null>;
   findImportReferenceMaps(tenantId: string): Promise<{
     readonly unitByCode: ReadonlyMap<

@@ -31,7 +31,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
-      summary: Service readiness check verifying PostgreSQL connectivity
+      summary: Service readiness check verifying Platform and Business PostgreSQL
+        connectivity
       tags:
         - Health
   /api/v1/audit-logs:
@@ -419,7 +420,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
-      summary: Staff Admin ERP or Platform Super-Admin login (Email + Password)
+      summary: Staff Admin ERP (Domain Code + Email + Password) or Platform
+        Super-Admin login
       tags:
         - Authentication & Sessions
   /api/v1/auth/staff/memberships:
@@ -437,29 +439,7 @@ paths:
                   $ref: "#/components/schemas/StaffMembershipDto"
       security:
         - bearer: []
-      summary: List active tenant memberships for the authenticated staff user
-      tags:
-        - Authentication & Sessions
-  /api/v1/auth/staff/switch-tenant:
-    post:
-      operationId: AuthController_switchTenant_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SwitchTenantDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthSessionResponseDto"
-      security:
-        - bearer: []
-      summary: Issue tenant-scoped staff session for a selected shop
+      summary: Get active tenant membership for the authenticated staff session
       tags:
         - Authentication & Sessions
   /api/v1/auth/portal/login:
@@ -491,7 +471,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
-      summary: Mobile Customer Portal login (Phone + Passcode)
+      summary: Mobile Customer Portal login (Tenant Code + Phone + Passcode)
       tags:
         - Authentication & Sessions
   /api/v1/auth/refresh:
@@ -1466,47 +1446,6 @@ paths:
         - bearer: []
       summary: Update tenant shop branding, timezone, e-wallet details, and receipt
         notes
-      tags:
-        - Tenant Settings
-  /api/v1/settings/demo-workspace/reset:
-    post:
-      operationId: SettingsController_resetDemoWorkspace_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ResetDemoWorkspaceDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthSessionResponseDto"
-        "400":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Immutably retire a DEMO/UAT workspace, seed a fresh workspace with the
-        canonical slug, and rotate session
       tags:
         - Tenant Settings
   /api/v1/number-sequences:
@@ -2698,6 +2637,167 @@ paths:
       summary: Replace secondary unit conversions for a product
       tags:
         - Catalog — Products
+  /api/v1/products/{id}/suppliers:
+    get:
+      operationId: ProductsController_listProductSuppliers_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductSupplierLinkDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List suppliers linked to a product (M:N supplier_products)
+      tags:
+        - Catalog — Products
+  /api/v1/attachments/presign:
+    post:
+      operationId: AttachmentsController_presign_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PresignAttachmentDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresignAttachmentResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Create a tenant-scoped presigned upload policy for attachments
+      tags:
+        - Attachments
+  /api/v1/attachments/confirm:
+    post:
+      operationId: AttachmentsController_confirm_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmAttachmentDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Verify uploaded object size & magic bytes and mark VERIFIED
+      tags:
+        - Attachments
+  /api/v1/attachments/{id}/download:
+    get:
+      operationId: AttachmentsController_getDownloadUrl_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DownloadAttachmentResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: "Get short-lived signed download URL with Content-Disposition:
+        attachment"
+      tags:
+        - Attachments
   /api/v1/inventory:
     get:
       operationId: InventoryController_listInventory_v1
@@ -2822,6 +2922,7 @@ paths:
             type: string
             enum:
               - PURCHASE_IN
+              - PURCHASE_RETURN
               - SALE_OUT
               - RETURN_IN
               - ADJUSTMENT
@@ -3104,6 +3205,138 @@ paths:
       summary: Update or archive a supplier
       tags:
         - Procurement — Suppliers
+  /api/v1/suppliers/{id}/products:
+    get:
+      operationId: SuppliersController_listSupplierProducts_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SupplierProductItemDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List products linked to a supplier (M:N supplier_products)
+      tags:
+        - Procurement — Suppliers
+    post:
+      operationId: SuppliersController_upsertSupplierProduct_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertSupplierProductDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierProductItemDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Link or update a product supplied by this supplier
+      tags:
+        - Procurement — Suppliers
+  /api/v1/suppliers/{id}/products/{productId}:
+    patch:
+      operationId: SuppliersController_updateSupplierProduct_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: productId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSupplierProductDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierProductItemDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update supplier-product pricing, code, lead time, or preferred flag
+      tags:
+        - Procurement — Suppliers
+    delete:
+      operationId: SuppliersController_deleteSupplierProduct_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: productId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "204":
+          description: ""
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Unlink a product from this supplier
+      tags:
+        - Procurement — Suppliers
   /api/v1/purchases:
     get:
       operationId: PurchasesController_listPurchases_v1
@@ -3356,6 +3589,405 @@ paths:
       summary: Idempotently record a supplier AP payment against a purchase order
       tags:
         - Procurement — Purchases & AP
+  /api/v1/purchases/{id}/goods-receipts:
+    get:
+      operationId: PurchasesController_listPurchaseGoodsReceipts_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GoodsReceiptDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List Goods Received Notes (GRNs) created for a purchase order
+      tags:
+        - Procurement — Purchases & AP
+  /api/v1/purchases/{id}/invoices:
+    post:
+      operationId: PurchasesController_createSupplierInvoice_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupplierInvoiceDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoiceDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Idempotently record a supplier invoice linked to a purchase order
+      tags:
+        - Procurement — Purchases & AP
+  /api/v1/purchases/{id}/returns:
+    get:
+      operationId: PurchasesController_listPurchaseReturns_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PurchaseReturnDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List purchase returns recorded against a purchase order
+      tags:
+        - Procurement — Purchases & AP
+    post:
+      operationId: PurchasesController_createPurchaseReturn_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePurchaseReturnDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReturnDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Idempotently create a purchase return, deduct stock via PURCHASE_RETURN
+        movement, recalculate WAC, and credit AP
+      tags:
+        - Procurement — Purchases & AP
+  /api/v1/goods-receipts:
+    get:
+      operationId: GoodsReceiptsController_listGoodsReceipts_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: supplierId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: purchaseId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 120
+            example: GRN-2026
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedGoodsReceiptsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List normalized Goods Received Notes (GRNs)
+      tags:
+        - Procurement — Goods Receipts (GRN)
+  /api/v1/goods-receipts/{id}:
+    get:
+      operationId: GoodsReceiptsController_getGoodsReceipt_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get Goods Received Note (GRN) detail with received items
+      tags:
+        - Procurement — Goods Receipts (GRN)
+  /api/v1/supplier-invoices:
+    get:
+      operationId: SupplierInvoicesController_listSupplierInvoices_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: supplierId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: purchaseId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - OPEN
+              - PARTIALLY_PAID
+              - PAID
+              - VOIDED
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 120
+            example: SINV-2026
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedSupplierInvoicesResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List supplier AP invoices
+      tags:
+        - Procurement — Supplier Invoices (AP Bills)
+  /api/v1/supplier-invoices/{id}:
+    get:
+      operationId: SupplierInvoicesController_getSupplierInvoice_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoiceDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get supplier invoice detail
+      tags:
+        - Procurement — Supplier Invoices (AP Bills)
+  /api/v1/supplier-invoices/{id}/void:
+    post:
+      operationId: SupplierInvoicesController_voidSupplierInvoice_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoiceDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Void an unsettled supplier invoice
+      tags:
+        - Procurement — Supplier Invoices (AP Bills)
   /api/v1/payments:
     get:
       operationId: PaymentsController_listPayments_v1
@@ -4373,138 +5005,6 @@ paths:
       summary: Get sales return detail
       tags:
         - Sales Returns & Credit Notes
-  /api/v1/attachments/presign:
-    post:
-      operationId: AttachmentsController_presign_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PresignAttachmentDto"
-      responses:
-        "201":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PresignAttachmentResponseDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "422":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Create a tenant-scoped presigned upload policy for attachments
-      tags:
-        - Attachments
-  /api/v1/attachments/confirm:
-    post:
-      operationId: AttachmentsController_confirm_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ConfirmAttachmentDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AttachmentResponseDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "404":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "422":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Verify uploaded object size & magic bytes and mark VERIFIED
-      tags:
-        - Attachments
-  /api/v1/attachments/{id}/download:
-    get:
-      operationId: AttachmentsController_getDownloadUrl_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            type: string
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DownloadAttachmentResponseDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "404":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "422":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: "Get short-lived signed download URL with Content-Disposition:
-        attachment"
-      tags:
-        - Attachments
   /api/v1/sales/calculate:
     post:
       operationId: SalesController_calculatePreview_v1
@@ -6016,6 +6516,9 @@ components:
         slug:
           type: string
           example: pilot-electronics
+        domainCode:
+          type: string
+          example: PILOT
         name:
           type: string
           example: Pilot Electronics & Electrical Shop
@@ -6031,7 +6534,7 @@ components:
           example: MMK
         currencyScale:
           type: number
-          example: 0
+          example: 2
         timezone:
           type: string
           example: Asia/Yangon
@@ -6048,6 +6551,7 @@ components:
       required:
         - id
         - slug
+        - domainCode
         - name
         - status
         - defaultCurrency
@@ -6075,6 +6579,12 @@ components:
           minLength: 3
           maxLength: 64
           example: yangon-leds
+        domainCode:
+          type: string
+          minLength: 2
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          example: YANGON_LEDS
         name:
           type: string
           minLength: 2
@@ -6087,7 +6597,7 @@ components:
           example: MMK
         currencyScale:
           type: number
-          default: 0
+          default: 2
           minimum: 0
           maximum: 4
         timezone:
@@ -6160,7 +6670,7 @@ components:
           example: Starter Retail Plan
         monthlyPrice:
           type: string
-          example: "29000.0000"
+          example: "29000.00"
         maxBranches:
           type: number
           example: 3
@@ -6196,8 +6706,7 @@ components:
           example: Growth Multi-Branch Plan
         monthlyPrice:
           type: string
-          pattern: ^\d+(\.\d{1,4})?$
-          example: "69000.0000"
+          example: "69000.00"
         maxBranches:
           type: number
           minimum: 1
@@ -6331,11 +6840,16 @@ components:
     StaffLoginDto:
       type: object
       properties:
+        domainCode:
+          type: string
+          maxLength: 64
+          example: DUWUNSTAR
+          description: Required for staff ERP login; omitted for platform super-admin login.
         email:
           type: string
           maxLength: 255
           format: email
-          example: owner@pilot-electronics.local
+          example: owner@duwun-star.local
         password:
           type: string
           minLength: 8
@@ -6346,10 +6860,6 @@ components:
             - staff
             - platform
           type: string
-        tenantSlug:
-          type: string
-          maxLength: 64
-          example: pilot-electronics
         mfaCode:
           type: string
           pattern: ^\d{6}$
@@ -6392,6 +6902,9 @@ components:
         slug:
           type: string
           example: pilot-electronics
+        domainCode:
+          type: string
+          example: PILOT
         name:
           type: string
           example: Pilot Electronics & Electrical Shop
@@ -6431,6 +6944,7 @@ components:
       required:
         - id
         - slug
+        - domainCode
         - name
         - status
         - workspaceMode
@@ -6469,6 +6983,9 @@ components:
         tenantSlug:
           type: string
           example: pilot-electronics
+        tenantDomainCode:
+          type: string
+          example: PILOT
         tenantName:
           type: string
           example: Pilot Electronics & Electrical Shop
@@ -6514,6 +7031,7 @@ components:
         - membershipId
         - tenantId
         - tenantSlug
+        - tenantDomainCode
         - tenantName
         - tenantStatus
         - workspaceMode
@@ -6617,11 +7135,8 @@ components:
           type: string
           enum:
             - STAFF
-            - PRE_TENANT_STAFF
             - CUSTOMER
             - PLATFORM
-        requiresTenantSelection:
-          type: boolean
         user:
           $ref: "#/components/schemas/AuthUserDto"
         tenant:
@@ -6665,26 +7180,17 @@ components:
         - expiresInSeconds
         - audience
         - actorType
-        - requiresTenantSelection
         - user
         - memberships
         - permissions
-    SwitchTenantDto:
-      type: object
-      properties:
-        tenantId:
-          type: string
-          format: uuid
-      required:
-        - tenantId
     PortalLoginDto:
       type: object
       properties:
-        tenantSlug:
+        tenantCode:
           type: string
-          minLength: 3
+          minLength: 2
           maxLength: 64
-          example: pilot-electronics
+          example: DUWUNSTAR
         phone:
           type: string
           minLength: 6
@@ -6697,7 +7203,7 @@ components:
           minLength: 6
           maxLength: 12
       required:
-        - tenantSlug
+        - tenantCode
         - phone
         - passcode
     RefreshTokenRequestDto:
@@ -6715,7 +7221,6 @@ components:
           type: string
           enum:
             - STAFF
-            - PRE_TENANT_STAFF
             - CUSTOMER
             - PLATFORM
         audience:
@@ -7586,23 +8091,6 @@ components:
         receiptFooterNote:
           type: string
           maxLength: 500
-    ResetDemoWorkspaceDto:
-      type: object
-      properties:
-        preset:
-          enum:
-            - FULL_DEMO_DATA
-            - CLEAN_MASTER_ONLY
-          type: string
-          example: FULL_DEMO_DATA
-        confirmationText:
-          type: string
-          minLength: 1
-          maxLength: 64
-          example: RESET DEMO
-      required:
-        - preset
-        - confirmationText
     NumberSequenceDto:
       type: object
       properties:
@@ -7736,10 +8224,10 @@ components:
           format: date-time
         outstandingArBalance:
           type: string
-          example: "45000.0000"
+          example: "45000.00"
         availableCreditBalance:
           type: string
-          example: "0.0000"
+          example: "0.00"
         portalAccount:
           anyOf:
             - $ref: "#/components/schemas/CustomerPortalAccountDto"
@@ -7815,7 +8303,7 @@ components:
           type:
             - string
             - "null"
-          example: "500000.0000"
+          example: "500000.00"
       required:
         - code
         - name
@@ -7859,7 +8347,7 @@ components:
           type:
             - string
             - "null"
-          example: "500000.0000"
+          example: "500000.00"
         isActive:
           type: boolean
     ProvisionCustomerPortalDto:
@@ -7929,10 +8417,10 @@ components:
           format: uuid
         originalAmount:
           type: string
-          example: "15000.0000"
+          example: "15000.00"
         remainingAmount:
           type: string
-          example: "5000.0000"
+          example: "5000.00"
         createdAt:
           type: string
           format: date-time
@@ -8655,6 +9143,26 @@ components:
         allowsDecimal:
           type: boolean
           example: true
+    ProductAttachmentDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        filename:
+          type: string
+          example: thw-wire-2.5mm.png
+        mimeType:
+          type: string
+          example: image/png
+        byteSize:
+          type: number
+          example: 102400
+      required:
+        - id
+        - filename
+        - mimeType
+        - byteSize
     ProductConversionItemDto:
       type: object
       properties:
@@ -8674,12 +9182,12 @@ components:
           type: boolean
         factorToBase:
           type: string
-          example: "90.0000"
+          example: "90.0"
         defaultUnitPrice:
           type:
             - string
             - "null"
-          example: "57000.0000"
+          example: "57000.00"
         isDefaultSaleUnit:
           type: boolean
         isDefaultPurchaseUnit:
@@ -8746,9 +9254,18 @@ components:
           example: Meter
         baseUnitAllowsDecimal:
           type: boolean
+        attachmentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        attachment:
+          anyOf:
+            - $ref: "#/components/schemas/ProductAttachmentDto"
+            - type: "null"
         defaultSellingPrice:
           type: string
-          example: "650.0000"
+          example: "650.00"
         averageCost:
           type: string
           example: "500.0000"
@@ -8759,7 +9276,7 @@ components:
           type: boolean
         reorderLevel:
           type: string
-          example: "100.0000"
+          example: "100.0"
         isActive:
           type: boolean
         archivedAt:
@@ -8820,10 +9337,10 @@ components:
           example: Main Shop
         quantityOnHand:
           type: string
-          example: "180.0000"
+          example: "180.0"
         reservedQuantity:
           type: string
-          example: "0.0000"
+          example: "0.0"
         updatedAt:
           type: string
           format: date-time
@@ -8887,9 +9404,18 @@ components:
           example: Meter
         baseUnitAllowsDecimal:
           type: boolean
+        attachmentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        attachment:
+          anyOf:
+            - $ref: "#/components/schemas/ProductAttachmentDto"
+            - type: "null"
         defaultSellingPrice:
           type: string
-          example: "650.0000"
+          example: "650.00"
         averageCost:
           type: string
           example: "500.0000"
@@ -8900,7 +9426,7 @@ components:
           type: boolean
         reorderLevel:
           type: string
-          example: "100.0000"
+          example: "100.0"
         isActive:
           type: boolean
         archivedAt:
@@ -8978,9 +9504,14 @@ components:
         baseUnitId:
           type: string
           format: uuid
+        attachmentId:
+          type:
+            - string
+            - "null"
+          format: uuid
         defaultSellingPrice:
           type: string
-          example: "650.0000"
+          example: "650.00"
         taxRate:
           type: string
           example: "0.00"
@@ -8990,8 +9521,8 @@ components:
           default: false
         reorderLevel:
           type: string
-          example: "100.0000"
-          default: "0.0000"
+          example: "100.0"
+          default: "0.0"
       required:
         - sku
         - name
@@ -9034,9 +9565,14 @@ components:
         baseUnitId:
           type: string
           format: uuid
+        attachmentId:
+          type:
+            - string
+            - "null"
+          format: uuid
         defaultSellingPrice:
           type: string
-          example: "700.0000"
+          example: "700.00"
         taxRate:
           type: string
           example: "0.00"
@@ -9044,7 +9580,7 @@ components:
           type: boolean
         reorderLevel:
           type: string
-          example: "100.0000"
+          example: "100.0"
         isActive:
           type: boolean
     ProductUnitConversionInputDto:
@@ -9055,12 +9591,12 @@ components:
           format: uuid
         factorToBase:
           type: string
-          example: "90.0000"
+          example: "90.0"
         defaultUnitPrice:
           type:
             - string
             - "null"
-          example: "57000.0000"
+          example: "57000.00"
         isDefaultSaleUnit:
           type: boolean
           default: false
@@ -9079,6 +9615,176 @@ components:
             $ref: "#/components/schemas/ProductUnitConversionInputDto"
       required:
         - conversions
+    ProductSupplierLinkDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          example: SUP-0001
+        supplierName:
+          type: string
+          example: Yangon Electrical Wholesale
+        supplierNameSecondary:
+          type:
+            - string
+            - "null"
+        supplierIsActive:
+          type: boolean
+        productId:
+          type: string
+          format: uuid
+        supplierProductCode:
+          type:
+            - string
+            - "null"
+          example: YEW-CBL-25
+        lastPurchasePrice:
+          type:
+            - string
+            - "null"
+          example: "950.0000"
+        isPreferred:
+          type: boolean
+        leadTimeDays:
+          type:
+            - number
+            - "null"
+          example: 3
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - supplierId
+        - supplierCode
+        - supplierName
+        - supplierIsActive
+        - productId
+        - isPreferred
+        - isActive
+        - createdAt
+        - updatedAt
+    PresignAttachmentDto:
+      type: object
+      properties:
+        purpose:
+          enum: &a12
+            - IMPORT
+            - EXPENSE
+            - RECEIPT
+            - PRODUCT
+          type: string
+        filename:
+          type: string
+          minLength: 3
+          maxLength: 255
+        mimeType:
+          type: string
+          minLength: 3
+          maxLength: 128
+        byteSize:
+          type: number
+          minimum: 1
+          maximum: 10485760
+      required:
+        - purpose
+        - filename
+        - mimeType
+        - byteSize
+    AttachmentResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+        mimeType:
+          type: string
+        byteSize:
+          type: number
+        purpose:
+          enum: *a12
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - filename
+        - mimeType
+        - byteSize
+        - purpose
+        - status
+        - createdAt
+    PresignedUploadInstructionsDto:
+      type: object
+      properties:
+        method:
+          enum:
+            - POST
+            - PUT
+          type: string
+        uploadUrl:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+      required:
+        - method
+        - uploadUrl
+        - fields
+        - headers
+        - expiresAt
+    PresignAttachmentResponseDto:
+      type: object
+      properties:
+        attachment:
+          $ref: "#/components/schemas/AttachmentResponseDto"
+        upload:
+          $ref: "#/components/schemas/PresignedUploadInstructionsDto"
+      required:
+        - attachment
+        - upload
+    ConfirmAttachmentDto:
+      type: object
+      properties:
+        attachmentId:
+          type: string
+          format: uuid
+      required:
+        - attachmentId
+    DownloadAttachmentResponseDto:
+      type: object
+      properties:
+        attachment:
+          $ref: "#/components/schemas/AttachmentResponseDto"
+        downloadUrl:
+          type: string
+        expiresAt:
+          type: string
+      required:
+        - attachment
+        - downloadUrl
+        - expiresAt
     InventoryBalanceItemDto:
       type: object
       properties:
@@ -9124,16 +9830,16 @@ components:
           type: boolean
         quantityOnHand:
           type: string
-          example: "180.0000"
+          example: "180.0"
         reservedQuantity:
           type: string
-          example: "0.0000"
+          example: "0.0"
         averageCost:
           type: string
           example: "500.0000"
         reorderLevel:
           type: string
-          example: "50.0000"
+          example: "50.0"
         isLowStock:
           type: boolean
         updatedAt:
@@ -9207,6 +9913,7 @@ components:
         movementType:
           enum:
             - PURCHASE_IN
+            - PURCHASE_RETURN
             - SALE_OUT
             - RETURN_IN
             - ADJUSTMENT
@@ -9216,10 +9923,10 @@ components:
           type: string
         quantityDelta:
           type: string
-          example: "100.0000"
+          example: "100.0"
         balanceAfter:
           type: string
-          example: "100.0000"
+          example: "100.0"
         unitCost:
           type: string
           example: "500.0000"
@@ -9303,7 +10010,7 @@ components:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a12
+          enum: &a13
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -9311,7 +10018,7 @@ components:
           type: string
         quantityDelta:
           type: string
-          example: "100.0000"
+          example: "100.0"
         unitCost:
           type:
             - string
@@ -9372,12 +10079,12 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a12
+          enum: *a13
           type: string
         quantityDelta:
           type: string
-          example: "100.0000"
-          description: Positive or negative quantity in the selected unit (max 4 decimals)
+          example: "100.0"
+          description: Positive or negative quantity in the selected unit (max 1 decimal)
         unitCost:
           type:
             - string
@@ -9433,7 +10140,7 @@ components:
           example: 14
         outstandingApBalance:
           type: string
-          example: "45000.0000"
+          example: "45000.00"
         isActive:
           type: boolean
         archivedAt:
@@ -9558,6 +10265,134 @@ components:
           example: 30
         isActive:
           type: boolean
+    SupplierProductItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          example: SUP-0001
+        supplierName:
+          type: string
+          example: Yangon Electrical Wholesale
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          example: WIRE-2.5MM
+        productName:
+          type: string
+          example: THW Electrical Wire 2.5mm
+        productNameSecondary:
+          type:
+            - string
+            - "null"
+        baseUnitCode:
+          type: string
+          example: MTR
+        supplierProductCode:
+          type:
+            - string
+            - "null"
+          example: YEW-CBL-25
+        lastPurchasePrice:
+          type:
+            - string
+            - "null"
+          example: "950.0000"
+        isPreferred:
+          type: boolean
+        leadTimeDays:
+          type:
+            - number
+            - "null"
+          example: 3
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - supplierId
+        - supplierCode
+        - supplierName
+        - productId
+        - sku
+        - productName
+        - baseUnitCode
+        - isPreferred
+        - isActive
+        - createdAt
+        - updatedAt
+    UpsertSupplierProductDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        supplierProductCode:
+          type:
+            - string
+            - "null"
+          maxLength: 64
+          example: YEW-CBL-25
+        lastPurchasePrice:
+          type:
+            - string
+            - "null"
+          example: "950.0000"
+        isPreferred:
+          type: boolean
+          default: false
+        leadTimeDays:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          example: 3
+        isActive:
+          type: boolean
+          default: true
+      required:
+        - productId
+    UpdateSupplierProductDto:
+      type: object
+      properties:
+        supplierProductCode:
+          type:
+            - string
+            - "null"
+          maxLength: 64
+          example: YEW-CBL-25
+        lastPurchasePrice:
+          type:
+            - string
+            - "null"
+          example: "960.0000"
+        isPreferred:
+          type: boolean
+        leadTimeDays:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          example: 5
+        isActive:
+          type: boolean
     PurchaseSummaryDto:
       type: object
       properties:
@@ -9589,7 +10424,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a13
+          enum: &a14
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -9615,22 +10450,28 @@ components:
           format: uuid
         subtotal:
           type: string
-          example: "99000.0000"
+          example: "99000.00"
         discountAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         taxTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         totalAmount:
           type: string
-          example: "99000.0000"
+          example: "99000.00"
         paidAmount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
+        returnedAmount:
+          type: string
+          example: "0.00"
+        creditedAmount:
+          type: string
+          example: "0.00"
         outstandingAmount:
           type: string
-          example: "49000.0000"
+          example: "49000.00"
         notes:
           type:
             - string
@@ -9661,6 +10502,8 @@ components:
         - taxTotal
         - totalAmount
         - paidAmount
+        - returnedAmount
+        - creditedAmount
         - outstandingAmount
         - createdById
         - createdAt
@@ -9702,25 +10545,28 @@ components:
           type: boolean
         orderedQuantity:
           type: string
-          example: "2.0000"
+          example: "2.0"
         receivedQuantity:
           type: string
-          example: "1.0000"
+          example: "1.0"
+        returnedQuantity:
+          type: string
+          example: "0.0"
         conversionFactor:
           type: string
-          example: "90.0000"
+          example: "90.0"
         baseQuantity:
           type: string
-          example: "180.0000"
+          example: "180.0"
         unitCost:
           type: string
-          example: "49500.0000"
+          example: "49500.00"
         taxAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         lineTotal:
           type: string
-          example: "99000.0000"
+          example: "99000.00"
       required:
         - id
         - productId
@@ -9731,11 +10577,255 @@ components:
         - unitAllowsDecimal
         - orderedQuantity
         - receivedQuantity
+        - returnedQuantity
         - conversionFactor
         - baseQuantity
         - unitCost
         - taxAmount
         - lineTotal
+    GoodsReceiptItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purchaseItemId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          example: WIRE-2.5MM
+        productName:
+          type: string
+          example: THW Electrical Wire 2.5mm
+        unitId:
+          type: string
+          format: uuid
+        unitCode:
+          type: string
+          example: ROLL
+        receivedQuantity:
+          type: string
+          example: "1.0"
+        conversionFactor:
+          type: string
+          example: "90.0"
+        baseQuantity:
+          type: string
+          example: "90.0"
+        unitCost:
+          type: string
+          example: "49500.00"
+        baseUnitCost:
+          type: string
+          example: "550.0000"
+        lineTotal:
+          type: string
+          example: "49500.00"
+      required:
+        - id
+        - purchaseItemId
+        - productId
+        - sku
+        - productName
+        - unitId
+        - unitCode
+        - receivedQuantity
+        - conversionFactor
+        - baseQuantity
+        - unitCost
+        - baseUnitCost
+        - lineTotal
+    GoodsReceiptDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          example: MAIN
+        branchName:
+          type: string
+          example: Main Shop
+        purchaseId:
+          type: string
+          format: uuid
+        purchaseNumber:
+          type: string
+          example: PO-2026-00001
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          example: SUP-0001
+        supplierName:
+          type: string
+          example: Yangon Electrical Wholesale
+        receiptNumber:
+          type: string
+          example: GRN-2026-00001
+        receivedAt:
+          type: string
+          format: date-time
+        receivedById:
+          type: string
+          format: uuid
+        notes:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptItemDto"
+      required:
+        - id
+        - tenantId
+        - branchId
+        - branchCode
+        - branchName
+        - purchaseId
+        - purchaseNumber
+        - supplierId
+        - supplierCode
+        - supplierName
+        - receiptNumber
+        - receivedAt
+        - receivedById
+        - createdAt
+        - items
+    SupplierInvoiceDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          example: MAIN
+        branchName:
+          type: string
+          example: Main Shop
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          example: SUP-0001
+        supplierName:
+          type: string
+          example: Yangon Electrical Wholesale
+        purchaseId:
+          type: string
+          format: uuid
+        purchaseNumber:
+          type: string
+          example: PO-2026-00001
+        goodsReceiptId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        invoiceNumber:
+          type: string
+          example: SINV-2026-00001
+        supplierReferenceNo:
+          type:
+            - string
+            - "null"
+        status:
+          enum:
+            - OPEN
+            - PARTIALLY_PAID
+            - PAID
+            - VOIDED
+          type: string
+        invoiceDate:
+          type: string
+          format: date-time
+        dueDate:
+          type:
+            - string
+            - "null"
+          format: date-time
+        subtotal:
+          type: string
+          example: "49500.00"
+        discountAmount:
+          type: string
+          example: "0.00"
+        taxTotal:
+          type: string
+          example: "0.00"
+        totalAmount:
+          type: string
+          example: "49500.00"
+        paidAmount:
+          type: string
+          example: "0.00"
+        creditedAmount:
+          type: string
+          example: "0.00"
+        outstandingAmount:
+          type: string
+          example: "49500.00"
+        notes:
+          type:
+            - string
+            - "null"
+        createdById:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - branchId
+        - branchCode
+        - branchName
+        - supplierId
+        - supplierCode
+        - supplierName
+        - purchaseId
+        - purchaseNumber
+        - invoiceNumber
+        - status
+        - invoiceDate
+        - subtotal
+        - discountAmount
+        - taxTotal
+        - totalAmount
+        - paidAmount
+        - creditedAmount
+        - outstandingAmount
+        - createdById
+        - createdAt
+        - updatedAt
     PurchasePaymentDto:
       type: object
       properties:
@@ -9751,8 +10841,13 @@ components:
         supplierId:
           type: string
           format: uuid
+        supplierInvoiceId:
+          type:
+            - string
+            - "null"
+          format: uuid
         paymentMethod:
-          enum: &a14
+          enum: &a15
             - CASH
             - BANK_TRANSFER
             - CARD
@@ -9760,7 +10855,7 @@ components:
           type: string
         amount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         paidAt:
           type: string
           format: date-time
@@ -9788,6 +10883,132 @@ components:
         - paidAt
         - createdById
         - createdAt
+    PurchaseReturnItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purchaseItemId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          example: WIRE-2.5MM
+        productName:
+          type: string
+          example: THW Electrical Wire 2.5mm
+        unitId:
+          type: string
+          format: uuid
+        unitCode:
+          type: string
+          example: ROLL
+        quantity:
+          type: string
+          example: "1.0"
+        conversionFactor:
+          type: string
+          example: "90.0"
+        baseQuantity:
+          type: string
+          example: "90.0"
+        unitCost:
+          type: string
+          example: "49500.00"
+        baseUnitCost:
+          type: string
+          example: "550.0000"
+        taxRefundAmount:
+          type: string
+          example: "0.00"
+        lineTotal:
+          type: string
+          example: "49500.00"
+      required:
+        - id
+        - purchaseItemId
+        - productId
+        - sku
+        - productName
+        - unitId
+        - unitCode
+        - quantity
+        - conversionFactor
+        - baseQuantity
+        - unitCost
+        - baseUnitCost
+        - taxRefundAmount
+        - lineTotal
+    PurchaseReturnDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        purchaseId:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        returnNumber:
+          type: string
+          example: PRET-2026-00001
+        reason:
+          type: string
+          example: Damaged wire insulation returned to vendor
+        returnedAt:
+          type: string
+          format: date-time
+        totalReturnAmount:
+          type: string
+          example: "49500.00"
+        apCreditApplied:
+          type: string
+          example: "49500.00"
+        refundDueAmount:
+          type: string
+          example: "0.00"
+        createdById:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseReturnItemDto"
+      required:
+        - id
+        - tenantId
+        - branchId
+        - purchaseId
+        - supplierId
+        - returnNumber
+        - reason
+        - returnedAt
+        - totalReturnAmount
+        - apCreditApplied
+        - refundDueAmount
+        - createdById
+        - createdAt
+        - items
     PurchaseDetailDto:
       type: object
       properties:
@@ -9819,7 +11040,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a13
+          enum: *a14
           type: string
         purchasedAt:
           type: string
@@ -9841,22 +11062,28 @@ components:
           format: uuid
         subtotal:
           type: string
-          example: "99000.0000"
+          example: "99000.00"
         discountAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         taxTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         totalAmount:
           type: string
-          example: "99000.0000"
+          example: "99000.00"
         paidAmount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
+        returnedAmount:
+          type: string
+          example: "0.00"
+        creditedAmount:
+          type: string
+          example: "0.00"
         outstandingAmount:
           type: string
-          example: "49000.0000"
+          example: "49000.00"
         notes:
           type:
             - string
@@ -9874,10 +11101,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PurchaseItemDto"
+        goodsReceipts:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptDto"
+        supplierInvoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierInvoiceDto"
         payments:
           type: array
           items:
             $ref: "#/components/schemas/PurchasePaymentDto"
+        returns:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseReturnDto"
       required:
         - id
         - tenantId
@@ -9895,12 +11134,17 @@ components:
         - taxTotal
         - totalAmount
         - paidAmount
+        - returnedAmount
+        - creditedAmount
         - outstandingAmount
         - createdById
         - createdAt
         - updatedAt
         - items
+        - goodsReceipts
+        - supplierInvoices
         - payments
+        - returns
     CreatePurchaseLineDto:
       type: object
       properties:
@@ -9913,14 +11157,14 @@ components:
           description: Defaults to product base unit if omitted.
         orderedQuantity:
           type: string
-          example: "2.0000"
+          example: "2.0"
         unitCost:
           type: string
-          example: "49500.0000"
+          example: "49500.00"
         taxAmount:
           type: string
-          example: "0.0000"
-          default: "0.0000"
+          example: "0.00"
+          default: "0.00"
       required:
         - productId
         - orderedQuantity
@@ -9944,8 +11188,8 @@ components:
           format: date-time
         discountAmount:
           type: string
-          example: "0.0000"
-          default: "0.0000"
+          example: "0.00"
+          default: "0.00"
         notes:
           type:
             - string
@@ -9969,13 +11213,22 @@ components:
           format: uuid
         quantityToReceive:
           type: string
-          example: "1.0000"
+          example: "1.0"
       required:
         - purchaseItemId
         - quantityToReceive
     ReceivePurchaseDto:
       type: object
       properties:
+        receivedAt:
+          type: string
+          format: date-time
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+          example: Delivered in 2 cartons by truck
         items:
           description: Optional partial receive lines. Omit to receive all remaining
             quantities.
@@ -9985,12 +11238,17 @@ components:
     RecordPurchasePaymentDto:
       type: object
       properties:
+        supplierInvoiceId:
+          type:
+            - string
+            - "null"
+          format: uuid
         paymentMethod:
-          enum: *a14
+          enum: *a15
           type: string
         amount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         paidAt:
           type: string
           format: date-time
@@ -10009,6 +11267,106 @@ components:
       required:
         - paymentMethod
         - amount
+    CreateSupplierInvoiceDto:
+      type: object
+      properties:
+        goodsReceiptId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        supplierReferenceNo:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+          example: BILL-YEW-8821
+        invoiceDate:
+          type: string
+          format: date-time
+        dueDate:
+          type:
+            - string
+            - "null"
+          format: date-time
+        subtotal:
+          type: string
+          example: "49500.00"
+        discountAmount:
+          type: string
+          example: "0.00"
+          default: "0.00"
+        taxTotal:
+          type: string
+          example: "0.00"
+          default: "0.00"
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+      required:
+        - subtotal
+    CreatePurchaseReturnLineDto:
+      type: object
+      properties:
+        purchaseItemId:
+          type: string
+          format: uuid
+        quantityToReturn:
+          type: string
+          example: "1.0"
+      required:
+        - purchaseItemId
+        - quantityToReturn
+    CreatePurchaseReturnDto:
+      type: object
+      properties:
+        supplierInvoiceId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        reason:
+          type: string
+          minLength: 2
+          maxLength: 1000
+          example: Damaged wire insulation returned to vendor
+        returnedAt:
+          type: string
+          format: date-time
+        items:
+          minItems: 1
+          type: array
+          items:
+            $ref: "#/components/schemas/CreatePurchaseReturnLineDto"
+      required:
+        - reason
+        - items
+    PaginatedGoodsReceiptsResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
+    PaginatedSupplierInvoicesResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierInvoiceDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
     PaymentAllocationItemDto:
       type: object
       properties:
@@ -10025,7 +11383,7 @@ components:
           example: INV-2026-00001
         allocatedAmount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         reversedAt:
           type:
             - string
@@ -10070,7 +11428,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a15
+          enum: &a16
             - CASH
             - BANK_TRANSFER
             - CARD
@@ -10080,10 +11438,10 @@ components:
           type: string
         amount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         unallocatedAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         status:
           enum:
             - POSTED
@@ -10176,7 +11534,7 @@ components:
           format: uuid
         amount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
       required:
         - invoiceId
         - amount
@@ -10190,12 +11548,12 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
           example: CASH
         amount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         paidAt:
           type: string
           format: date-time
@@ -10276,7 +11634,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a16
+          enum: &a17
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -10345,17 +11703,16 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a16
+          enum: *a17
           type: string
         minEligibleAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         pointsPerUnit:
           type: string
           example: "0.0100"
         maxRedeemPercent:
           type: string
-          pattern: ^\d+(\.\d{1,2})?$
           example: "50.00"
         isActive:
           type: boolean
@@ -10375,7 +11732,6 @@ components:
           type: string
         maxRedeemPercent:
           type: string
-          pattern: ^\d+(\.\d{1,2})?$
         isActive:
           type: boolean
     LoyaltyTransactionDto:
@@ -10492,10 +11848,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
         paymentStatus:
-          enum: &a17
+          enum: &a18
             - POSTED
             - REVERSED
           type: string
@@ -10525,7 +11881,7 @@ components:
           format: date-time
         amount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         referenceNo:
           type:
             - string
@@ -10583,7 +11939,7 @@ components:
           example: INV-2026-00001
         allocatedAmount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         reversedAt:
           type:
             - string
@@ -10608,10 +11964,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
         paymentStatus:
-          enum: *a17
+          enum: *a18
           type: string
         branchId:
           type: string
@@ -10639,7 +11995,7 @@ components:
           format: date-time
         amount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         referenceNo:
           type:
             - string
@@ -10666,7 +12022,7 @@ components:
           example: MMK
         currencyScale:
           type: number
-          example: 0
+          example: 2
         branchAddress:
           type:
             - string
@@ -10791,13 +12147,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a19
+          enum: &a20
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a20
+          enum: &a21
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -10823,28 +12179,28 @@ components:
           format: date-time
         subtotal:
           type: string
-          example: "5000.0000"
+          example: "5000.00"
         discountTotal:
           type: string
-          example: "500.0000"
+          example: "500.00"
         taxTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         grandTotal:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
         paidTotal:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
         creditedTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         returnedTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         outstandingAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         createdById:
           type: string
           format: uuid
@@ -10893,14 +12249,14 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a18
+          enum: &a19
             - FIXED
             - PERCENTAGE
           type: string
           example: PERCENTAGE
         discountValue:
           type: string
-          example: "10"
+          example: "10.00"
         reason:
           type:
             - string
@@ -10927,13 +12283,12 @@ components:
           format: uuid
         quantity:
           type: string
-          example: "5.0000"
+          example: "5.0"
         unitPrice:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
         taxRate:
           type: string
-          pattern: ^\d+(\.\d{1,2})?$
           example: "0.00"
       required:
         - unitId
@@ -10964,7 +12319,7 @@ components:
           format: date-time
         paidTotal:
           type: string
-          example: "10000.0000"
+          example: "10000.00"
         notes:
           type:
             - string
@@ -11014,31 +12369,31 @@ components:
           type: boolean
         quantity:
           type: string
-          example: "5.0000"
+          example: "5.0"
         conversionFactor:
           type: string
-          example: "1.0000"
+          example: "1.0"
         baseQuantity:
           type: string
-          example: "5.0000"
+          example: "5.0"
         catalogUnitPrice:
           type: string
-          example: "650.0000"
+          example: "650.00"
         actualUnitPrice:
           type: string
-          example: "600.0000"
+          example: "600.00"
         discountAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         taxRate:
           type: string
           example: "0.00"
         taxAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         lineTotal:
           type: string
-          example: "3000.0000"
+          example: "3000.00"
       required:
         - id
         - descriptionSnapshot
@@ -11061,14 +12416,14 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a18
+          enum: *a19
           type: string
         discountValue:
           type: string
-          example: "10.0000"
+          example: "10.00"
         computedAmount:
           type: string
-          example: "500.0000"
+          example: "500.00"
         reason:
           type:
             - string
@@ -11108,7 +12463,7 @@ components:
           example: CASH
         allocatedAmount:
           type: string
-          example: "3000.0000"
+          example: "3000.00"
         reversedAt:
           type:
             - string
@@ -11135,9 +12490,9 @@ components:
           example: RET-2026-00001
         totalRefundAmount:
           type: string
-          example: "1500.0000"
+          example: "1500.00"
         settlementType:
-          enum: &a21
+          enum: &a22
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -11192,10 +12547,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a19
+          enum: *a20
           type: string
         status:
-          enum: *a20
+          enum: *a21
           type: string
         issuedAt:
           type: string
@@ -11217,28 +12572,28 @@ components:
           format: date-time
         subtotal:
           type: string
-          example: "5000.0000"
+          example: "5000.00"
         discountTotal:
           type: string
-          example: "500.0000"
+          example: "500.00"
         taxTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         grandTotal:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
         paidTotal:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
         creditedTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         returnedTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         outstandingAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         createdById:
           type: string
           format: uuid
@@ -11318,10 +12673,10 @@ components:
           format: uuid
         quantity:
           type: string
-          example: "5.0000"
+          example: "5.0"
         actualUnitPrice:
           type: string
-          example: "620.0000"
+          example: "620.00"
       required:
         - productId
         - quantity
@@ -11386,12 +12741,12 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
           example: CASH
         amount:
           type: string
-          example: "50000.0000"
+          example: "50000.00"
         referenceNo:
           type:
             - string
@@ -11448,25 +12803,25 @@ components:
           example: PCS
         quantity:
           type: string
-          example: "1.0000"
+          example: "1.0"
         conversionFactor:
           type: string
-          example: "1.0000"
+          example: "1.0"
         baseQuantity:
           type: string
-          example: "1.0000"
+          example: "1.0"
         unitPrice:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
         discountRefundAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         taxRefundAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         lineTotal:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
       required:
         - id
         - invoiceItemId
@@ -11521,18 +12876,18 @@ components:
           type: string
         totalRefundAmount:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
         arCreditApplied:
           type: string
-          example: "0.0000"
+          example: "0.00"
         netSettlementAmount:
           type: string
-          example: "4500.0000"
+          example: "4500.00"
         loyaltyRefundDeduction:
           type: string
-          example: "0.0000"
+          example: "0.00"
         settlementType:
-          enum: *a21
+          enum: *a22
           type: string
         createdById:
           type: string
@@ -11584,7 +12939,7 @@ components:
           format: uuid
         quantity:
           type: string
-          example: "2.0000"
+          example: "2.0"
       required:
         - invoiceItemId
         - quantity
@@ -11600,7 +12955,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a21
+          enum: *a22
           type: string
           example: CREDIT_NOTE
         items:
@@ -11613,115 +12968,6 @@ components:
         - reason
         - settlementType
         - items
-    PresignAttachmentDto:
-      type: object
-      properties:
-        purpose:
-          enum: &a22
-            - IMPORT
-            - EXPENSE
-            - RECEIPT
-          type: string
-        filename:
-          type: string
-          minLength: 3
-          maxLength: 255
-        mimeType:
-          type: string
-          minLength: 3
-          maxLength: 128
-        byteSize:
-          type: number
-          minimum: 1
-          maximum: 10485760
-      required:
-        - purpose
-        - filename
-        - mimeType
-        - byteSize
-    AttachmentResponseDto:
-      type: object
-      properties:
-        id:
-          type: string
-        filename:
-          type: string
-        mimeType:
-          type: string
-        byteSize:
-          type: number
-        purpose:
-          enum: *a22
-          type: string
-        status:
-          type: string
-        createdAt:
-          type: string
-      required:
-        - id
-        - filename
-        - mimeType
-        - byteSize
-        - purpose
-        - status
-        - createdAt
-    PresignedUploadInstructionsDto:
-      type: object
-      properties:
-        method:
-          enum:
-            - POST
-            - PUT
-          type: string
-        uploadUrl:
-          type: string
-        fields:
-          type: object
-          additionalProperties:
-            type: string
-        headers:
-          type: object
-          additionalProperties:
-            type: string
-        expiresAt:
-          type: string
-      required:
-        - method
-        - uploadUrl
-        - fields
-        - headers
-        - expiresAt
-    PresignAttachmentResponseDto:
-      type: object
-      properties:
-        attachment:
-          $ref: "#/components/schemas/AttachmentResponseDto"
-        upload:
-          $ref: "#/components/schemas/PresignedUploadInstructionsDto"
-      required:
-        - attachment
-        - upload
-    ConfirmAttachmentDto:
-      type: object
-      properties:
-        attachmentId:
-          type: string
-          format: uuid
-      required:
-        - attachmentId
-    DownloadAttachmentResponseDto:
-      type: object
-      properties:
-        attachment:
-          $ref: "#/components/schemas/AttachmentResponseDto"
-        downloadUrl:
-          type: string
-        expiresAt:
-          type: string
-      required:
-        - attachment
-        - downloadUrl
-        - expiresAt
     CalculateSalesCartDto:
       type: object
       properties:
@@ -11771,34 +13017,34 @@ components:
           type: boolean
         quantity:
           type: string
-          example: "10.0000"
+          example: "10.0"
         conversionFactor:
           type: string
-          example: "1.0000"
+          example: "1.0"
         baseQuantity:
           type: string
-          example: "10.0000"
+          example: "10.0"
         catalogUnitPrice:
           type: string
-          example: "650.0000"
+          example: "650.00"
         actualUnitPrice:
           type: string
-          example: "620.0000"
+          example: "620.00"
         discountAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         taxRate:
           type: string
           example: "0.00"
         taxAmount:
           type: string
-          example: "0.0000"
+          example: "0.00"
         lineTotal:
           type: string
-          example: "6200.0000"
+          example: "6200.00"
         availableBranchStock:
           type: string
-          example: "90.0000"
+          example: "90.0"
         hasSufficientStock:
           type: boolean
       required:
@@ -11836,32 +13082,32 @@ components:
             - "null"
         customerOpenArBalance:
           type: string
-          example: "0.0000"
+          example: "0.00"
         requireManagerPinForOverride:
           type: boolean
         allowNegativeStock:
           type: boolean
         catalogSubtotal:
           type: string
-          example: "6500.0000"
+          example: "6500.00"
         subtotal:
           type: string
-          example: "6200.0000"
+          example: "6200.00"
         linePriceReductionTotal:
           type: string
-          example: "300.0000"
+          example: "300.00"
         discountTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         taxTotal:
           type: string
-          example: "0.0000"
+          example: "0.00"
         grandTotal:
           type: string
-          example: "6200.0000"
+          example: "6200.00"
         effectiveDiscountAmount:
           type: string
-          example: "300.0000"
+          example: "300.00"
         effectiveDiscountPercent:
           type: string
           example: "4.62"
@@ -11956,7 +13202,7 @@ components:
           example: "12.00"
         approvedDiscountTotal:
           type: string
-          example: "1200.0000"
+          example: "1200.00"
         cartPayloadHash:
           type: string
       required:
@@ -11990,19 +13236,19 @@ components:
           example: MTR
         quantity:
           type: string
-          example: "10.0000"
+          example: "10.0"
         conversionFactor:
           type: string
-          example: "1.0000"
+          example: "1.0"
         catalogUnitPrice:
           type: string
-          example: "650.0000"
+          example: "650.00"
         actualUnitPrice:
           type: string
-          example: "620.0000"
+          example: "620.00"
         lineTotal:
           type: string
-          example: "6200.0000"
+          example: "6200.00"
       required:
         - id
         - productId
@@ -12463,7 +13709,7 @@ components:
           type: string
         amount:
           type: string
-          example: "150000.0000"
+          example: "150000.00"
         incurredAt:
           type: string
           format: date-time
@@ -12540,8 +13786,7 @@ components:
           format: uuid
         amount:
           type: string
-          pattern: ^\d+(\.\d{1,4})?$
-          example: "150000"
+          example: "150000.00"
         incurredAt:
           type: string
           format: date-time

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { MONEY_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Type } from "class-transformer";
 import {
   IsDateString,
@@ -42,6 +43,16 @@ export class CreatePlatformTenantDto {
   @MaxLength(64)
   readonly slug!: string;
 
+  @ApiPropertyOptional({ example: "YANGON_LEDS" })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(64)
+  @Matches(/^[A-Za-z0-9_-]+$/, {
+    message: "domainCode may only contain letters, digits, underscores, and hyphens.",
+  })
+  readonly domainCode?: string;
+
   @ApiProperty({ example: "Yangon LED & Wire Depot" })
   @IsString()
   @MinLength(2)
@@ -54,13 +65,13 @@ export class CreatePlatformTenantDto {
   @MaxLength(8)
   readonly defaultCurrency: string = "MMK";
 
-  @ApiPropertyOptional({ minimum: 0, maximum: 4, default: 0 })
+  @ApiPropertyOptional({ minimum: 0, maximum: 4, default: 2 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(4)
-  readonly currencyScale: number = 0;
+  readonly currencyScale: number = 2;
 
   @ApiPropertyOptional({ example: "Asia/Yangon", default: "Asia/Yangon" })
   @IsOptional()
@@ -135,9 +146,9 @@ export class CreatePlatformPlanDto {
   @MaxLength(120)
   readonly name!: string;
 
-  @ApiProperty({ example: "69000.0000" })
+  @ApiProperty({ example: "69000.00" })
   @IsString()
-  @Matches(/^\d+(\.\d{1,4})?$/)
+  @Matches(MONEY_INPUT_PATTERN)
   readonly monthlyPrice!: string;
 
   @ApiProperty({ minimum: 1, example: 10 })
@@ -209,6 +220,9 @@ export class PlatformTenantDto {
   @ApiProperty({ example: "pilot-electronics" })
   readonly slug!: string;
 
+  @ApiProperty({ example: "PILOT" })
+  readonly domainCode!: string;
+
   @ApiProperty({ example: "Pilot Electronics & Electrical Shop" })
   readonly name!: string;
 
@@ -218,7 +232,7 @@ export class PlatformTenantDto {
   @ApiProperty({ example: "MMK" })
   readonly defaultCurrency!: string;
 
-  @ApiProperty({ example: 0 })
+  @ApiProperty({ example: 2 })
   readonly currencyScale!: number;
 
   @ApiProperty({ example: "Asia/Yangon" })
@@ -252,7 +266,7 @@ export class PlatformPlanDto {
   @ApiProperty({ example: "Starter Retail Plan" })
   readonly name!: string;
 
-  @ApiProperty({ example: "29000.0000" })
+  @ApiProperty({ example: "29000.00" })
   readonly monthlyPrice!: string;
 
   @ApiProperty({ example: 3 })

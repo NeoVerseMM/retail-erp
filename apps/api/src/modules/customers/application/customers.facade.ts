@@ -78,7 +78,7 @@ export class CustomersFacade {
       if (parsed.isNegative()) {
         throw new ValidationDomainError("creditLimit cannot be negative.", "INVALID_CREDIT_LIMIT");
       }
-      creditLimit = roundMoney(parsed, 4);
+      creditLimit = roundMoney(parsed, 2);
     }
 
     if (existing) {

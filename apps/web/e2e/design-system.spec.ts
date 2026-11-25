@@ -14,10 +14,10 @@ const DEFAULT_PREFERENCES = {
 async function resetManagerPreferences(apiRequest: APIRequestContext): Promise<void> {
   const loginRes = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
     data: {
+      domainCode: "DUWUNSTAR",
       email: "manager@duwun-star.local",
       password: process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!",
       surface: "staff",
-      tenantSlug: "duwun-star",
     },
   });
   expect(loginRes.ok()).toBe(true);
@@ -35,6 +35,7 @@ async function resetManagerPreferences(apiRequest: APIRequestContext): Promise<v
 async function signInAsManager(page: Page): Promise<void> {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await page.getByLabel("Domain code").fill("DUWUNSTAR");
   await page.getByLabel("Work email").fill("manager@duwun-star.local");
   await page
     .getByLabel("Password", { exact: true })

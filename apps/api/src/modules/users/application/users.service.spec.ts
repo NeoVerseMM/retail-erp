@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.port.js";
 import type {
   PlatformAdminPrincipal,
-  PreTenantStaffPrincipal,
   StaffTenantContext,
 } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
@@ -46,13 +45,6 @@ const staffPrincipal: StaffTenantContext = {
   membershipId: "01930000-0000-7000-8000-000000000222",
   permissions: [],
   requestId: "req-user-001",
-};
-
-const preTenantPrincipal: PreTenantStaffPrincipal = {
-  actorType: "PRE_TENANT_STAFF",
-  audience: "retail-erp:staff",
-  actorId: "01930000-0000-7000-8000-000000000001",
-  requestId: "req-user-002",
 };
 
 const platformPrincipal: PlatformAdminPrincipal = {
@@ -118,7 +110,7 @@ describe("UsersService self-profile & password security", () => {
     expect(updated).toEqual(current);
   });
 
-  it("updates profile without tenant audit log for PRE_TENANT_STAFF and PLATFORM actors", async () => {
+  it("updates profile without tenant audit log for PLATFORM actors", async () => {
     const previous = {
       id: platformPrincipal.actorId,
       email: "admin@retail-erp.local",
@@ -137,28 +129,14 @@ describe("UsersService self-profile & password security", () => {
       updateUserProfile,
     });
 
-    await service.updateMyProfile(preTenantPrincipal, {
+    await service.updateMyProfile(platformPrincipal, {
       fullName: "Updated Name",
       phone: "09250009999",
     });
-    await service.updateMyProfile(platformPrincipal, {
-      fullName: "Updated Name",
-    });
 
-    expect(updateUserProfile).toHaveBeenNthCalledWith(
-      1,
-      preTenantPrincipal.actorId,
-      { fullName: "Updated Name", phone: "09250009999" },
-      {
-        actorType: "PRE_TENANT_STAFF",
-        targetTenantId: null,
-        requestId: preTenantPrincipal.requestId,
-      },
-    );
-    expect(updateUserProfile).toHaveBeenNthCalledWith(
-      2,
+    expect(updateUserProfile).toHaveBeenCalledWith(
       platformPrincipal.actorId,
-      { fullName: "Updated Name", phone: undefined },
+      { fullName: "Updated Name", phone: "09250009999" },
       {
         actorType: "PLATFORM",
         targetTenantId: null,

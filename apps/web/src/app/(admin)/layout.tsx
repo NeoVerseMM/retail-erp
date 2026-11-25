@@ -16,10 +16,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const { t } = useI18n();
 
   useEffect(() => {
-    if (
-      !isLoading &&
-      (!session || session.requiresTenantSelection || session.actorType !== "STAFF")
-    ) {
+    if (!isLoading && (!session || session.actorType !== "STAFF")) {
       router.replace("/login");
     }
   }, [isLoading, router, session]);

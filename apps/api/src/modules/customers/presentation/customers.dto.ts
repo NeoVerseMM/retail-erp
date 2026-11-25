@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { MONEY_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Transform } from "class-transformer";
 import {
   IsBoolean,
@@ -16,7 +17,7 @@ import {
 } from "../../../common/presentation/dto/common.dto.js";
 import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 
-const DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
+const DECIMAL_PATTERN = MONEY_INPUT_PATTERN;
 
 export class ListCustomersQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ example: "Kyaw" })
@@ -75,12 +76,12 @@ export class CreateCustomerDto {
   @MaxLength(500)
   readonly address?: string | null;
 
-  @ApiPropertyOptional({ example: "500000.0000", nullable: true })
+  @ApiPropertyOptional({ example: "500000.00", nullable: true })
   @IsOptional()
   @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsString()
   @Matches(DECIMAL_PATTERN, {
-    message: "creditLimit must be a non-negative decimal with up to 4 fractional digits.",
+    message: "creditLimit must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly creditLimit?: string | null;
 }
@@ -130,12 +131,12 @@ export class UpdateCustomerDto {
   @MaxLength(500)
   readonly address?: string | null;
 
-  @ApiPropertyOptional({ example: "500000.0000", nullable: true })
+  @ApiPropertyOptional({ example: "500000.00", nullable: true })
   @IsOptional()
   @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsString()
   @Matches(DECIMAL_PATTERN, {
-    message: "creditLimit must be a non-negative decimal with up to 4 fractional digits.",
+    message: "creditLimit must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly creditLimit?: string | null;
 
@@ -254,10 +255,10 @@ export class CustomerItemDto {
   @ApiPropertyOptional({ format: "date-time", nullable: true })
   readonly archivedAt!: string | null;
 
-  @ApiProperty({ example: "45000.0000" })
+  @ApiProperty({ example: "45000.00" })
   readonly outstandingArBalance!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly availableCreditBalance!: string;
 
   @ApiPropertyOptional({ type: CustomerPortalAccountDto, nullable: true })
@@ -294,10 +295,10 @@ export class CustomerCreditItemDto {
   @ApiProperty({ format: "uuid" })
   readonly sourceId!: string;
 
-  @ApiProperty({ example: "15000.0000" })
+  @ApiProperty({ example: "15000.00" })
   readonly originalAmount!: string;
 
-  @ApiProperty({ example: "5000.0000" })
+  @ApiProperty({ example: "5000.00" })
   readonly remainingAmount!: string;
 
   @ApiProperty({ format: "date-time" })

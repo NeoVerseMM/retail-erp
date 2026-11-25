@@ -19,10 +19,15 @@ loadEnv({ path: resolve(currentDir, "../.env") });
 
 // Never allow integration tests to execute under a BYPASSRLS or table-owner role.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
-const RUNTIME_DB_URL = process.env["DATABASE_URL"];
-if (!RUNTIME_DB_URL) {
-  throw new Error("DATABASE_URL (retail_erp_app) must be set to run M3 RLS integration tests.");
+const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
+const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
+if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
+  throw new Error(
+    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run M3 RLS integration tests.",
+  );
 }
 
 const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
@@ -55,7 +60,9 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
   let platformToken = "";
   let tenantAId = "";
   let tenantASlug = "";
+  let tenantADomainCode = "";
   let tenantBId = "";
+  let tenantBDomainCode = "";
 
   let ownerAToken = "";
   let ownerBToken = "";
@@ -151,6 +158,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       })
       .expect(201);
     tenantAId = createARes.body.id as string;
+    tenantADomainCode = createARes.body.domainCode as string;
 
     const createBRes = await request(app.getHttpServer())
       .post("/api/v1/platform/tenants")
@@ -170,16 +178,27 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       })
       .expect(201);
     tenantBId = createBRes.body.id as string;
+    tenantBDomainCode = createBRes.body.domainCode as string;
 
     const loginARes = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     ownerAToken = loginARes.body.accessToken as string;
 
     const loginBRes = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: ownerBEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantBDomainCode,
+        email: ownerBEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     ownerBToken = loginBRes.body.accessToken as string;
 
@@ -257,21 +276,36 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
     managerAToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: managerAEmail, password: "StaffPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: managerAEmail,
+          password: "StaffPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
     cashierAToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: cashierEmail, password: "StaffPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: cashierEmail,
+          password: "StaffPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
     branch2StaffAToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: branch2Email, password: "StaffPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: branch2Email,
+          password: "StaffPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
@@ -300,7 +334,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
           sku: "LED-12W-M3",
           name: "LED Bulb 12W",
           baseUnitId: pcsUnitId,
-          defaultSellingPrice: "5000.0000",
+          defaultSellingPrice: "5000.00",
           taxRate: "0.00",
         })
         .expect(201)
@@ -314,7 +348,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
           sku: "WIRE-25-M3",
           name: "Copper Wire 2.5mm",
           baseUnitId: mtrUnitId,
-          defaultSellingPrice: "800.0000",
+          defaultSellingPrice: "800.00",
           taxRate: "5.00",
         })
         .expect(201)
@@ -327,8 +361,8 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         conversions: [
           {
             unitId: rollUnitId,
-            factorToBase: "100.0000",
-            defaultUnitPrice: "75000.0000",
+            factorToBase: "100.0",
+            defaultUnitPrice: "75000.00",
           },
         ],
       })
@@ -342,7 +376,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         branchId: branchA1Id,
         productId: ledProductId,
         reasonCode: "OPENING",
-        quantityDelta: "50.0000",
+        quantityDelta: "50.0",
         unitCost: "3000.0000",
       })
       .expect(201);
@@ -355,7 +389,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         branchId: branchA1Id,
         productId: wireProductId,
         reasonCode: "OPENING",
-        quantityDelta: "500.0000",
+        quantityDelta: "500.0",
         unitCost: "500.0000",
       })
       .expect(201);
@@ -384,7 +418,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
           sku: "LED-B-M3",
           name: "Beta LED",
           baseUnitId: pcsUnitBId,
-          defaultSellingPrice: "4000.0000",
+          defaultSellingPrice: "4000.00",
         })
         .expect(201)
     ).body.id as string;
@@ -397,7 +431,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         branchId: branchB1Id,
         productId: productBId,
         reasonCode: "OPENING",
-        quantityDelta: "20.0000",
+        quantityDelta: "20.0",
         unitCost: "2000.0000",
       })
       .expect(201);
@@ -406,7 +440,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       await request(app.getHttpServer())
         .post("/api/v1/customers")
         .set("Authorization", `Bearer ${ownerBToken}`)
-        .send({ code: "CUST-B1", name: "Beta Contractor", creditLimit: "50000.0000" })
+        .send({ code: "CUST-B1", name: "Beta Contractor", creditLimit: "50000.00" })
         .expect(201)
     ).body.id as string;
   }, 60_000);
@@ -442,11 +476,11 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         code: "CUST-A1",
         name: "Kyaw Contractor",
         phone: customerA1Phone,
-        creditLimit: "100000.0000",
+        creditLimit: "100000.00",
       })
       .expect(201);
     customerA1Id = cust1Res.body.id as string;
-    expect(cust1Res.body.creditLimit).toBe("100000.0000");
+    expect(cust1Res.body.creditLimit).toBe("100000.00");
 
     const cust2Res = await request(app.getHttpServer())
       .post("/api/v1/customers")
@@ -454,7 +488,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .send({
         code: "CUST-A2",
         name: "Hla Electrical",
-        creditLimit: "200000.0000",
+        creditLimit: "200000.00",
       })
       .expect(201);
     customerA2Id = cust2Res.body.id as string;
@@ -497,7 +531,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
     const portalLoginRes = await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
       .send({
-        tenantSlug: tenantASlug,
+        tenantCode: tenantADomainCode,
         phone: customerA1Phone,
         passcode: "482913",
       })
@@ -510,7 +544,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .set("Authorization", `Bearer ${customerA1AccessToken}`)
       .expect(200);
     expect(meRes.body.customerId).toBe(customerA1Id);
-    expect(meRes.body.outstandingArBalance).toBe("0.0000");
+    expect(meRes.body.outstandingArBalance).toBe("0.00");
   });
 
   it("enforces OBD-03 decimals, OBD-07 anti-markup-masking, bound discount overrides (direct, parked & draft invoice)", async () => {
@@ -526,6 +560,17 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .expect(422);
     expect(decErr.body.code).toBe("DECIMAL_QUANTITY_NOT_ALLOWED");
 
+    // ADR-0014: Cart quantity >1dp rejected at DTO boundary (400)
+    await request(app.getHttpServer())
+      .post("/api/v1/sales/calculate")
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .send({
+        branchId: branchA1Id,
+        customerId: walkInCustomerAId,
+        items: [{ productId: wireProductId, unitId: mtrUnitId, quantity: "2.55" }],
+      })
+      .expect(400);
+
     // Valid MTR decimal + ROLL conversion preview
     const previewRes = await request(app.getHttpServer())
       .post("/api/v1/sales/calculate")
@@ -539,8 +584,8 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         ],
       })
       .expect(200);
-    expect(previewRes.body.lines[0].baseQuantity).toBe("2.5000");
-    expect(previewRes.body.lines[1].baseQuantity).toBe("100.0000");
+    expect(previewRes.body.lines[0].baseQuantity).toBe("2.5");
+    expect(previewRes.body.lines[1].baseQuantity).toBe("100.0");
     expect(previewRes.body.requiresDiscountOverride).toBe(false);
 
     // Anti-markup-masking: markup LED to 10000 while slashing 2 LEDs @ 4000? Or line1 up + line2 down
@@ -751,9 +796,9 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       directCheckoutRes.body.invoice.items as Array<{ id: string; productId: string }>
     ).find((i) => i.productId === wireProductId)!.id;
 
-    expect(directCheckoutRes.body.invoice.grandTotal).toBe("15640.0000");
-    expect(directCheckoutRes.body.invoice.discountTotal).toBe("2700.0000");
-    expect(directCheckoutRes.body.invoice.taxTotal).toBe("340.0000");
+    expect(directCheckoutRes.body.invoice.grandTotal).toBe("15640.00");
+    expect(directCheckoutRes.body.invoice.discountTotal).toBe("2700.00");
+    expect(directCheckoutRes.body.invoice.taxTotal).toBe("340.00");
     expect(directCheckoutRes.body.invoice.discounts[0].approvedById).toBe(managerAUserId);
 
     // Replay same Idempotency-Key -> exact same invoice returned
@@ -986,7 +1031,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .get("/api/v1/portal/me")
       .set("Authorization", `Bearer ${customerA1AccessToken}`)
       .expect(200);
-    expect(meAr.body.outstandingArBalance).toBe("40000.0000");
+    expect(meAr.body.outstandingArBalance).toBe("40000.00");
 
     // Concurrent checkouts racing for 2 remaining scarce units -> 2 succeed, 1 fails with INSUFFICIENT_STOCK
     scarceProductId = (
@@ -997,7 +1042,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
           sku: "SWITCH-RARE",
           name: "Industrial Breakers",
           baseUnitId: pcsUnitId,
-          defaultSellingPrice: "10000.0000",
+          defaultSellingPrice: "10000.00",
         })
         .expect(201)
     ).body.id as string;
@@ -1010,7 +1055,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         branchId: branchA1Id,
         productId: scarceProductId,
         reasonCode: "OPENING",
-        quantityDelta: "2.0000",
+        quantityDelta: "2.0",
         unitCost: "6000.0000",
       })
       .expect(201);
@@ -1108,8 +1153,8 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       })
       .expect(201);
     expect(splitRes.body.payments).toHaveLength(2);
-    expect(splitRes.body.invoice.paidTotal).toBe("10000.0000");
-    expect(splitRes.body.invoice.outstandingAmount).toBe("0.0000");
+    expect(splitRes.body.invoice.paidTotal).toBe("10000.00");
+    expect(splitRes.body.invoice.outstandingAmount).toBe("0.00");
 
     // Second open invoice for Customer A1 (20,000 unpaid)
     secondOpenInvoiceA1Id = (
@@ -1140,7 +1185,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       })
       .expect(201);
     overpaymentSourcePaymentId = overpayRes.body.id as string;
-    expect(overpayRes.body.unallocatedAmount).toBe("5000.0000");
+    expect(overpayRes.body.unallocatedAmount).toBe("5000.00");
 
     // Partially allocate 1,500 from overpayment to secondOpenInvoiceA1Id -> leaves 3,500
     const alloc1Res = await request(app.getHttpServer())
@@ -1151,7 +1196,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         allocations: [{ invoiceId: secondOpenInvoiceA1Id, amount: "1500" }],
       })
       .expect(200);
-    expect(alloc1Res.body.unallocatedAmount).toBe("3500.0000");
+    expect(alloc1Res.body.unallocatedAmount).toBe("3500.00");
 
     // Spend the remaining 3,500 overpayment credit via a CREDIT_NOTE payment against secondOpenInvoiceA1Id
     const creditNotePayRes = await request(app.getHttpServer())
@@ -1205,7 +1250,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         allocations: [{ invoiceId: secondOpenInvoiceA1Id, amount: "1000" }],
       })
       .expect(200);
-    expect(alloc2Res.body.unallocatedAmount).toBe("2500.0000");
+    expect(alloc2Res.body.unallocatedAmount).toBe("2500.00");
 
     // Now reverse source payment (reversing 40,000 on inv1 AND 1,500 + 1,000 = 2,500 cumulatively on inv2)
     const revSrc = await request(app.getHttpServer())
@@ -1220,8 +1265,8 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .get(`/api/v1/invoices/${secondOpenInvoiceA1Id}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(inv2After.body.paidTotal).toBe("0.0000");
-    expect(inv2After.body.outstandingAmount).toBe("20000.0000");
+    expect(inv2After.body.paidTotal).toBe("0.00");
+    expect(inv2After.body.outstandingAmount).toBe("20000.00");
   });
 
   it("enforces OBD-06 unpaid void vs paid sales return credit notes, archive restock, and OBD-01 currency lock", async () => {
@@ -1250,7 +1295,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .send({ reason: "Customer cancelled order before pickup" })
       .expect(200);
     expect(voidRes.body.status).toBe("VOIDED");
-    expect(voidRes.body.outstandingAmount).toBe("0.0000");
+    expect(voidRes.body.outstandingAmount).toBe("0.00");
 
     // Archive LED-12W before returning items on discountedPaidInvoiceId (proves RETURN_IN allows archived product!)
     await request(app.getHttpServer())
@@ -1295,7 +1340,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .get(`/api/v1/invoices/${discountedPaidInvoiceId}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(invAfterReturns.body.returnedTotal).toBe("15640.0000");
+    expect(invAfterReturns.body.returnedTotal).toBe("15640.00");
     expect(
       compareDecimal(ret1.body.totalRefundAmount, "0") > 0 &&
         compareDecimal(ret2.body.totalRefundAmount, "0") > 0,
@@ -1476,7 +1521,7 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
     await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
       .send({
-        tenantSlug: tenantASlug,
+        tenantCode: tenantADomainCode,
         phone: customerA1Phone,
         passcode: "482913",
       })

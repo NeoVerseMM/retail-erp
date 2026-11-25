@@ -22,10 +22,15 @@ loadEnv({ path: resolve(currentDir, "../.env") });
 
 // Never allow integration tests to accidentally use a BYPASSRLS / migrator role.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
-const RUNTIME_DB_URL = process.env["DATABASE_URL"];
-if (!RUNTIME_DB_URL) {
-  throw new Error("DATABASE_URL (retail_erp_app) must be set to run M2 RLS integration tests.");
+const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
+const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
+if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
+  throw new Error(
+    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run M2 RLS integration tests.",
+  );
 }
 
 const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
@@ -52,7 +57,9 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
 
   let platformToken = "";
   let tenantAId = "";
+  let tenantADomainCode = "";
   let tenantBId = "";
+  let tenantBDomainCode = "";
   let ownerAEmail = "";
   let ownerBEmail = "";
   let ownerAToken = "";
@@ -121,6 +128,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       })
       .expect(201);
     tenantAId = createARes.body.id as string;
+    tenantADomainCode = createARes.body.domainCode as string;
 
     const createBRes = await request(app.getHttpServer())
       .post("/api/v1/platform/tenants")
@@ -140,16 +148,27 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       })
       .expect(201);
     tenantBId = createBRes.body.id as string;
+    tenantBDomainCode = createBRes.body.domainCode as string;
 
     const loginA = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     ownerAToken = loginA.body.accessToken as string;
 
     const loginB = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: ownerBEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantBDomainCode,
+        email: ownerBEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     ownerBToken = loginB.body.accessToken as string;
 
@@ -224,12 +243,40 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         categoryId,
         brandId,
         baseUnitId: pcsUnitId,
-        defaultSellingPrice: "3500.0000",
+        defaultSellingPrice: "3500.00",
         taxRate: "0.00",
-        reorderLevel: "10.0000",
+        reorderLevel: "10.0",
       })
       .expect(201);
     ledProductId = ledRes.body.id as string;
+
+    // ADR-0014: Reject excess decimal places on product price (>2dp) and reorderLevel (>1dp)
+    await request(app.getHttpServer())
+      .post("/api/v1/products")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        sku: "LED-BAD-PREC",
+        name: "Bad Precision Product",
+        categoryId,
+        brandId,
+        baseUnitId: pcsUnitId,
+        defaultSellingPrice: "3500.123",
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post("/api/v1/products")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        sku: "LED-BAD-QTY",
+        name: "Bad Reorder Precision Product",
+        categoryId,
+        brandId,
+        baseUnitId: pcsUnitId,
+        defaultSellingPrice: "3500.00",
+        reorderLevel: "10.25",
+      })
+      .expect(400);
 
     const wire25Res = await request(app.getHttpServer())
       .post("/api/v1/products")
@@ -241,8 +288,8 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         categoryId,
         brandId,
         baseUnitId: mtrUnitId,
-        defaultSellingPrice: "700.0000",
-        reorderLevel: "90.0000",
+        defaultSellingPrice: "700.00",
+        reorderLevel: "90.0",
       })
       .expect(201);
     wire25ProductId = wire25Res.body.id as string;
@@ -254,8 +301,8 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         conversions: [
           {
             unitId: rollUnitId,
-            factorToBase: "90.0000",
-            defaultUnitPrice: "60000.0000",
+            factorToBase: "90.0",
+            defaultUnitPrice: "60000.00",
             isDefaultPurchaseUnit: true,
           },
         ],
@@ -277,6 +324,20 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .expect(422);
     expect(invalidDecimal.body.code).toBe("DECIMAL_QUANTITY_NOT_ALLOWED");
 
+    // ADR-0014: Quantity with >1 fractional digit -> 400 Bad Request
+    await request(app.getHttpServer())
+      .post("/api/v1/stock-adjustments")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        productId: wire25ProductId,
+        reasonCode: "OPENING",
+        quantityDelta: "2.55",
+        unitCost: "400.0000",
+      })
+      .expect(400);
+
     // OPENING requires positive quantity -> 422 OPENING_STOCK_MUST_BE_POSITIVE
     const negativeOpening = await request(app.getHttpServer())
       .post("/api/v1/stock-adjustments")
@@ -286,12 +347,12 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         branchId: branchA1Id,
         productId: wire25ProductId,
         reasonCode: "OPENING",
-        quantityDelta: "-2.0000",
+        quantityDelta: "-2.0",
       })
       .expect(422);
     expect(negativeOpening.body.code).toBe("OPENING_STOCK_MUST_BE_POSITIVE");
 
-    // MTR allows fractional quantities
+    // MTR allows fractional quantities (1dp)
     const fracAdj = await request(app.getHttpServer())
       .post("/api/v1/stock-adjustments")
       .set("Authorization", `Bearer ${ownerAToken}`)
@@ -300,12 +361,12 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         branchId: branchA1Id,
         productId: wire25ProductId,
         reasonCode: "OPENING",
-        quantityDelta: "2.5000",
+        quantityDelta: "2.5",
         unitCost: "400.0000",
       })
       .expect(201);
     expect(fracAdj.body.adjustmentNumber).toMatch(/^ADJ-\d{4}-00001$/);
-    expect(fracAdj.body.quantityDelta).toBe("2.5000");
+    expect(fracAdj.body.quantityDelta).toBe("2.5");
 
     // Cannot change baseUnitId after stock movements exist -> 409 PRODUCT_BASE_UNIT_LOCKED
     const lockedBaseRes = await request(app.getHttpServer())
@@ -326,7 +387,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         categoryId,
         brandId,
         baseUnitId: mtrUnitId,
-        defaultSellingPrice: "950.0000",
+        defaultSellingPrice: "950.00",
       })
       .expect(201);
     wire4ProductId = wire4Res.body.id as string;
@@ -335,7 +396,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .put(`/api/v1/products/${wire4ProductId}/unit-conversions`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .send({
-        conversions: [{ unitId: rollUnitId, factorToBase: "90.0000" }],
+        conversions: [{ unitId: rollUnitId, factorToBase: "90.0" }],
       })
       .expect(200);
 
@@ -361,7 +422,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         branchId: branchA1Id,
         productId: wire4ProductId,
         reasonCode: "OPENING",
-        quantityDelta: "100.0000",
+        quantityDelta: "100.0",
         unitCost: "500.0000",
       })
       .expect(201);
@@ -377,14 +438,14 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
           {
             productId: wire4ProductId,
             unitId: mtrUnitId,
-            orderedQuantity: "100.0000",
-            unitCost: "600.0000",
+            orderedQuantity: "100.0",
+            unitCost: "600.00",
           },
           {
             productId: ledProductId,
             unitId: pcsUnitId,
             orderedQuantity: "10",
-            unitCost: "2500.0000",
+            unitCost: "2500.00",
           },
         ],
       })
@@ -393,7 +454,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
     po1Id = po1Res.body.id as string;
     expect(po1Res.body.purchaseNumber).toMatch(/^PO-\d{4}-00001$/);
     expect(po1Res.body.status).toBe("DRAFT");
-    expect(po1Res.body.totalAmount).toBe("85000.0000");
+    expect(po1Res.body.totalAmount).toBe("85000.00");
 
     const items = po1Res.body.items as Array<{ id: string; productId: string }>;
     po1ItemWireId = items.find((i) => i.productId === wire4ProductId)!.id;
@@ -404,7 +465,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .post(`/api/v1/purchases/${po1Id}/receive`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .set("Idempotency-Key", randomUUID())
-      .send({ items: [{ purchaseItemId: po1ItemWireId, quantityToReceive: "100.0000" }] })
+      .send({ items: [{ purchaseItemId: po1ItemWireId, quantityToReceive: "100.0" }] })
       .expect(200);
     expect(partialRes.body.status).toBe("PARTIALLY_RECEIVED");
 
@@ -449,8 +510,8 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
           {
             productId: wire4ProductId,
             unitId: mtrUnitId,
-            orderedQuantity: "200.0000",
-            unitCost: "650.0000",
+            orderedQuantity: "200.0",
+            unitCost: "650.00",
           },
         ],
       })
@@ -478,17 +539,17 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .post(`/api/v1/purchases/${po1Id}/payments`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .set("Idempotency-Key", po1PayIdemKey)
-      .send({ paymentMethod: "CASH", amount: "50000.0000", referenceNo: "CASH-01" })
+      .send({ paymentMethod: "CASH", amount: "50000.00", referenceNo: "CASH-01" })
       .expect(201);
-    expect(payRes.body.paidAmount).toBe("50000.0000");
-    expect(payRes.body.outstandingAmount).toBe("35000.0000");
+    expect(payRes.body.paidAmount).toBe("50000.00");
+    expect(payRes.body.outstandingAmount).toBe("35000.00");
 
     // Overpayment rejected -> 422 PAYMENT_EXCEEDS_OUTSTANDING
     const overpay = await request(app.getHttpServer())
       .post(`/api/v1/purchases/${po1Id}/payments`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .set("Idempotency-Key", randomUUID())
-      .send({ paymentMethod: "CASH", amount: "35001.0000" })
+      .send({ paymentMethod: "CASH", amount: "35001.00" })
       .expect(422);
     expect(overpay.body.code).toBe("PAYMENT_EXCEEDS_OUTSTANDING");
 
@@ -499,7 +560,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .send({
         branchId: branchA1Id,
         supplierId,
-        items: [{ productId: ledProductId, orderedQuantity: "5", unitCost: "2500.0000" }],
+        items: [{ productId: ledProductId, orderedQuantity: "5", unitCost: "2500.00" }],
       })
       .expect(201);
 
@@ -515,7 +576,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .get(`/api/v1/suppliers/${supplierId}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(supCheck.body.outstandingApBalance).toBe("165000.0000");
+    expect(supCheck.body.outstandingApBalance).toBe("165000.00");
   });
 
   it("enforces Idempotency-Key replay, payload conflict 409, and concurrent FOR UPDATE stock locks", async () => {
@@ -533,16 +594,16 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .post(`/api/v1/purchases/${po1Id}/payments`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .set("Idempotency-Key", po1PayIdemKey)
-      .send({ paymentMethod: "CASH", amount: "50000.0000", referenceNo: "CASH-01" })
+      .send({ paymentMethod: "CASH", amount: "50000.00", referenceNo: "CASH-01" })
       .expect(201);
-    expect(replayPay.body.paidAmount).toBe("50000.0000");
+    expect(replayPay.body.paidAmount).toBe("50000.00");
 
     // Reuse same Idempotency-Key with DIFFERENT payload -> 409 IDEMPOTENCY_CONFLICT
     const conflictPay = await request(app.getHttpServer())
       .post(`/api/v1/purchases/${po1Id}/payments`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .set("Idempotency-Key", po1PayIdemKey)
-      .send({ paymentMethod: "CASH", amount: "1000.0000", referenceNo: "DIFF" })
+      .send({ paymentMethod: "CASH", amount: "1000.00", referenceNo: "DIFF" })
       .expect(409);
     expect(conflictPay.body.code).toBe("IDEMPOTENCY_CONFLICT");
 
@@ -581,7 +642,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
     const branch1Balance = (
       ledDetail.body.branchBalances as Array<{ branchId: string; quantityOnHand: string }>
     ).find((b) => b.branchId === branchA1Id);
-    expect(branch1Balance?.quantityOnHand).toBe("2.0000");
+    expect(branch1Balance?.quantityOnHand).toBe("2.0");
   });
 
   it("enforces cross-tenant 404 isolation, branch-scope 403 isolation, CRITICAL-01/HIGH-01/HIGH-02/MEDIUM-01/LOW-05 security controls, and OBD-01 currency lock", async () => {
@@ -614,13 +675,13 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .post(`/api/v1/purchases/${po1Id}/payments`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .set("Idempotency-Key", sharedCrossPoKey)
-      .send({ paymentMethod: "CASH", amount: "1000.0000", referenceNo: "M1-CHECK" })
+      .send({ paymentMethod: "CASH", amount: "1000.00", referenceNo: "M1-CHECK" })
       .expect(201);
     await request(app.getHttpServer())
       .post(`/api/v1/purchases/${po2Id}/payments`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .set("Idempotency-Key", sharedCrossPoKey)
-      .send({ paymentMethod: "CASH", amount: "1000.0000", referenceNo: "M1-CHECK-2" })
+      .send({ paymentMethod: "CASH", amount: "1000.00", referenceNo: "M1-CHECK-2" })
       .expect(201);
 
     // Roles on Tenant A
@@ -657,7 +718,12 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
 
     const mgrLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: branchMgrEmail, password: "BranchPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: branchMgrEmail,
+        password: "BranchPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     const branchMgrToken = mgrLogin.body.accessToken as string;
 
@@ -699,7 +765,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .post(`/api/v1/purchases/${po2Id}/payments`)
       .set("Authorization", `Bearer ${branchMgrToken}`)
       .set("Idempotency-Key", sharedCrossPoKey)
-      .send({ paymentMethod: "CASH", amount: "1000.0000", referenceNo: "M1-CHECK-2" })
+      .send({ paymentMethod: "CASH", amount: "1000.00", referenceNo: "M1-CHECK-2" })
       .expect(403);
     expect(payReplayForbidden.body.code).toBe("BRANCH_ACCESS_DENIED");
 
@@ -719,7 +785,12 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
 
     const tenantMgrLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: tenantMgrEmail, password: "TenantMgrPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: tenantMgrEmail,
+        password: "TenantMgrPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     const tenantMgrToken = tenantMgrLogin.body.accessToken as string;
 
@@ -834,7 +905,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         sku: `HDR-${runSuffix}`,
         name: "Header Isolation Check",
         baseUnitId: pcsUnitId,
-        defaultSellingPrice: "500.0000",
+        defaultSellingPrice: "500.00",
       })
       .expect(201);
     expect(headerProduct.body.tenantId).toBe(tenantAId);
@@ -847,7 +918,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         sku: `BODY-${runSuffix}`,
         name: "Forbidden Body Tenant",
         baseUnitId: pcsUnitId,
-        defaultSellingPrice: "500.0000",
+        defaultSellingPrice: "500.00",
       })
       .expect(400);
 

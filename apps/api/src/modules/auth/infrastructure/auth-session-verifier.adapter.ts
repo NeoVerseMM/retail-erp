@@ -80,15 +80,6 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       };
     }
 
-    if (claims.actorType === "PRE_TENANT_STAFF") {
-      return {
-        actorType: "PRE_TENANT_STAFF",
-        audience: "retail-erp:staff",
-        actorId: user.id,
-        requestId,
-      };
-    }
-
     if (!claims.tenantId || !claims.membershipId) {
       throw new UnauthorizedDomainError("Malformed staff tenant token.", "INVALID_ACCESS_TOKEN");
     }

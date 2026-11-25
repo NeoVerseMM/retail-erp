@@ -14,7 +14,6 @@ function createMockSession(overrides: Partial<AuthSession> = {}): AuthSession {
     expiresInSeconds: 900,
     audience: "retail-erp:staff",
     actorType: "STAFF",
-    requiresTenantSelection: false,
     user: {
       id: "user-1",
       email: "owner@duwun-star.local",
@@ -25,6 +24,7 @@ function createMockSession(overrides: Partial<AuthSession> = {}): AuthSession {
     tenant: {
       id: "tenant-live",
       slug: "duwun-star",
+      domainCode: "DUWUNSTAR",
       name: "Duwun Star",
       nameSecondary: "ဓူဝံကြယ်",
       status: "ACTIVE",
@@ -34,11 +34,13 @@ function createMockSession(overrides: Partial<AuthSession> = {}): AuthSession {
       currencyScale: 0,
       timezone: "Asia/Yangon",
     },
+    customer: null,
     memberships: [
       {
         membershipId: "mem-live",
         tenantId: "tenant-live",
         tenantSlug: "duwun-star",
+        tenantDomainCode: "DUWUNSTAR",
         tenantName: "Duwun Star",
         tenantNameSecondary: "ဓူဝံကြယ်",
         tenantStatus: "ACTIVE",
@@ -54,6 +56,7 @@ function createMockSession(overrides: Partial<AuthSession> = {}): AuthSession {
         membershipId: "mem-demo",
         tenantId: "tenant-demo",
         tenantSlug: "duwun-star-demo",
+        tenantDomainCode: "DUWUNSTAR_DEMO",
         tenantName: "Duwun Star — Demo Workspace",
         tenantNameSecondary: null,
         tenantStatus: "ACTIVE",

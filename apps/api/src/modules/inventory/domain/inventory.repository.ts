@@ -1,5 +1,6 @@
 export type InventoryMovementTypeValue =
   | "PURCHASE_IN"
+  | "PURCHASE_RETURN"
   | "SALE_OUT"
   | "RETURN_IN"
   | "ADJUSTMENT"

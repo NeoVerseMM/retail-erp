@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { buildMyanmarSearchVariants, roundMoney } from "@retail-erp/shared-utils";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   ExpenseCategoryRecord,
   ExpenseRecord,
@@ -74,7 +74,7 @@ function mapExpense(row: JoinedExpenseRow): ExpenseRecord {
     categoryName: row.category.name,
     expenseNumber: row.expenseNumber,
     status: row.status,
-    amount: roundMoney(row.amount.toFixed(4), 4),
+    amount: roundMoney(row.amount.toFixed(2), 2),
     incurredAt: row.incurredAt,
     description: row.description,
     attachmentId: row.attachmentId,
@@ -111,12 +111,12 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
   constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
 
   async getTenantCurrencyScale(tenantId: string): Promise<number> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const tenant = await tx.tenant.findUnique({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenant = await platformClient.tenant.findUnique({
       where: { id: tenantId },
       select: { currencyScale: true },
     });
-    return tenant?.currencyScale ?? 0;
+    return tenant?.currencyScale ?? 2;
   }
 
   async findBranchSnapshot(

@@ -2,13 +2,14 @@ import { Injectable } from "@nestjs/common";
 import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   ListProductsFilter,
   ProductConversionRecord,
   ProductDetailRecord,
   ProductRepositoryPort,
   ProductSummaryRecord,
+  ProductSupplierLinkRecord,
   UnitConversionInput,
 } from "../domain/product.repository.js";
 
@@ -25,6 +26,8 @@ function mapSummary(row: {
   brand: { name: string } | null;
   baseUnitId: string;
   baseUnit: { code: string; name: string; allowsDecimal: boolean };
+  attachmentId: string | null;
+  attachment: { id: string; originalFilename: string; mimeType: string; byteSize: bigint } | null;
   defaultSellingPrice: Prisma.Decimal;
   averageCost: Prisma.Decimal;
   taxRate: Prisma.Decimal;
@@ -59,11 +62,20 @@ function mapSummary(row: {
     baseUnitCode: row.baseUnit.code,
     baseUnitName: row.baseUnit.name,
     baseUnitAllowsDecimal: row.baseUnit.allowsDecimal,
-    defaultSellingPrice: row.defaultSellingPrice.toFixed(4),
+    attachmentId: row.attachmentId,
+    attachment: row.attachment
+      ? {
+          id: row.attachment.id,
+          filename: row.attachment.originalFilename,
+          mimeType: row.attachment.mimeType,
+          byteSize: Number(row.attachment.byteSize),
+        }
+      : null,
+    defaultSellingPrice: row.defaultSellingPrice.toFixed(2),
     averageCost: row.averageCost.toFixed(4),
     taxRate: row.taxRate.toFixed(2),
     isTaxExempt: row.isTaxExempt,
-    reorderLevel: row.reorderLevel.toFixed(4),
+    reorderLevel: row.reorderLevel.toFixed(1),
     isActive: row.isActive,
     archivedAt: row.archivedAt,
     createdAt: row.createdAt,
@@ -75,8 +87,8 @@ function mapSummary(row: {
           unitCode: conv.unit.code,
           unitName: conv.unit.name,
           allowsDecimal: conv.unit.allowsDecimal,
-          factorToBase: conv.factorToBase.toFixed(4),
-          defaultUnitPrice: conv.defaultUnitPrice?.toFixed(4) ?? null,
+          factorToBase: conv.factorToBase.toFixed(1),
+          defaultUnitPrice: conv.defaultUnitPrice?.toFixed(2) ?? null,
           isDefaultSaleUnit: conv.isDefaultSaleUnit,
           isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
         }))
@@ -118,6 +130,9 @@ export class PrismaProductRepository implements ProductRepositoryPort {
         category: { select: { name: true } },
         brand: { select: { name: true } },
         baseUnit: { select: { code: true, name: true, allowsDecimal: true } },
+        attachment: {
+          select: { id: true, originalFilename: true, mimeType: true, byteSize: true },
+        },
         unitConversions: {
           include: { unit: { select: { code: true, name: true, allowsDecimal: true } } },
           orderBy: [{ factorToBase: "asc" }],
@@ -145,6 +160,9 @@ export class PrismaProductRepository implements ProductRepositoryPort {
         category: { select: { name: true } },
         brand: { select: { name: true } },
         baseUnit: { select: { code: true, name: true, allowsDecimal: true } },
+        attachment: {
+          select: { id: true, originalFilename: true, mimeType: true, byteSize: true },
+        },
         unitConversions: {
           include: { unit: { select: { code: true, name: true, allowsDecimal: true } } },
           orderBy: [{ factorToBase: "asc" }],
@@ -169,8 +187,8 @@ export class PrismaProductRepository implements ProductRepositoryPort {
         unitCode: conv.unit.code,
         unitName: conv.unit.name,
         allowsDecimal: conv.unit.allowsDecimal,
-        factorToBase: conv.factorToBase.toFixed(4),
-        defaultUnitPrice: conv.defaultUnitPrice?.toFixed(4) ?? null,
+        factorToBase: conv.factorToBase.toFixed(1),
+        defaultUnitPrice: conv.defaultUnitPrice?.toFixed(2) ?? null,
         isDefaultSaleUnit: conv.isDefaultSaleUnit,
         isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
       })),
@@ -178,8 +196,8 @@ export class PrismaProductRepository implements ProductRepositoryPort {
         branchId: bal.branchId,
         branchCode: bal.branch.code,
         branchName: bal.branch.name,
-        quantityOnHand: bal.quantityOnHand.toFixed(4),
-        reservedQuantity: bal.reservedQuantity.toFixed(4),
+        quantityOnHand: bal.quantityOnHand.toFixed(1),
+        reservedQuantity: bal.reservedQuantity.toFixed(1),
         updatedAt: bal.updatedAt,
       })),
     };
@@ -268,6 +286,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
       readonly categoryId: string | null;
       readonly brandId: string | null;
       readonly baseUnitId: string;
+      readonly attachmentId?: string | null;
       readonly defaultSellingPrice: string;
       readonly taxRate: string;
       readonly isTaxExempt: boolean;
@@ -288,6 +307,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
           categoryId: input.categoryId,
           brandId: input.brandId,
           baseUnitId: input.baseUnitId,
+          attachmentId: input.attachmentId ?? null,
           defaultSellingPrice: input.defaultSellingPrice,
           taxRate: input.taxRate,
           isTaxExempt: input.isTaxExempt,
@@ -315,6 +335,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
       readonly categoryId?: string | null;
       readonly brandId?: string | null;
       readonly baseUnitId?: string;
+      readonly attachmentId?: string | null;
       readonly defaultSellingPrice?: string;
       readonly taxRate?: string;
       readonly isTaxExempt?: boolean;
@@ -378,10 +399,46 @@ export class PrismaProductRepository implements ProductRepositoryPort {
       unitCode: row.unit.code,
       unitName: row.unit.name,
       allowsDecimal: row.unit.allowsDecimal,
-      factorToBase: row.factorToBase.toFixed(4),
-      defaultUnitPrice: row.defaultUnitPrice?.toFixed(4) ?? null,
+      factorToBase: row.factorToBase.toFixed(1),
+      defaultUnitPrice: row.defaultUnitPrice?.toFixed(2) ?? null,
       isDefaultSaleUnit: row.isDefaultSaleUnit,
       isDefaultPurchaseUnit: row.isDefaultPurchaseUnit,
+    }));
+  }
+
+  async listProductSuppliers(productId: string): Promise<readonly ProductSupplierLinkRecord[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.supplierProduct.findMany({
+      where: { productId },
+      include: {
+        supplier: {
+          select: {
+            code: true,
+            name: true,
+            nameSecondary: true,
+            isActive: true,
+            archivedAt: true,
+          },
+        },
+      },
+      orderBy: [{ isPreferred: "desc" }, { supplier: { name: "asc" } }],
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      supplierId: row.supplierId,
+      supplierCode: row.supplier.code,
+      supplierName: row.supplier.name,
+      supplierNameSecondary: row.supplier.nameSecondary,
+      supplierIsActive: row.supplier.isActive && row.supplier.archivedAt === null,
+      productId: row.productId,
+      supplierProductCode: row.supplierProductCode,
+      lastPurchasePrice: row.lastPurchasePrice?.toFixed(4) ?? null,
+      isPreferred: row.isPreferred,
+      leadTimeDays: row.leadTimeDays,
+      isActive: row.isActive,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
     }));
   }
 

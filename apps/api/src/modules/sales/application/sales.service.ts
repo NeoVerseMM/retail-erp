@@ -124,8 +124,8 @@ export class SalesService {
       // Compute cumulative required base qty per product across cart lines for multi-unit accuracy
       const requiredByProduct = new Map<string, string>();
       for (const line of computed.lines) {
-        const prev = requiredByProduct.get(line.productId) ?? "0.0000";
-        requiredByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 4));
+        const prev = requiredByProduct.get(line.productId) ?? "0.0";
+        requiredByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 1));
       }
 
       const lines = computed.lines.map((line, idx) => {

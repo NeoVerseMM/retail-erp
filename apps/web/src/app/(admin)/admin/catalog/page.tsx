@@ -3,7 +3,7 @@
 import type { components } from "@retail-erp/api-client";
 import { multiplyMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Layers, Plus, Ruler, Tag } from "lucide-react";
+import { Boxes, Download, Layers, Paperclip, Plus, Ruler, Star, Tag, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
@@ -23,8 +23,12 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
+import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
+import {
+  DEFAULT_MONEY_DISPLAY_SCALE,
+  formatMoneyDisplay,
+  formatQuantityDisplay,
+} from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -48,6 +52,56 @@ function computeGrossMarginPercent(sellingPrice: string, averageCost: string): s
   }
 }
 
+async function uploadAndVerifyProductAttachment(
+  file: File,
+): Promise<{ id: string; filename: string }> {
+  const { data: presigned, error: presignErr } = await apiClient.POST(
+    "/api/v1/attachments/presign",
+    {
+      body: {
+        purpose: "PRODUCT",
+        filename: file.name,
+        mimeType: file.type || "image/png",
+        byteSize: file.size,
+      },
+    },
+  );
+  if (presignErr || !presigned) {
+    throw new Error(
+      extractApiErrorMessage(presignErr, "Failed to presign product attachment upload."),
+    );
+  }
+
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(presigned.upload.fields)) {
+    formData.append(key, value);
+  }
+  formData.append("file", file);
+
+  const uploadTarget = presigned.upload.uploadUrl.startsWith("/")
+    ? `${API_BASE_URL}${presigned.upload.uploadUrl}`
+    : presigned.upload.uploadUrl;
+
+  const uploadRes = await fetch(uploadTarget, {
+    method: presigned.upload.method,
+    body: formData,
+  });
+  if (!uploadRes.ok) {
+    throw new Error(`Product attachment upload failed (${uploadRes.status}).`);
+  }
+
+  const { data: confirmed, error: confirmErr } = await apiClient.POST(
+    "/api/v1/attachments/confirm",
+    {
+      body: { attachmentId: presigned.attachment.id },
+    },
+  );
+  if (confirmErr || !confirmed) {
+    throw new Error(extractApiErrorMessage(confirmErr, "Product attachment verification failed."));
+  }
+  return { id: confirmed.id, filename: confirmed.filename };
+}
+
 export default function CatalogPage() {
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName } = useI18n();
@@ -56,8 +110,10 @@ export default function CatalogPage() {
 
   const canRead = hasPermission("products.read");
   const canWrite = hasPermission("products.write");
+  const canReadSuppliers = hasPermission("purchases.read");
+  const canWriteSuppliers = hasPermission("purchases.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
-  const currencyScale = session?.tenant?.currencyScale ?? 0;
+  const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
   const quantityScale = useTenantQuantityScale();
 
   const [activeTab, setActiveTab] = useState<CatalogTab>("products");
@@ -80,7 +136,17 @@ export default function CatalogPage() {
   const [baseUnitId, setBaseUnitId] = useState("");
   const [defaultSellingPrice, setDefaultSellingPrice] = useState("");
   const [taxRate, setTaxRate] = useState("0.00");
-  const [reorderLevel, setReorderLevel] = useState("10.00");
+  const [reorderLevel, setReorderLevel] = useState("10.0");
+  const [createAttachmentId, setCreateAttachmentId] = useState<string | null>(null);
+  const [createAttachmentFilename, setCreateAttachmentFilename] = useState<string | null>(null);
+  const [isUploadingProductAttachment, setIsUploadingProductAttachment] = useState(false);
+
+  // Product Supplier Link Form state
+  const [linkSupplierId, setLinkSupplierId] = useState("");
+  const [linkSupplierCode, setLinkSupplierCode] = useState("");
+  const [linkLastPurchasePrice, setLinkLastPurchasePrice] = useState("");
+  const [linkLeadTimeDays, setLinkLeadTimeDays] = useState("");
+  const [linkIsPreferred, setLinkIsPreferred] = useState(false);
 
   // Packaging Unit Conversion Form state
   const [convUnitId, setConvUnitId] = useState("");
@@ -172,6 +238,34 @@ export default function CatalogPage() {
     },
   });
 
+  const productSuppliersQuery = useQuery({
+    queryKey: ["product-suppliers", selectedProductId],
+    enabled: Boolean(selectedProductId) && canRead && canReadSuppliers,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/products/{id}/suppliers", {
+        params: { path: { id: selectedProductId! } },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to load linked suppliers."));
+      }
+      return data;
+    },
+  });
+
+  const catalogSuppliersQuery = useQuery({
+    queryKey: ["suppliers-catalog"],
+    enabled: Boolean(selectedProductId) && canWriteSuppliers,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/suppliers", {
+        params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to load suppliers."));
+      }
+      return data.data;
+    },
+  });
+
   const effectiveBaseUnitId = baseUnitId || unitsQuery.data?.[0]?.id || "";
 
   const createProductMutation = useMutation({
@@ -188,7 +282,8 @@ export default function CatalogPage() {
           defaultSellingPrice: defaultSellingPrice.trim(),
           taxRate: taxRate.trim() || "0.00",
           isTaxExempt: false,
-          reorderLevel: reorderLevel.trim() || "0.00",
+          reorderLevel: reorderLevel.trim() || "0.0",
+          attachmentId: createAttachmentId,
         },
       });
       if (error || !data) {
@@ -202,6 +297,8 @@ export default function CatalogPage() {
       setProductName("");
       setProductNameSecondary("");
       setDefaultSellingPrice("");
+      setCreateAttachmentId(null);
+      setCreateAttachmentFilename(null);
       setCreateDrawerOpen(false);
       setFeedbackError(null);
       setRecentCreatedProducts((prev) => [
@@ -357,6 +454,178 @@ export default function CatalogPage() {
       setFeedbackError(err instanceof Error ? err.message : "Unable to create unit.");
     },
   });
+
+  const updateProductAttachmentMutation = useMutation({
+    mutationFn: async (attachmentId: string | null) => {
+      if (!selectedProductId) {
+        throw new Error("Select a product first.");
+      }
+      const { data, error } = await apiClient.PATCH("/api/v1/products/{id}", {
+        params: { path: { id: selectedProductId } },
+        body: { attachmentId },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Unable to update product attachment."));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setFeedbackError(null);
+      const message = updated.attachment
+        ? `Attached ${updated.attachment.filename} to ${updated.sku}.`
+        : `Removed attachment from ${updated.sku}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["product-detail", selectedProductId] });
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["products-pos"] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : "Unable to update product attachment.");
+    },
+  });
+
+  const linkProductSupplierMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedProductId || !linkSupplierId) {
+        throw new Error("Select a supplier to link.");
+      }
+      const parsedLead = linkLeadTimeDays.trim()
+        ? Number.parseInt(linkLeadTimeDays.trim(), 10)
+        : null;
+      if (parsedLead !== null && (Number.isNaN(parsedLead) || parsedLead < 0)) {
+        throw new Error("Lead time days must be a non-negative integer.");
+      }
+      const { data, error } = await apiClient.POST("/api/v1/suppliers/{id}/products", {
+        params: { path: { id: linkSupplierId } },
+        body: {
+          productId: selectedProductId,
+          supplierProductCode: linkSupplierCode.trim() || null,
+          lastPurchasePrice: linkLastPurchasePrice.trim() || null,
+          leadTimeDays: parsedLead,
+          isPreferred: linkIsPreferred,
+          isActive: true,
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Unable to link supplier to product."));
+      }
+      return data;
+    },
+    onSuccess: (linked) => {
+      setLinkSupplierId("");
+      setLinkSupplierCode("");
+      setLinkLastPurchasePrice("");
+      setLinkLeadTimeDays("");
+      setLinkIsPreferred(false);
+      setFeedbackError(null);
+      const message = `Linked supplier ${linked.supplierCode} to ${linked.sku}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["product-suppliers", selectedProductId] });
+      void queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : "Unable to link supplier.");
+    },
+  });
+
+  const togglePreferredSupplierMutation = useMutation({
+    mutationFn: async (input: {
+      supplierId: string;
+      productId: string;
+      nextPreferred: boolean;
+    }) => {
+      const { data, error } = await apiClient.PATCH("/api/v1/suppliers/{id}/products/{productId}", {
+        params: { path: { id: input.supplierId, productId: input.productId } },
+        body: { isPreferred: input.nextPreferred },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Unable to update preferred supplier."));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setFeedbackError(null);
+      const message = updated.isPreferred
+        ? `Set ${updated.supplierCode} as preferred supplier for ${updated.sku}.`
+        : `Cleared preferred status for ${updated.supplierCode}.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["product-suppliers", selectedProductId] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : "Unable to update supplier link.");
+    },
+  });
+
+  const unlinkProductSupplierMutation = useMutation({
+    mutationFn: async (input: { supplierId: string; productId: string }) => {
+      const { error } = await apiClient.DELETE("/api/v1/suppliers/{id}/products/{productId}", {
+        params: { path: { id: input.supplierId, productId: input.productId } },
+      });
+      if (error) {
+        throw new Error(extractApiErrorMessage(error, "Unable to unlink supplier."));
+      }
+    },
+    onSuccess: () => {
+      setFeedbackError(null);
+      const message = "Removed supplier link from product.";
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "info" });
+      void queryClient.invalidateQueries({ queryKey: ["product-suppliers", selectedProductId] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : "Unable to unlink supplier.");
+    },
+  });
+
+  async function handleUploadForCreateProduct(file: File): Promise<void> {
+    setFeedbackError(null);
+    setIsUploadingProductAttachment(true);
+    try {
+      const uploaded = await uploadAndVerifyProductAttachment(file);
+      setCreateAttachmentId(uploaded.id);
+      setCreateAttachmentFilename(uploaded.filename);
+      pushToast({ title: `Uploaded ${uploaded.filename}.`, variant: "success" });
+    } catch (err) {
+      setFeedbackError(err instanceof Error ? err.message : "Unable to upload product attachment.");
+    } finally {
+      setIsUploadingProductAttachment(false);
+    }
+  }
+
+  async function handleUploadForExistingProduct(file: File): Promise<void> {
+    setFeedbackError(null);
+    setIsUploadingProductAttachment(true);
+    try {
+      const uploaded = await uploadAndVerifyProductAttachment(file);
+      await updateProductAttachmentMutation.mutateAsync(uploaded.id);
+    } catch (err) {
+      setFeedbackError(err instanceof Error ? err.message : "Unable to upload product attachment.");
+    } finally {
+      setIsUploadingProductAttachment(false);
+    }
+  }
+
+  async function handleDownloadProductAttachment(attachmentId: string): Promise<void> {
+    setFeedbackError(null);
+    const { data, error } = await apiClient.GET("/api/v1/attachments/{id}/download", {
+      params: { path: { id: attachmentId } },
+    });
+    if (error || !data) {
+      setFeedbackError(extractApiErrorMessage(error, "Failed to obtain attachment download URL."));
+      return;
+    }
+    const url = data.downloadUrl.startsWith("/")
+      ? `${API_BASE_URL}${data.downloadUrl}`
+      : data.downloadUrl;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 
   function handleCreateProduct(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -1145,21 +1414,41 @@ export default function CatalogPage() {
               id="prod-reorder"
               value={reorderLevel}
               onChange={(event) => setReorderLevel(event.target.value)}
-              placeholder="10.00"
+              placeholder="10.0"
               className="font-mono tabular-nums"
             />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="prod-attachment">Product image / datasheet (optional)</Label>
+            <Input
+              id="prod-attachment"
+              type="file"
+              accept="image/*,application/pdf"
+              disabled={isUploadingProductAttachment}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) {
+                  void handleUploadForCreateProduct(file);
+                }
+              }}
+            />
+            {createAttachmentFilename ? (
+              <p className="text-xs text-[var(--text-secondary)]">
+                Uploaded: <span className="font-mono">{createAttachmentFilename}</span>
+              </p>
+            ) : null}
           </div>
         </form>
       </SlideOverDrawer>
 
-      {/* Unit Conversions Drawer */}
+      {/* Product Inspector & Unit Conversions Drawer */}
       <SlideOverDrawer
         open={Boolean(selectedProductId)}
         onClose={() => setSelectedProductId(null)}
         title={
           productDetailQuery.data
-            ? `Unit Conversions — ${productDetailQuery.data.sku}`
-            : "Unit Conversions"
+            ? `Product Inspector — ${productDetailQuery.data.sku}`
+            : "Product Inspector"
         }
         description={
           productDetailQuery.data
@@ -1170,7 +1459,7 @@ export default function CatalogPage() {
         size="lg"
       >
         {productDetailQuery.data ? (
-          <div className="space-y-3.5">
+          <div className="space-y-5">
             <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 text-xs">
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
@@ -1197,111 +1486,380 @@ export default function CatalogPage() {
               ) : null}
             </div>
 
-            <h3 id="conversions-heading" className="sr-only">
-              Packaging Unit Conversions
-            </h3>
-            <ResponsiveTableWrapper headingId="conversions-heading" mode="scroll" flush>
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th>{t.table.unit}</th>
-                    <th>Factor to Base</th>
-                    <th>Optional Unit Price</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {productDetailQuery.data.unitConversions.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="text-[var(--text-secondary)]">
-                        No secondary packaging conversions configured yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    productDetailQuery.data.unitConversions.map((conv) => (
-                      <tr key={conv.id}>
-                        <td data-label={t.table.unit}>
-                          {conv.unitCode} — {conv.unitName}
-                        </td>
-                        <td
-                          data-label="Factor to Base"
-                          className="font-mono whitespace-nowrap tabular-nums"
-                        >
-                          {formatQuantityDisplay(
-                            conv.factorToBase,
-                            quantityScale,
-                            productDetailQuery.data.baseUnitCode,
-                          )}
-                        </td>
-                        <td
-                          data-label="Optional Unit Price"
-                          className="font-mono whitespace-nowrap tabular-nums"
-                        >
-                          {conv.defaultUnitPrice
-                            ? formatMoneyDisplay(conv.defaultUnitPrice, currencyScale, currency)
-                            : "Derived from base"}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
+            {/* Product Attachment */}
+            <div className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+                  <Paperclip className="size-4" aria-hidden="true" />
+                  <span>Product Image / Datasheet</span>
+                </h3>
+                {productDetailQuery.data.attachment ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const att = productDetailQuery.data?.attachment;
+                        if (att) {
+                          void handleDownloadProductAttachment(att.id);
+                        }
+                      }}
+                    >
+                      <Download className="mr-1.5 size-3.5" aria-hidden="true" />
+                      Download
+                    </Button>
+                    {canWrite ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={updateProductAttachmentMutation.isPending}
+                        onClick={() => updateProductAttachmentMutation.mutate(null)}
+                      >
+                        <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
+                        Remove
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
 
-            {canWrite ? (
-              <form
-                onSubmit={handleSaveConversion}
-                className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <Label htmlFor="conv-unit">Alternate Unit</Label>
-                  <Select
-                    id="conv-unit"
-                    value={convUnitId}
-                    onChange={(event) => setConvUnitId(event.target.value)}
-                    required
-                  >
-                    <option value="">Select unit...</option>
-                    {units
-                      .filter((u) => u.id !== productDetailQuery.data.baseUnitId)
-                      .map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.code} — {u.name}
-                        </option>
-                      ))}
-                  </Select>
-                </div>
+              {productDetailQuery.data.attachment ? (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  <span className="font-mono font-medium text-[var(--text-primary)]">
+                    {productDetailQuery.data.attachment.filename}
+                  </span>{" "}
+                  · {productDetailQuery.data.attachment.mimeType} ·{" "}
+                  {(productDetailQuery.data.attachment.byteSize / 1024).toFixed(1)} KB
+                </p>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">
+                  No image or datasheet attached yet.
+                </p>
+              )}
 
-                <div className="space-y-1">
-                  <Label htmlFor="conv-factor">
-                    1 Alternate = ? {productDetailQuery.data.baseUnitCode}
+              {canWrite ? (
+                <div className="space-y-1 pt-1">
+                  <Label htmlFor="detail-prod-attachment">
+                    {productDetailQuery.data.attachment
+                      ? "Replace attachment"
+                      : "Upload attachment"}
                   </Label>
                   <Input
-                    id="conv-factor"
-                    value={convFactor}
-                    onChange={(event) => setConvFactor(event.target.value)}
-                    placeholder="90.0000"
-                    className="font-mono tabular-nums"
-                    required
+                    id="detail-prod-attachment"
+                    type="file"
+                    accept="image/*,application/pdf"
+                    disabled={
+                      isUploadingProductAttachment || updateProductAttachmentMutation.isPending
+                    }
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) {
+                        void handleUploadForExistingProduct(file);
+                      }
+                    }}
                   />
                 </div>
+              ) : null}
+            </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="conv-price">Unit price (optional)</Label>
-                  <Input
-                    id="conv-price"
-                    value={convPrice}
-                    onChange={(event) => setConvPrice(event.target.value)}
-                    placeholder="72000"
-                    className="font-mono tabular-nums"
-                  />
-                </div>
+            <div className="space-y-2.5">
+              <h3
+                id="conversions-heading"
+                className="text-sm font-semibold text-[var(--text-primary)]"
+              >
+                Packaging Unit Conversions
+              </h3>
+              <ResponsiveTableWrapper headingId="conversions-heading" mode="scroll" flush>
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th>{t.table.unit}</th>
+                      <th>Factor to Base</th>
+                      <th>Optional Unit Price</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {productDetailQuery.data.unitConversions.length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="text-[var(--text-secondary)]">
+                          No secondary packaging conversions configured yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      productDetailQuery.data.unitConversions.map((conv) => (
+                        <tr key={conv.id}>
+                          <td data-label={t.table.unit}>
+                            {conv.unitCode} — {conv.unitName}
+                          </td>
+                          <td
+                            data-label="Factor to Base"
+                            className="font-mono whitespace-nowrap tabular-nums"
+                          >
+                            {formatQuantityDisplay(
+                              conv.factorToBase,
+                              quantityScale,
+                              productDetailQuery.data.baseUnitCode,
+                            )}
+                          </td>
+                          <td
+                            data-label="Optional Unit Price"
+                            className="font-mono whitespace-nowrap tabular-nums"
+                          >
+                            {conv.defaultUnitPrice
+                              ? formatMoneyDisplay(conv.defaultUnitPrice, currencyScale, currency)
+                              : "Derived from base"}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
 
-                <div className="flex justify-end sm:col-span-3">
-                  <Button type="submit" disabled={saveConversionMutation.isPending}>
-                    {saveConversionMutation.isPending ? "Saving..." : "Save Unit Conversion"}
-                  </Button>
-                </div>
-              </form>
+              {canWrite ? (
+                <form
+                  onSubmit={handleSaveConversion}
+                  className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <Label htmlFor="conv-unit">Alternate Unit</Label>
+                    <Select
+                      id="conv-unit"
+                      value={convUnitId}
+                      onChange={(event) => setConvUnitId(event.target.value)}
+                      required
+                    >
+                      <option value="">Select unit...</option>
+                      {units
+                        .filter((u) => u.id !== productDetailQuery.data.baseUnitId)
+                        .map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.code} — {u.name}
+                          </option>
+                        ))}
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="conv-factor">
+                      1 Alternate = ? {productDetailQuery.data.baseUnitCode}
+                    </Label>
+                    <Input
+                      id="conv-factor"
+                      value={convFactor}
+                      onChange={(event) => setConvFactor(event.target.value)}
+                      placeholder="90.0"
+                      className="font-mono tabular-nums"
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="conv-price">Unit price (optional)</Label>
+                    <Input
+                      id="conv-price"
+                      value={convPrice}
+                      onChange={(event) => setConvPrice(event.target.value)}
+                      placeholder="72000"
+                      className="font-mono tabular-nums"
+                    />
+                  </div>
+
+                  <div className="flex justify-end sm:col-span-3">
+                    <Button type="submit" disabled={saveConversionMutation.isPending}>
+                      {saveConversionMutation.isPending ? "Saving..." : "Save Unit Conversion"}
+                    </Button>
+                  </div>
+                </form>
+              ) : null}
+            </div>
+
+            {/* Linked Suppliers (M:N) */}
+            {canReadSuppliers ? (
+              <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+                <h3
+                  id="product-suppliers-heading"
+                  className="text-sm font-semibold text-[var(--text-primary)]"
+                >
+                  Linked Suppliers (M:N)
+                </h3>
+
+                <ResponsiveTableWrapper headingId="product-suppliers-heading" mode="scroll" flush>
+                  <table className="responsive-table">
+                    <thead>
+                      <tr>
+                        <th>Supplier</th>
+                        <th>Vendor SKU</th>
+                        <th className="text-right">Last Cost</th>
+                        <th className="text-right">Lead</th>
+                        <th>Preferred</th>
+                        {canWriteSuppliers ? <th className="text-end">Actions</th> : null}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(productSuppliersQuery.data ?? []).length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={canWriteSuppliers ? 6 : 5}
+                            className="text-[var(--text-secondary)]"
+                          >
+                            No suppliers linked to this product yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        (productSuppliersQuery.data ?? []).map((link) => (
+                          <tr key={link.id}>
+                            <td data-label="Supplier">
+                              <span className="font-mono text-xs font-semibold">
+                                {link.supplierCode}
+                              </span>{" "}
+                              — {link.supplierName}
+                            </td>
+                            <td data-label="Vendor SKU" className="font-mono text-xs">
+                              {link.supplierProductCode ?? "—"}
+                            </td>
+                            <td
+                              data-label="Last Cost"
+                              className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                            >
+                              {link.lastPurchasePrice
+                                ? formatMoneyDisplay(link.lastPurchasePrice, 4, currency)
+                                : "—"}
+                            </td>
+                            <td
+                              data-label="Lead"
+                              className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                            >
+                              {link.leadTimeDays !== null && link.leadTimeDays !== undefined
+                                ? `${link.leadTimeDays}d`
+                                : "—"}
+                            </td>
+                            <td data-label="Preferred">
+                              {link.isPreferred ? (
+                                <StatusBadge status="ACTIVE" label="Preferred" />
+                              ) : (
+                                <span className="text-xs text-[var(--text-muted)]">No</span>
+                              )}
+                            </td>
+                            {canWriteSuppliers ? (
+                              <td data-label="Actions" className="whitespace-nowrap text-end">
+                                <div className="inline-flex items-center gap-1">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={togglePreferredSupplierMutation.isPending}
+                                    onClick={() =>
+                                      togglePreferredSupplierMutation.mutate({
+                                        supplierId: link.supplierId,
+                                        productId: link.productId,
+                                        nextPreferred: !link.isPreferred,
+                                      })
+                                    }
+                                    title="Toggle preferred supplier"
+                                  >
+                                    <Star className="size-3.5" aria-hidden="true" />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={unlinkProductSupplierMutation.isPending}
+                                    onClick={() =>
+                                      unlinkProductSupplierMutation.mutate({
+                                        supplierId: link.supplierId,
+                                        productId: link.productId,
+                                      })
+                                    }
+                                    title="Unlink supplier"
+                                  >
+                                    <Trash2 className="size-3.5" aria-hidden="true" />
+                                  </Button>
+                                </div>
+                              </td>
+                            ) : null}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+
+                {canWriteSuppliers ? (
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      linkProductSupplierMutation.mutate();
+                    }}
+                    className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2"
+                  >
+                    <div className="min-w-0 space-y-1 sm:col-span-2">
+                      <Label htmlFor="link-sup-id">Link Supplier</Label>
+                      <Select
+                        id="link-sup-id"
+                        value={linkSupplierId}
+                        onChange={(event) => setLinkSupplierId(event.target.value)}
+                        required
+                      >
+                        <option value="">Select supplier...</option>
+                        {(catalogSuppliersQuery.data ?? []).map((sup) => (
+                          <option key={sup.id} value={sup.id}>
+                            {sup.code} — {sup.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="link-sup-sku">Vendor SKU (optional)</Label>
+                      <Input
+                        id="link-sup-sku"
+                        value={linkSupplierCode}
+                        onChange={(event) => setLinkSupplierCode(event.target.value)}
+                        placeholder="YEW-SKU-01"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="link-sup-price">Last purchase cost (4dp opt)</Label>
+                      <Input
+                        id="link-sup-price"
+                        value={linkLastPurchasePrice}
+                        onChange={(event) => setLinkLastPurchasePrice(event.target.value)}
+                        placeholder="500.0000"
+                        className="font-mono tabular-nums"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="link-sup-lead">Lead time (days, opt)</Label>
+                      <Input
+                        id="link-sup-lead"
+                        value={linkLeadTimeDays}
+                        onChange={(event) => setLinkLeadTimeDays(event.target.value)}
+                        placeholder="3"
+                        className="font-mono tabular-nums"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 pb-2 pt-5">
+                      <Checkbox
+                        id="link-sup-preferred"
+                        checked={linkIsPreferred}
+                        onChange={(event) => setLinkIsPreferred(event.target.checked)}
+                      />
+                      <Label htmlFor="link-sup-preferred">Set as preferred supplier</Label>
+                    </div>
+                    <div className="flex justify-end sm:col-span-2">
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={linkProductSupplierMutation.isPending}
+                      >
+                        {linkProductSupplierMutation.isPending ? "Linking..." : "Link Supplier"}
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : (

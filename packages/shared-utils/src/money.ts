@@ -7,8 +7,18 @@ import { Decimal } from "decimal.js";
  */
 export type DecimalInput = string | Decimal;
 
-const DEFAULT_MONEY_SCALE = 2;
-const DEFAULT_QUANTITY_SCALE = 4;
+export const MONEY_SCALE = 2;
+export const QUANTITY_SCALE = 1;
+export const WAC_COST_SCALE = 4;
+export const PERCENT_SCALE = 2;
+
+export const MONEY_INPUT_PATTERN = /^\d+(\.\d{1,2})?$/;
+export const SIGNED_MONEY_INPUT_PATTERN = /^-?\d+(\.\d{1,2})?$/;
+export const QUANTITY_INPUT_PATTERN = /^\d+(\.\d{1})?$/;
+export const SIGNED_QUANTITY_INPUT_PATTERN = /^-?\d+(\.\d{1})?$/;
+export const COST_INPUT_PATTERN = /^\d+(\.\d{1,4})?$/;
+export const PERCENT_INPUT_PATTERN = /^\d+(\.\d{1,2})?$/;
+
 const HUNDRED = new Decimal("100");
 const STRICT_DECIMAL_PATTERN = /^[+-]?\d+(\.\d+)?$/;
 
@@ -43,29 +53,56 @@ function assertValidScale(scale: number): void {
 }
 
 /**
+ * Asserts that a validated decimal input has no more than `maxScale` fractional digits.
+ * Rejects excess trailing zeros on string inputs (e.g. "10.000" for maxScale=2) so
+ * invalid input scale is never silently truncated.
+ */
+export function assertDecimalScale(
+  value: DecimalInput,
+  maxScale: number,
+  fieldName = "value",
+): Decimal {
+  assertValidScale(maxScale);
+  const dec = toDecimal(value);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    const dotIndex = trimmed.indexOf(".");
+    if (dotIndex >= 0 && trimmed.length - dotIndex - 1 > maxScale) {
+      throw new RangeError(`${fieldName} cannot exceed ${maxScale} decimal place(s).`);
+    }
+  } else if (dec.decimalPlaces() > maxScale) {
+    throw new RangeError(`${fieldName} cannot exceed ${maxScale} decimal place(s).`);
+  }
+  return dec;
+}
+
+/**
  * Rounds a decimal value using half-up commercial rounding and formats
  * it to a fixed string scale (default 2 decimal places).
  */
-export function roundMoney(value: DecimalInput, scale = DEFAULT_MONEY_SCALE): string {
+export function roundMoney(value: DecimalInput, scale = MONEY_SCALE): string {
   assertValidScale(scale);
   return toDecimal(value).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale);
 }
 
 /**
- * Formats a stock quantity or conversion factor using 4 decimal places by default.
+ * Formats a stock quantity or conversion factor using 1 decimal place by default (ADR-0014).
  */
-export function roundQuantity(value: DecimalInput, scale = DEFAULT_QUANTITY_SCALE): string {
+export function roundQuantity(value: DecimalInput, scale = QUANTITY_SCALE): string {
+  return roundMoney(value, scale);
+}
+
+/**
+ * Formats an internal WAC / unit-cost calculation using 4 decimal places by default (ADR-0014).
+ */
+export function roundCost(value: DecimalInput, scale = WAC_COST_SCALE): string {
   return roundMoney(value, scale);
 }
 
 /**
  * Adds two exact decimal monetary amounts and returns a rounded decimal string.
  */
-export function addMoney(
-  left: DecimalInput,
-  right: DecimalInput,
-  scale = DEFAULT_MONEY_SCALE,
-): string {
+export function addMoney(left: DecimalInput, right: DecimalInput, scale = MONEY_SCALE): string {
   return roundMoney(toDecimal(left).plus(toDecimal(right)), scale);
 }
 
@@ -75,7 +112,7 @@ export function addMoney(
 export function subtractMoney(
   left: DecimalInput,
   right: DecimalInput,
-  scale = DEFAULT_MONEY_SCALE,
+  scale = MONEY_SCALE,
 ): string {
   return roundMoney(toDecimal(left).minus(toDecimal(right)), scale);
 }
@@ -86,7 +123,7 @@ export function subtractMoney(
 export function multiplyMoney(
   quantityOrRate: DecimalInput,
   unitPrice: DecimalInput,
-  scale = DEFAULT_MONEY_SCALE,
+  scale = MONEY_SCALE,
 ): string {
   return roundMoney(toDecimal(quantityOrRate).times(toDecimal(unitPrice)), scale);
 }
@@ -97,7 +134,7 @@ export function multiplyMoney(
 export function divideMoney(
   dividend: DecimalInput,
   divisor: DecimalInput,
-  scale = DEFAULT_QUANTITY_SCALE,
+  scale = WAC_COST_SCALE,
 ): string {
   const denom = toDecimal(divisor);
   if (denom.isZero()) {
@@ -109,7 +146,7 @@ export function divideMoney(
 /**
  * Sums a sequence of exact decimal amounts.
  */
-export function sumMoney(values: readonly DecimalInput[], scale = DEFAULT_MONEY_SCALE): string {
+export function sumMoney(values: readonly DecimalInput[], scale = MONEY_SCALE): string {
   const total = values.reduce<Decimal>(
     (acc, current) => acc.plus(toDecimal(current)),
     new Decimal(0),
@@ -133,7 +170,7 @@ export function compareDecimal(left: DecimalInput, right: DecimalInput): -1 | 0 
 export function calculatePercentageDiscount(
   subtotal: DecimalInput,
   percentage: DecimalInput,
-  scale = DEFAULT_MONEY_SCALE,
+  scale = MONEY_SCALE,
 ): string {
   const pct = toDecimal(percentage);
   if (pct.lt(0) || pct.gt(HUNDRED)) {
@@ -150,7 +187,7 @@ export function calculatePercentageDiscount(
 export function allocateProportionally(
   totalAmount: DecimalInput,
   weights: readonly DecimalInput[],
-  scale = DEFAULT_MONEY_SCALE,
+  scale = MONEY_SCALE,
 ): string[] {
   assertValidScale(scale);
   if (weights.length === 0) {

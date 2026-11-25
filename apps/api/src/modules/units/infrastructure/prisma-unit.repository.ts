@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type { UnitRecord, UnitRepositoryPort } from "../domain/unit.repository.js";
 
 @Injectable()

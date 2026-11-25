@@ -71,7 +71,7 @@ export class ReceiptSummaryDto {
   @ApiProperty({ format: "date-time" })
   readonly issuedAt!: string;
 
-  @ApiProperty({ example: "50000.0000" })
+  @ApiProperty({ example: "50000.00" })
   readonly amount!: string;
 
   @ApiPropertyOptional({ nullable: true })
@@ -94,7 +94,7 @@ export class ReceiptAllocatedInvoiceDto {
   @ApiPropertyOptional({ example: "INV-2026-00001", nullable: true })
   readonly invoiceNumber!: string | null;
 
-  @ApiProperty({ example: "50000.0000" })
+  @ApiProperty({ example: "50000.00" })
   readonly allocatedAmount!: string;
 
   @ApiPropertyOptional({ format: "date-time", nullable: true })
@@ -111,7 +111,7 @@ export class ReceiptDetailDto extends ReceiptSummaryDto {
   @ApiProperty({ example: "MMK" })
   readonly defaultCurrency!: string;
 
-  @ApiProperty({ example: 0 })
+  @ApiProperty({ example: 2 })
   readonly currencyScale!: number;
 
   @ApiPropertyOptional({ type: String, nullable: true })

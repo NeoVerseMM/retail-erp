@@ -19,11 +19,11 @@ function makeInvoices(): ReadonlyMap<string, AllocationInvoiceSnapshot> {
         id: INV_1,
         customerId: CUST_ID,
         status: "FINALIZED",
-        grandTotal: "5000.0000",
-        paidTotal: "0.0000",
-        creditedTotal: "0.0000",
-        returnedTotal: "0.0000",
-        outstandingAmount: "5000.0000",
+        grandTotal: "5000.00",
+        paidTotal: "0.00",
+        creditedTotal: "0.00",
+        returnedTotal: "0.00",
+        outstandingAmount: "5000.00",
       },
     ],
     [
@@ -32,11 +32,11 @@ function makeInvoices(): ReadonlyMap<string, AllocationInvoiceSnapshot> {
         id: INV_2,
         customerId: CUST_ID,
         status: "FINALIZED",
-        grandTotal: "3000.0000",
-        paidTotal: "1000.0000",
-        creditedTotal: "0.0000",
-        returnedTotal: "0.0000",
-        outstandingAmount: "2000.0000",
+        grandTotal: "3000.00",
+        paidTotal: "1000.00",
+        creditedTotal: "0.00",
+        returnedTotal: "0.00",
+        outstandingAmount: "2000.00",
       },
     ],
   ]);
@@ -56,21 +56,21 @@ describe("payment-allocator domain rules", () => {
       invoiceById: makeInvoices(),
     });
 
-    expect(plan.normalizedAmount).toBe("8000.0000");
-    expect(plan.totalAllocated).toBe("7000.0000");
-    expect(plan.unallocatedAmount).toBe("1000.0000");
+    expect(plan.normalizedAmount).toBe("8000.00");
+    expect(plan.totalAllocated).toBe("7000.00");
+    expect(plan.unallocatedAmount).toBe("1000.00");
     expect(plan.resolvedAllocations).toEqual([
       {
         invoiceId: INV_1,
-        allocatedAmount: "5000.0000",
-        nextPaidTotal: "5000.0000",
-        nextOutstandingAmount: "0.0000",
+        allocatedAmount: "5000.00",
+        nextPaidTotal: "5000.00",
+        nextOutstandingAmount: "0.00",
       },
       {
         invoiceId: INV_2,
-        allocatedAmount: "2000.0000",
-        nextPaidTotal: "3000.0000",
-        nextOutstandingAmount: "0.0000",
+        allocatedAmount: "2000.00",
+        nextPaidTotal: "3000.00",
+        nextOutstandingAmount: "0.00",
       },
     ]);
   });
@@ -122,6 +122,18 @@ describe("payment-allocator domain rules", () => {
       }),
     ).toThrow(ValidationDomainError);
 
+    // Reject payment amounts exceeding 2 decimal places
+    expect(() =>
+      validatePaymentAllocationPlan({
+        paymentMethod: "CASH",
+        amount: "1000.123",
+        customerId: CUST_ID,
+        customerIsWalkIn: false,
+        allocations: [{ invoiceId: INV_1, amount: "1000" }],
+        invoiceById: makeInvoices(),
+      }),
+    ).toThrow(ValidationDomainError);
+
     // Valid full-allocated LOYALTY tender plan succeeds
     const loyaltyPlan = validatePaymentAllocationPlan({
       paymentMethod: "LOYALTY",
@@ -131,7 +143,7 @@ describe("payment-allocator domain rules", () => {
       allocations: [{ invoiceId: INV_1, amount: "1000" }],
       invoiceById: makeInvoices(),
     });
-    expect(loyaltyPlan.unallocatedAmount).toBe("0.0000");
+    expect(loyaltyPlan.unallocatedAmount).toBe("0.00");
   });
 
   it("allocates customer credits FIFO and rejects insufficient credit balances", () => {
@@ -141,13 +153,13 @@ describe("payment-allocator domain rules", () => {
           id: "c1",
           sourceType: "SALES_RETURN",
           sourceId: "r1",
-          remainingAmount: "1500.0000",
+          remainingAmount: "1500.00",
         },
         {
           id: "c2",
           sourceType: "OVERPAYMENT",
           sourceId: "p1",
-          remainingAmount: "2000.0000",
+          remainingAmount: "2000.00",
         },
       ],
       "2500",
@@ -158,21 +170,21 @@ describe("payment-allocator domain rules", () => {
         creditId: "c1",
         sourceType: "SALES_RETURN",
         sourceId: "r1",
-        amountUsed: "1500.0000",
-        nextRemainingAmount: "0.0000",
+        amountUsed: "1500.00",
+        nextRemainingAmount: "0.00",
       },
       {
         creditId: "c2",
         sourceType: "OVERPAYMENT",
         sourceId: "p1",
-        amountUsed: "1000.0000",
-        nextRemainingAmount: "1000.0000",
+        amountUsed: "1000.00",
+        nextRemainingAmount: "1000.00",
       },
     ]);
 
     expect(() =>
       planCreditNoteConsumption(
-        [{ id: "c1", sourceType: "SALES_RETURN", sourceId: "r1", remainingAmount: "100.0000" }],
+        [{ id: "c1", sourceType: "SALES_RETURN", sourceId: "r1", remainingAmount: "100.00" }],
         "200",
       ),
     ).toThrow(ValidationDomainError);
@@ -182,20 +194,20 @@ describe("payment-allocator domain rules", () => {
     expect(() =>
       planExistingPaymentAllocation({
         paymentStatus: "POSTED",
-        availableUnallocatedAmount: "1000.0000",
-        linkedOverpaymentCreditRemaining: "400.0000",
+        availableUnallocatedAmount: "1000.00",
+        linkedOverpaymentCreditRemaining: "400.00",
         customerId: CUST_ID,
-        allocations: [{ invoiceId: INV_1, amount: "500.0000" }],
+        allocations: [{ invoiceId: INV_1, amount: "500.00" }],
         invoiceById: makeInvoices(),
       }),
     ).toThrow(ConflictDomainError);
     expect(() =>
       planExistingPaymentAllocation({
         paymentStatus: "POSTED",
-        availableUnallocatedAmount: "0.0000",
-        linkedOverpaymentCreditRemaining: "0.0000",
+        availableUnallocatedAmount: "0.00",
+        linkedOverpaymentCreditRemaining: "0.00",
         customerId: CUST_ID,
-        allocations: [{ invoiceId: INV_1, amount: "100.0000" }],
+        allocations: [{ invoiceId: INV_1, amount: "100.00" }],
         invoiceById: makeInvoices(),
       }),
     ).toThrow(ValidationDomainError);

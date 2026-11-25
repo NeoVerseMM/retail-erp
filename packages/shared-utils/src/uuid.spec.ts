@@ -22,12 +22,10 @@ describe("generateSafeUuid", () => {
     const originalCrypto = globalThis.crypto;
     try {
       // Emulate mobile browser in non-secure HTTP context
-      const mockCrypto = {
-        getRandomValues: <T extends ArrayBufferView | null>(array: T): T => {
-          return originalCrypto.getRandomValues(array);
-        },
+      const mockCrypto: Partial<typeof globalThis.crypto> = {
+        getRandomValues: originalCrypto.getRandomValues.bind(originalCrypto),
         randomUUID: undefined,
-      } as unknown as Crypto;
+      };
 
       vi.stubGlobal("crypto", mockCrypto);
 

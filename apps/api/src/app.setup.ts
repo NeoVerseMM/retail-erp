@@ -115,7 +115,7 @@ export function configureApp(app: INestApplication): void {
           return callback(null, true);
         }
       }
-      callback(new Error(`Origin ${requestOrigin} not allowed by CORS`));
+      callback(null, false);
     },
     credentials: true,
     exposedHeaders: [REQUEST_ID_HEADER],

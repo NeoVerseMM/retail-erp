@@ -70,6 +70,7 @@ function assertWritePermissionForPurpose(
   const allowedByPurpose: Record<AttachmentPurposeValue, readonly string[]> = {
     EXPENSE: ["expenses.write"],
     RECEIPT: ["invoices.finalize", "payments.write", "expenses.write"],
+    PRODUCT: ["products.write"],
     IMPORT: ["products.write", "inventory.adjust", "customers.write", "invoices.finalize"],
   };
   const required = allowedByPurpose[purpose];
@@ -89,6 +90,7 @@ function assertReadPermissionForPurpose(
   const allowedByPurpose: Record<AttachmentPurposeValue, readonly string[]> = {
     EXPENSE: ["expenses.write", "reports.read"],
     RECEIPT: ["invoices.read", "receipts.read", "invoices.finalize", "expenses.write"],
+    PRODUCT: ["products.read", "products.write"],
     IMPORT: [
       "settings.read",
       "products.write",

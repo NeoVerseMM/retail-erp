@@ -23,6 +23,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export interface ProvisionTenantCommand {
   readonly slug: string;
+  readonly domainCode?: string;
   readonly name: string;
   readonly defaultCurrency: string;
   readonly currencyScale: number;
@@ -90,6 +91,9 @@ export class PlatformService {
       requestId: principal.requestId,
       ipAddress: correlation?.ipAddress ?? null,
       slug: normalizedSlug,
+      ...(command.domainCode !== undefined
+        ? { domainCode: command.domainCode.trim().toUpperCase() }
+        : {}),
       name: command.name.trim(),
       status: command.status,
       defaultCurrency: command.defaultCurrency.trim().toUpperCase(),
@@ -135,7 +139,7 @@ export class PlatformService {
   ): Promise<PlatformPlanRecord> {
     let normalizedPrice: string;
     try {
-      normalizedPrice = roundMoney(input.monthlyPrice, 4);
+      normalizedPrice = roundMoney(input.monthlyPrice, 2);
     } catch {
       throw new ValidationDomainError(
         "monthlyPrice must be a valid non-negative decimal string.",

@@ -19,7 +19,7 @@ class RemoteAuthRepository implements AuthRepository {
     try {
       final response = await _apiClient.get<Map<String, dynamic>>('/api/v1/auth/me');
       final session = AuthSession.fromJson(response.data ?? const <String, dynamic>{});
-      if (session.actorType == AppActorType.platform) {
+      if (session.actorType != AppActorType.customer) {
         await _tokenStorage.clearTokens();
         return null;
       }
@@ -38,7 +38,7 @@ class RemoteAuthRepository implements AuthRepository {
 
   @override
   Future<AuthSession> portalLogin({
-    required String tenantSlug,
+    required String tenantCode,
     required String phone,
     required String passcode,
   }) async {
@@ -46,38 +46,10 @@ class RemoteAuthRepository implements AuthRepository {
       '/api/v1/auth/portal/login',
       skipAuth: true,
       data: <String, Object?>{
-        'tenantSlug': tenantSlug.trim(),
+        'tenantCode': tenantCode.trim().toUpperCase(),
         'phone': phone.trim(),
         'passcode': passcode.trim(),
       },
-    );
-    return _persistAndParseSession(response.data ?? const <String, dynamic>{});
-  }
-
-  @override
-  Future<AuthSession> staffLogin({
-    required String email,
-    required String password,
-    String? tenantSlug,
-  }) async {
-    final response = await _apiClient.post<Map<String, dynamic>>(
-      '/api/v1/auth/staff/login',
-      skipAuth: true,
-      data: <String, Object?>{
-        'email': email.trim(),
-        'password': password,
-        'surface': 'staff',
-        if (tenantSlug != null && tenantSlug.trim().isNotEmpty) 'tenantSlug': tenantSlug.trim(),
-      },
-    );
-    return _persistAndParseSession(response.data ?? const <String, dynamic>{});
-  }
-
-  @override
-  Future<AuthSession> switchTenant(String tenantId) async {
-    final response = await _apiClient.post<Map<String, dynamic>>(
-      '/api/v1/auth/staff/switch-tenant',
-      data: <String, Object?>{'tenantId': tenantId},
     );
     return _persistAndParseSession(response.data ?? const <String, dynamic>{});
   }
@@ -102,11 +74,11 @@ class RemoteAuthRepository implements AuthRepository {
 
   Future<AuthSession> _persistAndParseSession(Map<String, dynamic> body) async {
     final session = AuthSession.fromJson(body);
-    if (session.actorType == AppActorType.platform) {
+    if (session.actorType != AppActorType.customer) {
       await _tokenStorage.clearTokens();
       throw const ForbiddenFailure(
-        message: 'Platform Super-Admin accounts must sign in through the web admin portal.',
-        code: 'PLATFORM_UNSUPPORTED_ON_MOBILE',
+        message: 'This mobile app is for customers only. Staff and administrators must sign in through the web portal.',
+        code: 'CUSTOMER_ONLY_MOBILE_APP',
       );
     }
     final accessToken = body['accessToken'] as String? ?? '';

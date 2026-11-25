@@ -29,17 +29,22 @@ export function extractIdentityTracker(req: Request): string | undefined {
   }
 
   if (path.includes("/auth/portal/login")) {
-    const slug =
-      typeof body["tenantSlug"] === "string" ? body["tenantSlug"].trim().toLowerCase() : "";
+    const tenantCode =
+      typeof body["tenantCode"] === "string" ? body["tenantCode"].trim().toUpperCase() : "";
     const phone = typeof body["phone"] === "string" ? normalizeThrottlePhone(body["phone"]) : "";
-    if (slug.length > 0 && phone.length > 0) {
-      return `portal:${slug}:${phone}`;
+    if (tenantCode.length > 0 && phone.length > 0) {
+      return `portal:${tenantCode}:${phone}`;
     }
     return undefined;
   }
 
   if (path.includes("/auth/staff/login")) {
+    const domainCode =
+      typeof body["domainCode"] === "string" ? body["domainCode"].trim().toUpperCase() : "";
     const email = typeof body["email"] === "string" ? body["email"].trim().toLowerCase() : "";
+    if (email.length > 0 && domainCode.length > 0) {
+      return `staff:${domainCode}:${email}`;
+    }
     if (email.length > 0) {
       return `staff:${email}`;
     }

@@ -18,17 +18,23 @@ loadEnv({ path: resolve(currentDir, "../.env") });
 
 // Enforce zero BYPASSRLS / table-owner credentials during integration tests.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
-const RUNTIME_DB_URL = process.env["DATABASE_URL"];
-if (!RUNTIME_DB_URL) {
-  throw new Error("DATABASE_URL (retail_erp_app) must be set to run M7 RLS integration tests.");
+const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
+const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
+if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
+  throw new Error(
+    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run M7 RLS integration tests.",
+  );
 }
 
 const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
 
-describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immutable Demo Reset, Dashboard & Bilingual Search", () => {
+describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashboard & Bilingual Search", () => {
   let app: INestApplication;
   let pgPool: Pool;
+  let platformPool: Pool;
 
   const runSuffix = `m7-${Date.now().toString(36)}-${Math.floor(Math.random() * 10_000)}`;
 
@@ -37,8 +43,10 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
   // Isolated LIVE tenants for Dashboard, Bilingual, Staff & Portal Preferences
   let tenantAId = "";
   let tenantASlug = "";
+  let tenantADomainCode = "";
   let tenantBId = "";
   let tenantBSlug = "";
+  let tenantBDomainCode = "";
 
   let ownerAEmail = "";
   let ownerAUserId = "";
@@ -53,9 +61,9 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
   let branch2AuditorEmail = "";
   let branch2AuditorToken = "";
 
-  // Multi-shop user belonging to two unrelated tenants (PRE_TENANT_STAFF)
+  // Multi-shop user belonging to two unrelated tenants (must authenticate explicitly with domainCode)
   let multiShopEmail = "";
-  let preTenantStaffToken = "";
+  let multiShopTenantAToken = "";
 
   // Branches & Units in Tenant A
   let branchA1Id = "";
@@ -77,14 +85,6 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
   const custA2Phone = `0972${Math.floor(1000000 + Math.random() * 8999999)}`;
   const custB1Phone = `0973${Math.floor(1000000 + Math.random() * 8999999)}`;
 
-  // Dedicated Org-Group Workspaces (LIVE + DEMO) for Immutable Demo Rotation tests
-  let orgGroupSlug = "";
-  let demoOrgLiveTenantId = "";
-  let demoOrgLiveSlug = "";
-  let demoWorkspaceTenantId = "";
-  let demoWorkspaceSlug = "";
-  let demoOwnerEmail = "";
-
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -95,6 +95,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+    platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
@@ -134,6 +135,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
       })
       .expect(201);
     tenantAId = createARes.body.id as string;
+    tenantADomainCode = createARes.body.domainCode as string;
 
     const createBRes = await request(app.getHttpServer())
       .post("/api/v1/platform/tenants")
@@ -153,17 +155,28 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
       })
       .expect(201);
     tenantBId = createBRes.body.id as string;
+    tenantBDomainCode = createBRes.body.domainCode as string;
 
     const loginA = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     ownerAToken = loginA.body.accessToken as string;
     ownerAUserId = loginA.body.user.id as string;
 
     const loginB = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: ownerBEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantBDomainCode,
+        email: ownerBEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     ownerBToken = loginB.body.accessToken as string;
     ownerBUserId = loginB.body.user.id as string;
@@ -220,7 +233,12 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
     cashierAToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: cashierAEmail, password: "StaffPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: cashierAEmail,
+          password: "StaffPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
@@ -250,11 +268,16 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
     branch2AuditorToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: branch2AuditorEmail, password: "StaffPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: branch2AuditorEmail,
+          password: "StaffPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
-    // Create Multi-Shop User in Tenant A, then invite & accept into unrelated Tenant B
+    // Create Multi-Shop User in Tenant A, then link into Tenant B
     await request(app.getHttpServer())
       .post("/api/v1/users")
       .set("Authorization", `Bearer ${ownerAToken}`)
@@ -266,17 +289,22 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
       })
       .expect(201);
 
-    // Link multiShopEmail into Tenant B via platform membership + role assignment so they belong to two unrelated tenants
+    // Link multiShopEmail into Tenant B via platform membership + role assignment
     const multiShopLoginSingle = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: multiShopEmail, password: "StaffPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: multiShopEmail,
+        password: "StaffPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     const multiShopUserId = multiShopLoginSingle.body.user.id as string;
 
     const client = await pgPool.connect();
     try {
       const membershipBId = uuidv7();
-      await client.query(
+      await platformPool.query(
         `INSERT INTO platform.tenant_memberships (id, tenant_id, user_id, is_owner, status, created_at, updated_at)
          VALUES ($1, $2, $3, false, 'ACTIVE', now(), now())`,
         [membershipBId, tenantBId, multiShopUserId],
@@ -299,11 +327,16 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
 
     const multiLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: multiShopEmail, password: "StaffPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: multiShopEmail,
+        password: "StaffPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
-    expect(multiLogin.body.requiresTenantSelection).toBe(true);
-    expect(multiLogin.body.actorType).toBe("PRE_TENANT_STAFF");
-    preTenantStaffToken = multiLogin.body.accessToken as string;
+    expect(multiLogin.body.actorType).toBe("STAFF");
+    expect(multiLogin.body.tenant.id).toBe(tenantAId);
+    multiShopTenantAToken = multiLogin.body.accessToken as string;
 
     // Units in Tenant A
     const unitsA = (
@@ -377,128 +410,32 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
 
     const portalLoginA1 = await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
-      .send({ tenantSlug: tenantASlug, phone: custA1Phone, passcode: "246810" })
+      .send({ tenantCode: tenantADomainCode, phone: custA1Phone, passcode: "246810" })
       .expect(200);
     custA1PortalToken = portalLoginA1.body.accessToken as string;
     custA1UserId = portalLoginA1.body.user.id as string;
 
     const portalLoginA2 = await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
-      .send({ tenantSlug: tenantASlug, phone: custA2Phone, passcode: "246810" })
+      .send({ tenantCode: tenantADomainCode, phone: custA2Phone, passcode: "246810" })
       .expect(200);
     custA2PortalToken = portalLoginA2.body.accessToken as string;
     custA2UserId = portalLoginA2.body.user.id as string;
 
     const portalLoginB1 = await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
-      .send({ tenantSlug: tenantBSlug, phone: custB1Phone, passcode: "246810" })
+      .send({ tenantCode: tenantBDomainCode, phone: custB1Phone, passcode: "246810" })
       .expect(200);
     custB1PortalToken = portalLoginB1.body.accessToken as string;
-
-    // Provision dedicated LIVE + DEMO workspaces under one organizationGroupSlug for immutable rotation testing
-    orgGroupSlug = `m7-org-${runSuffix}`.slice(0, 40);
-    demoOrgLiveSlug = `${orgGroupSlug}-live`.slice(0, 48);
-    demoWorkspaceSlug = `${orgGroupSlug}-demo`.slice(0, 48);
-    demoOwnerEmail = `m7-demo-owner-${runSuffix}@example.local`;
-
-    demoOrgLiveTenantId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/platform/tenants")
-        .set("Authorization", `Bearer ${platformToken}`)
-        .send({
-          slug: demoOrgLiveSlug,
-          name: `M7 Org Live ${runSuffix}`,
-          defaultCurrency: "MMK",
-          currencyScale: 0,
-          timezone: "Asia/Yangon",
-          status: "ACTIVE",
-          planCode: "starter",
-          mainBranchName: "Org Live Main",
-          ownerEmail: demoOwnerEmail,
-          ownerFullName: "Demo Org Owner",
-          ownerPassword: "TenantPassword#2026!",
-        })
-        .expect(201)
-    ).body.id as string;
-
-    demoWorkspaceTenantId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/platform/tenants")
-        .set("Authorization", `Bearer ${platformToken}`)
-        .send({
-          slug: demoWorkspaceSlug,
-          name: `M7 Org Demo ${runSuffix}`,
-          defaultCurrency: "MMK",
-          currencyScale: 0,
-          timezone: "Asia/Yangon",
-          status: "ACTIVE",
-          planCode: "starter",
-          mainBranchName: "Org Demo Main",
-          ownerEmail: `m7-demo-coowner-${runSuffix}@example.local`,
-          ownerFullName: "Demo Co-Owner",
-          ownerPassword: "TenantPassword#2026!",
-        })
-        .expect(201)
-    ).body.id as string;
-
-    // Link demoOwnerEmail as an active Owner in demoWorkspaceTenantId as well
-    const demoOwnerLiveLogin = await request(app.getHttpServer())
-      .post("/api/v1/auth/staff/login")
-      .send({ email: demoOwnerEmail, password: "TenantPassword#2026!", surface: "staff" })
-      .expect(200);
-    const demoOwnerUserId = demoOwnerLiveLogin.body.user.id as string;
-
-    const demoClient = await pgPool.connect();
-    try {
-      const demoOwnerMembershipId = uuidv7();
-      await demoClient.query(
-        `INSERT INTO platform.tenant_memberships (id, tenant_id, user_id, is_owner, status, created_at, updated_at)
-         VALUES ($1, $2, $3, true, 'ACTIVE', now(), now())`,
-        [demoOwnerMembershipId, demoWorkspaceTenantId, demoOwnerUserId],
-      );
-      await demoClient.query("BEGIN");
-      await demoClient.query(
-        "SELECT set_config('app.current_tenant_id', $1, true), set_config('app.actor_type', 'SYSTEM', true)",
-        [demoWorkspaceTenantId],
-      );
-      const ownerRoleRow = await demoClient.query<{ id: string }>(
-        "SELECT id FROM business.roles WHERE name = 'Owner' LIMIT 1",
-      );
-      await demoClient.query(
-        `INSERT INTO business.membership_role_assignments (id, tenant_id, membership_id, role_id, branch_id, created_at)
-         VALUES ($1, $2, $3, $4, NULL, now())`,
-        [uuidv7(), demoWorkspaceTenantId, demoOwnerMembershipId, ownerRoleRow.rows[0]!.id],
-      );
-      await demoClient.query("COMMIT");
-    } finally {
-      await demoClient.query("ROLLBACK").catch(() => undefined);
-      demoClient.release();
-    }
-
-    await pgPool.query(
-      `UPDATE platform.tenants
-       SET organization_group_slug = $1,
-           workspace_mode = 'LIVE',
-           name_secondary = 'ဓူ၀ံကြယ် ပင်မလုပ်ငန်းခွင်'
-       WHERE id = $2`,
-      [orgGroupSlug, demoOrgLiveTenantId],
-    );
-    await pgPool.query(
-      `UPDATE platform.tenants
-       SET organization_group_slug = $1,
-           workspace_mode = 'DEMO',
-           name_secondary = 'ဓူ၀ံကြယ် နမူနာဒေတာ (Demo)'
-       WHERE id = $2`,
-      [orgGroupSlug, demoWorkspaceTenantId],
-    );
   }, 60_000);
 
   afterAll(async () => {
+    await platformPool?.end();
     await pgPool?.end();
     await app?.close();
   });
 
-  it("1. Enforces Staff & PRE_TENANT_STAFF server preferences, /auth/me hydration, User A vs B isolation, DTO whitelist, CUSTOMER 403, and DB DELETE revocation", async () => {
+  it("1. Enforces Staff & multi-shop server preferences, /auth/me hydration, User A vs B isolation, DTO whitelist, CUSTOMER 403, and DB DELETE revocation", async () => {
     // Verify restricted DB role is retail_erp_app with NOBYPASSRLS
     const roleRes = await pgPool.query<{
       current_user: string;
@@ -548,7 +485,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
     });
 
     // Verify persistence in platform.user_preferences and hydration in GET /api/v1/auth/me
-    const dbRowA = await pgPool.query<{
+    const dbRowA = await platformPool.query<{
       navigation_layout: string;
       theme_mode: string;
       locale: string;
@@ -583,40 +520,41 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
       sidebarCollapsed: true,
     });
 
-    // Works for PRE_TENANT_STAFF tokens too
-    const preTenantGet = await request(app.getHttpServer())
+    // Works for domain-authenticated multi-shop STAFF tokens cleanly
+    const multiStaffGet = await request(app.getHttpServer())
       .get("/api/v1/users/me/preferences")
-      .set("Authorization", `Bearer ${preTenantStaffToken}`)
+      .set("Authorization", `Bearer ${multiShopTenantAToken}`)
       .expect(200);
-    expect(preTenantGet.body.navigationLayout).toBe("DRAWER");
+    expect(multiStaffGet.body.navigationLayout).toBe("DRAWER");
 
-    const preTenantPatch = await request(app.getHttpServer())
+    const multiStaffPatch = await request(app.getHttpServer())
       .patch("/api/v1/users/me/preferences")
-      .set("Authorization", `Bearer ${preTenantStaffToken}`)
+      .set("Authorization", `Bearer ${multiShopTenantAToken}`)
       .send({
         navigationLayout: "TOP_MENU",
         themeMode: "DARK",
         locale: "MY",
       })
       .expect(200);
-    expect(preTenantPatch.body).toMatchObject({
+    expect(multiStaffPatch.body).toMatchObject({
       navigationLayout: "TOP_MENU",
       themeMode: "DARK",
       locale: "MY",
     });
 
-    const preTenantMe = await request(app.getHttpServer())
+    const multiStaffMe = await request(app.getHttpServer())
       .get("/api/v1/auth/me")
-      .set("Authorization", `Bearer ${preTenantStaffToken}`)
+      .set("Authorization", `Bearer ${multiShopTenantAToken}`)
       .expect(200);
-    expect(preTenantMe.body.actorType).toBe("PRE_TENANT_STAFF");
-    expect(preTenantMe.body.preferences).toMatchObject({
+    expect(multiStaffMe.body.actorType).toBe("STAFF");
+    expect(multiStaffMe.body.tenant.id).toBe(tenantAId);
+    expect(multiStaffMe.body.preferences).toMatchObject({
       navigationLayout: "TOP_MENU",
       themeMode: "DARK",
       locale: "MY",
     });
 
-    // User B (Owner B) remains completely isolated from User A and PRE_TENANT_STAFF
+    // User B (Owner B) remains completely isolated from User A and Multi-Shop User
     const prefsB = await request(app.getHttpServer())
       .get("/api/v1/users/me/preferences")
       .set("Authorization", `Bearer ${ownerBToken}`)
@@ -673,7 +611,9 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
 
     // Raw SQL DELETE FROM platform.user_preferences fails (42501) under retail_erp_app
     await expect(
-      pgPool.query("DELETE FROM platform.user_preferences WHERE user_id = $1", [ownerAUserId]),
+      platformPool.query("DELETE FROM platform.user_preferences WHERE user_id = $1", [
+        ownerAUserId,
+      ]),
     ).rejects.toMatchObject({ code: "42501" });
   });
 
@@ -919,482 +859,122 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
     }
   });
 
-  it("3. Auto-resolves same-organization workspaces (duwun-star LIVE/UAT/DEMO) by defaultWorkspaceMode while isolating unrelated multi-shop memberships", async () => {
-    // Seeded owner@duwun-star.local belongs to duwun-star (LIVE), duwun-star-uat (UAT), and duwun-star-demo (DEMO)
-    const initialLogin = await request(app.getHttpServer())
+  it("3. Enforces explicit Domain Code staff login, cross-shop membership isolation, and switch-tenant removal", async () => {
+    // Missing domainCode on staff login rejected 400
+    await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
         email: "owner@duwun-star.local",
         password: ADMIN_SEED_PASSWORD,
         surface: "staff",
       })
+      .expect(400);
+
+    // Seeded owner@duwun-star.local signs in explicitly with DUWUNSTAR Domain Code
+    const liveLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        domainCode: "duwunstar",
+        email: "owner@duwun-star.local",
+        password: ADMIN_SEED_PASSWORD,
+        surface: "staff",
+      })
       .expect(200);
 
-    const duwunOwnerToken = initialLogin.body.accessToken as string;
+    expect(liveLogin.body.actorType).toBe("STAFF");
+    expect(liveLogin.body.tenant).toMatchObject({
+      slug: "duwun-star",
+      domainCode: "DUWUNSTAR",
+      workspaceMode: "LIVE",
+      organizationGroupSlug: "duwun-star",
+    });
 
-    try {
-      // Ensure clean baseline defaultWorkspaceMode = LIVE
-      await request(app.getHttpServer())
-        .patch("/api/v1/users/me/preferences")
-        .set("Authorization", `Bearer ${duwunOwnerToken}`)
-        .send({
-          navigationLayout: "DRAWER",
-          themeMode: "LIGHT",
-          locale: "EN",
-          tableDensity: "COMFORTABLE",
-          defaultWorkspaceMode: "LIVE",
-          sidebarCollapsed: false,
-        })
-        .expect(200);
+    const activeSlugs = (
+      liveLogin.body.memberships as Array<{
+        tenantSlug: string;
+        tenantDomainCode: string;
+      }>
+    ).map((m) => m.tenantSlug);
+    expect(activeSlugs).toEqual(["duwun-star"]);
 
-      // Login without tenantSlug -> lands directly on duwun-star (LIVE)
-      const liveAutoLogin = await request(app.getHttpServer())
-        .post("/api/v1/auth/staff/login")
-        .send({
-          email: "owner@duwun-star.local",
-          password: ADMIN_SEED_PASSWORD,
-          surface: "staff",
-        })
-        .expect(200);
+    // Cross-tenant domainCode lookup for owner@duwun-star.local fails closed with 401
+    await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        domainCode: tenantADomainCode,
+        email: "owner@duwun-star.local",
+        password: ADMIN_SEED_PASSWORD,
+        surface: "staff",
+      })
+      .expect(401);
 
-      expect(liveAutoLogin.body.requiresTenantSelection).toBe(false);
-      expect(liveAutoLogin.body.actorType).toBe("STAFF");
-      expect(liveAutoLogin.body.tenant).toMatchObject({
-        slug: "duwun-star",
-        workspaceMode: "LIVE",
-        organizationGroupSlug: "duwun-star",
-      });
-
-      const activeSlugs = (
-        liveAutoLogin.body.memberships as Array<{
-          tenantSlug: string;
-          workspaceMode: string;
-          organizationGroupSlug: string | null;
-        }>
-      ).map((m) => m.tenantSlug);
-      expect(activeSlugs).toHaveLength(3);
-      expect(activeSlugs).toEqual(
-        expect.arrayContaining(["duwun-star", "duwun-star-uat", "duwun-star-demo"]),
-      );
-
-      // Update defaultWorkspaceMode -> DEMO, then login without tenantSlug -> lands directly on duwun-star-demo
-      await request(app.getHttpServer())
-        .patch("/api/v1/users/me/preferences")
-        .set("Authorization", `Bearer ${liveAutoLogin.body.accessToken as string}`)
-        .send({ defaultWorkspaceMode: "DEMO" })
-        .expect(200);
-
-      const demoAutoLogin = await request(app.getHttpServer())
-        .post("/api/v1/auth/staff/login")
-        .send({
-          email: "owner@duwun-star.local",
-          password: ADMIN_SEED_PASSWORD,
-          surface: "staff",
-        })
-        .expect(200);
-      expect(demoAutoLogin.body.requiresTenantSelection).toBe(false);
-      expect(demoAutoLogin.body.actorType).toBe("STAFF");
-      expect(demoAutoLogin.body.tenant).toMatchObject({
-        slug: "duwun-star-demo",
-        workspaceMode: "DEMO",
-        organizationGroupSlug: "duwun-star",
-      });
-
-      // Update defaultWorkspaceMode -> UAT, then login without tenantSlug -> lands directly on duwun-star-uat
-      await request(app.getHttpServer())
-        .patch("/api/v1/users/me/preferences")
-        .set("Authorization", `Bearer ${demoAutoLogin.body.accessToken as string}`)
-        .send({ defaultWorkspaceMode: "UAT" })
-        .expect(200);
-
-      const uatAutoLogin = await request(app.getHttpServer())
-        .post("/api/v1/auth/staff/login")
-        .send({
-          email: "owner@duwun-star.local",
-          password: ADMIN_SEED_PASSWORD,
-          surface: "staff",
-        })
-        .expect(200);
-      expect(uatAutoLogin.body.requiresTenantSelection).toBe(false);
-      expect(uatAutoLogin.body.tenant).toMatchObject({
-        slug: "duwun-star-uat",
-        workspaceMode: "UAT",
-        organizationGroupSlug: "duwun-star",
-      });
-    } finally {
-      await request(app.getHttpServer())
-        .patch("/api/v1/users/me/preferences")
-        .set("Authorization", `Bearer ${duwunOwnerToken}`)
-        .send({
-          navigationLayout: "DRAWER",
-          themeMode: "LIGHT",
-          locale: "EN",
-          tableDensity: "COMFORTABLE",
-          defaultWorkspaceMode: "LIVE",
-          sidebarCollapsed: false,
-        })
-        .expect(200);
-    }
-
-    // Multi-shop user across two unrelated tenants (null organizationGroupSlug) -> requiresTenantSelection: true
-    const unrelatedNullOrgLogin = await request(app.getHttpServer())
+    // Multi-shop user across two unrelated tenants MUST specify domainCode (400 if omitted)
+    await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
         email: multiShopEmail,
         password: "StaffPassword#2026!",
         surface: "staff",
       })
-      .expect(200);
-    expect(unrelatedNullOrgLogin.body.requiresTenantSelection).toBe(true);
-    expect(unrelatedNullOrgLogin.body.actorType).toBe("PRE_TENANT_STAFF");
-    expect(unrelatedNullOrgLogin.body.tenant).toBeNull();
+      .expect(400);
 
-    // Multi-shop user across two distinct organizationGroupSlugs -> still requiresTenantSelection: true
-    await pgPool.query("UPDATE platform.tenants SET organization_group_slug = $1 WHERE id = $2", [
-      `distinct-a-${runSuffix}`.slice(0, 48),
-      tenantAId,
-    ]);
-    await pgPool.query("UPDATE platform.tenants SET organization_group_slug = $1 WHERE id = $2", [
-      `distinct-b-${runSuffix}`.slice(0, 48),
-      tenantBId,
-    ]);
-
-    const unrelatedDistinctOrgLogin = await request(app.getHttpServer())
+    // Multi-shop user signing in with Tenant B domainCode receives Tenant B session scoped strictly to Tenant B
+    const shopBLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantBDomainCode,
         email: multiShopEmail,
         password: "StaffPassword#2026!",
         surface: "staff",
       })
       .expect(200);
-    expect(unrelatedDistinctOrgLogin.body.requiresTenantSelection).toBe(true);
-    expect(unrelatedDistinctOrgLogin.body.actorType).toBe("PRE_TENANT_STAFF");
-    expect(unrelatedDistinctOrgLogin.body.tenant).toBeNull();
+    expect(shopBLogin.body.actorType).toBe("STAFF");
+    expect(shopBLogin.body.tenant.id).toBe(tenantBId);
+    expect(shopBLogin.body.tenant.domainCode).toBe(tenantBDomainCode);
+    expect(shopBLogin.body.memberships).toHaveLength(1);
+    expect(shopBLogin.body.memberships[0].tenantId).toBe(tenantBId);
+
+    // Removed in-app switch-tenant endpoint returns 404
+    await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/switch-tenant")
+      .set("Authorization", `Bearer ${shopBLogin.body.accessToken as string}`)
+      .send({ tenantId: tenantAId })
+      .expect(404);
   });
 
-  it("4. Protects LIVE workspaces (403), enforces isOwner + confirmation phrase, rotates DEMO workspace immutably, revokes retired tokens, and preserves SQL DELETE blocks", async () => {
-    // (a) Calling reset on LIVE workspaces (both duwun-star and tenantA) is rejected with 403 LIVE_WORKSPACE_RESET_FORBIDDEN
+  it("4. Confirms removed demo-workspace reset endpoint returns 404 and preserves SQL DELETE blocks on immutable business ledgers", async () => {
     const duwunLiveLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: "DUWUNSTAR",
         email: "owner@duwun-star.local",
         password: ADMIN_SEED_PASSWORD,
         surface: "staff",
-        tenantSlug: "duwun-star",
       })
       .expect(200);
 
-    const liveDuwunReset = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post("/api/v1/settings/demo-workspace/reset")
       .set("Authorization", `Bearer ${duwunLiveLogin.body.accessToken as string}`)
       .send({ preset: "FULL_DEMO_DATA", confirmationText: "RESET DEMO" })
-      .expect(403);
-    expect(liveDuwunReset.body.code).toBe("LIVE_WORKSPACE_RESET_FORBIDDEN");
+      .expect(404);
 
-    const liveAlphaReset = await request(app.getHttpServer())
-      .post("/api/v1/settings/demo-workspace/reset")
-      .set("Authorization", `Bearer ${ownerAToken}`)
-      .send({ preset: "FULL_DEMO_DATA", confirmationText: "RESET DEMO" })
-      .expect(403);
-    expect(liveAlphaReset.body.code).toBe("LIVE_WORKSPACE_RESET_FORBIDDEN");
+    const duwunTenantId = duwunLiveLogin.body.tenant.id as string;
 
-    // Authenticate Demo Owner into dedicated test DEMO workspace (using mobile header to also capture raw refreshToken)
-    const demoOwnerLogin = await request(app.getHttpServer())
-      .post("/api/v1/auth/staff/login")
-      .set("x-client-platform", "mobile")
-      .send({
-        email: demoOwnerEmail,
-        password: "TenantPassword#2026!",
-        surface: "staff",
-        tenantSlug: demoWorkspaceSlug,
-      })
-      .expect(200);
-
-    const preResetAccessToken = demoOwnerLogin.body.accessToken as string;
-    const preResetRefreshToken = demoOwnerLogin.body.refreshToken as string;
-    expect(preResetRefreshToken).toBeTruthy();
-    expect(demoOwnerLogin.body.tenant.id).toBe(demoWorkspaceTenantId);
-    expect(demoOwnerLogin.body.tenant.workspaceMode).toBe("DEMO");
-
-    // (b) Non-owner staff (Cashier AND a non-owner Manager granted settings.write) are rejected with 403
-    const demoRoles = (
-      await request(app.getHttpServer())
-        .get("/api/v1/roles")
-        .set("Authorization", `Bearer ${preResetAccessToken}`)
-        .expect(200)
-    ).body as Array<{ id: string; name: string }>;
-    const demoCashierRoleId = demoRoles.find((r) => r.name === "Cashier")!.id;
-
-    const settingsAdminNonOwnerRoleId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/roles")
-        .set("Authorization", `Bearer ${preResetAccessToken}`)
-        .send({
-          name: "Sandbox Admin NonOwner",
-          maxDiscountPercent: "10.00",
-          permissionCodes: ["settings.read", "settings.write"],
-        })
-        .expect(201)
-    ).body.id as string;
-
-    const demoCashierEmail = `demo-cashier-${runSuffix}@example.local`;
-    const demoNonOwnerMgrEmail = `demo-mgr-${runSuffix}@example.local`;
-
-    await request(app.getHttpServer())
-      .post("/api/v1/users")
-      .set("Authorization", `Bearer ${preResetAccessToken}`)
-      .send({
-        email: demoCashierEmail,
-        fullName: "Demo Cashier",
-        password: "StaffPassword#2026!",
-        isOwner: false,
-        roleAssignments: [{ roleId: demoCashierRoleId, branchId: null }],
-      })
-      .expect(201);
-
-    await request(app.getHttpServer())
-      .post("/api/v1/users")
-      .set("Authorization", `Bearer ${preResetAccessToken}`)
-      .send({
-        email: demoNonOwnerMgrEmail,
-        fullName: "Demo Non-Owner Manager",
-        password: "StaffPassword#2026!",
-        isOwner: false,
-        roleAssignments: [{ roleId: settingsAdminNonOwnerRoleId, branchId: null }],
-      })
-      .expect(201);
-
-    const demoCashierToken = (
-      await request(app.getHttpServer())
-        .post("/api/v1/auth/staff/login")
-        .send({
-          email: demoCashierEmail,
-          password: "StaffPassword#2026!",
-          surface: "staff",
-          tenantSlug: demoWorkspaceSlug,
-        })
-        .expect(200)
-    ).body.accessToken as string;
-
-    const demoNonOwnerMgrToken = (
-      await request(app.getHttpServer())
-        .post("/api/v1/auth/staff/login")
-        .send({
-          email: demoNonOwnerMgrEmail,
-          password: "StaffPassword#2026!",
-          surface: "staff",
-          tenantSlug: demoWorkspaceSlug,
-        })
-        .expect(200)
-    ).body.accessToken as string;
-
-    await request(app.getHttpServer())
-      .post("/api/v1/settings/demo-workspace/reset")
-      .set("Authorization", `Bearer ${demoCashierToken}`)
-      .send({ preset: "FULL_DEMO_DATA", confirmationText: "RESET DEMO" })
-      .expect(403);
-
-    const nonOwnerResetRes = await request(app.getHttpServer())
-      .post("/api/v1/settings/demo-workspace/reset")
-      .set("Authorization", `Bearer ${demoNonOwnerMgrToken}`)
-      .send({ preset: "FULL_DEMO_DATA", confirmationText: "RESET DEMO" })
-      .expect(403);
-    expect(nonOwnerResetRes.body.code).toBe("OWNER_ROLE_REQUIRED");
-
-    // (c) Wrong confirmationText on DEMO workspace -> 400 INVALID_CONFIRMATION_TEXT
-    const badConfirmRes = await request(app.getHttpServer())
-      .post("/api/v1/settings/demo-workspace/reset")
-      .set("Authorization", `Bearer ${preResetAccessToken}`)
-      .send({ preset: "FULL_DEMO_DATA", confirmationText: "WRONG PHRASE" })
-      .expect(400);
-    expect(badConfirmRes.body.code).toBe("INVALID_CONFIRMATION_TEXT");
-
-    // Seed pre-reset financial rows (invoice + payment + expense) & customer portal token on old DEMO workspace
-    const oldDemoBranchId = (
-      await request(app.getHttpServer())
-        .get("/api/v1/branches")
-        .set("Authorization", `Bearer ${preResetAccessToken}`)
-        .expect(200)
-    ).body.data[0].id as string;
-    const oldDemoPcsId = (
-      (
-        await request(app.getHttpServer())
-          .get("/api/v1/units")
-          .set("Authorization", `Bearer ${preResetAccessToken}`)
-          .expect(200)
-      ).body as Array<{ id: string; code: string }>
-    ).find((u) => u.code === "PCS")!.id;
-    const oldDemoWalkInId = (
-      (
-        await request(app.getHttpServer())
-          .get("/api/v1/customers")
-          .set("Authorization", `Bearer ${preResetAccessToken}`)
-          .expect(200)
-      ).body.data as Array<{ id: string; isWalkIn: boolean }>
-    ).find((c) => c.isWalkIn)!.id;
-
-    const oldProdId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/products")
-        .set("Authorization", `Bearer ${preResetAccessToken}`)
-        .send({
-          sku: "OLD-DEMO-SKU",
-          name: "Disposable Demo Item",
-          baseUnitId: oldDemoPcsId,
-          defaultSellingPrice: "3000",
-        })
-        .expect(201)
-    ).body.id as string;
-
-    await request(app.getHttpServer())
-      .post("/api/v1/stock-adjustments")
-      .set("Authorization", `Bearer ${preResetAccessToken}`)
-      .set("Idempotency-Key", randomUUID())
-      .send({
-        branchId: oldDemoBranchId,
-        productId: oldProdId,
-        reasonCode: "OPENING",
-        quantityDelta: "10",
-        unitCost: "1500",
-      })
-      .expect(201);
-
-    await request(app.getHttpServer())
-      .post("/api/v1/sales/checkout")
-      .set("Authorization", `Bearer ${preResetAccessToken}`)
-      .set("Idempotency-Key", randomUUID())
-      .send({
-        branchId: oldDemoBranchId,
-        customerId: oldDemoWalkInId,
-        items: [{ productId: oldProdId, quantity: "2" }],
-        payments: [{ paymentMethod: "CASH", amount: "6000" }],
-      })
-      .expect(201);
-
-    const oldExpCatId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/expense-categories")
-        .set("Authorization", `Bearer ${preResetAccessToken}`)
-        .send({ name: "Old Demo Utilities", isActive: true })
-        .expect(201)
-    ).body.id as string;
-
-    await request(app.getHttpServer())
-      .post("/api/v1/expenses")
-      .set("Authorization", `Bearer ${preResetAccessToken}`)
-      .set("Idempotency-Key", randomUUID())
-      .send({
-        branchId: oldDemoBranchId,
-        categoryId: oldExpCatId,
-        amount: "2500",
-        incurredAt: new Date().toISOString(),
-        description: "Pre-reset demo expense",
-      })
-      .expect(201);
-
-    // (d) Execute immutable DEMO workspace reset with FULL_DEMO_DATA
-    const resetRes = await request(app.getHttpServer())
-      .post("/api/v1/settings/demo-workspace/reset")
-      .set("x-client-platform", "mobile")
-      .set("Authorization", `Bearer ${preResetAccessToken}`)
-      .send({ preset: "FULL_DEMO_DATA", confirmationText: "RESET DEMO" })
-      .expect(200);
-
-    const newDemoTenantId = resetRes.body.tenant.id as string;
-    const rotatedAccessToken = resetRes.body.accessToken as string;
-
-    expect(newDemoTenantId).not.toBe(demoWorkspaceTenantId);
-    expect(resetRes.body.tenant.slug).toBe(demoWorkspaceSlug);
-    expect(resetRes.body.tenant.workspaceMode).toBe("DEMO");
-    expect(resetRes.body.tenant.organizationGroupSlug).toBe(orgGroupSlug);
-
-    // Active memberships exclude retired isArchivedWorkspace tenant and include newDemoTenantId + companion LIVE tenant
-    const returnedMemberTenantIds = (resetRes.body.memberships as Array<{ tenantId: string }>).map(
-      (m) => m.tenantId,
-    );
-    expect(returnedMemberTenantIds).toContain(newDemoTenantId);
-    expect(returnedMemberTenantIds).toContain(demoOrgLiveTenantId);
-    expect(returnedMemberTenantIds).not.toContain(demoWorkspaceTenantId);
-
-    // Verify re-login without tenantSlug also excludes retired workspace from memberships
-    const postRotationOrgLogin = await request(app.getHttpServer())
-      .post("/api/v1/auth/staff/login")
-      .send({
-        email: demoOwnerEmail,
-        password: "TenantPassword#2026!",
-        surface: "staff",
-      })
-      .expect(200);
-    expect(postRotationOrgLogin.body.requiresTenantSelection).toBe(false);
-    expect(
-      (postRotationOrgLogin.body.memberships as Array<{ tenantId: string }>).map((m) => m.tenantId),
-    ).not.toContain(demoWorkspaceTenantId);
-
-    // Verify Duwun Star Burmese products & showcase finalized invoices are seeded in newDemoTenantId
-    const seededProductsRes = await request(app.getHttpServer())
-      .get("/api/v1/products")
-      .set("Authorization", `Bearer ${rotatedAccessToken}`)
-      .expect(200);
-    const seededSkus = (seededProductsRes.body.data as Array<{ sku: string; name: string }>).map(
-      (p) => p.sku,
-    );
-    expect(seededSkus).toContain("DW-CBL-25");
-    expect(seededSkus).not.toContain("OLD-DEMO-SKU");
-
-    const seededInvoicesRes = await request(app.getHttpServer())
-      .get("/api/v1/invoices")
-      .set("Authorization", `Bearer ${rotatedAccessToken}`)
-      .expect(200);
-    expect(
-      (seededInvoicesRes.body.data as Array<{ status: string }>).length,
-    ).toBeGreaterThanOrEqual(3);
-
-    // Verify DEMO_WORKSPACE_RESET recorded in platform.platform_audit_logs
-    const platformAuditRes = await request(app.getHttpServer())
-      .get(`/api/v1/platform/audit-logs?targetTenantId=${newDemoTenantId}`)
-      .set("Authorization", `Bearer ${platformToken}`)
-      .expect(200);
-    const resetAudit = (
-      platformAuditRes.body.data as Array<{
-        action: string;
-        targetTenantId: string;
-        metadata: Record<string, unknown>;
-      }>
-    ).find((log) => log.action === "DEMO_WORKSPACE_RESET");
-    expect(resetAudit).toBeDefined();
-    expect(resetAudit?.metadata).toMatchObject({
-      oldTenantId: demoWorkspaceTenantId,
-      newTenantId: newDemoTenantId,
-      slug: demoWorkspaceSlug,
-      workspaceMode: "DEMO",
-      preset: "FULL_DEMO_DATA",
-    });
-
-    // Verify pre-reset refresh token & pre-reset access token are rejected on retired workspace
-    const staleRefreshRes = await request(app.getHttpServer())
-      .post("/api/v1/auth/refresh")
-      .send({ refreshToken: preResetRefreshToken });
-    expect([401, 403]).toContain(staleRefreshRes.status);
-
-    const staleAccessRes = await request(app.getHttpServer())
-      .get("/api/v1/products")
-      .set("Authorization", `Bearer ${preResetAccessToken}`);
-    expect([401, 403]).toContain(staleAccessRes.status);
-
-    // Prove negative SQL DELETE on invoices, payments, expenses, and audit_logs STILL fails (42501)
+    // Prove negative SQL DELETE on invoices, payments, expenses, and audit_logs fails (42501)
     const client = await pgPool.connect();
     try {
-      for (const targetTid of [demoWorkspaceTenantId, newDemoTenantId]) {
-        await client.query("BEGIN");
-        await client.query(
-          "SELECT set_config('app.current_tenant_id', $1, true), set_config('app.actor_type', 'SYSTEM', true)",
-          [targetTid],
-        );
-        await expect(client.query("DELETE FROM business.invoices")).rejects.toMatchObject({
-          code: "42501",
-        });
-        await client.query("ROLLBACK");
+      await client.query("BEGIN");
+      await client.query(
+        "SELECT set_config('app.current_tenant_id', $1, true), set_config('app.actor_type', 'SYSTEM', true)",
+        [duwunTenantId],
+      );
+      await expect(client.query("DELETE FROM business.invoices")).rejects.toMatchObject({
+        code: "42501",
+      });
+      await client.query("ROLLBACK");
 
+      for (const targetTid of [duwunTenantId, tenantAId, tenantBId]) {
         await client.query("BEGIN");
         await client.query(
           "SELECT set_config('app.current_tenant_id', $1, true), set_config('app.actor_type', 'SYSTEM', true)",
@@ -1444,8 +1024,8 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
           name: "ကြေးကြိုး ၄ မီလီ",
           nameSecondary: "4mm Copper Wire",
           baseUnitId: mtrUnitAId,
-          defaultSellingPrice: "2000.0000",
-          reorderLevel: "50.0000",
+          defaultSellingPrice: "2000.00",
+          reorderLevel: "50.0",
           taxRate: "0.00",
         })
         .expect(201)
@@ -1460,7 +1040,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
         branchId: branchA1Id,
         productId: dashProductId,
         reasonCode: "OPENING",
-        quantityDelta: "30.0000",
+        quantityDelta: "30.0",
         unitCost: "1200.0000",
       })
       .expect(201);
@@ -1489,8 +1069,8 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
             {
               productId: dashProductId,
               unitId: mtrUnitAId,
-              orderedQuantity: "10.0000",
-              unitCost: "1200.0000",
+              orderedQuantity: "10.0",
+              unitCost: "1200.00",
             },
           ],
         })
@@ -1514,8 +1094,8 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
           {
             productId: dashProductId,
             unitId: mtrUnitAId,
-            orderedQuantity: "5.0000",
-            unitCost: "1200.0000",
+            orderedQuantity: "5.0",
+            unitCost: "1200.00",
           },
         ],
       })
@@ -1529,7 +1109,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
       .send({
         branchId: branchA1Id,
         customerId: custA1Id,
-        items: [{ productId: dashProductId, unitId: mtrUnitAId, quantity: "5.0000" }],
+        items: [{ productId: dashProductId, unitId: mtrUnitAId, quantity: "5.0" }],
         payments: [{ paymentMethod: "CASH", amount: "6000" }],
       })
       .expect(201);
@@ -1572,15 +1152,15 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
     // Remaining stock: 30 + 10 - 5 = 35 MTR (<= reorderLevel 50 -> low stock!), WAC = 1200 -> 35 * 1200 = 42000.0000
     // Gross profit: 10000 - (5 * 1200) = 4000.0000 -> 40.00%
     expect(dashRes.body.kpis).toMatchObject({
-      netSales: "10000.0000",
+      netSales: "10000.00",
       invoiceCount: 1,
-      collectedPayments: "6000.0000",
-      outstandingAr: "4000.0000",
-      outstandingAp: "12000.0000",
-      operatingExpenses: "1500.0000",
-      estimatedGrossProfit: "4000.0000",
+      collectedPayments: "6000.00",
+      outstandingAr: "4000.00",
+      outstandingAp: "12000.00",
+      operatingExpenses: "1500.00",
+      estimatedGrossProfit: "4000.00",
       grossMarginPercent: "40.00",
-      inventoryWacValue: "42000.0000",
+      inventoryWacValue: "42000.00",
       lowStockCount: 1,
       pendingPurchaseCount: 1,
     });
@@ -1588,16 +1168,16 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
     expect(dashRes.body.dailyTrend).toEqual([
       {
         date: todayUtc,
-        netSales: "10000.0000",
-        collectedPayments: "6000.0000",
-        expenses: "1500.0000",
+        netSales: "10000.00",
+        collectedPayments: "6000.00",
+        expenses: "1500.00",
       },
     ]);
 
     expect(dashRes.body.paymentMix).toEqual([
       {
         method: "CASH",
-        amount: "6000.0000",
+        amount: "6000.00",
         count: 1,
       },
     ]);
@@ -1607,8 +1187,8 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
         productId: dashProductId,
         name: "ကြေးကြိုး ၄ မီလီ",
         nameSecondary: "4mm Copper Wire",
-        quantitySold: "5.0000",
-        netRevenue: "10000.0000",
+        quantitySold: "5.0",
+        netRevenue: "10000.00",
       }),
     ]);
 
@@ -1618,8 +1198,8 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
         branchId: branchA1Id,
         name: "ကြေးကြိုး ၄ မီလီ",
         nameSecondary: "4mm Copper Wire",
-        quantityOnHand: "35.0000",
-        reorderLevel: "50.0000",
+        quantityOnHand: "35.0",
+        reorderLevel: "50.0",
       }),
     ]);
 
@@ -1628,8 +1208,8 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
         id: finalizedInvoiceId,
         customerName: "ဦးမောင်မောင်",
         customerNameSecondary: "U Maung Maung",
-        grandTotal: "10000.0000",
-        outstandingAmount: "4000.0000",
+        grandTotal: "10000.00",
+        outstandingAmount: "4000.00",
         status: "FINALIZED",
       }),
     ]);
@@ -1650,11 +1230,11 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
       .get(`/api/v1/reports/dashboard?fromDate=${todayUtc}&toDate=${todayUtc}`)
       .set("Authorization", `Bearer ${ownerBToken}`)
       .expect(200);
-    expect(dashB.body.kpis.netSales).toBe("0.0000");
+    expect(dashB.body.kpis.netSales).toBe("0.00");
     expect(dashB.body.topProducts).toEqual([]);
     expect(dashB.body.recentInvoices).toEqual([]);
 
-    // Branch-scoped viewer restricted to Branch 2 is denied Branch 1 (403) and sees only Branch 2 (0.0000)
+    // Branch-scoped viewer restricted to Branch 2 is denied Branch 1 (403) and sees only Branch 2 (0.00)
     await request(app.getHttpServer())
       .get(
         `/api/v1/reports/dashboard?fromDate=${todayUtc}&toDate=${todayUtc}&branchId=${branchA1Id}`,
@@ -1666,7 +1246,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Immut
       .get(`/api/v1/reports/dashboard?fromDate=${todayUtc}&toDate=${todayUtc}`)
       .set("Authorization", `Bearer ${branch2AuditorToken}`)
       .expect(200);
-    expect(dashBranch2.body.kpis.netSales).toBe("0.0000");
+    expect(dashBranch2.body.kpis.netSales).toBe("0.00");
     expect(dashBranch2.body.recentInvoices).toEqual([]);
   });
 

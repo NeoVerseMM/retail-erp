@@ -17,17 +17,14 @@ import {
   SlidersHorizontal,
   Sun,
 } from "lucide-react";
-import { LiveWorkspaceBadge } from "@/components/erp-shell/environment-banner";
-import { formatWorkspaceOptionLabel, getUserInitials } from "@/components/erp-shell/user-initials";
+import { getUserInitials } from "@/components/erp-shell/user-initials";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import type { NavigationLayout, ThemePreference } from "@/providers/preferences-helpers";
-import { useToast } from "@/providers/toast-provider";
 
 interface AdminUtilityBarProps {
   readonly activeModuleKey: ModuleKey;
@@ -43,17 +40,14 @@ export function AdminUtilityBar({
   onOpenCommandPalette,
   onOpenMobileDrawer,
 }: AdminUtilityBarProps) {
-  const { session, switchTenant, logout } = useAuth();
+  const { session, logout } = useAuth();
   const { preferences, updatePreferences, isSaving } = usePreferences();
   const { t } = useI18n();
-  const { pushToast } = useToast();
 
   const userPopoverId = useId();
-  const workspaceSelectId = useId();
   const userTriggerRef = useRef<HTMLButtonElement>(null);
   const userPopoverRef = useRef<HTMLDivElement>(null);
 
-  const [isSwitchingWorkspace, setIsSwitchingWorkspace] = useState(false);
   const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -62,9 +56,6 @@ export function AdminUtilityBar({
   }
 
   const tenant = session.tenant;
-  const activeMemberships = session.memberships.filter(
-    (membership) => membership.status === "ACTIVE" && membership.tenantStatus !== "SUSPENDED",
-  );
   const activeMembership = session.memberships.find(
     (membership) => membership.tenantId === tenant.id,
   );
@@ -130,26 +121,6 @@ export function AdminUtilityBar({
     popover.style.top = `${Math.round(rect.bottom + 6)}px`;
     popover.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
     popover.style.left = "auto";
-  }
-
-  async function handleWorkspaceChange(nextId: string): Promise<void> {
-    if (!nextId || nextId === tenant.id || isSwitchingWorkspace) {
-      hideUserPopover();
-      return;
-    }
-    hideUserPopover();
-    setIsSwitchingWorkspace(true);
-    try {
-      await switchTenant(nextId);
-    } catch (err) {
-      pushToast({
-        variant: "error",
-        title: t.auth.workspaceErrorTitle,
-        description: err instanceof Error ? err.message : "Failed to switch workspace.",
-      });
-    } finally {
-      setIsSwitchingWorkspace(false);
-    }
   }
 
   async function handleConfirmSignOut(): Promise<void> {
@@ -247,10 +218,15 @@ export function AdminUtilityBar({
               >
                 {tenant.name}
               </span>
+              <span
+                data-testid="header-domain-code"
+                className="erp-surface-subtle hidden rounded-[var(--radius-pill)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)] sm:inline"
+              >
+                {tenant.domainCode}
+              </span>
               <span className="erp-surface-subtle hidden rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] 2xl:inline">
                 {tenant.defaultCurrency}
               </span>
-              <LiveWorkspaceBadge />
             </div>
           </div>
 
@@ -340,37 +316,15 @@ export function AdminUtilityBar({
                   </span>
                 </Link>
 
-                {/* 2. Workspace Switcher across ALL viewports when user belongs to multiple active shops */}
-                {activeMemberships.length > 1 ? (
-                  <div className="space-y-1 border-t border-[var(--border-subtle)] pt-2.5">
-                    <label
-                      htmlFor={workspaceSelectId}
-                      className="block text-[11px] font-medium text-[var(--text-muted)]"
-                    >
-                      {t.shell.workspaceSwitcherLabel}
-                    </label>
-                    <Select
-                      id={workspaceSelectId}
-                      aria-label={t.shell.workspaceSwitcherLabel}
-                      data-testid="header-workspace-switcher"
-                      disabled={isSwitchingWorkspace}
-                      value={tenant.id}
-                      onChange={(event) => {
-                        void handleWorkspaceChange(event.target.value);
-                      }}
-                      className="font-medium"
-                    >
-                      {activeMemberships.map((membership) => (
-                        <option key={membership.tenantId} value={membership.tenantId}>
-                          {formatWorkspaceOptionLabel(
-                            membership.tenantName,
-                            membership.workspaceMode,
-                          )}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                ) : null}
+                {/* 2. Read-only Shop & Domain Code Identity */}
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[11px]">
+                  <span className="truncate font-medium text-[var(--text-secondary)]">
+                    {tenant.name}
+                  </span>
+                  <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-primary)]">
+                    {tenant.domainCode}
+                  </span>
+                </div>
 
                 {/* 3. View & Display Settings */}
                 <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-2.5">

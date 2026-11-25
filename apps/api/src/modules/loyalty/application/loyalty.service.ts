@@ -249,7 +249,7 @@ export class LoyaltyService {
         tenantId: principal.tenantId,
         programId: program.id,
         ruleType: input.ruleType,
-        minEligibleAmount: roundQuantity(input.minEligibleAmount, 4),
+        minEligibleAmount: roundMoney(input.minEligibleAmount, 2),
         pointsPerUnit: roundQuantity(input.pointsPerUnit, 4),
         maxRedeemPercent: roundMoney(input.maxRedeemPercent, 2),
         isActive: input.isActive,
@@ -292,7 +292,7 @@ export class LoyaltyService {
 
       const updated = await this.loyaltyRepo.updateRule(principal.tenantId, ruleId, {
         ...(input.minEligibleAmount !== undefined
-          ? { minEligibleAmount: roundQuantity(input.minEligibleAmount, 4) }
+          ? { minEligibleAmount: roundMoney(input.minEligibleAmount, 2) }
           : {}),
         ...(input.pointsPerUnit !== undefined
           ? { pointsPerUnit: roundQuantity(input.pointsPerUnit, 4) }

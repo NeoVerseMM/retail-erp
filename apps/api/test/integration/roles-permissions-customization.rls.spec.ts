@@ -16,10 +16,15 @@ loadEnv({ path: resolve(currentDir, "../../.env") });
 
 // Enforce zero BYPASSRLS / table-owner credentials during integration tests.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
-const RUNTIME_DB_URL = process.env["DATABASE_URL"];
-if (!RUNTIME_DB_URL) {
-  throw new Error("DATABASE_URL (retail_erp_app) must be set to run RLS integration tests.");
+const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
+const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
+if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
+  throw new Error(
+    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run RLS integration tests.",
+  );
 }
 
 const SEED_ADMIN_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
@@ -40,8 +45,10 @@ describe("Staff & Role Permissions Customization RLS Integration", () => {
 
   let platformToken = "";
   let tenantAId = "";
+  let tenantADomainCode = "";
   let ownerAToken = "";
   let tenantBId = "";
+  let tenantBDomainCode = "";
   let ownerBToken = "";
   let cashierRoleIdA = "";
   let ownerRoleIdA = "";
@@ -91,10 +98,12 @@ describe("Staff & Role Permissions Customization RLS Integration", () => {
       })
       .expect(201);
     tenantAId = createTenantA.body.id as string;
+    tenantADomainCode = createTenantA.body.domainCode as string;
 
     const loginA = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantADomainCode,
         email: `rp-owner-a-${runSuffix}@example.local`,
         password: "TenantPassword#2026!",
         surface: "staff",
@@ -120,10 +129,12 @@ describe("Staff & Role Permissions Customization RLS Integration", () => {
       })
       .expect(201);
     tenantBId = createTenantB.body.id as string;
+    tenantBDomainCode = createTenantB.body.domainCode as string;
 
     const loginB = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantBDomainCode,
         email: `rp-owner-b-${runSuffix}@example.local`,
         password: "TenantPassword#2026!",
         surface: "staff",
@@ -156,6 +167,7 @@ describe("Staff & Role Permissions Customization RLS Integration", () => {
     const staffLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantADomainCode,
         email: `rp-staff-a-${runSuffix}@example.local`,
         password: "StaffPassword#2026!",
         surface: "staff",
@@ -190,6 +202,7 @@ describe("Staff & Role Permissions Customization RLS Integration", () => {
     const roleAdminLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantADomainCode,
         email: `rp-roleadmin-a-${runSuffix}@example.local`,
         password: "StaffPassword#2026!",
         surface: "staff",

@@ -8,20 +8,40 @@ import {
 import { staffLoginSchema } from "./staff-login.schema";
 
 describe("Staff login schema and CSRF cookie helpers", () => {
-  it("validates staff email and password requirements", () => {
+  it("validates domainCode (normalized uppercase), staff email, and password requirements", () => {
     const valid = staffLoginSchema.safeParse({
-      email: "owner@pilot-electronics.local",
+      domainCode: " duwunstar ",
+      email: "owner@duwun-star.local",
       password: "DevAdmin#2026!",
     });
     expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.domainCode).toBe("DUWUNSTAR");
+    }
+
+    const missingDomain = staffLoginSchema.safeParse({
+      domainCode: "   ",
+      email: "owner@duwun-star.local",
+      password: "DevAdmin#2026!",
+    });
+    expect(missingDomain.success).toBe(false);
+
+    const invalidDomain = staffLoginSchema.safeParse({
+      domainCode: "BAD DOMAIN!",
+      email: "owner@duwun-star.local",
+      password: "DevAdmin#2026!",
+    });
+    expect(invalidDomain.success).toBe(false);
 
     const badEmail = staffLoginSchema.safeParse({
+      domainCode: "PILOT",
       email: "not-an-email",
       password: "DevAdmin#2026!",
     });
     expect(badEmail.success).toBe(false);
 
     const shortPassword = staffLoginSchema.safeParse({
+      domainCode: "PILOT",
       email: "owner@pilot-electronics.local",
       password: "123",
     });

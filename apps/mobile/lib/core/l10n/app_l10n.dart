@@ -21,8 +21,8 @@ class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
   bool shouldReload(covariant LocalizationsDelegate<AppL10n> old) => false;
 }
 
-/// Strongly typed bilingual (`EN` / `MY`) dictionary aligned with Milestone 7
-/// (`ADR-0009`) Tier-1 ERP terminology across Customer Portal & Staff Mobile.
+/// Strongly typed bilingual (`EN` / `MY`) dictionary for the Customer Portal
+/// mobile app (`ADR-0009` / `ADR-0013`).
 @immutable
 class AppL10n {
   const AppL10n._({
@@ -30,18 +30,8 @@ class AppL10n {
     required this.appTitle,
     required this.restoringSession,
     required this.sessionExpiredMessage,
-    required this.platformUnsupportedError,
-    required this.authFailedFallback,
-    // Auth & Workspace Picker
+    // Auth
     required this.customerPortalSignIn,
-    required this.staffMobileWorkspace,
-    required this.customerRoleTab,
-    required this.staffRoleTab,
-    required this.shopCodeLabel,
-    required this.shopCodeHint,
-    required this.shopCodeRequired,
-    required this.shopCodeOptionalLabel,
-    required this.shopCodeOptionalHint,
     required this.phoneNumberLabel,
     required this.phoneNumberHint,
     required this.phoneInvalidError,
@@ -50,28 +40,9 @@ class AppL10n {
     required this.passcodeInvalidError,
     required this.showPasscodeTooltip,
     required this.hidePasscodeTooltip,
-    required this.workEmailLabel,
-    required this.workEmailHint,
-    required this.workEmailInvalidError,
-    required this.passwordLabel,
-    required this.passwordHint,
-    required this.passwordRequiredError,
-    required this.showPasswordTooltip,
-    required this.hidePasswordTooltip,
     required this.signInCustomerPortal,
-    required this.signInStaffMode,
-    required this.selectShopWorkspace,
     required this.signOutTooltip,
-    required this.switchShopTooltip,
-    required this.signedInAsPrefix,
-    required this.chooseWorkspaceHint,
-    required this.noActiveMembershipsTitle,
-    required this.noActiveMembershipsMessage,
-    required this.ownerLabel,
-    required this.staffLabel,
-    required this.staffModeLabel,
     required this.customerPortalDefaultTitle,
-    required this.staffWorkspaceDefaultTitle,
     // Preferences Sheet
     required this.preferencesTooltip,
     required this.preferencesTitle,
@@ -88,21 +59,11 @@ class AppL10n {
     required this.dismissErrorTooltip,
     required this.retryLabel,
     required this.loadingLabel,
-    // Workspace modes
-    required this.workspaceLiveDesc,
-    required this.workspaceUatDesc,
-    required this.workspaceDemoDesc,
-    // Navigation Tabs & Headers
+    // Navigation Tabs
     required this.portalNavOverview,
     required this.portalNavInvoices,
     required this.portalNavReceipts,
     required this.portalNavLoyalty,
-    required this.staffNavPos,
-    required this.staffNavStock,
-    required this.staffNavInvoices,
-    required this.staffNavReceipts,
-    required this.staffPosTitle,
-    required this.staffInventoryTitle,
     // Status Badges
     required this.statusFinalized,
     required this.statusMigrated,
@@ -183,116 +144,19 @@ class AppL10n {
     required this.noLoyaltyActivityMessage,
     required this.balanceAfterLabel,
     required this.pointsUnitLabel,
-    // Staff POS
-    required this.queuedOfflineCheckoutsTitle,
-    required this.syncNowLabel,
-    required this.offlineKeyPreservedHint,
-    required this.queuedOfflineSingular,
-    required this.queuedOfflinePlural,
-    required this.viewInvoiceLabel,
-    required this.posReadOnlyBanner,
-    required this.posContextTitle,
-    required this.loadingBranchesCustomers,
-    required this.unableLoadBranchCustomer,
-    required this.branchLabel,
-    required this.customerLabel,
-    required this.walkInTag,
-    required this.productCatalogTitle,
-    required this.searchProductsLabel,
-    required this.searchProductsHint,
-    required this.clearProductSearchTooltip,
-    required this.loadingProducts,
-    required this.unableLoadCatalog,
-    required this.noMatchingProductsTitle,
-    required this.noMatchingProductsMessage,
-    required this.addButtonLabel,
-    required this.activeCartTitle,
-    required this.clearLabel,
-    required this.cartEmptyTitle,
-    required this.cartEmptyMessage,
-    required this.checkoutSummaryTitle,
-    required this.catalogSubtotalLabel,
-    required this.authoritativeGrandTotalLabel,
-    required this.estimatedSubtotalLabel,
-    required this.paymentMethodTitle,
+    // Payment methods & Receipts
     required this.paymentCash,
     required this.paymentBankTransfer,
     required this.paymentCard,
     required this.paymentOther,
     required this.paymentCreditAccount,
-    required this.receiptNotesOptionalLabel,
-    required this.receiptNotesHint,
-    required this.completeCheckoutLabel,
-    required this.applyLabel,
-    required this.cancelLabel,
-    required this.quantityLabel,
-    required this.decimalsHint,
-    required this.wholeUnitsHintPrefix,
-    required this.enterPositiveQtyError,
-    required this.requiresWholeNumbersError,
-    // Staff Inventory
-    required this.branchFilterLabel,
-    required this.allBranchesLabel,
-    required this.searchInventoryLabel,
-    required this.searchInventoryHint,
-    required this.clearInventorySearchTooltip,
-    required this.lowStockOnlyLabel,
-    required this.loadingStockBalances,
-    required this.unableLoadInventory,
-    required this.noLowStockTitle,
-    required this.noLowStockMessage,
-    required this.noInventoryTitle,
-    required this.noInventoryMessage,
-    required this.onHandLabel,
-    required this.reorderLevelLabel,
-    required this.averageCostLabel,
-    required this.adjustStockLabel,
-    required this.adjustmentReasonLabel,
-    required this.reasonCountCorrection,
-    required this.reasonDamage,
-    required this.reasonShrinkage,
-    required this.reasonOpening,
-    required this.quantityDeltaLabel,
-    required this.quantityDeltaHint,
-    required this.nonZeroQtyError,
-    required this.unitCostLabel,
-    required this.unitCostHint,
-    required this.unitCostPositiveError,
-    required this.notesOptionalLabel,
-    required this.notesAdjustmentHint,
-    required this.submitLabel,
-    required this.unableAdjustStock,
-    // Staff Invoices & Receipts
-    required this.loadingTenantInvoices,
-    required this.noStaffInvoicesTitle,
-    required this.noStaffInvoicesMessage,
-    required this.staffInvoiceDetailTitle,
-    required this.loadingInvoice,
-    required this.voidReasonPrefix,
-    required this.noStaffLinesMessage,
-    required this.loadingIssuedReceipts,
-    required this.noStaffReceiptsTitle,
-    required this.noStaffReceiptsMessage,
-    required this.staffReceiptDetailTitle,
-    required this.loadingReceipt,
-    required this.methodShortLabel,
-    required this.amountShortLabel,
-    required this.noAllocationsTitle,
-    required this.noStaffAllocationsMessage,
-    required this.unexpectedCartCalcError,
-    required this.walkInMustTenderError,
-    required this.offlineQueuedInfo,
-    required this.unexpectedCheckoutError,
-    required this.unexpectedQueueSyncError,
-    required this.checkoutCompletedPrefix,
-    required this.updatedStockPrefix,
-    required this.syncedQueuedPrefix,
     // Diagnostics & Server URL
     required this.serverAndErrorLogsLabel,
     required this.viewErrorLogsAndServerSettings,
     required this.diagnosticsTitle,
     required this.serverConnectionTitle,
     required this.activeServerUrlLabel,
+    required this.configuredTenantCodeLabel,
     required this.serverUrlInputLabel,
     required this.serverUrlHint,
     required this.serverUrlLanHelper,
@@ -316,26 +180,10 @@ class AppL10n {
     required this.logsClearedMessage,
     required this.noLogsTitle,
     required this.noLogsMessage,
-    // Track A Refactor — Branding, 2-Step POS, Portal & Enriched Receipts
+    // Branding & Enriched Portal Info
     required this.loginBrandSubtitle,
-    required this.workspaceLiveTagHint,
-    required this.workspaceTestTagHint,
-    required this.allCategoriesFilter,
-    required this.branchAndCustomerLabel,
-    required this.changeContextLabel,
-    required this.reviewAndCheckoutLabel,
-    required this.posCheckoutSheetTitle,
-    required this.clearCartConfirmTitle,
-    required this.clearCartConfirmMessage,
-    required this.completeSaleLabel,
-    required this.shopWalletReceiverTitle,
     required this.kbzPayLabel,
     required this.wavePayLabel,
-    required this.cashTenderedOptionalLabel,
-    required this.cashTenderedHint,
-    required this.exactAmountLabel,
-    required this.changeDueLabel,
-    required this.balanceShortfallLabel,
     required this.balanceSettledStatus,
     required this.balanceDueStatus,
     required this.reviewInvoicesAction,
@@ -343,8 +191,6 @@ class AppL10n {
     required this.shopPhoneLabel,
     required this.shopAddressLabel,
     required this.walletInfoTitle,
-    required this.projectedOnHandLabel,
-    required this.viewQueueLabel,
     required this.creditUtilizationLabel,
   });
 
@@ -352,18 +198,8 @@ class AppL10n {
   final String appTitle;
   final String restoringSession;
   final String sessionExpiredMessage;
-  final String platformUnsupportedError;
-  final String authFailedFallback;
 
   final String customerPortalSignIn;
-  final String staffMobileWorkspace;
-  final String customerRoleTab;
-  final String staffRoleTab;
-  final String shopCodeLabel;
-  final String shopCodeHint;
-  final String shopCodeRequired;
-  final String shopCodeOptionalLabel;
-  final String shopCodeOptionalHint;
   final String phoneNumberLabel;
   final String phoneNumberHint;
   final String phoneInvalidError;
@@ -372,28 +208,9 @@ class AppL10n {
   final String passcodeInvalidError;
   final String showPasscodeTooltip;
   final String hidePasscodeTooltip;
-  final String workEmailLabel;
-  final String workEmailHint;
-  final String workEmailInvalidError;
-  final String passwordLabel;
-  final String passwordHint;
-  final String passwordRequiredError;
-  final String showPasswordTooltip;
-  final String hidePasswordTooltip;
   final String signInCustomerPortal;
-  final String signInStaffMode;
-  final String selectShopWorkspace;
   final String signOutTooltip;
-  final String switchShopTooltip;
-  final String signedInAsPrefix;
-  final String chooseWorkspaceHint;
-  final String noActiveMembershipsTitle;
-  final String noActiveMembershipsMessage;
-  final String ownerLabel;
-  final String staffLabel;
-  final String staffModeLabel;
   final String customerPortalDefaultTitle;
-  final String staffWorkspaceDefaultTitle;
 
   final String preferencesTooltip;
   final String preferencesTitle;
@@ -411,20 +228,10 @@ class AppL10n {
   final String retryLabel;
   final String loadingLabel;
 
-  final String workspaceLiveDesc;
-  final String workspaceUatDesc;
-  final String workspaceDemoDesc;
-
   final String portalNavOverview;
   final String portalNavInvoices;
   final String portalNavReceipts;
   final String portalNavLoyalty;
-  final String staffNavPos;
-  final String staffNavStock;
-  final String staffNavInvoices;
-  final String staffNavReceipts;
-  final String staffPosTitle;
-  final String staffInventoryTitle;
 
   final String statusFinalized;
   final String statusMigrated;
@@ -506,114 +313,18 @@ class AppL10n {
   final String balanceAfterLabel;
   final String pointsUnitLabel;
 
-  final String queuedOfflineCheckoutsTitle;
-  final String syncNowLabel;
-  final String offlineKeyPreservedHint;
-  final String queuedOfflineSingular;
-  final String queuedOfflinePlural;
-  final String viewInvoiceLabel;
-  final String posReadOnlyBanner;
-  final String posContextTitle;
-  final String loadingBranchesCustomers;
-  final String unableLoadBranchCustomer;
-  final String branchLabel;
-  final String customerLabel;
-  final String walkInTag;
-  final String productCatalogTitle;
-  final String searchProductsLabel;
-  final String searchProductsHint;
-  final String clearProductSearchTooltip;
-  final String loadingProducts;
-  final String unableLoadCatalog;
-  final String noMatchingProductsTitle;
-  final String noMatchingProductsMessage;
-  final String addButtonLabel;
-  final String activeCartTitle;
-  final String clearLabel;
-  final String cartEmptyTitle;
-  final String cartEmptyMessage;
-  final String checkoutSummaryTitle;
-  final String catalogSubtotalLabel;
-  final String authoritativeGrandTotalLabel;
-  final String estimatedSubtotalLabel;
-  final String paymentMethodTitle;
   final String paymentCash;
   final String paymentBankTransfer;
   final String paymentCard;
   final String paymentOther;
   final String paymentCreditAccount;
-  final String receiptNotesOptionalLabel;
-  final String receiptNotesHint;
-  final String completeCheckoutLabel;
-  final String applyLabel;
-  final String cancelLabel;
-  final String quantityLabel;
-  final String decimalsHint;
-  final String wholeUnitsHintPrefix;
-  final String enterPositiveQtyError;
-  final String requiresWholeNumbersError;
 
-  final String branchFilterLabel;
-  final String allBranchesLabel;
-  final String searchInventoryLabel;
-  final String searchInventoryHint;
-  final String clearInventorySearchTooltip;
-  final String lowStockOnlyLabel;
-  final String loadingStockBalances;
-  final String unableLoadInventory;
-  final String noLowStockTitle;
-  final String noLowStockMessage;
-  final String noInventoryTitle;
-  final String noInventoryMessage;
-  final String onHandLabel;
-  final String reorderLevelLabel;
-  final String averageCostLabel;
-  final String adjustStockLabel;
-  final String adjustmentReasonLabel;
-  final String reasonCountCorrection;
-  final String reasonDamage;
-  final String reasonShrinkage;
-  final String reasonOpening;
-  final String quantityDeltaLabel;
-  final String quantityDeltaHint;
-  final String nonZeroQtyError;
-  final String unitCostLabel;
-  final String unitCostHint;
-  final String unitCostPositiveError;
-  final String notesOptionalLabel;
-  final String notesAdjustmentHint;
-  final String submitLabel;
-  final String unableAdjustStock;
-
-  final String loadingTenantInvoices;
-  final String noStaffInvoicesTitle;
-  final String noStaffInvoicesMessage;
-  final String staffInvoiceDetailTitle;
-  final String loadingInvoice;
-  final String voidReasonPrefix;
-  final String noStaffLinesMessage;
-  final String loadingIssuedReceipts;
-  final String noStaffReceiptsTitle;
-  final String noStaffReceiptsMessage;
-  final String staffReceiptDetailTitle;
-  final String loadingReceipt;
-  final String methodShortLabel;
-  final String amountShortLabel;
-  final String noAllocationsTitle;
-  final String noStaffAllocationsMessage;
-  final String unexpectedCartCalcError;
-  final String walkInMustTenderError;
-  final String offlineQueuedInfo;
-  final String unexpectedCheckoutError;
-  final String unexpectedQueueSyncError;
-  final String checkoutCompletedPrefix;
-  final String updatedStockPrefix;
-  final String syncedQueuedPrefix;
   final String serverAndErrorLogsLabel;
   final String viewErrorLogsAndServerSettings;
   final String diagnosticsTitle;
   final String serverConnectionTitle;
   final String activeServerUrlLabel;
+  final String configuredTenantCodeLabel;
   final String serverUrlInputLabel;
   final String serverUrlHint;
   final String serverUrlLanHelper;
@@ -638,24 +349,8 @@ class AppL10n {
   final String noLogsTitle;
   final String noLogsMessage;
   final String loginBrandSubtitle;
-  final String workspaceLiveTagHint;
-  final String workspaceTestTagHint;
-  final String allCategoriesFilter;
-  final String branchAndCustomerLabel;
-  final String changeContextLabel;
-  final String reviewAndCheckoutLabel;
-  final String posCheckoutSheetTitle;
-  final String clearCartConfirmTitle;
-  final String clearCartConfirmMessage;
-  final String completeSaleLabel;
-  final String shopWalletReceiverTitle;
   final String kbzPayLabel;
   final String wavePayLabel;
-  final String cashTenderedOptionalLabel;
-  final String cashTenderedHint;
-  final String exactAmountLabel;
-  final String changeDueLabel;
-  final String balanceShortfallLabel;
   final String balanceSettledStatus;
   final String balanceDueStatus;
   final String reviewInvoicesAction;
@@ -663,8 +358,6 @@ class AppL10n {
   final String shopPhoneLabel;
   final String shopAddressLabel;
   final String walletInfoTitle;
-  final String projectedOnHandLabel;
-  final String viewQueueLabel;
   final String creditUtilizationLabel;
 
   static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
@@ -674,12 +367,6 @@ class AppL10n {
   }
 
   static AppL10n forLocale(AppLocaleCode code) => code == AppLocaleCode.my ? my : en;
-
-  String workspaceDescription(AppWorkspaceMode mode) => switch (mode) {
-    AppWorkspaceMode.live => workspaceLiveDesc,
-    AppWorkspaceMode.uat => workspaceUatDesc,
-    AppWorkspaceMode.demo => workspaceDemoDesc,
-  };
 
   String invoiceStatusLabel(String status) => switch (status.toUpperCase()) {
     'FINALIZED' => statusFinalized,
@@ -704,14 +391,6 @@ class AppL10n {
     _ => apiValue,
   };
 
-  String adjustmentReasonLabelFor(String reasonCode) => switch (reasonCode) {
-    'COUNT_CORRECTION' => reasonCountCorrection,
-    'DAMAGE' => reasonDamage,
-    'SHRINKAGE' => reasonShrinkage,
-    'OPENING' => reasonOpening,
-    _ => reasonCode,
-  };
-
   String loyaltyTxTypeLabel(String txType) => switch (txType.toUpperCase()) {
     'EARN' => localeCode == AppLocaleCode.my ? 'ရရှိအမှတ်' : 'Earned',
     'REDEEM' => localeCode == AppLocaleCode.my ? 'အသုံးပြုအမှတ်' : 'Redeemed',
@@ -731,61 +410,12 @@ class AppL10n {
     _ => refType,
   };
 
-  String queuedOfflineMessage(int count) =>
-      count == 1 ? '$count $queuedOfflineSingular' : '$count $queuedOfflinePlural';
-
-  String syncedQueuedMessage(int count) => localeCode == AppLocaleCode.my
-      ? '$syncedQueuedPrefix $count ခုကို စာရင်းသွင်းပြီးပါပြီ။'
-      : '$syncedQueuedPrefix $count queued checkout${count == 1 ? '' : 's'}.';
-
-  String addToCartSemantic(String productName) => localeCode == AppLocaleCode.my
-      ? '$productName ကို ဈေးခြင်းထဲ ထည့်မည်'
-      : 'Add $productName to cart';
-
-  String decreaseQuantitySemantic(String productName) => localeCode == AppLocaleCode.my
-      ? '$productName အရေအတွက် လျှော့မည်'
-      : 'Decrease quantity for $productName';
-
-  String editQuantitySemantic(String productName, String quantity, String unitCode) =>
-      localeCode == AppLocaleCode.my
-      ? '$productName အရေအတွက် ပြင်မည်၊ $quantity $unitCode'
-      : 'Edit quantity for $productName, $quantity $unitCode';
-
-  String increaseQuantitySemantic(String productName) => localeCode == AppLocaleCode.my
-      ? '$productName အရေအတွက် တိုးမည်'
-      : 'Increase quantity for $productName';
-
-  String discardQueuedCheckoutSemantic(String customerName) => localeCode == AppLocaleCode.my
-      ? '$customerName အတွက် စီတန်းထားသော ငွေရှင်းမှုကို ဖျက်မည်'
-      : 'Discard queued checkout for $customerName';
-
-  String retryAttemptLabel(int retryCount, String errorMessage) => localeCode == AppLocaleCode.my
-      ? 'ပြန်ကြိုးစားမှု $retryCount ကြိမ် - $errorMessage'
-      : 'Retry $retryCount: $errorMessage';
-
-  String inCartBadgeLabel(String compactQuantity) =>
-      localeCode == AppLocaleCode.my ? 'ဈေးခြင်းထဲ $compactQuantity' : '$compactQuantity in cart';
-
-  String cartBarItemCountLabel(int lineCount) => localeCode == AppLocaleCode.my
-      ? 'ပစ္စည်း $lineCount မျိုး'
-      : '$lineCount ${lineCount == 1 ? 'item' : 'items'}';
-
   static const AppL10n en = AppL10n._(
     localeCode: AppLocaleCode.en,
-    appTitle: 'Duwun Star Shop ERP',
-    restoringSession: 'Restoring workspace session...',
+    appTitle: 'Duwun Star Customer',
+    restoringSession: 'Restoring customer session...',
     sessionExpiredMessage: 'Your session expired. Please sign in again.',
-    platformUnsupportedError: 'Platform admin accounts are only supported on the web console.',
-    authFailedFallback: 'Authentication failed. Please verify your details and try again.',
     customerPortalSignIn: 'Customer Portal Sign In',
-    staffMobileWorkspace: 'Staff Mobile Workspace',
-    customerRoleTab: 'Customer',
-    staffRoleTab: 'Staff',
-    shopCodeLabel: 'Shop Code',
-    shopCodeHint: 'e.g. duwun-star-demo',
-    shopCodeRequired: 'Shop code is required',
-    shopCodeOptionalLabel: 'Shop Code (Optional)',
-    shopCodeOptionalHint: 'Leave blank to choose workspace next',
     phoneNumberLabel: 'Phone Number',
     phoneNumberHint: '09xxxxxxxxx',
     phoneInvalidError: 'Enter a valid phone number',
@@ -794,30 +424,9 @@ class AppL10n {
     passcodeInvalidError: 'Passcode must be at least 4 digits',
     showPasscodeTooltip: 'Show passcode',
     hidePasscodeTooltip: 'Hide passcode',
-    workEmailLabel: 'Work Email',
-    workEmailHint: 'name@company.com',
-    workEmailInvalidError: 'Enter a valid work email',
-    passwordLabel: 'Password',
-    passwordHint: 'Enter your staff password',
-    passwordRequiredError: 'Password is required',
-    showPasswordTooltip: 'Show password',
-    hidePasswordTooltip: 'Hide password',
     signInCustomerPortal: 'Sign In to Customer Portal',
-    signInStaffMode: 'Sign In to Staff Mode',
-    selectShopWorkspace: 'Select Shop Workspace',
     signOutTooltip: 'Sign out',
-    switchShopTooltip: 'Switch shop workspace',
-    signedInAsPrefix: 'Signed in as',
-    chooseWorkspaceHint:
-        'Choose an active store workspace to launch POS, inventory, and invoice tools.',
-    noActiveMembershipsTitle: 'No Active Store Memberships',
-    noActiveMembershipsMessage:
-        'Ask your store administrator to assign your staff account to a shop.',
-    ownerLabel: 'Owner',
-    staffLabel: 'Staff',
-    staffModeLabel: 'Staff Mode',
     customerPortalDefaultTitle: 'Customer Portal',
-    staffWorkspaceDefaultTitle: 'Staff Workspace',
     preferencesTooltip: 'Preferences & Language',
     preferencesTitle: 'Preferences',
     appearanceLabel: 'Appearance',
@@ -833,19 +442,10 @@ class AppL10n {
     dismissErrorTooltip: 'Dismiss error',
     retryLabel: 'Retry',
     loadingLabel: 'Loading...',
-    workspaceLiveDesc: 'Production (Live)',
-    workspaceUatDesc: 'UAT Sandbox',
-    workspaceDemoDesc: 'Demo Data',
     portalNavOverview: 'Overview',
     portalNavInvoices: 'Invoices',
     portalNavReceipts: 'Receipts',
     portalNavLoyalty: 'Loyalty',
-    staffNavPos: 'POS',
-    staffNavStock: 'Stock',
-    staffNavInvoices: 'Invoices',
-    staffNavReceipts: 'Receipts',
-    staffPosTitle: 'Point of Sale (POS)',
-    staffInventoryTitle: 'Inventory',
     statusFinalized: 'FINALIZED',
     statusMigrated: 'MIGRATED',
     statusVoided: 'VOIDED',
@@ -924,113 +524,17 @@ class AppL10n {
     noLoyaltyActivityMessage: 'Points earned or redeemed from store purchases will appear here.',
     balanceAfterLabel: 'Balance After',
     pointsUnitLabel: 'pts',
-    queuedOfflineCheckoutsTitle: 'Queued Offline Checkouts',
-    syncNowLabel: 'Sync Now',
-    offlineKeyPreservedHint: 'Original Idempotency-Key preserved for safe retry.',
-    queuedOfflineSingular: 'queued offline checkout',
-    queuedOfflinePlural: 'queued offline checkouts',
-    viewInvoiceLabel: 'View Invoice',
-    posReadOnlyBanner: 'Your role has read-only POS visibility (missing sales.create permission).',
-    posContextTitle: 'POS Context',
-    loadingBranchesCustomers: 'Loading branches & customers...',
-    unableLoadBranchCustomer: 'Unable to load branch or customer context.',
-    branchLabel: 'Branch',
-    customerLabel: 'Customer',
-    walkInTag: 'Walk-in',
-    productCatalogTitle: 'Product Catalog',
-    searchProductsLabel: 'Search Products',
-    searchProductsHint: 'SKU, barcode, or item name',
-    clearProductSearchTooltip: 'Clear product search',
-    loadingProducts: 'Loading products...',
-    unableLoadCatalog: 'Unable to load product catalog.',
-    noMatchingProductsTitle: 'No Matching Products',
-    noMatchingProductsMessage: 'Adjust your search query to add items to the cart.',
-    addButtonLabel: 'Add',
-    activeCartTitle: 'Active Cart',
-    clearLabel: 'Clear',
-    cartEmptyTitle: 'Cart Is Empty',
-    cartEmptyMessage: 'Tap Add on a product above to begin a POS checkout.',
-    checkoutSummaryTitle: 'Checkout Summary',
-    catalogSubtotalLabel: 'Catalog Subtotal',
-    authoritativeGrandTotalLabel: 'Authoritative Grand Total',
-    estimatedSubtotalLabel: 'Estimated Subtotal (Syncs on Calculate)',
-    paymentMethodTitle: 'Payment Method',
     paymentCash: 'Cash',
     paymentBankTransfer: 'KBZPay / WavePay / Bank',
     paymentCard: 'Card',
     paymentOther: 'Other',
     paymentCreditAccount: 'Credit (AR)',
-    receiptNotesOptionalLabel: 'Receipt Notes (Optional)',
-    receiptNotesHint: 'Counter note or delivery remark',
-    completeCheckoutLabel: 'Complete Checkout',
-    applyLabel: 'Apply',
-    cancelLabel: 'Cancel',
-    quantityLabel: 'Quantity',
-    decimalsHint: 'Supports decimals up to 4 places',
-    wholeUnitsHintPrefix: 'Whole units only for',
-    enterPositiveQtyError: 'Enter a positive quantity',
-    requiresWholeNumbersError: 'requires whole numbers',
-    branchFilterLabel: 'Branch Filter',
-    allBranchesLabel: 'All Branches',
-    searchInventoryLabel: 'Search Inventory',
-    searchInventoryHint: 'SKU or product name',
-    clearInventorySearchTooltip: 'Clear inventory search',
-    lowStockOnlyLabel: 'Low Stock Only',
-    loadingStockBalances: 'Loading stock balances...',
-    unableLoadInventory: 'Unable to load inventory.',
-    noLowStockTitle: 'No Low-Stock Items',
-    noLowStockMessage: 'All visible items meet or exceed their reorder threshold.',
-    noInventoryTitle: 'No Inventory Records',
-    noInventoryMessage: 'No stock items match your current filter.',
-    onHandLabel: 'On Hand',
-    reorderLevelLabel: 'Reorder Level',
-    averageCostLabel: 'Average Cost',
-    adjustStockLabel: 'Adjust Stock',
-    adjustmentReasonLabel: 'Adjustment Reason',
-    reasonCountCorrection: 'Count Correction',
-    reasonDamage: 'Damage',
-    reasonShrinkage: 'Shrinkage',
-    reasonOpening: 'Opening Balance',
-    quantityDeltaLabel: 'Quantity Delta',
-    quantityDeltaHint: 'Use -2 for deduction or 10 for addition',
-    nonZeroQtyError: 'Enter a non-zero quantity adjustment',
-    unitCostLabel: 'Unit Cost',
-    unitCostHint: 'Required when adding positive stock',
-    unitCostPositiveError: 'Unit cost is required for positive stock adjustments',
-    notesOptionalLabel: 'Notes (Optional)',
-    notesAdjustmentHint: 'Shelf recount or damaged packaging',
-    submitLabel: 'Submit',
-    unableAdjustStock: 'Unable to adjust stock. Please try again.',
-    loadingTenantInvoices: 'Loading tenant invoices...',
-    noStaffInvoicesTitle: 'No Invoices Found',
-    noStaffInvoicesMessage: 'Issued or migrated invoices matching this filter will appear here.',
-    staffInvoiceDetailTitle: 'Staff Invoice Detail',
-    loadingInvoice: 'Loading invoice...',
-    voidReasonPrefix: 'Void Reason',
-    noStaffLinesMessage: 'No item breakdown stored for this invoice.',
-    loadingIssuedReceipts: 'Loading issued receipts...',
-    noStaffReceiptsTitle: 'No Receipts Yet',
-    noStaffReceiptsMessage: 'Issued customer payment receipts appear here.',
-    staffReceiptDetailTitle: 'Staff Receipt Detail',
-    loadingReceipt: 'Loading receipt...',
-    methodShortLabel: 'Method',
-    amountShortLabel: 'Amount',
-    noAllocationsTitle: 'No Allocations',
-    noStaffAllocationsMessage: 'No invoice allocations recorded for this receipt.',
-    unexpectedCartCalcError: 'Unable to recalculate cart totals.',
-    walkInMustTenderError: 'Walk-in customers must tender payment at checkout.',
-    offlineQueuedInfo:
-        'Offline mode: checkout saved to retry queue with preserved Idempotency-Key.',
-    unexpectedCheckoutError: 'Unexpected checkout error. Please try again.',
-    unexpectedQueueSyncError: 'Unexpected error syncing queued checkout.',
-    checkoutCompletedPrefix: 'Checkout completed',
-    updatedStockPrefix: 'Updated stock balance for',
-    syncedQueuedPrefix: 'Synced',
     serverAndErrorLogsLabel: 'Server & Error Logs',
     viewErrorLogsAndServerSettings: 'View Error Logs & Server Settings',
     diagnosticsTitle: 'Diagnostics & Server Logs',
     serverConnectionTitle: 'Dev Server Connection',
     activeServerUrlLabel: 'Active Server URL',
+    configuredTenantCodeLabel: 'Configured Tenant Code',
     serverUrlInputLabel: 'Server URL',
     serverUrlHint: 'http://192.168.100.43:4000',
     serverUrlLanHelper: 'On a physical phone over Wi-Fi, enter your computer LAN IP (e.g. http://192.168.100.43:4000).',
@@ -1054,25 +558,9 @@ class AppL10n {
     logsClearedMessage: 'Logs cleared.',
     noLogsTitle: 'No Matching Logs',
     noLogsMessage: 'Network requests, errors, and diagnostics appear here.',
-    loginBrandSubtitle: 'Electronics & Electrical Retail Operations',
-    workspaceLiveTagHint: 'Production store ledger — live customer balances & sales',
-    workspaceTestTagHint: 'Sandbox / Training workspace — safe to test without affecting LIVE',
-    allCategoriesFilter: 'All',
-    branchAndCustomerLabel: 'Branch & Customer',
-    changeContextLabel: 'Change',
-    reviewAndCheckoutLabel: 'Review & Checkout',
-    posCheckoutSheetTitle: 'Review & Complete Sale',
-    clearCartConfirmTitle: 'Clear Cart?',
-    clearCartConfirmMessage: 'Remove all items from the current cart?',
-    completeSaleLabel: 'Complete Sale',
-    shopWalletReceiverTitle: 'Shop Digital Wallet Accounts',
+    loginBrandSubtitle: 'Electronics & Electrical Customer Portal',
     kbzPayLabel: 'KBZPay',
     wavePayLabel: 'WavePay',
-    cashTenderedOptionalLabel: 'Cash Received (Optional)',
-    cashTenderedHint: 'Enter cash handed by customer',
-    exactAmountLabel: 'Exact',
-    changeDueLabel: 'Change Due',
-    balanceShortfallLabel: 'Remaining Shortfall',
     balanceSettledStatus: 'Account Settled',
     balanceDueStatus: 'Balance Due',
     reviewInvoicesAction: 'Review Unpaid Invoices',
@@ -1080,28 +568,15 @@ class AppL10n {
     shopPhoneLabel: 'Shop Phone',
     shopAddressLabel: 'Shop Address',
     walletInfoTitle: 'Accepted E-Wallets',
-    projectedOnHandLabel: 'Projected On Hand',
-    viewQueueLabel: 'View Queue',
     creditUtilizationLabel: 'Credit Used',
   );
 
   static const AppL10n my = AppL10n._(
     localeCode: AppLocaleCode.my,
-    appTitle: 'ဓူဝံကြယ် ဆိုင်စီမံခန့်ခွဲမှု',
-    restoringSession: 'လုပ်ငန်းခွင် အချက်အလက် ပြန်လည်ဖွင့်နေသည်...',
+    appTitle: 'ဓူဝံကြယ် ဖောက်သည်အက်ပ်',
+    restoringSession: 'ဖောက်သည် အချက်အလက် ပြန်လည်ဖွင့်နေသည်...',
     sessionExpiredMessage: 'ဝင်ရောက်ချိန် သက်တမ်းကုန်သွားပါပြီ။ ထပ်မံဝင်ရောက်ပါ။',
-    platformUnsupportedError:
-        'ပလက်ဖောင်း စီမံခန့်ခွဲသူ အကောင့်များကို Web Console တွင်သာ အသုံးပြုနိုင်ပါသည်။',
-    authFailedFallback: 'ဝင်ရောက်မှု မအောင်မြင်ပါ။ အချက်အလက်များကို စစ်ဆေးပြီး ထပ်စမ်းကြည့်ပါ။',
     customerPortalSignIn: 'ဖောက်သည် ပေါ်တယ် ဝင်ရောက်ရန်',
-    staffMobileWorkspace: 'ဝန်ထမ်း မိုဘိုင်းလုပ်ငန်းခွင်',
-    customerRoleTab: 'ဖောက်သည်',
-    staffRoleTab: 'ဝန်ထမ်း',
-    shopCodeLabel: 'ဆိုင်ကုဒ်',
-    shopCodeHint: 'ဥပမာ - duwun-star-demo',
-    shopCodeRequired: 'ဆိုင်ကုဒ် ထည့်သွင်းရန် လိုအပ်ပါသည်',
-    shopCodeOptionalLabel: 'ဆိုင်ကုဒ် (မထည့်လည်းရသည်)',
-    shopCodeOptionalHint: 'နောက်တစ်ဆင့်တွင် ရွေးချယ်လိုပါက ချန်ထားပါ',
     phoneNumberLabel: 'ဖုန်းနံပါတ်',
     phoneNumberHint: '09xxxxxxxxx',
     phoneInvalidError: 'မှန်ကန်သော ဖုန်းနံပါတ် ထည့်သွင်းပါ',
@@ -1110,30 +585,9 @@ class AppL10n {
     passcodeInvalidError: 'လျှို့ဝှက်ကုဒ်သည် အနည်းဆုံး ဂဏန်း ၄ လုံး ရှိရမည်',
     showPasscodeTooltip: 'လျှို့ဝှက်ကုဒ် ပြရန်',
     hidePasscodeTooltip: 'လျှို့ဝှက်ကုဒ် ဖုံးရန်',
-    workEmailLabel: 'အလုပ်အီးမေးလ်',
-    workEmailHint: 'name@company.com',
-    workEmailInvalidError: 'မှန်ကန်သော အလုပ်အီးမေးလ် ထည့်ပါ',
-    passwordLabel: 'စကားဝှက်',
-    passwordHint: 'ဝန်ထမ်း စကားဝှက် ထည့်ပါ',
-    passwordRequiredError: 'စကားဝှက် ထည့်သွင်းရန် လိုအပ်ပါသည်',
-    showPasswordTooltip: 'စကားဝှက် ပြရန်',
-    hidePasswordTooltip: 'စကားဝှက် ဖုံးရန်',
     signInCustomerPortal: 'ဖောက်သည် ပေါ်တယ်သို့ ဝင်မည်',
-    signInStaffMode: 'ဝန်ထမ်း စနစ်သို့ ဝင်မည်',
-    selectShopWorkspace: 'ဆိုင်လုပ်ငန်းခွင် ရွေးချယ်ရန်',
     signOutTooltip: 'ထွက်ရန်',
-    switchShopTooltip: 'ဆိုင်လုပ်ငန်းခွင် ပြောင်းရန်',
-    signedInAsPrefix: 'လက်ရှိဝင်ရောက်သူ',
-    chooseWorkspaceHint:
-        'POS အရောင်း၊ ကုန်လက်ကျန်နှင့် ဘောင်ချာများ အသုံးပြုရန် ဆိုင်လုပ်ငန်းခွင်ကို ရွေးပါ။',
-    noActiveMembershipsTitle: 'သက်ဝင်ဆိုင် အဖွဲ့ဝင်မှု မရှိပါ',
-    noActiveMembershipsMessage:
-        'သင့်ဝန်ထမ်းအကောင့်ကို ဆိုင်တစ်ခုနှင့် ချိတ်ဆက်ပေးရန် စီမံခန့်ခွဲသူထံ တောင်းဆိုပါ။',
-    ownerLabel: 'ပိုင်ရှင်',
-    staffLabel: 'ဝန်ထမ်း',
-    staffModeLabel: 'ဝန်ထမ်းစနစ်',
     customerPortalDefaultTitle: 'ဖောက်သည် ပေါ်တယ်',
-    staffWorkspaceDefaultTitle: 'ဝန်ထမ်း လုပ်ငန်းခွင်',
     preferencesTooltip: 'အပြင်အဆင်နှင့် ဘာသာစကား',
     preferencesTitle: 'အပြင်အဆင်နှင့် ဘာသာစကား',
     appearanceLabel: 'အပြင်အဆင်',
@@ -1150,19 +604,10 @@ class AppL10n {
     dismissErrorTooltip: 'အကြောင်းကြားချက် ပိတ်ရန်',
     retryLabel: 'ထပ်စမ်းမည်',
     loadingLabel: 'ဖွင့်နေပါသည်...',
-    workspaceLiveDesc: 'ပင်မလုပ်ငန်းခွင် (Live)',
-    workspaceUatDesc: 'UAT စမ်းသပ်ခန်း',
-    workspaceDemoDesc: 'နမူနာဒေတာ (Demo)',
     portalNavOverview: 'ခြုံငုံသုံးသပ်ချက်',
     portalNavInvoices: 'ဘောင်ချာများ',
     portalNavReceipts: 'ငွေလက်ခံဖြတ်ပိုင်း',
     portalNavLoyalty: 'သစ္စာရှိ အမှတ်',
-    staffNavPos: 'အရောင်းကောင်တာ (POS)',
-    staffNavStock: 'ကုန်လက်ကျန်',
-    staffNavInvoices: 'ဘောင်ချာများ',
-    staffNavReceipts: 'ငွေလက်ခံ',
-    staffPosTitle: 'အရောင်းကောင်တာ (POS)',
-    staffInventoryTitle: 'ကုန်လက်ကျန်',
     statusFinalized: 'အတည်ပြုပြီး',
     statusMigrated: 'ယခင်စာရင်းဟောင်း',
     statusVoided: 'ပယ်ဖျက်ပြီး',
@@ -1241,114 +686,17 @@ class AppL10n {
     noLoyaltyActivityMessage: 'ဝယ်ယူမှုများမှ ရရှိ/အသုံးပြုသည့် အမှတ်များ ဤနေရာတွင် ပေါ်လာပါမည်။',
     balanceAfterLabel: 'နောက်ဆုံးလက်ကျန်',
     pointsUnitLabel: 'မှတ်',
-    queuedOfflineCheckoutsTitle: 'အင်တာနက်မရှိချိန် သိမ်းထားသော အရောင်းများ',
-    syncNowLabel: 'ယခုပို့မည်',
-    offlineKeyPreservedHint: 'ထပ်မံပို့ရာတွင် Idempotency-Key မူရင်းအတိုင်း ထိန်းသိမ်းထားပါသည်။',
-    queuedOfflineSingular: 'ခု အော့ဖ်လိုင်း စောင့်ဆိုင်းနေသည်',
-    queuedOfflinePlural: 'ခု အော့ဖ်လိုင်း စောင့်ဆိုင်းနေသည်',
-    viewInvoiceLabel: 'ဘောင်ချာကြည့်မည်',
-    posReadOnlyBanner:
-        'သင့်အကောင့်တွင် POS ကြည့်ရှုခွင့်သာ ရှိပါသည် (sales.create ခွင့်ပြုချက် မရှိပါ)။',
-    posContextTitle: 'အရောင်းကောင်တာ ရွေးချယ်မှု',
-    loadingBranchesCustomers: 'ဆိုင်ခွဲနှင့် ဖောက်သည်စာရင်း ဖွင့်နေသည်...',
-    unableLoadBranchCustomer: 'ဆိုင်ခွဲ သို့မဟုတ် ဖောက်သည်စာရင်း ဖွင့်၍ မရပါ။',
-    branchLabel: 'ဆိုင်ခွဲ',
-    customerLabel: 'ဖောက်သည်',
-    walkInTag: 'လက်ငင်းဝယ်သူ',
-    productCatalogTitle: 'ကုန်ပစ္စည်း စာရင်း',
-    searchProductsLabel: 'ကုန်ပစ္စည်း ရှာဖွေရန်',
-    searchProductsHint: 'SKU၊ ဘားကုဒ် သို့မဟုတ် ပစ္စည်းအမည်',
-    clearProductSearchTooltip: 'ပစ္စည်းရှာဖွေမှု ရှင်းရန်',
-    loadingProducts: 'ကုန်ပစ္စည်းစာရင်း ဖွင့်နေသည်...',
-    unableLoadCatalog: 'ကုန်ပစ္စည်းစာရင်း ဖွင့်၍ မရပါ။',
-    noMatchingProductsTitle: 'ကိုက်ညီသော ကုန်ပစ္စည်း မရှိပါ',
-    noMatchingProductsMessage: 'ဈေးခြင်းထဲ ထည့်ရန် ရှာဖွေစာသားကို ပြောင်းလဲစမ်းကြည့်ပါ။',
-    addButtonLabel: 'ထည့်မည်',
-    activeCartTitle: 'ရွေးချယ်ထားသော ခြင်း',
-    clearLabel: 'ရှင်းမည်',
-    cartEmptyTitle: 'ခြင်းထဲတွင် ပစ္စည်းမရှိပါ',
-    cartEmptyMessage: 'POS အရောင်းစတင်ရန် အထက်ပါပစ္စည်းများမှ ထည့်မည် ကို နှိပ်ပါ။',
-    checkoutSummaryTitle: 'ငွေရှင်း အကျဉ်းချုပ်',
-    catalogSubtotalLabel: 'စာရင်းဈေး စုစုပေါင်း',
-    authoritativeGrandTotalLabel: 'စုစုပေါင်း ကျသင့်ငွေ',
-    estimatedSubtotalLabel: 'ခန့်မှန်းစုစုပေါင်း (တွက်ချက်မှုဖြင့် ညှိမည်)',
-    paymentMethodTitle: 'ငွေပေးချေသည့် နည်းလမ်း',
     paymentCash: 'ငွေသား',
     paymentBankTransfer: 'KBZPay / WavePay / ဘဏ်လွှဲ',
     paymentCard: 'ဘဏ်ကတ်',
     paymentOther: 'အခြား',
     paymentCreditAccount: 'အကြွေး',
-    receiptNotesOptionalLabel: 'ဖြတ်ပိုင်း မှတ်ချက် (မထည့်လည်းရသည်)',
-    receiptNotesHint: 'ကောင်တာ မှတ်ချက် သို့မဟုတ် ပို့ဆောင်ရေး မှတ်ချက်',
-    completeCheckoutLabel: 'အရောင်းအတည်ပြုမည်',
-    applyLabel: 'အသုံးပြုမည်',
-    cancelLabel: 'မလုပ်တော့ပါ',
-    quantityLabel: 'အရေအတွက်',
-    decimalsHint: 'ဒသမ ၄ နေရာအထိ ထည့်နိုင်သည်',
-    wholeUnitsHintPrefix: 'ကိန်းပြည့်သာ ထည့်နိုင်သည့် ယူနစ် -',
-    enterPositiveQtyError: 'သုညထက်ကြီးသော အရေအတွက် ထည့်ပါ',
-    requiresWholeNumbersError: 'သည် ကိန်းပြည့်သာ လိုအပ်ပါသည်',
-    branchFilterLabel: 'ဆိုင်ခွဲ စစ်ထုတ်မှု',
-    allBranchesLabel: 'ဆိုင်ခွဲအားလုံး',
-    searchInventoryLabel: 'ကုန်လက်ကျန် ရှာဖွေရန်',
-    searchInventoryHint: 'SKU သို့မဟုတ် ကုန်ပစ္စည်းအမည်',
-    clearInventorySearchTooltip: 'ကုန်လက်ကျန် ရှာဖွေမှု ရှင်းရန်',
-    lowStockOnlyLabel: 'လက်ကျန်နည်းနေသည်များသာ',
-    loadingStockBalances: 'ကုန်လက်ကျန်စာရင်း ဖွင့်နေသည်...',
-    unableLoadInventory: 'ကုန်လက်ကျန်စာရင်း ဖွင့်၍ မရပါ။',
-    noLowStockTitle: 'လက်ကျန်နည်းပစ္စည်း မရှိပါ',
-    noLowStockMessage: 'မြင်ရသော ပစ္စည်းအားလုံး သတ်မှတ်အနိမ့်ဆုံးပမာဏအထက်တွင် ရှိပါသည်။',
-    noInventoryTitle: 'ကုန်လက်ကျန် မှတ်တမ်း မရှိပါ',
-    noInventoryMessage: 'ရွေးချယ်ထားသော စစ်ထုတ်မှုနှင့် ကိုက်ညီသည့် ကုန်ပစ္စည်း မရှိပါ။',
-    onHandLabel: 'လက်ရှိပမာဏ',
-    reorderLevelLabel: 'ပြန်မှာရမည့် အဆင့်',
-    averageCostLabel: 'ပျမ်းမျှ ကုန်ကျစရိတ်',
-    adjustStockLabel: 'လက်ကျန်ပြင်ဆင်မည်',
-    adjustmentReasonLabel: 'ပြင်ဆင်ရသည့် အကြောင်းအရင်း',
-    reasonCountCorrection: 'စာရင်းတိုက်ဆိုင်ပြင်ဆင်မှု',
-    reasonDamage: 'ပျက်စီးမှု',
-    reasonShrinkage: 'လျော့နည်းဆုံးရှုံးမှု',
-    reasonOpening: 'စဖွင့်လက်ကျန်',
-    quantityDeltaLabel: 'ပြောင်းလဲမည့် အရေအတွက်',
-    quantityDeltaHint: 'နှုတ်ရန် -2 သို့မဟုတ် ပေါင်းရန် 10 ဟု ထည့်ပါ',
-    nonZeroQtyError: 'သုညမဟုတ်သော ပြင်ဆင်မှုအရေအတွက် ထည့်ပါ',
-    unitCostLabel: 'တစ်ခုချင်း ကုန်ကျစရိတ်',
-    unitCostHint: 'အပေါင်းလက်ကျန် ထည့်ပါက မဖြစ်မနေ လိုအပ်သည်',
-    unitCostPositiveError: 'အပေါင်းလက်ကျန် ထည့်သွင်းရာတွင် ကုန်ကျစရိတ် လိုအပ်ပါသည်',
-    notesOptionalLabel: 'မှတ်ချက် (မထည့်လည်းရသည်)',
-    notesAdjustmentHint: 'စင်ပေါ်ပြန်ရေတွက်ခြင်း သို့မဟုတ် ထုပ်ပိုးမှုပျက်စီးခြင်း',
-    submitLabel: 'တင်သွင်းမည်',
-    unableAdjustStock: 'ကုန်လက်ကျန် ပြင်ဆင်၍ မရပါ။ ထပ်မံကြိုးစားပါ။',
-    loadingTenantInvoices: 'ဆိုင်ဘောင်ချာများ ဖွင့်နေသည်...',
-    noStaffInvoicesTitle: 'ဘောင်ချာ မတွေ့ပါ',
-    noStaffInvoicesMessage: 'ဤစစ်ထုတ်မှုနှင့် ကိုက်ညီသော ဘောင်ချာများ ဤနေရာတွင် ပေါ်လာပါမည်။',
-    staffInvoiceDetailTitle: 'ဝန်ထမ်း ဘောင်ချာ အသေးစိတ်',
-    loadingInvoice: 'ဘောင်ချာ ဖွင့်နေသည်...',
-    voidReasonPrefix: 'ပယ်ဖျက်ရသည့် အကြောင်း',
-    noStaffLinesMessage: 'ဤဘောင်ချာအတွက် ပစ္စည်းခွဲစာရင်း မရှိပါ။',
-    loadingIssuedReceipts: 'ထုတ်ပေးပြီး ငွေလက်ခံဖြတ်ပိုင်းများ ဖွင့်နေသည်...',
-    noStaffReceiptsTitle: 'ငွေလက်ခံဖြတ်ပိုင်း မရှိသေးပါ',
-    noStaffReceiptsMessage:
-        'ဖောက်သည်ထံ ထုတ်ပေးပြီးသော ငွေလက်ခံဖြတ်ပိုင်းများ ဤနေရာတွင် ပေါ်လာပါမည်။',
-    staffReceiptDetailTitle: 'ဝန်ထမ်း ငွေလက်ခံ အသေးစိတ်',
-    loadingReceipt: 'ဖြတ်ပိုင်း ဖွင့်နေသည်...',
-    methodShortLabel: 'နည်းလမ်း',
-    amountShortLabel: 'ပမာဏ',
-    noAllocationsTitle: 'ချိတ်ဆက်မှု မရှိပါ',
-    noStaffAllocationsMessage: 'ဤငွေလက်ခံဖြတ်ပိုင်းအတွက် ဘောင်ချာချိတ်ဆက်မှု မရှိပါ။',
-    unexpectedCartCalcError: 'ဈေးခြင်း စုစုပေါင်း ပြန်တွက်၍ မရပါ။',
-    walkInMustTenderError: 'လက်ငင်းဝယ်သူများသည် ငွေရှင်းချိန်တွင် ငွေပေးချေရပါမည်။',
-    offlineQueuedInfo: 'အော့ဖ်လိုင်းမုဒ် - Idempotency-Key မူရင်းအတိုင်း ထိန်းသိမ်း၍ အရောင်းကို စောင့်ဆိုင်းစာရင်းသို့ သိမ်းပြီးပါပြီ။',
-    unexpectedCheckoutError: 'ငွေရှင်းရာတွင် မမျှော်လင့်သော အမှားဖြစ်ပွားပါသည်။ ထပ်စမ်းကြည့်ပါ။',
-    unexpectedQueueSyncError: 'စောင့်ဆိုင်းအရောင်း ပို့ရာတွင် မမျှော်လင့်သော အမှားဖြစ်ပွားပါသည်။',
-    checkoutCompletedPrefix: 'အရောင်းပြီးမြောက်ပါပြီ',
-    updatedStockPrefix: 'ကုန်လက်ကျန် ပြင်ဆင်ပြီးပါပြီ -',
-    syncedQueuedPrefix: 'စောင့်ဆိုင်းအရောင်း',
     serverAndErrorLogsLabel: 'ဆာဗာနှင့် အမှားမှတ်တမ်းများ',
     viewErrorLogsAndServerSettings: 'အမှားမှတ်တမ်းနှင့် ဆာဗာဆက်တင် ကြည့်ရန်',
     diagnosticsTitle: 'စစ်ဆေးချက်နှင့် ဆာဗာမှတ်တမ်းများ',
     serverConnectionTitle: 'စမ်းသပ်ဆာဗာ ချိတ်ဆက်မှု',
     activeServerUrlLabel: 'လက်ရှိ ဆာဗာလိပ်စာ',
+    configuredTenantCodeLabel: 'သတ်မှတ်ထားသော ဆိုင်ကုဒ်',
     serverUrlInputLabel: 'ဆာဗာလိပ်စာ',
     serverUrlHint: 'http://192.168.100.43:4000',
     serverUrlLanHelper: 'Wi-Fi ဖြင့် စမ်းသပ်သော ဖုန်းများသည် ကွန်ပျူတာ၏ LAN IP (ဥပမာ - http://192.168.100.43:4000) ကို ထည့်သုံးပါ။',
@@ -1372,25 +720,9 @@ class AppL10n {
     logsClearedMessage: 'မှတ်တမ်းများကို ရှင်းလင်းပြီးပါပြီ။',
     noLogsTitle: 'မှတ်တမ်း မရှိသေးပါ',
     noLogsMessage: 'ကွန်ရက်တောင်းဆိုမှုများ၊ အမှားများနှင့် စစ်ဆေးချက်များ ဤနေရာတွင် ပေါ်လာပါမည်။',
-    loginBrandSubtitle: 'လျှပ်စစ်နှင့် အီလက်ထရောနစ် လက်လီစီမံခန့်ခွဲမှု',
-    workspaceLiveTagHint: 'ပင်မဆိုင် စာရင်းအစစ် — ဖောက်သည်လက်ကျန်နှင့် အရောင်းအစစ်များ',
-    workspaceTestTagHint: 'စမ်းသပ်လုပ်ငန်းခွင် — LIVE စာရင်းကို မထိခိုက်ဘဲ စမ်းသပ်နိုင်သည်',
-    allCategoriesFilter: 'အားလုံး',
-    branchAndCustomerLabel: 'ဆိုင်ခွဲနှင့် ဖောက်သည်',
-    changeContextLabel: 'ပြောင်းမည်',
-    reviewAndCheckoutLabel: 'စစ်ဆေးပြီး ငွေရှင်းမည်',
-    posCheckoutSheetTitle: 'အရောင်းစစ်ဆေးပြီး ငွေရှင်းမည်',
-    clearCartConfirmTitle: 'ဈေးခြင်းကို ရှင်းမည်လား?',
-    clearCartConfirmMessage: 'လက်ရှိ ဈေးခြင်းထဲမှ ပစ္စည်းအားလုံးကို ဖယ်ရှားမည်လား?',
-    completeSaleLabel: 'အရောင်းအတည်ပြုမည်',
-    shopWalletReceiverTitle: 'ဆိုင် ဒစ်ဂျစ်တယ်ငွေလက်ခံအကောင့်များ',
+    loginBrandSubtitle: 'လျှပ်စစ်နှင့် အီလက်ထရောနစ် ဖောက်သည် ပေါ်တယ်',
     kbzPayLabel: 'KBZPay',
     wavePayLabel: 'WavePay',
-    cashTenderedOptionalLabel: 'လက်ခံရရှိငွေ (မထည့်လည်းရသည်)',
-    cashTenderedHint: 'ဖောက်သည်ပေးသည့် ငွေပမာဏ ထည့်ပါ',
-    exactAmountLabel: 'အတိအကျ',
-    changeDueLabel: 'ပြန်အမ်းငွေ',
-    balanceShortfallLabel: 'လိုအပ်နေသေးသည့် ငွေ',
     balanceSettledStatus: 'အကြွေးရှင်းပြီး',
     balanceDueStatus: 'ပေးချေရန်ကျန်',
     reviewInvoicesAction: 'မပေးရသေးသော ဘောင်ချာများ ကြည့်ရန်',
@@ -1398,8 +730,6 @@ class AppL10n {
     shopPhoneLabel: 'ဆိုင်ဖုန်း',
     shopAddressLabel: 'ဆိုင်လိပ်စာ',
     walletInfoTitle: 'လက်ခံသော အီးပိုက်ဆံအိတ်များ',
-    projectedOnHandLabel: 'ပြင်ဆင်ပြီး လက်ကျန်',
-    viewQueueLabel: 'စာရင်းကြည့်မည်',
     creditUtilizationLabel: 'အကြွေးသုံးစွဲမှု',
   );
 }

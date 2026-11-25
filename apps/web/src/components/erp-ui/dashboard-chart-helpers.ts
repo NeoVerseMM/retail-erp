@@ -1,4 +1,4 @@
-import { addMoney, compareDecimal, toDecimal } from "@retail-erp/shared-utils";
+import { addMoney, compareDecimal, MONEY_SCALE, toDecimal } from "@retail-erp/shared-utils";
 
 export type TrendGranularity = "DAILY" | "WEEKLY" | "MONTHLY";
 
@@ -112,9 +112,9 @@ export function aggregateTrendPoints(
       date: point.date,
       label: point.date.slice(5),
       rangeLabel: point.date,
-      netSales: safeDecimal(point.netSales).toFixed(4),
-      collectedPayments: safeDecimal(point.collectedPayments).toFixed(4),
-      expenses: safeDecimal(point.expenses).toFixed(4),
+      netSales: safeDecimal(point.netSales).toFixed(MONEY_SCALE),
+      collectedPayments: safeDecimal(point.collectedPayments).toFixed(MONEY_SCALE),
+      expenses: safeDecimal(point.expenses).toFixed(MONEY_SCALE),
     }));
   }
 
@@ -133,9 +133,9 @@ export function aggregateTrendPoints(
   for (const point of ordered) {
     const key = granularity === "WEEKLY" ? getIsoWeekMonday(point.date) : point.date.slice(0, 7);
     const existing = buckets.get(key);
-    const salesVal = safeDecimal(point.netSales).toFixed(4);
-    const collectionsVal = safeDecimal(point.collectedPayments).toFixed(4);
-    const expensesVal = safeDecimal(point.expenses).toFixed(4);
+    const salesVal = safeDecimal(point.netSales).toFixed(MONEY_SCALE);
+    const collectionsVal = safeDecimal(point.collectedPayments).toFixed(MONEY_SCALE);
+    const expensesVal = safeDecimal(point.expenses).toFixed(MONEY_SCALE);
 
     if (!existing) {
       buckets.set(key, {
@@ -148,9 +148,13 @@ export function aggregateTrendPoints(
       });
     } else {
       existing.lastDate = point.date;
-      existing.netSales = addMoney(existing.netSales, salesVal, 4);
-      existing.collectedPayments = addMoney(existing.collectedPayments, collectionsVal, 4);
-      existing.expenses = addMoney(existing.expenses, expensesVal, 4);
+      existing.netSales = addMoney(existing.netSales, salesVal, MONEY_SCALE);
+      existing.collectedPayments = addMoney(
+        existing.collectedPayments,
+        collectionsVal,
+        MONEY_SCALE,
+      );
+      existing.expenses = addMoney(existing.expenses, expensesVal, MONEY_SCALE);
     }
   }
 
@@ -184,27 +188,27 @@ export function buildPaymentMixSlices(
   readonly slices: readonly PaymentMixSlice[];
 } {
   const aggregatedByMethod = new Map<string, { amount: string; count: number }>();
-  let totalAmount = "0.0000";
+  let totalAmount = "0.00";
   let totalCount = 0;
 
   for (const item of paymentMix) {
     const dec = safeDecimal(item.amount);
-    const safeAmount = dec.gt(0) ? dec.toFixed(4) : "0.0000";
+    const safeAmount = dec.gt(0) ? dec.toFixed(MONEY_SCALE) : "0.00";
     const existing = aggregatedByMethod.get(item.method);
     if (existing) {
-      existing.amount = addMoney(existing.amount, safeAmount, 4);
+      existing.amount = addMoney(existing.amount, safeAmount, MONEY_SCALE);
       existing.count += item.count;
     } else {
       aggregatedByMethod.set(item.method, { amount: safeAmount, count: item.count });
     }
-    totalAmount = addMoney(totalAmount, safeAmount, 4);
+    totalAmount = addMoney(totalAmount, safeAmount, MONEY_SCALE);
     totalCount += item.count;
   }
 
   const totalDec = safeDecimal(totalAmount);
   if (!totalDec.gt(0)) {
     return {
-      totalAmount: "0.0000",
+      totalAmount: "0.00",
       totalCount,
       slices: [],
     };
@@ -215,7 +219,7 @@ export function buildPaymentMixSlices(
 
   for (const canonical of CANONICAL_PAYMENT_METHOD_COLORS) {
     seen.add(canonical.method);
-    const entry = aggregatedByMethod.get(canonical.method) ?? { amount: "0.0000", count: 0 };
+    const entry = aggregatedByMethod.get(canonical.method) ?? { amount: "0.00", count: 0 };
     const percent = safeDecimal(entry.amount).div(totalDec).mul(100).toDecimalPlaces(1).toFixed(1);
     slices.push({
       method: canonical.method,

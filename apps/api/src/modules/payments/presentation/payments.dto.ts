@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { MONEY_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Type } from "class-transformer";
 import {
   ArrayMinSize,
@@ -23,7 +24,7 @@ import type {
   PaymentStatusValue,
 } from "../domain/payment-allocator.js";
 
-const DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
+const DECIMAL_PATTERN = MONEY_INPUT_PATTERN;
 
 export const CUSTOMER_PAYMENT_METHODS: readonly CustomerPaymentMethodValue[] = [
   "CASH",
@@ -64,10 +65,10 @@ export class PaymentAllocationRequestDto {
   @IsUUID()
   readonly invoiceId!: string;
 
-  @ApiProperty({ example: "50000.0000" })
+  @ApiProperty({ example: "50000.00" })
   @IsString()
   @Matches(DECIMAL_PATTERN, {
-    message: "amount must be a positive decimal with up to 4 fractional digits.",
+    message: "amount must be a positive decimal with up to 2 fractional digits.",
   })
   readonly amount!: string;
 }
@@ -85,10 +86,10 @@ export class CreatePaymentDto {
   @IsIn(CUSTOMER_PAYMENT_METHODS)
   readonly paymentMethod!: CustomerPaymentMethodValue;
 
-  @ApiProperty({ example: "50000.0000" })
+  @ApiProperty({ example: "50000.00" })
   @IsString()
   @Matches(DECIMAL_PATTERN, {
-    message: "amount must be a positive decimal with up to 4 fractional digits.",
+    message: "amount must be a positive decimal with up to 2 fractional digits.",
   })
   readonly amount!: string;
 
@@ -147,7 +148,7 @@ export class PaymentAllocationItemDto {
   @ApiPropertyOptional({ example: "INV-2026-00001", nullable: true })
   readonly invoiceNumber!: string | null;
 
-  @ApiProperty({ example: "50000.0000" })
+  @ApiProperty({ example: "50000.00" })
   readonly allocatedAmount!: string;
 
   @ApiPropertyOptional({ format: "date-time", nullable: true })
@@ -188,10 +189,10 @@ export class PaymentItemDto {
   @ApiProperty({ enum: CUSTOMER_PAYMENT_METHODS })
   readonly paymentMethod!: CustomerPaymentMethodValue;
 
-  @ApiProperty({ example: "50000.0000" })
+  @ApiProperty({ example: "50000.00" })
   readonly amount!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly unallocatedAmount!: string;
 
   @ApiProperty({ enum: PAYMENT_STATUSES })

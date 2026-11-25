@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import type { ImportBatch as PrismaImportBatch, Prisma } from "../../../generated/prisma/client.js";
+import type {
+  ImportBatch as PrismaImportBatch,
+  Prisma,
+} from "../../../generated/prisma-business/client.js";
 import type {
   ImportBatchRecord,
   ImportBatchRepositoryPort,

@@ -3,6 +3,7 @@ import {
   compareDecimal,
   formatInvoiceDescriptionSnapshot,
   normalizeOptionalBilingualText,
+  roundCost,
   roundMoney,
   roundQuantity,
   toDecimal,
@@ -157,13 +158,16 @@ function assertPermissionForImportType(
   }
 }
 
-function parseStrictNonNegativeDecimal(raw: string): string | null {
+function parseStrictNonNegativeDecimal(raw: string, maxScale?: number): string | null {
   if (!raw || raw.startsWith("=")) {
     return null;
   }
   try {
     const dec = toDecimal(raw);
     if (!dec.isFinite() || dec.isNegative()) {
+      return null;
+    }
+    if (maxScale !== undefined && (dec.decimalPlaces() ?? 0) > maxScale) {
       return null;
     }
     return dec.toString();
@@ -533,34 +537,34 @@ export class ImportsService {
           });
           continue;
         }
-        const priceValid = parseStrictNonNegativeDecimal(priceRaw);
+        const priceValid = parseStrictNonNegativeDecimal(priceRaw, 2);
         if (priceValid === null) {
           errors.push({
             rowNumber: row.rowNumber,
             field: "default_selling_price",
-            message: "default_selling_price must be a non-negative decimal.",
+            message: "default_selling_price must be a non-negative decimal with up to 2 decimals.",
           });
           continue;
         }
 
         const taxRaw = row.cells["tax_rate"]?.trim() || "0";
-        const taxValid = parseStrictNonNegativeDecimal(taxRaw);
+        const taxValid = parseStrictNonNegativeDecimal(taxRaw, 2);
         if (taxValid === null || compareDecimal(taxValid, "100") > 0) {
           errors.push({
             rowNumber: row.rowNumber,
             field: "tax_rate",
-            message: "tax_rate must be between 0 and 100.",
+            message: "tax_rate must be between 0 and 100 with up to 2 decimals.",
           });
           continue;
         }
 
         const reorderRaw = row.cells["reorder_level"]?.trim() || "0";
-        const reorderValid = parseStrictNonNegativeDecimal(reorderRaw);
+        const reorderValid = parseStrictNonNegativeDecimal(reorderRaw, 1);
         if (reorderValid === null) {
           errors.push({
             rowNumber: row.rowNumber,
             field: "reorder_level",
-            message: "reorder_level must be non-negative.",
+            message: "reorder_level must be non-negative with up to 1 decimal.",
           });
           continue;
         }
@@ -623,10 +627,10 @@ export class ImportsService {
           baseUnitId: unit.id,
           categoryId,
           brandId,
-          defaultSellingPrice: roundMoney(priceValid, 4),
+          defaultSellingPrice: roundMoney(priceValid, 2),
           taxRate: roundMoney(taxValid, 2),
           isTaxExempt: exemptRaw === "true" || exemptRaw === "1" || exemptRaw === "yes",
-          reorderLevel: roundQuantity(reorderValid, 4),
+          reorderLevel: roundQuantity(reorderValid, 1),
         } satisfies NormalizedProductRow);
       }
       return { normalizedRows, errors };
@@ -669,12 +673,12 @@ export class ImportsService {
           continue;
         }
 
-        const qtyValid = parseStrictNonNegativeDecimal(row.cells["quantity"] ?? "");
+        const qtyValid = parseStrictNonNegativeDecimal(row.cells["quantity"] ?? "", 1);
         if (qtyValid === null || compareDecimal(qtyValid, "0") <= 0) {
           errors.push({
             rowNumber: row.rowNumber,
             field: "quantity",
-            message: "quantity must be a positive decimal.",
+            message: "quantity must be a positive decimal with up to 1 decimal.",
           });
           continue;
         }
@@ -687,12 +691,12 @@ export class ImportsService {
           continue;
         }
 
-        const costValid = parseStrictNonNegativeDecimal(row.cells["unit_cost"] ?? "");
+        const costValid = parseStrictNonNegativeDecimal(row.cells["unit_cost"] ?? "", 4);
         if (costValid === null) {
           errors.push({
             rowNumber: row.rowNumber,
             field: "unit_cost",
-            message: "unit_cost must be a non-negative decimal.",
+            message: "unit_cost must be a non-negative decimal with up to 4 decimals.",
           });
           continue;
         }
@@ -701,8 +705,8 @@ export class ImportsService {
           rowNumber: row.rowNumber,
           branchId: branch.id,
           productId: product.id,
-          quantity: roundQuantity(qtyValid, 4),
-          unitCost: roundMoney(costValid, 4),
+          quantity: roundQuantity(qtyValid, 1),
+          unitCost: roundCost(costValid, 4),
         } satisfies NormalizedOpeningStockRow);
       }
       return { normalizedRows, errors };
@@ -737,16 +741,16 @@ export class ImportsService {
         const creditRaw = row.cells["credit_limit"]?.trim() ?? "";
         let creditLimit: string | null = null;
         if (creditRaw) {
-          const validCredit = parseStrictNonNegativeDecimal(creditRaw);
+          const validCredit = parseStrictNonNegativeDecimal(creditRaw, 2);
           if (validCredit === null) {
             errors.push({
               rowNumber: row.rowNumber,
               field: "credit_limit",
-              message: "credit_limit must be non-negative.",
+              message: "credit_limit must be non-negative with up to 2 decimals.",
             });
             continue;
           }
-          creditLimit = roundMoney(validCredit, 4);
+          creditLimit = roundMoney(validCredit, 2);
         }
 
         const rawEmail = row.cells["email"]?.trim().toLowerCase() ?? "";
@@ -905,12 +909,12 @@ export class ImportsService {
       const descriptionSnapshot =
         sanitizeTextCell(row.cells["description"] ?? "") || defaultDesc || "Historical Paper Line";
 
-      const qtyValid = parseStrictNonNegativeDecimal(row.cells["quantity"] ?? "");
+      const qtyValid = parseStrictNonNegativeDecimal(row.cells["quantity"] ?? "", 1);
       if (qtyValid === null || compareDecimal(qtyValid, "0") <= 0) {
         errors.push({
           rowNumber: row.rowNumber,
           field: "quantity",
-          message: "quantity must be a positive decimal.",
+          message: "quantity must be a positive decimal with up to 1 decimal.",
         });
         continue;
       }
@@ -923,23 +927,23 @@ export class ImportsService {
         continue;
       }
 
-      const priceValid = parseStrictNonNegativeDecimal(row.cells["unit_price"] ?? "");
+      const priceValid = parseStrictNonNegativeDecimal(row.cells["unit_price"] ?? "", 2);
       if (priceValid === null) {
         errors.push({
           rowNumber: row.rowNumber,
           field: "unit_price",
-          message: "unit_price must be a non-negative decimal.",
+          message: "unit_price must be a non-negative decimal with up to 2 decimals.",
         });
         continue;
       }
 
       const paidRaw = row.cells["paid_total"]?.trim() || "0";
-      const paidValid = parseStrictNonNegativeDecimal(paidRaw);
+      const paidValid = parseStrictNonNegativeDecimal(paidRaw, 2);
       if (paidValid === null) {
         errors.push({
           rowNumber: row.rowNumber,
           field: "paid_total",
-          message: "paid_total must be a non-negative decimal.",
+          message: "paid_total must be a non-negative decimal with up to 2 decimals.",
         });
         continue;
       }
@@ -947,12 +951,12 @@ export class ImportsService {
       const taxRaw = row.cells["tax_rate"]?.trim() ?? "";
       let taxRate: string | undefined;
       if (taxRaw) {
-        const validTax = parseStrictNonNegativeDecimal(taxRaw);
+        const validTax = parseStrictNonNegativeDecimal(taxRaw, 2);
         if (validTax === null || compareDecimal(validTax, "100") > 0) {
           errors.push({
             rowNumber: row.rowNumber,
             field: "tax_rate",
-            message: "tax_rate must be between 0 and 100.",
+            message: "tax_rate must be between 0 and 100 with up to 2 decimals.",
           });
           continue;
         }
@@ -961,7 +965,7 @@ export class ImportsService {
 
       const notes = row.cells["notes"]?.trim() ? sanitizeTextCell(row.cells["notes"]!) : null;
       const issuedAtIso = issuedDate.toISOString();
-      const paidTotalNorm = roundMoney(paidValid, 4);
+      const paidTotalNorm = roundMoney(paidValid, 2);
 
       const seenHeader = headerByOriginalInvoiceNo.get(originalInvoiceNumber);
       if (seenHeader) {
@@ -999,8 +1003,8 @@ export class ImportsService {
         productId,
         descriptionSnapshot,
         unitId: unit.id,
-        quantity: roundQuantity(qtyValid, 4),
-        unitPrice: roundMoney(priceValid, 4),
+        quantity: roundQuantity(qtyValid, 1),
+        unitPrice: roundMoney(priceValid, 2),
         ...(taxRate !== undefined ? { taxRate } : {}),
       } satisfies NormalizedHistoricalInvoiceRow);
     }

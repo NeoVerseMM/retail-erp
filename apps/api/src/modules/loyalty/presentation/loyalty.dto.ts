@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { MONEY_INPUT_PATTERN, PERCENT_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Type } from "class-transformer";
 import {
   IsBoolean,
@@ -58,10 +59,10 @@ export class CreateLoyaltyRuleDto {
   @IsEnum(["EARN_ON_PAID", "REDEEM_VALUE", "BONUS"])
   ruleType!: LoyaltyRuleTypeValue;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   @TrimString()
   @IsString()
-  @Matches(UNSIGNED_DECIMAL_PATTERN)
+  @Matches(MONEY_INPUT_PATTERN)
   minEligibleAmount!: string;
 
   @ApiProperty({ example: "0.0100" })
@@ -73,7 +74,7 @@ export class CreateLoyaltyRuleDto {
   @ApiProperty({ example: "50.00" })
   @TrimString()
   @IsString()
-  @Matches(/^\d+(\.\d{1,2})?$/)
+  @Matches(PERCENT_INPUT_PATTERN)
   maxRedeemPercent!: string;
 
   @ApiProperty({ default: true })
@@ -86,7 +87,7 @@ export class UpdateLoyaltyRuleDto {
   @IsOptional()
   @TrimString()
   @IsString()
-  @Matches(UNSIGNED_DECIMAL_PATTERN)
+  @Matches(MONEY_INPUT_PATTERN)
   minEligibleAmount?: string;
 
   @ApiPropertyOptional()
@@ -100,7 +101,7 @@ export class UpdateLoyaltyRuleDto {
   @IsOptional()
   @TrimString()
   @IsString()
-  @Matches(/^\d+(\.\d{1,2})?$/)
+  @Matches(PERCENT_INPUT_PATTERN)
   maxRedeemPercent?: string;
 
   @ApiPropertyOptional()

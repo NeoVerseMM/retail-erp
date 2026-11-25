@@ -1,0 +1,36 @@
+import { config as loadEnv } from "dotenv";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "prisma/config";
+
+const currentDir = dirname(fileURLToPath(import.meta.url));
+loadEnv({ path: resolve(currentDir, "../../../.env") });
+loadEnv({ path: resolve(currentDir, "../.env") });
+
+const nodeEnv = process.env["NODE_ENV"] ?? "development";
+const isLocalValidationEnv = nodeEnv !== "production" && nodeEnv !== "staging" && nodeEnv !== "uat";
+
+const directDatabaseUrl =
+  process.env["BUSINESS_DIRECT_DATABASE_URL"] ??
+  (isLocalValidationEnv
+    ? "postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstardev"
+    : undefined);
+
+if (!directDatabaseUrl) {
+  throw new Error(
+    "BUSINESS_DIRECT_DATABASE_URL (migrator role) must be configured before running Business Prisma migrations or validation in uat/staging/production.",
+  );
+}
+
+const shadowDatabaseUrl = process.env["BUSINESS_SHADOW_DATABASE_URL"];
+
+export default defineConfig({
+  schema: resolve(currentDir, "business/schema.prisma"),
+  migrations: {
+    path: resolve(currentDir, "business/migrations"),
+  },
+  datasource: {
+    url: directDatabaseUrl,
+    ...(shadowDatabaseUrl ? { shadowDatabaseUrl } : {}),
+  },
+});

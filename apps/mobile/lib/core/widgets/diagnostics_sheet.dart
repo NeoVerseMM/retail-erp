@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../config/server_url_controller.dart';
+import '../di/core_providers.dart';
 import '../l10n/app_l10n.dart';
 import '../logging/app_logger.dart';
 import '../theme/app_theme.dart';
@@ -135,6 +136,7 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
     final colors = context.appColors;
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
+    final config = ref.watch(appConfigProvider);
     final serverState = ref.watch(serverUrlControllerProvider);
     final entries = ref.watch(appLogEntriesProvider);
 
@@ -190,6 +192,14 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
                     serverState.activeUrl,
                     style: AppTypography.bodyStrong(
                       colors.textPrimary,
+                      myanmar: isMyanmar,
+                    ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '${l10n.configuredTenantCodeLabel}: ${config.tenantCode}',
+                    style: AppTypography.caption(
+                      colors.textSecondary,
                       myanmar: isMyanmar,
                     ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                   ),

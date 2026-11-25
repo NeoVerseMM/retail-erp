@@ -12,6 +12,7 @@ import {
   AccountLockedDomainError,
   ForbiddenDomainError,
   UnauthorizedDomainError,
+  ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import { normalizePhone } from "../../../common/domain/phone.util.js";
 import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
@@ -83,8 +84,7 @@ export interface AuthSessionResult {
   readonly refreshCookieMaxAgeMs: number;
   readonly expiresInSeconds: number;
   readonly audience: "retail-erp:staff" | "retail-erp:portal" | "retail-erp:platform";
-  readonly actorType: "STAFF" | "PRE_TENANT_STAFF" | "CUSTOMER" | "PLATFORM";
-  readonly requiresTenantSelection: boolean;
+  readonly actorType: "STAFF" | "CUSTOMER" | "PLATFORM";
   readonly user: {
     readonly id: string;
     readonly email: string | null;
@@ -159,20 +159,34 @@ export class AuthService {
   }
 
   async staffLogin(input: {
+    readonly domainCode?: string;
     readonly email: string;
     readonly password: string;
     readonly surface: "staff" | "platform";
-    readonly tenantSlug?: string;
     readonly mfaCode?: string;
   }): Promise<AuthSessionResult> {
     const email = input.email.trim().toLowerCase();
+    const normalizedDomainCode = input.domainCode?.trim().toUpperCase() ?? "";
     const requestId = this.getRequestId();
     const correlation = requestCorrelationStorage.getStore();
+
+    if (input.surface !== "platform" && normalizedDomainCode.length === 0) {
+      throw new ValidationDomainError(
+        "Domain code is required for staff sign-in.",
+        "DOMAIN_CODE_REQUIRED",
+      );
+    }
+
     const user = await this.authRepo.findStaffUserByEmail(email);
 
     if (!user) {
       await this.passwordHasher.hashSecret(input.password);
-      throw new UnauthorizedDomainError("Invalid email or password.", "INVALID_CREDENTIALS");
+      throw new UnauthorizedDomainError(
+        input.surface === "platform"
+          ? "Invalid email or password."
+          : "Invalid domain code, email, or password.",
+        "INVALID_CREDENTIALS",
+      );
     }
 
     if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
@@ -198,7 +212,12 @@ export class AuthService {
           );
         }
       }
-      throw new UnauthorizedDomainError("Invalid email or password.", "INVALID_CREDENTIALS");
+      throw new UnauthorizedDomainError(
+        input.surface === "platform"
+          ? "Invalid email or password."
+          : "Invalid domain code, email, or password.",
+        "INVALID_CREDENTIALS",
+      );
     }
 
     if (input.surface === "platform") {
@@ -273,7 +292,6 @@ export class AuthService {
         expiresInSeconds: this.accessTtlSeconds,
         audience: "retail-erp:platform",
         actorType: "PLATFORM",
-        requiresTenantSelection: false,
         user: {
           id: user.id,
           email: user.email,
@@ -288,113 +306,32 @@ export class AuthService {
       };
     }
 
-    await this.authRepo.resetStaffFailedLogin(user.id);
+    const tenant = await this.authRepo.findTenantByDomainCode(normalizedDomainCode);
+    const selectedMembership = tenant
+      ? user.memberships.find((m) => m.tenantId === tenant.id && m.status === "ACTIVE")
+      : undefined;
 
-    const activeMemberships = user.memberships.filter(
-      (m) => m.status === "ACTIVE" && !m.isArchivedWorkspace,
-    );
-    if (input.tenantSlug) {
-      const targetSlug = input.tenantSlug.trim().toLowerCase();
-      if (
-        user.memberships.some(
-          (m) => m.status === "ACTIVE" && m.tenantSlug === targetSlug && m.isArchivedWorkspace,
-        )
-      ) {
-        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
-      }
-    }
-
-    if (activeMemberships.length === 0) {
-      if (user.memberships.some((m) => m.status === "ACTIVE" && m.isArchivedWorkspace)) {
-        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
-      }
-      throw new ForbiddenDomainError(
-        "No active tenant membership found for this user.",
-        "NO_ACTIVE_MEMBERSHIP",
+    if (!tenant || !selectedMembership) {
+      throw new UnauthorizedDomainError(
+        "Invalid domain code, email, or password.",
+        "INVALID_CREDENTIALS",
       );
     }
 
-    const preferences = await this.resolveStaffPreferences(user);
+    await this.authRepo.resetStaffFailedLogin(user.id);
 
-    let selectedMembership: StaffMembershipSummary | undefined;
-    if (input.tenantSlug) {
-      const targetSlug = input.tenantSlug.trim().toLowerCase();
-      selectedMembership = activeMemberships.find((m) => m.tenantSlug === targetSlug);
-      if (!selectedMembership) {
-        throw new ForbiddenDomainError(
-          "User does not have an active membership for the requested shop.",
-          "MEMBERSHIP_NOT_FOUND",
-        );
-      }
-    } else if (activeMemberships.length === 1) {
-      selectedMembership = activeMemberships[0];
-    } else {
-      const firstOrgGroup = activeMemberships[0]?.organizationGroupSlug ?? null;
-      const sameOrganization =
-        firstOrgGroup !== null &&
-        firstOrgGroup.trim().length > 0 &&
-        activeMemberships.every((m) => m.organizationGroupSlug === firstOrgGroup);
-
-      if (sameOrganization) {
-        selectedMembership =
-          activeMemberships.find((m) => m.workspaceMode === preferences.defaultWorkspaceMode) ??
-          activeMemberships.find((m) => m.workspaceMode === "LIVE") ??
-          activeMemberships[0];
-      }
-    }
-
-    if (!selectedMembership) {
-      const rawRefresh = this.passwordHasher.generateOpaqueToken(48);
-      await this.authRepo.createStaffRefreshToken({
-        id: uuidv7(),
-        userId: user.id,
-        tenantId: null,
-        actorAudience: "STAFF",
-        tokenFamilyId: uuidv7(),
-        tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
-        expiresAt: new Date(Date.now() + this.refreshTtlMs),
-      });
-
-      const accessToken = await this.signAccessToken({
-        sub: user.id,
-        aud: "retail-erp:staff",
-        actorType: "PRE_TENANT_STAFF",
-        jti: uuidv7(),
-      });
-
-      return {
-        accessToken,
-        refreshToken: rawRefresh,
-        csrfToken: this.passwordHasher.generateOpaqueToken(32),
-        refreshCookieMaxAgeMs: this.refreshTtlMs,
-        expiresInSeconds: this.accessTtlSeconds,
-        audience: "retail-erp:staff",
-        actorType: "PRE_TENANT_STAFF",
-        requiresTenantSelection: true,
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          platformRole: user.platformRole,
-        },
-        tenant: null,
-        customer: null,
-        memberships: activeMemberships,
-        permissions: [],
-        preferences,
-      };
-    }
-
-    if (selectedMembership.isArchivedWorkspace) {
+    if (tenant.isArchivedWorkspace || selectedMembership.isArchivedWorkspace) {
       throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
     }
 
-    if (selectedMembership.tenantStatus === "SUSPENDED") {
+    if (tenant.status === "SUSPENDED" || selectedMembership.tenantStatus === "SUSPENDED") {
       throw new ForbiddenDomainError(
         "This tenant account is currently suspended.",
         "TENANT_SUSPENDED",
       );
     }
+
+    const preferences = await this.resolveStaffPreferences(user);
 
     return this.buildStaffTenantSession({
       user: {
@@ -404,80 +341,36 @@ export class AuthService {
         platformRole: user.platformRole,
       },
       membership: selectedMembership,
-      memberships: activeMemberships,
+      memberships: [selectedMembership],
       preferences,
       requestId,
       auditAction: "STAFF_LOGIN_SUCCEEDED",
     });
   }
 
-  async listStaffMemberships(userId: string): Promise<readonly StaffMembershipSummary[]> {
+  async listStaffMemberships(
+    userId: string,
+    tenantId?: string,
+  ): Promise<readonly StaffMembershipSummary[]> {
     const user = await this.authRepo.findStaffUserById(userId);
     if (!user || !user.isActive) {
       throw new UnauthorizedDomainError("User account is not active.", "INVALID_SESSION");
     }
-    return user.memberships.filter((m) => m.status === "ACTIVE" && !m.isArchivedWorkspace);
-  }
-
-  async switchStaffTenant(input: {
-    readonly userId: string;
-    readonly tenantId: string;
-  }): Promise<AuthSessionResult> {
-    const requestId = this.getRequestId();
-    const user = await this.authRepo.findStaffUserById(input.userId);
-    if (!user || !user.isActive) {
-      throw new UnauthorizedDomainError("User account is not active.", "INVALID_SESSION");
-    }
-
-    if (
-      user.memberships.some(
-        (m) => m.status === "ACTIVE" && m.tenantId === input.tenantId && m.isArchivedWorkspace,
-      )
-    ) {
-      throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
-    }
-
-    const activeMemberships = user.memberships.filter(
-      (m) => m.status === "ACTIVE" && !m.isArchivedWorkspace,
+    return user.memberships.filter(
+      (m) =>
+        m.status === "ACTIVE" && !m.isArchivedWorkspace && (!tenantId || m.tenantId === tenantId),
     );
-    const targetMembership = activeMemberships.find((m) => m.tenantId === input.tenantId);
-    if (!targetMembership) {
-      throw new ForbiddenDomainError(
-        "You do not belong to the requested tenant.",
-        "TENANT_ACCESS_DENIED",
-      );
-    }
-    if (targetMembership.tenantStatus === "SUSPENDED") {
-      throw new ForbiddenDomainError(
-        "This tenant account is currently suspended.",
-        "TENANT_SUSPENDED",
-      );
-    }
-
-    const preferences = await this.resolveStaffPreferences(user);
-
-    return this.buildStaffTenantSession({
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        platformRole: user.platformRole,
-      },
-      membership: targetMembership,
-      memberships: activeMemberships,
-      preferences,
-      requestId,
-      auditAction: "STAFF_TENANT_SWITCHED",
-    });
   }
 
   async portalLogin(input: {
-    readonly tenantSlug: string;
+    readonly tenantCode: string;
     readonly phone: string;
     readonly passcode: string;
   }): Promise<AuthSessionResult> {
     const requestId = this.getRequestId();
-    const tenant = await this.authRepo.findTenantBySlug(input.tenantSlug.trim().toLowerCase());
+    const tenant = await this.authRepo.findTenantByDomainCode(
+      input.tenantCode.trim().toUpperCase(),
+    );
     if (!tenant) {
       await this.passwordHasher.hashSecret(input.passcode);
       throw new UnauthorizedDomainError(
@@ -594,7 +487,6 @@ export class AuthService {
       expiresInSeconds: this.accessTtlSeconds,
       audience: "retail-erp:portal",
       actorType: "CUSTOMER",
-      requiresTenantSelection: false,
       user: {
         id: candidate.id,
         email: candidate.email,
@@ -731,28 +623,9 @@ export class AuthService {
       };
     }
 
-    const activeMemberships = user.memberships.filter(
-      (m) => m.status === "ACTIVE" && !m.isArchivedWorkspace,
+    const activeTenant = user.memberships.find(
+      (m) => m.tenantId === principal.tenantId && m.status === "ACTIVE" && !m.isArchivedWorkspace,
     );
-    if (principal.actorType === "PRE_TENANT_STAFF") {
-      return {
-        actorType: "PRE_TENANT_STAFF",
-        audience: "retail-erp:staff",
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          platformRole: user.platformRole,
-        },
-        tenant: null,
-        customer: null,
-        memberships: activeMemberships,
-        permissions: [],
-        preferences,
-      };
-    }
-
-    const activeTenant = activeMemberships.find((m) => m.tenantId === principal.tenantId);
     return {
       actorType: "STAFF",
       audience: "retail-erp:staff",
@@ -767,7 +640,7 @@ export class AuthService {
       branchId: principal.branchId,
       allowedBranchIds: principal.allowedBranchIds,
       maxDiscountPercent: principal.maxDiscountPercent,
-      memberships: activeMemberships,
+      memberships: activeTenant ? [activeTenant] : [],
       permissions: principal.permissions,
       preferences,
     };
@@ -834,7 +707,6 @@ export class AuthService {
         expiresInSeconds: this.accessTtlSeconds,
         audience: "retail-erp:platform",
         actorType: "PLATFORM",
-        requiresTenantSelection: false,
         user: {
           id: user.id,
           email: user.email,
@@ -849,38 +721,11 @@ export class AuthService {
       };
     }
 
-    const activeMemberships = user.memberships.filter(
-      (m) => m.status === "ACTIVE" && !m.isArchivedWorkspace,
-    );
     if (!membership) {
-      const accessToken = await this.signAccessToken({
-        sub: user.id,
-        aud: "retail-erp:staff",
-        actorType: "PRE_TENANT_STAFF",
-        jti: uuidv7(),
-      });
-
-      return {
-        accessToken,
-        refreshToken: nextRawRefresh,
-        csrfToken: this.passwordHasher.generateOpaqueToken(32),
-        refreshCookieMaxAgeMs: this.refreshTtlMs,
-        expiresInSeconds: this.accessTtlSeconds,
-        audience: "retail-erp:staff",
-        actorType: "PRE_TENANT_STAFF",
-        requiresTenantSelection: true,
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          platformRole: user.platformRole,
-        },
-        tenant: null,
-        customer: null,
-        memberships: activeMemberships,
-        permissions: [],
-        preferences,
-      };
+      throw new UnauthorizedDomainError(
+        "Tenant-scoped staff session is invalid or expired.",
+        "INVALID_REFRESH_TOKEN",
+      );
     }
 
     const authz = await this.authRepo.resolveStaffAuthorization(
@@ -907,7 +752,6 @@ export class AuthService {
       expiresInSeconds: this.accessTtlSeconds,
       audience: "retail-erp:staff",
       actorType: "STAFF",
-      requiresTenantSelection: false,
       user: {
         id: user.id,
         email: user.email,
@@ -919,7 +763,7 @@ export class AuthService {
       branchId: authz.branchId,
       allowedBranchIds: authz.allowedBranchIds,
       maxDiscountPercent: authz.maxDiscountPercent,
-      memberships: activeMemberships,
+      memberships: [membership],
       permissions: authz.permissions,
       preferences,
     };
@@ -986,7 +830,6 @@ export class AuthService {
       expiresInSeconds: this.accessTtlSeconds,
       audience: "retail-erp:portal",
       actorType: "CUSTOMER",
-      requiresTenantSelection: false,
       user: {
         id: identity.id,
         email: identity.email,
@@ -1064,7 +907,6 @@ export class AuthService {
       expiresInSeconds: this.accessTtlSeconds,
       audience: "retail-erp:staff",
       actorType: "STAFF",
-      requiresTenantSelection: false,
       user: input.user,
       tenant: toTenantSummary(input.membership),
       customer: null,
@@ -1174,6 +1016,7 @@ function toTenantSummary(m: StaffMembershipSummary): AuthTenantSummary {
   return {
     id: m.tenantId,
     slug: m.tenantSlug,
+    domainCode: m.tenantDomainCode,
     name: m.tenantName,
     nameSecondary: m.tenantNameSecondary,
     status: m.tenantStatus,
@@ -1189,6 +1032,7 @@ function toAuthTenantSummary(t: TenantSummaryRecord): AuthTenantSummary {
   return {
     id: t.id,
     slug: t.slug,
+    domainCode: t.domainCode,
     name: t.name,
     nameSecondary: t.nameSecondary,
     status: t.status,

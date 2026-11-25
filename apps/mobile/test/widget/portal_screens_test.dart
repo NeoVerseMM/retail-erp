@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:retail_erp_mobile/app.dart';
 import 'package:retail_erp_mobile/core/di/core_providers.dart';
-import 'package:retail_erp_mobile/core/offline/offline_checkout_queue.dart';
 import 'package:retail_erp_mobile/core/router/app_router.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
@@ -21,12 +20,12 @@ class MockPortalRepository extends Mock implements PortalRepository {}
 
 AuthSession _customerSession() => const AuthSession(
   actorType: AppActorType.customer,
-  audience: 'customer_portal',
-  requiresTenantSelection: false,
+  audience: 'retail-erp:portal',
   user: AuthUser(id: 'cu-1', fullName: 'Min Aung', phone: '09123456789'),
   tenant: AuthTenant(
     id: 't-1',
-    slug: 'demo-shop',
+    slug: 'duwun-star',
+    domainCode: 'DUWUNSTAR',
     name: 'Demo Electronics',
     status: 'ACTIVE',
     defaultCurrency: 'MMK',
@@ -196,9 +195,6 @@ void main() {
         authRepositoryProvider.overrideWithValue(authRepo),
         portalRepositoryProvider.overrideWithValue(portalRepo),
         tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
-        offlineQueueProvider.overrideWithValue(
-          OfflineCheckoutQueue(prefsFactory: SharedPreferences.getInstance),
-        ),
       ],
       child: MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
@@ -218,10 +214,23 @@ void main() {
       final portalRepo = MockPortalRepository();
       stubPortal(authRepo, portalRepo);
 
-      // Pure redirect check enforces customer audience boundary.
+      // Pure redirect check enforces customer-only mobile boundary.
       expect(
         redirectForAuthState(AsyncData<AuthSession?>(_customerSession()), '/staff/pos'),
         '/portal',
+      );
+      expect(
+        redirectForAuthState(
+          const AsyncData<AuthSession?>(
+            AuthSession(
+              actorType: AppActorType.unknown,
+              audience: 'retail-erp:staff',
+              user: AuthUser(id: 'u-1', fullName: 'Staff'),
+            ),
+          ),
+          '/portal',
+        ),
+        '/login',
       );
 
       await tester.pumpWidget(buildApp(authRepo, portalRepo));

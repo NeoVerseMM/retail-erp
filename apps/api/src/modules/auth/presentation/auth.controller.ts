@@ -11,7 +11,10 @@ import {
 } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { Response } from "express";
-import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
+import type {
+  AuthenticatedPrincipal,
+  StaffTenantContext,
+} from "../../../common/domain/tenant-context.js";
 import { getAuthCookieNames } from "../../../common/presentation/cookie.config.js";
 import {
   CurrentPrincipal,
@@ -29,7 +32,6 @@ import {
   RefreshTokenRequestDto,
   StaffLoginDto,
   StaffMembershipDto,
-  SwitchTenantDto,
 } from "./auth.dto.js";
 import {
   isNativeMobileRequest,
@@ -51,7 +53,9 @@ export class AuthController {
   @Post("staff/login")
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 20, ttl: 60_000 }, identity: { limit: 15, ttl: 60_000 } })
-  @ApiOperation({ summary: "Staff Admin ERP or Platform Super-Admin login (Email + Password)" })
+  @ApiOperation({
+    summary: "Staff Admin ERP (Domain Code + Email + Password) or Platform Super-Admin login",
+  })
   @ApiOkResponse({ type: AuthSessionResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
@@ -69,53 +73,22 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
-  @RequireAudience("STAFF", "PRE_TENANT_STAFF")
+  @RequireAudience("STAFF")
   @Get("staff/memberships")
-  @ApiOperation({ summary: "List active tenant memberships for the authenticated staff user" })
+  @ApiOperation({ summary: "Get active tenant membership for the authenticated staff session" })
   @ApiOkResponse({ type: [StaffMembershipDto] })
   async listMemberships(
-    @CurrentPrincipal() principal: AuthenticatedPrincipal,
+    @CurrentPrincipal() principal: StaffTenantContext,
   ): Promise<StaffMembershipDto[]> {
-    const rows = await this.authService.listStaffMemberships(principal.actorId);
+    const rows = await this.authService.listStaffMemberships(principal.actorId, principal.tenantId);
     return rows.map(toStaffMembershipDto);
-  }
-
-  @ApiBearerAuth()
-  @RequireAudience("STAFF", "PRE_TENANT_STAFF")
-  @Post("staff/switch-tenant")
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Issue tenant-scoped staff session for a selected shop" })
-  @ApiOkResponse({ type: AuthSessionResponseDto })
-  async switchTenant(
-    @Req() req: RequestWithContext,
-    @CurrentPrincipal() principal: AuthenticatedPrincipal,
-    @Body() body: SwitchTenantDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthSessionResponseDto> {
-    const { refreshCookieName } = getAuthCookieNames(this.configService);
-    const cookies = (req.cookies ?? {}) as Record<string, unknown>;
-    const existingCookie =
-      typeof cookies[refreshCookieName] === "string" ? cookies[refreshCookieName] : undefined;
-    if (existingCookie) {
-      await this.authService.logoutSession(existingCookie);
-    }
-
-    const session = await this.authService.switchStaffTenant({
-      userId: principal.actorId,
-      tenantId: body.tenantId,
-    });
-    if (isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
-      return toAuthSessionResponse(session, true);
-    }
-    setWebAuthCookies(this.configService, res, session);
-    return toAuthSessionResponse(session, false);
   }
 
   @Public()
   @Post("portal/login")
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 20, ttl: 60_000 }, identity: { limit: 15, ttl: 60_000 } })
-  @ApiOperation({ summary: "Mobile Customer Portal login (Phone + Passcode)" })
+  @ApiOperation({ summary: "Mobile Customer Portal login (Tenant Code + Phone + Passcode)" })
   @ApiOkResponse({ type: AuthSessionResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
@@ -182,7 +155,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
-  @RequireAudience("STAFF", "PRE_TENANT_STAFF", "CUSTOMER", "PLATFORM")
+  @RequireAudience("STAFF", "CUSTOMER", "PLATFORM")
   @Get("me")
   @ApiOperation({ summary: "Get live authenticated principal and tenant context" })
   @ApiOkResponse({ type: AuthMeResponseDto })

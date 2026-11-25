@@ -3,7 +3,7 @@ import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 
 /**
  * Validates and normalizes a positive expense amount respecting the tenant currency scale
- * while storing exact NUMERIC(18, 4) precision in PostgreSQL.
+ * while storing exact NUMERIC(18, 2) precision in PostgreSQL.
  */
 export function normalizeExpenseAmount(rawAmount: string, currencyScale: number): string {
   try {
@@ -14,13 +14,14 @@ export function normalizeExpenseAmount(rawAmount: string, currencyScale: number)
         "INVALID_EXPENSE_AMOUNT",
       );
     }
-    if (dec.decimalPlaces() > currencyScale) {
+    const effectiveScale = Math.min(currencyScale, 2);
+    if (dec.decimalPlaces() > effectiveScale) {
       throw new ValidationDomainError(
-        `Expense amount cannot exceed ${currencyScale} decimal place(s) for tenant currency.`,
+        `Expense amount cannot exceed ${effectiveScale} decimal place(s) for tenant currency.`,
         "INVALID_EXPENSE_AMOUNT_SCALE",
       );
     }
-    return roundMoney(dec, 4);
+    return roundMoney(dec, 2);
   } catch (error) {
     if (error instanceof ValidationDomainError) {
       throw error;

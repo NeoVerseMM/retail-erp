@@ -1,22 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
-import {
-  BadRequestDomainError,
-  ForbiddenDomainError,
-  NotFoundDomainError,
-} from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import type { Prisma } from "../../../generated/prisma/client.js";
-import {
-  type ClonedMembershipInfo,
-  type DemoWorkspaceResetPreset,
-  type PriorRoleAssignmentInfo,
-  seedRotatedWorkspaceInTx,
-} from "../application/duwun-star-workspace-seed.js";
+import type { Prisma } from "../../../generated/prisma-business/client.js";
 import {
   DEFAULT_QUANTITY_DISPLAY_SCALE,
   type NumberSequenceRecord,
-  type RotatedWorkspacePlatformResult,
   type SettingRecord,
   type SettingRepositoryPort,
   type ShopProfileRecord,
@@ -81,7 +69,7 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
 
   async getSnapshot(tenantId: string): Promise<TenantSettingsSnapshot> {
     const tx = this.unitOfWork.getActiveTransaction();
-    const tenant = await tx.tenant.findUniqueOrThrow({
+    const tenant = await this.unitOfWork.getPlatformClient().tenant.findUniqueOrThrow({
       where: { id: tenantId },
       select: {
         id: true,
@@ -127,29 +115,38 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
 
   async hasFinancialOrInventoryHistory(tenantId: string): Promise<boolean> {
     const tx = this.unitOfWork.getActiveTransaction();
-    await tx.$queryRaw`
-      SELECT id
-      FROM platform.tenants
-      WHERE id = ${tenantId}::uuid
-      FOR UPDATE
-    `;
-    const movement = await tx.inventoryMovement.findFirst({ select: { id: true } });
+    const movement = await tx.inventoryMovement.findFirst({
+      where: { tenantId },
+      select: { id: true },
+    });
     if (movement) {
       return true;
     }
-    const purchase = await tx.purchase.findFirst({ select: { id: true } });
+    const purchase = await tx.purchase.findFirst({
+      where: { tenantId },
+      select: { id: true },
+    });
     if (purchase) {
       return true;
     }
-    const invoice = await tx.invoice.findFirst({ select: { id: true } });
+    const invoice = await tx.invoice.findFirst({
+      where: { tenantId },
+      select: { id: true },
+    });
     if (invoice) {
       return true;
     }
-    const payment = await tx.payment.findFirst({ select: { id: true } });
+    const payment = await tx.payment.findFirst({
+      where: { tenantId },
+      select: { id: true },
+    });
     if (payment) {
       return true;
     }
-    const expense = await tx.expense.findFirst({ select: { id: true } });
+    const expense = await tx.expense.findFirst({
+      where: { tenantId },
+      select: { id: true },
+    });
     return Boolean(expense);
   }
 
@@ -184,13 +181,17 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
       },
     });
 
-    if (input.syncTenantCurrency) {
-      await tx.tenant.update({
-        where: { id: input.tenantId },
-        data: {
-          defaultCurrency: input.syncTenantCurrency.defaultCurrency,
-          currencyScale: input.syncTenantCurrency.currencyScale,
-        },
+    const syncTenantCurrency = input.syncTenantCurrency;
+    if (syncTenantCurrency) {
+      await this.unitOfWork.runInPlatformTransaction(async () => {
+        const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        await platformTx.tenant.update({
+          where: { id: input.tenantId },
+          data: {
+            defaultCurrency: syncTenantCurrency.defaultCurrency,
+            currencyScale: syncTenantCurrency.currencyScale,
+          },
+        });
       });
     }
 
@@ -309,261 +310,11 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
     return mapNumberSequence(updated);
   }
 
-  async rotateWorkspaceInPlatform(input: {
-    readonly oldTenantId: string;
-    readonly callerMembershipId: string;
-    readonly actorId: string;
-    readonly preset: DemoWorkspaceResetPreset;
-    readonly confirmationText: string;
-    readonly requestId: string;
-  }): Promise<RotatedWorkspacePlatformResult> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const locked = await tx.$queryRaw<
-      Array<{
-        id: string;
-        slug: string;
-        name: string;
-        name_secondary: string | null;
-        workspace_mode: string;
-        organization_group_slug: string | null;
-        is_archived_workspace: boolean;
-        default_currency: string;
-        currency_scale: number;
-        timezone: string;
-      }>
-    >`
-      SELECT
-        "id",
-        "slug",
-        "name",
-        "name_secondary",
-        "workspace_mode"::text AS "workspace_mode",
-        "organization_group_slug",
-        "is_archived_workspace",
-        "default_currency",
-        "currency_scale",
-        "timezone"
-      FROM "platform"."tenants"
-      WHERE "id" = ${input.oldTenantId}::uuid
-      FOR UPDATE
-    `;
-
-    const oldTenant = locked[0];
-    if (!oldTenant) {
-      throw new NotFoundDomainError(`Tenant "${input.oldTenantId}" not found.`, "TENANT_NOT_FOUND");
-    }
-    if (oldTenant.is_archived_workspace) {
-      throw new ForbiddenDomainError(
-        "This workspace has already been archived.",
-        "TENANT_ARCHIVED",
-      );
-    }
-    if (oldTenant.workspace_mode === "LIVE") {
-      throw new ForbiddenDomainError(
-        "Live production workspaces cannot be reset.",
-        "LIVE_WORKSPACE_RESET_FORBIDDEN",
-      );
-    }
-
-    const callerMembership = await tx.tenantMembership.findFirst({
-      where: {
-        id: input.callerMembershipId,
-        tenantId: input.oldTenantId,
-        userId: input.actorId,
-        status: "ACTIVE",
-      },
-      select: { id: true, isOwner: true },
-    });
-    if (!callerMembership || !callerMembership.isOwner) {
-      throw new ForbiddenDomainError(
-        "Only workspace owners can reset a sandbox or demo workspace.",
-        "OWNER_ROLE_REQUIRED",
-      );
-    }
-
-    const expectedConfirmation = oldTenant.workspace_mode === "UAT" ? "RESET UAT" : "RESET DEMO";
-    if (input.confirmationText.trim().toUpperCase() !== expectedConfirmation) {
-      throw new BadRequestDomainError(
-        `Confirmation text must match "${expectedConfirmation}".`,
-        "INVALID_CONFIRMATION_TEXT",
-      );
-    }
-
-    const now = new Date();
-    const newTenantId = uuidv7();
-    const retiredSlug = `${oldTenant.slug.slice(0, 36)}-ret-${newTenantId.slice(-8)}`;
-
-    const existingMemberships = await tx.tenantMembership.findMany({
-      where: {
-        tenantId: input.oldTenantId,
-        status: { in: ["ACTIVE", "INVITED"] },
-      },
-      select: {
-        id: true,
-        userId: true,
-        isOwner: true,
-        status: true,
-      },
-    });
-
-    await tx.tenant.update({
-      where: { id: input.oldTenantId },
-      data: {
-        slug: retiredSlug,
-        status: "SUSPENDED",
-        isArchivedWorkspace: true,
-      },
-    });
-
-    await tx.tenantMembership.updateMany({
-      where: { tenantId: input.oldTenantId },
-      data: { status: "SUSPENDED" },
-    });
-
-    await tx.authRefreshToken.updateMany({
-      where: { tenantId: input.oldTenantId, revokedAt: null },
-      data: { revokedAt: now },
-    });
-
-    await tx.staffInvitation.updateMany({
-      where: { tenantId: input.oldTenantId, acceptedAt: null, revokedAt: null },
-      data: { revokedAt: now },
-    });
-
-    const workspaceMode = oldTenant.workspace_mode === "UAT" ? "UAT" : "DEMO";
-    await tx.tenant.create({
-      data: {
-        id: newTenantId,
-        slug: oldTenant.slug,
-        name: oldTenant.name,
-        nameSecondary: oldTenant.name_secondary,
-        status: "ACTIVE",
-        workspaceMode,
-        organizationGroupSlug: oldTenant.organization_group_slug,
-        isArchivedWorkspace: false,
-        defaultCurrency: oldTenant.default_currency,
-        currencyScale: oldTenant.currency_scale,
-        timezone: oldTenant.timezone,
-      },
-    });
-
-    const priorSubscription = await tx.subscription.findFirst({
-      where: { tenantId: input.oldTenantId },
-      orderBy: [{ createdAt: "desc" }],
-    });
-    if (priorSubscription) {
-      await tx.subscription.create({
-        data: {
-          id: uuidv7(),
-          tenantId: newTenantId,
-          planId: priorSubscription.planId,
-          status: "ACTIVE",
-          startsAt: now,
-          endsAt: priorSubscription.endsAt,
-        },
-      });
-      await tx.subscription.update({
-        where: { id: priorSubscription.id },
-        data: { status: "CANCELLED" },
-      });
-    }
-
-    const clonedMemberships: ClonedMembershipInfo[] = [];
-    if (existingMemberships.length > 0) {
-      const rows: Prisma.TenantMembershipCreateManyInput[] = existingMemberships.map((m) => {
-        const newMembershipId = uuidv7();
-        clonedMemberships.push({
-          oldMembershipId: m.id,
-          newMembershipId,
-          userId: m.userId,
-          isOwner: m.isOwner,
-        });
-        return {
-          id: newMembershipId,
-          tenantId: newTenantId,
-          userId: m.userId,
-          isOwner: m.isOwner,
-          status: m.status,
-          createdAt: now,
-          updatedAt: now,
-        };
-      });
-      await tx.tenantMembership.createMany({ data: rows });
-    }
-
-    await tx.platformAuditLog.create({
-      data: {
-        id: uuidv7(),
-        actorUserId: input.actorId,
-        targetTenantId: newTenantId,
-        action: "DEMO_WORKSPACE_RESET",
-        metadata: {
-          oldTenantId: input.oldTenantId,
-          newTenantId,
-          retiredSlug,
-          slug: oldTenant.slug,
-          workspaceMode,
-          preset: input.preset,
-        },
-        requestId: input.requestId,
-      },
-    });
-
-    return {
-      oldTenantId: input.oldTenantId,
-      newTenantId,
-      newSlug: oldTenant.slug,
-      defaultCurrency: oldTenant.default_currency,
-      currencyScale: oldTenant.currency_scale,
-      clonedMemberships,
-    };
-  }
-
-  async revokeCustomerTokensAndCaptureAssignments(
-    oldTenantId: string,
-  ): Promise<readonly PriorRoleAssignmentInfo[]> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    await tx.customerRefreshToken.updateMany({
-      where: { tenantId: oldTenantId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-
-    const rows = await tx.membershipRoleAssignment.findMany({
-      where: { tenantId: oldTenantId },
-      select: {
-        membershipId: true,
-        role: { select: { name: true } },
-        branch: { select: { code: true } },
-      },
-    });
-
-    return rows.map((row) => ({
-      oldMembershipId: row.membershipId,
-      roleName: row.role.name,
-      branchCode: row.branch?.code ?? null,
-    }));
-  }
-
-  async seedRotatedWorkspace(input: {
-    readonly oldTenantId: string;
-    readonly newTenantId: string;
-    readonly defaultCurrency: string;
-    readonly currencyScale: number;
-    readonly ownerActorId: string;
-    readonly preset: DemoWorkspaceResetPreset;
-    readonly clonedMemberships: readonly ClonedMembershipInfo[];
-    readonly priorAssignments: readonly PriorRoleAssignmentInfo[];
-    readonly customerPasscodeHash?: string;
-    readonly requestId: string;
-  }): Promise<void> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    await seedRotatedWorkspaceInTx(tx, input);
-  }
-
   async getShopProfile(tenantId: string): Promise<ShopProfileRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
+    const platform = this.unitOfWork.getPlatformClient();
     const [tenant, settings] = await Promise.all([
-      tx.tenant.findUniqueOrThrow({
+      platform.tenant.findUniqueOrThrow({
         where: { id: tenantId },
         select: {
           id: true,
@@ -616,30 +367,31 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
     readonly receiptFooterNote?: string;
   }): Promise<ShopProfileRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
-    await tx.$queryRaw`
-      SELECT id
-      FROM platform.tenants
-      WHERE id = ${input.tenantId}::uuid
-      FOR UPDATE
-    `;
-
+    const tenantPatch = input.tenantPatch;
     if (
-      input.tenantPatch &&
-      (input.tenantPatch.name !== undefined ||
-        input.tenantPatch.nameSecondary !== undefined ||
-        input.tenantPatch.timezone !== undefined)
+      tenantPatch &&
+      (tenantPatch.name !== undefined ||
+        tenantPatch.nameSecondary !== undefined ||
+        tenantPatch.timezone !== undefined)
     ) {
-      await tx.tenant.update({
-        where: { id: input.tenantId },
-        data: {
-          ...(input.tenantPatch.name !== undefined ? { name: input.tenantPatch.name } : {}),
-          ...(input.tenantPatch.nameSecondary !== undefined
-            ? { nameSecondary: input.tenantPatch.nameSecondary }
-            : {}),
-          ...(input.tenantPatch.timezone !== undefined
-            ? { timezone: input.tenantPatch.timezone }
-            : {}),
-        },
+      await this.unitOfWork.runInPlatformTransaction(async () => {
+        const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        await platformTx.$queryRaw`
+          SELECT id
+          FROM platform.tenants
+          WHERE id = ${input.tenantId}::uuid
+          FOR UPDATE
+        `;
+        await platformTx.tenant.update({
+          where: { id: input.tenantId },
+          data: {
+            ...(tenantPatch.name !== undefined ? { name: tenantPatch.name } : {}),
+            ...(tenantPatch.nameSecondary !== undefined
+              ? { nameSecondary: tenantPatch.nameSecondary }
+              : {}),
+            ...(tenantPatch.timezone !== undefined ? { timezone: tenantPatch.timezone } : {}),
+          },
+        });
       });
     }
 

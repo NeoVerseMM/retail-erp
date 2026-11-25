@@ -19,10 +19,15 @@ loadEnv({ path: resolve(currentDir, "../.env") });
 
 // Enforce zero BYPASSRLS / table-owner credentials during integration tests.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
-const RUNTIME_DB_URL = process.env["DATABASE_URL"];
-if (!RUNTIME_DB_URL) {
-  throw new Error("DATABASE_URL (retail_erp_app) must be set to run M5 RLS integration tests.");
+const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
+const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
+if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
+  throw new Error(
+    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run M5 RLS integration tests.",
+  );
 }
 
 const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
@@ -43,8 +48,11 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
   const runSuffix = `${Date.now().toString(36)}-${Math.floor(Math.random() * 10_000)}`;
   let platformToken = "";
   let tenantAId = "";
+  let tenantADomainCode = "";
   let tenantBId = "";
+  let tenantBDomainCode = "";
   let tenantCId = "";
+  let tenantCDomainCode = "";
   let tenantASlug = "";
   let ownerAToken = "";
   let ownerBToken = "";
@@ -126,84 +134,99 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     const ownerCEmail = `m5-owner-c-${runSuffix}@example.local`;
     const branch2Email = `m5-branch2-${runSuffix}@example.local`;
 
-    tenantAId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/platform/tenants")
-        .set("Authorization", `Bearer ${platformToken}`)
-        .send({
-          slug: tenantASlug,
-          name: `Alpha M5 Shop ${runSuffix}`,
-          defaultCurrency: "MMK",
-          currencyScale: 0,
-          timezone: "Asia/Yangon",
-          status: "ACTIVE",
-          planCode: "starter",
-          mainBranchName: "Alpha M5 Main",
-          ownerEmail: ownerAEmail,
-          ownerFullName: "Alpha M5 Owner",
-          ownerPassword: "TenantPassword#2026!",
-        })
-        .expect(201)
-    ).body.id as string;
+    const createARes = await request(app.getHttpServer())
+      .post("/api/v1/platform/tenants")
+      .set("Authorization", `Bearer ${platformToken}`)
+      .send({
+        slug: tenantASlug,
+        name: `Alpha M5 Shop ${runSuffix}`,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        mainBranchName: "Alpha M5 Main",
+        ownerEmail: ownerAEmail,
+        ownerFullName: "Alpha M5 Owner",
+        ownerPassword: "TenantPassword#2026!",
+      })
+      .expect(201);
+    tenantAId = createARes.body.id as string;
+    tenantADomainCode = createARes.body.domainCode as string;
 
-    tenantBId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/platform/tenants")
-        .set("Authorization", `Bearer ${platformToken}`)
-        .send({
-          slug: `m5-beta-${runSuffix}`,
-          name: `Beta M5 Shop ${runSuffix}`,
-          defaultCurrency: "MMK",
-          currencyScale: 0,
-          timezone: "Asia/Yangon",
-          status: "ACTIVE",
-          planCode: "starter",
-          mainBranchName: "Beta M5 Main",
-          ownerEmail: ownerBEmail,
-          ownerFullName: "Beta M5 Owner",
-          ownerPassword: "TenantPassword#2026!",
-        })
-        .expect(201)
-    ).body.id as string;
+    const createBRes = await request(app.getHttpServer())
+      .post("/api/v1/platform/tenants")
+      .set("Authorization", `Bearer ${platformToken}`)
+      .send({
+        slug: `m5-beta-${runSuffix}`,
+        name: `Beta M5 Shop ${runSuffix}`,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        mainBranchName: "Beta M5 Main",
+        ownerEmail: ownerBEmail,
+        ownerFullName: "Beta M5 Owner",
+        ownerPassword: "TenantPassword#2026!",
+      })
+      .expect(201);
+    tenantBId = createBRes.body.id as string;
+    tenantBDomainCode = createBRes.body.domainCode as string;
 
-    tenantCId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/platform/tenants")
-        .set("Authorization", `Bearer ${platformToken}`)
-        .send({
-          slug: `m5-gamma-${runSuffix}`,
-          name: `Gamma M5 Currency ${runSuffix}`,
-          defaultCurrency: "USD",
-          currencyScale: 2,
-          timezone: "Asia/Yangon",
-          status: "ACTIVE",
-          planCode: "starter",
-          mainBranchName: "Gamma M5 Main",
-          ownerEmail: ownerCEmail,
-          ownerFullName: "Gamma M5 Owner",
-          ownerPassword: "TenantPassword#2026!",
-        })
-        .expect(201)
-    ).body.id as string;
+    const createCRes = await request(app.getHttpServer())
+      .post("/api/v1/platform/tenants")
+      .set("Authorization", `Bearer ${platformToken}`)
+      .send({
+        slug: `m5-gamma-${runSuffix}`,
+        name: `Gamma M5 Currency ${runSuffix}`,
+        defaultCurrency: "USD",
+        currencyScale: 2,
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        mainBranchName: "Gamma M5 Main",
+        ownerEmail: ownerCEmail,
+        ownerFullName: "Gamma M5 Owner",
+        ownerPassword: "TenantPassword#2026!",
+      })
+      .expect(201);
+    tenantCId = createCRes.body.id as string;
+    tenantCDomainCode = createCRes.body.domainCode as string;
 
     ownerAToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: ownerAEmail,
+          password: "TenantPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
     ownerBToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: ownerBEmail, password: "TenantPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantBDomainCode,
+          email: ownerBEmail,
+          password: "TenantPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
     ownerCToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: ownerCEmail, password: "TenantPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantCDomainCode,
+          email: ownerCEmail,
+          password: "TenantPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
@@ -247,7 +270,12 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     branch2StaffAToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: branch2Email, password: "StaffPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: branch2Email,
+          password: "StaffPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
@@ -277,7 +305,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     custA1PortalToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/portal/login")
-        .send({ tenantSlug: tenantASlug, phone: custA1Phone, passcode: "246810" })
+        .send({ tenantCode: tenantADomainCode, phone: custA1Phone, passcode: "246810" })
         .expect(200)
     ).body.accessToken as string;
   }, 60000);
@@ -385,7 +413,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     postedExpenseA1Id = exp1Res.body.id as string;
     expect(exp1Res.body.expenseNumber).toMatch(/^EXP-\d{4}-00001$/);
     expect(exp1Res.body.status).toBe("POSTED");
-    expect(exp1Res.body.amount).toBe("15000.0000");
+    expect(exp1Res.body.amount).toBe("15000.00");
 
     // Exact replay returns identical record
     const exp1Replay = await request(app.getHttpServer())
@@ -729,7 +757,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .get("/api/v1/settings/shop-profile")
       .set("Authorization", `Bearer ${ownerBToken}`)
       .expect(200);
-    expect(tenantBProfileRes.body.quantityScale).toBe(2);
+    expect(tenantBProfileRes.body.quantityScale).toBe(1);
 
     expect(tenantBId.length).toBeGreaterThan(0);
     expect(tenantCId.length).toBeGreaterThan(0);
@@ -751,9 +779,9 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
           sku: "WIRE-M5-REP",
           name: "Report Test Wire",
           baseUnitId: pcsUnitId,
-          defaultSellingPrice: "2500.0000",
+          defaultSellingPrice: "2500.00",
           taxRate: "0.00",
-          reorderLevel: "100.0000",
+          reorderLevel: "100.0",
         })
         .expect(201)
     ).body.id as string;
@@ -766,9 +794,9 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
           sku: "BULB-M5-REP",
           name: "Report Test Bulb",
           baseUnitId: pcsUnitId,
-          defaultSellingPrice: "1200.0000",
+          defaultSellingPrice: "1200.00",
           taxRate: "0.00",
-          reorderLevel: "2.0000",
+          reorderLevel: "2.0",
         })
         .expect(201)
     ).body.id as string;
@@ -784,8 +812,8 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
           {
             productId: wireProductId,
             unitId: pcsUnitId,
-            orderedQuantity: "10.0000",
-            unitCost: "1000.0000",
+            orderedQuantity: "10.0",
+            unitCost: "1000.00",
           },
         ],
       })
@@ -806,7 +834,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
         branchId: branchA1Id,
         productId: bulbProductId,
         reasonCode: "OPENING",
-        quantityDelta: "10.0000",
+        quantityDelta: "10.0",
         unitCost: "500.0000",
       })
       .expect(201);
@@ -892,16 +920,16 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     expect(salesRep.body.currency).toBe("MMK");
     expect(salesRep.body.summary.invoiceCount).toBe(2);
     expect(salesRep.body.summary.returnCount).toBe(1);
-    expect(salesRep.body.summary.grossSalesTotal).toBe("14800.0000");
-    expect(salesRep.body.summary.returnsTotal).toBe("2500.0000");
-    expect(salesRep.body.summary.netSalesTotal).toBe("12300.0000");
-    expect(salesRep.body.summary.grossCogs).toBe("6000.0000");
-    expect(salesRep.body.summary.returnedCogs).toBe("1000.0000");
-    expect(salesRep.body.summary.netCogs).toBe("5000.0000");
-    expect(salesRep.body.summary.grossProfit).toBe("7300.0000");
+    expect(salesRep.body.summary.grossSalesTotal).toBe("14800.00");
+    expect(salesRep.body.summary.returnsTotal).toBe("2500.00");
+    expect(salesRep.body.summary.netSalesTotal).toBe("12300.00");
+    expect(salesRep.body.summary.grossCogs).toBe("6000.00");
+    expect(salesRep.body.summary.returnedCogs).toBe("1000.00");
+    expect(salesRep.body.summary.netCogs).toBe("5000.00");
+    expect(salesRep.body.summary.grossProfit).toBe("7300.00");
     expect(salesRep.body.paymentsByMethod).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ paymentMethod: "CASH", count: 1, totalAmount: "10000.0000" }),
+        expect.objectContaining({ paymentMethod: "CASH", count: 1, totalAmount: "10000.00" }),
       ]),
     );
 
@@ -912,31 +940,31 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .expect(200);
     expect(invFullRep.body.summary.totalSkus).toBe(2);
     expect(invFullRep.body.summary.lowStockCount).toBe(1);
-    expect(invFullRep.body.summary.totalInventoryValue).toBe("10000.0000");
+    expect(invFullRep.body.summary.totalInventoryValue).toBe("10000.00");
 
     const invRep = await request(app.getHttpServer())
       .get("/api/v1/reports/inventory-valuation?lowStockOnly=true")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
     expect(invRep.body.summary.lowStockCount).toBe(1);
-    expect(invRep.body.summary.totalInventoryValue).toBe("7000.0000");
+    expect(invRep.body.summary.totalInventoryValue).toBe("7000.00");
     expect(invRep.body.data).toHaveLength(1);
     expect(invRep.body.data[0].sku).toBe("WIRE-M5-REP");
-    expect(invRep.body.data[0].quantityOnHand).toBe("7.0000");
-    expect(invRep.body.data[0].stockValue).toBe("7000.0000");
+    expect(invRep.body.data[0].quantityOnHand).toBe("7.0");
+    expect(invRep.body.data[0].stockValue).toBe("7000.00");
 
     // 3. AR Aging Report
     const arRep = await request(app.getHttpServer())
       .get("/api/v1/reports/ar-aging")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(arRep.body.summary.totalOutstanding).toBe("4800.0000");
-    expect(arRep.body.summary.current).toBe("4800.0000");
+    expect(arRep.body.summary.totalOutstanding).toBe("4800.00");
+    expect(arRep.body.summary.current).toBe("4800.00");
     expect(arRep.body.customers).toEqual([
       expect.objectContaining({
         customerId: custA1Id,
         openInvoiceCount: 1,
-        totalOutstanding: "4800.0000",
+        totalOutstanding: "4800.00",
       }),
     ]);
 
@@ -945,12 +973,12 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .get("/api/v1/reports/ap-aging")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(apRep.body.summary.totalOutstanding).toBe("10000.0000");
+    expect(apRep.body.summary.totalOutstanding).toBe("10000.00");
     expect(apRep.body.suppliers).toEqual([
       expect.objectContaining({
         supplierId,
         openPurchaseCount: 1,
-        totalOutstanding: "10000.0000",
+        totalOutstanding: "10000.00",
       }),
     ]);
 
@@ -960,15 +988,15 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
     expect(expRep.body.summary.postedCount).toBe(2);
-    expect(expRep.body.summary.totalAmount).toBe("18000.0000");
+    expect(expRep.body.summary.totalAmount).toBe("18000.00");
     expect(expRep.body.summary.voidedCount).toBe(1);
-    expect(expRep.body.summary.voidedTotal).toBe("5000.0000");
+    expect(expRep.body.summary.voidedTotal).toBe("5000.00");
 
     const expBranch1Rep = await request(app.getHttpServer())
       .get(`/api/v1/reports/expenses?branchId=${branchA1Id}&fromDate=2026-11-01&toDate=2026-11-30`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(expBranch1Rep.body.summary.totalAmount).toBe("15000.0000");
+    expect(expBranch1Rep.body.summary.totalAmount).toBe("15000.00");
 
     // 6. Loyalty Report
     const loyRep = await request(app.getHttpServer())
@@ -977,7 +1005,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .expect(200);
     expect(loyRep.body.summary.totalAccounts).toBe(1);
     expect(loyRep.body.summary.totalPositivePoints).toBe("75.0000");
-    expect(loyRep.body.summary.estimatedNetLiabilityAmount).toBe("750.0000");
+    expect(loyRep.body.summary.estimatedNetLiabilityAmount).toBe("750.00");
     expect(loyRep.body.summary.earnedInPeriod).toBe("100.0000");
 
     // Branch-scoped user cannot query Branch A1 reports -> 403
@@ -992,7 +1020,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .set("Authorization", `Bearer ${ownerBToken}`)
       .expect(200);
     expect(salesB.body.summary.invoiceCount).toBe(0);
-    expect(salesB.body.summary.netSalesTotal).toBe("0.0000");
+    expect(salesB.body.summary.netSalesTotal).toBe("0.00");
 
     const invB = await request(app.getHttpServer())
       .get("/api/v1/reports/inventory-valuation")
@@ -1016,7 +1044,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .get("/api/v1/reports/expenses")
       .set("Authorization", `Bearer ${ownerBToken}`)
       .expect(200);
-    expect(expB.body.summary.totalAmount).toBe("0.0000");
+    expect(expB.body.summary.totalAmount).toBe("0.00");
 
     const loyB = await request(app.getHttpServer())
       .get("/api/v1/reports/loyalty")
@@ -1110,7 +1138,12 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     const ownerAEmail = `m5-owner-a-${runSuffix}@example.local`;
     const webStaffLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
-      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     expect(webStaffLogin.body.refreshToken).toBeUndefined();
 
@@ -1118,7 +1151,12 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .post("/api/v1/auth/staff/login")
       .set("x-client-platform", "mobile")
       .set("Origin", "http://localhost:3000")
-      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     expect(originSpoofLogin.body.refreshToken).toBeUndefined();
 
@@ -1138,7 +1176,12 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     const mobileStaffLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .set("x-client-platform", "mobile")
-      .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+      .send({
+        domainCode: tenantADomainCode,
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
       .expect(200);
     expect(typeof mobileStaffLogin.body.refreshToken).toBe("string");
 

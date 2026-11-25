@@ -20,10 +20,15 @@ loadEnv({ path: resolve(currentDir, "../.env") });
 
 // Enforce zero BYPASSRLS / table-owner credentials during integration tests.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
-const RUNTIME_DB_URL = process.env["DATABASE_URL"];
-if (!RUNTIME_DB_URL) {
-  throw new Error("DATABASE_URL (retail_erp_app) must be set to run M4 RLS integration tests.");
+const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
+const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
+if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
+  throw new Error(
+    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run M4 RLS integration tests.",
+  );
 }
 
 const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
@@ -133,7 +138,9 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
   let platformToken = "";
   let tenantAId = "";
   let tenantASlug = "";
+  let tenantADomainCode = "";
   let tenantBSlug = "";
+  let tenantBDomainCode = "";
 
   let ownerAToken = "";
   let ownerBToken = "";
@@ -195,27 +202,27 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
     const ownerBEmail = `m4-owner-b-${runSuffix}@example.local`;
     const cashierEmail = `m4-cashier-a-${runSuffix}@example.local`;
 
-    tenantAId = (
-      await request(app.getHttpServer())
-        .post("/api/v1/platform/tenants")
-        .set("Authorization", `Bearer ${platformToken}`)
-        .send({
-          slug: tenantASlug,
-          name: `Alpha M4 Shop ${runSuffix}`,
-          defaultCurrency: "MMK",
-          currencyScale: 0,
-          timezone: "Asia/Yangon",
-          status: "ACTIVE",
-          planCode: "starter",
-          mainBranchName: "Alpha M4 Main",
-          ownerEmail: ownerAEmail,
-          ownerFullName: "Alpha M4 Owner",
-          ownerPassword: "TenantPassword#2026!",
-        })
-        .expect(201)
-    ).body.id as string;
+    const createTenantARes = await request(app.getHttpServer())
+      .post("/api/v1/platform/tenants")
+      .set("Authorization", `Bearer ${platformToken}`)
+      .send({
+        slug: tenantASlug,
+        name: `Alpha M4 Shop ${runSuffix}`,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        mainBranchName: "Alpha M4 Main",
+        ownerEmail: ownerAEmail,
+        ownerFullName: "Alpha M4 Owner",
+        ownerPassword: "TenantPassword#2026!",
+      })
+      .expect(201);
+    tenantAId = createTenantARes.body.id as string;
+    tenantADomainCode = createTenantARes.body.domainCode as string;
 
-    await request(app.getHttpServer())
+    const createTenantBRes = await request(app.getHttpServer())
       .post("/api/v1/platform/tenants")
       .set("Authorization", `Bearer ${platformToken}`)
       .send({
@@ -232,18 +239,29 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
         ownerPassword: "TenantPassword#2026!",
       })
       .expect(201);
+    tenantBDomainCode = createTenantBRes.body.domainCode as string;
 
     ownerAToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: ownerAEmail, password: "TenantPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: ownerAEmail,
+          password: "TenantPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
     ownerBToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: ownerBEmail, password: "TenantPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantBDomainCode,
+          email: ownerBEmail,
+          password: "TenantPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
@@ -269,7 +287,12 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
     cashierAToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
-        .send({ email: cashierEmail, password: "StaffPassword#2026!", surface: "staff" })
+        .send({
+          domainCode: tenantADomainCode,
+          email: cashierEmail,
+          password: "StaffPassword#2026!",
+          surface: "staff",
+        })
         .expect(200)
     ).body.accessToken as string;
 
@@ -304,7 +327,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
           sku: "LED-M4-12W",
           name: "M4 LED 12W",
           baseUnitId: pcsUnitId,
-          defaultSellingPrice: "5000.0000",
+          defaultSellingPrice: "5000.00",
           taxRate: "0.00",
         })
         .expect(201)
@@ -318,7 +341,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
         branchId: branchA1Id,
         productId: ledProductId,
         reasonCode: "OPENING",
-        quantityDelta: "50.0000",
+        quantityDelta: "50.0",
         unitCost: "3000.0000",
       })
       .expect(201);
@@ -370,21 +393,21 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
     custA1PortalToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/portal/login")
-        .send({ tenantSlug: tenantASlug, phone: custA1Phone, passcode: "246810" })
+        .send({ tenantCode: tenantADomainCode, phone: custA1Phone, passcode: "246810" })
         .expect(200)
     ).body.accessToken as string;
 
     custA2PortalToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/portal/login")
-        .send({ tenantSlug: tenantASlug, phone: custA2Phone, passcode: "246810" })
+        .send({ tenantCode: tenantADomainCode, phone: custA2Phone, passcode: "246810" })
         .expect(200)
     ).body.accessToken as string;
 
     custB1PortalToken = (
       await request(app.getHttpServer())
         .post("/api/v1/auth/portal/login")
-        .send({ tenantSlug: tenantBSlug, phone: custB1Phone, passcode: "246810" })
+        .send({ tenantCode: tenantBDomainCode, phone: custB1Phone, passcode: "246810" })
         .expect(200)
     ).body.accessToken as string;
   }, 60000);
@@ -535,9 +558,9 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
     expect(res1.body.status).toBe("MIGRATED");
     expect(res1.body.sourceType).toBe("HISTORICAL_MANUAL");
     expect(res1.body.originalInvoiceNumber).toBe(`PAPER-101-${runSuffix}`);
-    expect(res1.body.grandTotal).toBe("10000.0000");
-    expect(res1.body.paidTotal).toBe("4000.0000");
-    expect(res1.body.outstandingAmount).toBe("6000.0000");
+    expect(res1.body.grandTotal).toBe("10000.00");
+    expect(res1.body.paidTotal).toBe("4000.00");
+    expect(res1.body.outstandingAmount).toBe("6000.00");
     expect(res1.body.items).toHaveLength(2);
     expect(res1.body.items[1].productId).toBeNull();
 
@@ -566,7 +589,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
     const ledStock = (
       invRes.body.data as Array<{ productId: string; quantityOnHand: string }>
     ).find((b) => b.productId === ledProductId);
-    expect(ledStock?.quantityOnHand).toBe("50.0000");
+    expect(ledStock?.quantityOnHand).toBe("50.0");
 
     // Configure loyalty program & rules BEFORE settling historical AR (proves historical AR never earns points!)
     await request(app.getHttpServer())
@@ -800,7 +823,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
         items: [{ invoiceItemId: sale1ItemId, quantity: "2" }],
       })
       .expect(201);
-    expect(negReturn.body.loyaltyRefundDeduction).toBe("0.0000");
+    expect(negReturn.body.loyaltyRefundDeduction).toBe("0.00");
 
     const balAfterNegClawback = await request(app.getHttpServer())
       .get(`/api/v1/loyalty/accounts/${custA1Id}`)
@@ -855,15 +878,15 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
         items: [{ invoiceItemId: saleA2ItemId, quantity: "2" }],
       })
       .expect(201);
-    expect(deductReturn.body.totalRefundAmount).toBe("10000.0000");
-    expect(deductReturn.body.loyaltyRefundDeduction).toBe("800.0000");
+    expect(deductReturn.body.totalRefundAmount).toBe("10000.00");
+    expect(deductReturn.body.loyaltyRefundDeduction).toBe("800.00");
 
-    // Verify CustomerCredit created for A2 is net 9200.0000 (10000 - 800)
+    // Verify CustomerCredit created for A2 is net 9200.00 (10000 - 800)
     const creditsA2 = await request(app.getHttpServer())
       .get(`/api/v1/customers/${custA2Id}/credits`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(creditsA2.body[0].originalAmount).toBe("9200.0000");
+    expect(creditsA2.body[0].originalAmount).toBe("9200.00");
 
     // Verify FIFO expiry sweep via STAFF SQL backdating an open lot's expires_at on A2 -> add +30 pts lot, expire it, sweep
     await request(app.getHttpServer())
@@ -959,7 +982,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
         items: [{ invoiceItemId: m01ItemId, quantity: "1" }],
       })
       .expect(201);
-    expect(m01Return.body.loyaltyRefundDeduction).toBe("0.0000");
+    expect(m01Return.body.loyaltyRefundDeduction).toBe("0.00");
 
     const m01Acc = await request(app.getHttpServer())
       .get(`/api/v1/loyalty/accounts/${custA2Id}`)
@@ -1187,7 +1210,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       .get(`/api/v1/inventory?branchId=${branchA1Id}&search=IMP-SW-${runSuffix}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(invAfterImport.body.data[0].quantityOnHand).toBe("40.0000");
+    expect(invAfterImport.body.data[0].quantityOnHand).toBe("40.0");
     expect(invAfterImport.body.data[0].averageCost).toBe("1500.0000");
 
     // 3) Import HISTORICAL_INVOICES via real multi-line .xlsx & confirm zero stock deduction!
@@ -1254,7 +1277,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       .get(`/api/v1/inventory?branchId=${branchA1Id}&search=IMP-SW-${runSuffix}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(invAfterHist.body.data[0].quantityOnHand).toBe("40.0000");
+    expect(invAfterHist.body.data[0].quantityOnHand).toBe("40.0");
 
     // Tenant B cannot inspect Tenant A's import batch
     await request(app.getHttpServer())

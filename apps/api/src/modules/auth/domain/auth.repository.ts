@@ -19,6 +19,7 @@ export interface AuthPortalPreferencesRecord {
 export interface TenantSummaryRecord {
   readonly id: string;
   readonly slug: string;
+  readonly domainCode: string;
   readonly name: string;
   readonly nameSecondary: string | null;
   readonly status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
@@ -34,6 +35,7 @@ export interface StaffMembershipSummary {
   readonly membershipId: string;
   readonly tenantId: string;
   readonly tenantSlug: string;
+  readonly tenantDomainCode: string;
   readonly tenantName: string;
   readonly tenantNameSecondary: string | null;
   readonly tenantStatus: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
@@ -158,7 +160,7 @@ export interface AuthRepositoryPort {
     requestId: string,
     ipAddress: string | null,
   ): Promise<void>;
-  findTenantBySlug(slug: string): Promise<TenantSummaryRecord | null>;
+  findTenantByDomainCode(domainCode: string): Promise<TenantSummaryRecord | null>;
   findTenantById(tenantId: string): Promise<TenantSummaryRecord | null>;
   resolveStaffAuthorization(
     tenantId: string,

@@ -8,13 +8,15 @@ import {
 import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
 import { IdempotencyService } from "./idempotency.service.js";
 import { NumberSequenceService } from "./number-sequence.service.js";
-import { PrismaService } from "./prisma.service.js";
+import { PlatformPrismaService } from "./platform-prisma.service.js";
+import { TenantConnectionManager } from "./tenant-connection-manager.service.js";
 import { PrismaUnitOfWork } from "./unit-of-work.service.js";
 
 @Global()
 @Module({
   providers: [
-    PrismaService,
+    PlatformPrismaService,
+    TenantConnectionManager,
     PrismaUnitOfWork,
     NumberSequenceService,
     IdempotencyService,
@@ -25,7 +27,8 @@ import { PrismaUnitOfWork } from "./unit-of-work.service.js";
     { provide: IDEMPOTENCY_PORT, useExisting: IdempotencyService },
   ],
   exports: [
-    PrismaService,
+    PlatformPrismaService,
+    TenantConnectionManager,
     PrismaUnitOfWork,
     NumberSequenceService,
     IdempotencyService,

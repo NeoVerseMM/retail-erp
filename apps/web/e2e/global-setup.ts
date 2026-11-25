@@ -19,9 +19,9 @@ const DEFAULT_STAFF_PREFERENCES = {
 } as const;
 
 const SEEDED_E2E_ACCOUNTS = [
-  { email: "owner@pilot-electronics.local", tenantSlug: "pilot-electronics" },
-  { email: "owner@duwun-star.local", tenantSlug: "duwun-star" },
-  { email: "manager@duwun-star.local", tenantSlug: "duwun-star" },
+  { email: "owner@pilot-electronics.local", domainCode: "PILOT" },
+  { email: "owner@duwun-star.local", domainCode: "DUWUNSTAR" },
+  { email: "manager@duwun-star.local", domainCode: "DUWUNSTAR" },
 ] as const;
 
 const MIN_LOGIN_QUOTA_FOR_SUITE = 12;
@@ -37,10 +37,10 @@ export default async function globalSetup(): Promise<void> {
     for (const account of SEEDED_E2E_ACCOUNTS) {
       let loginRes = await apiContext.post(`${apiBaseUrl}/api/v1/auth/staff/login`, {
         data: {
+          domainCode: account.domainCode,
           email: account.email,
           password,
           surface: "staff",
-          tenantSlug: account.tenantSlug,
         },
       });
       if (loginRes.status() === 429) {
@@ -52,10 +52,10 @@ export default async function globalSetup(): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, waitMs + 1000));
         loginRes = await apiContext.post(`${apiBaseUrl}/api/v1/auth/staff/login`, {
           data: {
+            domainCode: account.domainCode,
             email: account.email,
             password,
             surface: "staff",
-            tenantSlug: account.tenantSlug,
           },
         });
       }

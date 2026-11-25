@@ -1,4 +1,4 @@
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { Prisma } from "../../../generated/prisma-platform/client.js";
 
 export const STAFF_MAX_FAILED_ATTEMPTS = 5;
 export const STAFF_LOCKOUT_MINUTES = 15;

@@ -1,17 +1,37 @@
 import {
   compareDecimal,
+  COST_INPUT_PATTERN,
+  MONEY_INPUT_PATTERN,
+  MONEY_SCALE,
+  QUANTITY_INPUT_PATTERN,
+  QUANTITY_SCALE,
   roundMoney,
   roundQuantity,
   subtractMoney,
   sumMoney,
   toDecimal,
+  WAC_COST_SCALE,
 } from "@retail-erp/shared-utils";
 
-export const DEFAULT_QUANTITY_DISPLAY_SCALE = 2;
+export const DEFAULT_MONEY_DISPLAY_SCALE = MONEY_SCALE;
+export const DEFAULT_QUANTITY_DISPLAY_SCALE = QUANTITY_SCALE;
+export const WAC_COST_DISPLAY_SCALE = WAC_COST_SCALE;
+
+export function isValidMoneyInput(value: string): boolean {
+  return MONEY_INPUT_PATTERN.test(value.trim());
+}
+
+export function isValidQuantityInput(value: string): boolean {
+  return QUANTITY_INPUT_PATTERN.test(value.trim());
+}
+
+export function isValidCostInput(value: string): boolean {
+  return COST_INPUT_PATTERN.test(value.trim());
+}
 
 /**
  * Formats decimal stock quantities with exact half-up rounding to the tenant's
- * configured quantity scale (0–4 decimals, default 2) across all units.
+ * configured quantity scale (0–4 decimals, default 1) across all units.
  */
 export function formatQuantityDisplay(
   quantity: string,

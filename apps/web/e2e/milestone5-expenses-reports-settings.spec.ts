@@ -14,9 +14,11 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
     0x42, 0x60, 0x82,
   ]);
 
+  await page.setViewportSize({ width: 1440, height: 900 });
   // 1. Authenticate as Pilot Shop Owner
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
   await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
@@ -59,7 +61,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await recordExpenseDrawer.getByLabel(/Amount \(/).fill("45000");
   await recordExpenseDrawer.getByLabel(/Description/).fill(`Van delivery ${uniqueSuffix}`);
   await recordExpenseDrawer.getByRole("button", { name: "Record Expense", exact: true }).click();
-  await expect(page.getByText(/Recorded expense EXP-.*\(45,000 MMK\)/).first()).toBeVisible();
+  await expect(page.getByText(/Recorded expense EXP-.*\(45,000\.00 MMK\)/).first()).toBeVisible();
   await expect(recordExpenseDrawer).not.toBeVisible();
 
   const postedRow = page.locator("tr", { hasText: `Van delivery ${uniqueSuffix}` });
@@ -73,8 +75,13 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await recordExpenseDrawer.getByLabel(/Amount \(/).fill("12000");
   await recordExpenseDrawer.getByLabel(/Description/).fill(`Voidable charge ${uniqueSuffix}`);
   await recordExpenseDrawer.getByRole("button", { name: "Record Expense", exact: true }).click();
-  await expect(page.getByText(/Recorded expense EXP-.*\(12,000 MMK\)/).first()).toBeVisible();
+  await expect(page.getByText(/Recorded expense EXP-.*\(12,000\.00 MMK\)/).first()).toBeVisible();
   await expect(recordExpenseDrawer).not.toBeVisible();
+
+  const dismissToastButtons = page.locator('[data-testid="erp-toast-region"] button');
+  while ((await dismissToastButtons.count()) > 0) {
+    await dismissToastButtons.first().click();
+  }
 
   const voidableRow = page.locator("tr", { hasText: `Voidable charge ${uniqueSuffix}` });
   await voidableRow.getByRole("button", { name: "Void", exact: true }).click();
@@ -102,7 +109,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expect(page.getByText("Supplier Payable Aging")).toBeVisible();
 
   await page.getByRole("tab", { name: "Expenses" }).click();
-  await expect(page.locator("tr", { hasText: categoryName })).toContainText("45,000 MMK");
+  await expect(page.locator("tr", { hasText: categoryName })).toContainText("45,000.00 MMK");
 
   await page.getByRole("tab", { name: "Loyalty" }).click();
   await expect(page.getByText("Estimated Point Liability")).toBeVisible();
@@ -117,16 +124,16 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
 
   const fiscalCard = page.locator("#settings-fiscal");
   const quantityScaleInput = fiscalCard.getByLabel("Quantity Decimal Scale (0–4)");
-  await expect(quantityScaleInput).toHaveValue("2");
+  await expect(quantityScaleInput).toHaveValue("1");
   await quantityScaleInput.fill("3");
   await fiscalCard.getByLabel(/Receipt Footer Note/).fill(`Pilot Footer ${uniqueSuffix}`);
   await fiscalCard.getByRole("button", { name: "Save Settings" }).click();
   await expect(page.getByText("Saved tenant configuration settings.").first()).toBeVisible();
   await expect(quantityScaleInput).toHaveValue("3");
-  await quantityScaleInput.fill("2");
+  await quantityScaleInput.fill("1");
   await fiscalCard.getByRole("button", { name: "Save Settings" }).click();
   await expect(page.getByText("Saved tenant configuration settings.").first()).toBeVisible();
-  await expect(quantityScaleInput).toHaveValue("2");
+  await expect(quantityScaleInput).toHaveValue("1");
 
   const expenseSeqRow = page
     .getByRole("region", { name: /Document Number Sequences/i })

@@ -1,7 +1,7 @@
 import {
   type DecimalInput,
   divideMoney,
-  roundMoney,
+  roundCost,
   roundQuantity,
   toDecimal,
 } from "@retail-erp/shared-utils";
@@ -25,7 +25,7 @@ function parseFiniteDecimal(raw: DecimalInput, fieldName: string): ExactDecimal 
 }
 
 /**
- * Validates signed quantity against 4-decimal scale and unit fractional rules (OBD-03).
+ * Validates signed quantity against 1-decimal scale and unit fractional rules (OBD-03).
  */
 export function parseSignedUnitQuantity(
   rawQuantity: DecimalInput,
@@ -33,10 +33,10 @@ export function parseSignedUnitQuantity(
   fieldName = "quantityDelta",
 ): ExactDecimal {
   const decimal = parseFiniteDecimal(rawQuantity, fieldName);
-  const rounded = toDecimal(roundQuantity(decimal, 4));
+  const rounded = toDecimal(roundQuantity(decimal, 1));
   if (!decimal.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} cannot have more than 4 fractional digits.`,
+      `${fieldName} cannot have more than 1 fractional digit.`,
       "INVALID_QUANTITY_PRECISION",
     );
   }
@@ -53,7 +53,7 @@ export function parseSignedUnitQuantity(
 }
 
 /**
- * Validates strictly positive quantity against 4-decimal scale and unit fractional rules (OBD-03).
+ * Validates strictly positive quantity against 1-decimal scale and unit fractional rules (OBD-03).
  */
 export function parsePositiveUnitQuantity(
   rawQuantity: DecimalInput,
@@ -82,7 +82,7 @@ export function convertToBaseQuantity(
       "INVALID_CONVERSION_FACTOR",
     );
   }
-  return toDecimal(roundQuantity(qty.times(factor), 4));
+  return toDecimal(roundQuantity(qty.times(factor), 1));
 }
 
 export function calculateBaseUnitCostFromPurchaseUnit(
@@ -132,12 +132,53 @@ export function calculateWeightedAverageCost(params: {
   }
 
   if (priorQty.lte(0)) {
-    return roundMoney(incomingCost, 4);
+    return roundCost(incomingCost, 4);
   }
 
   const totalQty = priorQty.plus(incomingQty);
   const totalValue = priorQty.times(priorAvg).plus(incomingQty.times(incomingCost));
   return divideMoney(totalValue, totalQty, 4);
+}
+
+/**
+ * Reverses incoming stock cost contribution on a purchase return while retaining
+ * non-negative 4dp WAC (retains last-known cost if remaining stock reaches zero).
+ */
+export function calculatePurchaseReturnWac(params: {
+  readonly priorQtyOnHand: DecimalInput;
+  readonly priorAvgCost: DecimalInput;
+  readonly returnBaseQty: DecimalInput;
+  readonly returnBaseUnitCost: DecimalInput;
+}): string {
+  const priorQty = parseFiniteDecimal(params.priorQtyOnHand, "priorQtyOnHand");
+  const priorAvg = parseFiniteDecimal(params.priorAvgCost, "priorAvgCost");
+  const returnQty = parseFiniteDecimal(params.returnBaseQty, "returnBaseQty");
+  const returnCost = parseFiniteDecimal(params.returnBaseUnitCost, "returnBaseUnitCost");
+
+  if (returnQty.lte(0)) {
+    throw new ValidationDomainError(
+      "Return base quantity must be positive for WAC calculation.",
+      "INVALID_WAC_INPUT",
+    );
+  }
+  if (returnCost.isNegative()) {
+    throw new ValidationDomainError(
+      "Return base unit cost cannot be negative.",
+      "INVALID_UNIT_COST",
+    );
+  }
+
+  const remainingQty = priorQty.minus(returnQty);
+  if (remainingQty.lte(0)) {
+    return roundCost(priorAvg.isNegative() ? "0" : priorAvg, 4);
+  }
+
+  const remainingValue = priorQty.times(priorAvg).minus(returnQty.times(returnCost));
+  if (remainingValue.lte(0)) {
+    return "0.0000";
+  }
+
+  return divideMoney(remainingValue, remainingQty, 4);
 }
 
 export function ensureNonNegativeBalance(
@@ -149,8 +190,8 @@ export function ensureNonNegativeBalance(
   const current = parseFiniteDecimal(currentQty, "currentQty");
   const reserved = parseFiniteDecimal(reservedQty, "reservedQty");
   const delta = parseFiniteDecimal(baseQtyDelta, "quantityDelta");
-  const next = toDecimal(roundQuantity(current.plus(delta), 4));
-  const nextAvailable = toDecimal(roundQuantity(current.minus(reserved).plus(delta), 4));
+  const next = toDecimal(roundQuantity(current.plus(delta), 1));
+  const nextAvailable = toDecimal(roundQuantity(current.minus(reserved).plus(delta), 1));
   if (!allowNegativeStock && delta.isNegative() && nextAvailable.isNegative()) {
     throw new ValidationDomainError(
       "Insufficient available stock on hand. Negative stock balances are not allowed.",
@@ -163,5 +204,5 @@ export function ensureNonNegativeBalance(
       "INSUFFICIENT_STOCK",
     );
   }
-  return next.toFixed(4);
+  return next.toFixed(1);
 }

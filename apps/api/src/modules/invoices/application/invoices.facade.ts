@@ -166,13 +166,13 @@ export class InvoicesFacade {
       input.payments.length > 0
         ? sumMoney(
             input.payments.map((p) => p.amount),
-            4,
+            2,
           )
-        : "0.0000";
+        : "0.00";
     const projectedOutstanding =
       compareDecimal(totalTenderAmount, computed.grandTotal) >= 0
-        ? "0.0000"
-        : subtractMoney(computed.grandTotal, totalTenderAmount, 4);
+        ? "0.00"
+        : subtractMoney(computed.grandTotal, totalTenderAmount, 2);
 
     if (customerSnapshot.isWalkIn && compareDecimal(projectedOutstanding, "0") > 0) {
       throw new ValidationDomainError(
@@ -186,7 +186,7 @@ export class InvoicesFacade {
       customerSnapshot.creditLimit !== null &&
       compareDecimal(projectedOutstanding, "0") > 0
     ) {
-      const projectedTotalAr = addMoney(customerSnapshot.openArBalance, projectedOutstanding, 4);
+      const projectedTotalAr = addMoney(customerSnapshot.openArBalance, projectedOutstanding, 2);
       if (compareDecimal(projectedTotalAr, customerSnapshot.creditLimit) > 0) {
         throw new ValidationDomainError(
           `Projected AR balance (${projectedTotalAr}) exceeds customer credit limit (${customerSnapshot.creditLimit}).`,
@@ -201,8 +201,8 @@ export class InvoicesFacade {
     // Deduct stock atomically ordered deterministically by productId ASC
     const deductionByProduct = new Map<string, string>();
     for (const line of computed.lines) {
-      const prev = deductionByProduct.get(line.productId) ?? "0.0000";
-      deductionByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 4));
+      const prev = deductionByProduct.get(line.productId) ?? "0.0";
+      deductionByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 1));
     }
     const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
@@ -401,10 +401,10 @@ export class InvoicesFacade {
       }
 
       const rawQty = toDecimal(item.quantity);
-      const qty = toDecimal(roundQuantity(rawQty, 4));
+      const qty = toDecimal(roundQuantity(rawQty, 1));
       if (qty.lte(0) || !rawQty.equals(qty)) {
         throw new ValidationDomainError(
-          `items[${idx}].quantity must be a positive decimal with up to 4 fractional digits.`,
+          `items[${idx}].quantity must be a positive decimal with up to 1 fractional digit.`,
           "POSITIVE_QUANTITY_REQUIRED",
         );
       }
@@ -416,10 +416,10 @@ export class InvoicesFacade {
       }
 
       const rawUnitPrice = toDecimal(item.unitPrice);
-      const unitPrice = toDecimal(roundMoney(rawUnitPrice, 4));
+      const unitPrice = toDecimal(roundMoney(rawUnitPrice, 2));
       if (unitPrice.isNegative() || !rawUnitPrice.equals(unitPrice)) {
         throw new ValidationDomainError(
-          `items[${idx}].unitPrice must be non-negative with up to 4 decimals.`,
+          `items[${idx}].unitPrice must be non-negative with up to 2 decimals.`,
           "INVALID_UNIT_PRICE",
         );
       }
@@ -436,18 +436,18 @@ export class InvoicesFacade {
 
       const descriptionSnapshot =
         item.descriptionSnapshot?.trim() || resolved.productName || "Historical Line Item";
-      const baseQuantity = multiplyMoney(qty, resolved.conversionFactor, 4);
-      const lineSubtotal = roundMoney(qty.times(unitPrice), 4);
+      const baseQuantity = multiplyMoney(qty, resolved.conversionFactor, 1);
+      const lineSubtotal = roundMoney(qty.times(unitPrice), 2);
 
       return {
         id: uuidv7(),
         productId: resolved.productId,
         descriptionSnapshot,
         unitId: resolved.unitId,
-        quantity: qty.toFixed(4),
+        quantity: qty.toFixed(1),
         conversionFactor: resolved.conversionFactor,
         baseQuantity,
-        unitPrice: unitPrice.toFixed(4),
+        unitPrice: unitPrice.toFixed(2),
         lineSubtotal,
         taxRate,
       };
@@ -455,10 +455,10 @@ export class InvoicesFacade {
 
     const subtotal = sumMoney(
       parsedLines.map((l) => l.lineSubtotal),
-      4,
+      2,
     );
 
-    let discountTotal = "0.0000";
+    let discountTotal = "0.00";
     let invoiceDiscountType: "FIXED" | "PERCENTAGE" | null = null;
     let invoiceDiscountValue: string | null = null;
 
@@ -466,10 +466,14 @@ export class InvoicesFacade {
       invoiceDiscountType = input.invoiceDiscount.discountType;
       const rawDiscount = toDecimal(input.invoiceDiscount.discountValue);
       if (invoiceDiscountType === "FIXED") {
-        const fixed = roundMoney(rawDiscount, 4);
-        if (toDecimal(fixed).isNegative() || compareDecimal(fixed, subtotal) > 0) {
+        const fixed = roundMoney(rawDiscount, 2);
+        if (
+          toDecimal(fixed).isNegative() ||
+          !rawDiscount.equals(toDecimal(fixed)) ||
+          compareDecimal(fixed, subtotal) > 0
+        ) {
           throw new ValidationDomainError(
-            "Fixed historical discount cannot exceed subtotal or be negative.",
+            "Fixed historical discount cannot exceed subtotal, be negative, or exceed 2 decimal places.",
             "INVALID_DISCOUNT_VALUE",
           );
         }
@@ -484,7 +488,7 @@ export class InvoicesFacade {
           );
         }
         invoiceDiscountValue = pct;
-        discountTotal = roundMoney(toDecimal(subtotal).times(toDecimal(pct)).div(100), 4);
+        discountTotal = roundMoney(toDecimal(subtotal).times(toDecimal(pct)).div(100), 2);
       }
     }
 
@@ -492,24 +496,24 @@ export class InvoicesFacade {
     let remainingDiscount = discountTotal;
     const subtotalDec = toDecimal(subtotal);
     const itemsWithTotals = parsedLines.map((line, idx) => {
-      let discountAmount = "0.0000";
+      let discountAmount = "0.00";
       if (compareDecimal(discountTotal, "0") > 0 && subtotalDec.gt(0)) {
         if (idx === parsedLines.length - 1) {
           discountAmount = remainingDiscount;
         } else {
           discountAmount = roundMoney(
             toDecimal(discountTotal).times(toDecimal(line.lineSubtotal)).div(subtotalDec),
-            4,
+            2,
           );
-          remainingDiscount = subtractMoney(remainingDiscount, discountAmount, 4);
+          remainingDiscount = subtractMoney(remainingDiscount, discountAmount, 2);
         }
       }
-      const taxableBase = subtractMoney(line.lineSubtotal, discountAmount, 4);
+      const taxableBase = subtractMoney(line.lineSubtotal, discountAmount, 2);
       const taxAmount = roundMoney(
         toDecimal(taxableBase).times(toDecimal(line.taxRate)).div(100),
-        4,
+        2,
       );
-      const lineTotal = addMoney(taxableBase, taxAmount, 4);
+      const lineTotal = addMoney(taxableBase, taxAmount, 2);
 
       return {
         id: line.id,
@@ -530,10 +534,16 @@ export class InvoicesFacade {
 
     const taxTotal = sumMoney(
       itemsWithTotals.map((l) => l.taxAmount),
-      4,
+      2,
     );
-    const grandTotal = subtractMoney(addMoney(subtotal, taxTotal, 4), discountTotal, 4);
-    const paidTotal = input.paidTotal !== undefined ? roundMoney(input.paidTotal, 4) : "0.0000";
+    const grandTotal = subtractMoney(addMoney(subtotal, taxTotal, 2), discountTotal, 2);
+    const paidTotal = input.paidTotal !== undefined ? roundMoney(input.paidTotal, 2) : "0.00";
+    if (input.paidTotal !== undefined && !toDecimal(input.paidTotal).equals(toDecimal(paidTotal))) {
+      throw new ValidationDomainError(
+        "Historical paidTotal cannot have more than 2 fractional digits.",
+        "INVALID_HISTORICAL_PAID_TOTAL",
+      );
+    }
 
     if (compareDecimal(paidTotal, "0") < 0 || compareDecimal(paidTotal, grandTotal) > 0) {
       throw new ValidationDomainError(

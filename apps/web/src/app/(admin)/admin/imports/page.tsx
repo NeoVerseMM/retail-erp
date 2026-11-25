@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { API_BASE_URL, apiClient, extractApiErrorMessage, getInMemoryAccessToken } from "@/lib/api";
-import { formatMoneyDisplay } from "@/lib/money";
+import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -101,7 +101,7 @@ export default function AdminImportsPage() {
   const canReadCustomers = hasPermission("customers.read");
   const canReadProducts = hasPermission("products.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
-  const currencyScale = session?.tenant?.currencyScale ?? 0;
+  const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
 
   const [activeTab, setActiveTab] = useState<TabId>("excel");
   const [feedbackError, setFeedbackError] = useState<string | null>(null);

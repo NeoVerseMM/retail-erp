@@ -10,12 +10,13 @@ import {
 } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { recordUserFailedAttemptInTx } from "../../../common/infrastructure/security/user-lockout.util.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma as PlatformPrisma } from "../../../generated/prisma-platform/client.js";
 import type {
   AcceptedInvitationResult,
   CallerAuthorityRecord,
   RoleAssignmentInput,
   StaffInvitationSummaryRecord,
+  StaffRoleAssignmentRecord,
   TenantStaffMemberRecord,
   UpdateUserPreferencesInput,
   UserPreferencesRecord,
@@ -25,27 +26,26 @@ import type {
   ValidatedRoleDescriptor,
 } from "../domain/users.repository.js";
 
-function mapMemberRow(row: {
-  id: string;
-  tenantId: string;
-  userId: string;
-  isOwner: boolean;
-  status: string;
-  createdAt: Date;
-  updatedAt: Date;
-  user: {
-    email: string;
-    fullName: string;
-    phone: string | null;
-    isActive: boolean;
+interface PlatformMembershipWithUser {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly userId: string;
+  readonly isOwner: boolean;
+  readonly status: string;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+  readonly user: {
+    readonly email: string;
+    readonly fullName: string;
+    readonly phone: string | null;
+    readonly isActive: boolean;
   };
-  roleAssignments: Array<{
-    roleId: string;
-    branchId: string | null;
-    role: { name: string };
-    branch: { code: string } | null;
-  }>;
-}): TenantStaffMemberRecord {
+}
+
+function mapMemberRow(
+  row: PlatformMembershipWithUser,
+  roleAssignments: readonly StaffRoleAssignmentRecord[],
+): TenantStaffMemberRecord {
   return {
     membershipId: row.id,
     tenantId: row.tenantId,
@@ -56,24 +56,19 @@ function mapMemberRow(row: {
     isUserActive: row.user.isActive,
     isOwner: row.isOwner,
     status: row.status as TenantStaffMemberRecord["status"],
-    roleAssignments: row.roleAssignments.map((ra) => ({
-      roleId: ra.roleId,
-      roleName: ra.role.name,
-      branchId: ra.branchId,
-      branchCode: ra.branch?.code ?? null,
-    })),
+    roleAssignments: [...roleAssignments],
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
-function parseRoleAssignmentsJson(raw: Prisma.JsonValue): RoleAssignmentInput[] {
+function parseRoleAssignmentsJson(raw: PlatformPrisma.JsonValue): RoleAssignmentInput[] {
   if (!Array.isArray(raw)) {
     return [];
   }
   return raw
     .filter(
-      (entry): entry is Prisma.JsonObject =>
+      (entry): entry is PlatformPrisma.JsonObject =>
         typeof entry === "object" && entry !== null && !Array.isArray(entry),
     )
     .map((entry) => ({
@@ -87,7 +82,7 @@ function mapInvitationRow(row: {
   tenantId: string;
   email: string;
   isOwner: boolean;
-  roleAssignmentsJson: Prisma.JsonValue;
+  roleAssignmentsJson: PlatformPrisma.JsonValue;
   invitedById: string;
   expiresAt: Date;
   acceptedAt: Date | null;
@@ -108,7 +103,7 @@ function mapInvitationRow(row: {
   };
 }
 
-const MEMBER_INCLUDE = {
+const USER_SUMMARY_INCLUDE = {
   user: {
     select: {
       email: true,
@@ -117,18 +112,47 @@ const MEMBER_INCLUDE = {
       isActive: true,
     },
   },
-  roleAssignments: {
-    include: {
-      role: { select: { name: true } },
-      branch: { select: { code: true } },
-    },
-    orderBy: { createdAt: "asc" as const },
-  },
-};
+} as const;
 
 @Injectable()
 export class PrismaUsersRepository implements UsersRepositoryPort {
   constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+
+  private async loadRoleAssignmentsByMembershipIds(
+    tenantId: string,
+    membershipIds: readonly string[],
+  ): Promise<Map<string, StaffRoleAssignmentRecord[]>> {
+    const map = new Map<string, StaffRoleAssignmentRecord[]>();
+    if (membershipIds.length === 0) {
+      return map;
+    }
+
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.membershipRoleAssignment.findMany({
+      where: {
+        tenantId,
+        membershipId: { in: [...membershipIds] },
+      },
+      include: {
+        role: { select: { name: true } },
+        branch: { select: { code: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    for (const row of rows) {
+      const existing = map.get(row.membershipId) ?? [];
+      existing.push({
+        roleId: row.roleId,
+        roleName: row.role.name,
+        branchId: row.branchId,
+        branchCode: row.branch?.code ?? null,
+      });
+      map.set(row.membershipId, existing);
+    }
+
+    return map;
+  }
 
   async listPaginated(
     tenantId: string,
@@ -143,9 +167,9 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     readonly items: readonly TenantStaffMemberRecord[];
     readonly totalItems: number;
   }> {
-    const tx = this.unitOfWork.getActiveTransaction();
+    const platformClient = this.unitOfWork.getPlatformClient();
     const search = filter.search?.trim();
-    const where: Prisma.TenantMembershipWhereInput = {
+    const where: PlatformPrisma.TenantMembershipWhereInput = {
       tenantId,
       ...(filter.status ? { status: filter.status } : {}),
       ...(search
@@ -160,17 +184,24 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         : {}),
     };
 
-    const rows = await tx.tenantMembership.findMany({
-      where,
-      include: MEMBER_INCLUDE,
-      orderBy: [{ createdAt: filter.sortOrder }, { id: "asc" }],
-      skip: (filter.page - 1) * filter.limit,
-      take: filter.limit,
-    });
-    const totalItems = await tx.tenantMembership.count({ where });
+    const [rows, totalItems] = await Promise.all([
+      platformClient.tenantMembership.findMany({
+        where,
+        include: USER_SUMMARY_INCLUDE,
+        orderBy: [{ createdAt: filter.sortOrder }, { id: "asc" }],
+        skip: (filter.page - 1) * filter.limit,
+        take: filter.limit,
+      }),
+      platformClient.tenantMembership.count({ where }),
+    ]);
+
+    const assignmentsByMembership = await this.loadRoleAssignmentsByMembershipIds(
+      tenantId,
+      rows.map((row) => row.id),
+    );
 
     return {
-      items: rows.map(mapMemberRow),
+      items: rows.map((row) => mapMemberRow(row, assignmentsByMembership.get(row.id) ?? [])),
       totalItems,
     };
   }
@@ -179,27 +210,39 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     tenantId: string,
     membershipId: string,
   ): Promise<TenantStaffMemberRecord | null> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const row = await tx.tenantMembership.findFirst({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const row = await platformClient.tenantMembership.findFirst({
       where: { tenantId, id: membershipId },
-      include: MEMBER_INCLUDE,
+      include: USER_SUMMARY_INCLUDE,
     });
-    return row ? mapMemberRow(row) : null;
+    if (!row) {
+      return null;
+    }
+    const assignmentsByMembership = await this.loadRoleAssignmentsByMembershipIds(tenantId, [
+      row.id,
+    ]);
+    return mapMemberRow(row, assignmentsByMembership.get(row.id) ?? []);
   }
 
   async findByTenantAndEmail(
     tenantId: string,
     email: string,
   ): Promise<TenantStaffMemberRecord | null> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const row = await tx.tenantMembership.findFirst({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const row = await platformClient.tenantMembership.findFirst({
       where: {
         tenantId,
         user: { email },
       },
-      include: MEMBER_INCLUDE,
+      include: USER_SUMMARY_INCLUDE,
     });
-    return row ? mapMemberRow(row) : null;
+    if (!row) {
+      return null;
+    }
+    const assignmentsByMembership = await this.loadRoleAssignmentsByMembershipIds(tenantId, [
+      row.id,
+    ]);
+    return mapMemberRow(row, assignmentsByMembership.get(row.id) ?? []);
   }
 
   async findGlobalUserByEmail(email: string): Promise<{
@@ -228,26 +271,12 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     tenantId: string,
     membershipId: string,
   ): Promise<CallerAuthorityRecord | null> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const membership = await tx.tenantMembership.findUnique({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const membership = await platformClient.tenantMembership.findUnique({
       where: { tenantId_id: { tenantId, id: membershipId } },
       select: {
         isOwner: true,
         status: true,
-        roleAssignments: {
-          include: {
-            role: {
-              select: {
-                maxDiscountPercent: true,
-                rolePermissions: {
-                  select: {
-                    permission: { select: { code: true } },
-                  },
-                },
-              },
-            },
-          },
-        },
       },
     });
 
@@ -255,10 +284,27 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       return null;
     }
 
+    const tx = this.unitOfWork.getActiveTransaction();
+    const roleAssignments = await tx.membershipRoleAssignment.findMany({
+      where: { tenantId, membershipId },
+      include: {
+        role: {
+          select: {
+            maxDiscountPercent: true,
+            rolePermissions: {
+              select: {
+                permission: { select: { code: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
     const permissionCodes = new Set<string>();
     let maxDiscountPercent = membership.isOwner ? "100.00" : "0.00";
 
-    for (const assignment of membership.roleAssignments) {
+    for (const assignment of roleAssignments) {
       const cap = assignment.role.maxDiscountPercent.toFixed(2);
       if (compareDecimal(cap, maxDiscountPercent) > 0) {
         maxDiscountPercent = cap;
@@ -276,8 +322,8 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
   }
 
   async getTenantName(tenantId: string): Promise<string> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const tenant = await tx.tenant.findUnique({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenant = await platformClient.tenant.findUnique({
       where: { id: tenantId },
       select: { name: true },
     });
@@ -285,15 +331,15 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
   }
 
   async countActiveOrInvitedMembers(tenantId: string): Promise<number> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    return tx.tenantMembership.count({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    return platformClient.tenantMembership.count({
       where: { tenantId, status: { in: ["INVITED", "ACTIVE"] } },
     });
   }
 
   async countActiveOwners(tenantId: string, excludeMembershipId?: string): Promise<number> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    return tx.tenantMembership.count({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    return platformClient.tenantMembership.count({
       where: {
         tenantId,
         isOwner: true,
@@ -304,8 +350,8 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
   }
 
   async getSubscriptionMaxUsers(tenantId: string): Promise<number | null> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const sub = await tx.subscription.findFirst({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const sub = await platformClient.subscription.findFirst({
       where: { tenantId, status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
       include: { plan: { select: { maxUsers: true } } },
       orderBy: { createdAt: "desc" },
@@ -366,30 +412,45 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     readonly status: "ACTIVE";
     readonly roleAssignments: readonly RoleAssignmentInput[];
   }): Promise<TenantStaffMemberRecord> {
+    let createdMembershipRow: PlatformMembershipWithUser;
     try {
-      const tx = this.unitOfWork.getActiveTransaction();
-      const createdUser = await tx.user.create({
-        data: {
-          id: input.newUser.id,
-          email: input.newUser.email,
-          passwordHash: input.newUser.passwordHash,
-          fullName: input.newUser.fullName,
-          phone: input.newUser.phone,
-          platformRole: "NONE",
-          isActive: true,
-        },
-      });
+      createdMembershipRow = await this.unitOfWork.runInPlatformTransaction(async () => {
+        const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        const createdUser = await platformTx.user.create({
+          data: {
+            id: input.newUser.id,
+            email: input.newUser.email,
+            passwordHash: input.newUser.passwordHash,
+            fullName: input.newUser.fullName,
+            phone: input.newUser.phone,
+            platformRole: "NONE",
+            isActive: true,
+          },
+        });
 
-      await tx.tenantMembership.create({
-        data: {
-          id: input.membershipId,
-          tenantId: input.tenantId,
-          userId: createdUser.id,
-          isOwner: input.isOwner,
-          status: input.status,
-        },
+        return platformTx.tenantMembership.create({
+          data: {
+            id: input.membershipId,
+            tenantId: input.tenantId,
+            userId: createdUser.id,
+            isOwner: input.isOwner,
+            status: input.status,
+          },
+          include: USER_SUMMARY_INCLUDE,
+        });
       });
+    } catch (error) {
+      if (error instanceof PlatformPrisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictDomainError(
+          "User email or tenant membership already exists.",
+          "EMAIL_ALREADY_REGISTERED",
+        );
+      }
+      throw error;
+    }
 
+    const tx = this.unitOfWork.getActiveTransaction();
+    try {
       await tx.membershipRoleAssignment.createMany({
         data: input.roleAssignments.map((assignment) => ({
           id: uuidv7(),
@@ -399,21 +460,22 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
           branchId: assignment.branchId ?? null,
         })),
       });
-
-      const reloaded = await tx.tenantMembership.findUniqueOrThrow({
-        where: { tenantId_id: { tenantId: input.tenantId, id: input.membershipId } },
-        include: MEMBER_INCLUDE,
-      });
-      return mapMemberRow(reloaded);
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictDomainError(
-          "User email or tenant membership already exists.",
-          "EMAIL_ALREADY_REGISTERED",
-        );
-      }
+      await this.unitOfWork.runInPlatformTransaction(async () => {
+        const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        await platformTx.tenantMembership.delete({ where: { id: input.membershipId } });
+        await platformTx.user.delete({ where: { id: input.newUser.id } });
+      });
       throw error;
     }
+
+    const assignmentsByMembership = await this.loadRoleAssignmentsByMembershipIds(input.tenantId, [
+      createdMembershipRow.id,
+    ]);
+    return mapMemberRow(
+      createdMembershipRow,
+      assignmentsByMembership.get(createdMembershipRow.id) ?? [],
+    );
   }
 
   async updateMember(
@@ -426,23 +488,29 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       readonly roleAssignments?: readonly RoleAssignmentInput[];
     },
   ): Promise<TenantStaffMemberRecord> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    await tx.tenantMembership.update({
-      where: { tenantId_id: { tenantId, id: membershipId } },
-      data: {
-        ...(patch.isOwner !== undefined ? { isOwner: patch.isOwner } : {}),
-        ...(patch.status !== undefined ? { status: patch.status } : {}),
-      },
+    const updatedMembershipRow = await this.unitOfWork.runInPlatformTransaction(async () => {
+      const platformTx = this.unitOfWork.getActivePlatformTransaction();
+      const updated = await platformTx.tenantMembership.update({
+        where: { tenantId_id: { tenantId, id: membershipId } },
+        data: {
+          ...(patch.isOwner !== undefined ? { isOwner: patch.isOwner } : {}),
+          ...(patch.status !== undefined ? { status: patch.status } : {}),
+        },
+        include: USER_SUMMARY_INCLUDE,
+      });
+
+      if (patch.status === "SUSPENDED") {
+        await platformTx.authRefreshToken.updateMany({
+          where: { tenantId, userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+
+      return updated;
     });
 
-    if (patch.status === "SUSPENDED") {
-      await tx.authRefreshToken.updateMany({
-        where: { tenantId, userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-    }
-
     if (patch.roleAssignments) {
+      const tx = this.unitOfWork.getActiveTransaction();
       await tx.membershipRoleAssignment.deleteMany({
         where: { tenantId, membershipId },
       });
@@ -457,11 +525,13 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       });
     }
 
-    const reloaded = await tx.tenantMembership.findUniqueOrThrow({
-      where: { tenantId_id: { tenantId, id: membershipId } },
-      include: MEMBER_INCLUDE,
-    });
-    return mapMemberRow(reloaded);
+    const assignmentsByMembership = await this.loadRoleAssignmentsByMembershipIds(tenantId, [
+      updatedMembershipRow.id,
+    ]);
+    return mapMemberRow(
+      updatedMembershipRow,
+      assignmentsByMembership.get(updatedMembershipRow.id) ?? [],
+    );
   }
 
   async createStaffInvitation(input: {
@@ -474,39 +544,41 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     readonly invitedById: string;
     readonly expiresAt: Date;
   }): Promise<StaffInvitationSummaryRecord> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    // Revoke any previous unaccepted open invitations for the same (tenant, email)
-    await tx.staffInvitation.updateMany({
-      where: {
-        tenantId: input.tenantId,
-        email: input.email,
-        acceptedAt: null,
-        revokedAt: null,
-      },
-      data: { revokedAt: new Date() },
-    });
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const platformTx = this.unitOfWork.getActivePlatformTransaction();
+      // Revoke any previous unaccepted open invitations for the same (tenant, email)
+      await platformTx.staffInvitation.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          email: input.email,
+          acceptedAt: null,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
 
-    const created = await tx.staffInvitation.create({
-      data: {
-        id: input.id,
-        tenantId: input.tenantId,
-        email: input.email,
-        isOwner: input.isOwner,
-        roleAssignmentsJson: input.roleAssignments.map((a) => ({
-          roleId: a.roleId,
-          branchId: a.branchId ?? null,
-        })),
-        tokenHash: input.tokenHash,
-        invitedById: input.invitedById,
-        expiresAt: input.expiresAt,
-      },
+      const created = await platformTx.staffInvitation.create({
+        data: {
+          id: input.id,
+          tenantId: input.tenantId,
+          email: input.email,
+          isOwner: input.isOwner,
+          roleAssignmentsJson: input.roleAssignments.map((a) => ({
+            roleId: a.roleId,
+            branchId: a.branchId ?? null,
+          })),
+          tokenHash: input.tokenHash,
+          invitedById: input.invitedById,
+          expiresAt: input.expiresAt,
+        },
+      });
+      return mapInvitationRow(created);
     });
-    return mapInvitationRow(created);
   }
 
   async listStaffInvitations(tenantId: string): Promise<readonly StaffInvitationSummaryRecord[]> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const rows = await tx.staffInvitation.findMany({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const rows = await platformClient.staffInvitation.findMany({
       where: { tenantId },
       orderBy: [{ createdAt: "desc" }],
       take: 100,
@@ -518,27 +590,29 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     tenantId: string,
     invitationId: string,
   ): Promise<StaffInvitationSummaryRecord> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const existing = await tx.staffInvitation.findFirst({
-      where: { tenantId, id: invitationId },
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const platformTx = this.unitOfWork.getActivePlatformTransaction();
+      const existing = await platformTx.staffInvitation.findFirst({
+        where: { tenantId, id: invitationId },
+      });
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Invitation "${invitationId}" not found.`,
+          "INVITATION_NOT_FOUND",
+        );
+      }
+      if (existing.acceptedAt !== null) {
+        throw new ConflictDomainError(
+          "Accepted invitations cannot be revoked.",
+          "INVITATION_ALREADY_ACCEPTED",
+        );
+      }
+      const updated = await platformTx.staffInvitation.update({
+        where: { id: existing.id },
+        data: { revokedAt: existing.revokedAt ?? new Date() },
+      });
+      return mapInvitationRow(updated);
     });
-    if (!existing) {
-      throw new NotFoundDomainError(
-        `Invitation "${invitationId}" not found.`,
-        "INVITATION_NOT_FOUND",
-      );
-    }
-    if (existing.acceptedAt !== null) {
-      throw new ConflictDomainError(
-        "Accepted invitations cannot be revoked.",
-        "INVITATION_ALREADY_ACCEPTED",
-      );
-    }
-    const updated = await tx.staffInvitation.update({
-      where: { id: existing.id },
-      data: { revokedAt: existing.revokedAt ?? new Date() },
-    });
-    return mapInvitationRow(updated);
   }
 
   async findInvitationTargetByTokenHash(tokenHash: string): Promise<{
@@ -576,151 +650,180 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     readonly invitedById: string;
     readonly email: string;
   }> {
-    const tx = this.unitOfWork.getActiveTransaction();
+    const platformOutcome = await this.unitOfWork.runInPlatformTransaction(async () => {
+      const platformTx = this.unitOfWork.getActivePlatformTransaction();
 
-    const invRows = await tx.$queryRaw<
-      Array<{
-        id: string;
-        tenant_id: string;
-        email: string;
-        is_owner: boolean;
-        role_assignments_json: Prisma.JsonValue;
-        invited_by_id: string;
-        expires_at: Date;
-        accepted_at: Date | null;
-        revoked_at: Date | null;
-      }>
-    >`
-      SELECT
-        id,
-        tenant_id,
-        email,
-        is_owner,
-        role_assignments_json,
-        invited_by_id,
-        expires_at,
-        accepted_at,
-        revoked_at
-      FROM platform.staff_invitations
-      WHERE token_hash = ${input.tokenHash}
-        AND tenant_id = ${input.tenantId}::uuid
-      FOR UPDATE
-    `;
+      const invRows = await platformTx.$queryRaw<
+        Array<{
+          id: string;
+          tenant_id: string;
+          email: string;
+          is_owner: boolean;
+          role_assignments_json: PlatformPrisma.JsonValue;
+          invited_by_id: string;
+          expires_at: Date;
+          accepted_at: Date | null;
+          revoked_at: Date | null;
+        }>
+      >`
+        SELECT
+          id,
+          tenant_id,
+          email,
+          is_owner,
+          role_assignments_json,
+          invited_by_id,
+          expires_at,
+          accepted_at,
+          revoked_at
+        FROM platform.staff_invitations
+        WHERE token_hash = ${input.tokenHash}
+          AND tenant_id = ${input.tenantId}::uuid
+        FOR UPDATE
+      `;
 
-    const invitation = invRows[0];
-    if (!invitation) {
-      throw new NotFoundDomainError("Invitation token is invalid.", "INVALID_INVITATION_TOKEN");
-    }
-    if (invitation.revoked_at !== null || invitation.accepted_at !== null) {
-      throw new ConflictDomainError(
-        "Invitation has already been used or revoked.",
-        "INVITATION_UNAVAILABLE",
-      );
-    }
-    if (invitation.expires_at.getTime() <= Date.now()) {
-      throw new ValidationDomainError("Invitation token has expired.", "INVITATION_EXPIRED");
-    }
+      const invitation = invRows[0];
+      if (!invitation) {
+        throw new NotFoundDomainError("Invitation token is invalid.", "INVALID_INVITATION_TOKEN");
+      }
+      if (invitation.revoked_at !== null || invitation.accepted_at !== null) {
+        throw new ConflictDomainError(
+          "Invitation has already been used or revoked.",
+          "INVITATION_UNAVAILABLE",
+        );
+      }
+      if (invitation.expires_at.getTime() <= Date.now()) {
+        throw new ValidationDomainError("Invitation token has expired.", "INVITATION_EXPIRED");
+      }
 
-    const user = await tx.user.findUnique({
-      where: { id: input.actorUserId },
-      select: { id: true, email: true, platformRole: true, isActive: true },
-    });
-    if (!user || !user.isActive) {
-      throw new ForbiddenDomainError("User account is inactive.", "USER_INACTIVE");
-    }
-    if (user.platformRole !== "NONE") {
-      throw new ForbiddenDomainError(
-        "Platform Super-Admin accounts cannot join tenant workspaces via invitations.",
-        "SUPERADMIN_TENANT_JOIN_FORBIDDEN",
-      );
-    }
-    if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
-      throw new ForbiddenDomainError(
-        "Invitation email does not match your signed-in account.",
-        "INVITATION_EMAIL_MISMATCH",
-      );
-    }
+      const user = await platformTx.user.findUnique({
+        where: { id: input.actorUserId },
+        select: { id: true, email: true, platformRole: true, isActive: true },
+      });
+      if (!user || !user.isActive) {
+        throw new ForbiddenDomainError("User account is inactive.", "USER_INACTIVE");
+      }
+      if (user.platformRole !== "NONE") {
+        throw new ForbiddenDomainError(
+          "Platform Super-Admin accounts cannot join tenant workspaces via invitations.",
+          "SUPERADMIN_TENANT_JOIN_FORBIDDEN",
+        );
+      }
+      if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+        throw new ForbiddenDomainError(
+          "Invitation email does not match your signed-in account.",
+          "INVITATION_EMAIL_MISMATCH",
+        );
+      }
 
-    const existingMembership = await tx.tenantMembership.findUnique({
-      where: { tenantId_userId: { tenantId: input.tenantId, userId: user.id } },
-      select: { id: true },
-    });
-    if (existingMembership) {
-      throw new ConflictDomainError(
-        "Your account already has a membership in this tenant.",
-        "MEMBERSHIP_CONFLICT",
-      );
-    }
+      const existingMembership = await platformTx.tenantMembership.findUnique({
+        where: { tenantId_userId: { tenantId: input.tenantId, userId: user.id } },
+        select: { id: true },
+      });
+      if (existingMembership) {
+        throw new ConflictDomainError(
+          "Your account already has a membership in this tenant.",
+          "MEMBERSHIP_CONFLICT",
+        );
+      }
 
-    const maxUsers = await this.getSubscriptionMaxUsers(input.tenantId);
-    const activeCount = await this.countActiveOrInvitedMembers(input.tenantId);
-    if (maxUsers !== null && activeCount >= maxUsers) {
-      throw new ValidationDomainError(
-        `Active subscription plan user limit (${maxUsers}) reached.`,
-        "PLAN_USER_LIMIT_REACHED",
-      );
-    }
+      const sub = await platformTx.subscription.findFirst({
+        where: { tenantId: input.tenantId, status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
+        include: { plan: { select: { maxUsers: true } } },
+        orderBy: { createdAt: "desc" },
+      });
+      const maxUsers = sub?.plan.maxUsers ?? null;
+      const activeCount = await platformTx.tenantMembership.count({
+        where: { tenantId: input.tenantId, status: { in: ["INVITED", "ACTIVE"] } },
+      });
+      if (maxUsers !== null && activeCount >= maxUsers) {
+        throw new ValidationDomainError(
+          `Active subscription plan user limit (${maxUsers}) reached.`,
+          "PLAN_USER_LIMIT_REACHED",
+        );
+      }
 
-    const parsedAssignments = parseRoleAssignmentsJson(invitation.role_assignments_json);
+      const parsedAssignments = parseRoleAssignmentsJson(invitation.role_assignments_json);
+      const roleIds = [...new Set(parsedAssignments.map((a) => a.roleId))];
+      const branchIds = [
+        ...new Set(
+          parsedAssignments
+            .map((a) => a.branchId)
+            .filter((b): b is string => typeof b === "string" && b.length > 0),
+        ),
+      ];
+      const refs = await this.validateRolesAndBranches(roleIds, branchIds);
+      if (!refs.validRoles || !refs.validBranches || parsedAssignments.length === 0) {
+        throw new ValidationDomainError(
+          "Invited role or branch no longer exists in this tenant.",
+          "INVALID_ROLE",
+        );
+      }
 
-    const roleIds = [...new Set(parsedAssignments.map((a) => a.roleId))];
-    const branchIds = [
-      ...new Set(
-        parsedAssignments
-          .map((a) => a.branchId)
-          .filter((b): b is string => typeof b === "string" && b.length > 0),
-      ),
-    ];
-    const refs = await this.validateRolesAndBranches(roleIds, branchIds);
-    if (!refs.validRoles || !refs.validBranches || parsedAssignments.length === 0) {
-      throw new ValidationDomainError(
-        "Invited role or branch no longer exists in this tenant.",
-        "INVALID_ROLE",
-      );
-    }
+      const membershipId = uuidv7();
+      await platformTx.tenantMembership.create({
+        data: {
+          id: membershipId,
+          tenantId: input.tenantId,
+          userId: user.id,
+          isOwner: invitation.is_owner,
+          status: "ACTIVE",
+        },
+      });
 
-    const membershipId = uuidv7();
-    await tx.tenantMembership.create({
-      data: {
-        id: membershipId,
-        tenantId: input.tenantId,
-        userId: user.id,
-        isOwner: invitation.is_owner,
-        status: "ACTIVE",
-      },
-    });
+      await platformTx.staffInvitation.update({
+        where: { id: invitation.id },
+        data: { acceptedAt: new Date() },
+      });
 
-    await tx.membershipRoleAssignment.createMany({
-      data: parsedAssignments.map((assignment) => ({
-        id: uuidv7(),
-        tenantId: input.tenantId,
+      return {
+        invitationId: invitation.id,
         membershipId,
-        roleId: assignment.roleId,
-        branchId: assignment.branchId ?? null,
-      })),
+        parsedAssignments,
+        invitedById: invitation.invited_by_id,
+        email: invitation.email,
+      };
     });
 
-    await tx.staffInvitation.update({
-      where: { id: invitation.id },
-      data: { acceptedAt: new Date() },
-    });
+    const businessTx = this.unitOfWork.getActiveTransaction();
+    try {
+      await businessTx.membershipRoleAssignment.createMany({
+        data: platformOutcome.parsedAssignments.map((assignment) => ({
+          id: uuidv7(),
+          tenantId: input.tenantId,
+          membershipId: platformOutcome.membershipId,
+          roleId: assignment.roleId,
+          branchId: assignment.branchId ?? null,
+        })),
+      });
+    } catch (error) {
+      await this.unitOfWork.runInPlatformTransaction(async () => {
+        const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        await platformTx.tenantMembership.delete({ where: { id: platformOutcome.membershipId } });
+        await platformTx.staffInvitation.update({
+          where: { id: platformOutcome.invitationId },
+          data: { acceptedAt: null },
+        });
+      });
+      throw error;
+    }
 
     return {
       accepted: {
-        membershipId,
+        membershipId: platformOutcome.membershipId,
         tenantId: input.tenantId,
         tenantSlug: input.tenantSlug,
         tenantName: input.tenantName,
         status: "ACTIVE",
       },
-      invitedById: invitation.invited_by_id,
-      email: invitation.email,
+      invitedById: platformOutcome.invitedById,
+      email: platformOutcome.email,
     };
   }
 
   async getOrCreateUserPreferences(userId: string): Promise<UserPreferencesRecord> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       const row = await tx.userPreference.upsert({
         where: { userId },
         update: {},
@@ -751,7 +854,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     patch: UpdateUserPreferencesInput,
   ): Promise<UserPreferencesRecord> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       const row = await tx.userPreference.upsert({
         where: { userId },
         update: {
@@ -792,7 +895,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
 
   async findUserProfile(userId: string): Promise<UserProfileRecord | null> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       return tx.user.findUnique({
         where: { id: userId },
         select: {
@@ -816,7 +919,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       readonly phone?: string | null;
     },
     auditContext?: {
-      readonly actorType: "STAFF" | "PRE_TENANT_STAFF" | "PLATFORM";
+      readonly actorType: "STAFF" | "PLATFORM";
       readonly targetTenantId: string | null;
       readonly requestId: string;
     },
@@ -825,7 +928,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     readonly current: UserProfileRecord;
   } | null> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       const select = {
         id: true,
         email: true,
@@ -867,7 +970,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
           metadata: (sanitizeAuditObject({
             actorType: auditContext?.actorType ?? "STAFF",
             changedFields,
-          }) ?? {}) as Prisma.InputJsonValue,
+          }) ?? {}) as PlatformPrisma.InputJsonValue,
           requestId: (auditContext?.requestId ?? "system").slice(0, 64),
         },
       });
@@ -878,7 +981,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
 
   async findUserSecurityCredential(userId: string): Promise<UserSecurityCredentialRecord | null> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       return tx.user.findUnique({
         where: { id: userId },
         select: {
@@ -898,7 +1001,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     lockMinutes: number,
   ): Promise<boolean> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       return recordUserFailedAttemptInTx(tx, userId, maxAttempts, lockMinutes);
     });
   }
@@ -907,12 +1010,12 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     readonly userId: string;
     readonly newPasswordHash: string;
     readonly currentRefreshTokenHash?: string;
-    readonly actorType?: "STAFF" | "PRE_TENANT_STAFF" | "PLATFORM";
+    readonly actorType?: "STAFF" | "PLATFORM";
     readonly targetTenantId?: string | null;
     readonly requestId?: string;
   }): Promise<number> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       const now = new Date();
 
       await tx.user.update({
@@ -955,7 +1058,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
           metadata: (sanitizeAuditObject({
             actorType: input.actorType ?? "STAFF",
             revokedOtherSessionsCount: revoked.count,
-          }) ?? {}) as Prisma.InputJsonValue,
+          }) ?? {}) as PlatformPrisma.InputJsonValue,
           requestId: (input.requestId ?? "system").slice(0, 64),
         },
       });

@@ -24,14 +24,14 @@ interface CapturedShopProfile {
 async function loginForCleanup(
   apiRequest: APIRequestContext,
   email: string,
-  tenantSlug: string,
+  domainCode: string,
 ): Promise<string> {
   const res = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
     data: {
+      domainCode,
       email,
       password: SEED_PASSWORD,
       surface: "staff",
-      tenantSlug,
     },
   });
   expect(res.ok()).toBe(true);
@@ -81,6 +81,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
     await expect(page.getByTestId("login-mode-admin")).toContainText("Admin / Owner Login");
     await expect(page.getByTestId("login-mode-staff")).toContainText("Staff / Cashier Login");
+    await expect(page.getByLabel("Domain code")).toBeVisible();
     await expect(page.getByLabel("Work email")).toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
 
@@ -89,6 +90,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await expect(page.getByRole("heading", { name: "ဓူဝံကြယ် ဆိုင်စီမံခန့်ခွဲမှု စနစ်" })).toBeVisible();
     await expect(page.getByTestId("login-mode-admin")).toContainText("ဆိုင်ရှင် / စီမံခန့်ခွဲသူ ဝင်ရန်");
     await expect(page.getByTestId("login-mode-staff")).toContainText("ဝန်ထမ်း / ငွေကိုင် ဝင်ရန်");
+    await expect(page.getByLabel("ဆိုင်ကုဒ် (Domain Code)")).toBeVisible();
     await expect(page.getByLabel("အီးမေးလ်")).toBeVisible();
     await expect(page.getByLabel("စကားဝှက်", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
@@ -104,6 +106,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await page.goto("/login/admin");
     await expect(page.getByTestId("login-mode-admin")).toHaveAttribute("aria-pressed", "true");
 
+    await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("cashier@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill(SEED_PASSWORD);
     await page.getByTestId("login-submit-button").click();
@@ -111,12 +114,14 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     const cashierAlert = page.getByTestId("cashier-on-admin-alert");
     await expect(cashierAlert).toBeVisible();
     await expect(cashierAlert).toContainText("Staff / Cashier Account Detected");
+    await expect(page.getByLabel("Domain code")).toHaveValue("DUWUNSTAR");
     await expect(page.getByLabel("Work email")).toHaveValue("cashier@duwun-star.local");
     await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
 
     await page.getByTestId("switch-to-staff-login").click();
-    await page.waitForURL(/\/login\/staff\?.*email=cashier%40duwun-star\.local/);
+    await page.waitForURL(/\/login\/staff\?.*domain=DUWUNSTAR.*email=cashier%40duwun-star\.local/);
     await expect(page.getByTestId("login-mode-staff")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Domain code")).toHaveValue("DUWUNSTAR");
     await expect(page.getByLabel("Work email")).toHaveValue("cashier@duwun-star.local");
 
     await page.getByLabel("Password", { exact: true }).fill(SEED_PASSWORD);
@@ -184,6 +189,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     // 4. Owner Shop Profile Customization -> POS Receiver -> Bilingual Receipt
     // =========================================================================
     await page.goto("/login/admin");
+    await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("owner@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill(SEED_PASSWORD);
     await page.getByTestId("login-submit-button").click();
@@ -201,21 +207,6 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       await enReset;
       await closeViewDisplayIfOpen(page);
     }
-
-    // Switch into Duwun Star UAT Sandbox (has seeded DW-CBL-25 stock and keeps LIVE ledger clean)
-    await ensureViewDisplayOpen(page);
-    const wsSelect = page.getByTestId("header-workspace-switcher");
-    await expect(wsSelect).toBeVisible();
-    const uatTenantId = await wsSelect.evaluate((el) => {
-      const select = el as HTMLSelectElement;
-      return Array.from(select.options).find((o) => o.text.includes("(UAT)"))?.value ?? "";
-    });
-    expect(uatTenantId).not.toBe("");
-    await wsSelect.selectOption(uatTenantId);
-    await expect(page.getByTestId("workspace-environment-banner")).toHaveAttribute(
-      "data-workspace-mode",
-      "UAT",
-    );
 
     await page
       .getByRole("navigation", { name: "Primary ERP Navigation" })
@@ -281,7 +272,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
 
     await page.locator("#pos-catalog-search").fill("DW-CBL-25");
     await page.locator("button", { hasText: "DW-CBL-25" }).first().click();
-    await expect(page.getByText("1,200 MMK").first()).toBeVisible();
+    await expect(page.getByText("1,200.00 MMK").first()).toBeVisible();
 
     const chipsGroup = page.getByTestId("pos-payment-method-chips");
     await expect(chipsGroup.getByTestId("pos-chip-CASH")).toContainText("Cash");
@@ -298,12 +289,12 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await expect(receiverBox).toContainText(`KBZPay: ${customKbzPhone}`);
     await expect(receiverBox).toContainText(`WavePay: ${customWavePhone}`);
 
-    // Selecting Cash + over-tendering (2,000 MMK vs 1,200 MMK) displays accurate Change Due in EN & MY
+    // Selecting Cash + over-tendering (2,000 MMK vs 1,200.00 MMK) displays accurate Change Due in EN & MY
     await chipsGroup.getByTestId("pos-chip-CASH").click();
     await page.getByLabel("Tender amount #1", { exact: true }).fill("2000");
     const settlementSummary = page.getByTestId("pos-tender-settlement-summary");
     await expect(settlementSummary).toContainText("Change Due");
-    await expect(settlementSummary).toContainText("800 MMK");
+    await expect(settlementSummary).toContainText("800.00 MMK");
 
     ownerPreferencesRestored = false;
     await ensureViewDisplayOpen(page);
@@ -314,7 +305,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await page.getByTestId("locale-option-MY").click();
     await myLocalePatch;
     await expect(settlementSummary).toContainText("ပြန်အမ်းငွေ");
-    await expect(settlementSummary).toContainText("800 MMK");
+    await expect(settlementSummary).toContainText("800.00 MMK");
 
     await ensureViewDisplayOpen(page);
     const enLocalePatch = page.waitForResponse(
@@ -367,7 +358,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       const cashierToken = await loginForCleanup(
         apiRequest,
         "cashier@duwun-star.local",
-        "duwun-star",
+        "DUWUNSTAR",
       );
       await apiRequest.patch(`${API_BASE_URL}/api/v1/users/me/profile`, {
         headers: { Authorization: `Bearer ${cashierToken}` },
@@ -379,7 +370,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       const ownerUatToken = await loginForCleanup(
         apiRequest,
         "owner@duwun-star.local",
-        "duwun-star-uat",
+        "DUWUNSTAR",
       );
       await apiRequest.patch(`${API_BASE_URL}/api/v1/settings/shop-profile`, {
         headers: { Authorization: `Bearer ${ownerUatToken}` },
@@ -391,7 +382,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       const ownerLiveToken = await loginForCleanup(
         apiRequest,
         "owner@duwun-star.local",
-        "duwun-star",
+        "DUWUNSTAR",
       );
       await apiRequest.patch(`${API_BASE_URL}/api/v1/users/me/preferences`, {
         headers: { Authorization: `Bearer ${ownerLiveToken}` },

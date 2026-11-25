@@ -1,21 +1,21 @@
 # Local Services & Testing Guide — Retail ERP SaaS
 
-Use this guide to provision local infrastructure, migrate and seed the development database (`retail_erp_dev`), run the **NestJS Backend API**, **Next.js Staff Admin Web Portal**, and **Flutter Mobile App**, and verify all test suites locally.
+Use this guide to provision local infrastructure, migrate and seed the **six isolated environment databases** (`duwunstar_platform_dev` + `duwunstardev`, `duwunstar_platform_uat` + `duwunstaruat`, `duwunstar_platform` + `duwunstar` per `ADR-0012`), run the **NestJS Backend API**, **Next.js Staff Admin Web Portal**, and **Flutter Customer Mobile App**, and verify all test suites locally.
 
 > [!IMPORTANT]
-> Never point local development or staging processes at `retail_erp_prod`, and never commit `.env` files to Git.
+> Never point local development or UAT processes at `duwunstar_platform` / `duwunstar` (`PROD`), and never commit `.env` files to Git.
 
 ---
 
 ## 1. Prerequisites & Verified Versions
 
-| Layer              | Requirement         | Notes                                                                                                                                     |
-| :----------------- | :------------------ | :---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Node.js**        | `>= 22.12.0`        | Required for native ESM & NestJS 12                                                                                                       |
-| **pnpm**           | `10.34.9`           | Run via `corepack pnpm ...` or `npx -y pnpm@10.34.9 ...` (if `pnpm` is not directly on `PATH`)                                            |
-| **PostgreSQL**     | `15+` or `16`       | Dedicated `retail_erp_dev` database + `retail_erp_app` (`NOBYPASSRLS`) and `retail_erp_migrator` roles                                    |
-| **Docker**         | Optional            | Recommended via [docker-compose.dev.yml](../../infrastructure/docker/docker-compose.dev.yml); Homebrew PostgreSQL works directly on macOS |
-| **Flutter / Dart** | `3.50.1` / `3.14.0` | Needed only for `apps/mobile` (iOS & Android; **no Flutter Web**)                                                                         |
+| Layer              | Requirement         | Notes                                                                                                                                                |
+| :----------------- | :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Node.js**        | `>= 22.12.0`        | Required for native ESM & NestJS 12                                                                                                                  |
+| **pnpm**           | `10.34.9`           | Run via `corepack pnpm ...` or `npx -y pnpm@10.34.9 ...` (if `pnpm` is not directly on `PATH`)                                                       |
+| **PostgreSQL**     | `15+` or `16`       | Dedicated Platform + Business DBs per env (`duwunstar_platform_dev`/`duwunstardev`, etc.) + `retail_erp_app` (`NOBYPASSRLS`) & `retail_erp_migrator` |
+| **Docker**         | Optional            | Recommended via [docker-compose.dev.yml](../../infrastructure/docker/docker-compose.dev.yml); Homebrew PostgreSQL works directly on macOS            |
+| **Flutter / Dart** | `3.50.1` / `3.14.0` | Needed only for `apps/mobile` Customer Portal (iOS & Android; **no Flutter Web**)                                                                    |
 
 ---
 
@@ -33,24 +33,34 @@ corepack pnpm install
 cp .env.example .env
 ```
 
-Update at least the secret placeholders in `.env` with strong random values:
+Environment templates exist for all 3 environments (never commit filled files):
+
+- `.env.example` (Development: `duwunstar_platform_dev` + `duwunstardev`)
+- `.env.uat.example` (UAT: `duwunstar_platform_uat` + `duwunstaruat`)
+- `.env.production.example` (Production: `duwunstar_platform` + `duwunstar`)
+
+Generate strong local secrets for `JWT_ACCESS_SECRET` and `MFA_ENCRYPTION_KEY`:
 
 ```bash
-# Generate 32-byte hex values for JWT_ACCESS_SECRET and MFA_ENCRYPTION_KEY
 openssl rand -hex 32
 openssl rand -hex 32
 ```
 
-Ensure `.env` includes local connection URLs matching your database setup:
+Ensure `.env` includes matching local dual-DB URLs:
 
-- `DATABASE_URL=postgresql://retail_erp_app:app_dev_only@localhost:5432/retail_erp_dev`
-- `DIRECT_DATABASE_URL=postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/retail_erp_dev`
+- `PLATFORM_DATABASE_URL=postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstar_platform_dev`
+- `PLATFORM_DIRECT_DATABASE_URL=postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstar_platform_dev`
+- `PLATFORM_SHADOW_DATABASE_URL=postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstar_platform_dev_shadow`
+- `DEFAULT_BUSINESS_DB_KEY=duwunstar`
+- `BUSINESS_DB_URL_DUWUNSTAR=postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstardev`
+- `BUSINESS_DIRECT_DATABASE_URL=postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstardev`
+- `BUSINESS_SHADOW_DATABASE_URL=postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstardev_shadow`
 - `NEXT_PUBLIC_API_BASE_URL=http://localhost:4000`
 - `CORS_ORIGIN=http://localhost:3000`
 
-### 2.2 Provision PostgreSQL (`retail_erp_dev`, Roles & Schemas)
+### 2.2 Provision PostgreSQL (Dual DBs, Shadow DBs, Roles & Schemas)
 
-#### Option A — Docker Compose (Recommended)
+#### Option A — Docker Compose (Recommended for DEV)
 
 ```bash
 docker compose -f infrastructure/docker/docker-compose.dev.yml up -d postgres
@@ -64,23 +74,32 @@ Docker Compose automatically executes [01-init-roles-and-schemas.sh](../../infra
 # Ensure PostgreSQL service is running and accepting connections
 pg_isready
 
-# Create the development database and bootstrap roles/schemas (`platform`, `business`)
-createdb retail_erp_dev
-PGHOST=localhost PGUSER=postgres PGDATABASE=retail_erp_dev \
+# Provision DEV pair (plus _shadow DBs)
+PGUSER=$(whoami) PLATFORM_POSTGRES_DB=duwunstar_platform_dev BUSINESS_POSTGRES_DB=duwunstardev CREATE_SHADOW_DB=true \
+  bash infrastructure/database/init/01-init-roles-and-schemas.sh
+
+# Optionally provision UAT and PROD DB pairs locally
+PGUSER=$(whoami) PLATFORM_POSTGRES_DB=duwunstar_platform_uat BUSINESS_POSTGRES_DB=duwunstaruat CREATE_SHADOW_DB=false \
+  bash infrastructure/database/init/01-init-roles-and-schemas.sh
+PGUSER=$(whoami) PLATFORM_POSTGRES_DB=duwunstar_platform BUSINESS_POSTGRES_DB=duwunstar CREATE_SHADOW_DB=false \
   bash infrastructure/database/init/01-init-roles-and-schemas.sh
 ```
 
 > [!NOTE]
-> Replace `PGUSER=postgres` with your local macOS PostgreSQL superuser role if different (commonly `$USER` on Homebrew installations).
+> Replace `PGUSER=$(whoami)` with `PGUSER=postgres` if PostgreSQL runs under a dedicated `postgres` superuser role.
 
-### 2.3 Generate Prisma Client, Deploy Migrations & Seed Dev Data
+### 2.3 Generate Prisma Clients, Deploy Migrations & Seed Environments
 
 ```bash
-# Generate Prisma client, apply all versioned migrations (including RLS policies), and seed baseline data
+# Generate both Platform and Business Prisma 7 clients
 corepack pnpm --filter @retail-erp/api prisma:generate
+
+# Deploy migrations to DEV (duwunstar_platform_dev + duwunstardev) and seed rich demo data
 corepack pnpm --filter @retail-erp/api prisma:migrate:deploy
-corepack pnpm --filter @retail-erp/api prisma:seed
+SEED_PROFILE=dev corepack pnpm --filter @retail-erp/api prisma:seed
 ```
+
+To migrate and seed UAT (`SEED_PROFILE=uat`, catalog without demo transactions) or PROD (`SEED_PROFILE=prod`, clean zero-product/zero-transaction onboarding state), pass `PLATFORM_DIRECT_DATABASE_URL` and `BUSINESS_DIRECT_DATABASE_URL` pointing at `duwunstar_platform_uat`/`duwunstaruat` or `duwunstar_platform`/`duwunstar`.
 
 ---
 
@@ -89,12 +108,15 @@ corepack pnpm --filter @retail-erp/api prisma:seed
 ### Run Each Service Separately (Two Terminals)
 
 ```bash
-# Terminal 1 — NestJS Backend API on http://localhost:4000 (Swagger at /api/docs)
-corepack pnpm --filter @retail-erp/api dev
+# Terminal 1 — Builds upstream workspace packages + Prisma client, then starts NestJS API on :4000
+corepack pnpm dev:api
 
-# Terminal 2 — Next.js Staff Admin Web Portal on http://localhost:3000
-corepack pnpm --filter @retail-erp/web dev
+# Terminal 2 — Builds upstream workspace packages, then starts Next.js Web Portal on :3000
+corepack pnpm dev:web
 ```
+
+> [!NOTE]
+> Use `corepack pnpm dev:api` and `corepack pnpm dev:web` (rather than `pnpm --filter @retail-erp/web dev` directly) so Turborepo automatically rebuilds `@retail-erp/shared-utils`, `@retail-erp/api-contracts`, `@retail-erp/api-client`, and `@retail-erp/design-tokens` whenever workspace package sources change after `git pull`.
 
 ### Run Backend + Web Together via Turborepo
 
@@ -138,16 +160,16 @@ flutter pub get
 ### iOS Simulator
 
 ```bash
-# Connects to http://localhost:4000 by default in debug mode
+# Connects to http://localhost:4000 with build-configured TENANT_CODE=DUWUNSTAR
 flutter devices
-flutter run -d "<ios-simulator-id>"
+flutter run -d "<ios-simulator-id>" --dart-define=TENANT_CODE=DUWUNSTAR
 ```
 
 ### Android Emulator
 
 ```bash
-# Connects to http://10.0.2.2:4000 by default in debug mode (host loopback alias)
-flutter run -d "<android-emulator-id>"
+# Connects to http://10.0.2.2:4000 with build-configured TENANT_CODE=DUWUNSTAR
+flutter run -d "<android-emulator-id>" --dart-define=TENANT_CODE=DUWUNSTAR
 ```
 
 ### Physical Android or iOS Device (Wireless / USB)
@@ -156,13 +178,13 @@ flutter run -d "<android-emulator-id>"
 
   ```bash
   adb -s "<android-device-id>" reverse tcp:4000 tcp:4000
-  flutter run -d "<android-device-id>" --dart-define=API_BASE_URL=http://localhost:4000
+  flutter run -d "<android-device-id>" --dart-define=API_BASE_URL=http://localhost:4000 --dart-define=TENANT_CODE=DUWUNSTAR
   ```
 
 - **Physical iPhone / Android over local Wi-Fi LAN**:
 
   ```bash
-  flutter run -d "<device-id>" --dart-define=API_BASE_URL=http://<YOUR_MAC_LAN_IP>:4000
+  flutter run -d "<device-id>" --dart-define=API_BASE_URL=http://<YOUR_MAC_LAN_IP>:4000 --dart-define=TENANT_CODE=DUWUNSTAR
   ```
 
 > [!NOTE]
@@ -172,45 +194,37 @@ flutter run -d "<android-emulator-id>"
 
 ## 5. Seeded Development Accounts & Catalog
 
-Running `prisma:seed` ([apps/api/prisma/seed.ts](../../apps/api/prisma/seed.ts)) provisions both the **Duwun Star** (`ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်`) multi-workspace pilot shop and the baseline `pilot-electronics` regression tenant (`MMK`, scale `0`):
+Running `SEED_PROFILE=dev corepack pnpm --filter @retail-erp/api prisma:seed` ([apps/api/prisma/seed.ts](../../apps/api/prisma/seed.ts)) provisions both **Duwun Star** (`DUWUNSTAR`) and the automated Playwright regression tenant **Pilot Electronics** (`PILOT`) with **`MMK` (`currencyScale: 2`, `quantityScale: 1`, `4dp` WAC)**:
 
-### Duwun Star Workspaces (`organizationGroupSlug: "duwun-star"`)
+### Duwun Star (`domainCode: "DUWUNSTAR"`, `dbKey: "duwunstar"`)
 
-- **`duwun-star` (`LIVE`)**: Clean production-ready shop workspace (Demo/UAT reset strictly blocked with `403`).
-- **`duwun-star-uat` (`UAT`)**: UAT Sandbox with bilingual electrical catalog & test orders.
-- **`duwun-star-demo` (`DEMO`)**: Rich demonstration dataset with Burmese electrical products, unit conversions (`ခွေ -> မီတာ`, `ဖာ -> လုံး`), POS checkouts, partial receipts, expenses, and customer loyalty accounts.
-- **Staff Admin Accounts (password `DevAdmin#2026!`, or `SEED_ADMIN_PASSWORD`)**:
-  - `owner@duwun-star.local` (Workspace Owner across `LIVE`, `UAT`, `DEMO`)
-  - `manager@duwun-star.local` (Shop Manager across `LIVE`, `UAT`, `DEMO`)
-  - `cashier@duwun-star.local` (Counter Cashier across `LIVE`, `UAT`, `DEMO`)
-- **Mobile Customer Portal Account (`duwun-star-demo`)**:
-  - **Shop Code**: `duwun-star-demo`
-  - **Phone**: `09400000001`
+- **Staff Web Login (`http://localhost:3000/login`)** — enter `Domain Code: DUWUNSTAR`, `Email`, and `Password` (`DevAdmin#2026!`, or `SEED_ADMIN_PASSWORD`):
+  - `admin@duwunstar.com` (Shop Admin / Owner)
+  - `owner@duwun-star.local` (Workspace Owner)
+  - `manager@duwun-star.local` (Shop Manager)
+  - `cashier@duwun-star.local` (Counter Cashier)
+- **Customer-Only Flutter Mobile Login (`TENANT_CODE=DUWUNSTAR`)**:
+  - **Phone**: `09400000001` (`CUST-DW-001` — `ဦးကျော်မင်း (လျှပ်စစ်ကန်ထရိုက်)`)
   - **Passcode**: `246810` _(or `SEED_CUSTOMER_PASSCODE`)_
 
-### Milestone 7 Web Admin ERP UX Highlights
+### Web Admin ERP UX Highlights (`ADR-0009` + `ADR-0013` + `ADR-0015`)
 
-- **Three Selectable ERP Shells**: Switch seamlessly between **Drawer (`DRAWER`)**, **Top Menu (`TOP_MENU`)**, and **Module Launchpad Tiles (`TILES`)** from the header bar or **System Settings**, plus **`Cmd/Ctrl + K`** quick command navigation.
-- **Server-Persisted Preferences**: Layout, Light/Dark/System theme mode, English/Myanmar (`EN`/`MY`) interface language, table density (`COMFORTABLE`/`COMPACT`), and default workspace mode persist directly in PostgreSQL (`PATCH /api/v1/users/me/preferences`).
-- **Workspace Switcher & Immutable Demo Reset**: Switch across `LIVE`, `UAT`, and `DEMO` tenants from the global top bar or Settings; workspace Owners can reset `DEMO`/`UAT` sandboxes via Immutable Workspace Rotation (`RESET DEMO` / `RESET UAT`) while `LIVE` production resets stay locked.
+- **Three Selectable ERP Shells**: Switch seamlessly between **Drawer (`DRAWER`)**, **Top Menu (`TOP_MENU`)**, and **Module Launchpad Tiles (`TILES`)** from the top-right user menu, plus **`Cmd/Ctrl + K`** quick command navigation.
+- **Server-Persisted Preferences**: Layout, Light/Dark/System theme mode, English/Myanmar (`EN`/`MY`) interface language, and table density persist directly in PostgreSQL (`PATCH /api/v1/users/me/preferences`).
+- **Domain-Code Auth & Normalized Procurement**: No in-app workspace switcher (`ADR-0013`); product attachments (`AttachmentPurpose.PRODUCT`), M:N supplier catalogs, normalized GRNs (`GRN-`), supplier invoices (`SINV-`), and purchase returns (`PRET-`) operate end-to-end.
 
-### Baseline Regression Shop (`pilot-electronics`)
+### Baseline Regression Shop (`domainCode: "PILOT"`)
 
 > [!TIP]
-> For a complete credential directory (Owner, Manager, Cashier, Customer Portal across `LIVE` / `UAT` / `DEMO`), physical-phone Wi-Fi diagnostics setup, and **visual Mermaid testing flow diagrams**, see [LOCAL_TESTING_ACCOUNTS_AND_FLOWS.md](./LOCAL_TESTING_ACCOUNTS_AND_FLOWS.md).
+> For the full credential directory and visual login/routing flow diagrams, see [LOCAL_TESTING_ACCOUNTS_AND_FLOWS.md](./LOCAL_TESTING_ACCOUNTS_AND_FLOWS.md).
 
-- **Staff Admin Web (`http://localhost:3000`) & Mobile Staff Mode**:
+- **Staff Admin Web (`http://localhost:3000`)**:
+  - **Domain Code**: `PILOT`
   - **Email**: `owner@pilot-electronics.local`
   - **Password**: `DevAdmin#2026!` _(or `SEED_ADMIN_PASSWORD` if customized in `.env`)_
-  - **Shop Code (`tenantSlug`, optional)**: `pilot-electronics`
-- **Mobile Customer Portal (Default Mobile Tab)**:
-  - **Shop Code**: `pilot-electronics`
-  - **Phone**: `09250000001` _(customer `U Kyaw Contractor`, `CUST-0001`)_
-  - **Passcode**: `246810` _(or `SEED_CUSTOMER_PASSCODE` if customized in `.env`)_
 - **Seeded Master Data**:
-  - **Products**: `WIRE-2.5MM` (`MTR`, decimal allowed, `ROLL = 90 MTR`), `LED-12W` (`PCS`), `CLIP-6MM` (`PCS`, `PKT = 100 PCS`)
+  - **Products**: `WIRE-2.5MM` (`MTR`, decimal allowed, `ROLL = 90.0 MTR`), `LED-12W` (`PCS`), `CLIP-6MM` (`PCS`, `PKT = 100.0 PCS`)
   - **Supplier**: `SUP-0001` (_Yangon Electrical Wholesale_)
-  - **Initial Stock Note**: Seeded `pilot-electronics` products start with **`0` inventory**. Record a **Purchase** (against `SUP-0001`) or an **Inventory → Stock Adjustment** in the Web Admin Portal or Staff Mobile before running POS checkouts.
 
 ---
 
@@ -243,10 +257,11 @@ flutter test
 
 ## 7. Common Troubleshooting
 
-| Symptom                                                | Cause                                                                                 | Fix                                                                                                                             |
-| :----------------------------------------------------- | :------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------ |
-| `zsh: command not found: pnpm`                         | `pnpm` shim not loaded in shell                                                       | Run commands with `corepack pnpm ...` or `npx -y pnpm@10.34.9 ...`                                                              |
-| Prisma / API DB auth error or empty query result       | `retail_erp_app` / `retail_erp_migrator` roles missing or `.env` pointing to wrong DB | Re-run `01-init-roles-and-schemas.sh` against `retail_erp_dev` and verify `DATABASE_URL` / `DIRECT_DATABASE_URL` in `.env`      |
-| Web cookies / auth rejected on `http://localhost:3000` | `CORS_ORIGIN` mismatch or mismatched API URL                                          | Verify `CORS_ORIGIN=http://localhost:3000` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:4000` in `.env`, then restart servers |
-| Physical mobile device fails to reach `:4000`          | `localhost` / `10.0.2.2` only resolves on simulator/emulator                          | Use `adb reverse tcp:4000 tcp:4000` on Android or pass `--dart-define=API_BASE_URL=http://<LAN_IP>:4000`                        |
-| Wrong Flutter version invoked                          | Older global Flutter SDK appears first on `PATH`                                      | Prepend `/Users/aungheinhtet/Development/flutter_sdks/flutter_3.50.1/bin` to `PATH`                                             |
+| Symptom                                                | Cause                                                                                 | Fix                                                                                                                                                                     |
+| :----------------------------------------------------- | :------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zsh: command not found: pnpm`                         | `pnpm` shim not loaded in shell                                                       | Run commands with `corepack pnpm ...` or `npx -y pnpm@10.34.9 ...`                                                                                                      |
+| Prisma / API DB auth error or empty query result       | `retail_erp_app` / `retail_erp_migrator` roles missing or `.env` pointing to wrong DB | Re-run `01-init-roles-and-schemas.sh` against `retail_erp_dev` and verify `DATABASE_URL` / `DIRECT_DATABASE_URL` in `.env`                                              |
+| Web cookies / auth rejected on `http://localhost:3000` | `CORS_ORIGIN` mismatch or mismatched API URL                                          | Verify `CORS_ORIGIN=http://localhost:3000` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:4000` in `.env`, then restart servers                                         |
+| Physical mobile device fails to reach `:4000`          | `localhost` / `10.0.2.2` only resolves on simulator/emulator                          | Use `adb reverse tcp:4000 tcp:4000` on Android or pass `--dart-define=API_BASE_URL=http://<LAN_IP>:4000`                                                                |
+| `Export <name> doesn't exist in target module` in Web  | Stale `packages/*/dist` build output after `git pull` when bypassing `turbo`          | Run `corepack pnpm build:packages` and restart Web via `corepack pnpm dev:web` (if `.next` cached old chunks, run `corepack pnpm --filter @retail-erp/web clean` first) |
+| Wrong Flutter version invoked                          | Older global Flutter SDK appears first on `PATH`                                      | Prepend `/Users/aungheinhtet/Development/flutter_sdks/flutter_3.50.1/bin` to `PATH`                                                                                     |

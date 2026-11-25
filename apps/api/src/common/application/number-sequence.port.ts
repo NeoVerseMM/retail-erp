@@ -1,5 +1,15 @@
 export type NumberSequenceEntityType =
-  "INVOICE" | "RECEIPT" | "PAYMENT" | "SALE" | "PURCHASE" | "RETURN" | "ADJUSTMENT" | "EXPENSE";
+  | "INVOICE"
+  | "RECEIPT"
+  | "PAYMENT"
+  | "SALE"
+  | "PURCHASE"
+  | "GOODS_RECEIPT"
+  | "SUPPLIER_INVOICE"
+  | "PURCHASE_RETURN"
+  | "RETURN"
+  | "ADJUSTMENT"
+  | "EXPENSE";
 
 export interface NumberSequencePort {
   nextSequenceNumber(

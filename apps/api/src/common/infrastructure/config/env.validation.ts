@@ -14,9 +14,36 @@ export function parseTrustProxyHops(env: Record<string, unknown>): number {
 export function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
   const nodeEnv =
     typeof config["NODE_ENV"] === "string" ? config["NODE_ENV"].trim() : "development";
-  const strictEnv = nodeEnv === "production" || nodeEnv === "staging";
+  const strictEnv = nodeEnv === "production" || nodeEnv === "staging" || nodeEnv === "uat";
 
   parseTrustProxyHops(config);
+
+  const platformDbUrl =
+    typeof config["PLATFORM_DATABASE_URL"] === "string"
+      ? config["PLATFORM_DATABASE_URL"].trim()
+      : "";
+  if (platformDbUrl.length === 0) {
+    throw new Error("PLATFORM_DATABASE_URL must be configured.");
+  }
+
+  const defaultDbKey = (
+    typeof config["DEFAULT_BUSINESS_DB_KEY"] === "string"
+      ? config["DEFAULT_BUSINESS_DB_KEY"]
+      : "duwunstar"
+  )
+    .trim()
+    .toLowerCase();
+  if (!/^[a-z][a-z0-9_]{1,63}$/.test(defaultDbKey)) {
+    throw new Error("DEFAULT_BUSINESS_DB_KEY must match /^[a-z][a-z0-9_]{1,63}$/.");
+  }
+  const defaultBusinessEnvKey = `BUSINESS_DB_URL_${defaultDbKey.toUpperCase()}`;
+  const defaultBusinessDbUrl =
+    typeof config[defaultBusinessEnvKey] === "string"
+      ? (config[defaultBusinessEnvKey] as string).trim()
+      : "";
+  if (strictEnv && defaultBusinessDbUrl.length === 0) {
+    throw new Error(`${defaultBusinessEnvKey} must be configured in ${nodeEnv}.`);
+  }
 
   const corsOrigin = typeof config["CORS_ORIGIN"] === "string" ? config["CORS_ORIGIN"].trim() : "";
   if (corsOrigin.includes("*")) {

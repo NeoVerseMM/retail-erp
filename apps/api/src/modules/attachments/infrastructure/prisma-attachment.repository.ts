@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import type { FileAttachment as PrismaFileAttachment } from "../../../generated/prisma/client.js";
+import type { FileAttachment as PrismaFileAttachment } from "../../../generated/prisma-business/client.js";
 import type {
   AttachmentRepositoryPort,
   FileAttachmentRecord,

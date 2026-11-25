@@ -19,7 +19,6 @@ import type { RequestWithContext } from "../http-request.types.js";
 
 const EXPECTED_AUDIENCE_BY_ACTOR: Readonly<Record<RequiredAudience, TokenAudience>> = {
   STAFF: "retail-erp:staff",
-  PRE_TENANT_STAFF: "retail-erp:staff",
   CUSTOMER: "retail-erp:portal",
   PLATFORM: "retail-erp:platform",
 };

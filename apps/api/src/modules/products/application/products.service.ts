@@ -19,6 +19,7 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   PRODUCT_REPOSITORY_PORT,
@@ -27,17 +28,28 @@ import {
   type ProductDetailRecord,
   type ProductRepositoryPort,
   type ProductSummaryRecord,
+  type ProductSupplierLinkRecord,
   type UnitConversionInput,
 } from "../domain/product.repository.js";
 
-function normalizeMoney4(raw: string, fieldName: string): string {
+function normalizeMoney2(raw: string, fieldName: string): string {
   try {
     const decimal = toDecimal(raw);
     if (!decimal.isFinite() || decimal.isNegative()) {
       throw new Error("negative");
     }
-    return roundMoney(decimal, 4);
-  } catch {
+    const rounded = roundMoney(decimal, 2);
+    if (!decimal.equals(toDecimal(rounded))) {
+      throw new ValidationDomainError(
+        `${fieldName} cannot have more than 2 fractional digits.`,
+        "INVALID_MONEY_AMOUNT",
+      );
+    }
+    return rounded;
+  } catch (error) {
+    if (error instanceof ValidationDomainError) {
+      throw error;
+    }
     throw new ValidationDomainError(
       `${fieldName} must be a valid non-negative decimal amount.`,
       "INVALID_MONEY_AMOUNT",
@@ -45,14 +57,24 @@ function normalizeMoney4(raw: string, fieldName: string): string {
   }
 }
 
-function normalizeQuantity4(raw: string, fieldName: string): string {
+function normalizeQuantity1(raw: string, fieldName: string): string {
   try {
     const decimal = toDecimal(raw);
     if (!decimal.isFinite() || decimal.isNegative()) {
       throw new Error("negative");
     }
-    return roundQuantity(decimal, 4);
-  } catch {
+    const rounded = roundQuantity(decimal, 1);
+    if (!decimal.equals(toDecimal(rounded))) {
+      throw new ValidationDomainError(
+        `${fieldName} cannot have more than 1 fractional digit.`,
+        "INVALID_QUANTITY",
+      );
+    }
+    return rounded;
+  } catch (error) {
+    if (error instanceof ValidationDomainError) {
+      throw error;
+    }
     throw new ValidationDomainError(
       `${fieldName} must be a valid non-negative quantity.`,
       "INVALID_QUANTITY",
@@ -77,6 +99,7 @@ export class ProductsService {
   constructor(
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(PRODUCT_REPOSITORY_PORT) private readonly productRepo: ProductRepositoryPort,
+    private readonly attachmentsFacade: AttachmentsFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
   ) {}
 
@@ -110,6 +133,7 @@ export class ProductsService {
       readonly categoryId?: string | null;
       readonly brandId?: string | null;
       readonly baseUnitId: string;
+      readonly attachmentId?: string | null;
       readonly defaultSellingPrice: string;
       readonly taxRate?: string;
       readonly isTaxExempt?: boolean;
@@ -120,12 +144,12 @@ export class ProductsService {
     const barcode = input.barcode?.trim() ? input.barcode.trim() : null;
     const name = normalizeBilingualText(input.name);
     const nameSecondary = normalizeOptionalBilingualText(input.nameSecondary) ?? null;
-    const defaultSellingPrice = normalizeMoney4(input.defaultSellingPrice, "defaultSellingPrice");
+    const defaultSellingPrice = normalizeMoney2(input.defaultSellingPrice, "defaultSellingPrice");
     const taxRate = input.taxRate !== undefined ? normalizeTaxRate(input.taxRate) : "0.00";
     const reorderLevel =
       input.reorderLevel !== undefined
-        ? normalizeQuantity4(input.reorderLevel, "reorderLevel")
-        : "0.0000";
+        ? normalizeQuantity1(input.reorderLevel, "reorderLevel")
+        : "0.0";
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       await this.productRepo.assertReferencesValid({
@@ -133,6 +157,14 @@ export class ProductsService {
         brandId: input.brandId ?? null,
         baseUnitId: input.baseUnitId,
       });
+
+      if (input.attachmentId) {
+        await this.attachmentsFacade.requireVerifiedAttachmentInCurrentTx(
+          principal.tenantId,
+          input.attachmentId,
+          "PRODUCT",
+        );
+      }
 
       const created = await this.productRepo.create(
         {
@@ -145,6 +177,7 @@ export class ProductsService {
           categoryId: input.categoryId ?? null,
           brandId: input.brandId ?? null,
           baseUnitId: input.baseUnitId,
+          attachmentId: input.attachmentId ?? null,
           defaultSellingPrice,
           taxRate,
           isTaxExempt: input.isTaxExempt ?? false,
@@ -185,6 +218,7 @@ export class ProductsService {
       readonly categoryId?: string | null;
       readonly brandId?: string | null;
       readonly baseUnitId?: string;
+      readonly attachmentId?: string | null;
       readonly defaultSellingPrice?: string;
       readonly taxRate?: string;
       readonly isTaxExempt?: boolean;
@@ -214,6 +248,14 @@ export class ProductsService {
         ...(patch.baseUnitId !== undefined ? { baseUnitId: patch.baseUnitId } : {}),
       });
 
+      if (patch.attachmentId) {
+        await this.attachmentsFacade.requireVerifiedAttachmentInCurrentTx(
+          principal.tenantId,
+          patch.attachmentId,
+          "PRODUCT",
+        );
+      }
+
       const nextArchivedAt =
         patch.isActive === undefined ? undefined : patch.isActive ? null : new Date();
 
@@ -231,9 +273,10 @@ export class ProductsService {
           ...(patch.categoryId !== undefined ? { categoryId: patch.categoryId } : {}),
           ...(patch.brandId !== undefined ? { brandId: patch.brandId } : {}),
           ...(patch.baseUnitId !== undefined ? { baseUnitId: patch.baseUnitId } : {}),
+          ...(patch.attachmentId !== undefined ? { attachmentId: patch.attachmentId } : {}),
           ...(patch.defaultSellingPrice !== undefined
             ? {
-                defaultSellingPrice: normalizeMoney4(
+                defaultSellingPrice: normalizeMoney2(
                   patch.defaultSellingPrice,
                   "defaultSellingPrice",
                 ),
@@ -242,7 +285,7 @@ export class ProductsService {
           ...(patch.taxRate !== undefined ? { taxRate: normalizeTaxRate(patch.taxRate) } : {}),
           ...(patch.isTaxExempt !== undefined ? { isTaxExempt: patch.isTaxExempt } : {}),
           ...(patch.reorderLevel !== undefined
-            ? { reorderLevel: normalizeQuantity4(patch.reorderLevel, "reorderLevel") }
+            ? { reorderLevel: normalizeQuantity1(patch.reorderLevel, "reorderLevel") }
             : {}),
           ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
           ...(nextArchivedAt !== undefined ? { archivedAt: nextArchivedAt } : {}),
@@ -317,8 +360,18 @@ export class ProductsService {
 
         let factorString: string;
         try {
-          factorString = roundQuantity(toDecimal(entry.factorToBase), 4);
-        } catch {
+          const factorDec = toDecimal(entry.factorToBase);
+          factorString = roundQuantity(factorDec, 1);
+          if (!factorDec.equals(toDecimal(factorString))) {
+            throw new ValidationDomainError(
+              `conversions[${idx}].factorToBase cannot have more than 1 fractional digit.`,
+              "INVALID_CONVERSION_FACTOR",
+            );
+          }
+        } catch (error) {
+          if (error instanceof ValidationDomainError) {
+            throw error;
+          }
           throw new ValidationDomainError(
             `conversions[${idx}].factorToBase must be a positive decimal.`,
             "INVALID_CONVERSION_FACTOR",
@@ -338,7 +391,7 @@ export class ProductsService {
 
         const defaultUnitPrice =
           entry.defaultUnitPrice !== undefined && entry.defaultUnitPrice !== null
-            ? normalizeMoney4(entry.defaultUnitPrice, `conversions[${idx}].defaultUnitPrice`)
+            ? normalizeMoney2(entry.defaultUnitPrice, `conversions[${idx}].defaultUnitPrice`)
             : null;
 
         return {
@@ -397,6 +450,19 @@ export class ProductsService {
       });
 
       return saved;
+    });
+  }
+
+  async listProductSuppliers(
+    principal: StaffTenantContext,
+    productId: string,
+  ): Promise<readonly ProductSupplierLinkRecord[]> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.productRepo.findDetailById(productId, principal.allowedBranchIds);
+      if (!existing) {
+        throw new NotFoundDomainError(`Product "${productId}" not found.`, "PRODUCT_NOT_FOUND");
+      }
+      return this.productRepo.listProductSuppliers(productId);
     });
   }
 }

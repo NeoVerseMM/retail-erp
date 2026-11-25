@@ -24,7 +24,7 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { formatMoneyDisplay } from "@/lib/money";
+import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -66,7 +66,7 @@ export default function CustomersPage() {
   const canRead = hasPermission("customers.read");
   const canWrite = hasPermission("customers.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
-  const currencyScale = session?.tenant?.currencyScale ?? 0;
+  const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [quickFilter, setQuickFilter] = useState<CustomerQuickFilter>("ALL");

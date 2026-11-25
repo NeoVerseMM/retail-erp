@@ -57,9 +57,9 @@ describe("report-calculator", () => {
       "2026-11-20",
     );
 
-    expect(report.summary.netRevenueExTax).toBe("40000.0000");
-    expect(report.summary.netCogs).toBe("24000.0000");
-    expect(report.summary.grossProfit).toBe("16000.0000");
+    expect(report.summary.netRevenueExTax).toBe("40000.00");
+    expect(report.summary.netCogs).toBe("24000.00");
+    expect(report.summary.grossProfit).toBe("16000.00");
     expect(report.summary.grossMarginPercent).toBe("40.00");
 
     const inv = computeInventoryValuationSummary([
@@ -72,13 +72,13 @@ describe("report-calculator", () => {
         productName: "LED 12W",
         categoryName: null,
         baseUnitCode: "PCS",
-        quantityOnHand: "10.0000",
-        reservedQuantity: "2.0000",
+        quantityOnHand: "10.0",
+        reservedQuantity: "2.0",
         averageCost: "3200.0000",
-        reorderLevel: "12.0000",
+        reorderLevel: "12.0",
       },
     ]);
-    expect(inv.totalInventoryValue).toBe("32000.0000");
+    expect(inv.totalInventoryValue).toBe("32000.00");
     expect(inv.lowStockCount).toBe(1);
   });
 
@@ -104,12 +104,12 @@ describe("report-calculator", () => {
           creditLimit: null,
           issuedAt: new Date("2026-10-01T00:00:00Z"),
           dueAt: new Date("2026-10-15T00:00:00Z"),
-          outstandingAmount: "50000.0000",
+          outstandingAmount: "50000.00",
         },
       ],
     });
-    expect(ar.summary.days31To60).toBe("50000.0000");
-    expect(ar.summary.totalOutstanding).toBe("50000.0000");
+    expect(ar.summary.days31To60).toBe("50000.00");
+    expect(ar.summary.totalOutstanding).toBe("50000.00");
 
     const ap = computeApAgingReport({
       currency: "MMK",
@@ -124,23 +124,23 @@ describe("report-calculator", () => {
           paymentTermsDays: 14,
           purchasedAt: new Date("2026-11-01T00:00:00Z"),
           dueAt: null,
-          outstandingAmount: "80000.0000",
+          outstandingAmount: "80000.00",
         },
       ],
     });
-    expect(ap.summary.days1To30).toBe("80000.0000");
+    expect(ap.summary.days1To30).toBe("80000.00");
 
     const exp = computeExpensesReport(
       {
         currency: "MMK",
         currencyScale: 0,
         postedCount: 2,
-        totalAmount: "200000.0000",
+        totalAmount: "200000.00",
         voidedCount: 1,
-        voidedTotal: "50000.0000",
+        voidedTotal: "50000.00",
         byCategory: [
-          { categoryId: "cat1", categoryName: "Rent", expenseCount: 1, totalAmount: "150000.0000" },
-          { categoryId: "cat2", categoryName: "Power", expenseCount: 1, totalAmount: "50000.0000" },
+          { categoryId: "cat1", categoryName: "Rent", expenseCount: 1, totalAmount: "150000.00" },
+          { categoryId: "cat2", categoryName: "Power", expenseCount: 1, totalAmount: "50000.00" },
         ],
         byBranch: [],
         byMonth: [],
@@ -178,7 +178,7 @@ describe("report-calculator", () => {
       "2026-11-01",
       "2026-11-20",
     );
-    expect(loy.summary.estimatedNetLiabilityAmount).toBe("1200.0000");
+    expect(loy.summary.estimatedNetLiabilityAmount).toBe("1200.00");
     expect(loy.summary.redeemedInPeriod).toBe("80.0000");
   });
 
@@ -272,43 +272,43 @@ describe("report-calculator", () => {
 
     expect(dashboard.branchId).toBe("b1");
     expect(dashboard.kpis).toEqual({
-      netSales: "100000.0000",
+      netSales: "100000.00",
       invoiceCount: 4,
-      collectedPayments: "85000.0000",
-      outstandingAr: "25000.0000",
+      collectedPayments: "85000.00",
+      outstandingAr: "25000.00",
       overdueInvoiceCount: 1,
-      outstandingAp: "40000.0000",
-      operatingExpenses: "15000.0000",
-      estimatedGrossProfit: "40000.0000",
+      outstandingAp: "40000.00",
+      operatingExpenses: "15000.00",
+      estimatedGrossProfit: "40000.00",
       grossMarginPercent: "40.00",
-      inventoryWacValue: "500000.0000",
+      inventoryWacValue: "500000.00",
       lowStockCount: 2,
       pendingPurchaseCount: 1,
     });
     expect(dashboard.dailyTrend).toEqual([
       {
         date: "2026-11-18",
-        netSales: "50000.0000",
-        collectedPayments: "0.0000",
-        expenses: "15000.0000",
+        netSales: "50000.00",
+        collectedPayments: "0.00",
+        expenses: "15000.00",
       },
       {
         date: "2026-11-19",
-        netSales: "0.0000",
-        collectedPayments: "85000.0000",
-        expenses: "0.0000",
+        netSales: "0.00",
+        collectedPayments: "85000.00",
+        expenses: "0.00",
       },
       {
         date: "2026-11-20",
-        netSales: "50000.0000",
-        collectedPayments: "0.0000",
-        expenses: "0.0000",
+        netSales: "50000.00",
+        collectedPayments: "0.00",
+        expenses: "0.00",
       },
     ]);
     expect(dashboard.topProducts[0]).toMatchObject({
       productId: "p1",
-      quantitySold: "4.0000",
-      netRevenue: "70000.0000",
+      quantitySold: "4.0",
+      netRevenue: "70000.00",
     });
     expect(dashboard.recentInvoices[0]?.issuedAt).toBe("2026-11-20T08:00:00.000Z");
   });

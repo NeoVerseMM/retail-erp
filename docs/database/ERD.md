@@ -1,6 +1,6 @@
 # Entity Relationship Diagrams (ERD) — Retail ERP SaaS
 
-**Status:** Milestone 7 Baseline (Migration `0009`)  
+**Status:** Phase 4 Baseline (`ADR-0015`, Business Migration `0003`)  
 **Companion Specification:** [DATABASE_DESIGN.md](./DATABASE_DESIGN.md)
 
 > **Reading Guide**: Every table in the `business` schema includes `tenant_id` (`UUID NOT NULL`), exposes `UNIQUE (tenant_id, id)`, and enforces composite foreign keys `(tenant_id, ref_id)` to parent `business` tables.
@@ -87,6 +87,7 @@ erDiagram
     categories ||--o{ products : "categorizes"
     brands ||--o{ products : "brands"
     units ||--o{ products : "base unit"
+    file_attachments ||--o{ products : "optional datasheet/image"
     products ||--o{ product_unit_conversions : "defines conversions"
     units ||--o{ product_unit_conversions : "converted unit"
     branches ||--o{ inventory : "holds stock"
@@ -103,6 +104,7 @@ erDiagram
         string name
         string name_secondary
         uuid base_unit_id FK
+        uuid attachment_id FK
         decimal default_selling_price
         decimal average_cost
         decimal tax_rate
@@ -157,13 +159,28 @@ erDiagram
 
 ```mermaid
 erDiagram
+    suppliers ||--o{ supplier_products : "supplies SKUs (M:N)"
+    products ||--o{ supplier_products : "sourced from"
     suppliers ||--o{ purchases : "supplies"
     branches ||--o{ purchases : "receives into"
     purchases ||--o{ purchase_items : "contains lines"
     products ||--o{ purchase_items : "purchased item"
     units ||--o{ purchase_items : "purchase unit"
+    purchases ||--o{ goods_receipts : "received via GRN"
+    suppliers ||--o{ goods_receipts : "delivered by"
+    branches ||--o{ goods_receipts : "stocked at"
+    goods_receipts ||--o{ goods_receipt_items : "GRN lines"
+    purchase_items ||--o{ goods_receipt_items : "fulfilled qty"
+    purchases ||--o{ supplier_invoices : "billed on"
+    goods_receipts ||--o{ supplier_invoices : "optional 3-way match"
+    suppliers ||--o{ supplier_invoices : "AP vendor"
     purchases ||--o{ purchase_payments : "settled by"
+    supplier_invoices ||--o{ purchase_payments : "optional invoice settlement"
     suppliers ||--o{ purchase_payments : "paid to"
+    purchases ||--o{ purchase_returns : "returned via"
+    supplier_invoices ||--o{ purchase_returns : "optional AP credit"
+    purchase_returns ||--o{ purchase_return_items : "return lines"
+    purchase_items ||--o{ purchase_return_items : "returned qty"
 
     suppliers {
         uuid id PK
@@ -171,6 +188,15 @@ erDiagram
         string code
         string name
         string name_secondary
+    }
+    supplier_products {
+        uuid id PK
+        uuid tenant_id FK
+        uuid supplier_id FK
+        uuid product_id FK
+        string supplier_product_code
+        decimal last_purchase_price
+        boolean is_preferred
     }
     purchases {
         uuid id PK
@@ -181,6 +207,8 @@ erDiagram
         string status
         datetime due_at
         decimal total_amount
+        decimal returned_amount
+        decimal credited_amount
         decimal outstanding_amount
     }
     purchase_items {
@@ -190,8 +218,36 @@ erDiagram
         uuid product_id FK
         decimal ordered_quantity
         decimal received_quantity
+        decimal returned_quantity
         decimal conversion_factor
         decimal unit_cost
+    }
+    goods_receipts {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid purchase_id FK
+        uuid supplier_id FK
+        string receipt_number
+        datetime received_at
+    }
+    supplier_invoices {
+        uuid id PK
+        uuid tenant_id FK
+        uuid purchase_id FK
+        uuid goods_receipt_id FK
+        string invoice_number
+        string status
+        decimal total_amount
+        decimal outstanding_amount
+    }
+    purchase_returns {
+        uuid id PK
+        uuid tenant_id FK
+        uuid purchase_id FK
+        string return_number
+        decimal total_return_amount
+        decimal ap_credit_applied
     }
 ```
 

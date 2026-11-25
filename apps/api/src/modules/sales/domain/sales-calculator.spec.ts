@@ -20,9 +20,9 @@ describe("sales-calculator domain rules", () => {
           unitId: UNIT_MTR,
           descriptionSnapshot: "Copper Wire 2.5mm",
           unitAllowsDecimal: true,
-          conversionFactor: "1.0000",
-          quantity: "2.5000",
-          catalogUnitPrice: "1000.0000",
+          conversionFactor: "1.0",
+          quantity: "2.5",
+          catalogUnitPrice: "1000.00",
           productTaxRate: "5.00",
           isTaxExempt: false,
         },
@@ -31,9 +31,9 @@ describe("sales-calculator domain rules", () => {
           unitId: UNIT_PCS,
           descriptionSnapshot: "LED Bulb 12W",
           unitAllowsDecimal: false,
-          conversionFactor: "1.0000",
+          conversionFactor: "1.0",
           quantity: "1",
-          catalogUnitPrice: "2500.0000",
+          catalogUnitPrice: "2500.00",
           productTaxRate: "0.00",
           isTaxExempt: true,
         },
@@ -43,16 +43,16 @@ describe("sales-calculator domain rules", () => {
       callerMaxDiscountPercent: "15.00",
     });
 
-    expect(result.subtotal).toBe("5000.0000");
-    expect(result.discountTotal).toBe("500.0000");
-    // Line 0 taxable = 2500 - 250 = 2250 * 5% = 112.5000; Line 1 tax exempt = 0
-    expect(result.taxTotal).toBe("112.5000");
-    expect(result.grandTotal).toBe("4612.5000");
+    expect(result.subtotal).toBe("5000.00");
+    expect(result.discountTotal).toBe("500.00");
+    // Line 0 taxable = 2500 - 250 = 2250 * 5% = 112.50; Line 1 tax exempt = 0
+    expect(result.taxTotal).toBe("112.50");
+    expect(result.grandTotal).toBe("4612.50");
     expect(result.effectiveDiscountPercent).toBe("10.00");
     expect(result.requiresDiscountOverride).toBe(false);
   });
 
-  it("rejects fractional quantities on non-decimal units like Piece (OBD-03)", () => {
+  it("rejects fractional quantities on non-decimal units like Piece (OBD-03) and excess decimal places", () => {
     expect(() =>
       calculateCartTotals({
         branchId: BRANCH_ID,
@@ -63,9 +63,54 @@ describe("sales-calculator domain rules", () => {
             unitId: UNIT_PCS,
             descriptionSnapshot: "LED Bulb",
             unitAllowsDecimal: false,
-            conversionFactor: "1.0000",
+            conversionFactor: "1.0",
             quantity: "1.5",
-            catalogUnitPrice: "4500.0000",
+            catalogUnitPrice: "4500.00",
+            productTaxRate: "0.00",
+            isTaxExempt: false,
+          },
+        ],
+        tenantDefaultTaxRate: "0.00",
+        callerMaxDiscountPercent: "5.00",
+      }),
+    ).toThrow(ValidationDomainError);
+
+    expect(() =>
+      calculateCartTotals({
+        branchId: BRANCH_ID,
+        customerId: CUSTOMER_ID,
+        items: [
+          {
+            productId: PROD_A,
+            unitId: UNIT_MTR,
+            descriptionSnapshot: "Wire",
+            unitAllowsDecimal: true,
+            conversionFactor: "1.0",
+            quantity: "1.25",
+            catalogUnitPrice: "1000.00",
+            productTaxRate: "0.00",
+            isTaxExempt: false,
+          },
+        ],
+        tenantDefaultTaxRate: "0.00",
+        callerMaxDiscountPercent: "5.00",
+      }),
+    ).toThrow(ValidationDomainError);
+
+    expect(() =>
+      calculateCartTotals({
+        branchId: BRANCH_ID,
+        customerId: CUSTOMER_ID,
+        items: [
+          {
+            productId: PROD_A,
+            unitId: UNIT_MTR,
+            descriptionSnapshot: "Wire",
+            unitAllowsDecimal: true,
+            conversionFactor: "1.0",
+            quantity: "1.0",
+            catalogUnitPrice: "1000.00",
+            actualUnitPrice: "950.123",
             productTaxRate: "0.00",
             isTaxExempt: false,
           },
@@ -86,10 +131,10 @@ describe("sales-calculator domain rules", () => {
           unitId: UNIT_MTR,
           descriptionSnapshot: "Wire",
           unitAllowsDecimal: true,
-          conversionFactor: "1.0000",
+          conversionFactor: "1.0",
           quantity: "10",
-          catalogUnitPrice: "1000.0000",
-          actualUnitPrice: "920.0000", // 800 downward reduction (8%)
+          catalogUnitPrice: "1000.00",
+          actualUnitPrice: "920.00", // 800 downward reduction (8%)
           productTaxRate: "0.00",
           isTaxExempt: false,
         },
@@ -98,22 +143,22 @@ describe("sales-calculator domain rules", () => {
           unitId: UNIT_PCS,
           descriptionSnapshot: "Bulb",
           unitAllowsDecimal: false,
-          conversionFactor: "1.0000",
+          conversionFactor: "1.0",
           quantity: "1",
-          catalogUnitPrice: "10000.0000",
-          actualUnitPrice: "15000.0000", // +5000 markup must NOT offset Wire reduction
+          catalogUnitPrice: "10000.00",
+          actualUnitPrice: "15000.00", // +5000 markup must NOT offset Wire reduction
           productTaxRate: "0.00",
           isTaxExempt: false,
         },
       ],
       tenantDefaultTaxRate: "0.00",
-      invoiceDiscount: { discountType: "FIXED", discountValue: "400.0000" }, // +400 -> 1200/20000 = 6.00%
+      invoiceDiscount: { discountType: "FIXED", discountValue: "400.00" }, // +400 -> 1200/20000 = 6.00%
       callerMaxDiscountPercent: "5.00",
     });
 
-    expect(result.catalogSubtotal).toBe("20000.0000");
-    expect(result.linePriceReductionTotal).toBe("800.0000");
-    expect(result.effectiveDiscountAmount).toBe("1200.0000");
+    expect(result.catalogSubtotal).toBe("20000.00");
+    expect(result.linePriceReductionTotal).toBe("800.00");
+    expect(result.effectiveDiscountAmount).toBe("1200.00");
     expect(result.effectiveDiscountPercent).toBe("6.00");
     expect(result.requiresDiscountOverride).toBe(true);
   });

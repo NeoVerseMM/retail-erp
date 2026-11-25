@@ -9,7 +9,7 @@ import type {
   LoyaltyProgram as PrismaLoyaltyProgram,
   LoyaltyRule as PrismaLoyaltyRule,
   LoyaltyTransaction as PrismaLoyaltyTransaction,
-} from "../../../generated/prisma/client.js";
+} from "../../../generated/prisma-business/client.js";
 import type { LoyaltyRuleTypeValue, LoyaltyTxTypeValue } from "../domain/loyalty-calculator.js";
 import type {
   LoyaltyAccountRecord,
@@ -40,7 +40,7 @@ function mapRule(row: PrismaLoyaltyRule): LoyaltyRuleRecord {
     tenantId: row.tenantId,
     programId: row.programId,
     ruleType: row.ruleType as LoyaltyRuleTypeValue,
-    minEligibleAmount: roundQuantity(row.minEligibleAmount.toFixed(4), 4),
+    minEligibleAmount: roundMoney(row.minEligibleAmount.toFixed(2), 2),
     pointsPerUnit: roundQuantity(row.pointsPerUnit.toFixed(4), 4),
     maxRedeemPercent: roundMoney(row.maxRedeemPercent.toFixed(2), 2),
     isActive: row.isActive,
@@ -99,12 +99,12 @@ export class PrismaLoyaltyRepository implements LoyaltyRepositoryPort {
   constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
 
   async getTenantCurrencyScale(tenantId: string): Promise<number> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const tenant = await tx.tenant.findUnique({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenant = await platformClient.tenant.findUnique({
       where: { id: tenantId },
       select: { currencyScale: true },
     });
-    return tenant?.currencyScale ?? 0;
+    return tenant?.currencyScale ?? 2;
   }
 
   async assertCustomerExists(
@@ -622,8 +622,8 @@ export class PrismaLoyaltyRepository implements LoyaltyRepositoryPort {
 
     const sums = new Map<string, string>();
     for (const row of allocations) {
-      const prev = sums.get(row.invoiceId) ?? "0.0000";
-      sums.set(row.invoiceId, addMoney(prev, row.allocatedAmount.toFixed(4), 4));
+      const prev = sums.get(row.invoiceId) ?? "0.00";
+      sums.set(row.invoiceId, addMoney(prev, row.allocatedAmount.toFixed(2), 2));
     }
     return sums;
   }

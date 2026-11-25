@@ -3,7 +3,7 @@ import type { AuthenticatedPrincipal } from "../domain/tenant-context.js";
 export interface JwtClaimsPayload {
   readonly sub: string;
   readonly aud: "retail-erp:staff" | "retail-erp:portal" | "retail-erp:platform";
-  readonly actorType: "STAFF" | "PRE_TENANT_STAFF" | "CUSTOMER" | "PLATFORM";
+  readonly actorType: "STAFF" | "CUSTOMER" | "PLATFORM";
   readonly tenantId?: string;
   readonly membershipId?: string;
   readonly customerId?: string;

@@ -1,3 +1,4 @@
+import '../../../core/money/money_formatter.dart';
 import '../../../core/preferences/preferences_models.dart';
 
 class PortalProfile {
@@ -55,7 +56,7 @@ class PortalProfile {
       tenantName: json['tenantName'] as String? ?? '',
       tenantNameSecondary: json['tenantNameSecondary'] as String?,
       defaultCurrency: json['defaultCurrency'] as String? ?? 'MMK',
-      currencyScale: (json['currencyScale'] as num?)?.toInt() ?? 0,
+      currencyScale: (json['currencyScale'] as num?)?.toInt() ?? MoneyFormatter.defaultMoneyScale,
       code: json['code'] as String? ?? '',
       name: json['name'] as String? ?? '',
       nameSecondary: json['nameSecondary'] as String?,

@@ -20,7 +20,8 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-context.js";
-import { PrismaService } from "../../../common/infrastructure/database/prisma.service.js";
+import { PlatformPrismaService } from "../../../common/infrastructure/database/platform-prisma.service.js";
+import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
 import { MetricsRegistryService } from "../../../common/infrastructure/observability/metrics-registry.service.js";
 import {
   CurrentPrincipal,
@@ -48,6 +49,7 @@ function toTenantDto(tenant: PlatformTenantRecord): PlatformTenantDto {
   return {
     id: tenant.id,
     slug: tenant.slug,
+    domainCode: tenant.domainCode,
     name: tenant.name,
     status: tenant.status,
     defaultCurrency: tenant.defaultCurrency,
@@ -78,7 +80,8 @@ export class PlatformController {
   constructor(
     private readonly platformService: PlatformService,
     private readonly metricsRegistry: MetricsRegistryService,
-    private readonly prisma: PrismaService,
+    private readonly platformPrisma: PlatformPrismaService,
+    private readonly tenantConnectionManager: TenantConnectionManager,
   ) {}
 
   @Get("tenants")
@@ -112,6 +115,7 @@ export class PlatformController {
   ): Promise<PlatformTenantDto> {
     const created = await this.platformService.createTenant(principal, {
       slug: body.slug,
+      ...(body.domainCode !== undefined ? { domainCode: body.domainCode } : {}),
       name: body.name,
       defaultCurrency: body.defaultCurrency,
       currencyScale: body.currencyScale,
@@ -221,7 +225,20 @@ export class PlatformController {
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   getMetrics(): PlatformMetricsResponseDto {
     const latency = this.metricsRegistry.getSnapshot();
-    const dbPool = this.prisma.getPoolStats();
+    const platformPool = this.platformPrisma.getPoolStats();
+    const businessPools = this.tenantConnectionManager.getPoolStats();
+    const dbPool = businessPools.reduce(
+      (acc, entry) => ({
+        totalCount: acc.totalCount + entry.totalCount,
+        idleCount: acc.idleCount + entry.idleCount,
+        waitingCount: acc.waitingCount + entry.waitingCount,
+      }),
+      {
+        totalCount: platformPool.totalCount,
+        idleCount: platformPool.idleCount,
+        waitingCount: platformPool.waitingCount,
+      },
+    );
     return {
       ...latency,
       dbPool,

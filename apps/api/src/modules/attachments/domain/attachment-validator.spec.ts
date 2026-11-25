@@ -62,6 +62,15 @@ describe("attachment-validator", () => {
 
   it("builds tenant-scoped object keys satisfying PostgreSQL CHECK constraint", () => {
     const tenantId = "01950000-0000-7000-8000-000000000001";
+    const productResult = validateAttachmentPresignInput({
+      purpose: "PRODUCT",
+      filename: "THW_Wire_2.5mm.webp",
+      mimeType: "image/webp",
+      byteSize: 4096,
+    });
+    expect(productResult.extension).toBe(".webp");
+    expect(productResult.normalizedMimeType).toBe("image/webp");
+
     const key = buildTenantObjectKey({
       tenantId,
       purpose: "RECEIPT",
@@ -69,8 +78,18 @@ describe("attachment-validator", () => {
       safeFilename: "inv_001.pdf",
     });
 
+    const productKey = buildTenantObjectKey({
+      tenantId,
+      purpose: "PRODUCT",
+      attachmentId: "01950000-0000-7000-8000-000000000098",
+      safeFilename: "THW_Wire_2.5mm.webp",
+    });
+
     expect(key).toBe(
       `tenants/${tenantId}/receipts/01950000-0000-7000-8000-000000000099-inv_001.pdf`,
+    );
+    expect(productKey).toBe(
+      `tenants/${tenantId}/products/01950000-0000-7000-8000-000000000098-THW_Wire_2.5mm.webp`,
     );
   });
 

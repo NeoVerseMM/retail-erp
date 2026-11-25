@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { COST_INPUT_PATTERN, SIGNED_QUANTITY_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Transform } from "class-transformer";
 import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
 import {
@@ -10,11 +11,12 @@ import type {
   StockAdjustmentReasonValue,
 } from "../domain/inventory.repository.js";
 
-const SIGNED_DECIMAL_PATTERN = /^-?\d+(\.\d{1,4})?$/;
-const NON_NEGATIVE_DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
+const SIGNED_QUANTITY_PATTERN = SIGNED_QUANTITY_INPUT_PATTERN;
+const NON_NEGATIVE_COST_PATTERN = COST_INPUT_PATTERN;
 
 const MOVEMENT_TYPES: readonly InventoryMovementTypeValue[] = [
   "PURCHASE_IN",
+  "PURCHASE_RETURN",
   "SALE_OUT",
   "RETURN_IN",
   "ADJUSTMENT",
@@ -110,12 +112,12 @@ export class CreateStockAdjustmentDto {
   readonly reasonCode!: StockAdjustmentReasonValue;
 
   @ApiProperty({
-    example: "100.0000",
-    description: "Positive or negative quantity in the selected unit (max 4 decimals)",
+    example: "100.0",
+    description: "Positive or negative quantity in the selected unit (max 1 decimal)",
   })
   @IsString()
-  @Matches(SIGNED_DECIMAL_PATTERN, {
-    message: "quantityDelta must be a signed decimal with up to 4 fractional digits.",
+  @Matches(SIGNED_QUANTITY_PATTERN, {
+    message: "quantityDelta must be a signed decimal with up to 1 fractional digit.",
   })
   readonly quantityDelta!: string;
 
@@ -126,7 +128,7 @@ export class CreateStockAdjustmentDto {
   })
   @IsOptional()
   @IsString()
-  @Matches(NON_NEGATIVE_DECIMAL_PATTERN, {
+  @Matches(NON_NEGATIVE_COST_PATTERN, {
     message: "unitCost must be a non-negative decimal with up to 4 fractional digits.",
   })
   readonly unitCost?: string | null;
@@ -178,16 +180,16 @@ export class InventoryBalanceItemDto {
   @ApiProperty()
   readonly baseUnitAllowsDecimal!: boolean;
 
-  @ApiProperty({ example: "180.0000" })
+  @ApiProperty({ example: "180.0" })
   readonly quantityOnHand!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.0" })
   readonly reservedQuantity!: string;
 
   @ApiProperty({ example: "500.0000" })
   readonly averageCost!: string;
 
-  @ApiProperty({ example: "50.0000" })
+  @ApiProperty({ example: "50.0" })
   readonly reorderLevel!: string;
 
   @ApiProperty()
@@ -239,10 +241,10 @@ export class InventoryMovementItemDto {
   @ApiProperty({ enum: MOVEMENT_TYPES })
   readonly movementType!: InventoryMovementTypeValue;
 
-  @ApiProperty({ example: "100.0000" })
+  @ApiProperty({ example: "100.0" })
   readonly quantityDelta!: string;
 
-  @ApiProperty({ example: "100.0000" })
+  @ApiProperty({ example: "100.0" })
   readonly balanceAfter!: string;
 
   @ApiProperty({ example: "500.0000" })
@@ -306,7 +308,7 @@ export class StockAdjustmentItemDto {
   @ApiProperty({ enum: ADJUSTMENT_REASONS })
   readonly reasonCode!: StockAdjustmentReasonValue;
 
-  @ApiProperty({ example: "100.0000" })
+  @ApiProperty({ example: "100.0" })
   readonly quantityDelta!: string;
 
   @ApiPropertyOptional({ example: "500.0000", nullable: true })

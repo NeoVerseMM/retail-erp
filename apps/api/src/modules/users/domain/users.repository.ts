@@ -209,7 +209,7 @@ export interface UsersRepositoryPort {
       readonly phone?: string | null;
     },
     auditContext?: {
-      readonly actorType: "STAFF" | "PRE_TENANT_STAFF" | "PLATFORM";
+      readonly actorType: "STAFF" | "PLATFORM";
       readonly targetTenantId: string | null;
       readonly requestId: string;
     },
@@ -227,7 +227,7 @@ export interface UsersRepositoryPort {
     readonly userId: string;
     readonly newPasswordHash: string;
     readonly currentRefreshTokenHash?: string;
-    readonly actorType?: "STAFF" | "PRE_TENANT_STAFF" | "PLATFORM";
+    readonly actorType?: "STAFF" | "PLATFORM";
     readonly targetTenantId?: string | null;
     readonly requestId?: string;
   }): Promise<number>;

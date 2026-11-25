@@ -19,22 +19,101 @@ import {
   assertBranchAccess,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
-import { ConflictDomainError, NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import {
+  ConflictDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
 import {
   calculatePaymentUpdate,
   calculatePurchaseDraft,
+  calculatePurchaseReturnPlan,
   calculateReceivePlan,
+  calculateSupplierInvoiceDraft,
+  calculateSupplierInvoicePaymentUpdate,
+  type LockedSupplierInvoiceState,
 } from "../domain/purchase-calculator.js";
 import {
   PURCHASE_REPOSITORY_PORT,
+  type GoodsReceiptRecord,
   type PurchaseDetailRecord,
   type PurchaseRepositoryPort,
+  type PurchaseReturnRecord,
   type PurchaseStatusValue,
+  type SupplierInvoiceRecord,
+  type SupplierInvoiceStatusValue,
   type SupplierPaymentMethodValue,
 } from "../domain/purchase.repository.js";
+
+export interface SerializedGoodsReceipt {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly purchaseId: string;
+  readonly purchaseNumber: string;
+  readonly supplierId: string;
+  readonly supplierCode: string;
+  readonly supplierName: string;
+  readonly receiptNumber: string;
+  readonly receivedAt: string;
+  readonly receivedById: string;
+  readonly notes: string | null;
+  readonly createdAt: string;
+  readonly items: GoodsReceiptRecord["items"];
+}
+
+export interface SerializedSupplierInvoice {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly supplierId: string;
+  readonly supplierCode: string;
+  readonly supplierName: string;
+  readonly purchaseId: string;
+  readonly purchaseNumber: string;
+  readonly goodsReceiptId: string | null;
+  readonly invoiceNumber: string;
+  readonly supplierReferenceNo: string | null;
+  readonly status: SupplierInvoiceStatusValue;
+  readonly invoiceDate: string;
+  readonly dueDate: string | null;
+  readonly subtotal: string;
+  readonly discountAmount: string;
+  readonly taxTotal: string;
+  readonly totalAmount: string;
+  readonly paidAmount: string;
+  readonly creditedAmount: string;
+  readonly outstandingAmount: string;
+  readonly notes: string | null;
+  readonly createdById: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface SerializedPurchaseReturn {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly purchaseId: string;
+  readonly supplierId: string;
+  readonly supplierInvoiceId: string | null;
+  readonly returnNumber: string;
+  readonly reason: string;
+  readonly returnedAt: string;
+  readonly totalReturnAmount: string;
+  readonly apCreditApplied: string;
+  readonly refundDueAmount: string;
+  readonly createdById: string;
+  readonly createdAt: string;
+  readonly items: PurchaseReturnRecord["items"];
+}
 
 export interface SerializedPurchaseDetail {
   readonly id: string;
@@ -56,6 +135,8 @@ export interface SerializedPurchaseDetail {
   readonly taxTotal: string;
   readonly totalAmount: string;
   readonly paidAmount: string;
+  readonly returnedAmount: string;
+  readonly creditedAmount: string;
   readonly outstandingAmount: string;
   readonly notes: string | null;
   readonly createdById: string;
@@ -71,17 +152,21 @@ export interface SerializedPurchaseDetail {
     readonly unitAllowsDecimal: boolean;
     readonly orderedQuantity: string;
     readonly receivedQuantity: string;
+    readonly returnedQuantity: string;
     readonly conversionFactor: string;
     readonly baseQuantity: string;
     readonly unitCost: string;
     readonly taxAmount: string;
     readonly lineTotal: string;
   }>;
+  readonly goodsReceipts: ReadonlyArray<SerializedGoodsReceipt>;
+  readonly supplierInvoices: ReadonlyArray<SerializedSupplierInvoice>;
   readonly payments: ReadonlyArray<{
     readonly id: string;
     readonly tenantId: string;
     readonly purchaseId: string;
     readonly supplierId: string;
+    readonly supplierInvoiceId: string | null;
     readonly paymentMethod: SupplierPaymentMethodValue;
     readonly amount: string;
     readonly paidAt: string;
@@ -90,6 +175,35 @@ export interface SerializedPurchaseDetail {
     readonly createdById: string;
     readonly createdAt: string;
   }>;
+  readonly returns: ReadonlyArray<SerializedPurchaseReturn>;
+}
+
+export function serializeGoodsReceipt(record: GoodsReceiptRecord): SerializedGoodsReceipt {
+  return {
+    ...record,
+    receivedAt: record.receivedAt.toISOString(),
+    createdAt: record.createdAt.toISOString(),
+    items: record.items.map((item) => ({ ...item })),
+  };
+}
+
+export function serializeSupplierInvoice(record: SupplierInvoiceRecord): SerializedSupplierInvoice {
+  return {
+    ...record,
+    invoiceDate: record.invoiceDate.toISOString(),
+    dueDate: record.dueDate?.toISOString() ?? null,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+export function serializePurchaseReturn(record: PurchaseReturnRecord): SerializedPurchaseReturn {
+  return {
+    ...record,
+    returnedAt: record.returnedAt.toISOString(),
+    createdAt: record.createdAt.toISOString(),
+    items: record.items.map((item) => ({ ...item })),
+  };
 }
 
 export function serializePurchaseDetail(detail: PurchaseDetailRecord): SerializedPurchaseDetail {
@@ -113,17 +227,22 @@ export function serializePurchaseDetail(detail: PurchaseDetailRecord): Serialize
     taxTotal: detail.taxTotal,
     totalAmount: detail.totalAmount,
     paidAmount: detail.paidAmount,
+    returnedAmount: detail.returnedAmount,
+    creditedAmount: detail.creditedAmount,
     outstandingAmount: detail.outstandingAmount,
     notes: detail.notes,
     createdById: detail.createdById,
     createdAt: detail.createdAt.toISOString(),
     updatedAt: detail.updatedAt.toISOString(),
     items: detail.items.map((item) => ({ ...item })),
+    goodsReceipts: detail.goodsReceipts.map(serializeGoodsReceipt),
+    supplierInvoices: detail.supplierInvoices.map(serializeSupplierInvoice),
     payments: detail.payments.map((payment) => ({
       id: payment.id,
       tenantId: payment.tenantId,
       purchaseId: payment.purchaseId,
       supplierId: payment.supplierId,
+      supplierInvoiceId: payment.supplierInvoiceId,
       paymentMethod: payment.paymentMethod,
       amount: payment.amount,
       paidAt: payment.paidAt.toISOString(),
@@ -132,6 +251,7 @@ export function serializePurchaseDetail(detail: PurchaseDetailRecord): Serialize
       createdById: payment.createdById,
       createdAt: payment.createdAt.toISOString(),
     })),
+    returns: detail.returns.map(serializePurchaseReturn),
   };
 }
 
@@ -307,6 +427,8 @@ export class PurchasesService {
     purchaseId: string,
     idempotencyKey: string,
     input: {
+      readonly receivedAt?: string;
+      readonly notes?: string | null;
       readonly items?: ReadonlyArray<{
         readonly purchaseItemId: string;
         readonly quantityToReceive: string;
@@ -326,7 +448,12 @@ export class PurchasesService {
         actorId: principal.actorId,
         endpoint: `POST /api/v1/purchases/${purchaseId}/receive`,
         idempotencyKey,
-        payload: { purchaseId, items: input.items ?? null },
+        payload: {
+          purchaseId,
+          receivedAt: input.receivedAt ?? null,
+          notes: input.notes ?? null,
+          items: input.items ?? null,
+        },
         successStatusCode: 200,
         work: async () => {
           // Lock order: purchases -> purchase_items -> inventory -> products
@@ -344,6 +471,13 @@ export class PurchasesService {
           assertBranchAccess(principal, locked.branchId);
 
           const plan = calculateReceivePlan(locked, input.items);
+          const goodsReceiptId = uuidv7();
+          const receiptNumber = await this.numberSequencePort.nextSequenceNumber(
+            principal.tenantId,
+            "GOODS_RECEIPT",
+            locked.branchId,
+          );
+          const receivedAt = input.receivedAt ? new Date(input.receivedAt) : new Date();
 
           for (const instruction of plan.instructions) {
             await this.inventoryFacade.applyStockMovementInCurrentTx({
@@ -354,20 +488,36 @@ export class PurchasesService {
               quantityDelta: instruction.incomingBaseQuantity,
               unitCost: instruction.incomingBaseUnitCost,
               updateWac: true,
-              referenceType: "PURCHASE",
-              referenceId: locked.id,
+              referenceType: "GOODS_RECEIPT",
+              referenceId: goodsReceiptId,
               actorId: principal.actorId,
             });
           }
 
           const updated = await this.purchaseRepo.applyReceiveUpdate({
+            tenantId: principal.tenantId,
+            branchId: locked.branchId,
             purchaseId: locked.id,
+            supplierId: locked.supplierId,
+            goodsReceiptId,
+            receiptNumber,
             nextStatus: plan.nextStatus,
-            receivedAt: new Date(),
+            receivedAt,
             receivedById: principal.actorId,
+            notes: input.notes?.trim() ? input.notes.trim() : null,
+            idempotencyKey,
             itemUpdates: plan.instructions.map((instruction) => ({
+              goodsReceiptItemId: uuidv7(),
               purchaseItemId: instruction.purchaseItemId,
+              productId: instruction.productId,
+              unitId: instruction.unitId,
+              receivedQuantity: instruction.receivedQuantity,
+              conversionFactor: instruction.conversionFactor,
+              baseQuantity: instruction.incomingBaseQuantity,
               nextReceivedQuantity: instruction.nextReceivedQuantity,
+              unitCost: instruction.unitCost,
+              baseUnitCost: instruction.incomingBaseUnitCost,
+              lineTotal: instruction.lineTotal,
             })),
           });
 
@@ -381,8 +531,11 @@ export class PurchasesService {
             oldValues: { status: locked.status },
             newValues: {
               status: updated.status,
+              goodsReceiptId,
+              receiptNumber,
               receivedLines: plan.instructions.map((entry) => ({
                 purchaseItemId: entry.purchaseItemId,
+                receivedQuantity: entry.receivedQuantity,
                 nextReceivedQuantity: entry.nextReceivedQuantity,
                 incomingBaseQuantity: entry.incomingBaseQuantity,
                 incomingBaseUnitCost: entry.incomingBaseUnitCost,
@@ -449,6 +602,7 @@ export class PurchasesService {
     purchaseId: string,
     idempotencyKey: string,
     input: {
+      readonly supplierInvoiceId?: string | null;
       readonly paymentMethod: SupplierPaymentMethodValue;
       readonly amount: string;
       readonly paidAt?: string;
@@ -485,6 +639,43 @@ export class PurchasesService {
 
           assertBranchAccess(principal, locked.branchId);
 
+          let supplierInvoiceUpdate: {
+            readonly id: string;
+            readonly nextPaidAmount: string;
+            readonly nextOutstandingAmount: string;
+            readonly nextStatus: "PARTIALLY_PAID" | "PAID";
+          } | null = null;
+
+          const cleanInvoiceId = input.supplierInvoiceId?.trim() || null;
+          if (cleanInvoiceId) {
+            const lockedInvoice = await this.purchaseRepo.lockSupplierInvoiceForMutation(
+              principal.tenantId,
+              cleanInvoiceId,
+            );
+            if (!lockedInvoice) {
+              throw new NotFoundDomainError(
+                `Supplier invoice "${cleanInvoiceId}" not found.`,
+                "SUPPLIER_INVOICE_NOT_FOUND",
+              );
+            }
+            if (
+              lockedInvoice.purchaseId !== locked.id ||
+              lockedInvoice.supplierId !== locked.supplierId
+            ) {
+              throw new ValidationDomainError(
+                "Supplier invoice does not belong to this purchase order.",
+                "SUPPLIER_INVOICE_MISMATCH",
+              );
+            }
+            const invUpdate = calculateSupplierInvoicePaymentUpdate(lockedInvoice, input.amount);
+            supplierInvoiceUpdate = {
+              id: lockedInvoice.id,
+              nextPaidAmount: invUpdate.nextPaidAmount,
+              nextOutstandingAmount: invUpdate.nextOutstandingAmount,
+              nextStatus: invUpdate.nextStatus,
+            };
+          }
+
           const paymentUpdate = calculatePaymentUpdate(locked, input.amount);
           const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
           const paymentId = uuidv7();
@@ -494,6 +685,7 @@ export class PurchasesService {
             tenantId: principal.tenantId,
             purchaseId: locked.id,
             supplierId: locked.supplierId,
+            supplierInvoiceId: cleanInvoiceId,
             paymentMethod: input.paymentMethod,
             amount: paymentUpdate.normalizedAmount,
             paidAt,
@@ -503,6 +695,7 @@ export class PurchasesService {
             createdById: principal.actorId,
             nextPaidAmount: paymentUpdate.nextPaidAmount,
             nextOutstandingAmount: paymentUpdate.nextOutstandingAmount,
+            supplierInvoiceUpdate,
           });
 
           await this.auditLogsFacade.recordInCurrentTx({
@@ -518,6 +711,7 @@ export class PurchasesService {
             },
             newValues: {
               paymentId,
+              supplierInvoiceId: cleanInvoiceId,
               paymentMethod: input.paymentMethod,
               amount: paymentUpdate.normalizedAmount,
               paidAmount: updated.paidAmount,
@@ -527,6 +721,452 @@ export class PurchasesService {
           });
 
           return serializePurchaseDetail(updated);
+        },
+      });
+    });
+  }
+
+  async listGoodsReceipts(
+    principal: StaffTenantContext,
+    query: {
+      readonly page: number;
+      readonly limit: number;
+      readonly sortOrder: "asc" | "desc";
+      readonly branchId?: string;
+      readonly supplierId?: string;
+      readonly purchaseId?: string;
+      readonly search?: string;
+    },
+  ) {
+    const branchScope = resolveScopedBranchFilter(principal, query.branchId);
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const result = await this.purchaseRepo.listGoodsReceipts({
+        page: query.page,
+        limit: query.limit,
+        sortOrder: query.sortOrder,
+        ...branchScope,
+        supplierId: query.supplierId,
+        purchaseId: query.purchaseId,
+        search: query.search,
+      });
+      return {
+        data: result.items.map(serializeGoodsReceipt),
+        meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
+      };
+    });
+  }
+
+  async getGoodsReceipt(
+    principal: StaffTenantContext,
+    goodsReceiptId: string,
+  ): Promise<SerializedGoodsReceipt> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const grn = await this.purchaseRepo.findGoodsReceiptById(goodsReceiptId);
+      if (!grn) {
+        throw new NotFoundDomainError(
+          `Goods receipt "${goodsReceiptId}" not found.`,
+          "GOODS_RECEIPT_NOT_FOUND",
+        );
+      }
+      assertBranchAccess(principal, grn.branchId);
+      return serializeGoodsReceipt(grn);
+    });
+  }
+
+  async listPurchaseGoodsReceipts(
+    principal: StaffTenantContext,
+    purchaseId: string,
+  ): Promise<readonly SerializedGoodsReceipt[]> {
+    const detail = await this.getPurchase(principal, purchaseId);
+    return detail.goodsReceipts;
+  }
+
+  async listSupplierInvoices(
+    principal: StaffTenantContext,
+    query: {
+      readonly page: number;
+      readonly limit: number;
+      readonly sortOrder: "asc" | "desc";
+      readonly branchId?: string;
+      readonly supplierId?: string;
+      readonly purchaseId?: string;
+      readonly status?: SupplierInvoiceStatusValue;
+      readonly search?: string;
+    },
+  ) {
+    const branchScope = resolveScopedBranchFilter(principal, query.branchId);
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const result = await this.purchaseRepo.listSupplierInvoices({
+        page: query.page,
+        limit: query.limit,
+        sortOrder: query.sortOrder,
+        ...branchScope,
+        supplierId: query.supplierId,
+        purchaseId: query.purchaseId,
+        status: query.status,
+        search: query.search,
+      });
+      return {
+        data: result.items.map(serializeSupplierInvoice),
+        meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
+      };
+    });
+  }
+
+  async getSupplierInvoice(
+    principal: StaffTenantContext,
+    supplierInvoiceId: string,
+  ): Promise<SerializedSupplierInvoice> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const invoice = await this.purchaseRepo.findSupplierInvoiceById(supplierInvoiceId);
+      if (!invoice) {
+        throw new NotFoundDomainError(
+          `Supplier invoice "${supplierInvoiceId}" not found.`,
+          "SUPPLIER_INVOICE_NOT_FOUND",
+        );
+      }
+      assertBranchAccess(principal, invoice.branchId);
+      return serializeSupplierInvoice(invoice);
+    });
+  }
+
+  async createSupplierInvoice(
+    principal: StaffTenantContext,
+    purchaseId: string,
+    idempotencyKey: string,
+    input: {
+      readonly goodsReceiptId?: string | null;
+      readonly supplierReferenceNo?: string | null;
+      readonly invoiceDate?: string;
+      readonly dueDate?: string | null;
+      readonly subtotal: string;
+      readonly discountAmount?: string;
+      readonly taxTotal?: string;
+      readonly notes?: string | null;
+    },
+  ): Promise<IdempotentExecutionResult<SerializedSupplierInvoice>> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const targetBranchId = await this.purchaseRepo.findBranchIdById(purchaseId);
+      if (!targetBranchId) {
+        throw new NotFoundDomainError(`Purchase "${purchaseId}" not found.`, "PURCHASE_NOT_FOUND");
+      }
+      assertBranchAccess(principal, targetBranchId);
+
+      return this.idempotencyPort.executeIdempotent({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        endpoint: `POST /api/v1/purchases/${purchaseId}/invoices`,
+        idempotencyKey,
+        payload: { purchaseId, ...input },
+        successStatusCode: 201,
+        work: async () => {
+          const locked = await this.purchaseRepo.lockPurchaseForMutation(
+            principal.tenantId,
+            purchaseId,
+          );
+          if (!locked) {
+            throw new NotFoundDomainError(
+              `Purchase "${purchaseId}" not found.`,
+              "PURCHASE_NOT_FOUND",
+            );
+          }
+          assertBranchAccess(principal, locked.branchId);
+
+          const cleanGrnId = input.goodsReceiptId?.trim() || null;
+          if (cleanGrnId) {
+            const belongs = await this.purchaseRepo.goodsReceiptBelongsToPurchase(
+              cleanGrnId,
+              locked.id,
+            );
+            if (!belongs) {
+              throw new ValidationDomainError(
+                `Goods receipt "${cleanGrnId}" does not belong to this purchase order.`,
+                "GOODS_RECEIPT_MISMATCH",
+              );
+            }
+          }
+
+          const existingNonVoidedInvoicedTotal =
+            await this.purchaseRepo.sumNonVoidedInvoicesForPurchase(locked.id);
+
+          const computed = calculateSupplierInvoiceDraft(
+            {
+              status: locked.status,
+              totalAmount: locked.totalAmount,
+              existingNonVoidedInvoicedTotal,
+            },
+            {
+              subtotal: input.subtotal,
+              discountAmount: input.discountAmount,
+              taxTotal: input.taxTotal,
+            },
+          );
+
+          const invoiceNumber = await this.numberSequencePort.nextSequenceNumber(
+            principal.tenantId,
+            "SUPPLIER_INVOICE",
+            locked.branchId,
+          );
+          const invoiceDate = input.invoiceDate ? new Date(input.invoiceDate) : new Date();
+          const dueDate = input.dueDate ? new Date(input.dueDate) : null;
+
+          const created = await this.purchaseRepo.createSupplierInvoice({
+            id: uuidv7(),
+            tenantId: principal.tenantId,
+            branchId: locked.branchId,
+            supplierId: locked.supplierId,
+            purchaseId: locked.id,
+            goodsReceiptId: cleanGrnId,
+            invoiceNumber,
+            supplierReferenceNo: input.supplierReferenceNo?.trim()
+              ? input.supplierReferenceNo.trim()
+              : null,
+            invoiceDate,
+            dueDate,
+            subtotal: computed.subtotal,
+            discountAmount: computed.discountAmount,
+            taxTotal: computed.taxTotal,
+            totalAmount: computed.totalAmount,
+            outstandingAmount: computed.outstandingAmount,
+            notes: input.notes?.trim() ? input.notes.trim() : null,
+            idempotencyKey,
+            createdById: principal.actorId,
+          });
+
+          await this.auditLogsFacade.recordInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            actorType: "STAFF",
+            action: "SUPPLIER_INVOICE_CREATED",
+            entityType: "SUPPLIER_INVOICE",
+            entityId: created.id,
+            newValues: {
+              invoiceNumber: created.invoiceNumber,
+              purchaseId: created.purchaseId,
+              goodsReceiptId: created.goodsReceiptId,
+              totalAmount: created.totalAmount,
+              status: created.status,
+            },
+            requestId: principal.requestId,
+          });
+
+          return serializeSupplierInvoice(created);
+        },
+      });
+    });
+  }
+
+  async voidSupplierInvoice(
+    principal: StaffTenantContext,
+    supplierInvoiceId: string,
+  ): Promise<SerializedSupplierInvoice> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const locked = await this.purchaseRepo.lockSupplierInvoiceForMutation(
+        principal.tenantId,
+        supplierInvoiceId,
+      );
+      if (!locked) {
+        throw new NotFoundDomainError(
+          `Supplier invoice "${supplierInvoiceId}" not found.`,
+          "SUPPLIER_INVOICE_NOT_FOUND",
+        );
+      }
+      assertBranchAccess(principal, locked.branchId);
+
+      if (locked.status === "VOIDED") {
+        throw new ConflictDomainError(
+          "Supplier invoice is already voided.",
+          "SUPPLIER_INVOICE_ALREADY_VOIDED",
+        );
+      }
+      if (
+        compareDecimal(locked.paidAmount, "0") !== 0 ||
+        compareDecimal(locked.creditedAmount, "0") !== 0
+      ) {
+        throw new ConflictDomainError(
+          "Cannot void a supplier invoice after payments or return credits have been applied.",
+          "SUPPLIER_INVOICE_HAS_SETTLEMENTS",
+        );
+      }
+
+      const voided = await this.purchaseRepo.voidSupplierInvoice(locked.id);
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "SUPPLIER_INVOICE_VOIDED",
+        entityType: "SUPPLIER_INVOICE",
+        entityId: voided.id,
+        oldValues: { status: locked.status, outstandingAmount: locked.outstandingAmount },
+        newValues: { status: voided.status, outstandingAmount: voided.outstandingAmount },
+        requestId: principal.requestId,
+      });
+
+      return serializeSupplierInvoice(voided);
+    });
+  }
+
+  async listPurchaseReturns(
+    principal: StaffTenantContext,
+    purchaseId: string,
+  ): Promise<readonly SerializedPurchaseReturn[]> {
+    const detail = await this.getPurchase(principal, purchaseId);
+    return detail.returns;
+  }
+
+  async createPurchaseReturn(
+    principal: StaffTenantContext,
+    purchaseId: string,
+    idempotencyKey: string,
+    input: {
+      readonly supplierInvoiceId?: string | null;
+      readonly reason: string;
+      readonly returnedAt?: string;
+      readonly items: ReadonlyArray<{
+        readonly purchaseItemId: string;
+        readonly quantityToReturn: string;
+      }>;
+    },
+  ): Promise<IdempotentExecutionResult<SerializedPurchaseReturn>> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const targetBranchId = await this.purchaseRepo.findBranchIdById(purchaseId);
+      if (!targetBranchId) {
+        throw new NotFoundDomainError(`Purchase "${purchaseId}" not found.`, "PURCHASE_NOT_FOUND");
+      }
+      assertBranchAccess(principal, targetBranchId);
+
+      return this.idempotencyPort.executeIdempotent({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        endpoint: `POST /api/v1/purchases/${purchaseId}/returns`,
+        idempotencyKey,
+        payload: { purchaseId, ...input },
+        successStatusCode: 201,
+        work: async () => {
+          const locked = await this.purchaseRepo.lockPurchaseForMutation(
+            principal.tenantId,
+            purchaseId,
+          );
+          if (!locked) {
+            throw new NotFoundDomainError(
+              `Purchase "${purchaseId}" not found.`,
+              "PURCHASE_NOT_FOUND",
+            );
+          }
+          assertBranchAccess(principal, locked.branchId);
+
+          let lockedInvoice: LockedSupplierInvoiceState | null = null;
+          const cleanInvoiceId = input.supplierInvoiceId?.trim() || null;
+          if (cleanInvoiceId) {
+            const inv = await this.purchaseRepo.lockSupplierInvoiceForMutation(
+              principal.tenantId,
+              cleanInvoiceId,
+            );
+            if (!inv) {
+              throw new NotFoundDomainError(
+                `Supplier invoice "${cleanInvoiceId}" not found.`,
+                "SUPPLIER_INVOICE_NOT_FOUND",
+              );
+            }
+            if (inv.purchaseId !== locked.id || inv.supplierId !== locked.supplierId) {
+              throw new ValidationDomainError(
+                "Supplier invoice does not belong to this purchase order.",
+                "SUPPLIER_INVOICE_MISMATCH",
+              );
+            }
+            lockedInvoice = inv;
+          }
+
+          const plan = calculatePurchaseReturnPlan(
+            locked,
+            input.items,
+            input.reason,
+            lockedInvoice,
+          );
+          const returnId = uuidv7();
+          const returnNumber = await this.numberSequencePort.nextSequenceNumber(
+            principal.tenantId,
+            "PURCHASE_RETURN",
+            locked.branchId,
+          );
+          const returnedAt = input.returnedAt ? new Date(input.returnedAt) : new Date();
+
+          for (const line of plan.lines) {
+            await this.inventoryFacade.applyStockMovementInCurrentTx({
+              tenantId: principal.tenantId,
+              branchId: locked.branchId,
+              productId: line.productId,
+              movementType: "PURCHASE_RETURN",
+              quantityDelta: `-${line.baseQuantity}`,
+              unitCost: line.baseUnitCost,
+              updateWac: true,
+              allowNegativeStock: false,
+              referenceType: "PURCHASE_RETURN",
+              referenceId: returnId,
+              actorId: principal.actorId,
+            });
+          }
+
+          const created = await this.purchaseRepo.createPurchaseReturnAndUpdateBalances({
+            returnId,
+            tenantId: principal.tenantId,
+            branchId: locked.branchId,
+            purchaseId: locked.id,
+            supplierId: locked.supplierId,
+            supplierInvoiceId: cleanInvoiceId,
+            returnNumber,
+            reason: input.reason.trim(),
+            returnedAt,
+            totalReturnAmount: plan.totalReturnAmount,
+            apCreditApplied: plan.apCreditApplied,
+            refundDueAmount: plan.refundDueAmount,
+            idempotencyKey,
+            createdById: principal.actorId,
+            nextPurchaseReturnedAmount: plan.nextPurchaseReturnedAmount,
+            nextPurchaseCreditedAmount: plan.nextPurchaseCreditedAmount,
+            nextPurchaseOutstandingAmount: plan.nextPurchaseOutstandingAmount,
+            invoiceCreditUpdate: plan.invoiceCreditUpdate,
+            items: plan.lines.map((line) => ({
+              id: uuidv7(),
+              purchaseItemId: line.purchaseItemId,
+              productId: line.productId,
+              unitId: line.unitId,
+              quantity: line.quantity,
+              conversionFactor: line.conversionFactor,
+              baseQuantity: line.baseQuantity,
+              nextReturnedQuantity: line.nextReturnedQuantity,
+              unitCost: line.unitCost,
+              baseUnitCost: line.baseUnitCost,
+              taxRefundAmount: line.taxRefundAmount,
+              lineTotal: line.lineTotal,
+            })),
+          });
+
+          await this.auditLogsFacade.recordInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            actorType: "STAFF",
+            action: "PURCHASE_RETURN_CREATED",
+            entityType: "PURCHASE_RETURN",
+            entityId: created.id,
+            oldValues: {
+              returnedAmount: locked.returnedAmount,
+              creditedAmount: locked.creditedAmount,
+              outstandingAmount: locked.outstandingAmount,
+            },
+            newValues: {
+              returnNumber: created.returnNumber,
+              purchaseId: created.purchaseId,
+              totalReturnAmount: created.totalReturnAmount,
+              apCreditApplied: created.apCreditApplied,
+              refundDueAmount: created.refundDueAmount,
+              nextOutstandingAmount: plan.nextPurchaseOutstandingAmount,
+            },
+            requestId: principal.requestId,
+          });
+
+          return serializePurchaseReturn(created);
         },
       });
     });

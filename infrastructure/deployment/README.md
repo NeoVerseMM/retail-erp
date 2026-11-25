@@ -2,15 +2,15 @@
 
 ## Independent Deployment Topology (`ADR-0008`)
 
-- **API (`@retail-erp/api`)**: Containerized NestJS 12 service (`infrastructure/docker/api.Dockerfile`) deployed independently behind TLS load balancing. Connects via `DATABASE_URL` as `retail_erp_app` (`NOBYPASSRLS`) with `options: "-c timezone=UTC"`.
-- **Web (`@retail-erp/web`)**: Containerized Next.js 16 App Router server (`infrastructure/docker/web.Dockerfile`) deployed independently; serves the **Staff Admin ERP Web Portal ONLY** (`(auth)` + `(admin)` route groups per `ADR-0008`).
-- **Mobile (`apps/mobile`)**: Native Flutter iOS/Android distribution serving the Customer Portal (`POST /api/v1/auth/portal/login`, `/api/v1/portal/*`) and optional staff mobile workflows (no Flutter Web).
+- **API (`@retail-erp/api`)**: Containerized NestJS 12 service (`infrastructure/docker/api.Dockerfile`) deployed independently behind TLS load balancing. Connects as `retail_erp_app` (`NOBYPASSRLS`) via `PLATFORM_DATABASE_URL` and `TenantConnectionManager`-resolved `BUSINESS_DB_URL_<KEY>` aliases (`ADR-0012`).
+- **Web (`@retail-erp/web`)**: Containerized Next.js 16 App Router server (`infrastructure/docker/web.Dockerfile`) deployed independently; serves the **Staff Admin ERP Web Portal ONLY** (`(auth)` + `(admin)` route groups per `ADR-0008` / `ADR-0013`).
+- **Mobile (`apps/mobile`)**: Native Flutter iOS/Android distribution serving **strictly as the Customer Portal** (`POST /api/v1/auth/portal/login` + `/api/v1/portal/*`, build-configured `--dart-define=TENANT_CODE=DUWUNSTAR`, zero staff POS screens per `ADR-0013`, no Flutter Web).
 
 ## Migration Deployment Gate
 
-1. Migrations execute in a dedicated pre-deploy job using `DIRECT_DATABASE_URL` (`retail_erp_migrator`) — never inside horizontal web/API auto-scaling startup probes.
-2. **Staging**: Automated deploy allowed after CI passes on `main`.
-3. **Production**: Requires GitHub Environment **manual approval gate**, verified database snapshot + PITR baseline, zero pending Critical/High security findings, and post-deploy `/api/v1/health/ready` verification.
+1. Migrations execute in a dedicated pre-deploy job using `PLATFORM_DIRECT_DATABASE_URL` and `BUSINESS_DIRECT_DATABASE_URL` (`retail_erp_migrator`) — never inside horizontal web/API auto-scaling startup probes.
+2. **UAT**: Automated deploy allowed after CI passes (`duwunstar_platform_uat` + `duwunstaruat`).
+3. **Production**: Requires GitHub Environment **manual approval gate**, verified coordinated snapshots + PITR baseline across `duwunstar_platform` and `duwunstar` (plus any per-shop Business DBs), zero pending Critical/High security findings, and post-deploy `/api/v1/health/ready` verification.
 
 ## S3 Object Storage & CDN Response Headers (`STORAGE_DRIVER=s3`)
 

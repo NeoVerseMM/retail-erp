@@ -15,6 +15,26 @@ export interface SupplierRecord {
   readonly updatedAt: Date;
 }
 
+export interface SupplierProductRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly supplierId: string;
+  readonly supplierCode: string;
+  readonly supplierName: string;
+  readonly productId: string;
+  readonly sku: string;
+  readonly productName: string;
+  readonly productNameSecondary: string | null;
+  readonly baseUnitCode: string;
+  readonly supplierProductCode: string | null;
+  readonly lastPurchasePrice: string | null;
+  readonly isPreferred: boolean;
+  readonly leadTimeDays: number | null;
+  readonly isActive: boolean;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
 export interface ListSuppliersFilter {
   readonly page: number;
   readonly limit: number;
@@ -56,6 +76,31 @@ export interface SupplierRepositoryPort {
     },
     allowedBranchIds?: readonly string[],
   ): Promise<SupplierRecord>;
+  listSupplierProducts(supplierId: string): Promise<readonly SupplierProductRecord[]>;
+  findSupplierProduct(supplierId: string, productId: string): Promise<SupplierProductRecord | null>;
+  upsertSupplierProduct(input: {
+    readonly id: string;
+    readonly tenantId: string;
+    readonly supplierId: string;
+    readonly productId: string;
+    readonly supplierProductCode: string | null;
+    readonly lastPurchasePrice: string | null;
+    readonly isPreferred: boolean;
+    readonly leadTimeDays: number | null;
+    readonly isActive: boolean;
+  }): Promise<SupplierProductRecord>;
+  updateSupplierProduct(
+    supplierId: string,
+    productId: string,
+    patch: {
+      readonly supplierProductCode?: string | null;
+      readonly lastPurchasePrice?: string | null;
+      readonly isPreferred?: boolean;
+      readonly leadTimeDays?: number | null;
+      readonly isActive?: boolean;
+    },
+  ): Promise<SupplierProductRecord>;
+  deleteSupplierProduct(supplierId: string, productId: string): Promise<void>;
 }
 
 export const SUPPLIER_REPOSITORY_PORT = Symbol("SUPPLIER_REPOSITORY_PORT");

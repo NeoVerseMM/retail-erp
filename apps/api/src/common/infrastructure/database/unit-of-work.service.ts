@@ -1,31 +1,40 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Injectable } from "@nestjs/common";
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
+import type { Prisma as PlatformPrisma } from "../../../generated/prisma-platform/client.js";
 import type {
   PlatformUnitOfWorkPort,
   TenantTransactionToken,
   UnitOfWorkPort,
 } from "../../application/unit-of-work.port.js";
 import type { TenantContext } from "../../domain/tenant-context.js";
-import { PrismaService } from "./prisma.service.js";
+import { PlatformPrismaService } from "./platform-prisma.service.js";
+import { TenantConnectionManager } from "./tenant-connection-manager.service.js";
 
 @Injectable()
 export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort {
-  private readonly txStorage = new AsyncLocalStorage<Prisma.TransactionClient>();
+  private readonly businessTxStorage = new AsyncLocalStorage<BusinessPrisma.TransactionClient>();
+  private readonly platformTxStorage = new AsyncLocalStorage<PlatformPrisma.TransactionClient>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly platformPrisma: PlatformPrismaService,
+    private readonly tenantConnectionManager: TenantConnectionManager,
+  ) {}
 
   /**
-   * Executes `work` inside one PostgreSQL interactive transaction bound to
-   * transaction-local RLS GUCs (`is_local = true`).
+   * Executes `work` inside one PostgreSQL interactive transaction on the tenant's
+   * resolved Business Database, bound to transaction-local RLS GUCs (`is_local = true`).
    */
   async runInTenantTransaction<T>(
     context: TenantContext,
     work: (txToken: TenantTransactionToken) => Promise<T>,
   ): Promise<T> {
     const customerId = context.actorType === "CUSTOMER" ? context.customerId : "";
+    const businessClient = await this.tenantConnectionManager.getBusinessClientForTenant(
+      context.tenantId,
+    );
 
-    return this.prisma.$transaction(async (tx) => {
+    return businessClient.$transaction(async (tx) => {
       await tx.$executeRaw`
         SELECT
           set_config('app.current_tenant_id', ${context.tenantId}, true),
@@ -38,37 +47,53 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
         requestId: context.requestId,
       };
 
-      return this.txStorage.run(tx, () => work(token));
+      return this.businessTxStorage.run(tx, () => work(token));
     });
   }
 
   /**
-   * Runs `platform`-schema operations explicitly outside `business` RLS context.
-   * Any accidental query against a `business` table fails closed (0 rows / write rejected).
+   * Runs `platform` database operations inside an interactive transaction on the
+   * separated Platform Database (`duwunstar_platform_*`).
    */
   async runInPlatformTransaction<T>(work: () => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
-      return this.txStorage.run(tx, work);
+    return this.platformPrisma.$transaction(async (tx) => {
+      return this.platformTxStorage.run(tx, work);
     });
   }
 
   /**
-   * Returns the active interactive transaction client for repositories, failing closed
-   * if invoked outside an active `UnitOfWork` transaction.
+   * Returns the active Business Database interactive transaction client for repositories,
+   * failing closed if invoked outside an active `runInTenantTransaction` transaction.
    */
-  getActiveTransaction(): Prisma.TransactionClient {
-    const activeTx = this.txStorage.getStore();
+  getActiveTransaction(): BusinessPrisma.TransactionClient {
+    const activeTx = this.businessTxStorage.getStore();
     if (!activeTx) {
-      throw new Error("Repository operation attempted outside an active UnitOfWork transaction.");
+      throw new Error(
+        "Business repository operation attempted outside an active UnitOfWork tenant transaction.",
+      );
     }
     return activeTx;
   }
 
   /**
-   * Accessor strictly for platform repositories operating in `runInPlatformTransaction`
+   * Returns the active Platform Database interactive transaction client, failing closed
+   * if invoked outside an active `runInPlatformTransaction` transaction.
+   */
+  getActivePlatformTransaction(): PlatformPrisma.TransactionClient {
+    const activeTx = this.platformTxStorage.getStore();
+    if (!activeTx) {
+      throw new Error(
+        "Platform repository write attempted outside an active PlatformUnitOfWork transaction.",
+      );
+    }
+    return activeTx;
+  }
+
+  /**
+   * Accessor strictly for Platform Database queries inside `runInPlatformTransaction`
    * or read-only platform lookups.
    */
-  getPlatformClient(): Prisma.TransactionClient | PrismaService {
-    return this.txStorage.getStore() ?? this.prisma;
+  getPlatformClient(): PlatformPrisma.TransactionClient | PlatformPrismaService {
+    return this.platformTxStorage.getStore() ?? this.platformPrisma;
   }
 }

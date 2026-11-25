@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AttachmentsModule } from "../attachments/attachments.module.js";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
 import { ProductsFacade } from "./application/products.facade.js";
 import { ProductsService } from "./application/products.service.js";
@@ -7,7 +8,7 @@ import { PrismaProductRepository } from "./infrastructure/prisma-product.reposit
 import { ProductsController } from "./presentation/products.controller.js";
 
 @Module({
-  imports: [AuditLogsModule],
+  imports: [AuditLogsModule, AttachmentsModule],
   controllers: [ProductsController],
   providers: [
     PrismaProductRepository,

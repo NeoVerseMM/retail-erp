@@ -1,8 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { roundMoney, toDecimal } from "@retail-erp/shared-utils";
+import { roundCost, roundMoney, toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import {
+  calculatePurchaseReturnWac,
   calculateWeightedAverageCost,
   ensureNonNegativeBalance,
 } from "../domain/inventory-math.js";
@@ -102,6 +103,23 @@ export class InventoryFacade {
           incomingBaseUnitCost: recordedUnitCost,
         });
       }
+    } else if (input.movementType === "PURCHASE_RETURN") {
+      const parsedUnitCost = toDecimal(input.unitCost);
+      if (!parsedUnitCost.isFinite() || parsedUnitCost.isNegative()) {
+        throw new ValidationDomainError(
+          "Purchase return unitCost cannot be negative.",
+          "INVALID_UNIT_COST",
+        );
+      }
+      recordedUnitCost = roundCost(parsedUnitCost, 4);
+      if (input.updateWac) {
+        nextAverageCost = calculatePurchaseReturnWac({
+          priorQtyOnHand: locked.tenantTotalQuantityOnHand,
+          priorAvgCost: locked.averageCost,
+          returnBaseQty: deltaDecimal.abs(),
+          returnBaseUnitCost: recordedUnitCost,
+        });
+      }
     } else {
       recordedUnitCost = locked.averageCost;
     }
@@ -119,7 +137,7 @@ export class InventoryFacade {
       branchId: input.branchId,
       productId: input.productId,
       movementType: input.movementType,
-      quantityDelta: deltaDecimal.toFixed(4),
+      quantityDelta: deltaDecimal.toFixed(1),
       balanceAfter: nextQuantityOnHand,
       unitCost: recordedUnitCost,
       referenceType: input.referenceType,

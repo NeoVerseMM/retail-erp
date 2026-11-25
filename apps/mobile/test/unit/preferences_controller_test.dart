@@ -23,16 +23,14 @@ AuthSession _customerSession({
 }) => AuthSession(
   actorType: AppActorType.customer,
   audience: 'retail-erp:portal',
-  requiresTenantSelection: false,
   user: const AuthUser(id: 'cu-1', fullName: 'ဦးကျော်မင်း', phone: '09400000001'),
   tenant: const AuthTenant(
     id: 't-1',
-    slug: 'duwun-star-demo',
+    slug: 'duwun-star',
+    domainCode: 'DUWUNSTAR',
     name: 'Duwun Star',
     nameSecondary: 'ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်',
     status: 'ACTIVE',
-    workspaceMode: AppWorkspaceMode.demo,
-    organizationGroupSlug: 'duwun-star',
     defaultCurrency: 'MMK',
     currencyScale: 0,
     timezone: 'Asia/Yangon',
@@ -44,28 +42,6 @@ AuthSession _customerSession({
     phone: '09400000001',
   ),
   portalPreferences: PortalPreferences(themeMode: themeMode, locale: locale),
-);
-
-AuthSession _staffSession({
-  AppThemePreference themeMode = AppThemePreference.light,
-  AppLocaleCode locale = AppLocaleCode.en,
-}) => AuthSession(
-  actorType: AppActorType.staff,
-  audience: 'retail-erp:staff',
-  requiresTenantSelection: false,
-  user: const AuthUser(id: 'u-1', fullName: 'Shop Owner', email: 'owner@duwun-star.local'),
-  tenant: const AuthTenant(
-    id: 't-1',
-    slug: 'duwun-star-demo',
-    name: 'Duwun Star',
-    status: 'ACTIVE',
-    workspaceMode: AppWorkspaceMode.demo,
-    organizationGroupSlug: 'duwun-star',
-    defaultCurrency: 'MMK',
-    currencyScale: 0,
-    timezone: 'Asia/Yangon',
-  ),
-  preferences: UserPreferences(themeMode: themeMode, locale: locale),
 );
 
 void main() {
@@ -168,50 +144,6 @@ void main() {
       expect(container.read(preferencesControllerProvider).errorMessage, isNull);
     });
 
-    test('hydrates from staff session and persists via /users/me/preferences PATCH', () async {
-      final authRepo = MockAuthRepository();
-      final prefsRepo = MockPreferencesRepository();
-      when(() => authRepo.restoreSession()).thenAnswer((_) async => _staffSession());
-      when(
-        () => prefsRepo.updateUserPreferences(
-          themeMode: AppThemePreference.dark,
-          locale: AppLocaleCode.my,
-        ),
-      ).thenAnswer(
-        (_) async => const UserPreferences(
-          themeMode: AppThemePreference.dark,
-          locale: AppLocaleCode.my,
-          updatedAt: '2026-11-21T12:00:00.000Z',
-        ),
-      );
-
-      final container = ProviderContainer(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(authRepo),
-          preferencesRepositoryProvider.overrideWithValue(prefsRepo),
-          tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await container.read(authControllerProvider.future);
-      expect(container.read(preferencesControllerProvider).themeMode, AppThemePreference.light);
-      expect(container.read(preferencesControllerProvider).locale, AppLocaleCode.en);
-
-      final ok = await container
-          .read(preferencesControllerProvider.notifier)
-          .updatePreferences(themeMode: AppThemePreference.dark, locale: AppLocaleCode.my);
-      expect(ok, isTrue);
-      expect(container.read(preferencesControllerProvider).themeMode, AppThemePreference.dark);
-      expect(container.read(preferencesControllerProvider).locale, AppLocaleCode.my);
-      verify(
-        () => prefsRepo.updateUserPreferences(
-          themeMode: AppThemePreference.dark,
-          locale: AppLocaleCode.my,
-        ),
-      ).called(1);
-    });
-
     test('allows pre-login local preference toggle without server PATCH', () async {
       final authRepo = MockAuthRepository();
       final prefsRepo = MockPreferencesRepository();
@@ -235,12 +167,6 @@ void main() {
       expect(container.read(preferencesControllerProvider).themeMode, AppThemePreference.dark);
       verifyNever(
         () => prefsRepo.updatePortalPreferences(
-          themeMode: any(named: 'themeMode'),
-          locale: any(named: 'locale'),
-        ),
-      );
-      verifyNever(
-        () => prefsRepo.updateUserPreferences(
           themeMode: any(named: 'themeMode'),
           locale: any(named: 'locale'),
         ),

@@ -46,14 +46,14 @@ function normalizeCreditLimit(value: string | null | undefined): string | null |
   if (value === undefined) return undefined;
   if (value === null) return null;
   const parsed = toDecimal(value);
-  const rounded = toDecimal(roundMoney(parsed, 4));
+  const rounded = toDecimal(roundMoney(parsed, 2));
   if (rounded.isNegative() || !parsed.equals(rounded)) {
     throw new ValidationDomainError(
-      "creditLimit must be a non-negative decimal with up to 4 fractional digits.",
+      "creditLimit must be a non-negative decimal with up to 2 fractional digits.",
       "INVALID_CREDIT_LIMIT",
     );
   }
-  return rounded.toFixed(4);
+  return rounded.toFixed(2);
 }
 
 @Injectable()

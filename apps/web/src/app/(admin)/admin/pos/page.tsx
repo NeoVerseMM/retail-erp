@@ -49,6 +49,7 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
   computeTenderSettlement,
+  DEFAULT_MONEY_DISPLAY_SCALE,
   DEFAULT_QUANTITY_DISPLAY_SCALE,
   formatMoneyDisplay,
   formatQuantityDisplay,
@@ -141,7 +142,6 @@ export default function PosPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
   const [parkedDrawerOpen, setParkedDrawerOpen] = useState(false);
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
-  const [expandedLineKeys, setExpandedLineKeys] = useState<Record<string, boolean>>({});
   const [discountOpen, setDiscountOpen] = useState(false);
   const effectiveCartSheetOpen = !isTwoPane && cartSheetOpen;
 
@@ -173,7 +173,7 @@ export default function PosPage() {
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
-  const currencyScale = session?.tenant?.currencyScale ?? 0;
+  const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
 
   const branchesQuery = useQuery({
     queryKey: BRANCH_QUERY_KEYS.options,
@@ -735,7 +735,6 @@ export default function PosPage() {
     setDiscountValue("");
     setDiscountReason("");
     setSaleNotes("");
-    setExpandedLineKeys({});
     lineCounterRef.current += 1;
     setCartLines([
       {
@@ -830,7 +829,6 @@ export default function PosPage() {
     );
     setPreview(null);
     setCalculatedInputKey(null);
-    setExpandedLineKeys({});
     setParkedDrawerOpen(false);
     if (!isTwoPane) {
       setCartSheetOpen(true);
@@ -1007,7 +1005,6 @@ export default function PosPage() {
             const isSelected = Boolean(prodId && prod);
             const baseUnitOption = prod ? unitMap.get(prod.baseUnitId) : undefined;
             const effectiveUnitId = row.unitId || prod?.baseUnitId || "";
-            const selectedUnit = unitMap.get(effectiveUnitId);
             const matchedPreviewLine =
               isTotalsFresh && effectivePreview
                 ? effectivePreview.lines.find(
@@ -1198,10 +1195,6 @@ export default function PosPage() {
                         className="h-8 min-h-8 py-1 text-xs"
                         onChange={(event) => {
                           const nextProd = productMap.get(event.target.value);
-                          setExpandedLineKeys((prev) => ({
-                            ...prev,
-                            [row.key]: Boolean(nextProd),
-                          }));
                           const defaultUnitId =
                             nextProd?.unitConversions?.find((c) => c.isDefaultSaleUnit)?.unitId ??
                             nextProd?.baseUnitId ??

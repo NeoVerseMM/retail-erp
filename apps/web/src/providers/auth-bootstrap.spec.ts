@@ -7,7 +7,6 @@ const SAMPLE_SESSION = {
   expiresInSeconds: 900,
   audience: "retail-erp:staff",
   actorType: "STAFF",
-  requiresTenantSelection: false,
   user: {
     id: "user-1",
     email: "owner@duwun-star.local",

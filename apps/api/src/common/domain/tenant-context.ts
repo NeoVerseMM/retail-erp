@@ -43,12 +43,5 @@ export interface PlatformAdminPrincipal {
   readonly requestId: string;
 }
 
-export interface PreTenantStaffPrincipal {
-  readonly actorType: "PRE_TENANT_STAFF";
-  readonly audience: "retail-erp:staff";
-  readonly actorId: string;
-  readonly requestId: string;
-}
-
 export type AuthenticatedPrincipal =
-  StaffTenantContext | CustomerTenantContext | PlatformAdminPrincipal | PreTenantStaffPrincipal;
+  StaffTenantContext | CustomerTenantContext | PlatformAdminPrincipal;

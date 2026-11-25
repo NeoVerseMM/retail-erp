@@ -26,7 +26,7 @@ final authActionErrorProvider = NotifierProvider<AuthActionErrorNotifier, String
   AuthActionErrorNotifier.new,
 );
 
-/// Tracks active login/switch-tenant/logout transitions without putting [AuthController]
+/// Tracks active login/logout transitions without putting [AuthController]
 /// back into `AsyncLoading` (which would trigger router splash flickers).
 class AuthBusyNotifier extends Notifier<bool> {
   @override
@@ -65,35 +65,13 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     state = AsyncData<AuthSession?>(await _restoreSessionSafe());
   }
 
-  Future<bool> portalLogin({
-    required String tenantSlug,
-    required String phone,
-    required String passcode,
-  }) async {
+  Future<bool> portalLogin({required String phone, required String passcode}) async {
+    final tenantCode = ref.read(appConfigProvider).tenantCode;
     return _runAuthTransition(() async {
       final session = await ref
           .read(authRepositoryProvider)
-          .portalLogin(tenantSlug: tenantSlug, phone: phone, passcode: passcode);
+          .portalLogin(tenantCode: tenantCode, phone: phone, passcode: passcode);
       return session;
-    });
-  }
-
-  Future<bool> staffLogin({
-    required String email,
-    required String password,
-    String? tenantSlug,
-  }) async {
-    return _runAuthTransition(() async {
-      final session = await ref
-          .read(authRepositoryProvider)
-          .staffLogin(email: email, password: password, tenantSlug: tenantSlug);
-      return session;
-    });
-  }
-
-  Future<bool> switchTenant(String tenantId) async {
-    return _runAuthTransition(() async {
-      return ref.read(authRepositoryProvider).switchTenant(tenantId);
     });
   }
 
@@ -101,11 +79,6 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     ref.read(authBusyProvider.notifier).setBusy(true);
     ref.read(authActionErrorProvider.notifier).clear();
     try {
-      try {
-        await ref.read(offlineQueueProvider).clearAll();
-      } catch (_) {
-        // Best-effort local offline queue cleanup should never block sign-out.
-      }
       await ref.read(authRepositoryProvider).logout();
     } finally {
       state = const AsyncData<AuthSession?>(null);
@@ -115,20 +88,11 @@ class AuthController extends AsyncNotifier<AuthSession?> {
 
   void handleSessionExpired() {
     final current = state.asData?.value;
-    final activeLocale =
-        current?.portalPreferences?.locale ?? current?.preferences?.locale ?? AppLocaleCode.en;
+    final activeLocale = current?.portalPreferences?.locale ?? AppLocaleCode.en;
     ref
         .read(authActionErrorProvider.notifier)
         .setError(AppL10n.forLocale(activeLocale).sessionExpiredMessage);
     state = const AsyncData<AuthSession?>(null);
-  }
-
-  void applySyncedUserPreferences(UserPreferences preferences) {
-    final current = state.asData?.value;
-    if (current == null || current.actorType == AppActorType.customer) {
-      return;
-    }
-    state = AsyncData<AuthSession?>(current.copyWith(preferences: preferences));
   }
 
   void applySyncedPortalPreferences(PortalPreferences preferences) {
@@ -150,9 +114,11 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     errorNotifier.clear();
     try {
       final session = await action();
-      if (session.actorType == AppActorType.platform) {
+      if (session.actorType != AppActorType.customer) {
         await ref.read(authRepositoryProvider).logout();
-        errorNotifier.setError('Platform admin accounts are only supported on the web console.');
+        errorNotifier.setError(
+          'This mobile app is for customers only. Staff and administrators must sign in through the web portal.',
+        );
         state = const AsyncData<AuthSession?>(null);
         return false;
       }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Building2, Globe, LayoutGrid, Moon, Search, Sun } from "lucide-react";
+import { ArrowRight, Globe, LayoutGrid, Moon, Search, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ interface CommandItem {
   readonly category: string;
   readonly label: string;
   readonly keywords: string;
-  readonly icon: "module" | "layout" | "theme" | "locale" | "workspace";
+  readonly icon: "module" | "layout" | "theme" | "locale";
   readonly run: () => void | Promise<void>;
 }
 
@@ -27,7 +27,7 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const router = useRouter();
-  const { session, hasPermission, switchTenant } = useAuth();
+  const { hasPermission } = useAuth();
   const { preferences, updatePreferences } = usePreferences();
   const { t } = useI18n();
 
@@ -124,40 +124,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       },
     }));
 
-    const workspaceItems: CommandItem[] = (session?.memberships ?? [])
-      .filter((m) => m.status === "ACTIVE" && m.tenantStatus !== "SUSPENDED")
-      .map((m) => ({
-        id: `ws-${m.tenantId}`,
-        category: t.shell.workspaceSwitcherLabel,
-        label: `${t.shell.workspaceSwitcherLabel}: ${m.tenantName} (${m.workspaceMode})`,
-        keywords: `workspace switch tenant ${m.tenantSlug} ${m.tenantName} ${m.workspaceMode}`,
-        icon: "workspace",
-        run: async () => {
-          if (m.tenantId !== session?.tenant?.id) {
-            await switchTenant(m.tenantId);
-          }
-          onClose();
-        },
-      }));
-
-    return [
-      ...modules,
-      ...workspaceItems,
-      ...layoutItems,
-      ...themeItems,
-      ...localeItems,
-      ...densityItems,
-    ];
-  }, [
-    hasPermission,
-    onClose,
-    router,
-    session?.memberships,
-    session?.tenant?.id,
-    switchTenant,
-    t,
-    updatePreferences,
-  ]);
+    return [...modules, ...layoutItems, ...themeItems, ...localeItems, ...densityItems];
+  }, [hasPermission, onClose, router, t, updatePreferences]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -186,8 +154,6 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         );
       case "locale":
         return <Globe className="h-4 w-4 text-[var(--text-muted)]" />;
-      case "workspace":
-        return <Building2 className="h-4 w-4 text-[var(--text-muted)]" />;
       default:
         return <ArrowRight className="h-4 w-4 text-[var(--text-muted)]" />;
     }

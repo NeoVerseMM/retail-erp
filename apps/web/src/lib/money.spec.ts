@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { computeTenderSettlement, formatMoneyDisplay, formatQuantityDisplay } from "./money";
+import {
+  computeTenderSettlement,
+  DEFAULT_MONEY_DISPLAY_SCALE,
+  DEFAULT_QUANTITY_DISPLAY_SCALE,
+  formatMoneyDisplay,
+  formatQuantityDisplay,
+  isValidCostInput,
+  isValidMoneyInput,
+  isValidQuantityInput,
+  WAC_COST_DISPLAY_SCALE,
+} from "./money";
 
 describe("formatMoneyDisplay and computeTenderSettlement", () => {
   it("formats zero amounts cleanly with scale", () => {
@@ -62,9 +72,24 @@ describe("formatMoneyDisplay and computeTenderSettlement", () => {
     expect(formatQuantityDisplay("99999999999999.1250", 2)).toBe("99999999999999.13");
   });
 
-  it("falls back to default scale 2 for out-of-range scales and returns raw input for invalid strings", () => {
-    expect(formatQuantityDisplay("14.5000", -1, "LEN")).toBe("14.50 LEN");
-    expect(formatQuantityDisplay("14.5000", 5, "LEN")).toBe("14.50 LEN");
-    expect(formatQuantityDisplay("invalid-qty", 2, "PCS")).toBe("invalid-qty PCS");
+  it("falls back to default scale 1 for out-of-range scales and returns raw input for invalid strings", () => {
+    expect(formatQuantityDisplay("14.50", -1, "LEN")).toBe("14.5 LEN");
+    expect(formatQuantityDisplay("14.50", 5, "LEN")).toBe("14.5 LEN");
+    expect(formatQuantityDisplay("invalid-qty", 1, "PCS")).toBe("invalid-qty PCS");
+  });
+
+  it("exposes ADR-0014 default scale constants and input validators", () => {
+    expect(DEFAULT_MONEY_DISPLAY_SCALE).toBe(2);
+    expect(DEFAULT_QUANTITY_DISPLAY_SCALE).toBe(1);
+    expect(WAC_COST_DISPLAY_SCALE).toBe(4);
+
+    expect(isValidMoneyInput("12.34")).toBe(true);
+    expect(isValidMoneyInput("12.345")).toBe(false);
+
+    expect(isValidQuantityInput("12.5")).toBe(true);
+    expect(isValidQuantityInput("12.55")).toBe(false);
+
+    expect(isValidCostInput("12.3456")).toBe(true);
+    expect(isValidCostInput("12.34567")).toBe(false);
   });
 });

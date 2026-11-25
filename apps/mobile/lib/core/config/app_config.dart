@@ -2,26 +2,54 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 
-/// Runtime configuration sourced from `--dart-define=API_BASE_URL=...`.
+/// Runtime configuration sourced from `--dart-define=API_BASE_URL=...` and `--dart-define=TENANT_CODE=...`.
 class AppConfig {
   const AppConfig({
     required this.apiBaseUrl,
+    this.tenantCode = defaultDevTenantCode,
     this.connectTimeout = const Duration(seconds: 10),
     this.receiveTimeout = const Duration(seconds: 20),
   });
 
+  static const String defaultDevTenantCode = 'DUWUNSTAR';
+
   final String apiBaseUrl;
+  final String tenantCode;
   final Duration connectTimeout;
   final Duration receiveTimeout;
 
+  AppConfig copyWith({
+    String? apiBaseUrl,
+    String? tenantCode,
+    Duration? connectTimeout,
+    Duration? receiveTimeout,
+  }) {
+    return AppConfig(
+      apiBaseUrl: apiBaseUrl ?? this.apiBaseUrl,
+      tenantCode: tenantCode ?? this.tenantCode,
+      connectTimeout: connectTimeout ?? this.connectTimeout,
+      receiveTimeout: receiveTimeout ?? this.receiveTimeout,
+    );
+  }
+
   factory AppConfig.fromEnvironment() {
     const definedBaseUrl = String.fromEnvironment('API_BASE_URL');
+    const definedTenantCode = String.fromEnvironment('TENANT_CODE');
+    final normalizedTenantCode = definedTenantCode.trim().toUpperCase();
+
+    if (kReleaseMode && normalizedTenantCode.isEmpty) {
+      throw StateError('TENANT_CODE (--dart-define) is required in release builds.');
+    }
+    final tenantCode = normalizedTenantCode.isNotEmpty
+        ? normalizedTenantCode
+        : defaultDevTenantCode;
+
     if (definedBaseUrl.trim().isNotEmpty) {
       final cleaned = definedBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
       if (kReleaseMode && !cleaned.startsWith('https://')) {
         throw StateError('API_BASE_URL must use https:// in release builds.');
       }
-      return AppConfig(apiBaseUrl: cleaned);
+      return AppConfig(apiBaseUrl: cleaned, tenantCode: tenantCode);
     }
 
     if (kReleaseMode) {
@@ -29,8 +57,8 @@ class AppConfig {
     }
 
     if (!kIsWeb && Platform.isAndroid) {
-      return const AppConfig(apiBaseUrl: 'http://10.0.2.2:4000');
+      return AppConfig(apiBaseUrl: 'http://10.0.2.2:4000', tenantCode: tenantCode);
     }
-    return const AppConfig(apiBaseUrl: 'http://localhost:4000');
+    return AppConfig(apiBaseUrl: 'http://localhost:4000', tenantCode: tenantCode);
   }
 }

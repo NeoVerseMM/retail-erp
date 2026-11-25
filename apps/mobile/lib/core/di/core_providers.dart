@@ -1,18 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/auth/data/remote_auth_repository.dart';
 import '../../features/auth/domain/auth_repository.dart';
 import '../../features/portal/data/remote_portal_repository.dart';
 import '../../features/portal/domain/portal_repository.dart';
-import '../../features/staff/data/remote_staff_repository.dart';
-import '../../features/staff/domain/staff_repository.dart';
 import '../config/app_config.dart';
 import '../config/server_url_controller.dart';
 import '../logging/app_logger.dart';
 import '../network/api_client.dart';
-import '../offline/offline_checkout_queue.dart';
 import '../preferences/preferences_repository.dart';
 import '../security/token_storage.dart';
 
@@ -36,11 +32,7 @@ final appConfigProvider = Provider<AppConfig>((ref) {
     return defaults;
   }
   final activeUrl = ref.watch(serverUrlControllerProvider.select((s) => s.activeUrl));
-  return AppConfig(
-    apiBaseUrl: activeUrl,
-    connectTimeout: defaults.connectTimeout,
-    receiveTimeout: defaults.receiveTimeout,
-  );
+  return defaults.copyWith(apiBaseUrl: activeUrl);
 });
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) {
@@ -65,10 +57,6 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   );
 });
 
-final offlineQueueProvider = Provider<OfflineCheckoutQueue>((ref) {
-  return OfflineCheckoutQueue(prefsFactory: SharedPreferences.getInstance);
-});
-
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   final tokenStorage = ref.watch(tokenStorageProvider);
@@ -78,11 +66,6 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 final portalRepositoryProvider = Provider<PortalRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   return RemotePortalRepository(apiClient: apiClient);
-});
-
-final staffRepositoryProvider = Provider<StaffRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return RemoteStaffRepository(apiClient: apiClient);
 });
 
 final preferencesRepositoryProvider = Provider<PreferencesRepository>((ref) {

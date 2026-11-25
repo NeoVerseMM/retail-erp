@@ -26,6 +26,7 @@ export interface PlatformSubscriptionRecord {
 export interface PlatformTenantRecord {
   readonly id: string;
   readonly slug: string;
+  readonly domainCode: string;
   readonly name: string;
   readonly status: TenantStatusValue;
   readonly defaultCurrency: string;
@@ -60,6 +61,7 @@ export interface CreateTenantAtomicInput {
   readonly requestId: string;
   readonly ipAddress?: string | null;
   readonly slug: string;
+  readonly domainCode?: string;
   readonly name: string;
   readonly status: TenantStatusValue;
   readonly defaultCurrency: string;

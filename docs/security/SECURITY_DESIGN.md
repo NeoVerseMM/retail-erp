@@ -1,6 +1,6 @@
 # Security Design — Retail ERP SaaS
 
-**Status:** Stage 5 Remediated Baseline
+**Status:** Phase 5 Synchronized Baseline (`ADR-0012` through `ADR-0015`)
 
 ---
 
@@ -30,9 +30,11 @@ Retail ERP SaaS handles multi-tenant financial records, inventory balances, supp
 | `retail-erp:platform` | `platform.users` (`platform_role = 'SUPER_ADMIN'`) + **mandatory MFA** | Platform Admin (`/api/v1/platform/*`)                                      |
 
 - Every route guard validates exact `aud` claim equality (`403 Forbidden` on mismatch).
-- **Pre-Tenant Staff Flow**: Multi-shop users receive a short-lived pre-tenant session token upon `/auth/staff/login`, query `/auth/staff/memberships`, and exchange via `/auth/staff/switch-tenant` for a single-tenant JWT + fresh refresh family bound to `tenantId`.
+- **Domain Code Auth & No In-App Switching (`ADR-0013`)**: Staff Web login requires `domainCode` (e.g., `DUWUNSTAR`), `email`, and `password`. There is no in-app workspace/tenant switching; staff accessing another tenant must sign out and authenticate explicitly against the other shop's Domain Code.
+- **Customer-Only Mobile Auth (`ADR-0013`)**: Mobile login accepts normalized `phone` + `passcode` alongside build-configured `TENANT_CODE`, which the backend validates against `platform.tenants.domain_code` + `platform.tenant_databases` before routing. Staff tokens never authorize `/api/v1/portal/*`, and customer tokens fail closed (`403`) on all staff ERP endpoints.
+- **Backend-Controlled DB Routing (`ADR-0012`)**: `TenantConnectionManager` validates `db_key` strictly against `/^[a-z][a-z0-9_]{1,63}$/` and resolves URLs exclusively from server environment/secret variables (`BUSINESS_DB_URL_<UPPER_SNAKE_DB_KEY>`), never client input.
 - **Cross-Tenant `platform.users` Protection**: Tenant Admins **cannot** edit `email`, `password_hash`, or global `is_active` of an existing `platform.users` identity shared across tenants; staff onboarding adds users via signed email invitation acceptance and manages only that tenant's `tenant_memberships.status` (`ACTIVE`/`SUSPENDED`) and `membership_role_assignments`.
-- **Tenant/Subscription Suspension**: `AuthGuard` verifies live tenant/membership status (cached short-TTL or checked per request) so `SUSPENDED` tenants immediately reject in-flight `15m` JWTs (`403`).
+- **Tenant/Subscription Suspension**: `AuthGuard` verifies live tenant/membership/database status so `SUSPENDED` tenants or databases immediately reject in-flight `15m` JWTs (`403`).
 
 ### 2.2 Password, Passcode & Refresh Token Lifecycle
 
@@ -65,7 +67,7 @@ Retail ERP SaaS handles multi-tenant financial records, inventory balances, supp
 - **Least-Privilege `platform` & Append-Only Ledgers**:
   - `retail_erp_app` receives `SELECT` by default in `platform` plus targeted DML only on session/onboarding tables (`auth_refresh_tokens`, `platform_audit_logs` `INSERT` only).
   - `REVOKE UPDATE, DELETE` from `retail_erp_app` on `business.inventory_movements`, `business.loyalty_transactions`, `business.audit_logs`, and `platform.platform_audit_logs`.
-  - PostgreSQL `BEFORE UPDATE OR DELETE` immutability triggers freeze finalized `invoices` commercial columns, `invoice_items`, `invoice_discounts`, `receipts`, `sales_returns`, and `stock_adjustments`.
+  - PostgreSQL `BEFORE UPDATE OR DELETE` immutability triggers freeze finalized `invoices` commercial columns, `invoice_items`, `invoice_discounts`, `receipts`, `sales_returns`, `stock_adjustments`, `goods_receipts`, `goods_receipt_items`, `supplier_invoices` (header/settled/void lock), `purchase_returns`, and `purchase_return_items`.
 - **HTTP & Proxy Hardening**:
   - Configure `trust proxy` explicitly (`TRUST_PROXY_HOPS`) so `@nestjs/throttler` and `audit_logs.ip_address` cannot be spoofed via forged `X-Forwarded-For`.
   - Disable Swagger UI in production (`NODE_ENV !== "production"`), enforce explicit `CORS_ORIGIN` (rejecting wildcard `*` with `credentials: true`), enforce `helmet()`, and attach security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) in `apps/web/next.config.ts`.
@@ -76,7 +78,7 @@ Retail ERP SaaS handles multi-tenant financial records, inventory balances, supp
 ## 5. File Upload & Excel/CSV Import Security
 
 - Presigned uploads use S3 **Presigned POST** policies locking `key` prefix (`tenants/<tenantId>/<purpose>/<uuid>.<ext>`), `Content-Type`, and `content-length-range` (`<= 10 MB`).
-- `POST /api/v1/attachments/confirm` verifies object existence/size (`HeadObject`) and magic bytes, transitioning `file_attachments.status` from `PENDING` to `VERIFIED` and locking `purpose` (`IMPORT` vs `EXPENSE`).
+- `POST /api/v1/attachments/confirm` verifies object existence/size (`HeadObject`) and magic bytes, transitioning `file_attachments.status` from `PENDING` to `VERIFIED` and locking `purpose` (`IMPORT`, `EXPENSE`, `RECEIPT`, or `PRODUCT`).
 - Downloads serve presigned GET URLs with forced `ResponseContentDisposition: attachment` and `X-Content-Type-Options: nosniff` (never inline SVG/HTML).
 - Excel/CSV imports stream `.xlsx` / UTF-8 `.csv` up to `5,000` rows, abort on ZIP decompression ratios exceeding safe memory thresholds (XML bomb protection), reject macro-enabled `.xlsm`/`.xlsb` and XML formula cells (`<f>`), and neutralize leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`) on import/export.
 

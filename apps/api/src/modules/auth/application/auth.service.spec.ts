@@ -5,6 +5,8 @@ import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.po
 import {
   AccountLockedDomainError,
   ForbiddenDomainError,
+  UnauthorizedDomainError,
+  ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import {
@@ -171,6 +173,7 @@ describe("AuthService", () => {
 
     await expect(
       service.staffLogin({
+        domainCode: "PILOT",
         email: "owner@pilot-electronics.local",
         password: "WrongPassword!",
         surface: "staff",
@@ -179,9 +182,33 @@ describe("AuthService", () => {
     expect(recordStaffFailedLogin).toHaveBeenCalledWith(staffUser.id, 5, 15);
   });
 
+  it("rejects staff login when domainCode is missing or blank", async () => {
+    const findStaffUserByEmail = vi.fn();
+    const { service } = createTestAuthService({ findStaffUserByEmail });
+
+    await expect(
+      service.staffLogin({
+        email: "owner@duwun-star.local",
+        password: "Correct#2026!",
+        surface: "staff",
+      }),
+    ).rejects.toThrowError(ValidationDomainError);
+
+    await expect(
+      service.staffLogin({
+        domainCode: "   ",
+        email: "owner@duwun-star.local",
+        password: "Correct#2026!",
+        surface: "staff",
+      }),
+    ).rejects.toMatchObject({ code: "DOMAIN_CODE_REQUIRED", statusCode: 422 });
+    expect(findStaffUserByEmail).not.toHaveBeenCalled();
+  });
+
   it("rejects login to a suspended tenant immediately with 403", async () => {
     const hasher = new PasswordHasherService();
     const passwordHash = await hasher.hashSecret("Correct#2026!");
+    const tenantId = "01930000-0000-7000-8000-000000000020";
     const staffUser: StaffUserRecord = {
       id: "01930000-0000-7000-8000-000000000001",
       email: "owner@pilot-electronics.local",
@@ -196,8 +223,9 @@ describe("AuthService", () => {
       memberships: [
         {
           membershipId: "01930000-0000-7000-8000-000000000010",
-          tenantId: "01930000-0000-7000-8000-000000000020",
+          tenantId,
           tenantSlug: "pilot-electronics",
+          tenantDomainCode: "PILOT",
           tenantName: "Pilot Electronics",
           tenantNameSecondary: null,
           tenantStatus: "SUSPENDED",
@@ -215,11 +243,26 @@ describe("AuthService", () => {
 
     const { service } = createTestAuthService({
       findStaffUserByEmail: vi.fn().mockResolvedValue(staffUser),
+      findTenantByDomainCode: vi.fn().mockResolvedValue({
+        id: tenantId,
+        slug: "pilot-electronics",
+        domainCode: "PILOT",
+        name: "Pilot Electronics",
+        nameSecondary: null,
+        status: "SUSPENDED",
+        workspaceMode: "LIVE",
+        organizationGroupSlug: null,
+        isArchivedWorkspace: false,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+      }),
       resetStaffFailedLogin: vi.fn().mockResolvedValue(undefined),
     });
 
     await expect(
       service.staffLogin({
+        domainCode: "PILOT",
         email: "owner@pilot-electronics.local",
         password: "Correct#2026!",
         surface: "staff",
@@ -227,11 +270,25 @@ describe("AuthService", () => {
     ).rejects.toBeInstanceOf(ForbiddenDomainError);
   });
 
-  it("logs in mobile customer portal uniformly without pre-auth tenant enumeration and enforces lockout", async () => {
+  it("logs in mobile customer portal uniformly using tenantCode and enforces lockout", async () => {
     const hasher = new PasswordHasherService();
     const passcodeHash = await hasher.hashSecret("246810");
     const tenantId = "01930000-0000-7000-8000-000000000020";
 
+    const findTenantByDomainCode = vi.fn().mockResolvedValue({
+      id: tenantId,
+      slug: "pilot-electronics",
+      domainCode: "PILOT",
+      name: "Pilot Electronics",
+      nameSecondary: null,
+      status: "ACTIVE",
+      workspaceMode: "LIVE",
+      organizationGroupSlug: null,
+      isArchivedWorkspace: false,
+      defaultCurrency: "MMK",
+      currencyScale: 0,
+      timezone: "Asia/Yangon",
+    });
     const completeCustomerPortalLogin = vi.fn().mockResolvedValue(undefined);
     const recordCustomerPortalFailedLogin = vi.fn().mockResolvedValue(true);
     const ensureCustomerPortalPreferences = vi.fn().mockResolvedValue({
@@ -241,19 +298,7 @@ describe("AuthService", () => {
     });
 
     const { service } = createTestAuthService({
-      findTenantBySlug: vi.fn().mockResolvedValue({
-        id: tenantId,
-        slug: "pilot-electronics",
-        name: "Pilot Electronics",
-        nameSecondary: null,
-        status: "ACTIVE",
-        workspaceMode: "LIVE",
-        organizationGroupSlug: null,
-        isArchivedWorkspace: false,
-        defaultCurrency: "MMK",
-        currencyScale: 0,
-        timezone: "Asia/Yangon",
-      }),
+      findTenantByDomainCode,
       findCustomerPortalCandidate: vi.fn().mockResolvedValue({
         id: "01930000-0000-7000-8000-000000000031",
         tenantId,
@@ -275,13 +320,15 @@ describe("AuthService", () => {
     });
 
     const session = await service.portalLogin({
-      tenantSlug: "pilot-electronics",
+      tenantCode: "pilot",
       phone: "09-250-000-001",
       passcode: "246810",
     });
 
+    expect(findTenantByDomainCode).toHaveBeenCalledWith("PILOT");
     expect(session.audience).toBe("retail-erp:portal");
     expect(session.actorType).toBe("CUSTOMER");
+    expect(session.tenant?.domainCode).toBe("PILOT");
     expect(session.refreshToken?.startsWith(`pt_${tenantId}_`)).toBe(true);
     expect(session.portalPreferences).toEqual({
       themeMode: "DARK",
@@ -292,7 +339,7 @@ describe("AuthService", () => {
 
     await expect(
       service.portalLogin({
-        tenantSlug: "pilot-electronics",
+        tenantCode: "PILOT",
         phone: "09250000001",
         passcode: "999999",
       }),
@@ -329,19 +376,48 @@ describe("AuthService", () => {
     ).rejects.toMatchObject({ code: "TENANT_ARCHIVED", statusCode: 403 });
   });
 
-  it("auto-selects matching workspaceMode for same-org memberships and falls back to PRE_TENANT_STAFF across distinct orgs", async () => {
+  it("authenticates strictly by case-insensitive domainCode, scopes memberships, and rejects cross-tenant domainCodes uniformly", async () => {
     const hasher = new PasswordHasherService();
     const passwordHash = await hasher.hashSecret("Correct#2026!");
-    const sameOrgMemberships = [
+    const duwunTenant = {
+      id: "01930000-0000-7000-8000-000000000201",
+      slug: "duwun-star",
+      domainCode: "DUWUNSTAR",
+      name: "Duwun Star Electronics",
+      nameSecondary: "ဒူဝံကြယ်",
+      status: "ACTIVE" as const,
+      workspaceMode: "LIVE" as const,
+      organizationGroupSlug: "duwun-star",
+      isArchivedWorkspace: false,
+      defaultCurrency: "MMK",
+      currencyScale: 0,
+      timezone: "Asia/Yangon",
+    };
+    const pilotTenant = {
+      id: "01930000-0000-7000-8000-000000000202",
+      slug: "pilot-electronics",
+      domainCode: "PILOT",
+      name: "Pilot Electronics",
+      nameSecondary: null,
+      status: "ACTIVE" as const,
+      workspaceMode: "LIVE" as const,
+      organizationGroupSlug: "pilot-electronics",
+      isArchivedWorkspace: false,
+      defaultCurrency: "MMK",
+      currencyScale: 0,
+      timezone: "Asia/Yangon",
+    };
+    const userMemberships = [
       {
         membershipId: "01930000-0000-7000-8000-000000000101",
-        tenantId: "01930000-0000-7000-8000-000000000201",
-        tenantSlug: "duwun-star-live",
-        tenantName: "Duwun Star LIVE",
-        tenantNameSecondary: "ဒူဝံကြယ် (Live)",
-        tenantStatus: "ACTIVE" as const,
-        workspaceMode: "LIVE" as const,
-        organizationGroupSlug: "duwun-star",
+        tenantId: duwunTenant.id,
+        tenantSlug: duwunTenant.slug,
+        tenantDomainCode: duwunTenant.domainCode,
+        tenantName: duwunTenant.name,
+        tenantNameSecondary: duwunTenant.nameSecondary,
+        tenantStatus: duwunTenant.status,
+        workspaceMode: duwunTenant.workspaceMode,
+        organizationGroupSlug: duwunTenant.organizationGroupSlug,
         isArchivedWorkspace: false,
         defaultCurrency: "MMK",
         currencyScale: 0,
@@ -351,18 +427,19 @@ describe("AuthService", () => {
       },
       {
         membershipId: "01930000-0000-7000-8000-000000000102",
-        tenantId: "01930000-0000-7000-8000-000000000202",
-        tenantSlug: "duwun-star-demo",
-        tenantName: "Duwun Star DEMO",
-        tenantNameSecondary: "ဒူဝံကြယ် (Demo)",
-        tenantStatus: "ACTIVE" as const,
-        workspaceMode: "DEMO" as const,
-        organizationGroupSlug: "duwun-star",
+        tenantId: pilotTenant.id,
+        tenantSlug: pilotTenant.slug,
+        tenantDomainCode: pilotTenant.domainCode,
+        tenantName: pilotTenant.name,
+        tenantNameSecondary: null,
+        tenantStatus: pilotTenant.status,
+        workspaceMode: pilotTenant.workspaceMode,
+        organizationGroupSlug: pilotTenant.organizationGroupSlug,
         isArchivedWorkspace: false,
         defaultCurrency: "MMK",
         currencyScale: 0,
         timezone: "Asia/Yangon",
-        isOwner: true,
+        isOwner: false,
         status: "ACTIVE" as const,
       },
     ];
@@ -372,7 +449,21 @@ describe("AuthService", () => {
       maxDiscountPercent: "100.00",
     });
 
-    const { service: sameOrgService } = createTestAuthService({
+    const findTenantByDomainCode = vi.fn(async (code: string) => {
+      if (code === "DUWUNSTAR") return duwunTenant;
+      if (code === "PILOT") return pilotTenant;
+      if (code === "OTHER_SHOP") {
+        return {
+          ...pilotTenant,
+          id: "01930000-0000-7000-8000-000000000299",
+          slug: "other-shop",
+          domainCode: "OTHER_SHOP",
+        };
+      }
+      return null;
+    });
+
+    const { service } = createTestAuthService({
       findStaffUserByEmail: vi.fn().mockResolvedValue({
         id: "01930000-0000-7000-8000-000000000001",
         email: "owner@duwun-star.local",
@@ -388,74 +479,53 @@ describe("AuthService", () => {
           themeMode: "DARK",
           locale: "MY",
           tableDensity: "COMPACT",
-          defaultWorkspaceMode: "DEMO",
+          defaultWorkspaceMode: "LIVE",
           sidebarCollapsed: true,
           updatedAt: new Date("2026-11-21T01:00:00.000Z"),
         },
-        memberships: sameOrgMemberships,
+        memberships: userMemberships,
       } satisfies StaffUserRecord),
+      findTenantByDomainCode,
       resetStaffFailedLogin: vi.fn().mockResolvedValue(undefined),
       resolveStaffAuthorization,
       createStaffRefreshToken: vi.fn().mockResolvedValue(undefined),
     });
 
-    const demoSession = await sameOrgService.staffLogin({
+    const session = await service.staffLogin({
+      domainCode: " duwunstar ",
       email: "owner@duwun-star.local",
       password: "Correct#2026!",
       surface: "staff",
     });
 
-    expect(demoSession.actorType).toBe("STAFF");
-    expect(demoSession.requiresTenantSelection).toBe(false);
-    expect(demoSession.tenant?.slug).toBe("duwun-star-demo");
-    expect(demoSession.tenant?.workspaceMode).toBe("DEMO");
-    expect(demoSession.preferences?.locale).toBe("MY");
+    expect(findTenantByDomainCode).toHaveBeenCalledWith("DUWUNSTAR");
+    expect(session.actorType).toBe("STAFF");
+    expect(session.tenant?.domainCode).toBe("DUWUNSTAR");
+    expect(session.tenant?.slug).toBe("duwun-star");
+    expect(session.memberships).toHaveLength(1);
+    expect(session.memberships[0]?.tenantDomainCode).toBe("DUWUNSTAR");
+    expect(session.preferences?.locale).toBe("MY");
 
-    const { service: distinctOrgService } = createTestAuthService({
-      findStaffUserByEmail: vi.fn().mockResolvedValue({
-        id: "01930000-0000-7000-8000-000000000001",
-        email: "multi@retail-erp.local",
-        passwordHash,
-        fullName: "Multi Tenant Staff",
-        platformRole: "NONE",
-        mfaSecretEnc: null,
-        isActive: true,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-        preference: {
-          navigationLayout: "DRAWER",
-          themeMode: "LIGHT",
-          locale: "EN",
-          tableDensity: "COMFORTABLE",
-          defaultWorkspaceMode: "DEMO",
-          sidebarCollapsed: false,
-          updatedAt: new Date("2026-11-21T01:00:00.000Z"),
-        },
-        memberships: [
-          sameOrgMemberships[0]!,
-          {
-            ...sameOrgMemberships[1]!,
-            organizationGroupSlug: "other-org",
-          },
-        ],
-      } satisfies StaffUserRecord),
-      resetStaffFailedLogin: vi.fn().mockResolvedValue(undefined),
-      createStaffRefreshToken: vi.fn().mockResolvedValue(undefined),
-    });
+    await expect(
+      service.staffLogin({
+        domainCode: "OTHER_SHOP",
+        email: "owner@duwun-star.local",
+        password: "Correct#2026!",
+        surface: "staff",
+      }),
+    ).rejects.toThrowError(UnauthorizedDomainError);
 
-    const preTenantSession = await distinctOrgService.staffLogin({
-      email: "multi@retail-erp.local",
-      password: "Correct#2026!",
-      surface: "staff",
-    });
-
-    expect(preTenantSession.actorType).toBe("PRE_TENANT_STAFF");
-    expect(preTenantSession.requiresTenantSelection).toBe(true);
-    expect(preTenantSession.tenant).toBeNull();
-    expect(preTenantSession.preferences?.themeMode).toBe("LIGHT");
+    await expect(
+      service.staffLogin({
+        domainCode: "UNKNOWN_CODE",
+        email: "owner@duwun-star.local",
+        password: "Correct#2026!",
+        surface: "staff",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS", statusCode: 401 });
   });
 
-  it("excludes and rejects archived workspaces in memberships, switchStaffTenant, and portalLogin", async () => {
+  it("excludes and rejects archived workspaces in memberships, staffLogin, and portalLogin", async () => {
     const hasher = new PasswordHasherService();
     const passwordHash = await hasher.hashSecret("Correct#2026!");
     const passcodeHash = await hasher.hashSecret("246810");
@@ -463,6 +533,7 @@ describe("AuthService", () => {
       membershipId: "01930000-0000-7000-8000-000000000101",
       tenantId: "01930000-0000-7000-8000-000000000201",
       tenantSlug: "duwun-star-demo-ret-00000001",
+      tenantDomainCode: "DUWUN_ARCHIVED",
       tenantName: "Duwun Star DEMO",
       tenantNameSecondary: null,
       tenantStatus: "SUSPENDED" as const,
@@ -476,23 +547,28 @@ describe("AuthService", () => {
       status: "ACTIVE" as const,
     };
 
+    const userRecord: StaffUserRecord = {
+      id: "01930000-0000-7000-8000-000000000001",
+      email: "owner@duwun-star.local",
+      passwordHash,
+      fullName: "U Aung Owner",
+      platformRole: "NONE",
+      mfaSecretEnc: null,
+      isActive: true,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      preference: null,
+      memberships: [archivedMembership],
+    };
+
     const { service } = createTestAuthService({
-      findStaffUserById: vi.fn().mockResolvedValue({
-        id: "01930000-0000-7000-8000-000000000001",
-        email: "owner@duwun-star.local",
-        passwordHash,
-        fullName: "U Aung Owner",
-        platformRole: "NONE",
-        mfaSecretEnc: null,
-        isActive: true,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-        preference: null,
-        memberships: [archivedMembership],
-      }),
-      findTenantBySlug: vi.fn().mockResolvedValue({
+      findStaffUserByEmail: vi.fn().mockResolvedValue(userRecord),
+      findStaffUserById: vi.fn().mockResolvedValue(userRecord),
+      resetStaffFailedLogin: vi.fn().mockResolvedValue(undefined),
+      findTenantByDomainCode: vi.fn().mockResolvedValue({
         id: archivedMembership.tenantId,
         slug: archivedMembership.tenantSlug,
+        domainCode: archivedMembership.tenantDomainCode,
         name: archivedMembership.tenantName,
         nameSecondary: null,
         status: "SUSPENDED",
@@ -524,14 +600,16 @@ describe("AuthService", () => {
       service.listStaffMemberships("01930000-0000-7000-8000-000000000001"),
     ).resolves.toEqual([]);
     await expect(
-      service.switchStaffTenant({
-        userId: "01930000-0000-7000-8000-000000000001",
-        tenantId: archivedMembership.tenantId,
+      service.staffLogin({
+        domainCode: archivedMembership.tenantDomainCode,
+        email: "owner@duwun-star.local",
+        password: "Correct#2026!",
+        surface: "staff",
       }),
     ).rejects.toMatchObject({ code: "TENANT_ARCHIVED", statusCode: 403 });
     await expect(
       service.portalLogin({
-        tenantSlug: archivedMembership.tenantSlug,
+        tenantCode: archivedMembership.tenantDomainCode,
         phone: "09250000001",
         passcode: "246810",
       }),

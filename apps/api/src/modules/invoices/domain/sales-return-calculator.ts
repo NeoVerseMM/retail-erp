@@ -35,10 +35,10 @@ function parsePositiveReturnQuantity(
   fieldName: string,
 ): ExactDecimal {
   const dec = parseFiniteDecimal(raw, fieldName);
-  const rounded = toDecimal(roundQuantity(dec, 4));
+  const rounded = toDecimal(roundQuantity(dec, 1));
   if (!dec.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} cannot have more than 4 fractional digits.`,
+      `${fieldName} cannot have more than 1 fractional digit.`,
       "INVALID_QUANTITY_PRECISION",
     );
   }
@@ -173,18 +173,18 @@ export function calculateSalesReturn(input: {
       item.unitAllowsDecimal,
       `items[${idx}].quantity`,
     );
-    const remainingQtyStr = subtractMoney(item.quantity, item.alreadyReturnedQuantity, 4);
+    const remainingQtyStr = subtractMoney(item.quantity, item.alreadyReturnedQuantity, 1);
     if (compareDecimal(reqQty, remainingQtyStr) > 0) {
       throw new ValidationDomainError(
-        `Return quantity (${reqQty.toFixed(4)}) exceeds remaining returnable quantity (${remainingQtyStr}) for item "${item.id}".`,
+        `Return quantity (${reqQty.toFixed(1)}) exceeds remaining returnable quantity (${remainingQtyStr}) for item "${item.id}".`,
         "RETURN_QUANTITY_EXCEEDS_SOLD",
       );
     }
 
-    const remainingBaseQty = subtractMoney(item.baseQuantity, item.alreadyReturnedBaseQuantity, 4);
-    const remainingDiscount = subtractMoney(item.discountAmount, item.alreadyReturnedDiscount, 4);
-    const remainingTax = subtractMoney(item.taxAmount, item.alreadyReturnedTax, 4);
-    const remainingLineTotal = subtractMoney(item.lineTotal, item.alreadyReturnedLineTotal, 4);
+    const remainingBaseQty = subtractMoney(item.baseQuantity, item.alreadyReturnedBaseQuantity, 1);
+    const remainingDiscount = subtractMoney(item.discountAmount, item.alreadyReturnedDiscount, 2);
+    const remainingTax = subtractMoney(item.taxAmount, item.alreadyReturnedTax, 2);
+    const remainingLineTotal = subtractMoney(item.lineTotal, item.alreadyReturnedLineTotal, 2);
 
     let baseQuantity: string;
     let discountRefundAmount: string;
@@ -198,21 +198,21 @@ export function calculateSalesReturn(input: {
       taxRefundAmount = remainingTax;
       lineTotal = remainingLineTotal;
     } else {
-      baseQuantity = roundQuantity(reqQty.times(toDecimal(item.conversionFactor)), 4);
+      baseQuantity = roundQuantity(reqQty.times(toDecimal(item.conversionFactor)), 1);
       const ratio = reqQty.div(toDecimal(item.quantity));
       discountRefundAmount = minMoney(
-        roundMoney(toDecimal(item.discountAmount).times(ratio), 4),
+        roundMoney(toDecimal(item.discountAmount).times(ratio), 2),
         remainingDiscount,
       );
       taxRefundAmount = minMoney(
-        roundMoney(toDecimal(item.taxAmount).times(ratio), 4),
+        roundMoney(toDecimal(item.taxAmount).times(ratio), 2),
         remainingTax,
       );
-      const grossLine = roundMoney(reqQty.times(toDecimal(item.actualUnitPrice)), 4);
+      const grossLine = roundMoney(reqQty.times(toDecimal(item.actualUnitPrice)), 2);
       const computedLine = addMoney(
-        subtractMoney(grossLine, discountRefundAmount, 4),
+        subtractMoney(grossLine, discountRefundAmount, 2),
         taxRefundAmount,
-        4,
+        2,
       );
       lineTotal = minMoney(computedLine, remainingLineTotal);
     }
@@ -221,7 +221,7 @@ export function calculateSalesReturn(input: {
       invoiceItemId: item.id,
       productId: item.productId,
       unitId: item.unitId,
-      quantity: reqQty.toFixed(4),
+      quantity: reqQty.toFixed(1),
       conversionFactor: item.conversionFactor,
       baseQuantity,
       unitPrice: item.actualUnitPrice,
@@ -233,7 +233,7 @@ export function calculateSalesReturn(input: {
 
   const totalRefundAmount = sumMoney(
     lines.map((l) => l.lineTotal),
-    4,
+    2,
   );
   if (compareDecimal(totalRefundAmount, "0") <= 0) {
     throw new ValidationDomainError(
@@ -242,7 +242,7 @@ export function calculateSalesReturn(input: {
     );
   }
 
-  const maxRemainingReturnable = subtractMoney(invoice.grandTotal, invoice.returnedTotal, 4);
+  const maxRemainingReturnable = subtractMoney(invoice.grandTotal, invoice.returnedTotal, 2);
   if (compareDecimal(totalRefundAmount, maxRemainingReturnable) > 0) {
     throw new ValidationDomainError(
       `Total refund amount (${totalRefundAmount}) exceeds remaining invoice value (${maxRemainingReturnable}).`,
@@ -254,7 +254,7 @@ export function calculateSalesReturn(input: {
     compareDecimal(totalRefundAmount, invoice.outstandingAmount) >= 0
       ? invoice.outstandingAmount
       : totalRefundAmount;
-  const netSettlementAmount = subtractMoney(totalRefundAmount, arCreditApplied, 4);
+  const netSettlementAmount = subtractMoney(totalRefundAmount, arCreditApplied, 2);
 
   if (
     invoice.customerIsWalkIn &&
@@ -270,8 +270,8 @@ export function calculateSalesReturn(input: {
   const restockByProduct = new Map<string, string>();
   for (const line of lines) {
     if (line.productId && compareDecimal(line.baseQuantity, "0") > 0) {
-      const prev = restockByProduct.get(line.productId) ?? "0.0000";
-      restockByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 4));
+      const prev = restockByProduct.get(line.productId) ?? "0.0";
+      restockByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 1));
     }
   }
   const restockInstructions = [...restockByProduct.entries()]
@@ -284,8 +284,8 @@ export function calculateSalesReturn(input: {
     totalRefundAmount,
     arCreditApplied,
     netSettlementAmount,
-    nextReturnedTotal: addMoney(invoice.returnedTotal, totalRefundAmount, 4),
-    nextCreditedTotal: addMoney(invoice.creditedTotal, arCreditApplied, 4),
-    nextOutstandingAmount: subtractMoney(invoice.outstandingAmount, arCreditApplied, 4),
+    nextReturnedTotal: addMoney(invoice.returnedTotal, totalRefundAmount, 2),
+    nextCreditedTotal: addMoney(invoice.creditedTotal, arCreditApplied, 2),
+    nextOutstandingAmount: subtractMoney(invoice.outstandingAmount, arCreditApplied, 2),
   };
 }

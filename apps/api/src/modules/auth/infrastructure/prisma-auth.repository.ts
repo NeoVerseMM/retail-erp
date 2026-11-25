@@ -4,7 +4,7 @@ import { v7 as uuidv7 } from "uuid";
 import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { recordUserFailedAttemptInTx } from "../../../common/infrastructure/security/user-lockout.util.js";
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { Prisma } from "../../../generated/prisma-platform/client.js";
 import type {
   AuthPortalPreferencesRecord,
   AuthRepositoryPort,
@@ -26,6 +26,7 @@ const SYSTEM_LOOKUP_ACTOR_ID = "00000000-0000-0000-0000-000000000000";
 function mapTenantSummary(row: {
   id: string;
   slug: string;
+  domainCode: string;
   name: string;
   nameSecondary: string | null;
   status: string;
@@ -39,6 +40,7 @@ function mapTenantSummary(row: {
   return {
     id: row.id,
     slug: row.slug,
+    domainCode: row.domainCode,
     name: row.name,
     nameSecondary: row.nameSecondary,
     status: row.status as TenantSummaryRecord["status"],
@@ -78,6 +80,7 @@ function mapStaffUser(row: {
     tenant: {
       id: string;
       slug: string;
+      domainCode: string;
       name: string;
       nameSecondary: string | null;
       status: string;
@@ -94,6 +97,7 @@ function mapStaffUser(row: {
     membershipId: m.id,
     tenantId: m.tenant.id,
     tenantSlug: m.tenant.slug,
+    tenantDomainCode: m.tenant.domainCode,
     tenantName: m.tenant.name,
     tenantNameSecondary: m.tenant.nameSecondary,
     tenantStatus: m.tenant.status as StaffMembershipSummary["tenantStatus"],
@@ -164,7 +168,6 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         include: {
           preference: true,
           memberships: {
-            where: { tenant: { isArchivedWorkspace: false } },
             include: { tenant: true },
             orderBy: { createdAt: "asc" },
           },
@@ -197,14 +200,14 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     lockMinutes: number,
   ): Promise<boolean> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       return recordUserFailedAttemptInTx(tx, userId, maxAttempts, lockMinutes);
     });
   }
 
   async resetStaffFailedLogin(userId: string): Promise<void> {
     await this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       await tx.user.update({
         where: { id: userId },
         data: { failedLoginAttempts: 0, lockedUntil: null },
@@ -218,7 +221,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     ipAddress: string | null,
   ): Promise<void> {
     await this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       await tx.platformAuditLog.create({
         data: {
           id: uuidv7(),
@@ -232,10 +235,12 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     });
   }
 
-  async findTenantBySlug(slug: string): Promise<TenantSummaryRecord | null> {
+  async findTenantByDomainCode(domainCode: string): Promise<TenantSummaryRecord | null> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
       const client = this.unitOfWork.getPlatformClient();
-      const row = await client.tenant.findUnique({ where: { slug } });
+      const row = await client.tenant.findUnique({
+        where: { domainCode: domainCode.trim().toUpperCase() },
+      });
       return row ? mapTenantSummary(row) : null;
     });
   }
@@ -323,7 +328,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     readonly expiresAt: Date;
   }): Promise<void> {
     await this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       await tx.authRefreshToken.create({
         data: {
           id: input.id,
@@ -345,7 +350,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     readonly expiresAt: Date;
   }): Promise<ConsumeStaffRefreshResult> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       const rows = await tx.$queryRaw<RawStaffRefreshRow[]>`
         SELECT
           "id",
@@ -505,7 +510,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
 
   async revokeStaffTokenFamily(tokenFamilyId: string): Promise<void> {
     await this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       await tx.authRefreshToken.updateMany({
         where: { tokenFamilyId, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -699,7 +704,8 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           return { status: "EXPIRED" };
         }
 
-        const tenantRow = await tx.tenant.findUnique({ where: { id: input.tenantId } });
+        const platformClient = this.unitOfWork.getPlatformClient();
+        const tenantRow = await platformClient.tenant.findUnique({ where: { id: input.tenantId } });
         const customerUser = await tx.customerUser.findUnique({
           where: { id: row.customer_user_id },
           include: { customer: true },
@@ -908,7 +914,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
 
   async ensureStaffUserPreferences(userId: string): Promise<AuthUserPreferencesRecord> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       const row = await tx.userPreference.upsert({
         where: { userId },
         update: {},

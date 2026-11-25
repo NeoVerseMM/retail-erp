@@ -78,10 +78,10 @@ export class PaymentsFacade {
 
       if (remainingOutstanding.gt(0)) {
         const allocAmount = tenderAmount.gte(remainingOutstanding)
-          ? remainingOutstanding.toFixed(4)
-          : tenderAmount.toFixed(4);
+          ? remainingOutstanding.toFixed(2)
+          : tenderAmount.toFixed(2);
         allocations = [{ invoiceId: input.invoiceId, amount: allocAmount }];
-        remainingOutstanding = toDecimal(subtractMoney(remainingOutstanding, allocAmount, 4));
+        remainingOutstanding = toDecimal(subtractMoney(remainingOutstanding, allocAmount, 2));
       } else if (tender.paymentMethod === "CREDIT_NOTE") {
         throw new ValidationDomainError(
           "Excess CREDIT_NOTE tender is not allowed after invoice balance reaches zero.",

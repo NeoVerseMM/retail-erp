@@ -7,7 +7,7 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   AllocationInvoiceSnapshot,
   CustomerPaymentMethodValue,
@@ -38,8 +38,8 @@ function parseCreditUsagesJson(raw: Prisma.JsonValue | null): PlannedCreditUsage
           ? ("OVERPAYMENT" as const)
           : ("SALES_RETURN" as const),
       sourceId: String(entry["sourceId"] ?? ""),
-      amountUsed: String(entry["amountUsed"] ?? "0.0000"),
-      nextRemainingAmount: String(entry["nextRemainingAmount"] ?? "0.0000"),
+      amountUsed: String(entry["amountUsed"] ?? "0.00"),
+      nextRemainingAmount: String(entry["nextRemainingAmount"] ?? "0.00"),
     }))
     .filter((entry) => entry.creditId.length > 0 && entry.sourceId.length > 0);
 }
@@ -265,11 +265,11 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         invoiceNumber: row.invoice_number,
         sourceType: row.source_type ?? "LIVE_SALE",
         status: row.status,
-        grandTotal: new Prisma.Decimal(row.grand_total).toFixed(4),
-        paidTotal: new Prisma.Decimal(row.paid_total).toFixed(4),
-        creditedTotal: new Prisma.Decimal(row.credited_total).toFixed(4),
-        returnedTotal: new Prisma.Decimal(row.returned_total).toFixed(4),
-        outstandingAmount: new Prisma.Decimal(row.outstanding_amount).toFixed(4),
+        grandTotal: new Prisma.Decimal(row.grand_total).toFixed(2),
+        paidTotal: new Prisma.Decimal(row.paid_total).toFixed(2),
+        creditedTotal: new Prisma.Decimal(row.credited_total).toFixed(2),
+        returnedTotal: new Prisma.Decimal(row.returned_total).toFixed(2),
+        outstandingAmount: new Prisma.Decimal(row.outstanding_amount).toFixed(2),
       });
     }
     return result;
@@ -308,7 +308,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
       id: row.id,
       sourceType: row.source_type,
       sourceId: row.source_id,
-      remainingAmount: new Prisma.Decimal(row.remaining_amount).toFixed(4),
+      remainingAmount: new Prisma.Decimal(row.remaining_amount).toFixed(2),
     }));
   }
 
@@ -537,8 +537,8 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         customerIsWalkIn: lockedCustomer.isWalkIn,
         paymentMethod: payment.payment_method,
         paidAt: payment.paid_at,
-        amount: new Prisma.Decimal(payment.amount).toFixed(4),
-        unallocatedAmount: new Prisma.Decimal(payment.unallocated_amount).toFixed(4),
+        amount: new Prisma.Decimal(payment.amount).toFixed(2),
+        unallocatedAmount: new Prisma.Decimal(payment.unallocated_amount).toFixed(2),
         status: payment.status,
         creditUsages: parseCreditUsagesJson(payment.credit_usages_json),
         allocations: [],
@@ -546,8 +546,8 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
       linkedOverpaymentCredit: linkedCredit
         ? {
             id: linkedCredit.id,
-            originalAmount: new Prisma.Decimal(linkedCredit.original_amount).toFixed(4),
-            remainingAmount: new Prisma.Decimal(linkedCredit.remaining_amount).toFixed(4),
+            originalAmount: new Prisma.Decimal(linkedCredit.original_amount).toFixed(2),
+            remainingAmount: new Prisma.Decimal(linkedCredit.remaining_amount).toFixed(2),
           }
         : null,
       invoiceById,
@@ -701,21 +701,21 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         customerIsWalkIn: lockedCustomer.isWalkIn,
         paymentMethod: payment.payment_method,
         paidAt: payment.paid_at,
-        amount: new Prisma.Decimal(payment.amount).toFixed(4),
-        unallocatedAmount: new Prisma.Decimal(payment.unallocated_amount).toFixed(4),
+        amount: new Prisma.Decimal(payment.amount).toFixed(2),
+        unallocatedAmount: new Prisma.Decimal(payment.unallocated_amount).toFixed(2),
         status: payment.status,
         creditUsages: parseCreditUsagesJson(payment.credit_usages_json),
         allocations: activeAllocRows.map((a) => ({
           id: a.id,
           invoiceId: a.invoice_id,
-          allocatedAmount: new Prisma.Decimal(a.allocated_amount).toFixed(4),
+          allocatedAmount: new Prisma.Decimal(a.allocated_amount).toFixed(2),
         })),
       },
       linkedOverpaymentCredit: linkedCredit
         ? {
             id: linkedCredit.id,
-            originalAmount: new Prisma.Decimal(linkedCredit.original_amount).toFixed(4),
-            remainingAmount: new Prisma.Decimal(linkedCredit.remaining_amount).toFixed(4),
+            originalAmount: new Prisma.Decimal(linkedCredit.original_amount).toFixed(2),
+            remainingAmount: new Prisma.Decimal(linkedCredit.remaining_amount).toFixed(2),
           }
         : null,
       invoiceById,
@@ -758,7 +758,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
     if (input.linkedOverpaymentCreditId) {
       await tx.customerCredit.update({
         where: { id: input.linkedOverpaymentCreditId },
-        data: { remainingAmount: "0.0000" },
+        data: { remainingAmount: "0.00" },
       });
     }
 
@@ -777,9 +777,9 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         throw new NotFoundDomainError("Consumed customer credit not found.", "CREDIT_NOT_FOUND");
       }
       const nextRemaining = addMoney(
-        new Prisma.Decimal(creditRow.remaining_amount).toFixed(4),
+        new Prisma.Decimal(creditRow.remaining_amount).toFixed(2),
         usage.amountUsed,
-        4,
+        2,
       );
       await tx.customerCredit.update({
         where: { id: creditRow.id },
@@ -799,9 +799,9 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         const sourcePayment = sourceRows[0];
         if (sourcePayment) {
           const nextUnalloc = addMoney(
-            new Prisma.Decimal(sourcePayment.unallocated_amount).toFixed(4),
+            new Prisma.Decimal(sourcePayment.unallocated_amount).toFixed(2),
             usage.amountUsed,
-            4,
+            2,
           );
           await tx.payment.update({
             where: { id: sourcePayment.id },
@@ -815,7 +815,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
       where: { id: input.paymentId },
       data: {
         status: "REVERSED",
-        unallocatedAmount: "0.0000",
+        unallocatedAmount: "0.00",
         reversedAt: input.reversedAt,
         reversedById: input.reversedById,
         reversalReason: input.reversalReason,
@@ -872,8 +872,8 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
       customerName: row.customer.name,
       paymentNumber: row.paymentNumber,
       paymentMethod: row.paymentMethod,
-      amount: row.amount.toFixed(4),
-      unallocatedAmount: row.unallocatedAmount.toFixed(4),
+      amount: row.amount.toFixed(2),
+      unallocatedAmount: row.unallocatedAmount.toFixed(2),
       status: row.status,
       reversedAt: row.reversedAt,
       reversedById: row.reversedById,
@@ -890,7 +890,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         id: alloc.id,
         invoiceId: alloc.invoiceId,
         invoiceNumber: alloc.invoice.invoiceNumber,
-        allocatedAmount: alloc.allocatedAmount.toFixed(4),
+        allocatedAmount: alloc.allocatedAmount.toFixed(2),
         reversedAt: alloc.reversedAt,
         createdAt: alloc.createdAt,
       })),

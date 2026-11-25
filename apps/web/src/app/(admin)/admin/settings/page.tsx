@@ -2,21 +2,10 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Hash,
-  Layers,
-  Lock,
-  Plus,
-  RotateCcw,
-  ShieldCheck,
-  Sliders,
-  Store,
-  Users,
-} from "lucide-react";
+import { Hash, Plus, ShieldCheck, Sliders, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/erp-ui";
-import { DemoResetDialog } from "@/components/erp-shell/demo-reset-dialog";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,7 +22,7 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { areEquivalentBilingualLabels } from "@/i18n/helpers";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { ROLE_QUERY_KEYS } from "@/lib/query-keys";
-import { DEFAULT_QUANTITY_DISPLAY_SCALE } from "@/lib/money";
+import { DEFAULT_MONEY_DISPLAY_SCALE, DEFAULT_QUANTITY_DISPLAY_SCALE } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -87,7 +76,7 @@ function readSettingNumber(
 
 export default function AdminSettingsPage() {
   const queryClient = useQueryClient();
-  const { session, hasPermission, switchTenant, applyTenantProfile } = useAuth();
+  const { session, hasPermission, applyTenantProfile } = useAuth();
   const { preferences, systemTheme, isSaving, updatePreferences } = usePreferences();
   const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
@@ -102,8 +91,6 @@ export default function AdminSettingsPage() {
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
-  const [switchingTenantId, setSwitchingTenantId] = useState<string | null>(null);
-  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   // Shop profile branding draft overrides over server values
   const [shopDraft, setShopDraft] = useState<UpdateShopProfileDto>({});
@@ -246,7 +233,9 @@ export default function AdminSettingsPage() {
 
   const serverSettings = settingsQuery.data;
   const currencyCode = settingsDraft.currencyCode ?? serverSettings?.defaultCurrency ?? "MMK";
-  const currencyScale = settingsDraft.currencyScale ?? String(serverSettings?.currencyScale ?? 0);
+  const currencyScale =
+    settingsDraft.currencyScale ??
+    String(serverSettings?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE);
   const quantityScale =
     settingsDraft.quantityScale ??
     String(
@@ -477,31 +466,7 @@ export default function AdminSettingsPage() {
     updateSequenceMutation.mutate();
   }
 
-  async function handleSwitchWorkspace(tenantId: string): Promise<void> {
-    setFeedbackError(null);
-    setFeedbackSuccess(null);
-    setSwitchingTenantId(tenantId);
-    try {
-      const next = await switchTenant(tenantId);
-      setShopDraft({});
-      setSettingsDraft({});
-      setFeedbackSuccess(
-        `Switched active workspace to ${next.tenant?.name ?? tenantId} (${next.tenant?.workspaceMode ?? ""}).`,
-      );
-    } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : "Failed to switch workspace.");
-    } finally {
-      setSwitchingTenantId(null);
-    }
-  }
-
   const activeTenant = session?.tenant;
-  const activeMembership = session?.memberships.find((m) => m.tenantId === activeTenant?.id);
-  const canResetSandbox =
-    Boolean(activeTenant) &&
-    activeTenant?.workspaceMode !== "LIVE" &&
-    Boolean(activeMembership?.isOwner) &&
-    canWriteSettings;
 
   const branchById = new Map(
     (branchesQuery.data ?? []).map((b) => [b.id, `${b.code} — ${b.name}`]),
@@ -519,7 +484,6 @@ export default function AdminSettingsPage() {
   const anchorItems = [
     { href: "#settings-shop-profile", label: sp.jumpLabel, icon: Store },
     { href: "#settings-preferences", label: t.settings.personalPreferencesTitle, icon: Sliders },
-    { href: "#settings-workspaces", label: t.settings.workspacesTitle, icon: Layers },
     ...(canReadSettings
       ? [
           { href: "#settings-fiscal", label: t.settings.fiscalSectionLabel, icon: ShieldCheck },
@@ -1072,133 +1036,6 @@ export default function AdminSettingsPage() {
             </CardContent>
           </Card>
 
-          {/* 2. Environment Workspaces & Demo Reset */}
-          <Card id="settings-workspaces" data-testid="workspaces-card">
-            <CardHeader>
-              <CardTitle>{t.settings.workspacesTitle}</CardTitle>
-              <CardDescription>{t.settings.workspacesDesc}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3.5">
-              <div className="grid gap-2.5 md:grid-cols-3">
-                {(session?.memberships ?? [])
-                  .filter((m) => m.status === "ACTIVE" && m.tenantStatus !== "SUSPENDED")
-                  .map((membership) => {
-                    const isCurrent = membership.tenantId === activeTenant?.id;
-                    const badgeClass =
-                      membership.workspaceMode === "DEMO"
-                        ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
-                        : membership.workspaceMode === "UAT"
-                          ? "bg-[var(--status-info-bg)] text-[var(--status-info-fg)]"
-                          : "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]";
-                    return (
-                      <div
-                        key={membership.membershipId}
-                        data-testid={`workspace-card-${membership.tenantSlug}`}
-                        className={`flex flex-col justify-between rounded-[var(--radius-control)] border p-3 ${
-                          isCurrent
-                            ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
-                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-                        }`}
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-semibold ${badgeClass}`}
-                            >
-                              {localizeStatus(membership.workspaceMode)}
-                            </span>
-                            {membership.isOwner ? (
-                              <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                                Owner
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="text-sm font-semibold text-[var(--text-primary)]">
-                            {membership.tenantName}
-                          </p>
-                          {membership.tenantNameSecondary ? (
-                            <p className="font-myanmar text-xs text-[var(--text-secondary)]">
-                              {membership.tenantNameSecondary}
-                            </p>
-                          ) : null}
-                          <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                            {membership.tenantSlug} · {membership.defaultCurrency}
-                          </p>
-                        </div>
-                        <div className="mt-2.5">
-                          {isCurrent ? (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--status-success-fg)]">
-                              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                              {t.common.activeWorkspace}
-                            </span>
-                          ) : (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              data-testid={`switch-workspace-${membership.tenantSlug}`}
-                              disabled={switchingTenantId !== null}
-                              onClick={() => void handleSwitchWorkspace(membership.tenantId)}
-                            >
-                              {switchingTenantId === membership.tenantId
-                                ? "..."
-                                : t.common.switchWorkspace}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-
-              <div className="border-t border-[var(--border-subtle)] pt-3">
-                <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
-                  {t.settings.resetSectionTitle}
-                </h3>
-                {activeTenant?.workspaceMode === "LIVE" ? (
-                  <div
-                    data-testid="live-workspace-reset-lock"
-                    className="erp-surface-subtle flex items-center gap-2 rounded-[var(--radius-md)] p-2.5 text-xs text-[var(--text-secondary)] sm:text-sm"
-                  >
-                    <Lock
-                      className="h-4 w-4 shrink-0 text-[var(--text-muted)]"
-                      aria-hidden="true"
-                    />
-                    <span>{t.settings.liveResetBlockedNotice}</span>
-                  </div>
-                ) : canResetSandbox ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-2.5">
-                    <p className="text-xs text-[var(--status-warning-fg)] sm:text-sm">
-                      {activeTenant?.workspaceMode === "UAT"
-                        ? t.shell.banners.UAT
-                        : t.shell.banners.DEMO}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      data-testid="open-reset-workspace-modal"
-                      className="gap-1.5"
-                      onClick={() => setResetDialogOpen(true)}
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {activeTenant?.workspaceMode === "UAT"
-                          ? t.settings.resetUatTrigger
-                          : t.settings.resetDemoTrigger}
-                      </span>
-                    </Button>
-                  </div>
-                ) : (
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Only workspace Owners with <code>settings.write</code> permission may reset
-                    sandbox workspaces.
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
           {!canReadSettings && !canReadRoles ? (
             <Alert>
               <AlertTitle>Tenant administration restricted</AlertTitle>
@@ -1680,18 +1517,6 @@ export default function AdminSettingsPage() {
           </div>
         </form>
       </ModalDialog>
-
-      {activeTenant && canResetSandbox ? (
-        <DemoResetDialog
-          open={resetDialogOpen}
-          onClose={() => setResetDialogOpen(false)}
-          workspaceMode={activeTenant.workspaceMode}
-          onSuccess={(msg) => {
-            setFeedbackError(null);
-            setFeedbackSuccess(msg);
-          }}
-        />
-      ) : null}
 
       <RoleEditorDrawer
         open={roleDrawerState.open}

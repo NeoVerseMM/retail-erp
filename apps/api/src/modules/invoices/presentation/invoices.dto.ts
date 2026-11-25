@@ -1,4 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import {
+  MONEY_INPUT_PATTERN,
+  PERCENT_INPUT_PATTERN,
+  QUANTITY_INPUT_PATTERN,
+} from "@retail-erp/shared-utils";
 import { Transform, Type } from "class-transformer";
 import {
   ArrayMinSize,
@@ -25,7 +30,9 @@ import type { DiscountTypeValue } from "../../sales/domain/sales-calculator.js";
 import type { InvoiceSourceTypeValue, InvoiceStatusValue } from "../domain/invoice.repository.js";
 import type { ReturnSettlementTypeValue } from "../domain/sales-return-calculator.js";
 
-const DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
+const MONEY_PATTERN = MONEY_INPUT_PATTERN;
+const QUANTITY_PATTERN = QUANTITY_INPUT_PATTERN;
+const TAX_RATE_PATTERN = PERCENT_INPUT_PATTERN;
 
 const INVOICE_STATUSES: readonly InvoiceStatusValue[] = [
   "DRAFT",
@@ -49,10 +56,10 @@ export class InvoiceDiscountRequestDto {
   @IsIn(DISCOUNT_TYPES)
   readonly discountType!: DiscountTypeValue;
 
-  @ApiProperty({ example: "10" })
+  @ApiProperty({ example: "10.00" })
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "discountValue must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(MONEY_PATTERN, {
+    message: "discountValue must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly discountValue!: string;
 
@@ -74,18 +81,18 @@ export class CommercialCartLineDto {
   @IsUUID()
   readonly unitId?: string;
 
-  @ApiProperty({ example: "5.0000" })
+  @ApiProperty({ example: "5.0" })
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "quantity must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(QUANTITY_PATTERN, {
+    message: "quantity must be a non-negative decimal with up to 1 fractional digit.",
   })
   readonly quantity!: string;
 
-  @ApiPropertyOptional({ example: "620.0000" })
+  @ApiPropertyOptional({ example: "620.00" })
   @IsOptional()
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "actualUnitPrice must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(MONEY_PATTERN, {
+    message: "actualUnitPrice must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly actualUnitPrice?: string;
 }
@@ -95,10 +102,10 @@ export class SplitPaymentTenderDto {
   @IsIn(CUSTOMER_PAYMENT_METHODS)
   readonly paymentMethod!: CustomerPaymentMethodValue;
 
-  @ApiProperty({ example: "50000.0000" })
+  @ApiProperty({ example: "50000.00" })
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "amount must be a positive decimal with up to 4 fractional digits.",
+  @Matches(MONEY_PATTERN, {
+    message: "amount must be a positive decimal with up to 2 fractional digits.",
   })
   readonly amount!: string;
 
@@ -163,24 +170,24 @@ export class CreateHistoricalInvoiceItemDto {
   @IsUUID()
   readonly unitId!: string;
 
-  @ApiProperty({ example: "5.0000" })
+  @ApiProperty({ example: "5.0" })
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "quantity must be a positive decimal with up to 4 fractional digits.",
+  @Matches(QUANTITY_PATTERN, {
+    message: "quantity must be a positive decimal with up to 1 fractional digit.",
   })
   readonly quantity!: string;
 
-  @ApiProperty({ example: "4500.0000" })
+  @ApiProperty({ example: "4500.00" })
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "unitPrice must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(MONEY_PATTERN, {
+    message: "unitPrice must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly unitPrice!: string;
 
   @ApiPropertyOptional({ example: "0.00" })
   @IsOptional()
   @IsString()
-  @Matches(/^\d+(\.\d{1,2})?$/, { message: "taxRate must be a decimal percentage 0..100." })
+  @Matches(TAX_RATE_PATTERN, { message: "taxRate must be a decimal percentage 0..100." })
   readonly taxRate?: string;
 }
 
@@ -209,11 +216,11 @@ export class CreateHistoricalInvoiceDto {
   @IsDateString()
   readonly dueAt?: string | null;
 
-  @ApiPropertyOptional({ example: "10000.0000" })
+  @ApiPropertyOptional({ example: "10000.00" })
   @IsOptional()
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "paidTotal must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(MONEY_PATTERN, {
+    message: "paidTotal must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly paidTotal?: string;
 
@@ -358,10 +365,10 @@ export class CreateSalesReturnLineDto {
   @IsUUID()
   readonly invoiceItemId!: string;
 
-  @ApiProperty({ example: "2.0000" })
+  @ApiProperty({ example: "2.0" })
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "quantity must be a positive decimal with up to 4 fractional digits.",
+  @Matches(QUANTITY_PATTERN, {
+    message: "quantity must be a positive decimal with up to 1 fractional digit.",
   })
   readonly quantity!: string;
 }
@@ -409,31 +416,31 @@ export class InvoiceItemDto {
   @ApiProperty()
   readonly unitAllowsDecimal!: boolean;
 
-  @ApiProperty({ example: "5.0000" })
+  @ApiProperty({ example: "5.0" })
   readonly quantity!: string;
 
-  @ApiProperty({ example: "1.0000" })
+  @ApiProperty({ example: "1.0" })
   readonly conversionFactor!: string;
 
-  @ApiProperty({ example: "5.0000" })
+  @ApiProperty({ example: "5.0" })
   readonly baseQuantity!: string;
 
-  @ApiProperty({ example: "650.0000" })
+  @ApiProperty({ example: "650.00" })
   readonly catalogUnitPrice!: string;
 
-  @ApiProperty({ example: "600.0000" })
+  @ApiProperty({ example: "600.00" })
   readonly actualUnitPrice!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly discountAmount!: string;
 
   @ApiProperty({ example: "0.00" })
   readonly taxRate!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly taxAmount!: string;
 
-  @ApiProperty({ example: "3000.0000" })
+  @ApiProperty({ example: "3000.00" })
   readonly lineTotal!: string;
 }
 
@@ -444,10 +451,10 @@ export class InvoiceDiscountDto {
   @ApiProperty({ enum: DISCOUNT_TYPES })
   readonly discountType!: DiscountTypeValue;
 
-  @ApiProperty({ example: "10.0000" })
+  @ApiProperty({ example: "10.00" })
   readonly discountValue!: string;
 
-  @ApiProperty({ example: "500.0000" })
+  @ApiProperty({ example: "500.00" })
   readonly computedAmount!: string;
 
   @ApiPropertyOptional({ nullable: true })
@@ -476,7 +483,7 @@ export class InvoiceAllocationSummaryDto {
   @ApiProperty({ example: "CASH" })
   readonly paymentMethod!: string;
 
-  @ApiProperty({ example: "3000.0000" })
+  @ApiProperty({ example: "3000.00" })
   readonly allocatedAmount!: string;
 
   @ApiPropertyOptional({ format: "date-time", nullable: true })
@@ -493,7 +500,7 @@ export class InvoiceReturnSummaryDto {
   @ApiProperty({ example: "RET-2026-00001" })
   readonly returnNumber!: string;
 
-  @ApiProperty({ example: "1500.0000" })
+  @ApiProperty({ example: "1500.00" })
   readonly totalRefundAmount!: string;
 
   @ApiProperty({ enum: RETURN_SETTLEMENT_TYPES })
@@ -555,28 +562,28 @@ export class InvoiceSummaryDto {
   @ApiPropertyOptional({ format: "date-time", nullable: true })
   readonly voidedAt!: string | null;
 
-  @ApiProperty({ example: "5000.0000" })
+  @ApiProperty({ example: "5000.00" })
   readonly subtotal!: string;
 
-  @ApiProperty({ example: "500.0000" })
+  @ApiProperty({ example: "500.00" })
   readonly discountTotal!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly taxTotal!: string;
 
-  @ApiProperty({ example: "4500.0000" })
+  @ApiProperty({ example: "4500.00" })
   readonly grandTotal!: string;
 
-  @ApiProperty({ example: "4500.0000" })
+  @ApiProperty({ example: "4500.00" })
   readonly paidTotal!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly creditedTotal!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly returnedTotal!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly outstandingAmount!: string;
 
   @ApiProperty({ format: "uuid" })
@@ -639,25 +646,25 @@ export class SalesReturnItemDto {
   @ApiProperty({ example: "PCS" })
   readonly unitCode!: string;
 
-  @ApiProperty({ example: "1.0000" })
+  @ApiProperty({ example: "1.0" })
   readonly quantity!: string;
 
-  @ApiProperty({ example: "1.0000" })
+  @ApiProperty({ example: "1.0" })
   readonly conversionFactor!: string;
 
-  @ApiProperty({ example: "1.0000" })
+  @ApiProperty({ example: "1.0" })
   readonly baseQuantity!: string;
 
-  @ApiProperty({ example: "4500.0000" })
+  @ApiProperty({ example: "4500.00" })
   readonly unitPrice!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly discountRefundAmount!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly taxRefundAmount!: string;
 
-  @ApiProperty({ example: "4500.0000" })
+  @ApiProperty({ example: "4500.00" })
   readonly lineTotal!: string;
 }
 
@@ -698,16 +705,16 @@ export class SalesReturnDto {
   @ApiProperty()
   readonly reason!: string;
 
-  @ApiProperty({ example: "4500.0000" })
+  @ApiProperty({ example: "4500.00" })
   readonly totalRefundAmount!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly arCreditApplied!: string;
 
-  @ApiProperty({ example: "4500.0000" })
+  @ApiProperty({ example: "4500.00" })
   readonly netSettlementAmount!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly loyaltyRefundDeduction!: string;
 
   @ApiProperty({ enum: RETURN_SETTLEMENT_TYPES })

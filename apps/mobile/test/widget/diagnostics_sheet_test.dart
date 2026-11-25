@@ -13,7 +13,6 @@ import 'package:retail_erp_mobile/core/di/core_providers.dart';
 import 'package:retail_erp_mobile/core/errors/app_failure.dart';
 import 'package:retail_erp_mobile/core/l10n/app_l10n.dart';
 import 'package:retail_erp_mobile/core/logging/app_logger.dart';
-import 'package:retail_erp_mobile/core/offline/offline_checkout_queue.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 import 'package:retail_erp_mobile/core/theme/app_theme.dart';
 import 'package:retail_erp_mobile/core/widgets/app_widgets.dart';
@@ -130,6 +129,7 @@ void main() {
 
         await tester.tap(find.text('Open Diagnostics'));
         await tester.pumpAndSettle();
+        expect(find.text('${AppL10n.en.configuredTenantCodeLabel}: DUWUNSTAR'), findsOneWidget);
         await expectAccessible(tester);
 
         // Save new LAN URL and test /api/v1/health connection
@@ -190,6 +190,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Open Diagnostics'));
         await tester.pumpAndSettle();
+        expect(find.text('${AppL10n.en.configuredTenantCodeLabel}: DUWUNSTAR'), findsOneWidget);
         await expectAccessible(tester);
 
         // Clear logs cleanly
@@ -217,7 +218,7 @@ void main() {
         when(() => authRepo.restoreSession()).thenAnswer((_) async => null);
         when(
           () => authRepo.portalLogin(
-            tenantSlug: 'duwun-star-demo',
+            tenantCode: 'DUWUNSTAR',
             phone: '09400000001',
             passcode: '123456',
           ),
@@ -242,9 +243,6 @@ void main() {
               authRepositoryProvider.overrideWithValue(authRepo),
               appLoggerProvider.overrideWithValue(logger),
               tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
-              offlineQueueProvider.overrideWithValue(
-                OfflineCheckoutQueue(prefsFactory: SharedPreferences.getInstance),
-              ),
             ],
             child: const MediaQuery(
               data: MediaQueryData(textScaler: TextScaler.linear(2.0)),
@@ -270,9 +268,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Trigger login error -> View Error Logs & Server Settings appears below AppErrorBanner
-        await tester.enterText(find.byType(TextFormField).at(0), 'duwun-star-demo');
-        await tester.enterText(find.byType(TextFormField).at(1), '09400000001');
-        await tester.enterText(find.byType(TextFormField).at(2), '123456');
+        await tester.enterText(find.byType(TextFormField).at(0), '09400000001');
+        await tester.enterText(find.byType(TextFormField).at(1), '123456');
         final signInBtn = find.text(AppL10n.en.signInCustomerPortal);
         await tester.ensureVisible(signInBtn);
         await tester.tap(signInBtn);

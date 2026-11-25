@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type INestApplication } from "@nestjs/common";
@@ -19,10 +18,15 @@ loadEnv({ path: resolve(currentDir, "../.env") });
 
 // Ensure test execution cannot accidentally touch a BYPASSRLS/migrator role.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
-const RUNTIME_DB_URL = process.env["DATABASE_URL"];
-if (!RUNTIME_DB_URL) {
-  throw new Error("DATABASE_URL (retail_erp_app) must be set to run RLS integration tests.");
+const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
+const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
+if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
+  throw new Error(
+    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run RLS integration tests.",
+  );
 }
 
 const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
@@ -47,14 +51,17 @@ function extractCookieValue(setCookieHeaders: string[] | string | undefined, nam
 describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration", () => {
   let app: INestApplication;
   let pgPool: Pool;
+  let platformPool: Pool;
   const runSuffix = `${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
   const passwordHasher = new PasswordHasherService();
 
   let platformAccessToken = "";
   let tenantAId = "";
   let tenantASlug = "";
+  let tenantADomainCode = "";
   let tenantBId = "";
   let tenantBSlug = "";
+  let tenantBDomainCode = "";
 
   let ownerAToken = "";
   let ownerACookies = { refreshCookie: "", csrfCookie: "" };
@@ -79,6 +86,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+    platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
 
     // Verify mandatory Platform Super-Admin MFA enforcement & login
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
@@ -141,6 +149,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       })
       .expect(201);
     tenantAId = createTenantARes.body.id as string;
+    tenantADomainCode = createTenantARes.body.domainCode as string;
 
     const createTenantBRes = await request(app.getHttpServer())
       .post("/api/v1/platform/tenants")
@@ -160,11 +169,34 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       })
       .expect(201);
     tenantBId = createTenantBRes.body.id as string;
+    tenantBDomainCode = createTenantBRes.body.domainCode as string;
 
-    // Authenticate Tenant A Owner & Tenant B Owner
+    // Missing domainCode on staff login rejected cleanly with 400
+    await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
+      .expect(400);
+
+    // Cross-tenant domainCode rejected uniformly with 401
+    await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        domainCode: tenantBDomainCode,
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
+      .expect(401);
+
+    // Authenticate Tenant A Owner & Tenant B Owner using assigned Domain Codes
     const loginA = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantADomainCode,
         email: ownerAEmail,
         password: "TenantPassword#2026!",
         surface: "staff",
@@ -185,6 +217,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
     const loginB = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantBDomainCode,
         email: ownerBEmail,
         password: "TenantPassword#2026!",
         surface: "staff",
@@ -195,6 +228,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
   }, 30_000);
 
   afterAll(async () => {
+    await platformPool?.end();
     await pgPool?.end();
     await app?.close();
   });
@@ -275,9 +309,11 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       await client.query("ROLLBACK");
 
       await expect(
-        client.query("UPDATE platform.platform_audit_logs SET action = 'TAMPERED'"),
+        platformPool.query("UPDATE platform.platform_audit_logs SET action = 'TAMPERED'"),
       ).rejects.toMatchObject({ code: "42501" });
-      await expect(client.query("DELETE FROM platform.platform_audit_logs")).rejects.toMatchObject({
+      await expect(
+        platformPool.query("DELETE FROM platform.platform_audit_logs"),
+      ).rejects.toMatchObject({
         code: "42501",
       });
     } finally {
@@ -442,7 +478,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
     expect(leakedAudit).toBe(false);
   });
 
-  it("enforces triple audience isolation, switch-tenant denial, and immediate tenant suspension", async () => {
+  it("enforces triple audience isolation, switch-tenant removal, and immediate tenant suspension", async () => {
     // Staff token denied on platform & portal routes
     await request(app.getHttpServer())
       .get("/api/v1/platform/tenants")
@@ -460,12 +496,12 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       .set("Authorization", `Bearer ${platformAccessToken}`)
       .expect(403);
 
-    // Cross-tenant switch-tenant denied with 403
+    // Removed switch-tenant endpoint returns 404
     await request(app.getHttpServer())
       .post("/api/v1/auth/staff/switch-tenant")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .send({ tenantId: tenantBId })
-      .expect(403);
+      .expect(404);
 
     // Suspending Tenant B blocks its ALREADY-ISSUED 15m staff JWT immediately (403 TENANT_SUSPENDED)
     await request(app.getHttpServer())
@@ -539,21 +575,21 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       client.release();
     }
 
-    // Wrong tenantSlug lookup reveals no cross-tenant account existence
+    // Wrong tenantCode lookup reveals no cross-tenant account existence
     await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
       .send({
-        tenantSlug: tenantBSlug,
+        tenantCode: tenantBDomainCode,
         phone: customer1Phone,
         passcode: "246810",
       })
       .expect(401);
 
-    // Valid Customer 1 Phone + Passcode login
+    // Valid Customer 1 Phone + Passcode login using tenantCode
     const portalLoginRes = await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
       .send({
-        tenantSlug: tenantASlug,
+        tenantCode: tenantADomainCode,
         phone: customer1Phone,
         passcode: "246810",
       })
@@ -561,6 +597,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
 
     expect(portalLoginRes.body.audience).toBe("retail-erp:portal");
     expect(portalLoginRes.body.actorType).toBe("CUSTOMER");
+    expect(portalLoginRes.body.tenant.domainCode).toBe(tenantADomainCode);
     customer1Token = portalLoginRes.body.accessToken as string;
     customer1Refresh = portalLoginRes.body.refreshToken as string;
     expect(customer1Refresh.startsWith(`pt_${tenantAId}_`)).toBe(true);
@@ -588,7 +625,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       await request(app.getHttpServer())
         .post("/api/v1/auth/portal/login")
         .send({
-          tenantSlug: tenantASlug,
+          tenantCode: tenantADomainCode,
           phone: customer2Phone,
           passcode: "999999",
         })
@@ -598,7 +635,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
     const lockRes = await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
       .send({
-        tenantSlug: tenantASlug,
+        tenantCode: tenantADomainCode,
         phone: customer2Phone,
         passcode: "999999",
       })
@@ -609,7 +646,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
     await request(app.getHttpServer())
       .post("/api/v1/auth/portal/login")
       .send({
-        tenantSlug: tenantASlug,
+        tenantCode: tenantADomainCode,
         phone: customer2Phone,
         passcode: "246810",
       })
@@ -654,22 +691,22 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
     }
   });
 
-  it("enforces multi-shop switch-tenant, CSRF cookie guards, and refresh token reuse family revocation", async () => {
-    // Create a multi-shop staff user via pgPool linked to Tenant A only initially? Link to BOTH A and B!
+  it("enforces explicit Domain Code authentication for multi-shop users, CSRF cookie guards, and refresh token reuse family revocation", async () => {
+    // Create a multi-shop staff user via pgPool linked to BOTH Tenant A and Tenant B
     const multiUserId = uuidv7();
     const multiEmail = `multi-${runSuffix}@example.local`;
     const pwHash = await passwordHasher.hashSecret("MultiShop#2026!");
 
     const client = await pgPool.connect();
     try {
-      await client.query(
+      await platformPool.query(
         "INSERT INTO platform.users (id, email, password_hash, full_name, platform_role, is_active, updated_at) VALUES ($1, $2, $3, 'Multi Shop Staff', 'NONE', true, now())",
         [multiUserId, multiEmail, pwHash],
       );
 
       const memAId = uuidv7();
       const memBId = uuidv7();
-      await client.query(
+      await platformPool.query(
         "INSERT INTO platform.tenant_memberships (id, tenant_id, user_id, is_owner, status, updated_at) VALUES ($1, $2, $4, false, 'ACTIVE', now()), ($3, $5, $4, false, 'ACTIVE', now())",
         [memAId, tenantAId, memBId, multiUserId, tenantBId],
       );
@@ -696,46 +733,60 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       client.release();
     }
 
-    // Multi-shop login requires tenant selection
-    const multiLogin = await request(app.getHttpServer())
+    // Multi-shop login MUST provide an explicit Domain Code (400 if omitted)
+    await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
         email: multiEmail,
         password: "MultiShop#2026!",
         surface: "staff",
       })
+      .expect(400);
+
+    // Explicit Domain Code authenticates straight into Tenant A and scopes memberships to Tenant A only
+    const loginShopA = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        domainCode: tenantADomainCode.toLowerCase(),
+        email: multiEmail,
+        password: "MultiShop#2026!",
+        surface: "staff",
+      })
       .expect(200);
 
-    expect(multiLogin.body.requiresTenantSelection).toBe(true);
-    expect(multiLogin.body.actorType).toBe("PRE_TENANT_STAFF");
-    const preTenantToken = multiLogin.body.accessToken as string;
+    expect(loginShopA.body.actorType).toBe("STAFF");
+    expect(loginShopA.body.tenant.id).toBe(tenantAId);
+    expect(loginShopA.body.tenant.domainCode).toBe(tenantADomainCode);
+    expect(loginShopA.body.memberships).toHaveLength(1);
+    const shopAToken = loginShopA.body.accessToken as string;
 
-    // Pre-tenant token cannot hit business endpoints
-    await request(app.getHttpServer())
-      .get("/api/v1/branches")
-      .set("Authorization", `Bearer ${preTenantToken}`)
-      .expect(403);
-
-    // Pre-tenant token CAN list memberships and switch into Tenant A, NOT unauthorized random tenant
     const membershipsRes = await request(app.getHttpServer())
       .get("/api/v1/auth/staff/memberships")
-      .set("Authorization", `Bearer ${preTenantToken}`)
+      .set("Authorization", `Bearer ${shopAToken}`)
       .expect(200);
-    expect(membershipsRes.body).toHaveLength(2);
+    expect(membershipsRes.body).toHaveLength(1);
+    expect(membershipsRes.body[0].tenantId).toBe(tenantAId);
 
+    // In-app tenant switching is permanently removed (404)
     await request(app.getHttpServer())
       .post("/api/v1/auth/staff/switch-tenant")
-      .set("Authorization", `Bearer ${preTenantToken}`)
-      .send({ tenantId: randomUUID() })
-      .expect(403);
+      .set("Authorization", `Bearer ${shopAToken}`)
+      .send({ tenantId: tenantBId })
+      .expect(404);
 
-    const switchedRes = await request(app.getHttpServer())
-      .post("/api/v1/auth/staff/switch-tenant")
-      .set("Authorization", `Bearer ${preTenantToken}`)
-      .send({ tenantId: tenantAId })
+    // To access Tenant B, staff signs in explicitly with Tenant B's Domain Code
+    const loginShopB = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        domainCode: tenantBDomainCode,
+        email: multiEmail,
+        password: "MultiShop#2026!",
+        surface: "staff",
+      })
       .expect(200);
-    expect(switchedRes.body.actorType).toBe("STAFF");
-    expect(switchedRes.body.tenant.id).toBe(tenantAId);
+    expect(loginShopB.body.actorType).toBe("STAFF");
+    expect(loginShopB.body.tenant.id).toBe(tenantBId);
+    expect(loginShopB.body.memberships).toHaveLength(1);
 
     // Staff cookie CSRF checks on /auth/refresh
     await request(app.getHttpServer())
@@ -816,7 +867,7 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       .expect(401);
 
     // Concurrent refresh race (H-01 TOCTOU check): at most 1 succeeds and family is immediately revoked
-    const switchedCookies = switchedRes.headers["set-cookie"];
+    const switchedCookies = loginShopB.headers["set-cookie"];
     const multiRt =
       extractCookieValue(switchedCookies, "staff_rt") ||
       extractCookieValue(switchedCookies, "__Host-staff_rt");

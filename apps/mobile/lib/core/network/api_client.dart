@@ -125,9 +125,7 @@ class ApiClient {
     final skipAuth = options.extra['skipAuth'] == true;
     final alreadyRetried = options.extra['isRetryAfterRefresh'] == true;
     final isAuthEndpoint =
-        options.path.contains('/auth/refresh') ||
-        options.path.contains('/auth/staff/login') ||
-        options.path.contains('/auth/portal/login');
+        options.path.contains('/auth/refresh') || options.path.contains('/auth/portal/login');
 
     if (statusCode != 401 || skipAuth || alreadyRetried || isAuthEndpoint) {
       final mapped = mapDioException(err);

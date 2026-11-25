@@ -70,6 +70,7 @@ test-results/
 # environment & key material (never commit real secrets)
 .env.*
 !.env.example
+!.env.*.example
 *.key
 *.p12
 *.pfx

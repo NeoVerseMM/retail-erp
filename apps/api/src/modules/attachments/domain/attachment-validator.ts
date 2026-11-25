@@ -3,7 +3,7 @@ import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB
 
-export type AttachmentPurposeValue = "IMPORT" | "EXPENSE" | "RECEIPT";
+export type AttachmentPurposeValue = "IMPORT" | "EXPENSE" | "RECEIPT" | "PRODUCT";
 export type AttachmentStatusValue = "PENDING" | "VERIFIED" | "FAILED";
 
 const BLOCKED_EXTENSIONS = new Set([
@@ -31,12 +31,14 @@ const BLOCKED_EXTENSIONS = new Set([
 const PURPOSE_ALLOWED_EXTENSIONS: Record<AttachmentPurposeValue, ReadonlySet<string>> = {
   EXPENSE: new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]),
   RECEIPT: new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]),
+  PRODUCT: new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]),
   IMPORT: new Set([".xlsx", ".csv"]),
 };
 
 const PURPOSE_ALLOWED_MIMES: Record<AttachmentPurposeValue, ReadonlySet<string>> = {
   EXPENSE: new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
   RECEIPT: new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+  PRODUCT: new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
   IMPORT: new Set([
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "text/csv",
@@ -165,6 +167,7 @@ export function buildTenantObjectKey(input: {
   const folderMap: Record<AttachmentPurposeValue, string> = {
     EXPENSE: "expenses",
     RECEIPT: "receipts",
+    PRODUCT: "products",
     IMPORT: "imports",
   };
   return posix.join(

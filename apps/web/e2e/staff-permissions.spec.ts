@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-const API_BASE_URL =
-  (process.env["NEXT_PUBLIC_API_BASE_URL"] ?? process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000")
-    .trim()
-    .replace(/\/+$/, "")
-    .replace(/\/api\/v1$/, "");
+const API_BASE_URL = (
+  process.env["NEXT_PUBLIC_API_BASE_URL"] ??
+  process.env["NEXT_PUBLIC_API_URL"] ??
+  "http://localhost:4000"
+)
+  .trim()
+  .replace(/\/+$/, "")
+  .replace(/\/api\/v1$/, "");
 
 test("Staff & Role Permissions customization across /admin/users and /admin/settings", async ({
   page,
@@ -22,6 +25,7 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     // 1. Authenticate as Pilot Shop Owner
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await page.getByLabel("Domain code").fill("PILOT");
     await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
     await page.getByLabel("Password", { exact: true }).fill(ownerPassword);
     await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
@@ -93,7 +97,10 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     await expect(roleDrawer.getByTestId("role-editor-owner-notice")).toBeVisible();
     await expect(roleDrawer.locator("#role-editor-max-discount")).toBeDisabled();
     await expect(roleDrawer.getByTestId("role-editor-submit")).toHaveCount(0);
-    await roleDrawer.getByRole("button", { name: /^Close/i }).first().click();
+    await roleDrawer
+      .getByRole("button", { name: /^Close/i })
+      .first()
+      .click();
     await expect(roleDrawer).not.toBeVisible();
 
     // 5. Create custom role with group toggle & discount limit
@@ -123,7 +130,10 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     await expect(customRoleRow).toContainText("15.00%");
 
     await page.goto("/admin/users?tab=roles");
-    await expect(page.getByTestId("tab-roles-permissions")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("tab-roles-permissions")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(rolesPanel.locator("tr", { hasText: customRoleName })).toContainText("15.00%");
 
     // Verify zero horizontal overflow on Roles & Permissions tab at 1280x800 and 390x844
@@ -241,10 +251,10 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     try {
       const loginRes = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
         data: {
+          domainCode: "PILOT",
           email: "owner@pilot-electronics.local",
           password: ownerPassword,
           surface: "staff",
-          tenantSlug: "pilot-electronics",
         },
       });
       if (loginRes.ok()) {

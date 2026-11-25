@@ -32,6 +32,7 @@ const TONE_MAP: Record<string, StatusTone> = {
   LOW_STOCK: "warning",
   SALE_OUT: "warning",
   TRANSFER_OUT: "warning",
+  PURCHASE_RETURN: "danger",
   OVERDUE: "danger",
   REVERSED: "danger",
   VOIDED: "danger",

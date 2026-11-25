@@ -27,9 +27,23 @@ void main() {
 
     test('formats compact decimal quantities and signed loyalty points', () {
       expect(MoneyFormatter.formatDecimalCompact('50.0000'), '50');
-      expect(MoneyFormatter.formatDecimalCompact('1250.0750'), '1,250.075');
+      expect(MoneyFormatter.formatDecimalCompact('12.5'), '12.5');
+      expect(MoneyFormatter.formatDecimalCompact('1250.0750'), '1,250.1');
+      expect(MoneyFormatter.formatDecimalCompact('1250.0750', maxDecimals: 4), '1,250.075');
       expect(MoneyFormatter.formatPoints('120.5000', showPlusSign: true), '+120.5 pts');
       expect(MoneyFormatter.formatPoints('-40.0000', showPlusSign: true), '-40 pts');
+    });
+
+    test('exposes ADR-0014 default scale constants and input validators', () {
+      expect(MoneyFormatter.defaultMoneyScale, 2);
+      expect(MoneyFormatter.defaultQuantityScale, 1);
+      expect(MoneyFormatter.wacCostScale, 4);
+
+      expect(MoneyFormatter.isValidMoneyInput('12.34'), isTrue);
+      expect(MoneyFormatter.isValidMoneyInput('12.345'), isFalse);
+
+      expect(MoneyFormatter.isValidQuantityInput('12.5'), isTrue);
+      expect(MoneyFormatter.isValidQuantityInput('12.55'), isFalse);
     });
   });
 }

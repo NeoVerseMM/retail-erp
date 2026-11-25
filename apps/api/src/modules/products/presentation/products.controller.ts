@@ -37,6 +37,7 @@ import {
   ProductConversionItemDto,
   ProductDetailDto,
   ProductSummaryDto,
+  ProductSupplierLinkDto,
   ReplaceProductConversionsDto,
   UpdateProductDto,
 } from "./products.dto.js";
@@ -57,6 +58,8 @@ function toProductSummaryDto(product: ProductSummaryRecord): ProductSummaryDto {
     baseUnitCode: product.baseUnitCode,
     baseUnitName: product.baseUnitName,
     baseUnitAllowsDecimal: product.baseUnitAllowsDecimal,
+    attachmentId: product.attachmentId,
+    attachment: product.attachment ? { ...product.attachment } : null,
     defaultSellingPrice: product.defaultSellingPrice,
     averageCost: product.averageCost,
     taxRate: product.taxRate,
@@ -166,5 +169,22 @@ export class ProductsController {
       body.conversions,
     );
     return updated.map((entry) => ({ ...entry }));
+  }
+
+  @Get(":id/suppliers")
+  @RequirePermissions("products.read")
+  @ApiOperation({ summary: "List suppliers linked to a product (M:N supplier_products)" })
+  @ApiOkResponse({ type: [ProductSupplierLinkDto] })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async listProductSuppliers(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<ProductSupplierLinkDto[]> {
+    const links = await this.productsService.listProductSuppliers(principal, id);
+    return links.map((link) => ({
+      ...link,
+      createdAt: link.createdAt.toISOString(),
+      updatedAt: link.updatedAt.toISOString(),
+    }));
   }
 }

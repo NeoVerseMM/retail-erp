@@ -14,10 +14,10 @@ const DEFAULT_PREFERENCES = {
 async function resetDuwunOwnerPreferences(apiRequest: APIRequestContext): Promise<void> {
   const loginRes = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
     data: {
+      domainCode: "DUWUNSTAR",
       email: "owner@duwun-star.local",
       password: process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!",
       surface: "staff",
-      tenantSlug: "duwun-star",
     },
   });
   expect(loginRes.ok()).toBe(true);
@@ -67,6 +67,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     // 1. Sign in as owner@duwun-star.local -> verify Duwun Star + Burmese branding + LIVE guardrails
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("owner@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
     await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
@@ -76,11 +77,6 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByTestId("header-user-initials")).not.toHaveText("");
     await expect(page.getByText("Duwun Star", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/ဓူ၀ံကြယ် လျှပ်စစ်နှင.* အီလက်ထရောနစ် ပစ္စည်းဆိုင်/).first()).toBeVisible();
-
-    const envBanner = page.getByTestId("workspace-environment-banner");
-    await expect(envBanner).toHaveAttribute("data-workspace-mode", "LIVE");
-    await expect(envBanner).toContainText("Production (Live)");
-    await expect(page.getByTestId("banner-reset-demo-button")).toHaveCount(0);
 
     // 2. Switch navigation layout DRAWER -> TOP_MENU -> TILES and verify PostgreSQL persistence across storage wipe + reload
     const erpShell = page.getByTestId("erp-shell");
@@ -178,37 +174,12 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByRole("heading", { name: "Shop Overview", level: 1 })).toBeVisible();
     preferencesRestoredInUi = true;
 
-    // 4. Switch workspace from duwun-star (LIVE) to duwun-star-demo (DEMO), verify amber DEMO banner & Dashboard KPIs, then trigger Reset Demo Data
-    await ensureViewDisplayOpen(page);
-    const wsSelect = page.getByTestId("header-workspace-switcher");
-    await expect(wsSelect).toBeVisible();
-    const demoTenantId = await wsSelect.evaluate((el) => {
-      const select = el as HTMLSelectElement;
-      return Array.from(select.options).find((o) => o.text.includes("(DEMO)"))?.value ?? "";
-    });
-    expect(demoTenantId).not.toBe("");
-    await wsSelect.selectOption(demoTenantId);
-
-    await expect(envBanner).toHaveAttribute("data-workspace-mode", "DEMO");
-    await expect(envBanner).toContainText("DEMO WORKSPACE — Sample Duwun Star dataset");
+    // 4. Verify Dashboard KPIs & Bilingual Catalog on single LIVE Duwun Star workspace
     await expect(page.getByTestId("kpi-card-net-sales")).toBeVisible();
     await expect(page.getByText("DW-CBL-25").first()).toBeVisible();
     await expect(page.getByText(/ကြေးကြိုး ၂\.၅ မီလီ/).first()).toBeVisible();
 
-    await page.getByTestId("banner-reset-demo-button").click();
-    await expect(page.getByTestId("demo-reset-dialog")).toBeVisible();
-    await page.locator("#reset-workspace-preset").selectOption("FULL_DEMO_DATA");
-    await page.getByTestId("reset-confirmation-input").fill("RESET DEMO");
-    await page.getByTestId("confirm-reset-workspace-button").click();
-
-    await expect(
-      page.getByText("Workspace reset cleanly and session refreshed.").first(),
-    ).toBeVisible();
-    await expect(envBanner).toHaveAttribute("data-workspace-mode", "DEMO");
-    await expect(page.getByTestId("kpi-card-net-sales")).toBeVisible();
-    await expect(page.getByText("DW-CBL-25").first()).toBeVisible();
-
-    // 5. In duwun-star-demo, create bilingual Burmese product, add opening stock, search by alternate ၀/ဝ spelling, checkout POS, and verify bilingual descriptionSnapshot
+    // 5. Create bilingual Burmese product, add opening stock, search by alternate ၀/ဝ spelling, checkout POS, and verify bilingual descriptionSnapshot
     await page.getByRole("link", { name: "Products & Prices", exact: true }).click();
     await page.waitForURL("**/admin/catalog");
     await expect(page.getByRole("heading", { name: "Products, Units & Prices" })).toBeVisible();
@@ -279,7 +250,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
 
     await page.getByLabel("Qty #1", { exact: true }).fill("2");
     await page.getByRole("button", { name: "Calculate Totals" }).click();
-    await expect(page.getByText("30,000 MMK").first()).toBeVisible();
+    await expect(page.getByText("30,000.00 MMK").first()).toBeVisible();
 
     await page.getByLabel("Tender amount #1", { exact: true }).fill("30000");
     await page.getByRole("button", { name: "Complete Sale & Print" }).click();

@@ -1,14 +1,23 @@
 import { Injectable } from "@nestjs/common";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
-import type { LockedPurchaseState } from "../domain/purchase-calculator.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
+  LockedPurchaseState,
+  LockedSupplierInvoiceState,
+} from "../domain/purchase-calculator.js";
+import type {
+  GoodsReceiptRecord,
+  ListGoodsReceiptsFilter,
   ListPurchasesFilter,
+  ListSupplierInvoicesFilter,
   PurchaseDetailRecord,
   PurchaseRepositoryPort,
+  PurchaseReturnRecord,
   PurchaseSummaryRecord,
   ResolvedPurchaseDraftContext,
+  SupplierInvoiceRecord,
+  SupplierInvoiceStatusValue,
   SupplierPaymentMethodValue,
 } from "../domain/purchase.repository.js";
 
@@ -43,6 +52,8 @@ function mapSummary(row: {
   taxTotal: Prisma.Decimal;
   totalAmount: Prisma.Decimal;
   paidAmount: Prisma.Decimal;
+  returnedAmount: Prisma.Decimal;
+  creditedAmount: Prisma.Decimal;
   outstandingAmount: Prisma.Decimal;
   notes: string | null;
   createdById: string;
@@ -64,16 +75,204 @@ function mapSummary(row: {
     dueAt: row.dueAt,
     receivedAt: row.receivedAt,
     receivedById: row.receivedById,
-    subtotal: row.subtotal.toFixed(4),
-    discountAmount: row.discountAmount.toFixed(4),
-    taxTotal: row.taxTotal.toFixed(4),
-    totalAmount: row.totalAmount.toFixed(4),
-    paidAmount: row.paidAmount.toFixed(4),
-    outstandingAmount: row.outstandingAmount.toFixed(4),
+    subtotal: row.subtotal.toFixed(2),
+    discountAmount: row.discountAmount.toFixed(2),
+    taxTotal: row.taxTotal.toFixed(2),
+    totalAmount: row.totalAmount.toFixed(2),
+    paidAmount: row.paidAmount.toFixed(2),
+    returnedAmount: row.returnedAmount.toFixed(2),
+    creditedAmount: row.creditedAmount.toFixed(2),
+    outstandingAmount: row.outstandingAmount.toFixed(2),
     notes: row.notes,
     createdById: row.createdById,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+function mapGoodsReceipt(row: {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  branch: { code: string; name: string };
+  purchaseId: string;
+  purchase: { purchaseNumber: string };
+  supplierId: string;
+  supplier: { code: string; name: string };
+  receiptNumber: string;
+  receivedAt: Date;
+  receivedById: string;
+  notes: string | null;
+  createdAt: Date;
+  items: Array<{
+    id: string;
+    purchaseItemId: string;
+    productId: string;
+    product: { sku: string; name: string };
+    unitId: string;
+    unit: { code: string };
+    receivedQuantity: Prisma.Decimal;
+    conversionFactor: Prisma.Decimal;
+    baseQuantity: Prisma.Decimal;
+    unitCost: Prisma.Decimal;
+    baseUnitCost: Prisma.Decimal;
+    lineTotal: Prisma.Decimal;
+  }>;
+}): GoodsReceiptRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    branchId: row.branchId,
+    branchCode: row.branch.code,
+    branchName: row.branch.name,
+    purchaseId: row.purchaseId,
+    purchaseNumber: row.purchase.purchaseNumber,
+    supplierId: row.supplierId,
+    supplierCode: row.supplier.code,
+    supplierName: row.supplier.name,
+    receiptNumber: row.receiptNumber,
+    receivedAt: row.receivedAt,
+    receivedById: row.receivedById,
+    notes: row.notes,
+    createdAt: row.createdAt,
+    items: row.items.map((item) => ({
+      id: item.id,
+      purchaseItemId: item.purchaseItemId,
+      productId: item.productId,
+      sku: item.product.sku,
+      productName: item.product.name,
+      unitId: item.unitId,
+      unitCode: item.unit.code,
+      receivedQuantity: item.receivedQuantity.toFixed(1),
+      conversionFactor: item.conversionFactor.toFixed(1),
+      baseQuantity: item.baseQuantity.toFixed(1),
+      unitCost: item.unitCost.toFixed(2),
+      baseUnitCost: item.baseUnitCost.toFixed(4),
+      lineTotal: item.lineTotal.toFixed(2),
+    })),
+  };
+}
+
+function mapSupplierInvoice(row: {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  branch: { code: string; name: string };
+  supplierId: string;
+  supplier: { code: string; name: string };
+  purchaseId: string;
+  purchase: { purchaseNumber: string };
+  goodsReceiptId: string | null;
+  invoiceNumber: string;
+  supplierReferenceNo: string | null;
+  status: SupplierInvoiceStatusValue;
+  invoiceDate: Date;
+  dueDate: Date | null;
+  subtotal: Prisma.Decimal;
+  discountAmount: Prisma.Decimal;
+  taxTotal: Prisma.Decimal;
+  totalAmount: Prisma.Decimal;
+  paidAmount: Prisma.Decimal;
+  creditedAmount: Prisma.Decimal;
+  outstandingAmount: Prisma.Decimal;
+  notes: string | null;
+  createdById: string;
+  createdAt: Date;
+  updatedAt: Date;
+}): SupplierInvoiceRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    branchId: row.branchId,
+    branchCode: row.branch.code,
+    branchName: row.branch.name,
+    supplierId: row.supplierId,
+    supplierCode: row.supplier.code,
+    supplierName: row.supplier.name,
+    purchaseId: row.purchaseId,
+    purchaseNumber: row.purchase.purchaseNumber,
+    goodsReceiptId: row.goodsReceiptId,
+    invoiceNumber: row.invoiceNumber,
+    supplierReferenceNo: row.supplierReferenceNo,
+    status: row.status,
+    invoiceDate: row.invoiceDate,
+    dueDate: row.dueDate,
+    subtotal: row.subtotal.toFixed(2),
+    discountAmount: row.discountAmount.toFixed(2),
+    taxTotal: row.taxTotal.toFixed(2),
+    totalAmount: row.totalAmount.toFixed(2),
+    paidAmount: row.paidAmount.toFixed(2),
+    creditedAmount: row.creditedAmount.toFixed(2),
+    outstandingAmount: row.outstandingAmount.toFixed(2),
+    notes: row.notes,
+    createdById: row.createdById,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapPurchaseReturn(row: {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  purchaseId: string;
+  supplierId: string;
+  supplierInvoiceId: string | null;
+  returnNumber: string;
+  reason: string;
+  returnedAt: Date;
+  totalReturnAmount: Prisma.Decimal;
+  apCreditApplied: Prisma.Decimal;
+  refundDueAmount: Prisma.Decimal;
+  createdById: string;
+  createdAt: Date;
+  items: Array<{
+    id: string;
+    purchaseItemId: string;
+    productId: string;
+    product: { sku: string; name: string };
+    unitId: string;
+    unit: { code: string };
+    quantity: Prisma.Decimal;
+    conversionFactor: Prisma.Decimal;
+    baseQuantity: Prisma.Decimal;
+    unitCost: Prisma.Decimal;
+    baseUnitCost: Prisma.Decimal;
+    taxRefundAmount: Prisma.Decimal;
+    lineTotal: Prisma.Decimal;
+  }>;
+}): PurchaseReturnRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    branchId: row.branchId,
+    purchaseId: row.purchaseId,
+    supplierId: row.supplierId,
+    supplierInvoiceId: row.supplierInvoiceId,
+    returnNumber: row.returnNumber,
+    reason: row.reason,
+    returnedAt: row.returnedAt,
+    totalReturnAmount: row.totalReturnAmount.toFixed(2),
+    apCreditApplied: row.apCreditApplied.toFixed(2),
+    refundDueAmount: row.refundDueAmount.toFixed(2),
+    createdById: row.createdById,
+    createdAt: row.createdAt,
+    items: row.items.map((item) => ({
+      id: item.id,
+      purchaseItemId: item.purchaseItemId,
+      productId: item.productId,
+      sku: item.product.sku,
+      productName: item.product.name,
+      unitId: item.unitId,
+      unitCode: item.unit.code,
+      quantity: item.quantity.toFixed(1),
+      conversionFactor: item.conversionFactor.toFixed(1),
+      baseQuantity: item.baseQuantity.toFixed(1),
+      unitCost: item.unitCost.toFixed(2),
+      baseUnitCost: item.baseUnitCost.toFixed(4),
+      taxRefundAmount: item.taxRefundAmount.toFixed(2),
+      lineTotal: item.lineTotal.toFixed(2),
+    })),
   };
 }
 
@@ -145,8 +344,43 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
           },
           orderBy: [{ id: "asc" }],
         },
+        goodsReceipts: {
+          include: {
+            branch: { select: { code: true, name: true } },
+            supplier: { select: { code: true, name: true } },
+            purchase: { select: { purchaseNumber: true } },
+            items: {
+              include: {
+                product: { select: { sku: true, name: true } },
+                unit: { select: { code: true } },
+              },
+              orderBy: [{ id: "asc" }],
+            },
+          },
+          orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }],
+        },
+        supplierInvoices: {
+          include: {
+            branch: { select: { code: true, name: true } },
+            supplier: { select: { code: true, name: true } },
+            purchase: { select: { purchaseNumber: true } },
+          },
+          orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
+        },
         payments: {
           orderBy: [{ paidAt: "desc" }],
+        },
+        returns: {
+          include: {
+            items: {
+              include: {
+                product: { select: { sku: true, name: true } },
+                unit: { select: { code: true } },
+              },
+              orderBy: [{ id: "asc" }],
+            },
+          },
+          orderBy: [{ returnedAt: "desc" }, { createdAt: "desc" }],
         },
       },
     });
@@ -165,21 +399,25 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         unitId: item.unitId,
         unitCode: item.unit.code,
         unitAllowsDecimal: item.unit.allowsDecimal,
-        orderedQuantity: item.orderedQuantity.toFixed(4),
-        receivedQuantity: item.receivedQuantity.toFixed(4),
-        conversionFactor: item.conversionFactor.toFixed(4),
-        baseQuantity: item.baseQuantity.toFixed(4),
-        unitCost: item.unitCost.toFixed(4),
-        taxAmount: item.taxAmount.toFixed(4),
-        lineTotal: item.lineTotal.toFixed(4),
+        orderedQuantity: item.orderedQuantity.toFixed(1),
+        receivedQuantity: item.receivedQuantity.toFixed(1),
+        returnedQuantity: item.returnedQuantity.toFixed(1),
+        conversionFactor: item.conversionFactor.toFixed(1),
+        baseQuantity: item.baseQuantity.toFixed(1),
+        unitCost: item.unitCost.toFixed(2),
+        taxAmount: item.taxAmount.toFixed(2),
+        lineTotal: item.lineTotal.toFixed(2),
       })),
+      goodsReceipts: row.goodsReceipts.map(mapGoodsReceipt),
+      supplierInvoices: row.supplierInvoices.map(mapSupplierInvoice),
       payments: row.payments.map((payment) => ({
         id: payment.id,
         tenantId: payment.tenantId,
         purchaseId: payment.purchaseId,
         supplierId: payment.supplierId,
+        supplierInvoiceId: payment.supplierInvoiceId,
         paymentMethod: payment.paymentMethod,
-        amount: payment.amount.toFixed(4),
+        amount: payment.amount.toFixed(2),
         paidAt: payment.paidAt,
         referenceNo: payment.referenceNo,
         notes: payment.notes,
@@ -187,6 +425,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         createdById: payment.createdById,
         createdAt: payment.createdAt,
       })),
+      returns: row.returns.map(mapPurchaseReturn),
     };
   }
 
@@ -260,7 +499,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         productId: product.id,
         unitId: conversion.unitId,
         unitAllowsDecimal: conversion.unit.allowsDecimal,
-        conversionFactor: conversion.factorToBase.toFixed(4),
+        conversionFactor: conversion.factorToBase.toFixed(1),
       });
     }
 
@@ -312,7 +551,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         discountAmount: input.discountAmount,
         taxTotal: input.taxTotal,
         totalAmount: input.totalAmount,
-        paidAmount: "0.0000",
+        paidAmount: "0.00",
         outstandingAmount: input.outstandingAmount,
         notes: input.notes,
         createdById: input.createdById,
@@ -328,7 +567,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
           productId: item.productId,
           unitId: item.unitId,
           orderedQuantity: item.orderedQuantity,
-          receivedQuantity: "0.0000",
+          receivedQuantity: "0.0",
           conversionFactor: item.conversionFactor,
           baseQuantity: item.baseQuantity,
           unitCost: item.unitCost,
@@ -364,6 +603,8 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         discount_amount: Prisma.Decimal;
         total_amount: Prisma.Decimal;
         paid_amount: Prisma.Decimal;
+        returned_amount: Prisma.Decimal;
+        credited_amount: Prisma.Decimal;
         outstanding_amount: Prisma.Decimal;
       }>
     >`
@@ -376,6 +617,8 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         discount_amount,
         total_amount,
         paid_amount,
+        returned_amount,
+        credited_amount,
         outstanding_amount
       FROM business.purchases
       WHERE tenant_id = ${tenantId}::uuid
@@ -396,9 +639,12 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         allows_decimal: boolean;
         ordered_quantity: Prisma.Decimal;
         received_quantity: Prisma.Decimal;
+        returned_quantity: Prisma.Decimal;
         conversion_factor: Prisma.Decimal;
         base_quantity: Prisma.Decimal;
         unit_cost: Prisma.Decimal;
+        tax_amount: Prisma.Decimal;
+        line_total: Prisma.Decimal;
       }>
     >`
       SELECT
@@ -408,9 +654,12 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         u.allows_decimal,
         pi.ordered_quantity,
         pi.received_quantity,
+        pi.returned_quantity,
         pi.conversion_factor,
         pi.base_quantity,
-        pi.unit_cost
+        pi.unit_cost,
+        pi.tax_amount,
+        pi.line_total
       FROM business.purchase_items AS pi
       JOIN business.units AS u
         ON u.tenant_id = pi.tenant_id
@@ -426,40 +675,102 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       branchId: purchaseRow.branch_id,
       supplierId: purchaseRow.supplier_id,
       status: purchaseRow.status,
-      subtotal: new Prisma.Decimal(purchaseRow.subtotal).toFixed(4),
-      discountAmount: new Prisma.Decimal(purchaseRow.discount_amount).toFixed(4),
-      totalAmount: new Prisma.Decimal(purchaseRow.total_amount).toFixed(4),
-      paidAmount: new Prisma.Decimal(purchaseRow.paid_amount).toFixed(4),
-      outstandingAmount: new Prisma.Decimal(purchaseRow.outstanding_amount).toFixed(4),
+      subtotal: new Prisma.Decimal(purchaseRow.subtotal).toFixed(2),
+      discountAmount: new Prisma.Decimal(purchaseRow.discount_amount).toFixed(2),
+      totalAmount: new Prisma.Decimal(purchaseRow.total_amount).toFixed(2),
+      paidAmount: new Prisma.Decimal(purchaseRow.paid_amount).toFixed(2),
+      returnedAmount: new Prisma.Decimal(purchaseRow.returned_amount).toFixed(2),
+      creditedAmount: new Prisma.Decimal(purchaseRow.credited_amount).toFixed(2),
+      outstandingAmount: new Prisma.Decimal(purchaseRow.outstanding_amount).toFixed(2),
       items: itemRows.map((item) => ({
         id: item.id,
         productId: item.product_id,
         unitId: item.unit_id,
         unitAllowsDecimal: item.allows_decimal,
-        orderedQuantity: new Prisma.Decimal(item.ordered_quantity).toFixed(4),
-        receivedQuantity: new Prisma.Decimal(item.received_quantity).toFixed(4),
-        conversionFactor: new Prisma.Decimal(item.conversion_factor).toFixed(4),
-        baseQuantity: new Prisma.Decimal(item.base_quantity).toFixed(4),
-        unitCost: new Prisma.Decimal(item.unit_cost).toFixed(4),
+        orderedQuantity: new Prisma.Decimal(item.ordered_quantity).toFixed(1),
+        receivedQuantity: new Prisma.Decimal(item.received_quantity).toFixed(1),
+        returnedQuantity: new Prisma.Decimal(item.returned_quantity).toFixed(1),
+        conversionFactor: new Prisma.Decimal(item.conversion_factor).toFixed(1),
+        baseQuantity: new Prisma.Decimal(item.base_quantity).toFixed(1),
+        unitCost: new Prisma.Decimal(item.unit_cost).toFixed(2),
+        taxAmount: new Prisma.Decimal(item.tax_amount).toFixed(2),
+        lineTotal: new Prisma.Decimal(item.line_total).toFixed(2),
       })),
     };
   }
 
   async applyReceiveUpdate(input: {
+    readonly tenantId: string;
+    readonly branchId: string;
     readonly purchaseId: string;
+    readonly supplierId: string;
+    readonly goodsReceiptId: string;
+    readonly receiptNumber: string;
     readonly nextStatus: "PARTIALLY_RECEIVED" | "RECEIVED";
     readonly receivedAt: Date;
     readonly receivedById: string;
+    readonly notes: string | null;
+    readonly idempotencyKey: string;
     readonly itemUpdates: ReadonlyArray<{
+      readonly goodsReceiptItemId: string;
       readonly purchaseItemId: string;
+      readonly productId: string;
+      readonly unitId: string;
+      readonly receivedQuantity: string;
+      readonly conversionFactor: string;
+      readonly baseQuantity: string;
       readonly nextReceivedQuantity: string;
+      readonly unitCost: string;
+      readonly baseUnitCost: string;
+      readonly lineTotal: string;
     }>;
   }): Promise<PurchaseDetailRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
+    await tx.goodsReceipt.create({
+      data: {
+        id: input.goodsReceiptId,
+        tenantId: input.tenantId,
+        branchId: input.branchId,
+        purchaseId: input.purchaseId,
+        supplierId: input.supplierId,
+        receiptNumber: input.receiptNumber,
+        receivedAt: input.receivedAt,
+        receivedById: input.receivedById,
+        notes: input.notes,
+        idempotencyKey: input.idempotencyKey,
+      },
+    });
+
     for (const update of input.itemUpdates) {
+      await tx.goodsReceiptItem.create({
+        data: {
+          id: update.goodsReceiptItemId,
+          tenantId: input.tenantId,
+          goodsReceiptId: input.goodsReceiptId,
+          purchaseItemId: update.purchaseItemId,
+          productId: update.productId,
+          unitId: update.unitId,
+          receivedQuantity: update.receivedQuantity,
+          conversionFactor: update.conversionFactor,
+          baseQuantity: update.baseQuantity,
+          unitCost: update.unitCost,
+          baseUnitCost: update.baseUnitCost,
+          lineTotal: update.lineTotal,
+        },
+      });
+
       await tx.purchaseItem.update({
         where: { id: update.purchaseItemId },
         data: { receivedQuantity: update.nextReceivedQuantity },
+      });
+
+      await tx.supplierProduct.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          supplierId: input.supplierId,
+          productId: update.productId,
+        },
+        data: { lastPurchasePrice: update.baseUnitCost },
       });
     }
 
@@ -498,6 +809,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     readonly tenantId: string;
     readonly purchaseId: string;
     readonly supplierId: string;
+    readonly supplierInvoiceId: string | null;
     readonly paymentMethod: SupplierPaymentMethodValue;
     readonly amount: string;
     readonly paidAt: Date;
@@ -507,6 +819,12 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     readonly createdById: string;
     readonly nextPaidAmount: string;
     readonly nextOutstandingAmount: string;
+    readonly supplierInvoiceUpdate?: {
+      readonly id: string;
+      readonly nextPaidAmount: string;
+      readonly nextOutstandingAmount: string;
+      readonly nextStatus: "PARTIALLY_PAID" | "PAID";
+    } | null;
   }): Promise<PurchaseDetailRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     try {
@@ -516,6 +834,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
           tenantId: input.tenantId,
           purchaseId: input.purchaseId,
           supplierId: input.supplierId,
+          supplierInvoiceId: input.supplierInvoiceId,
           paymentMethod: input.paymentMethod,
           amount: input.amount,
           paidAt: input.paidAt,
@@ -535,6 +854,17 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       throw error;
     }
 
+    if (input.supplierInvoiceUpdate) {
+      await tx.supplierInvoice.update({
+        where: { id: input.supplierInvoiceUpdate.id },
+        data: {
+          paidAmount: input.supplierInvoiceUpdate.nextPaidAmount,
+          outstandingAmount: input.supplierInvoiceUpdate.nextOutstandingAmount,
+          status: input.supplierInvoiceUpdate.nextStatus,
+        },
+      });
+    }
+
     await tx.purchase.update({
       where: { id: input.purchaseId },
       data: {
@@ -548,5 +878,425 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       throw new Error("Paid purchase order could not be reloaded.");
     }
     return detail;
+  }
+
+  async listGoodsReceipts(filter: ListGoodsReceiptsFilter): Promise<{
+    readonly items: readonly GoodsReceiptRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
+    const search = filter.search?.trim();
+
+    const where: Prisma.GoodsReceiptWhereInput = {
+      ...(branchWhere ? { branchId: branchWhere } : {}),
+      ...(filter.supplierId ? { supplierId: filter.supplierId } : {}),
+      ...(filter.purchaseId ? { purchaseId: filter.purchaseId } : {}),
+      ...(search
+        ? {
+            OR: [
+              { receiptNumber: { contains: search, mode: "insensitive" } },
+              { purchase: { purchaseNumber: { contains: search, mode: "insensitive" } } },
+              { supplier: { name: { contains: search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    const totalItems = await tx.goodsReceipt.count({ where });
+    const rows = await tx.goodsReceipt.findMany({
+      where,
+      include: {
+        branch: { select: { code: true, name: true } },
+        supplier: { select: { code: true, name: true } },
+        purchase: { select: { purchaseNumber: true } },
+        items: {
+          include: {
+            product: { select: { sku: true, name: true } },
+            unit: { select: { code: true } },
+          },
+          orderBy: [{ id: "asc" }],
+        },
+      },
+      orderBy: [{ receivedAt: filter.sortOrder === "asc" ? "asc" : "desc" }, { createdAt: "desc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+
+    return {
+      items: rows.map(mapGoodsReceipt),
+      totalItems,
+    };
+  }
+
+  async findGoodsReceiptById(id: string): Promise<GoodsReceiptRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.goodsReceipt.findUnique({
+      where: { id },
+      include: {
+        branch: { select: { code: true, name: true } },
+        supplier: { select: { code: true, name: true } },
+        purchase: { select: { purchaseNumber: true } },
+        items: {
+          include: {
+            product: { select: { sku: true, name: true } },
+            unit: { select: { code: true } },
+          },
+          orderBy: [{ id: "asc" }],
+        },
+      },
+    });
+    return row ? mapGoodsReceipt(row) : null;
+  }
+
+  async listSupplierInvoices(filter: ListSupplierInvoicesFilter): Promise<{
+    readonly items: readonly SupplierInvoiceRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
+    const search = filter.search?.trim();
+
+    const where: Prisma.SupplierInvoiceWhereInput = {
+      ...(branchWhere ? { branchId: branchWhere } : {}),
+      ...(filter.supplierId ? { supplierId: filter.supplierId } : {}),
+      ...(filter.purchaseId ? { purchaseId: filter.purchaseId } : {}),
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(search
+        ? {
+            OR: [
+              { invoiceNumber: { contains: search, mode: "insensitive" } },
+              { supplierReferenceNo: { contains: search, mode: "insensitive" } },
+              { purchase: { purchaseNumber: { contains: search, mode: "insensitive" } } },
+              { supplier: { name: { contains: search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    const totalItems = await tx.supplierInvoice.count({ where });
+    const rows = await tx.supplierInvoice.findMany({
+      where,
+      include: {
+        branch: { select: { code: true, name: true } },
+        supplier: { select: { code: true, name: true } },
+        purchase: { select: { purchaseNumber: true } },
+      },
+      orderBy: [
+        { invoiceDate: filter.sortOrder === "asc" ? "asc" : "desc" },
+        { createdAt: "desc" },
+      ],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+
+    return {
+      items: rows.map(mapSupplierInvoice),
+      totalItems,
+    };
+  }
+
+  async findSupplierInvoiceById(id: string): Promise<SupplierInvoiceRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.supplierInvoice.findUnique({
+      where: { id },
+      include: {
+        branch: { select: { code: true, name: true } },
+        supplier: { select: { code: true, name: true } },
+        purchase: { select: { purchaseNumber: true } },
+      },
+    });
+    return row ? mapSupplierInvoice(row) : null;
+  }
+
+  async lockSupplierInvoiceForMutation(
+    tenantId: string,
+    supplierInvoiceId: string,
+  ): Promise<
+    | (LockedSupplierInvoiceState & {
+        readonly branchId: string;
+        readonly purchaseId: string;
+        readonly supplierId: string;
+      })
+    | null
+  > {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        branch_id: string;
+        purchase_id: string;
+        supplier_id: string;
+        status: LockedSupplierInvoiceState["status"];
+        total_amount: Prisma.Decimal;
+        paid_amount: Prisma.Decimal;
+        credited_amount: Prisma.Decimal;
+        outstanding_amount: Prisma.Decimal;
+      }>
+    >`
+      SELECT
+        id,
+        branch_id,
+        purchase_id,
+        supplier_id,
+        status,
+        total_amount,
+        paid_amount,
+        credited_amount,
+        outstanding_amount
+      FROM business.supplier_invoices
+      WHERE tenant_id = ${tenantId}::uuid
+        AND id = ${supplierInvoiceId}::uuid
+      FOR UPDATE
+    `;
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+    return {
+      id: row.id,
+      branchId: row.branch_id,
+      purchaseId: row.purchase_id,
+      supplierId: row.supplier_id,
+      status: row.status,
+      totalAmount: new Prisma.Decimal(row.total_amount).toFixed(2),
+      paidAmount: new Prisma.Decimal(row.paid_amount).toFixed(2),
+      creditedAmount: new Prisma.Decimal(row.credited_amount).toFixed(2),
+      outstandingAmount: new Prisma.Decimal(row.outstanding_amount).toFixed(2),
+    };
+  }
+
+  async sumNonVoidedInvoicesForPurchase(purchaseId: string): Promise<string> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const agg = await tx.supplierInvoice.aggregate({
+      where: {
+        purchaseId,
+        status: { not: "VOIDED" },
+      },
+      _sum: { totalAmount: true },
+    });
+    return (agg._sum.totalAmount ?? new Prisma.Decimal(0)).toFixed(2);
+  }
+
+  async goodsReceiptBelongsToPurchase(
+    goodsReceiptId: string,
+    purchaseId: string,
+  ): Promise<boolean> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.goodsReceipt.findUnique({
+      where: { id: goodsReceiptId },
+      select: { purchaseId: true },
+    });
+    return row !== null && row.purchaseId === purchaseId;
+  }
+
+  async createSupplierInvoice(input: {
+    readonly id: string;
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly supplierId: string;
+    readonly purchaseId: string;
+    readonly goodsReceiptId: string | null;
+    readonly invoiceNumber: string;
+    readonly supplierReferenceNo: string | null;
+    readonly invoiceDate: Date;
+    readonly dueDate: Date | null;
+    readonly subtotal: string;
+    readonly discountAmount: string;
+    readonly taxTotal: string;
+    readonly totalAmount: string;
+    readonly outstandingAmount: string;
+    readonly notes: string | null;
+    readonly idempotencyKey: string;
+    readonly createdById: string;
+  }): Promise<SupplierInvoiceRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.supplierInvoice.create({
+      data: {
+        id: input.id,
+        tenantId: input.tenantId,
+        branchId: input.branchId,
+        supplierId: input.supplierId,
+        purchaseId: input.purchaseId,
+        goodsReceiptId: input.goodsReceiptId,
+        invoiceNumber: input.invoiceNumber,
+        supplierReferenceNo: input.supplierReferenceNo,
+        status: "OPEN",
+        invoiceDate: input.invoiceDate,
+        dueDate: input.dueDate,
+        subtotal: input.subtotal,
+        discountAmount: input.discountAmount,
+        taxTotal: input.taxTotal,
+        totalAmount: input.totalAmount,
+        paidAmount: "0.00",
+        creditedAmount: "0.00",
+        outstandingAmount: input.outstandingAmount,
+        notes: input.notes,
+        idempotencyKey: input.idempotencyKey,
+        createdById: input.createdById,
+      },
+    });
+
+    const created = await this.findSupplierInvoiceById(input.id);
+    if (!created) {
+      throw new Error("Created supplier invoice could not be reloaded.");
+    }
+    return created;
+  }
+
+  async voidSupplierInvoice(id: string): Promise<SupplierInvoiceRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.supplierInvoice.update({
+      where: { id },
+      data: {
+        status: "VOIDED",
+        outstandingAmount: "0.00",
+      },
+    });
+    const updated = await this.findSupplierInvoiceById(id);
+    if (!updated) {
+      throw new Error("Voided supplier invoice could not be reloaded.");
+    }
+    return updated;
+  }
+
+  async createPurchaseReturnAndUpdateBalances(input: {
+    readonly returnId: string;
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly purchaseId: string;
+    readonly supplierId: string;
+    readonly supplierInvoiceId: string | null;
+    readonly returnNumber: string;
+    readonly reason: string;
+    readonly returnedAt: Date;
+    readonly totalReturnAmount: string;
+    readonly apCreditApplied: string;
+    readonly refundDueAmount: string;
+    readonly idempotencyKey: string;
+    readonly createdById: string;
+    readonly nextPurchaseReturnedAmount: string;
+    readonly nextPurchaseCreditedAmount: string;
+    readonly nextPurchaseOutstandingAmount: string;
+    readonly invoiceCreditUpdate: {
+      readonly supplierInvoiceId: string;
+      readonly nextCreditedAmount: string;
+      readonly nextOutstandingAmount: string;
+      readonly nextStatus: "OPEN" | "PARTIALLY_PAID" | "PAID";
+    } | null;
+    readonly items: ReadonlyArray<{
+      readonly id: string;
+      readonly purchaseItemId: string;
+      readonly productId: string;
+      readonly unitId: string;
+      readonly quantity: string;
+      readonly conversionFactor: string;
+      readonly baseQuantity: string;
+      readonly nextReturnedQuantity: string;
+      readonly unitCost: string;
+      readonly baseUnitCost: string;
+      readonly taxRefundAmount: string;
+      readonly lineTotal: string;
+    }>;
+  }): Promise<PurchaseReturnRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.purchaseReturn.create({
+      data: {
+        id: input.returnId,
+        tenantId: input.tenantId,
+        branchId: input.branchId,
+        purchaseId: input.purchaseId,
+        supplierId: input.supplierId,
+        supplierInvoiceId: input.supplierInvoiceId,
+        returnNumber: input.returnNumber,
+        reason: input.reason,
+        returnedAt: input.returnedAt,
+        totalReturnAmount: input.totalReturnAmount,
+        apCreditApplied: input.apCreditApplied,
+        refundDueAmount: input.refundDueAmount,
+        idempotencyKey: input.idempotencyKey,
+        createdById: input.createdById,
+      },
+    });
+
+    for (const item of input.items) {
+      await tx.purchaseReturnItem.create({
+        data: {
+          id: item.id,
+          tenantId: input.tenantId,
+          purchaseReturnId: input.returnId,
+          purchaseItemId: item.purchaseItemId,
+          productId: item.productId,
+          unitId: item.unitId,
+          quantity: item.quantity,
+          conversionFactor: item.conversionFactor,
+          baseQuantity: item.baseQuantity,
+          unitCost: item.unitCost,
+          baseUnitCost: item.baseUnitCost,
+          taxRefundAmount: item.taxRefundAmount,
+          lineTotal: item.lineTotal,
+        },
+      });
+
+      await tx.purchaseItem.update({
+        where: { id: item.purchaseItemId },
+        data: { returnedQuantity: item.nextReturnedQuantity },
+      });
+    }
+
+    if (input.invoiceCreditUpdate) {
+      await tx.supplierInvoice.update({
+        where: { id: input.invoiceCreditUpdate.supplierInvoiceId },
+        data: {
+          creditedAmount: input.invoiceCreditUpdate.nextCreditedAmount,
+          outstandingAmount: input.invoiceCreditUpdate.nextOutstandingAmount,
+          status: input.invoiceCreditUpdate.nextStatus,
+        },
+      });
+    }
+
+    await tx.purchase.update({
+      where: { id: input.purchaseId },
+      data: {
+        returnedAmount: input.nextPurchaseReturnedAmount,
+        creditedAmount: input.nextPurchaseCreditedAmount,
+        outstandingAmount: input.nextPurchaseOutstandingAmount,
+      },
+    });
+
+    const created = await tx.purchaseReturn.findUnique({
+      where: { id: input.returnId },
+      include: {
+        items: {
+          include: {
+            product: { select: { sku: true, name: true } },
+            unit: { select: { code: true } },
+          },
+          orderBy: [{ id: "asc" }],
+        },
+      },
+    });
+    if (!created) {
+      throw new Error("Created purchase return could not be reloaded.");
+    }
+    return mapPurchaseReturn(created);
+  }
+
+  async listPurchaseReturns(purchaseId: string): Promise<readonly PurchaseReturnRecord[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.purchaseReturn.findMany({
+      where: { purchaseId },
+      include: {
+        items: {
+          include: {
+            product: { select: { sku: true, name: true } },
+            unit: { select: { code: true } },
+          },
+          orderBy: [{ id: "asc" }],
+        },
+      },
+      orderBy: [{ returnedAt: "desc" }, { createdAt: "desc" }],
+    });
+    return rows.map(mapPurchaseReturn);
   }
 }

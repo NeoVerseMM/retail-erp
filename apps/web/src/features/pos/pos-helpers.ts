@@ -1,4 +1,11 @@
-import { addMoney, multiplyMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
+import {
+  addMoney,
+  MONEY_SCALE,
+  multiplyMoney,
+  QUANTITY_SCALE,
+  subtractMoney,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 
 export type CartTotalsDisplayState =
   "empty" | "calculating" | "uncalculated" | "stale" | "calculated";
@@ -38,7 +45,9 @@ export function deriveCartTotalsState(params: {
 export function stepQuantity(rawQty: string, delta: 1 | -1): string {
   try {
     const updated =
-      delta === 1 ? addMoney(rawQty || "0", "1", 4) : subtractMoney(rawQty || "0", "1", 4);
+      delta === 1
+        ? addMoney(rawQty || "0", "1", QUANTITY_SCALE)
+        : subtractMoney(rawQty || "0", "1", QUANTITY_SCALE);
     const dec = toDecimal(updated);
     if (dec.lte(0)) {
       return "1";
@@ -106,11 +115,10 @@ export function resolveProductUnitPrice(
       return conversion.defaultUnitPrice.trim();
     }
     try {
-      return multiplyMoney(product.defaultSellingPrice, conversion.factorToBase, 4);
+      return multiplyMoney(product.defaultSellingPrice, conversion.factorToBase, MONEY_SCALE);
     } catch {
       return product.defaultSellingPrice;
     }
   }
   return product.defaultSellingPrice;
 }
-

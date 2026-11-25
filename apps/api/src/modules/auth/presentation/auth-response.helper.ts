@@ -51,6 +51,7 @@ export function toAuthTenantDto(tenant: AuthTenantSummary | null): AuthTenantDto
   return {
     id: tenant.id,
     slug: tenant.slug,
+    domainCode: tenant.domainCode,
     name: tenant.name,
     nameSecondary: tenant.nameSecondary ?? null,
     status: tenant.status,
@@ -67,6 +68,7 @@ export function toStaffMembershipDto(membership: StaffMembershipSummary): StaffM
     membershipId: membership.membershipId,
     tenantId: membership.tenantId,
     tenantSlug: membership.tenantSlug,
+    tenantDomainCode: membership.tenantDomainCode,
     tenantName: membership.tenantName,
     tenantNameSecondary: membership.tenantNameSecondary ?? null,
     tenantStatus: membership.tenantStatus,
@@ -92,7 +94,6 @@ export function toAuthSessionResponse(
     expiresInSeconds: session.expiresInSeconds,
     audience: session.audience,
     actorType: session.actorType,
-    requiresTenantSelection: session.requiresTenantSelection,
     user: session.user,
     tenant: toAuthTenantDto(session.tenant),
     customer: session.customer,

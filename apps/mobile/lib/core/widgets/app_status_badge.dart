@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_l10n.dart';
-import '../preferences/preferences_models.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
@@ -88,24 +87,6 @@ class AppStatusBadge extends StatelessWidget {
     icon: Icons.warning_amber_rounded,
     tone: AppStatusTone.warning,
   );
-
-  factory AppStatusBadge.workspaceMode(AppWorkspaceMode mode) => switch (mode) {
-    AppWorkspaceMode.live => const AppStatusBadge(
-      label: 'LIVE',
-      icon: Icons.verified_outlined,
-      tone: AppStatusTone.success,
-    ),
-    AppWorkspaceMode.uat => const AppStatusBadge(
-      label: 'UAT',
-      icon: Icons.science_outlined,
-      tone: AppStatusTone.info,
-    ),
-    AppWorkspaceMode.demo => const AppStatusBadge(
-      label: 'DEMO',
-      icon: Icons.auto_awesome_outlined,
-      tone: AppStatusTone.warning,
-    ),
-  };
 
   @override
   Widget build(BuildContext context) {

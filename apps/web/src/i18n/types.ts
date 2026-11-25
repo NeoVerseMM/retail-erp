@@ -100,6 +100,9 @@ export interface ErpDictionary {
     readonly adminCardDesc: string;
     readonly staffCardTitle: string;
     readonly staffCardDesc: string;
+    readonly domainCodeLabel: string;
+    readonly domainCodePlaceholder: string;
+    readonly domainCodeHint: string;
     readonly workEmailLabel: string;
     readonly workEmailHint: string;
     readonly passwordLabel: string;
@@ -119,6 +122,8 @@ export interface ErpDictionary {
     readonly workspaceErrorTitle: string;
     readonly openWorkspace: string;
     readonly suspendedStatus: string;
+    readonly domainCodeRequiredError: string;
+    readonly domainCodeInvalidError: string;
     readonly emailRequiredError: string;
     readonly emailInvalidError: string;
     readonly passwordMinError: string;

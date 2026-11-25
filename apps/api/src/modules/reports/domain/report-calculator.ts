@@ -144,19 +144,19 @@ export function classifyAgingBucket(
 
 function emptyBuckets(): Record<AgingBucketKey, string> {
   return {
-    current: "0.0000",
-    days1To30: "0.0000",
-    days31To60: "0.0000",
-    days61To90: "0.0000",
-    days90Plus: "0.0000",
+    current: "0.00",
+    days1To30: "0.00",
+    days31To60: "0.00",
+    days61To90: "0.00",
+    days90Plus: "0.00",
   };
 }
 
 function finalizeBuckets(raw: Record<AgingBucketKey, string>): AgingBuckets {
   const total = addMoney(
-    addMoney(raw.current, raw.days1To30, 4),
-    addMoney(raw.days31To60, addMoney(raw.days61To90, raw.days90Plus, 4), 4),
-    4,
+    addMoney(raw.current, raw.days1To30, 2),
+    addMoney(raw.days31To60, addMoney(raw.days61To90, raw.days90Plus, 2), 2),
+    2,
   );
   return {
     current: raw.current,
@@ -173,23 +173,23 @@ export function computeSalesSummaryReport(
   fromDate: string,
   toDate: string,
 ) {
-  const preTaxSales = subtractMoney(data.liveInvoices.subtotal, data.liveInvoices.discountTotal, 4);
+  const preTaxSales = subtractMoney(data.liveInvoices.subtotal, data.liveInvoices.discountTotal, 2);
   const preTaxReturns = subtractMoney(
     data.returnsSummary.totalRefundAmount,
     data.returnsSummary.taxRefundAmount,
-    4,
+    2,
   );
-  const netRevenueExTax = subtractMoney(preTaxSales, preTaxReturns, 4);
+  const netRevenueExTax = subtractMoney(preTaxSales, preTaxReturns, 2);
   const netSalesTotal = subtractMoney(
     data.liveInvoices.grandTotal,
     data.returnsSummary.totalRefundAmount,
-    4,
+    2,
   );
   const netCogs = roundMoney(
     Decimal.max(new Decimal("0"), toDecimal(data.grossCogs).minus(toDecimal(data.returnedCogs))),
-    4,
+    2,
   );
-  const grossProfit = subtractMoney(netRevenueExTax, netCogs, 4);
+  const grossProfit = subtractMoney(netRevenueExTax, netCogs, 2);
   const grossMarginPercent = toDecimal(netRevenueExTax).gt(0)
     ? roundMoney(toDecimal(grossProfit).times(100).div(toDecimal(netRevenueExTax)), 2)
     : "0.00";
@@ -201,19 +201,19 @@ export function computeSalesSummaryReport(
   for (const s of data.dailySalesRows) {
     dayMap.set(s.day, {
       salesTotal: s.salesTotal,
-      returnsTotal: "0.0000",
+      returnsTotal: "0.00",
       invoiceCount: s.invoiceCount,
     });
   }
   for (const r of data.dailyReturnRows) {
     const prev = dayMap.get(r.day) ?? {
-      salesTotal: "0.0000",
-      returnsTotal: "0.0000",
+      salesTotal: "0.00",
+      returnsTotal: "0.00",
       invoiceCount: 0,
     };
     dayMap.set(r.day, {
       ...prev,
-      returnsTotal: addMoney(prev.returnsTotal, r.returnsTotal, 4),
+      returnsTotal: addMoney(prev.returnsTotal, r.returnsTotal, 2),
     });
   }
 
@@ -222,9 +222,9 @@ export function computeSalesSummaryReport(
     .map(([date, vals]) => ({
       date,
       invoiceCount: vals.invoiceCount,
-      salesTotal: roundMoney(vals.salesTotal, 4),
-      returnsTotal: roundMoney(vals.returnsTotal, 4),
-      netSalesTotal: subtractMoney(vals.salesTotal, vals.returnsTotal, 4),
+      salesTotal: roundMoney(vals.salesTotal, 2),
+      returnsTotal: roundMoney(vals.returnsTotal, 2),
+      netSalesTotal: subtractMoney(vals.salesTotal, vals.returnsTotal, 2),
     }));
 
   const topProducts = data.productSalesRows
@@ -234,9 +234,9 @@ export function computeSalesSummaryReport(
       productName: row.productName,
       netBaseQuantity: roundQuantity(
         toDecimal(row.baseQuantitySold).minus(toDecimal(row.baseQuantityReturned)),
-        4,
+        1,
       ),
-      netSalesAmount: subtractMoney(row.grossAmount, row.returnedAmount, 4),
+      netSalesAmount: subtractMoney(row.grossAmount, row.returnedAmount, 2),
     }))
     .sort((a, b) => toDecimal(b.netSalesAmount).comparedTo(toDecimal(a.netSalesAmount)))
     .slice(0, 10);
@@ -271,8 +271,8 @@ export function computeSalesSummaryReport(
 
 export function computeInventoryValuationItems(rows: readonly InventoryValuationRow[]) {
   return rows.map((row) => {
-    const availableQuantity = subtractMoney(row.quantityOnHand, row.reservedQuantity, 4);
-    const stockValue = multiplyMoney(row.quantityOnHand, row.averageCost, 4);
+    const availableQuantity = subtractMoney(row.quantityOnHand, row.reservedQuantity, 1);
+    const stockValue = multiplyMoney(row.quantityOnHand, row.averageCost, 2);
     const qtyDec = toDecimal(row.quantityOnHand);
     const reorderDec = toDecimal(row.reorderLevel);
     const isLowStock = reorderDec.gt(0) ? qtyDec.lte(reorderDec) : qtyDec.lte(0);
@@ -286,13 +286,13 @@ export function computeInventoryValuationItems(rows: readonly InventoryValuation
 }
 
 export function computeInventoryValuationSummary(rows: readonly InventoryValuationRow[]) {
-  let totalQuantityOnHand = "0.0000";
-  let totalInventoryValue = "0.0000";
+  let totalQuantityOnHand = "0.0";
+  let totalInventoryValue = "0.00";
   let lowStockCount = 0;
 
   for (const item of computeInventoryValuationItems(rows)) {
-    totalQuantityOnHand = addMoney(totalQuantityOnHand, item.quantityOnHand, 4);
-    totalInventoryValue = addMoney(totalInventoryValue, item.stockValue, 4);
+    totalQuantityOnHand = addMoney(totalQuantityOnHand, item.quantityOnHand, 1);
+    totalInventoryValue = addMoney(totalInventoryValue, item.stockValue, 2);
     if (item.isLowStock) {
       lowStockCount += 1;
     }
@@ -329,7 +329,7 @@ export function computeArAgingReport(input: {
 
   for (const row of input.rows) {
     const bucket = classifyAgingBucket(row.dueAt, row.issuedAt, input.asOf);
-    summaryBuckets[bucket] = addMoney(summaryBuckets[bucket], row.outstandingAmount, 4);
+    summaryBuckets[bucket] = addMoney(summaryBuckets[bucket], row.outstandingAmount, 2);
 
     let entry = byCustomer.get(row.customerId);
     if (!entry) {
@@ -345,7 +345,7 @@ export function computeArAgingReport(input: {
       byCustomer.set(row.customerId, entry);
     }
     entry.openInvoiceCount += 1;
-    entry.buckets[bucket] = addMoney(entry.buckets[bucket], row.outstandingAmount, 4);
+    entry.buckets[bucket] = addMoney(entry.buckets[bucket], row.outstandingAmount, 2);
   }
 
   const customers = [...byCustomer.values()]
@@ -393,7 +393,7 @@ export function computeApAgingReport(input: {
     const effectiveDue =
       row.dueAt ?? new Date(row.purchasedAt.getTime() + Math.max(0, row.paymentTermsDays) * DAY_MS);
     const bucket = classifyAgingBucket(effectiveDue, row.purchasedAt, input.asOf);
-    summaryBuckets[bucket] = addMoney(summaryBuckets[bucket], row.outstandingAmount, 4);
+    summaryBuckets[bucket] = addMoney(summaryBuckets[bucket], row.outstandingAmount, 2);
 
     let entry = bySupplier.get(row.supplierId);
     if (!entry) {
@@ -408,7 +408,7 @@ export function computeApAgingReport(input: {
       bySupplier.set(row.supplierId, entry);
     }
     entry.openPurchaseCount += 1;
-    entry.buckets[bucket] = addMoney(entry.buckets[bucket], row.outstandingAmount, 4);
+    entry.buckets[bucket] = addMoney(entry.buckets[bucket], row.outstandingAmount, 2);
   }
 
   const suppliers = [...bySupplier.values()]
@@ -467,7 +467,7 @@ export function computeLoyaltyReport(
   toDate: string,
 ) {
   const ratio = data.activeProgram?.pointsCurrencyRatio ?? "0.0000";
-  const estimatedNetLiabilityAmount = multiplyMoney(data.totalPositivePoints, ratio, 4);
+  const estimatedNetLiabilityAmount = multiplyMoney(data.totalPositivePoints, ratio, 2);
 
   let earnedPoints = "0.0000";
   let redeemedPoints = "0.0000";
@@ -542,46 +542,46 @@ export function computeDashboardSummary(
   const netSales = subtractMoney(
     data.liveInvoices.grandTotal,
     data.returnsSummary.totalRefundAmount,
-    4,
+    2,
   );
-  const preTaxSales = subtractMoney(data.liveInvoices.subtotal, data.liveInvoices.discountTotal, 4);
+  const preTaxSales = subtractMoney(data.liveInvoices.subtotal, data.liveInvoices.discountTotal, 2);
   const preTaxReturns = subtractMoney(
     data.returnsSummary.totalRefundAmount,
     data.returnsSummary.taxRefundAmount,
-    4,
+    2,
   );
-  const netRevenueExTax = subtractMoney(preTaxSales, preTaxReturns, 4);
+  const netRevenueExTax = subtractMoney(preTaxSales, preTaxReturns, 2);
   const netCogs = roundMoney(
     Decimal.max(new Decimal("0"), toDecimal(data.grossCogs).minus(toDecimal(data.returnedCogs))),
-    4,
+    2,
   );
-  const estimatedGrossProfit = subtractMoney(netRevenueExTax, netCogs, 4);
+  const estimatedGrossProfit = subtractMoney(netRevenueExTax, netCogs, 2);
   const grossMarginPercent = toDecimal(netRevenueExTax).gt(0)
     ? roundMoney(toDecimal(estimatedGrossProfit).times(100).div(toDecimal(netRevenueExTax)), 2)
     : "0.00";
 
   const salesByDay = new Map<string, string>();
   for (const row of data.dailySalesRows) {
-    salesByDay.set(row.day, addMoney(salesByDay.get(row.day) ?? "0", row.salesTotal, 4));
+    salesByDay.set(row.day, addMoney(salesByDay.get(row.day) ?? "0", row.salesTotal, 2));
   }
   const returnsByDay = new Map<string, string>();
   for (const row of data.dailyReturnRows) {
-    returnsByDay.set(row.day, addMoney(returnsByDay.get(row.day) ?? "0", row.returnsTotal, 4));
+    returnsByDay.set(row.day, addMoney(returnsByDay.get(row.day) ?? "0", row.returnsTotal, 2));
   }
   const paymentsByDay = new Map<string, string>();
   for (const row of data.dailyPaymentRows) {
-    paymentsByDay.set(row.day, addMoney(paymentsByDay.get(row.day) ?? "0", row.amountTotal, 4));
+    paymentsByDay.set(row.day, addMoney(paymentsByDay.get(row.day) ?? "0", row.amountTotal, 2));
   }
   const expensesByDay = new Map<string, string>();
   for (const row of data.dailyExpenseRows) {
-    expensesByDay.set(row.day, addMoney(expensesByDay.get(row.day) ?? "0", row.amountTotal, 4));
+    expensesByDay.set(row.day, addMoney(expensesByDay.get(row.day) ?? "0", row.amountTotal, 2));
   }
 
   const dailyTrend = buildUtcDateSeries(fromDate, toDate).map((date) => ({
     date,
-    netSales: subtractMoney(salesByDay.get(date) ?? "0", returnsByDay.get(date) ?? "0", 4),
-    collectedPayments: roundMoney(paymentsByDay.get(date) ?? "0", 4),
-    expenses: roundMoney(expensesByDay.get(date) ?? "0", 4),
+    netSales: subtractMoney(salesByDay.get(date) ?? "0", returnsByDay.get(date) ?? "0", 2),
+    collectedPayments: roundMoney(paymentsByDay.get(date) ?? "0", 2),
+    expenses: roundMoney(expensesByDay.get(date) ?? "0", 2),
   }));
 
   const topProducts = data.topProductSalesRows
@@ -596,9 +596,9 @@ export function computeDashboardSummary(
           new Decimal("0"),
           toDecimal(row.quantitySold).minus(toDecimal(row.quantityReturned)),
         ),
-        4,
+        1,
       ),
-      netRevenue: subtractMoney(row.grossRevenue, row.returnedRevenue, 4),
+      netRevenue: subtractMoney(row.grossRevenue, row.returnedRevenue, 2),
     }))
     .filter((row) => toDecimal(row.netRevenue).gt(0) || toDecimal(row.quantitySold).gt(0))
     .sort((a, b) => {
@@ -623,21 +623,21 @@ export function computeDashboardSummary(
     kpis: {
       netSales,
       invoiceCount: data.liveInvoices.invoiceCount,
-      collectedPayments: roundMoney(data.collectedPaymentsTotal, 4),
-      outstandingAr: roundMoney(data.outstandingAr, 4),
+      collectedPayments: roundMoney(data.collectedPaymentsTotal, 2),
+      outstandingAr: roundMoney(data.outstandingAr, 2),
       overdueInvoiceCount: data.overdueInvoiceCount,
-      outstandingAp: roundMoney(data.outstandingAp, 4),
-      operatingExpenses: roundMoney(data.operatingExpensesTotal, 4),
+      outstandingAp: roundMoney(data.outstandingAp, 2),
+      operatingExpenses: roundMoney(data.operatingExpensesTotal, 2),
       estimatedGrossProfit,
       grossMarginPercent,
-      inventoryWacValue: roundMoney(data.inventoryWacValue, 4),
+      inventoryWacValue: roundMoney(data.inventoryWacValue, 2),
       lowStockCount: data.lowStockCount,
       pendingPurchaseCount: data.pendingPurchaseCount,
     },
     dailyTrend,
     paymentMix: data.paymentMix.map((p) => ({
       method: p.method,
-      amount: roundMoney(p.amount, 4),
+      amount: roundMoney(p.amount, 2),
       count: p.count,
     })),
     topProducts,
@@ -648,8 +648,8 @@ export function computeDashboardSummary(
       sku: item.sku,
       name: item.name,
       nameSecondary: item.nameSecondary,
-      quantityOnHand: roundQuantity(item.quantityOnHand, 4),
-      reorderLevel: roundQuantity(item.reorderLevel, 4),
+      quantityOnHand: roundQuantity(item.quantityOnHand, 1),
+      reorderLevel: roundQuantity(item.reorderLevel, 1),
     })),
     recentInvoices: data.recentInvoices.map((inv) => ({
       id: inv.id,
@@ -657,8 +657,8 @@ export function computeDashboardSummary(
       customerName: inv.customerName,
       customerNameSecondary: inv.customerNameSecondary,
       issuedAt: inv.issuedAt.toISOString(),
-      grandTotal: roundMoney(inv.grandTotal, 4),
-      outstandingAmount: roundMoney(inv.outstandingAmount, 4),
+      grandTotal: roundMoney(inv.grandTotal, 2),
+      outstandingAmount: roundMoney(inv.outstandingAmount, 2),
       status: inv.status,
     })),
   };

@@ -9,10 +9,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import type {
-  PreTenantStaffPrincipal,
-  StaffTenantContext,
-} from "../../../common/domain/tenant-context.js";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import {
   CurrentPrincipal,
   RequireAudience,
@@ -23,7 +20,7 @@ import { AcceptStaffInvitationDto, AcceptStaffInvitationResponseDto } from "./us
 
 @ApiTags("Authentication & Sessions")
 @ApiBearerAuth()
-@RequireAudience("STAFF", "PRE_TENANT_STAFF")
+@RequireAudience("STAFF")
 @Controller("auth/staff")
 export class StaffInvitationsAuthController {
   constructor(private readonly usersService: UsersService) {}
@@ -39,7 +36,7 @@ export class StaffInvitationsAuthController {
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
   async acceptInvitation(
-    @CurrentPrincipal() principal: StaffTenantContext | PreTenantStaffPrincipal,
+    @CurrentPrincipal() principal: StaffTenantContext,
     @Body() body: AcceptStaffInvitationDto,
   ): Promise<AcceptStaffInvitationResponseDto> {
     return this.usersService.acceptInvitation(principal, body.token);

@@ -18,7 +18,6 @@ import {
 } from "../../../common/domain/domain-error.js";
 import type {
   PlatformAdminPrincipal,
-  PreTenantStaffPrincipal,
   StaffTenantContext,
 } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
@@ -46,8 +45,7 @@ import {
   type ValidatedRoleDescriptor,
 } from "../domain/users.repository.js";
 
-export type UserSelfPrincipal =
-  StaffTenantContext | PreTenantStaffPrincipal | PlatformAdminPrincipal;
+export type UserSelfPrincipal = StaffTenantContext | PlatformAdminPrincipal;
 
 const INVITATION_TTL_HOURS = 72;
 
@@ -403,7 +401,7 @@ export class UsersService {
   }
 
   async acceptInvitation(
-    principal: StaffTenantContext | PreTenantStaffPrincipal,
+    principal: StaffTenantContext,
     rawToken: string,
   ): Promise<AcceptedInvitationResult> {
     const tokenHash = hashInvitationToken(rawToken);

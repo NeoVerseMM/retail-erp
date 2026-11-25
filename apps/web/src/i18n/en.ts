@@ -144,7 +144,7 @@ export const enDictionary: ErpDictionary = {
     expandSidebar: "Expand sidebar",
     commandPaletteButton: "Quick Search (⌘K)",
     commandPaletteTitle: "Quick Navigation & Actions",
-    commandPalettePlaceholder: "Search pages, layouts, themes, languages, or workspaces...",
+    commandPalettePlaceholder: "Search pages, layouts, themes, or languages...",
     commandPaletteEmpty: "No matching modules or actions.",
     commandPaletteHint: "Use ↑ ↓ arrows to navigate, Enter to open, Esc to close.",
     layoutLabel: "Layout",
@@ -193,6 +193,9 @@ export const enDictionary: ErpDictionary = {
     staffCardTitle: "Staff / Cashier Sign In",
     staffCardDesc:
       "Sign in with your counter staff account to open the POS register, look up customers, and print receipts.",
+    domainCodeLabel: "Domain code",
+    domainCodePlaceholder: "DUWUNSTAR",
+    domainCodeHint: "Enter your assigned shop domain code (e.g., DUWUNSTAR).",
     workEmailLabel: "Work email",
     workEmailHint: "Enter your registered shop email (e.g., owner@duwun-star.local).",
     passwordLabel: "Password",
@@ -213,6 +216,9 @@ export const enDictionary: ErpDictionary = {
     workspaceErrorTitle: "Workspace Error",
     openWorkspace: "Open",
     suspendedStatus: "Suspended",
+    domainCodeRequiredError: "Enter your shop domain code (e.g., DUWUNSTAR).",
+    domainCodeInvalidError:
+      "Domain code may contain letters, numbers, hyphens, and underscores (2-64 characters).",
     emailRequiredError: "Enter your shop work email address.",
     emailInvalidError: "Enter a valid email address (for example, owner@duwun-star.local).",
     passwordMinError: "Password must be at least 8 characters long.",

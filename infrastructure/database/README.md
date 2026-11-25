@@ -1,16 +1,18 @@
 # Database Infrastructure (`infrastructure/database`)
 
-## Environment Isolation (Shared-Database Multi-Tenancy)
+## Environment & Database Separation (`ADR-0012`)
 
-| Environment | Database Name        | Network / Credential Isolation                                              |
-| :---------- | :------------------- | :-------------------------------------------------------------------------- |
-| Development | `retail_erp_dev`     | Local Docker Compose or Homebrew PostgreSQL; synthetic test data only       |
-| Staging     | `retail_erp_staging` | Isolated cloud PostgreSQL instance; separate secrets & IAM boundary         |
-| Production  | `retail_erp_prod`    | Isolated cloud PostgreSQL instance; strict human-approved migrations & PITR |
+Duwun Star Retail ERP physically isolates **Platform** and **Business** databases across all environments:
 
-Dedicated customer databases and database-per-tenant setups are **prohibited**.
+| Environment     | Platform Database        | Business Database | Isolation & Credentials Boundary                                                 |
+| :-------------- | :----------------------- | :---------------- | :------------------------------------------------------------------------------- |
+| **Development** | `duwunstar_platform_dev` | `duwunstardev`    | Local Docker Compose or Homebrew PostgreSQL; synthetic dev data only             |
+| **UAT**         | `duwunstar_platform_uat` | `duwunstaruat`    | Isolated UAT instance; anonymized/test data; pre-prod migration validation       |
+| **Production**  | `duwunstar_platform`     | `duwunstar`       | Isolated Production instance; PITR backups; strict owner approval for migrations |
 
-## Local Development Options
+Future SaaS shops receive dedicated Business Databases routed dynamically via backend-controlled `platform.tenant_databases.db_key` aliases (`BUSINESS_DB_URL_<UPPER_SNAKE_DB_KEY>`).
+
+## Local Development Setup
 
 ### Option A — Docker Compose (Recommended)
 
@@ -18,20 +20,30 @@ Dedicated customer databases and database-per-tenant setups are **prohibited**.
 docker compose -f infrastructure/docker/docker-compose.dev.yml up -d postgres
 ```
 
-The Compose entrypoint automatically executes `infrastructure/database/init/01-init-roles-and-schemas.sh`, creating `retail_erp_migrator`, `retail_erp_app` (`NOBYPASSRLS`), `platform` & `business` schemas, and `retail_erp_shadow` (for `prisma migrate dev`).
+The Compose entrypoint executes `infrastructure/database/init/01-init-roles-and-schemas.sh`, creating:
 
-### Option B — Native Homebrew PostgreSQL (Local Workstation Fallback)
+- Roles `retail_erp_migrator` and `retail_erp_app` (`NOSUPERUSER`, `NOBYPASSRLS`)
+- `duwunstar_platform_dev` + `duwunstar_platform_dev_shadow` (schema `platform`)
+- `duwunstardev` + `duwunstardev_shadow` (schema `business`)
 
-If Docker is unavailable locally (e.g., Homebrew PostgreSQL 15+ installed):
+### Option B — Native Homebrew PostgreSQL (Local Workstation)
 
 ```bash
 brew services start postgresql@15
-createdb retail_erp_dev
-PGDATABASE=retail_erp_dev bash infrastructure/database/init/01-init-roles-and-schemas.sh
+PGUSER=$(whoami) bash infrastructure/database/init/01-init-roles-and-schemas.sh
+```
+
+### Migrating Existing Single-DB Data (`retail_erp_dev` -> Dual DB)
+
+If you have existing data in `retail_erp_dev`:
+
+```bash
+PGUSER=$(whoami) bash infrastructure/database/init/01-init-roles-and-schemas.sh
+PGUSER=$(whoami) bash infrastructure/database/scripts/migrate-single-to-dual-db.sh
 ```
 
 ## Backup & Recovery Strategy
 
-- **Production**: Automated daily snapshots + continuous WAL archiving (Point-in-Time Recovery with RPO <= 5 minutes, RTO <= 30 minutes).
-- **Restore Drills**: Quarterly automated restore verification into an ephemeral isolated verification database (never into `retail_erp_dev` or `retail_erp_staging` directly).
-- **Pre-Migration Gate**: Always take an on-demand snapshot before running production schema migrations.
+- **Production**: Automated daily snapshots + continuous WAL archiving (Point-in-Time Recovery with RPO <= 5 minutes, RTO <= 30 minutes) for **both** `duwunstar_platform` and `duwunstar` (and each future shop Business DB).
+- **Restore Drills**: Quarterly automated restore verification into ephemeral isolated verification databases (never directly into `duwunstar*` dev/UAT instances).
+- **Pre-Migration Gate**: Always take coordinated snapshots of Platform and Business DBs before running production migrations.

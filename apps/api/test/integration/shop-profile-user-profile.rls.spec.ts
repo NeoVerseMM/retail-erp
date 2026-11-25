@@ -17,10 +17,15 @@ loadEnv({ path: resolve(currentDir, "../../.env") });
 
 // Enforce zero BYPASSRLS / table-owner credentials during integration tests.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
-const RUNTIME_DB_URL = process.env["DATABASE_URL"];
-if (!RUNTIME_DB_URL) {
-  throw new Error("DATABASE_URL (retail_erp_app) must be set to run RLS integration tests.");
+const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
+const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
+if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
+  throw new Error(
+    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run RLS integration tests.",
+  );
 }
 
 const SEED_ADMIN_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
@@ -87,17 +92,16 @@ function extractSessionCookies(setCookieHeader: string | string[] | undefined): 
 describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile & Multi-Session Password Revocation RLS", () => {
   let app: INestApplication;
   let pgPool: Pool;
+  let platformPool: Pool;
 
   const runSuffix = `sp-${Date.now().toString(36)}-${Math.floor(Math.random() * 10_000)}`;
 
   let platformToken = "";
 
-  // Seeded Duwun Star (Tenant A LIVE + UAT) actors & snapshots for guaranteed restoration
+  // Seeded Duwun Star (Tenant A LIVE) actors & snapshots for guaranteed restoration
   let duwunOwnerLiveToken = "";
   let duwunCashierLiveToken = "";
-  let duwunOwnerUatToken = "";
   let originalDuwunLiveProfile: ShopProfileSnapshot | null = null;
-  let originalDuwunUatProfile: ShopProfileSnapshot | null = null;
   let originalCashierFullName = "Ko Min Htet (Cashier)";
   let originalCashierPhone: string | null = "09250001003";
 
@@ -120,6 +124,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+    platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
@@ -137,10 +142,10 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
     const ownerLiveLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: "DUWUNSTAR",
         email: "owner@duwun-star.local",
         password: SEED_ADMIN_PASSWORD,
         surface: "staff",
-        tenantSlug: "duwun-star",
       })
       .expect(200);
     duwunOwnerLiveToken = ownerLiveLogin.body.accessToken as string;
@@ -148,24 +153,13 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
     const cashierLiveLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: "DUWUNSTAR",
         email: "cashier@duwun-star.local",
         password: SEED_ADMIN_PASSWORD,
         surface: "staff",
-        tenantSlug: "duwun-star",
       })
       .expect(200);
     duwunCashierLiveToken = cashierLiveLogin.body.accessToken as string;
-
-    const ownerUatLogin = await request(app.getHttpServer())
-      .post("/api/v1/auth/staff/login")
-      .send({
-        email: "owner@duwun-star.local",
-        password: SEED_ADMIN_PASSWORD,
-        surface: "staff",
-        tenantSlug: "duwun-star-uat",
-      })
-      .expect(200);
-    duwunOwnerUatToken = ownerUatLogin.body.accessToken as string;
 
     // Capture baseline snapshots for deterministic restoration
     const liveProfileRes = await request(app.getHttpServer())
@@ -173,12 +167,6 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
       .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
       .expect(200);
     originalDuwunLiveProfile = liveProfileRes.body as ShopProfileSnapshot;
-
-    const uatProfileRes = await request(app.getHttpServer())
-      .get("/api/v1/settings/shop-profile")
-      .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
-      .expect(200);
-    originalDuwunUatProfile = uatProfileRes.body as ShopProfileSnapshot;
 
     const cashierProfileRes = await request(app.getHttpServer())
       .get("/api/v1/users/me/profile")
@@ -208,10 +196,12 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
       })
       .expect(201);
     tenantBId = createTenantB.body.id as string;
+    const tenantBDomainCode = createTenantB.body.domainCode as string;
 
     const loginB = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantBDomainCode,
         email: ownerBEmail,
         password: "TenantPassword#2026!",
         surface: "staff",
@@ -265,6 +255,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
     const branchScopedLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
+        domainCode: tenantBDomainCode,
         email: branchScopedEmail,
         password: "BranchPassword#2026!",
         surface: "staff",
@@ -297,28 +288,6 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
             receiptFooterNote: originalDuwunLiveProfile.receiptFooterNote,
           });
       }
-      if (originalDuwunUatProfile && duwunOwnerUatToken) {
-        await request(app.getHttpServer())
-          .patch("/api/v1/settings/shop-profile")
-          .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
-          .send({
-            name: originalDuwunUatProfile.name,
-            nameSecondary: originalDuwunUatProfile.nameSecondary,
-            timezone: originalDuwunUatProfile.timezone,
-            tagline: originalDuwunUatProfile.tagline,
-            phone: originalDuwunUatProfile.phone,
-            email: originalDuwunUatProfile.email,
-            address: originalDuwunUatProfile.address,
-            taxId: originalDuwunUatProfile.taxId,
-            facebookPage: originalDuwunUatProfile.facebookPage,
-            kbzPayPhone: originalDuwunUatProfile.kbzPayPhone,
-            kbzPayName: originalDuwunUatProfile.kbzPayName,
-            wavePayPhone: originalDuwunUatProfile.wavePayPhone,
-            wavePayName: originalDuwunUatProfile.wavePayName,
-            receiptHeaderNote: originalDuwunUatProfile.receiptHeaderNote,
-            receiptFooterNote: originalDuwunUatProfile.receiptFooterNote,
-          });
-      }
       if (duwunCashierLiveToken) {
         await request(app.getHttpServer())
           .patch("/api/v1/users/me/profile")
@@ -329,6 +298,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           });
       }
     } finally {
+      await platformPool?.end();
       await pgPool?.end();
       await app?.close();
     }
@@ -441,8 +411,8 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         receiptFooterNote: customFooter,
       });
 
-      // Verify platform.tenants row directly in PostgreSQL
-      const tenantRow = await pgPool.query<{
+      // Verify platform.tenants row directly in Platform PostgreSQL database
+      const tenantRow = await platformPool.query<{
         name: string;
         name_secondary: string | null;
         timezone: string;
@@ -507,15 +477,15 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
   });
 
   it("enriches GET /api/v1/receipts/:id with shop branding & wallet receivers and blocks cross-tenant access with 404", async () => {
-    expect(originalDuwunUatProfile).not.toBeNull();
-    const uatBaseline = originalDuwunUatProfile!;
+    expect(originalDuwunLiveProfile).not.toBeNull();
+    const liveBaseline = originalDuwunLiveProfile!;
 
     try {
       await request(app.getHttpServer())
         .patch("/api/v1/settings/shop-profile")
-        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
         .send({
-          nameSecondary: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် (UAT)",
+          nameSecondary: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် (Custom)",
           tagline: `Genuine Cables & Breakers ${runSuffix}`,
           phone: "09250009911",
           address: "No. 88, Anawrahta Road, Yangon",
@@ -530,13 +500,13 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
 
       const branchesRes = await request(app.getHttpServer())
         .get("/api/v1/branches")
-        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
         .expect(200);
-      const uatMainBranchId = (branchesRes.body.data as Array<{ id: string }>)[0]!.id;
+      const liveMainBranchId = (branchesRes.body.data as Array<{ id: string }>)[0]!.id;
 
       const customersRes = await request(app.getHttpServer())
         .get("/api/v1/customers")
-        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
         .expect(200);
       const walkInCustomer = (
         customersRes.body.data as Array<{ id: string; isWalkIn: boolean }>
@@ -544,7 +514,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
 
       const productsRes = await request(app.getHttpServer())
         .get("/api/v1/products?search=DW-CBL-25")
-        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
         .expect(200);
       const cableProduct = (
         productsRes.body.data as Array<{
@@ -556,10 +526,10 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
 
       const checkoutRes = await request(app.getHttpServer())
         .post("/api/v1/sales/checkout")
-        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
         .set("Idempotency-Key", uuidv7())
         .send({
-          branchId: uatMainBranchId,
+          branchId: liveMainBranchId,
           customerId: walkInCustomer.id,
           channel: "POS",
           items: [
@@ -585,12 +555,12 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
 
       const receiptRes = await request(app.getHttpServer())
         .get(`/api/v1/receipts/${receiptId}`)
-        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
         .expect(200);
 
       expect(receiptRes.body).toMatchObject({
         id: receiptId,
-        tenantNameSecondary: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် (UAT)",
+        tenantNameSecondary: "ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် (Custom)",
         shopTagline: `Genuine Cables & Breakers ${runSuffix}`,
         shopPhone: "09250009911",
         shopAddress: "No. 88, Anawrahta Road, Yangon",
@@ -602,7 +572,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         footerNote: `Exchange within 7 days with receipt ${runSuffix}`,
       });
 
-      // Tenant B Owner gets 404 on Tenant A UAT's receipt ID
+      // Tenant B Owner gets 404 on Duwun Star's receipt ID
       await request(app.getHttpServer())
         .get(`/api/v1/receipts/${receiptId}`)
         .set("Authorization", `Bearer ${ownerBToken}`)
@@ -610,23 +580,23 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
     } finally {
       await request(app.getHttpServer())
         .patch("/api/v1/settings/shop-profile")
-        .set("Authorization", `Bearer ${duwunOwnerUatToken}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
         .send({
-          name: uatBaseline.name,
-          nameSecondary: uatBaseline.nameSecondary,
-          timezone: uatBaseline.timezone,
-          tagline: uatBaseline.tagline,
-          phone: uatBaseline.phone,
-          email: uatBaseline.email,
-          address: uatBaseline.address,
-          taxId: uatBaseline.taxId,
-          facebookPage: uatBaseline.facebookPage,
-          kbzPayPhone: uatBaseline.kbzPayPhone,
-          kbzPayName: uatBaseline.kbzPayName,
-          wavePayPhone: uatBaseline.wavePayPhone,
-          wavePayName: uatBaseline.wavePayName,
-          receiptHeaderNote: uatBaseline.receiptHeaderNote,
-          receiptFooterNote: uatBaseline.receiptFooterNote,
+          name: liveBaseline.name,
+          nameSecondary: liveBaseline.nameSecondary,
+          timezone: liveBaseline.timezone,
+          tagline: liveBaseline.tagline,
+          phone: liveBaseline.phone,
+          email: liveBaseline.email,
+          address: liveBaseline.address,
+          taxId: liveBaseline.taxId,
+          facebookPage: liveBaseline.facebookPage,
+          kbzPayPhone: liveBaseline.kbzPayPhone,
+          kbzPayName: liveBaseline.kbzPayName,
+          wavePayPhone: liveBaseline.wavePayPhone,
+          wavePayName: liveBaseline.wavePayName,
+          receiptHeaderNote: liveBaseline.receiptHeaderNote,
+          receiptFooterNote: liveBaseline.receiptFooterNote,
         })
         .expect(200);
     }
@@ -679,10 +649,10 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
       const loginSessionA = await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
         .send({
+          domainCode: "DUWUNSTAR",
           email: "cashier@duwun-star.local",
           password: SEED_ADMIN_PASSWORD,
           surface: "staff",
-          tenantSlug: "duwun-star",
         })
         .expect(200);
       const sessionAToken = loginSessionA.body.accessToken as string;
@@ -693,10 +663,10 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
       const loginSessionB = await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
         .send({
+          domainCode: "DUWUNSTAR",
           email: "cashier@duwun-star.local",
           password: SEED_ADMIN_PASSWORD,
           surface: "staff",
-          tenantSlug: "duwun-star",
         })
         .expect(200);
       const sessionBCookies = extractSessionCookies(loginSessionB.headers["set-cookie"]);
@@ -787,10 +757,10 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/login")
         .send({
+          domainCode: "DUWUNSTAR",
           email: "cashier@duwun-star.local",
           password: SEED_ADMIN_PASSWORD,
           surface: "staff",
-          tenantSlug: "duwun-star",
         })
         .expect(200);
     } finally {
@@ -798,10 +768,10 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         const recoveryLogin = await request(app.getHttpServer())
           .post("/api/v1/auth/staff/login")
           .send({
+            domainCode: "DUWUNSTAR",
             email: "cashier@duwun-star.local",
             password: tempPassword,
             surface: "staff",
-            tenantSlug: "duwun-star",
           });
         if (recoveryLogin.status === 200) {
           await request(app.getHttpServer())

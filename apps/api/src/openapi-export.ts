@@ -5,18 +5,23 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NestFactory } from "@nestjs/core";
 import { stringify as stringifyYaml } from "yaml";
-import { AppModule } from "./app.module.js";
-import { buildOpenApiDocument, configureApp } from "./app.setup.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: resolve(currentDir, "../../../.env") });
 loadEnv({ path: resolve(currentDir, "../.env") });
 
-process.env["DATABASE_URL"] ??=
-  "postgresql://retail_erp_app:placeholder@127.0.0.1:5432/retail_erp_dev";
+// Assign fallback env vars BEFORE importing AppModule so ConfigModule.forRoot() evaluates cleanly in ESM.
+process.env["PLATFORM_DATABASE_URL"] ??=
+  "postgresql://retail_erp_app:placeholder@127.0.0.1:5432/duwunstar_platform_dev";
+process.env["BUSINESS_DB_URL_DUWUNSTAR"] ??=
+  "postgresql://retail_erp_app:placeholder@127.0.0.1:5432/duwunstardev";
 process.env["JWT_ACCESS_SECRET"] ??= "openapi-export-placeholder-jwt-secret-32chars";
 
 async function exportOpenApi(): Promise<void> {
+  const [{ AppModule }, { buildOpenApiDocument, configureApp }] = await Promise.all([
+    import("./app.module.js"),
+    import("./app.setup.js"),
+  ]);
   const app = await NestFactory.create(AppModule, { logger: ["error"] });
   configureApp(app);
 

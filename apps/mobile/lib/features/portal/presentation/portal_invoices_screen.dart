@@ -21,7 +21,7 @@ class PortalInvoicesScreen extends ConsumerWidget {
     final invoicesAsync = ref.watch(portalInvoicesProvider);
     final tenant = ref.watch(authControllerProvider).asData?.value?.tenant;
     final currency = tenant?.defaultCurrency ?? 'MMK';
-    final scale = tenant?.currencyScale ?? 0;
+    final scale = tenant?.currencyScale ?? MoneyFormatter.defaultMoneyScale;
     final colors = context.appColors;
     final theme = Theme.of(context);
     final l10n = context.l10n;
@@ -195,7 +195,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
     final detailAsync = ref.watch(portalInvoiceDetailProvider(invoiceId));
     final tenant = ref.watch(authControllerProvider).asData?.value?.tenant;
     final currency = tenant?.defaultCurrency ?? 'MMK';
-    final scale = tenant?.currencyScale ?? 0;
+    final scale = tenant?.currencyScale ?? MoneyFormatter.defaultMoneyScale;
     final colors = context.appColors;
     final theme = Theme.of(context);
     final l10n = context.l10n;

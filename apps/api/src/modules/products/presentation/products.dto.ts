@@ -1,4 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import {
+  MONEY_INPUT_PATTERN,
+  PERCENT_INPUT_PATTERN,
+  QUANTITY_INPUT_PATTERN,
+} from "@retail-erp/shared-utils";
 import { Transform, Type } from "class-transformer";
 import {
   IsArray,
@@ -17,8 +22,9 @@ import {
 } from "../../../common/presentation/dto/common.dto.js";
 import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 
-const DECIMAL_PATTERN = /^\d+(\.\d{1,4})?$/;
-const TAX_RATE_PATTERN = /^\d+(\.\d{1,2})?$/;
+const MONEY_PATTERN = MONEY_INPUT_PATTERN;
+const QUANTITY_PATTERN = QUANTITY_INPUT_PATTERN;
+const TAX_RATE_PATTERN = PERCENT_INPUT_PATTERN;
 
 export class ListProductsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ example: "WIRE" })
@@ -86,10 +92,15 @@ export class CreateProductDto {
   @IsUUID()
   readonly baseUnitId!: string;
 
-  @ApiProperty({ example: "650.0000" })
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  readonly attachmentId?: string | null;
+
+  @ApiProperty({ example: "650.00" })
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "defaultSellingPrice must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(MONEY_PATTERN, {
+    message: "defaultSellingPrice must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly defaultSellingPrice!: string;
 
@@ -106,11 +117,11 @@ export class CreateProductDto {
   @IsBoolean()
   readonly isTaxExempt?: boolean;
 
-  @ApiPropertyOptional({ example: "100.0000", default: "0.0000" })
+  @ApiPropertyOptional({ example: "100.0", default: "0.0" })
   @IsOptional()
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "reorderLevel must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(QUANTITY_PATTERN, {
+    message: "reorderLevel must be a non-negative decimal with up to 1 fractional digit.",
   })
   readonly reorderLevel?: string;
 }
@@ -160,11 +171,16 @@ export class UpdateProductDto {
   @IsUUID()
   readonly baseUnitId?: string;
 
-  @ApiPropertyOptional({ example: "700.0000" })
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  readonly attachmentId?: string | null;
+
+  @ApiPropertyOptional({ example: "700.00" })
   @IsOptional()
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "defaultSellingPrice must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(MONEY_PATTERN, {
+    message: "defaultSellingPrice must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly defaultSellingPrice?: string;
 
@@ -181,11 +197,11 @@ export class UpdateProductDto {
   @IsBoolean()
   readonly isTaxExempt?: boolean;
 
-  @ApiPropertyOptional({ example: "100.0000" })
+  @ApiPropertyOptional({ example: "100.0" })
   @IsOptional()
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "reorderLevel must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(QUANTITY_PATTERN, {
+    message: "reorderLevel must be a non-negative decimal with up to 1 fractional digit.",
   })
   readonly reorderLevel?: string;
 
@@ -200,18 +216,18 @@ export class ProductUnitConversionInputDto {
   @IsUUID()
   readonly unitId!: string;
 
-  @ApiProperty({ example: "90.0000" })
+  @ApiProperty({ example: "90.0" })
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "factorToBase must be a positive decimal with up to 4 fractional digits.",
+  @Matches(QUANTITY_PATTERN, {
+    message: "factorToBase must be a positive decimal with up to 1 fractional digit.",
   })
   readonly factorToBase!: string;
 
-  @ApiPropertyOptional({ example: "57000.0000", nullable: true })
+  @ApiPropertyOptional({ example: "57000.00", nullable: true })
   @IsOptional()
   @IsString()
-  @Matches(DECIMAL_PATTERN, {
-    message: "defaultUnitPrice must be a non-negative decimal with up to 4 fractional digits.",
+  @Matches(MONEY_PATTERN, {
+    message: "defaultUnitPrice must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly defaultUnitPrice?: string | null;
 
@@ -250,10 +266,10 @@ export class ProductConversionItemDto {
   @ApiProperty()
   readonly allowsDecimal!: boolean;
 
-  @ApiProperty({ example: "90.0000" })
+  @ApiProperty({ example: "90.0" })
   readonly factorToBase!: string;
 
-  @ApiPropertyOptional({ example: "57000.0000", nullable: true })
+  @ApiPropertyOptional({ example: "57000.00", nullable: true })
   readonly defaultUnitPrice!: string | null;
 
   @ApiProperty()
@@ -273,11 +289,69 @@ export class ProductBranchBalanceDto {
   @ApiProperty({ example: "Main Shop" })
   readonly branchName!: string;
 
-  @ApiProperty({ example: "180.0000" })
+  @ApiProperty({ example: "180.0" })
   readonly quantityOnHand!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.0" })
   readonly reservedQuantity!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class ProductAttachmentDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ example: "thw-wire-2.5mm.png" })
+  readonly filename!: string;
+
+  @ApiProperty({ example: "image/png" })
+  readonly mimeType!: string;
+
+  @ApiProperty({ example: 102400 })
+  readonly byteSize!: number;
+}
+
+export class ProductSupplierLinkDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly supplierId!: string;
+
+  @ApiProperty({ example: "SUP-0001" })
+  readonly supplierCode!: string;
+
+  @ApiProperty({ example: "Yangon Electrical Wholesale" })
+  readonly supplierName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly supplierNameSecondary!: string | null;
+
+  @ApiProperty()
+  readonly supplierIsActive!: boolean;
+
+  @ApiProperty({ format: "uuid" })
+  readonly productId!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "YEW-CBL-25" })
+  readonly supplierProductCode!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "950.0000" })
+  readonly lastPurchasePrice!: string | null;
+
+  @ApiProperty()
+  readonly isPreferred!: boolean;
+
+  @ApiPropertyOptional({ type: Number, nullable: true, example: 3 })
+  readonly leadTimeDays!: number | null;
+
+  @ApiProperty()
+  readonly isActive!: boolean;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
 
   @ApiProperty({ format: "date-time" })
   readonly updatedAt!: string;
@@ -326,7 +400,13 @@ export class ProductSummaryDto {
   @ApiProperty()
   readonly baseUnitAllowsDecimal!: boolean;
 
-  @ApiProperty({ example: "650.0000" })
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly attachmentId!: string | null;
+
+  @ApiPropertyOptional({ type: ProductAttachmentDto, nullable: true })
+  readonly attachment!: ProductAttachmentDto | null;
+
+  @ApiProperty({ example: "650.00" })
   readonly defaultSellingPrice!: string;
 
   @ApiProperty({ example: "500.0000" })
@@ -338,7 +418,7 @@ export class ProductSummaryDto {
   @ApiProperty()
   readonly isTaxExempt!: boolean;
 
-  @ApiProperty({ example: "100.0000" })
+  @ApiProperty({ example: "100.0" })
   readonly reorderLevel!: string;
 
   @ApiProperty()

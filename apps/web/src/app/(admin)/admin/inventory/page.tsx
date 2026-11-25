@@ -29,7 +29,11 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
+import {
+  DEFAULT_MONEY_DISPLAY_SCALE,
+  formatMoneyDisplay,
+  formatQuantityDisplay,
+} from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -47,6 +51,7 @@ function parseStockBandParam(raw: string | null): StockBandFilter {
 type MovementTypeFilter =
   | ""
   | "PURCHASE_IN"
+  | "PURCHASE_RETURN"
   | "SALE_OUT"
   | "RETURN_IN"
   | "ADJUSTMENT"
@@ -60,6 +65,7 @@ const MOVEMENT_TYPE_FILTERS: readonly {
 }[] = [
   { value: "", label: "All Types" },
   { value: "PURCHASE_IN", label: "Purchase In" },
+  { value: "PURCHASE_RETURN", label: "Purchase Return" },
   { value: "SALE_OUT", label: "Sale Out" },
   { value: "RETURN_IN", label: "Return In" },
   { value: "ADJUSTMENT", label: "Adjustment" },
@@ -122,7 +128,7 @@ function AdminInventoryContent({
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
-  const currencyScale = session?.tenant?.currencyScale ?? 0;
+  const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
   const quantityScale = useTenantQuantityScale();
 
   const [activeTab, setActiveTab] = useState<InventoryTab>("balances");

@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { AdminUtilityBar } from "@/components/erp-shell/admin-utility-bar";
 import { CommandPalette } from "@/components/erp-shell/command-palette";
-import { EnvironmentBanner } from "@/components/erp-shell/environment-banner";
 import {
   findModuleByPathname,
   getVisibleDomainGroups,
@@ -81,7 +80,6 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
         data-layout="TOP_MENU"
         className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
       >
-        <EnvironmentBanner />
         <AdminUtilityBar
           activeModuleKey={currentModule.key}
           onOpenCommandPalette={() => setPaletteOpen(true)}
@@ -117,7 +115,6 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
         data-layout="TILES"
         className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
       >
-        <EnvironmentBanner />
         <AdminUtilityBar
           activeModuleKey={currentModule.key}
           onOpenCommandPalette={() => setPaletteOpen(true)}
@@ -143,7 +140,6 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
       data-layout="DRAWER"
       className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
     >
-      <EnvironmentBanner />
       <div className="flex min-w-0 flex-1">
         <aside
           data-testid="erp-drawer-sidebar"

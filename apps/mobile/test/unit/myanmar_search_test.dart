@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:retail_erp_mobile/core/format/myanmar_search.dart';
-import 'package:retail_erp_mobile/features/staff/domain/staff_models.dart';
-import 'package:retail_erp_mobile/features/staff/presentation/staff_providers.dart';
 
 void main() {
   group('buildMyanmarSearchMatch & Myanmar Unicode variants', () {
@@ -25,44 +23,17 @@ void main() {
       );
     });
 
-    test('handles combined ၀/ဝ and င့်/င့် plus ASCII case-insensitive catalog matching', () {
-      const cable = StaffProduct(
-        id: 'p-1',
-        sku: 'DW-CBL-25',
-        barcode: '8850001234',
-        name: 'ကြေးကြိုး ၂.၅ မီလီ (90m ခွေ)',
-        nameSecondary: '2.5mm Pure Copper Cable (90m Roll)',
-        baseUnitId: 'u-mtr',
-        baseUnitCode: 'MTR',
-        baseUnitAllowsDecimal: true,
-        defaultSellingPrice: '1200.0000',
-        averageCost: '950.0000',
-        taxRate: '0.00',
-        isActive: true,
-      );
-      const shopBrand = StaffProduct(
-        id: 'p-2',
-        sku: 'DW-LED-12W',
-        name: 'LED မီးသီး 12W',
-        nameSecondary: 'ဓူ\u1040\u1036ကြယ် နှ\u1004\u1037\u103a LED',
-        baseUnitId: 'u-pcs',
-        baseUnitCode: 'PCS',
-        baseUnitAllowsDecimal: false,
-        defaultSellingPrice: '4800.0000',
-        averageCost: '3200.0000',
-        taxRate: '0.00',
-        isActive: true,
-      );
+    test('handles combined ၀/ဝ and င့်/င့် plus ASCII case-insensitive matching', () {
+      const targets = <String>[
+        'ကြေးကြိုး ၂.၅ မီလီ (90m ခွေ)',
+        '2.5mm Pure Copper Cable (90m Roll)',
+        'ဓူ\u1040\u1036ကြယ် နှ\u1004\u1037\u103a LED',
+      ];
 
-      expect(filterStaffProducts(const [cable, shopBrand], '   '), hasLength(2));
-      expect(
-        filterStaffProducts(const [cable, shopBrand], 'ဓူ\u101d\u1036ကြယ် နှ\u1004\u103a\u1037'),
-        [shopBrand],
-      );
-      expect(filterStaffProducts(const [cable, shopBrand], 'copper cable'), [cable]);
-      expect(filterStaffProducts(const [cable, shopBrand], 'dw-cbl-25'), [cable]);
-      expect(filterStaffProducts(const [cable, shopBrand], 'ကြေးကြိုး ၂.၅'), [cable]);
-      expect(filterStaffProducts(const [cable, shopBrand], 'မရှိသောပစ္စည်း'), isEmpty);
+      expect(buildMyanmarSearchMatch('ဓူ\u101d\u1036ကြယ် နှ\u1004\u103a\u1037', targets), isTrue);
+      expect(buildMyanmarSearchMatch('copper cable', targets), isTrue);
+      expect(buildMyanmarSearchMatch('ကြေးကြိုး ၂.၅', targets), isTrue);
+      expect(buildMyanmarSearchMatch('မရှိသောပစ္စည်း', targets), isFalse);
     });
 
     test('buildMyanmarSearchVariants generates canonical query variants cleanly', () {
@@ -70,30 +41,6 @@ void main() {
       final variants = buildMyanmarSearchVariants('ဓူ\u101d\u1036 နှ\u1004\u103a\u1037');
       expect(variants, contains('ဓူ\u1040\u1036 နှ\u1004\u1037\u103a'));
       expect(variants, contains('ဓူ\u101d\u1036 နှ\u1004\u103a\u1037'));
-    });
-
-    test('filterInventoryBalances matches product secondary name and branch filters', () {
-      const balance = InventoryBalanceItem(
-        id: 'ib-1',
-        branchId: 'b-1',
-        branchCode: 'MAIN',
-        branchName: 'Main Shop',
-        productId: 'p-1',
-        sku: 'DW-CBL-25',
-        productName: 'ကြေးကြိုး ၂.၅ မီလီ (90m ခွေ)',
-        productNameSecondary: '2.5mm Pure Copper Cable',
-        baseUnitId: 'u-mtr',
-        baseUnitCode: 'MTR',
-        baseUnitAllowsDecimal: true,
-        quantityOnHand: '40.0000',
-        reservedQuantity: '0.0000',
-        averageCost: '950.0000',
-        reorderLevel: '180.0000',
-        isLowStock: true,
-      );
-
-      expect(filterInventoryBalances(const [balance], 'copper', lowStockOnly: true), [balance]);
-      expect(filterInventoryBalances(const [balance], 'copper', branchId: 'b-2'), isEmpty);
     });
   });
 }

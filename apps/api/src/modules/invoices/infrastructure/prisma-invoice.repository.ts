@@ -15,7 +15,7 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   CartResolutionContext,
   CartResolvedLineMeta,
@@ -138,21 +138,21 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         unitId: item.unitId,
         unitCode: item.unit.code,
         unitAllowsDecimal: item.unit.allowsDecimal,
-        quantity: item.quantity.toFixed(4),
-        conversionFactor: item.conversionFactor.toFixed(4),
-        baseQuantity: item.baseQuantity.toFixed(4),
-        catalogUnitPrice: item.catalogUnitPrice.toFixed(4),
-        actualUnitPrice: item.actualUnitPrice.toFixed(4),
-        discountAmount: item.discountAmount.toFixed(4),
+        quantity: item.quantity.toFixed(1),
+        conversionFactor: item.conversionFactor.toFixed(1),
+        baseQuantity: item.baseQuantity.toFixed(1),
+        catalogUnitPrice: item.catalogUnitPrice.toFixed(2),
+        actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        discountAmount: item.discountAmount.toFixed(2),
         taxRate: item.taxRate.toFixed(2),
-        taxAmount: item.taxAmount.toFixed(4),
-        lineTotal: item.lineTotal.toFixed(4),
+        taxAmount: item.taxAmount.toFixed(2),
+        lineTotal: item.lineTotal.toFixed(2),
       })),
       discounts: row.discounts.map((d) => ({
         id: d.id,
         discountType: d.discountType,
-        discountValue: d.discountValue.toFixed(4),
-        computedAmount: d.computedAmount.toFixed(4),
+        discountValue: d.discountValue.toFixed(2),
+        computedAmount: d.computedAmount.toFixed(2),
         reason: d.reason,
         appliedById: d.appliedById,
         approvedById: d.approvedById,
@@ -163,14 +163,14 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         paymentId: alloc.paymentId,
         paymentNumber: alloc.payment.paymentNumber,
         paymentMethod: alloc.payment.paymentMethod,
-        allocatedAmount: alloc.allocatedAmount.toFixed(4),
+        allocatedAmount: alloc.allocatedAmount.toFixed(2),
         reversedAt: alloc.reversedAt,
         createdAt: alloc.createdAt,
       })),
       returns: row.returns.map((ret) => ({
         id: ret.id,
         returnNumber: ret.returnNumber,
-        totalRefundAmount: ret.totalRefundAmount.toFixed(4),
+        totalRefundAmount: ret.totalRefundAmount.toFixed(2),
         settlementType: ret.settlementType,
         createdAt: ret.createdAt,
       })),
@@ -261,7 +261,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     });
     const customerOpenArBalance = (
       openArAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)
-    ).toFixed(4);
+    ).toFixed(2);
 
     const taxSetting = await tx.setting.findFirst({
       where: { key: "tax.default_rate_percent" },
@@ -328,8 +328,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
 
       const invRow = product.inventoryBalances[0];
       const availableBranchStock = invRow
-        ? invRow.quantityOnHand.minus(invRow.reservedQuantity).toFixed(4)
-        : "0.0000";
+        ? invRow.quantityOnHand.minus(invRow.reservedQuantity).toFixed(1)
+        : "0.0";
 
       const bilingualSnapshot = formatInvoiceDescriptionSnapshot(
         product.name,
@@ -344,8 +344,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           unitCode: product.baseUnit.code,
           descriptionSnapshot: bilingualSnapshot,
           unitAllowsDecimal: product.baseUnit.allowsDecimal,
-          conversionFactor: "1.0000",
-          catalogUnitPrice: product.defaultSellingPrice.toFixed(4),
+          conversionFactor: "1.0",
+          catalogUnitPrice: product.defaultSellingPrice.toFixed(2),
           productTaxRate: product.taxRate.toFixed(2),
           isTaxExempt: product.isTaxExempt,
           availableBranchStock,
@@ -360,10 +360,10 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         );
       }
 
-      const factor = conversion.factorToBase.toFixed(4);
+      const factor = conversion.factorToBase.toFixed(1);
       const catalogUnitPrice = conversion.defaultUnitPrice
-        ? conversion.defaultUnitPrice.toFixed(4)
-        : multiplyMoney(product.defaultSellingPrice.toFixed(4), factor, 4);
+        ? conversion.defaultUnitPrice.toFixed(2)
+        : multiplyMoney(product.defaultSellingPrice.toFixed(2), factor, 2);
 
       return {
         productId: product.id,
@@ -388,7 +388,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       customerCode: customer.code,
       customerName: customer.name,
       customerIsWalkIn: customer.isWalkIn,
-      customerCreditLimit: customer.creditLimit ? customer.creditLimit.toFixed(4) : null,
+      customerCreditLimit: customer.creditLimit ? customer.creditLimit.toFixed(2) : null,
       customerOpenArBalance,
       tenantDefaultTaxRate,
       requireManagerPinForOverride,
@@ -483,7 +483,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     lockMinutes: number,
   ): Promise<boolean> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       const rows = await tx.$queryRaw<Array<{ is_locked: boolean }>>`
         UPDATE "platform"."users"
         SET
@@ -511,7 +511,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
 
   async resetApproverFailedLogin(userId: string): Promise<void> {
     await this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getActiveTransaction();
+      const tx = this.unitOfWork.getActivePlatformTransaction();
       await tx.user.update({
         where: { id: userId },
         data: { failedLoginAttempts: 0, lockedUntil: null },
@@ -584,7 +584,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       saleId: row.sale_id,
       cartPayloadHash: row.cart_payload_hash,
       effectiveDiscountPercent: new Prisma.Decimal(row.effective_discount_percent).toFixed(2),
-      approvedDiscountTotal: new Prisma.Decimal(row.approved_discount_total).toFixed(4),
+      approvedDiscountTotal: new Prisma.Decimal(row.approved_discount_total).toFixed(2),
       requestedById: row.requested_by_id,
       approvedById: row.approved_by_id,
       expiresAt: row.expires_at,
@@ -654,9 +654,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       id: customer.id,
       isWalkIn: customer.is_walk_in,
       creditLimit: customer.credit_limit
-        ? new Prisma.Decimal(customer.credit_limit).toFixed(4)
+        ? new Prisma.Decimal(customer.credit_limit).toFixed(2)
         : null,
-      openArBalance: new Prisma.Decimal(arRows[0]?.open_ar ?? 0).toFixed(4),
+      openArBalance: new Prisma.Decimal(arRows[0]?.open_ar ?? 0).toFixed(2),
     };
   }
 
@@ -712,9 +712,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         discountTotal: input.discountTotal,
         taxTotal: input.taxTotal,
         grandTotal: input.grandTotal,
-        paidTotal: "0.0000",
-        creditedTotal: "0.0000",
-        returnedTotal: "0.0000",
+        paidTotal: "0.00",
+        creditedTotal: "0.00",
+        returnedTotal: "0.00",
         outstandingAmount: input.grandTotal,
         notes: input.notes,
         createdById: input.createdById,
@@ -815,13 +815,13 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         productId: item.productId,
         unitId: item.unitId,
         descriptionSnapshot: item.descriptionSnapshot,
-        quantity: item.quantity.toFixed(4),
-        actualUnitPrice: item.actualUnitPrice.toFixed(4),
+        quantity: item.quantity.toFixed(1),
+        actualUnitPrice: item.actualUnitPrice.toFixed(2),
       })),
       discount: discount
         ? {
             discountType: discount.discountType,
-            discountValue: discount.discountValue.toFixed(4),
+            discountValue: discount.discountValue.toFixed(2),
             reason: discount.reason,
             appliedById: discount.appliedById,
           }
@@ -987,9 +987,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         discountTotal: input.discountTotal,
         taxTotal: input.taxTotal,
         grandTotal: input.grandTotal,
-        paidTotal: "0.0000",
-        creditedTotal: "0.0000",
-        returnedTotal: "0.0000",
+        paidTotal: "0.00",
+        creditedTotal: "0.00",
+        returnedTotal: "0.00",
         outstandingAmount: input.grandTotal,
         notes: input.notes,
         createdById: input.createdById,
@@ -1137,8 +1137,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     const qtyByProduct = new Map<string, string>();
     for (const item of itemRows) {
       if (!item.productId) continue;
-      const prev = qtyByProduct.get(item.productId) ?? "0.0000";
-      qtyByProduct.set(item.productId, addMoney(prev, item.baseQuantity.toFixed(4), 4));
+      const prev = qtyByProduct.get(item.productId) ?? "0.0";
+      qtyByProduct.set(item.productId, addMoney(prev, item.baseQuantity.toFixed(1), 1));
     }
 
     const restockItems = [...qtyByProduct.entries()]
@@ -1153,8 +1153,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       sourceType: row.source_type,
       status: row.status,
       finalizedAt: row.finalized_at,
-      paidTotal: new Prisma.Decimal(row.paid_total).toFixed(4),
-      returnedTotal: new Prisma.Decimal(row.returned_total).toFixed(4),
+      paidTotal: new Prisma.Decimal(row.paid_total).toFixed(2),
+      returnedTotal: new Prisma.Decimal(row.returned_total).toFixed(2),
       voidWindowHours: rawHours,
       restockItems,
     };
@@ -1172,7 +1172,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       where: { id: input.invoiceId },
       data: {
         status: "VOIDED",
-        outstandingAmount: "0.0000",
+        outstandingAmount: "0.00",
         voidedAt: input.voidedAt,
         voidedById: input.voidedById,
         voidReason: input.voidReason,
@@ -1318,11 +1318,11 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       customerIsWalkIn: customer.isWalkIn,
       sourceType: header.source_type,
       status: header.status,
-      grandTotal: new Prisma.Decimal(header.grand_total).toFixed(4),
-      paidTotal: new Prisma.Decimal(header.paid_total).toFixed(4),
-      creditedTotal: new Prisma.Decimal(header.credited_total).toFixed(4),
-      returnedTotal: new Prisma.Decimal(header.returned_total).toFixed(4),
-      outstandingAmount: new Prisma.Decimal(header.outstanding_amount).toFixed(4),
+      grandTotal: new Prisma.Decimal(header.grand_total).toFixed(2),
+      paidTotal: new Prisma.Decimal(header.paid_total).toFixed(2),
+      creditedTotal: new Prisma.Decimal(header.credited_total).toFixed(2),
+      returnedTotal: new Prisma.Decimal(header.returned_total).toFixed(2),
+      outstandingAmount: new Prisma.Decimal(header.outstanding_amount).toFixed(2),
       items: items.map((item) => {
         const ret = returnedByItem.get(item.id);
         return {
@@ -1330,18 +1330,18 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           productId: item.productId,
           unitId: item.unitId,
           unitAllowsDecimal: item.unit.allowsDecimal,
-          quantity: item.quantity.toFixed(4),
-          conversionFactor: item.conversionFactor.toFixed(4),
-          baseQuantity: item.baseQuantity.toFixed(4),
-          actualUnitPrice: item.actualUnitPrice.toFixed(4),
-          discountAmount: item.discountAmount.toFixed(4),
-          taxAmount: item.taxAmount.toFixed(4),
-          lineTotal: item.lineTotal.toFixed(4),
-          alreadyReturnedQuantity: (ret?.quantity ?? new Prisma.Decimal(0)).toFixed(4),
-          alreadyReturnedBaseQuantity: (ret?.baseQuantity ?? new Prisma.Decimal(0)).toFixed(4),
-          alreadyReturnedDiscount: (ret?.discountRefundAmount ?? new Prisma.Decimal(0)).toFixed(4),
-          alreadyReturnedTax: (ret?.taxRefundAmount ?? new Prisma.Decimal(0)).toFixed(4),
-          alreadyReturnedLineTotal: (ret?.lineTotal ?? new Prisma.Decimal(0)).toFixed(4),
+          quantity: item.quantity.toFixed(1),
+          conversionFactor: item.conversionFactor.toFixed(1),
+          baseQuantity: item.baseQuantity.toFixed(1),
+          actualUnitPrice: item.actualUnitPrice.toFixed(2),
+          discountAmount: item.discountAmount.toFixed(2),
+          taxAmount: item.taxAmount.toFixed(2),
+          lineTotal: item.lineTotal.toFixed(2),
+          alreadyReturnedQuantity: (ret?.quantity ?? new Prisma.Decimal(0)).toFixed(1),
+          alreadyReturnedBaseQuantity: (ret?.baseQuantity ?? new Prisma.Decimal(0)).toFixed(1),
+          alreadyReturnedDiscount: (ret?.discountRefundAmount ?? new Prisma.Decimal(0)).toFixed(2),
+          alreadyReturnedTax: (ret?.taxRefundAmount ?? new Prisma.Decimal(0)).toFixed(2),
+          alreadyReturnedLineTotal: (ret?.lineTotal ?? new Prisma.Decimal(0)).toFixed(2),
         };
       }),
     };
@@ -1472,7 +1472,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     }>;
   }): Promise<HistoricalInvoiceContext> {
     const tx = this.unitOfWork.getActiveTransaction();
-    const tenant = await tx.tenant.findUnique({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenant = await platformClient.tenant.findUnique({
       where: { id: input.tenantId },
       select: { currencyScale: true },
     });
@@ -1553,7 +1554,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     const unitById = new Map(units.map((u) => [u.id, u]));
     const productById = new Map(products.map((p) => [p.id, p]));
     const convByKey = new Map(
-      conversions.map((c) => [`${c.productId}:${c.unitId}`, c.factorToBase.toFixed(4)]),
+      conversions.map((c) => [`${c.productId}:${c.unitId}`, c.factorToBase.toFixed(1)]),
     );
 
     const resolvedLines = input.items.map((item, idx) => {
@@ -1571,7 +1572,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           productName: null,
           unitId: unit.id,
           unitAllowsDecimal: unit.allowsDecimal,
-          conversionFactor: "1.0000",
+          conversionFactor: "1.0",
         };
       }
 
@@ -1585,8 +1586,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
 
       const conversionFactor =
         item.unitId === product.baseUnitId
-          ? "1.0000"
-          : (convByKey.get(`${product.id}:${item.unitId}`) ?? "1.0000");
+          ? "1.0"
+          : (convByKey.get(`${product.id}:${item.unitId}`) ?? "1.0");
 
       return {
         productId: product.id,
@@ -1598,7 +1599,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     });
 
     return {
-      currencyScale: tenant?.currencyScale ?? 0,
+      currencyScale: tenant?.currencyScale ?? 2,
       tenantDefaultTaxRate,
       customerIsWalkIn: customer.isWalkIn,
       resolvedLines,
@@ -1671,9 +1672,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         discountTotal: input.discountTotal,
         taxTotal: input.taxTotal,
         grandTotal: input.grandTotal,
-        paidTotal: "0.0000",
-        creditedTotal: "0.0000",
-        returnedTotal: "0.0000",
+        paidTotal: "0.00",
+        creditedTotal: "0.00",
+        returnedTotal: "0.00",
         outstandingAmount: input.grandTotal,
         notes: input.notes,
         importBatchId: input.importBatchId,
@@ -1786,14 +1787,14 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       dueAt: row.dueAt,
       finalizedAt: row.finalizedAt,
       voidedAt: row.voidedAt,
-      subtotal: row.subtotal.toFixed(4),
-      discountTotal: row.discountTotal.toFixed(4),
-      taxTotal: row.taxTotal.toFixed(4),
-      grandTotal: row.grandTotal.toFixed(4),
-      paidTotal: row.paidTotal.toFixed(4),
-      creditedTotal: row.creditedTotal.toFixed(4),
-      returnedTotal: row.returnedTotal.toFixed(4),
-      outstandingAmount: row.outstandingAmount.toFixed(4),
+      subtotal: row.subtotal.toFixed(2),
+      discountTotal: row.discountTotal.toFixed(2),
+      taxTotal: row.taxTotal.toFixed(2),
+      grandTotal: row.grandTotal.toFixed(2),
+      paidTotal: row.paidTotal.toFixed(2),
+      creditedTotal: row.creditedTotal.toFixed(2),
+      returnedTotal: row.returnedTotal.toFixed(2),
+      outstandingAmount: row.outstandingAmount.toFixed(2),
       createdById: row.createdById,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -1846,10 +1847,10 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       customerName: row.customer.name,
       returnNumber: row.returnNumber,
       reason: row.reason,
-      totalRefundAmount: row.totalRefundAmount.toFixed(4),
-      arCreditApplied: row.arCreditApplied.toFixed(4),
-      netSettlementAmount: row.netSettlementAmount.toFixed(4),
-      loyaltyRefundDeduction: row.loyaltyRefundDeduction.toFixed(4),
+      totalRefundAmount: row.totalRefundAmount.toFixed(2),
+      arCreditApplied: row.arCreditApplied.toFixed(2),
+      netSettlementAmount: row.netSettlementAmount.toFixed(2),
+      loyaltyRefundDeduction: row.loyaltyRefundDeduction.toFixed(2),
       settlementType: row.settlementType,
       createdById: row.createdById,
       createdAt: row.createdAt,
@@ -1859,13 +1860,13 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         productId: item.productId,
         unitId: item.unitId,
         unitCode: item.unit.code,
-        quantity: item.quantity.toFixed(4),
-        conversionFactor: item.conversionFactor.toFixed(4),
-        baseQuantity: item.baseQuantity.toFixed(4),
-        unitPrice: item.unitPrice.toFixed(4),
-        discountRefundAmount: item.discountRefundAmount.toFixed(4),
-        taxRefundAmount: item.taxRefundAmount.toFixed(4),
-        lineTotal: item.lineTotal.toFixed(4),
+        quantity: item.quantity.toFixed(1),
+        conversionFactor: item.conversionFactor.toFixed(1),
+        baseQuantity: item.baseQuantity.toFixed(1),
+        unitPrice: item.unitPrice.toFixed(2),
+        discountRefundAmount: item.discountRefundAmount.toFixed(2),
+        taxRefundAmount: item.taxRefundAmount.toFixed(2),
+        lineTotal: item.lineTotal.toFixed(2),
       })),
     };
   }

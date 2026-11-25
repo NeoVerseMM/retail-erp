@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type { BrandRecord, BrandRepositoryPort } from "../domain/brand.repository.js";
 
 @Injectable()

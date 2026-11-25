@@ -4,10539 +4,11480 @@
  */
 
 export interface paths {
-    "/api/v1/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Service liveness check */
-        get: operations["HealthController_getHealth_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/health/ready": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Service readiness check verifying PostgreSQL connectivity */
-        get: operations["HealthController_getReadiness_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/audit-logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List immutable tenant audit log entries */
-        get: operations["AuditLogsController_listAuditLogs_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/tenants": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List provisioned tenants (Platform Super-Admin) */
-        get: operations["PlatformController_listTenants_v1"];
-        put?: never;
-        /** Atomically provision and bootstrap a new tenant */
-        post: operations["PlatformController_createTenant_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/tenants/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get single tenant overview */
-        get: operations["PlatformController_getTenant_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/tenants/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update tenant lifecycle status (e.g., ACTIVE, SUSPENDED) */
-        patch: operations["PlatformController_updateTenantStatus_v1"];
-        trace?: never;
-    };
-    "/api/v1/platform/plans": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List SaaS subscription plans */
-        get: operations["PlatformController_listPlans_v1"];
-        put?: never;
-        /** Create SaaS subscription plan */
-        post: operations["PlatformController_createPlan_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/tenants/{id}/subscription": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Assign or update a tenant's subscription plan */
-        put: operations["PlatformController_assignSubscription_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/audit-logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List immutable platform control-plane audit logs */
-        get: operations["PlatformController_listPlatformAuditLogs_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Runtime latency, error, and DB pool metrics (Platform Super-Admin) */
-        get: operations["PlatformController_getMetrics_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/staff/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Staff Admin ERP or Platform Super-Admin login (Email + Password) */
-        post: operations["AuthController_staffLogin_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/staff/memberships": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List active tenant memberships for the authenticated staff user */
-        get: operations["AuthController_listMemberships_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/staff/switch-tenant": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Issue tenant-scoped staff session for a selected shop */
-        post: operations["AuthController_switchTenant_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/portal/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mobile Customer Portal login (Phone + Passcode) */
-        post: operations["AuthController_portalLogin_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Rotate refresh token using browser HttpOnly cookie or mobile JSON token */
-        post: operations["AuthController_refresh_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Revoke refresh token family and clear staff cookies */
-        post: operations["AuthController_logout_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get live authenticated principal and tenant context */
-        get: operations["AuthController_me_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/branches": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List shop branches within the active tenant */
-        get: operations["BranchesController_listBranches_v1"];
-        put?: never;
-        /** Create a new shop branch */
-        post: operations["BranchesController_createBranch_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/branches/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get branch details by ID within the active tenant */
-        get: operations["BranchesController_getBranch_v1"];
-        put?: never;
-        post?: never;
-        /** Delete an unused, non-default shop branch */
-        delete: operations["BranchesController_deleteBranch_v1"];
-        options?: never;
-        head?: never;
-        /** Update branch details or default status */
-        patch: operations["BranchesController_updateBranch_v1"];
-        trace?: never;
-    };
-    "/api/v1/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenant RBAC permission catalog */
-        get: operations["PermissionsController_listPermissions_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenant roles with discount ceilings and permissions */
-        get: operations["RolesController_listRoles_v1"];
-        put?: never;
-        /** Create a custom tenant role */
-        post: operations["RolesController_createRole_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roles/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete an unused custom tenant role */
-        delete: operations["RolesController_deleteRole_v1"];
-        options?: never;
-        head?: never;
-        /** Update role metadata, discount ceiling, or permissions */
-        patch: operations["RolesController_updateRole_v1"];
-        trace?: never;
-    };
-    "/api/v1/users/me/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get the authenticated staff or platform user's profile */
-        get: operations["UserProfileController_getProfile_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update the authenticated user's full name and phone number */
-        patch: operations["UserProfileController_updateProfile_v1"];
-        trace?: never;
-    };
-    "/api/v1/users/me/change-password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Change current user's password and revoke all other active refresh token families */
-        post: operations["UserProfileController_changePassword_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/me/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get server-persisted UI, theme, language, and workspace preferences */
-        get: operations["UserPreferencesController_getPreferences_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update server-persisted UI, theme, language, and workspace preferences */
-        patch: operations["UserPreferencesController_updatePreferences_v1"];
-        trace?: never;
-    };
-    "/api/v1/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenant staff memberships and role assignments */
-        get: operations["UsersController_listUsers_v1"];
-        put?: never;
-        /** Create and onboard a brand-new staff user for the active tenant */
-        post: operations["UsersController_addUser_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/invitations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List pending and historical tenant staff invitations */
-        get: operations["UsersController_listInvitations_v1"];
-        put?: never;
-        /** Dispatch a single-use consent-based invitation for a user to join this tenant */
-        post: operations["UsersController_createInvitation_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{membershipId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update staff membership status, owner flag, or role assignments */
-        patch: operations["UsersController_updateUser_v1"];
-        trace?: never;
-    };
-    "/api/v1/auth/staff/accept-invitation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Accept a tenant staff invitation with an authenticated user account */
-        post: operations["StaffInvitationsAuthController_acceptInvitation_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get tenant settings and default currency configuration */
-        get: operations["SettingsController_getSettings_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update allowlisted tenant settings */
-        patch: operations["SettingsController_updateSettings_v1"];
-        trace?: never;
-    };
-    "/api/v1/settings/shop-profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get tenant shop profile, branding, and e-wallet receiver details for POS and receipts */
-        get: operations["SettingsController_getShopProfile_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update tenant shop branding, timezone, e-wallet details, and receipt notes */
-        patch: operations["SettingsController_updateShopProfile_v1"];
-        trace?: never;
-    };
-    "/api/v1/settings/demo-workspace/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Immutably retire a DEMO/UAT workspace, seed a fresh workspace with the canonical slug, and rotate session */
-        post: operations["SettingsController_resetDemoWorkspace_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/number-sequences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenant document number sequences and reset policies */
-        get: operations["NumberSequencesController_listSequences_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/number-sequences/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update document sequence prefix, reset period, or minimum next value */
-        patch: operations["NumberSequencesController_updateSequence_v1"];
-        trace?: never;
-    };
-    "/api/v1/customers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List customers with AR balances, credits, and portal access status */
-        get: operations["CustomersController_listCustomers_v1"];
-        put?: never;
-        /** Create a customer */
-        post: operations["CustomersController_createCustomer_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/customers/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get customer detail with AR balance, credits, and portal status */
-        get: operations["CustomersController_getCustomer_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update or archive a customer */
-        patch: operations["CustomersController_updateCustomer_v1"];
-        trace?: never;
-    };
-    "/api/v1/customers/{id}/portal-access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Provision Mobile Customer Portal credentials (Phone + Passcode, OBD-05) */
-        post: operations["CustomersController_provisionPortalAccess_v1"];
-        /** Revoke and remove Mobile Customer Portal credentials */
-        delete: operations["CustomersController_revokePortalAccess_v1"];
-        options?: never;
-        head?: never;
-        /** Update Mobile Customer Portal phone, passcode, or activation state */
-        patch: operations["CustomersController_updatePortalAccess_v1"];
-        trace?: never;
-    };
-    "/api/v1/customers/{id}/credits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List customer credit notes and overpayment credits */
-        get: operations["CustomersController_listCustomerCredits_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/portal/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get authenticated customer portal profile, tenant info, AR balance & loyalty balance */
-        get: operations["PortalCustomersController_getMe_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/portal/me/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update server-persisted Customer Portal theme and language preferences */
-        patch: operations["PortalCustomersController_updatePreferences_v1"];
-        trace?: never;
-    };
-    "/api/v1/portal/invoices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List authenticated customer invoices (FINALIZED/MIGRATED/VOIDED; DRAFT excluded) */
-        get: operations["PortalCustomersController_listInvoices_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/portal/invoices/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get authenticated customer invoice detail */
-        get: operations["PortalCustomersController_getInvoice_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/portal/receipts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List authenticated customer payment receipts */
-        get: operations["PortalCustomersController_listReceipts_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/portal/receipts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get authenticated customer payment receipt detail and allocations */
-        get: operations["PortalCustomersController_getReceipt_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/portal/loyalty": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get authenticated customer loyalty point balance and ledger history */
-        get: operations["PortalCustomersController_getLoyalty_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenant product categories */
-        get: operations["CategoriesController_listCategories_v1"];
-        put?: never;
-        /** Create a product category */
-        post: operations["CategoriesController_createCategory_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/categories/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update or archive a product category */
-        patch: operations["CategoriesController_updateCategory_v1"];
-        trace?: never;
-    };
-    "/api/v1/brands": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenant product brands */
-        get: operations["BrandsController_listBrands_v1"];
-        put?: never;
-        /** Create a product brand */
-        post: operations["BrandsController_createBrand_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/brands/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update or archive a product brand */
-        patch: operations["BrandsController_updateBrand_v1"];
-        trace?: never;
-    };
-    "/api/v1/units": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List measurement units */
-        get: operations["UnitsController_listUnits_v1"];
-        put?: never;
-        /** Create a measurement unit */
-        post: operations["UnitsController_createUnit_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/units/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update a measurement unit */
-        patch: operations["UnitsController_updateUnit_v1"];
-        trace?: never;
-    };
-    "/api/v1/products": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List catalog products with pagination and search */
-        get: operations["ProductsController_listProducts_v1"];
-        put?: never;
-        /** Create a catalog product */
-        post: operations["ProductsController_createProduct_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/products/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get product detail including unit conversions and branch stock balances */
-        get: operations["ProductsController_getProduct_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update or archive a catalog product */
-        patch: operations["ProductsController_updateProduct_v1"];
-        trace?: never;
-    };
-    "/api/v1/products/{id}/unit-conversions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Replace secondary unit conversions for a product */
-        put: operations["ProductsController_replaceUnitConversions_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/inventory": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List branch stock balances with low-stock filter */
-        get: operations["InventoryController_listInventory_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/inventory/movements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List immutable stock movement ledger entries */
-        get: operations["InventoryController_listMovements_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/stock-adjustments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List stock adjustments and opening balances */
-        get: operations["InventoryController_listStockAdjustments_v1"];
-        put?: never;
-        /** Create an idempotent stock adjustment or opening stock balance */
-        post: operations["InventoryController_createStockAdjustment_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/suppliers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List suppliers with computed accounts payable balances */
-        get: operations["SuppliersController_listSuppliers_v1"];
-        put?: never;
-        /** Create a supplier */
-        post: operations["SuppliersController_createSupplier_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/suppliers/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get supplier detail with AP balance */
-        get: operations["SuppliersController_getSupplier_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update or archive a supplier */
-        patch: operations["SuppliersController_updateSupplier_v1"];
-        trace?: never;
-    };
-    "/api/v1/purchases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List purchase orders */
-        get: operations["PurchasesController_listPurchases_v1"];
-        put?: never;
-        /** Create a draft purchase order */
-        post: operations["PurchasesController_createPurchase_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/purchases/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get purchase order detail with items and payments */
-        get: operations["PurchasesController_getPurchase_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/purchases/{id}/receive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Idempotently receive partial or full goods on a purchase order */
-        post: operations["PurchasesController_receivePurchase_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/purchases/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel an unpaid draft purchase order */
-        post: operations["PurchasesController_cancelPurchase_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/purchases/{id}/payments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Idempotently record a supplier AP payment against a purchase order */
-        post: operations["PurchasesController_recordPurchasePayment_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/payments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List customer payments and invoice allocations */
-        get: operations["PaymentsController_listPayments_v1"];
-        put?: never;
-        /** Idempotently record a customer payment, N:M invoice allocations, and receipt */
-        post: operations["PaymentsController_recordPayment_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/payments/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get payment detail and allocated invoices */
-        get: operations["PaymentsController_getPayment_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/payments/{id}/allocate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Idempotently allocate unallocated payment credit across open invoices */
-        post: operations["PaymentsController_allocatePayment_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/payments/{id}/reverse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Idempotently reverse a posted customer payment and restore invoice balances */
-        post: operations["PaymentsController_reversePayment_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/loyalty/program": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get active tenant loyalty program and configured rules */
-        get: operations["LoyaltyController_getProgram_v1"];
-        /** Create or update tenant active loyalty program (OBD-08) */
-        put: operations["LoyaltyController_upsertProgram_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/loyalty/rules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List loyalty earning, redemption, and bonus rules */
-        get: operations["LoyaltyController_listRules_v1"];
-        put?: never;
-        /** Add a loyalty rule to the active program */
-        post: operations["LoyaltyController_createRule_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/loyalty/rules/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update an existing loyalty rule */
-        patch: operations["LoyaltyController_updateRule_v1"];
-        trace?: never;
-    };
-    "/api/v1/loyalty/accounts/{customerId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get customer loyalty balance and immutable transaction ledger */
-        get: operations["LoyaltyController_getCustomerAccount_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/loyalty/adjustments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Manually adjust a customer loyalty point balance (idempotent) */
-        post: operations["LoyaltyController_adjustPoints_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/loyalty/expire-sweep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Expire overdue loyalty point lots across tenant accounts */
-        post: operations["LoyaltyController_expireSweep_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/receipts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List issued payment receipts */
-        get: operations["ReceiptsController_listReceipts_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/receipts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get full printable receipt detail with allocated invoices */
-        get: operations["ReceiptsController_getReceipt_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invoices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List invoices with outstanding AR status filters */
-        get: operations["InvoicesController_listInvoices_v1"];
-        put?: never;
-        /** Create a DRAFT invoice without allocating INV number or stock */
-        post: operations["InvoicesController_createDraftInvoice_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invoices/historical": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Idempotently migrate a historical paper invoice without deducting stock or awarding loyalty points (FR-22) */
-        post: operations["InvoicesController_createHistoricalInvoice_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invoices/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get full invoice detail with items, discounts, payments, and returns */
-        get: operations["InvoicesController_getInvoice_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update a DRAFT invoice (blocked after finalization) */
-        patch: operations["InvoicesController_updateDraftInvoice_v1"];
-        trace?: never;
-    };
-    "/api/v1/invoices/{id}/finalize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Idempotently finalize a DRAFT invoice (assigns INV number, deducts stock, optionally settles tenders) */
-        post: operations["InvoicesController_finalizeInvoice_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/invoices/{id}/void": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Idempotently void an unpaid finalized invoice within the void window and restock inventory (OBD-06) */
-        post: operations["InvoicesController_voidInvoice_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales-returns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List sales returns and credit notes */
-        get: operations["SalesReturnsController_listSalesReturns_v1"];
-        put?: never;
-        /** Idempotently record a partial or full sales return, restock inventory, and issue cash refund or customer credit note */
-        post: operations["SalesReturnsController_createSalesReturn_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales-returns/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get sales return detail */
-        get: operations["SalesReturnsController_getSalesReturn_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attachments/presign": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create a tenant-scoped presigned upload policy for attachments */
-        post: operations["AttachmentsController_presign_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attachments/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Verify uploaded object size & magic bytes and mark VERIFIED */
-        post: operations["AttachmentsController_confirm_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/attachments/{id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get short-lived signed download URL with Content-Disposition: attachment */
-        get: operations["AttachmentsController_getDownloadUrl_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales/calculate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Authoritative server preview of POS cart pricing, discounts, tax, and stock */
-        post: operations["SalesController_calculatePreview_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales/discount-overrides": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Issue a single-use payload-bound manager override token exceeding cashier discount cap (OBD-07) */
-        post: operations["SalesController_issueDiscountOverride_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List parked draft and completed POS sales */
-        get: operations["SalesController_listSales_v1"];
-        put?: never;
-        /** Park a DRAFT POS cart */
-        post: operations["SalesController_createDraftSale_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get POS sale detail */
-        get: operations["SalesController_getSale_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update a parked DRAFT POS cart */
-        patch: operations["SalesController_updateDraftSale_v1"];
-        trace?: never;
-    };
-    "/api/v1/sales/{id}/void": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Discard a parked DRAFT POS cart (completed sales must use invoices) */
-        post: operations["SalesController_voidDraftSale_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales/checkout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Idempotently execute atomic POS checkout: verify discount override, deduct stock, finalize invoice, and record split-tender payments */
-        post: operations["SalesController_checkout_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/excel/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Parse and validate a .xlsx or UTF-8 .csv spreadsheet (via verified attachmentId or direct multipart file) and create a PREVIEWED import batch */
-        post: operations["ImportsController_preview_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/excel/commit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Atomically commit a validated import batch inside a single UnitOfWork transaction */
-        post: operations["ImportsController_commit_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/excel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenant Excel/CSV import batches */
-        get: operations["ImportsController_listBatches_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/imports/excel/{batchId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get detailed import batch status and validation errors */
-        get: operations["ImportsController_getBatch_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/expense-categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tenant expense categories (requires expenses.write or reports.read) */
-        get: operations["ExpenseCategoriesController_listCategories_v1"];
-        put?: never;
-        /** Create a tenant expense category */
-        post: operations["ExpenseCategoriesController_createCategory_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/expense-categories/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update or archive a tenant expense category */
-        patch: operations["ExpenseCategoriesController_updateCategory_v1"];
-        trace?: never;
-    };
-    "/api/v1/expenses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List branch-scoped operating expenses (requires expenses.write or reports.read) */
-        get: operations["ExpensesController_listExpenses_v1"];
-        put?: never;
-        /** Record a new operating expense entry (idempotent) */
-        post: operations["ExpensesController_createExpense_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/expenses/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get single expense entry details */
-        get: operations["ExpensesController_getExpense_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/expenses/{id}/void": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Auditably void a posted operating expense (idempotent) */
-        post: operations["ExpensesController_voidExpense_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/expenses/{id}/attachment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Attach a verified EXPENSE receipt upload to a posted expense */
-        post: operations["ExpensesController_attachReceipt_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reports/dashboard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Executive and operational dashboard KPIs, trends, top products, and alerts */
-        get: operations["ReportsController_getDashboard_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reports/sales-summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sales summary, payment mix, daily trend, and WAC gross margin report */
-        get: operations["ReportsController_getSalesSummary_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reports/inventory-valuation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Inventory WAC valuation and low-stock alert report */
-        get: operations["ReportsController_getInventoryValuation_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reports/ar-aging": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Accounts receivable aging report grouped by customer */
-        get: operations["ReportsController_getArAging_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reports/ap-aging": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Accounts payable aging report grouped by supplier */
-        get: operations["ReportsController_getApAging_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reports/expenses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Operating expenses breakdown by category, branch, and month */
-        get: operations["ReportsController_getExpensesReport_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reports/loyalty": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Loyalty program point liability, period activity, and expiring lots report */
-        get: operations["ReportsController_getLoyaltyReport_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
+  "/api/v1/health": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Service liveness check */
+    get: operations["HealthController_getHealth_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/health/ready": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Service readiness check verifying Platform and Business PostgreSQL connectivity */
+    get: operations["HealthController_getReadiness_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/audit-logs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List immutable tenant audit log entries */
+    get: operations["AuditLogsController_listAuditLogs_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/tenants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List provisioned tenants (Platform Super-Admin) */
+    get: operations["PlatformController_listTenants_v1"];
+    put?: never;
+    /** Atomically provision and bootstrap a new tenant */
+    post: operations["PlatformController_createTenant_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/tenants/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get single tenant overview */
+    get: operations["PlatformController_getTenant_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/tenants/{id}/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update tenant lifecycle status (e.g., ACTIVE, SUSPENDED) */
+    patch: operations["PlatformController_updateTenantStatus_v1"];
+    trace?: never;
+  };
+  "/api/v1/platform/plans": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List SaaS subscription plans */
+    get: operations["PlatformController_listPlans_v1"];
+    put?: never;
+    /** Create SaaS subscription plan */
+    post: operations["PlatformController_createPlan_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/tenants/{id}/subscription": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Assign or update a tenant's subscription plan */
+    put: operations["PlatformController_assignSubscription_v1"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/audit-logs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List immutable platform control-plane audit logs */
+    get: operations["PlatformController_listPlatformAuditLogs_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/metrics": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Runtime latency, error, and DB pool metrics (Platform Super-Admin) */
+    get: operations["PlatformController_getMetrics_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/staff/login": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Staff Admin ERP (Domain Code + Email + Password) or Platform Super-Admin login */
+    post: operations["AuthController_staffLogin_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/staff/memberships": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get active tenant membership for the authenticated staff session */
+    get: operations["AuthController_listMemberships_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/portal/login": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mobile Customer Portal login (Tenant Code + Phone + Passcode) */
+    post: operations["AuthController_portalLogin_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/refresh": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Rotate refresh token using browser HttpOnly cookie or mobile JSON token */
+    post: operations["AuthController_refresh_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/logout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Revoke refresh token family and clear staff cookies */
+    post: operations["AuthController_logout_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/me": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get live authenticated principal and tenant context */
+    get: operations["AuthController_me_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/branches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List shop branches within the active tenant */
+    get: operations["BranchesController_listBranches_v1"];
+    put?: never;
+    /** Create a new shop branch */
+    post: operations["BranchesController_createBranch_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/branches/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get branch details by ID within the active tenant */
+    get: operations["BranchesController_getBranch_v1"];
+    put?: never;
+    post?: never;
+    /** Delete an unused, non-default shop branch */
+    delete: operations["BranchesController_deleteBranch_v1"];
+    options?: never;
+    head?: never;
+    /** Update branch details or default status */
+    patch: operations["BranchesController_updateBranch_v1"];
+    trace?: never;
+  };
+  "/api/v1/permissions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant RBAC permission catalog */
+    get: operations["PermissionsController_listPermissions_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/roles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant roles with discount ceilings and permissions */
+    get: operations["RolesController_listRoles_v1"];
+    put?: never;
+    /** Create a custom tenant role */
+    post: operations["RolesController_createRole_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/roles/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete an unused custom tenant role */
+    delete: operations["RolesController_deleteRole_v1"];
+    options?: never;
+    head?: never;
+    /** Update role metadata, discount ceiling, or permissions */
+    patch: operations["RolesController_updateRole_v1"];
+    trace?: never;
+  };
+  "/api/v1/users/me/profile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get the authenticated staff or platform user's profile */
+    get: operations["UserProfileController_getProfile_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update the authenticated user's full name and phone number */
+    patch: operations["UserProfileController_updateProfile_v1"];
+    trace?: never;
+  };
+  "/api/v1/users/me/change-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Change current user's password and revoke all other active refresh token families */
+    post: operations["UserProfileController_changePassword_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/me/preferences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get server-persisted UI, theme, language, and workspace preferences */
+    get: operations["UserPreferencesController_getPreferences_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update server-persisted UI, theme, language, and workspace preferences */
+    patch: operations["UserPreferencesController_updatePreferences_v1"];
+    trace?: never;
+  };
+  "/api/v1/users": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant staff memberships and role assignments */
+    get: operations["UsersController_listUsers_v1"];
+    put?: never;
+    /** Create and onboard a brand-new staff user for the active tenant */
+    post: operations["UsersController_addUser_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/invitations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List pending and historical tenant staff invitations */
+    get: operations["UsersController_listInvitations_v1"];
+    put?: never;
+    /** Dispatch a single-use consent-based invitation for a user to join this tenant */
+    post: operations["UsersController_createInvitation_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/{membershipId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update staff membership status, owner flag, or role assignments */
+    patch: operations["UsersController_updateUser_v1"];
+    trace?: never;
+  };
+  "/api/v1/auth/staff/accept-invitation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Accept a tenant staff invitation with an authenticated user account */
+    post: operations["StaffInvitationsAuthController_acceptInvitation_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get tenant settings and default currency configuration */
+    get: operations["SettingsController_getSettings_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update allowlisted tenant settings */
+    patch: operations["SettingsController_updateSettings_v1"];
+    trace?: never;
+  };
+  "/api/v1/settings/shop-profile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get tenant shop profile, branding, and e-wallet receiver details for POS and receipts */
+    get: operations["SettingsController_getShopProfile_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update tenant shop branding, timezone, e-wallet details, and receipt notes */
+    patch: operations["SettingsController_updateShopProfile_v1"];
+    trace?: never;
+  };
+  "/api/v1/number-sequences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant document number sequences and reset policies */
+    get: operations["NumberSequencesController_listSequences_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/number-sequences/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update document sequence prefix, reset period, or minimum next value */
+    patch: operations["NumberSequencesController_updateSequence_v1"];
+    trace?: never;
+  };
+  "/api/v1/customers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List customers with AR balances, credits, and portal access status */
+    get: operations["CustomersController_listCustomers_v1"];
+    put?: never;
+    /** Create a customer */
+    post: operations["CustomersController_createCustomer_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/customers/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get customer detail with AR balance, credits, and portal status */
+    get: operations["CustomersController_getCustomer_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update or archive a customer */
+    patch: operations["CustomersController_updateCustomer_v1"];
+    trace?: never;
+  };
+  "/api/v1/customers/{id}/portal-access": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Provision Mobile Customer Portal credentials (Phone + Passcode, OBD-05) */
+    post: operations["CustomersController_provisionPortalAccess_v1"];
+    /** Revoke and remove Mobile Customer Portal credentials */
+    delete: operations["CustomersController_revokePortalAccess_v1"];
+    options?: never;
+    head?: never;
+    /** Update Mobile Customer Portal phone, passcode, or activation state */
+    patch: operations["CustomersController_updatePortalAccess_v1"];
+    trace?: never;
+  };
+  "/api/v1/customers/{id}/credits": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List customer credit notes and overpayment credits */
+    get: operations["CustomersController_listCustomerCredits_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/portal/me": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get authenticated customer portal profile, tenant info, AR balance & loyalty balance */
+    get: operations["PortalCustomersController_getMe_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/portal/me/preferences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update server-persisted Customer Portal theme and language preferences */
+    patch: operations["PortalCustomersController_updatePreferences_v1"];
+    trace?: never;
+  };
+  "/api/v1/portal/invoices": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List authenticated customer invoices (FINALIZED/MIGRATED/VOIDED; DRAFT excluded) */
+    get: operations["PortalCustomersController_listInvoices_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/portal/invoices/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get authenticated customer invoice detail */
+    get: operations["PortalCustomersController_getInvoice_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/portal/receipts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List authenticated customer payment receipts */
+    get: operations["PortalCustomersController_listReceipts_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/portal/receipts/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get authenticated customer payment receipt detail and allocations */
+    get: operations["PortalCustomersController_getReceipt_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/portal/loyalty": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get authenticated customer loyalty point balance and ledger history */
+    get: operations["PortalCustomersController_getLoyalty_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/categories": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant product categories */
+    get: operations["CategoriesController_listCategories_v1"];
+    put?: never;
+    /** Create a product category */
+    post: operations["CategoriesController_createCategory_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/categories/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update or archive a product category */
+    patch: operations["CategoriesController_updateCategory_v1"];
+    trace?: never;
+  };
+  "/api/v1/brands": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant product brands */
+    get: operations["BrandsController_listBrands_v1"];
+    put?: never;
+    /** Create a product brand */
+    post: operations["BrandsController_createBrand_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/brands/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update or archive a product brand */
+    patch: operations["BrandsController_updateBrand_v1"];
+    trace?: never;
+  };
+  "/api/v1/units": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List measurement units */
+    get: operations["UnitsController_listUnits_v1"];
+    put?: never;
+    /** Create a measurement unit */
+    post: operations["UnitsController_createUnit_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/units/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update a measurement unit */
+    patch: operations["UnitsController_updateUnit_v1"];
+    trace?: never;
+  };
+  "/api/v1/products": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List catalog products with pagination and search */
+    get: operations["ProductsController_listProducts_v1"];
+    put?: never;
+    /** Create a catalog product */
+    post: operations["ProductsController_createProduct_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/products/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get product detail including unit conversions and branch stock balances */
+    get: operations["ProductsController_getProduct_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update or archive a catalog product */
+    patch: operations["ProductsController_updateProduct_v1"];
+    trace?: never;
+  };
+  "/api/v1/products/{id}/unit-conversions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Replace secondary unit conversions for a product */
+    put: operations["ProductsController_replaceUnitConversions_v1"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/products/{id}/suppliers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List suppliers linked to a product (M:N supplier_products) */
+    get: operations["ProductsController_listProductSuppliers_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/attachments/presign": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create a tenant-scoped presigned upload policy for attachments */
+    post: operations["AttachmentsController_presign_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/attachments/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Verify uploaded object size & magic bytes and mark VERIFIED */
+    post: operations["AttachmentsController_confirm_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/attachments/{id}/download": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get short-lived signed download URL with Content-Disposition: attachment */
+    get: operations["AttachmentsController_getDownloadUrl_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/inventory": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List branch stock balances with low-stock filter */
+    get: operations["InventoryController_listInventory_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/inventory/movements": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List immutable stock movement ledger entries */
+    get: operations["InventoryController_listMovements_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-adjustments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List stock adjustments and opening balances */
+    get: operations["InventoryController_listStockAdjustments_v1"];
+    put?: never;
+    /** Create an idempotent stock adjustment or opening stock balance */
+    post: operations["InventoryController_createStockAdjustment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/suppliers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List suppliers with computed accounts payable balances */
+    get: operations["SuppliersController_listSuppliers_v1"];
+    put?: never;
+    /** Create a supplier */
+    post: operations["SuppliersController_createSupplier_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/suppliers/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get supplier detail with AP balance */
+    get: operations["SuppliersController_getSupplier_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update or archive a supplier */
+    patch: operations["SuppliersController_updateSupplier_v1"];
+    trace?: never;
+  };
+  "/api/v1/suppliers/{id}/products": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List products linked to a supplier (M:N supplier_products) */
+    get: operations["SuppliersController_listSupplierProducts_v1"];
+    put?: never;
+    /** Link or update a product supplied by this supplier */
+    post: operations["SuppliersController_upsertSupplierProduct_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/suppliers/{id}/products/{productId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Unlink a product from this supplier */
+    delete: operations["SuppliersController_deleteSupplierProduct_v1"];
+    options?: never;
+    head?: never;
+    /** Update supplier-product pricing, code, lead time, or preferred flag */
+    patch: operations["SuppliersController_updateSupplierProduct_v1"];
+    trace?: never;
+  };
+  "/api/v1/purchases": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List purchase orders */
+    get: operations["PurchasesController_listPurchases_v1"];
+    put?: never;
+    /** Create a draft purchase order */
+    post: operations["PurchasesController_createPurchase_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchases/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get purchase order detail with items and payments */
+    get: operations["PurchasesController_getPurchase_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchases/{id}/receive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently receive partial or full goods on a purchase order */
+    post: operations["PurchasesController_receivePurchase_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchases/{id}/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancel an unpaid draft purchase order */
+    post: operations["PurchasesController_cancelPurchase_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchases/{id}/payments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently record a supplier AP payment against a purchase order */
+    post: operations["PurchasesController_recordPurchasePayment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchases/{id}/goods-receipts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Goods Received Notes (GRNs) created for a purchase order */
+    get: operations["PurchasesController_listPurchaseGoodsReceipts_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchases/{id}/invoices": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently record a supplier invoice linked to a purchase order */
+    post: operations["PurchasesController_createSupplierInvoice_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchases/{id}/returns": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List purchase returns recorded against a purchase order */
+    get: operations["PurchasesController_listPurchaseReturns_v1"];
+    put?: never;
+    /** Idempotently create a purchase return, deduct stock via PURCHASE_RETURN movement, recalculate WAC, and credit AP */
+    post: operations["PurchasesController_createPurchaseReturn_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/goods-receipts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List normalized Goods Received Notes (GRNs) */
+    get: operations["GoodsReceiptsController_listGoodsReceipts_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/goods-receipts/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Goods Received Note (GRN) detail with received items */
+    get: operations["GoodsReceiptsController_getGoodsReceipt_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/supplier-invoices": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List supplier AP invoices */
+    get: operations["SupplierInvoicesController_listSupplierInvoices_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/supplier-invoices/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get supplier invoice detail */
+    get: operations["SupplierInvoicesController_getSupplierInvoice_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/supplier-invoices/{id}/void": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Void an unsettled supplier invoice */
+    post: operations["SupplierInvoicesController_voidSupplierInvoice_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/payments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List customer payments and invoice allocations */
+    get: operations["PaymentsController_listPayments_v1"];
+    put?: never;
+    /** Idempotently record a customer payment, N:M invoice allocations, and receipt */
+    post: operations["PaymentsController_recordPayment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/payments/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get payment detail and allocated invoices */
+    get: operations["PaymentsController_getPayment_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/payments/{id}/allocate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently allocate unallocated payment credit across open invoices */
+    post: operations["PaymentsController_allocatePayment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/payments/{id}/reverse": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently reverse a posted customer payment and restore invoice balances */
+    post: operations["PaymentsController_reversePayment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/loyalty/program": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get active tenant loyalty program and configured rules */
+    get: operations["LoyaltyController_getProgram_v1"];
+    /** Create or update tenant active loyalty program (OBD-08) */
+    put: operations["LoyaltyController_upsertProgram_v1"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/loyalty/rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List loyalty earning, redemption, and bonus rules */
+    get: operations["LoyaltyController_listRules_v1"];
+    put?: never;
+    /** Add a loyalty rule to the active program */
+    post: operations["LoyaltyController_createRule_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/loyalty/rules/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update an existing loyalty rule */
+    patch: operations["LoyaltyController_updateRule_v1"];
+    trace?: never;
+  };
+  "/api/v1/loyalty/accounts/{customerId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get customer loyalty balance and immutable transaction ledger */
+    get: operations["LoyaltyController_getCustomerAccount_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/loyalty/adjustments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Manually adjust a customer loyalty point balance (idempotent) */
+    post: operations["LoyaltyController_adjustPoints_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/loyalty/expire-sweep": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Expire overdue loyalty point lots across tenant accounts */
+    post: operations["LoyaltyController_expireSweep_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/receipts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List issued payment receipts */
+    get: operations["ReceiptsController_listReceipts_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/receipts/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get full printable receipt detail with allocated invoices */
+    get: operations["ReceiptsController_getReceipt_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invoices": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List invoices with outstanding AR status filters */
+    get: operations["InvoicesController_listInvoices_v1"];
+    put?: never;
+    /** Create a DRAFT invoice without allocating INV number or stock */
+    post: operations["InvoicesController_createDraftInvoice_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invoices/historical": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently migrate a historical paper invoice without deducting stock or awarding loyalty points (FR-22) */
+    post: operations["InvoicesController_createHistoricalInvoice_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invoices/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get full invoice detail with items, discounts, payments, and returns */
+    get: operations["InvoicesController_getInvoice_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update a DRAFT invoice (blocked after finalization) */
+    patch: operations["InvoicesController_updateDraftInvoice_v1"];
+    trace?: never;
+  };
+  "/api/v1/invoices/{id}/finalize": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently finalize a DRAFT invoice (assigns INV number, deducts stock, optionally settles tenders) */
+    post: operations["InvoicesController_finalizeInvoice_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invoices/{id}/void": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently void an unpaid finalized invoice within the void window and restock inventory (OBD-06) */
+    post: operations["InvoicesController_voidInvoice_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/sales-returns": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List sales returns and credit notes */
+    get: operations["SalesReturnsController_listSalesReturns_v1"];
+    put?: never;
+    /** Idempotently record a partial or full sales return, restock inventory, and issue cash refund or customer credit note */
+    post: operations["SalesReturnsController_createSalesReturn_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/sales-returns/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get sales return detail */
+    get: operations["SalesReturnsController_getSalesReturn_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/sales/calculate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Authoritative server preview of POS cart pricing, discounts, tax, and stock */
+    post: operations["SalesController_calculatePreview_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/sales/discount-overrides": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Issue a single-use payload-bound manager override token exceeding cashier discount cap (OBD-07) */
+    post: operations["SalesController_issueDiscountOverride_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/sales": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List parked draft and completed POS sales */
+    get: operations["SalesController_listSales_v1"];
+    put?: never;
+    /** Park a DRAFT POS cart */
+    post: operations["SalesController_createDraftSale_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/sales/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get POS sale detail */
+    get: operations["SalesController_getSale_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update a parked DRAFT POS cart */
+    patch: operations["SalesController_updateDraftSale_v1"];
+    trace?: never;
+  };
+  "/api/v1/sales/{id}/void": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Discard a parked DRAFT POS cart (completed sales must use invoices) */
+    post: operations["SalesController_voidDraftSale_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/sales/checkout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Idempotently execute atomic POS checkout: verify discount override, deduct stock, finalize invoice, and record split-tender payments */
+    post: operations["SalesController_checkout_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/imports/excel/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Parse and validate a .xlsx or UTF-8 .csv spreadsheet (via verified attachmentId or direct multipart file) and create a PREVIEWED import batch */
+    post: operations["ImportsController_preview_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/imports/excel/commit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Atomically commit a validated import batch inside a single UnitOfWork transaction */
+    post: operations["ImportsController_commit_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/imports/excel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant Excel/CSV import batches */
+    get: operations["ImportsController_listBatches_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/imports/excel/{batchId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get detailed import batch status and validation errors */
+    get: operations["ImportsController_getBatch_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/expense-categories": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant expense categories (requires expenses.write or reports.read) */
+    get: operations["ExpenseCategoriesController_listCategories_v1"];
+    put?: never;
+    /** Create a tenant expense category */
+    post: operations["ExpenseCategoriesController_createCategory_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/expense-categories/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update or archive a tenant expense category */
+    patch: operations["ExpenseCategoriesController_updateCategory_v1"];
+    trace?: never;
+  };
+  "/api/v1/expenses": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List branch-scoped operating expenses (requires expenses.write or reports.read) */
+    get: operations["ExpensesController_listExpenses_v1"];
+    put?: never;
+    /** Record a new operating expense entry (idempotent) */
+    post: operations["ExpensesController_createExpense_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/expenses/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get single expense entry details */
+    get: operations["ExpensesController_getExpense_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/expenses/{id}/void": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Auditably void a posted operating expense (idempotent) */
+    post: operations["ExpensesController_voidExpense_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/expenses/{id}/attachment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Attach a verified EXPENSE receipt upload to a posted expense */
+    post: operations["ExpensesController_attachReceipt_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Executive and operational dashboard KPIs, trends, top products, and alerts */
+    get: operations["ReportsController_getDashboard_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/sales-summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Sales summary, payment mix, daily trend, and WAC gross margin report */
+    get: operations["ReportsController_getSalesSummary_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/inventory-valuation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Inventory WAC valuation and low-stock alert report */
+    get: operations["ReportsController_getInventoryValuation_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/ar-aging": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Accounts receivable aging report grouped by customer */
+    get: operations["ReportsController_getArAging_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/ap-aging": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Accounts payable aging report grouped by supplier */
+    get: operations["ReportsController_getApAging_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/expenses": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Operating expenses breakdown by category, branch, and month */
+    get: operations["ReportsController_getExpensesReport_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/loyalty": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Loyalty program point liability, period activity, and expiring lots report */
+    get: operations["ReportsController_getLoyaltyReport_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        HealthStatusResponseDto: {
-            /**
-             * @example ok
-             * @enum {string}
-             */
-            status: "ok";
-            /** @example retail-erp-api */
-            service: string;
-            /** @example 0.1.0 */
-            version: string;
-            /** Format: date-time */
-            timestamp: string;
-        };
-        ApiErrorDetailDto: {
-            /** @example email */
-            field?: string;
-            /** @example email must be an email */
-            message: string;
-            /** @example isEmail */
-            code?: string;
-        };
-        ApiErrorEnvelope: {
-            /** @example 400 */
-            statusCode: number;
-            /** @example VALIDATION_ERROR */
-            code: string;
-            /** @example Request validation failed. */
-            message: string;
-            /** @example 8a5e03f1-7bc0-4bb5-896e-58c24f88f4c1 */
-            requestId: string;
-            /** Format: date-time */
-            timestamp: string;
-            /** @example /api/v1/branches */
-            path: string;
-            details?: components["schemas"]["ApiErrorDetailDto"][];
-        };
-        AuditLogItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            actorId: string;
-            /** @enum {string} */
-            actorType: "STAFF" | "CUSTOMER" | "SYSTEM" | "AUTH_LOOKUP";
-            /** @example BRANCH_CREATED */
-            action: string;
-            /** @example BRANCH */
-            entityType: string;
-            /** Format: uuid */
-            entityId: string;
-            oldValues?: {
-                [key: string]: unknown;
-            } | null;
-            newValues?: {
-                [key: string]: unknown;
-            } | null;
-            /** @example req-123 */
-            requestId: string;
-            ipAddress?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PaginationMetaDto: {
-            /** @example 1 */
-            page: number;
-            /** @example 20 */
-            limit: number;
-            /** @example 1 */
-            totalItems: number;
-            /** @example 1 */
-            totalPages: number;
-            /** @example false */
-            hasNextPage: boolean;
-            /** @example false */
-            hasPreviousPage: boolean;
-        };
-        PaginatedAuditLogsResponseDto: {
-            data: components["schemas"]["AuditLogItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        PlatformSubscriptionDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            planId: string;
-            /** @example starter */
-            planCode: string;
-            /** @example Starter Retail Plan */
-            planName: string;
-            /** @enum {string} */
-            status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
-            /** Format: date-time */
-            startsAt: string;
-            /** Format: date-time */
-            endsAt?: string | null;
-        };
-        PlatformTenantDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example pilot-electronics */
-            slug: string;
-            /** @example Pilot Electronics & Electrical Shop */
-            name: string;
-            /** @enum {string} */
-            status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
-            /** @example MMK */
-            defaultCurrency: string;
-            /** @example 0 */
-            currencyScale: number;
-            /** @example Asia/Yangon */
-            timezone: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            activeSubscription?: components["schemas"]["PlatformSubscriptionDto"] | null;
-        };
-        PaginatedPlatformTenantsResponseDto: {
-            data: components["schemas"]["PlatformTenantDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreatePlatformTenantDto: {
-            /** @example yangon-leds */
-            slug: string;
-            /** @example Yangon LED & Wire Depot */
-            name: string;
-            /**
-             * @default MMK
-             * @example MMK
-             */
-            defaultCurrency: string;
-            /** @default 0 */
-            currencyScale: number;
-            /**
-             * @default Asia/Yangon
-             * @example Asia/Yangon
-             */
-            timezone: string;
-            /**
-             * @default ACTIVE
-             * @enum {string}
-             */
-            status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
-            /**
-             * @default starter
-             * @example starter
-             */
-            planCode: string;
-            /**
-             * @default Main Shop
-             * @example Main Shop
-             */
-            mainBranchName: string;
-            /**
-             * Format: email
-             * @example owner@yangon-leds.local
-             */
-            ownerEmail: string;
-            /** @example Kyaw Zin */
-            ownerFullName: string;
-            /** @example 09250000099 */
-            ownerPhone?: string;
-            ownerPassword: string;
-        };
-        UpdateTenantStatusDto: {
-            /** @enum {string} */
-            status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
-            /** @example Unpaid renewal past grace period */
-            reason?: string;
-        };
-        PlatformPlanDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example starter */
-            code: string;
-            /** @example Starter Retail Plan */
-            name: string;
-            /** @example 29000.0000 */
-            monthlyPrice: string;
-            /** @example 3 */
-            maxBranches: number;
-            /** @example 15 */
-            maxUsers: number;
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        CreatePlatformPlanDto: {
-            /** @example growth */
-            code: string;
-            /** @example Growth Multi-Branch Plan */
-            name: string;
-            /** @example 69000.0000 */
-            monthlyPrice: string;
-            /** @example 10 */
-            maxBranches: number;
-            /** @example 50 */
-            maxUsers: number;
-        };
-        AssignTenantSubscriptionDto: {
-            /** @example starter */
-            planCode: string;
-            /** @enum {string} */
-            status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
-            /** Format: date-time */
-            endsAt?: string | null;
-        };
-        PlatformAuditLogDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            actorUserId?: string | null;
-            /** Format: uuid */
-            targetTenantId?: string | null;
-            /** @example PLATFORM_TENANT_CREATED */
-            action: string;
-            metadata: {
-                [key: string]: unknown;
-            };
-            requestId: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PaginatedPlatformAuditLogsResponseDto: {
-            data: components["schemas"]["PlatformAuditLogDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        DbPoolMetricsDto: {
-            totalCount: number;
-            idleCount: number;
-            waitingCount: number;
-        };
-        PlatformMetricsResponseDto: {
-            uptimeSeconds: number;
-            memoryRssMb: number;
-            totalRequests: number;
-            serverErrors: number;
-            slowRequests: number;
-            overallP50Ms: number;
-            overallP95Ms: number;
-            overallP99Ms: number;
-            posCheckoutCount: number;
-            posCheckoutP95Ms: number;
-            posCheckoutAvgMs: number;
-            dbPool: components["schemas"]["DbPoolMetricsDto"];
-        };
-        StaffLoginDto: {
-            /**
-             * Format: email
-             * @example owner@pilot-electronics.local
-             */
-            email: string;
-            password: string;
-            /**
-             * @default staff
-             * @enum {string}
-             */
-            surface: "staff" | "platform";
-            /** @example pilot-electronics */
-            tenantSlug?: string;
-            /**
-             * @description Mandatory 6-digit TOTP authenticator code when surface is 'platform'
-             * @example 123456
-             */
-            mfaCode?: string;
-        };
-        AuthUserDto: {
-            /** Format: uuid */
-            id: string;
-            email?: string | null;
-            /** @example Pilot Shop Owner */
-            fullName: string;
-            phone?: string | null;
-            /** @enum {string} */
-            platformRole?: "NONE" | "SUPER_ADMIN";
-        };
-        AuthTenantDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example pilot-electronics */
-            slug: string;
-            /** @example Pilot Electronics & Electrical Shop */
-            name: string;
-            /** @example ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း */
-            nameSecondary?: string | null;
-            /** @enum {string} */
-            status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
-            /**
-             * @example LIVE
-             * @enum {string}
-             */
-            workspaceMode: "LIVE" | "UAT" | "DEMO";
-            /** @example duwun-star */
-            organizationGroupSlug?: string | null;
-            /** @example MMK */
-            defaultCurrency: string;
-            /** @example 0 */
-            currencyScale: number;
-            /** @example Asia/Yangon */
-            timezone: string;
-        };
-        AuthCustomerSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example CUST-0001 */
-            code: string;
-            /** @example U Kyaw Contractor */
-            name: string;
-            /** @example 09250000001 */
-            phone: string;
-        };
-        StaffMembershipDto: {
-            /** Format: uuid */
-            membershipId: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example pilot-electronics */
-            tenantSlug: string;
-            /** @example Pilot Electronics & Electrical Shop */
-            tenantName: string;
-            /** @example ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း */
-            tenantNameSecondary?: string | null;
-            /** @enum {string} */
-            tenantStatus: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
-            /**
-             * @example LIVE
-             * @enum {string}
-             */
-            workspaceMode: "LIVE" | "UAT" | "DEMO";
-            /** @example duwun-star */
-            organizationGroupSlug?: string | null;
-            /** @example MMK */
-            defaultCurrency: string;
-            /** @example 0 */
-            currencyScale: number;
-            /** @example Asia/Yangon */
-            timezone: string;
-            isOwner: boolean;
-            /** @enum {string} */
-            status: "INVITED" | "ACTIVE" | "SUSPENDED";
-        };
-        UserPreferencesDto: {
-            /**
-             * @example DRAWER
-             * @enum {string}
-             */
-            navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
-            /**
-             * @example LIGHT
-             * @enum {string}
-             */
-            themeMode: "LIGHT" | "DARK" | "SYSTEM";
-            /**
-             * @example EN
-             * @enum {string}
-             */
-            locale: "EN" | "MY";
-            /**
-             * @example COMFORTABLE
-             * @enum {string}
-             */
-            tableDensity: "COMFORTABLE" | "COMPACT";
-            /**
-             * @example LIVE
-             * @enum {string}
-             */
-            defaultWorkspaceMode: "LIVE" | "UAT" | "DEMO";
-            /** @example false */
-            sidebarCollapsed: boolean;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PortalPreferencesDto: {
-            /**
-             * @example LIGHT
-             * @enum {string}
-             */
-            themeMode: "LIGHT" | "DARK" | "SYSTEM";
-            /**
-             * @example EN
-             * @enum {string}
-             */
-            locale: "EN" | "MY";
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        AuthSessionResponseDto: {
-            accessToken: string;
-            /** @description Returned only for Customer Portal clients or native mobile Staff clients (`x-client-platform: mobile` without browser Origin) */
-            refreshToken?: string;
-            /** @example 900 */
-            expiresInSeconds: number;
-            /** @enum {string} */
-            audience: "retail-erp:staff" | "retail-erp:portal" | "retail-erp:platform";
-            /** @enum {string} */
-            actorType: "STAFF" | "PRE_TENANT_STAFF" | "CUSTOMER" | "PLATFORM";
-            requiresTenantSelection: boolean;
-            user: components["schemas"]["AuthUserDto"];
-            tenant?: components["schemas"]["AuthTenantDto"] | null;
-            customer?: components["schemas"]["AuthCustomerSummaryDto"] | null;
-            /** Format: uuid */
-            branchId?: string | null;
-            allowedBranchIds?: string[];
-            /** @example 5.00 */
-            maxDiscountPercent?: string;
-            memberships: components["schemas"]["StaffMembershipDto"][];
-            permissions: string[];
-            preferences?: components["schemas"]["UserPreferencesDto"] | null;
-            portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
-        };
-        SwitchTenantDto: {
-            /** Format: uuid */
-            tenantId: string;
-        };
-        PortalLoginDto: {
-            /** @example pilot-electronics */
-            tenantSlug: string;
-            /** @example 09250000001 */
-            phone: string;
-            /** @example 246810 */
-            passcode: string;
-        };
-        RefreshTokenRequestDto: {
-            /** @description Required for mobile/non-cookie clients */
-            refreshToken?: string;
-        };
-        AuthMeResponseDto: {
-            /** @enum {string} */
-            actorType: "STAFF" | "PRE_TENANT_STAFF" | "CUSTOMER" | "PLATFORM";
-            /** @enum {string} */
-            audience: "retail-erp:staff" | "retail-erp:portal" | "retail-erp:platform";
-            user: components["schemas"]["AuthUserDto"];
-            tenant?: components["schemas"]["AuthTenantDto"] | null;
-            customer?: components["schemas"]["AuthCustomerSummaryDto"] | null;
-            /** Format: uuid */
-            branchId?: string | null;
-            allowedBranchIds?: string[];
-            /** @example 5.00 */
-            maxDiscountPercent?: string;
-            memberships: components["schemas"]["StaffMembershipDto"][];
-            permissions: string[];
-            preferences?: components["schemas"]["UserPreferencesDto"] | null;
-            portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
-        };
-        BranchItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example MAIN */
-            code: string;
-            /** @example Main Electrical Shop */
-            name: string;
-            nameSecondary?: string | null;
-            address?: string | null;
-            phone?: string | null;
-            isDefault: boolean;
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedBranchesResponseDto: {
-            data: components["schemas"]["BranchItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreateBranchDto: {
-            /** @example NORTH */
-            code: string;
-            /** @example North Dagon Electrical Counter */
-            name: string;
-            nameSecondary?: string | null;
-            address?: string | null;
-            phone?: string | null;
-            /** @default false */
-            isDefault: boolean;
-            /** @default true */
-            isActive: boolean;
-        };
-        UpdateBranchDto: {
-            /** @example Main Showroom Updated */
-            name?: string;
-            nameSecondary?: string | null;
-            address?: string | null;
-            phone?: string | null;
-            isDefault?: boolean;
-            isActive?: boolean;
-        };
-        PermissionItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example branches.read */
-            code: string;
-            /** @example branches */
-            module: string;
-            /** @example View shop branches */
-            description: string;
-        };
-        RoleItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example Owner */
-            name: string;
-            description?: string | null;
-            /** @example 100.00 */
-            maxDiscountPercent: string;
-            isSystem: boolean;
-            permissionCodes: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        CreateRoleDto: {
-            /** @example Senior Cashier */
-            name: string;
-            description?: string | null;
-            /** @example 10.00 */
-            maxDiscountPercent: string;
-            /**
-             * @example [
-             *       "sales.create",
-             *       "invoices.read"
-             *     ]
-             */
-            permissionCodes: string[];
-        };
-        UpdateRoleDto: {
-            /** @example Shift Lead */
-            name?: string;
-            description?: string | null;
-            /** @example 15.00 */
-            maxDiscountPercent?: string;
-            permissionCodes?: string[];
-        };
-        UserProfileResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example owner@duwun-star.local */
-            email: string;
-            /** @example U Aung Kyaw (Duwun Star Owner) */
-            fullName: string;
-            /** @example 09250001001 */
-            phone?: string | null;
-            /**
-             * @example NONE
-             * @enum {string}
-             */
-            platformRole: "NONE" | "SUPER_ADMIN";
-            /** @example true */
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        UpdateUserProfileDto: {
-            /** @example U Aung Kyaw */
-            fullName?: string;
-            /** @example 09250001001 */
-            phone?: string | null;
-        };
-        ChangePasswordDto: {
-            currentPassword: string;
-            newPassword: string;
-        };
-        ChangePasswordResponseDto: {
-            /** @example true */
-            success: boolean;
-            /** @example 1 */
-            revokedOtherSessionsCount: number;
-        };
-        UpdateUserPreferencesDto: {
-            /** @enum {string} */
-            navigationLayout?: "DRAWER" | "TOP_MENU" | "TILES";
-            /** @enum {string} */
-            themeMode?: "LIGHT" | "DARK" | "SYSTEM";
-            /** @enum {string} */
-            locale?: "EN" | "MY";
-            /** @enum {string} */
-            tableDensity?: "COMFORTABLE" | "COMPACT";
-            /** @enum {string} */
-            defaultWorkspaceMode?: "LIVE" | "UAT" | "DEMO";
-            sidebarCollapsed?: boolean;
-        };
-        StaffRoleAssignmentItemDto: {
-            /** Format: uuid */
-            roleId: string;
-            /** @example Cashier */
-            roleName: string;
-            /** Format: uuid */
-            branchId?: string | null;
-            /** @example MAIN */
-            branchCode?: string | null;
-        };
-        StaffMemberItemDto: {
-            /** Format: uuid */
-            membershipId: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            userId: string;
-            /** @example owner@pilot-electronics.local */
-            email: string;
-            /** @example Pilot Shop Owner */
-            fullName: string;
-            phone?: string | null;
-            isUserActive: boolean;
-            isOwner: boolean;
-            /** @enum {string} */
-            status: "INVITED" | "ACTIVE" | "SUSPENDED";
-            roleAssignments: components["schemas"]["StaffRoleAssignmentItemDto"][];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedUsersResponseDto: {
-            data: components["schemas"]["StaffMemberItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        StaffRoleAssignmentInputDto: {
-            /** Format: uuid */
-            roleId: string;
-            /**
-             * Format: uuid
-             * @description Optional branch restriction; omit or null for tenant-wide role scope
-             */
-            branchId?: string | null;
-        };
-        CreateStaffUserDto: {
-            /**
-             * Format: email
-             * @example cashier1@pilot-electronics.local
-             */
-            email: string;
-            /** @example Aye Chan */
-            fullName: string;
-            /** @example 09251112233 */
-            phone?: string | null;
-            password: string;
-            /** @default false */
-            isOwner: boolean;
-            roleAssignments: components["schemas"]["StaffRoleAssignmentInputDto"][];
-        };
-        StaffInvitationResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example staff@example.com */
-            email: string;
-            isOwner: boolean;
-            /** @enum {string} */
-            status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
-            /** Format: date-time */
-            expiresAt: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** @example Invitation dispatched. */
-            message: string;
-        };
-        CreateStaffInvitationDto: {
-            /**
-             * Format: email
-             * @example staff@example.com
-             */
-            email: string;
-            /** @default false */
-            isOwner: boolean;
-            roleAssignments: components["schemas"]["StaffRoleAssignmentInputDto"][];
-        };
-        UpdateStaffUserDto: {
-            isOwner?: boolean;
-            /** @enum {string} */
-            status?: "ACTIVE" | "SUSPENDED";
-            roleAssignments?: components["schemas"]["StaffRoleAssignmentInputDto"][];
-        };
-        AcceptStaffInvitationDto: {
-            /** @description Single-use invitation token delivered out of band */
-            token: string;
-        };
-        AcceptStaffInvitationResponseDto: {
-            /** Format: uuid */
-            membershipId: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example pilot-electronics */
-            tenantSlug: string;
-            /** @example Pilot Electronics & Electrical Shop */
-            tenantName: string;
-            /**
-             * @example ACTIVE
-             * @enum {string}
-             */
-            status: "ACTIVE";
-        };
-        SettingEntryDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example finance.currency */
-            key: string;
-            value: {
-                [key: string]: unknown;
-            };
-            /** Format: uuid */
-            updatedById?: string | null;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        TenantSettingsResponseDto: {
-            /** Format: uuid */
-            tenantId: string;
-            /** @example MMK */
-            defaultCurrency: string;
-            /** @example 0 */
-            currencyScale: number;
-            /** @example 2 */
-            quantityScale: number;
-            /** @example Asia/Yangon */
-            timezone: string;
-            settings: components["schemas"]["SettingEntryDto"][];
-        };
-        SettingUpdateItemDto: {
-            /**
-             * @example finance.currency
-             * @enum {string}
-             */
-            key: "finance.currency" | "inventory.allow_negative_stock" | "inventory.quantity_scale" | "tax.default_rate_percent" | "receipt.footer_note" | "shop.profile" | "pos.require_manager_pin_for_override" | "invoices.void_window_hours";
-            /**
-             * @example {
-             *       "currency": "MMK",
-             *       "scale": 0
-             *     }
-             */
-            value: {
-                [key: string]: unknown;
-            };
-        };
-        UpdateSettingsDto: {
-            settings: components["schemas"]["SettingUpdateItemDto"][];
-        };
-        ShopProfileResponseDto: {
-            /** Format: uuid */
-            tenantId: string;
-            /** @example duwun-star */
-            slug: string;
-            /** @example Duwun Star */
-            name: string;
-            /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
-            nameSecondary?: string | null;
-            /**
-             * @example LIVE
-             * @enum {string}
-             */
-            workspaceMode: "LIVE" | "UAT" | "DEMO";
-            /** @example MMK */
-            defaultCurrency: string;
-            /** @example 0 */
-            currencyScale: number;
-            /** @example 2 */
-            quantityScale: number;
-            /** @example Asia/Yangon */
-            timezone: string;
-            /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
-            tagline: string;
-            /** @example 09250001000 */
-            phone: string;
-            /** @example sales@duwun-star.local */
-            email: string;
-            /** @example No. 42, Electrical Market Road, Yangon */
-            address: string;
-            /** @example  */
-            taxId: string;
-            /** @example facebook.com/DuwunStarElectrical */
-            facebookPage: string;
-            /** @example 09250001000 */
-            kbzPayPhone: string;
-            /** @example Duwun Star Electrical */
-            kbzPayName: string;
-            /** @example 09250001000 */
-            wavePayPhone: string;
-            /** @example Duwun Star Electrical */
-            wavePayName: string;
-            /** @example Genuine Electrical Supplies */
-            receiptHeaderNote: string;
-            /** @example Thank you for shopping with Duwun Star! */
-            receiptFooterNote: string;
-        };
-        UpdateShopProfileDto: {
-            /** @example Duwun Star */
-            name?: string;
-            /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
-            nameSecondary?: string | null;
-            /** @example Asia/Yangon */
-            timezone?: string;
-            tagline?: string;
-            phone?: string;
-            email?: string;
-            address?: string;
-            taxId?: string;
-            facebookPage?: string;
-            kbzPayPhone?: string;
-            kbzPayName?: string;
-            wavePayPhone?: string;
-            wavePayName?: string;
-            receiptHeaderNote?: string;
-            receiptFooterNote?: string;
-        };
-        ResetDemoWorkspaceDto: {
-            /**
-             * @example FULL_DEMO_DATA
-             * @enum {string}
-             */
-            preset: "FULL_DEMO_DATA" | "CLEAN_MASTER_ONLY";
-            /** @example RESET DEMO */
-            confirmationText: string;
-        };
-        NumberSequenceDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            branchId?: string | null;
-            /** @example INVOICE */
-            entityType: string;
-            /** @example INV-2026- */
-            prefix: string;
-            /** @example 1 */
-            nextValue: number;
-            /** @enum {string} */
-            resetPeriod: "YEARLY" | "NONE";
-            /** @example 2026 */
-            currentPeriodKey: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        UpdateNumberSequenceDto: {
-            /** @example INV-2026- */
-            prefix?: string;
-            /** @enum {string} */
-            resetPeriod?: "YEARLY" | "NONE";
-            nextValue?: number;
-        };
-        CustomerPortalAccountDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example 09250000001 */
-            phone: string;
-            email?: string | null;
-            isActive: boolean;
-            isLocked: boolean;
-            /** Format: date-time */
-            lockedUntil?: string | null;
-            /** Format: date-time */
-            lastLoginAt?: string | null;
-        };
-        CustomerItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example CUST-0001 */
-            code: string;
-            /** @example U Kyaw Contractor */
-            name: string;
-            nameSecondary?: string | null;
-            phone?: string | null;
-            email?: string | null;
-            address?: string | null;
-            /** @example 500000.0000 */
-            creditLimit?: string | null;
-            isWalkIn: boolean;
-            isActive: boolean;
-            /** Format: date-time */
-            archivedAt?: string | null;
-            /** @example 45000.0000 */
-            outstandingArBalance: string;
-            /** @example 0.0000 */
-            availableCreditBalance: string;
-            portalAccount?: components["schemas"]["CustomerPortalAccountDto"] | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedCustomersResponseDto: {
-            data: components["schemas"]["CustomerItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreateCustomerDto: {
-            /** @example CUST-0002 */
-            code: string;
-            /** @example Aung Electrical Contractor */
-            name: string;
-            nameSecondary?: string | null;
-            /** @example 09250000002 */
-            phone?: string | null;
-            /**
-             * Format: email
-             * @example aung@contractor.local
-             */
-            email?: string | null;
-            /** @example Sanchaung Township, Yangon */
-            address?: string | null;
-            /** @example 500000.0000 */
-            creditLimit?: string | null;
-        };
-        UpdateCustomerDto: {
-            /** @example CUST-0002 */
-            code?: string;
-            /** @example Aung Electrical Contractor Co. */
-            name?: string;
-            nameSecondary?: string | null;
-            /** @example 09250000002 */
-            phone?: string | null;
-            /** Format: email */
-            email?: string | null;
-            address?: string | null;
-            /** @example 500000.0000 */
-            creditLimit?: string | null;
-            isActive?: boolean;
-        };
-        ProvisionCustomerPortalDto: {
-            /** @example 09250000002 */
-            phone: string;
-            /** @example 246810 */
-            passcode: string;
-            /** Format: email */
-            email?: string | null;
-        };
-        UpdateCustomerPortalDto: {
-            /** @example 09250000002 */
-            phone?: string;
-            /** @example 357924 */
-            passcode?: string;
-            /** Format: email */
-            email?: string | null;
-            isActive?: boolean;
-        };
-        CustomerCreditItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @enum {string} */
-            sourceType: "SALES_RETURN" | "OVERPAYMENT";
-            /** Format: uuid */
-            sourceId: string;
-            /** @example 15000.0000 */
-            originalAmount: string;
-            /** @example 5000.0000 */
-            remainingAmount: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PortalProfileResponseDto: {
-            /** Format: uuid */
-            customerId: string;
-            /** Format: uuid */
-            customerUserId: string;
-            /** Format: uuid */
-            tenantId: string;
-            tenantSlug: string;
-            tenantName: string;
-            tenantNameSecondary?: string | null;
-            defaultCurrency: string;
-            currencyScale: number;
-            code: string;
-            name: string;
-            nameSecondary?: string | null;
-            phone: string;
-            email?: string | null;
-            address?: string | null;
-            creditLimit?: string | null;
-            outstandingArBalance: string;
-            /** @example 0.0000 */
-            loyaltyBalance: string;
-            isActive: boolean;
-            /** Format: date-time */
-            lastLoginAt?: string | null;
-            preferences: components["schemas"]["PortalPreferencesDto"];
-        };
-        UpdatePortalPreferencesDto: {
-            /** @enum {string} */
-            themeMode?: "LIGHT" | "DARK" | "SYSTEM";
-            /** @enum {string} */
-            locale?: "EN" | "MY";
-        };
-        PortalInvoiceSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            invoiceNumber?: string | null;
-            originalInvoiceNumber?: string | null;
-            sourceType: string;
-            /** @enum {string} */
-            status: "FINALIZED" | "MIGRATED" | "VOIDED";
-            /** Format: date-time */
-            issuedAt: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            subtotal: string;
-            discountTotal: string;
-            taxTotal: string;
-            grandTotal: string;
-            paidTotal: string;
-            creditedTotal: string;
-            returnedTotal: string;
-            outstandingAmount: string;
-        };
-        PaginatedPortalInvoicesResponseDto: {
-            data: components["schemas"]["PortalInvoiceSummaryDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        PortalInvoiceItemDto: {
-            /** Format: uuid */
-            id: string;
-            descriptionSnapshot: string;
-            quantity: string;
-            unitPrice: string;
-            discountAmount: string;
-            taxRate: string;
-            taxAmount: string;
-            lineTotal: string;
-        };
-        PortalInvoiceDiscountDto: {
-            /** Format: uuid */
-            id: string;
-            discountType: string;
-            discountValue: string;
-            computedAmount: string;
-            reason?: string | null;
-        };
-        PortalInvoicePaymentAllocationDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            paymentId: string;
-            paymentNumber: string;
-            paymentMethod: string;
-            allocatedAmount: string;
-            /** Format: date-time */
-            paidAt: string;
-        };
-        PortalInvoiceDetailDto: {
-            /** Format: uuid */
-            id: string;
-            invoiceNumber?: string | null;
-            originalInvoiceNumber?: string | null;
-            sourceType: string;
-            /** @enum {string} */
-            status: "FINALIZED" | "MIGRATED" | "VOIDED";
-            /** Format: date-time */
-            issuedAt: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            subtotal: string;
-            discountTotal: string;
-            taxTotal: string;
-            grandTotal: string;
-            paidTotal: string;
-            creditedTotal: string;
-            returnedTotal: string;
-            outstandingAmount: string;
-            notes?: string | null;
-            items: components["schemas"]["PortalInvoiceItemDto"][];
-            discounts: components["schemas"]["PortalInvoiceDiscountDto"][];
-            allocations: components["schemas"]["PortalInvoicePaymentAllocationDto"][];
-        };
-        PortalReceiptSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            paymentId: string;
-            receiptNumber: string;
-            paymentNumber: string;
-            paymentMethod: string;
-            paymentStatus: string;
-            amount: string;
-            /** Format: date-time */
-            issuedAt: string;
-            notes?: string | null;
-        };
-        PaginatedPortalReceiptsResponseDto: {
-            data: components["schemas"]["PortalReceiptSummaryDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        PortalReceiptAllocationDto: {
-            /** Format: uuid */
-            invoiceId: string;
-            invoiceNumber?: string | null;
-            originalInvoiceNumber?: string | null;
-            allocatedAmount: string;
-            invoiceGrandTotal: string;
-        };
-        PortalReceiptDetailDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            paymentId: string;
-            receiptNumber: string;
-            paymentNumber: string;
-            paymentMethod: string;
-            paymentStatus: string;
-            amount: string;
-            /** Format: date-time */
-            issuedAt: string;
-            notes?: string | null;
-            referenceNo?: string | null;
-            unallocatedAmount: string;
-            allocations: components["schemas"]["PortalReceiptAllocationDto"][];
-        };
-        PortalLoyaltyTransactionDto: {
-            /** Format: uuid */
-            id: string;
-            txType: string;
-            pointsDelta: string;
-            balanceAfter: string;
-            referenceType: string;
-            /** Format: uuid */
-            referenceId?: string | null;
-            notes?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PortalLoyaltyResponseDto: {
-            currentBalance: string;
-            lifetimeEarned: string;
-            lifetimeRedeemed: string;
-            transactions: components["schemas"]["PortalLoyaltyTransactionDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CategoryItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            parentId?: string | null;
-            /** @example Wires & Cables */
-            name: string;
-            nameSecondary?: string | null;
-            isActive: boolean;
-            /** Format: date-time */
-            archivedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        CreateCategoryDto: {
-            /** Format: uuid */
-            parentId?: string | null;
-            /** @example Wires & Cables */
-            name: string;
-            nameSecondary?: string | null;
-        };
-        UpdateCategoryDto: {
-            /** Format: uuid */
-            parentId?: string | null;
-            /** @example Electrical Cables */
-            name?: string;
-            nameSecondary?: string | null;
-            isActive?: boolean;
-        };
-        BrandItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example Philips Lighting */
-            name: string;
-            nameSecondary?: string | null;
-            isActive: boolean;
-            /** Format: date-time */
-            archivedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        CreateBrandDto: {
-            /** @example Philips Lighting */
-            name: string;
-            nameSecondary?: string | null;
-        };
-        UpdateBrandDto: {
-            /** @example Philips */
-            name?: string;
-            nameSecondary?: string | null;
-            isActive?: boolean;
-        };
-        UnitItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example PCS */
-            code: string;
-            /** @example Piece */
-            name: string;
-            nameSecondary?: string | null;
-            allowsDecimal: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        CreateUnitDto: {
-            /**
-             * @description Short uppercase unit code
-             * @example MTR
-             */
-            code: string;
-            /** @example Meter */
-            name: string;
-            nameSecondary?: string | null;
-            /** @example true */
-            allowsDecimal: boolean;
-        };
-        UpdateUnitDto: {
-            /** @example MTR */
-            code?: string;
-            /** @example Meter */
-            name?: string;
-            nameSecondary?: string | null;
-            /** @example true */
-            allowsDecimal?: boolean;
-        };
-        ProductConversionItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            unitId: string;
-            /** @example ROLL */
-            unitCode: string;
-            /** @example Roll */
-            unitName: string;
-            allowsDecimal: boolean;
-            /** @example 90.0000 */
-            factorToBase: string;
-            /** @example 57000.0000 */
-            defaultUnitPrice?: string | null;
-            isDefaultSaleUnit: boolean;
-            isDefaultPurchaseUnit: boolean;
-        };
-        ProductSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** @example 8851234567890 */
-            barcode?: string | null;
-            /** @example THW Electrical Wire 2.5mm */
-            name: string;
-            nameSecondary?: string | null;
-            /** Format: uuid */
-            categoryId?: string | null;
-            categoryName?: string | null;
-            /** Format: uuid */
-            brandId?: string | null;
-            brandName?: string | null;
-            /** Format: uuid */
-            baseUnitId: string;
-            /** @example MTR */
-            baseUnitCode: string;
-            /** @example Meter */
-            baseUnitName: string;
-            baseUnitAllowsDecimal: boolean;
-            /** @example 650.0000 */
-            defaultSellingPrice: string;
-            /** @example 500.0000 */
-            averageCost: string;
-            /** @example 0.00 */
-            taxRate: string;
-            isTaxExempt: boolean;
-            /** @example 100.0000 */
-            reorderLevel: string;
-            isActive: boolean;
-            /** Format: date-time */
-            archivedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            unitConversions?: components["schemas"]["ProductConversionItemDto"][];
-        };
-        PaginatedProductsResponseDto: {
-            data: components["schemas"]["ProductSummaryDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        ProductBranchBalanceDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Shop */
-            branchName: string;
-            /** @example 180.0000 */
-            quantityOnHand: string;
-            /** @example 0.0000 */
-            reservedQuantity: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        ProductDetailDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** @example 8851234567890 */
-            barcode?: string | null;
-            /** @example THW Electrical Wire 2.5mm */
-            name: string;
-            nameSecondary?: string | null;
-            /** Format: uuid */
-            categoryId?: string | null;
-            categoryName?: string | null;
-            /** Format: uuid */
-            brandId?: string | null;
-            brandName?: string | null;
-            /** Format: uuid */
-            baseUnitId: string;
-            /** @example MTR */
-            baseUnitCode: string;
-            /** @example Meter */
-            baseUnitName: string;
-            baseUnitAllowsDecimal: boolean;
-            /** @example 650.0000 */
-            defaultSellingPrice: string;
-            /** @example 500.0000 */
-            averageCost: string;
-            /** @example 0.00 */
-            taxRate: string;
-            isTaxExempt: boolean;
-            /** @example 100.0000 */
-            reorderLevel: string;
-            isActive: boolean;
-            /** Format: date-time */
-            archivedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            unitConversions: components["schemas"]["ProductConversionItemDto"][];
-            branchBalances: components["schemas"]["ProductBranchBalanceDto"][];
-        };
-        CreateProductDto: {
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** @example 8851234567890 */
-            barcode?: string | null;
-            /** @example THW Electrical Wire 2.5mm */
-            name: string;
-            nameSecondary?: string | null;
-            /** Format: uuid */
-            categoryId?: string | null;
-            /** Format: uuid */
-            brandId?: string | null;
-            /** Format: uuid */
-            baseUnitId: string;
-            /** @example 650.0000 */
-            defaultSellingPrice: string;
-            /**
-             * @default 0.00
-             * @example 0.00
-             */
-            taxRate: string;
-            /** @default false */
-            isTaxExempt: boolean;
-            /**
-             * @default 0.0000
-             * @example 100.0000
-             */
-            reorderLevel: string;
-        };
-        UpdateProductDto: {
-            /** @example WIRE-2.5MM */
-            sku?: string;
-            /** @example 8851234567890 */
-            barcode?: string | null;
-            /** @example THW Electrical Wire 2.5mm (Red) */
-            name?: string;
-            nameSecondary?: string | null;
-            /** Format: uuid */
-            categoryId?: string | null;
-            /** Format: uuid */
-            brandId?: string | null;
-            /** Format: uuid */
-            baseUnitId?: string;
-            /** @example 700.0000 */
-            defaultSellingPrice?: string;
-            /** @example 0.00 */
-            taxRate?: string;
-            isTaxExempt?: boolean;
-            /** @example 100.0000 */
-            reorderLevel?: string;
-            isActive?: boolean;
-        };
-        ProductUnitConversionInputDto: {
-            /** Format: uuid */
-            unitId: string;
-            /** @example 90.0000 */
-            factorToBase: string;
-            /** @example 57000.0000 */
-            defaultUnitPrice?: string | null;
-            /** @default false */
-            isDefaultSaleUnit: boolean;
-            /** @default false */
-            isDefaultPurchaseUnit: boolean;
-        };
-        ReplaceProductConversionsDto: {
-            conversions: components["schemas"]["ProductUnitConversionInputDto"][];
-        };
-        InventoryBalanceItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Shop */
-            branchName: string;
-            branchNameSecondary?: string | null;
-            /** Format: uuid */
-            productId: string;
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** @example THW Electrical Wire 2.5mm */
-            productName: string;
-            productNameSecondary?: string | null;
-            /** Format: uuid */
-            baseUnitId: string;
-            /** @example MTR */
-            baseUnitCode: string;
-            baseUnitAllowsDecimal: boolean;
-            /** @example 180.0000 */
-            quantityOnHand: string;
-            /** @example 0.0000 */
-            reservedQuantity: string;
-            /** @example 500.0000 */
-            averageCost: string;
-            /** @example 50.0000 */
-            reorderLevel: string;
-            isLowStock: boolean;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedInventoryResponseDto: {
-            data: components["schemas"]["InventoryBalanceItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        InventoryMovementItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Shop */
-            branchName: string;
-            branchNameSecondary?: string | null;
-            /** Format: uuid */
-            productId: string;
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** @example THW Electrical Wire 2.5mm */
-            productName: string;
-            productNameSecondary?: string | null;
-            /** @enum {string} */
-            movementType: "PURCHASE_IN" | "SALE_OUT" | "RETURN_IN" | "ADJUSTMENT" | "OPENING_BALANCE" | "TRANSFER_OUT" | "TRANSFER_IN";
-            /** @example 100.0000 */
-            quantityDelta: string;
-            /** @example 100.0000 */
-            balanceAfter: string;
-            /** @example 500.0000 */
-            unitCost: string;
-            /** @example STOCK_ADJUSTMENT */
-            referenceType: string;
-            /** Format: uuid */
-            referenceId: string;
-            /** Format: uuid */
-            actorId: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PaginatedInventoryMovementsResponseDto: {
-            data: components["schemas"]["InventoryMovementItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        StockAdjustmentItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Shop */
-            branchName: string;
-            branchNameSecondary?: string | null;
-            /** Format: uuid */
-            productId: string;
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** @example THW Electrical Wire 2.5mm */
-            productName: string;
-            productNameSecondary?: string | null;
-            /** @example ADJ-2026-00001 */
-            adjustmentNumber: string;
-            /** @enum {string} */
-            reasonCode: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
-            /** @example 100.0000 */
-            quantityDelta: string;
-            /** @example 500.0000 */
-            unitCost?: string | null;
-            notes?: string | null;
-            /** Format: uuid */
-            approvedById?: string | null;
-            /** Format: uuid */
-            createdById: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PaginatedStockAdjustmentsResponseDto: {
-            data: components["schemas"]["StockAdjustmentItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreateStockAdjustmentDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            productId: string;
-            /**
-             * Format: uuid
-             * @description Optional base or conversion unitId. Defaults to product base unit.
-             */
-            unitId?: string;
-            /** @enum {string} */
-            reasonCode: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
-            /**
-             * @description Positive or negative quantity in the selected unit (max 4 decimals)
-             * @example 100.0000
-             */
-            quantityDelta: string;
-            /**
-             * @description Required for positive adjustments and opening balances.
-             * @example 500.0000
-             */
-            unitCost?: string | null;
-            /** @example Opening shelf stock count */
-            notes?: string | null;
-        };
-        SupplierItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** @example SUP-0001 */
-            code: string;
-            /** @example Yangon Electrical Wholesale */
-            name: string;
-            nameSecondary?: string | null;
-            /** @example +959421000001 */
-            phone?: string | null;
-            /** @example orders@yew.example.com */
-            email?: string | null;
-            address?: string | null;
-            /** @example 14 */
-            paymentTermsDays: number;
-            /** @example 45000.0000 */
-            outstandingApBalance: string;
-            isActive: boolean;
-            /** Format: date-time */
-            archivedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedSuppliersResponseDto: {
-            data: components["schemas"]["SupplierItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreateSupplierDto: {
-            /** @example SUP-0001 */
-            code: string;
-            /** @example Yangon Electrical Wholesale */
-            name: string;
-            nameSecondary?: string | null;
-            /** @example +959421000001 */
-            phone?: string | null;
-            /**
-             * Format: email
-             * @example orders@yew.example.com
-             */
-            email?: string | null;
-            /** @example Mingalar Taungnyunt Township, Yangon */
-            address?: string | null;
-            /**
-             * @default 0
-             * @example 14
-             */
-            paymentTermsDays: number;
-        };
-        UpdateSupplierDto: {
-            /** @example SUP-0001 */
-            code?: string;
-            /** @example Yangon Electrical Wholesale Co., Ltd. */
-            name?: string;
-            nameSecondary?: string | null;
-            /** @example +959421000001 */
-            phone?: string | null;
-            /**
-             * Format: email
-             * @example orders@yew.example.com
-             */
-            email?: string | null;
-            address?: string | null;
-            /** @example 30 */
-            paymentTermsDays?: number;
-            isActive?: boolean;
-        };
-        PurchaseSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Shop */
-            branchName: string;
-            /** Format: uuid */
-            supplierId: string;
-            /** @example SUP-0001 */
-            supplierCode: string;
-            /** @example Yangon Electrical Wholesale */
-            supplierName: string;
-            /** @example PO-2026-00001 */
-            purchaseNumber: string;
-            /** @enum {string} */
-            status: "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
-            /** Format: date-time */
-            purchasedAt: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            /** Format: date-time */
-            receivedAt?: string | null;
-            /** Format: uuid */
-            receivedById?: string | null;
-            /** @example 99000.0000 */
-            subtotal: string;
-            /** @example 0.0000 */
-            discountAmount: string;
-            /** @example 0.0000 */
-            taxTotal: string;
-            /** @example 99000.0000 */
-            totalAmount: string;
-            /** @example 50000.0000 */
-            paidAmount: string;
-            /** @example 49000.0000 */
-            outstandingAmount: string;
-            notes?: string | null;
-            /** Format: uuid */
-            createdById: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedPurchasesResponseDto: {
-            data: components["schemas"]["PurchaseSummaryDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        PurchaseItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            productId: string;
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** @example THW Electrical Wire 2.5mm */
-            productName: string;
-            /** Format: uuid */
-            unitId: string;
-            /** @example ROLL */
-            unitCode: string;
-            unitAllowsDecimal: boolean;
-            /** @example 2.0000 */
-            orderedQuantity: string;
-            /** @example 1.0000 */
-            receivedQuantity: string;
-            /** @example 90.0000 */
-            conversionFactor: string;
-            /** @example 180.0000 */
-            baseQuantity: string;
-            /** @example 49500.0000 */
-            unitCost: string;
-            /** @example 0.0000 */
-            taxAmount: string;
-            /** @example 99000.0000 */
-            lineTotal: string;
-        };
-        PurchasePaymentDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            purchaseId: string;
-            /** Format: uuid */
-            supplierId: string;
-            /** @enum {string} */
-            paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
-            /** @example 50000.0000 */
-            amount: string;
-            /** Format: date-time */
-            paidAt: string;
-            referenceNo?: string | null;
-            notes?: string | null;
-            /** Format: uuid */
-            createdById: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PurchaseDetailDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Shop */
-            branchName: string;
-            /** Format: uuid */
-            supplierId: string;
-            /** @example SUP-0001 */
-            supplierCode: string;
-            /** @example Yangon Electrical Wholesale */
-            supplierName: string;
-            /** @example PO-2026-00001 */
-            purchaseNumber: string;
-            /** @enum {string} */
-            status: "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
-            /** Format: date-time */
-            purchasedAt: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            /** Format: date-time */
-            receivedAt?: string | null;
-            /** Format: uuid */
-            receivedById?: string | null;
-            /** @example 99000.0000 */
-            subtotal: string;
-            /** @example 0.0000 */
-            discountAmount: string;
-            /** @example 0.0000 */
-            taxTotal: string;
-            /** @example 99000.0000 */
-            totalAmount: string;
-            /** @example 50000.0000 */
-            paidAmount: string;
-            /** @example 49000.0000 */
-            outstandingAmount: string;
-            notes?: string | null;
-            /** Format: uuid */
-            createdById: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            items: components["schemas"]["PurchaseItemDto"][];
-            payments: components["schemas"]["PurchasePaymentDto"][];
-        };
-        CreatePurchaseLineDto: {
-            /** Format: uuid */
-            productId: string;
-            /**
-             * Format: uuid
-             * @description Defaults to product base unit if omitted.
-             */
-            unitId?: string;
-            /** @example 2.0000 */
-            orderedQuantity: string;
-            /** @example 49500.0000 */
-            unitCost: string;
-            /**
-             * @default 0.0000
-             * @example 0.0000
-             */
-            taxAmount: string;
-        };
-        CreatePurchaseDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            supplierId: string;
-            /** Format: date-time */
-            purchasedAt?: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            /**
-             * @default 0.0000
-             * @example 0.0000
-             */
-            discountAmount: string;
-            /** @example Monthly wire restock */
-            notes?: string | null;
-            items: components["schemas"]["CreatePurchaseLineDto"][];
-        };
-        ReceivePurchaseLineDto: {
-            /** Format: uuid */
-            purchaseItemId: string;
-            /** @example 1.0000 */
-            quantityToReceive: string;
-        };
-        ReceivePurchaseDto: {
-            /** @description Optional partial receive lines. Omit to receive all remaining quantities. */
-            items?: components["schemas"]["ReceivePurchaseLineDto"][];
-        };
-        RecordPurchasePaymentDto: {
-            /** @enum {string} */
-            paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
-            /** @example 50000.0000 */
-            amount: string;
-            /** Format: date-time */
-            paidAt?: string;
-            /** @example KBZ-88412 */
-            referenceNo?: string | null;
-            /** @example First installment */
-            notes?: string | null;
-        };
-        PaymentAllocationItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            invoiceId: string;
-            /** @example INV-2026-00001 */
-            invoiceNumber?: string | null;
-            /** @example 50000.0000 */
-            allocatedAmount: string;
-            /** Format: date-time */
-            reversedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PaymentItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Electrical Shop */
-            branchName: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @example CUST-0001 */
-            customerCode: string;
-            /** @example U Kyaw Contractor */
-            customerName: string;
-            /** @example PAY-2026-00001 */
-            paymentNumber: string;
-            /** @enum {string} */
-            paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
-            /** @example 50000.0000 */
-            amount: string;
-            /** @example 0.0000 */
-            unallocatedAmount: string;
-            /** @enum {string} */
-            status: "POSTED" | "REVERSED";
-            /** Format: date-time */
-            reversedAt?: string | null;
-            /** Format: uuid */
-            reversedById?: string | null;
-            reversalReason?: string | null;
-            /** Format: date-time */
-            paidAt: string;
-            referenceNo?: string | null;
-            notes?: string | null;
-            /** Format: uuid */
-            createdById: string;
-            /** Format: uuid */
-            receiptId?: string | null;
-            /** @example RCP-2026-00001 */
-            receiptNumber?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            allocations: components["schemas"]["PaymentAllocationItemDto"][];
-        };
-        PaginatedPaymentsResponseDto: {
-            data: components["schemas"]["PaymentItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        PaymentAllocationRequestDto: {
-            /** Format: uuid */
-            invoiceId: string;
-            /** @example 50000.0000 */
-            amount: string;
-        };
-        CreatePaymentDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            customerId: string;
-            /**
-             * @example CASH
-             * @enum {string}
-             */
-            paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
-            /** @example 50000.0000 */
-            amount: string;
-            /** Format: date-time */
-            paidAt?: string;
-            /** @example KBZ-99012 */
-            referenceNo?: string | null;
-            notes?: string | null;
-            allocations?: components["schemas"]["PaymentAllocationRequestDto"][];
-        };
-        AllocatePaymentDto: {
-            allocations: components["schemas"]["PaymentAllocationRequestDto"][];
-        };
-        ReversePaymentDto: {
-            /** @example Entered duplicate bank transfer receipt. */
-            reason: string;
-        };
-        LoyaltyProgramDto: {
-            id: string;
-            name: string;
-            isActive: boolean;
-            pointsCurrencyRatio: string;
-            expiryDays?: number | null;
-            allowNegativeClawback: boolean;
-            createdAt: string;
-            updatedAt: string;
-        };
-        LoyaltyRuleDto: {
-            id: string;
-            programId: string;
-            /** @enum {string} */
-            ruleType: "EARN_ON_PAID" | "REDEEM_VALUE" | "BONUS";
-            minEligibleAmount: string;
-            pointsPerUnit: string;
-            maxRedeemPercent: string;
-            isActive: boolean;
-            createdAt: string;
-            updatedAt: string;
-        };
-        LoyaltyProgramBundleDto: {
-            program?: components["schemas"]["LoyaltyProgramDto"] | null;
-            rules: components["schemas"]["LoyaltyRuleDto"][];
-        };
-        UpsertLoyaltyProgramDto: {
-            name: string;
-            /** @default true */
-            isActive: boolean;
-            /** @example 100.0000 */
-            pointsCurrencyRatio: string;
-            expiryDays?: number | null;
-            /** @default false */
-            allowNegativeClawback: boolean;
-        };
-        CreateLoyaltyRuleDto: {
-            /** @enum {string} */
-            ruleType: "EARN_ON_PAID" | "REDEEM_VALUE" | "BONUS";
-            /** @example 0.0000 */
-            minEligibleAmount: string;
-            /** @example 0.0100 */
-            pointsPerUnit: string;
-            /** @example 50.00 */
-            maxRedeemPercent: string;
-            /** @default true */
-            isActive: boolean;
-        };
-        UpdateLoyaltyRuleDto: {
-            minEligibleAmount?: string;
-            pointsPerUnit?: string;
-            maxRedeemPercent?: string;
-            isActive?: boolean;
-        };
-        LoyaltyTransactionDto: {
-            id: string;
-            accountId: string;
-            customerId: string;
-            txType: string;
-            pointsDelta: string;
-            balanceAfter: string;
-            referenceType: string;
-            referenceId?: string | null;
-            notes?: string | null;
-            createdAt: string;
-        };
-        CustomerLoyaltySummaryDto: {
-            customerId: string;
-            customerName: string;
-            programActive: boolean;
-            pointsCurrencyRatio: string;
-            maxRedeemPercent: string;
-            currentBalance: string;
-            lifetimeEarned: string;
-            lifetimeRedeemed: string;
-            transactions: components["schemas"]["LoyaltyTransactionDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        AdjustLoyaltyPointsDto: {
-            /** Format: uuid */
-            customerId: string;
-            /** @example 100.0000 */
-            pointsDelta: string;
-            notes: string;
-        };
-        LoyaltyExpireSweepResponseDto: {
-            accountsSwept: number;
-            pointsExpired: string;
-        };
-        ReceiptSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            paymentId: string;
-            /** @example PAY-2026-00001 */
-            paymentNumber: string;
-            /** @enum {string} */
-            paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
-            /** @enum {string} */
-            paymentStatus: "POSTED" | "REVERSED";
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Electrical Shop */
-            branchName: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @example CUST-0001 */
-            customerCode: string;
-            /** @example U Kyaw Contractor */
-            customerName: string;
-            /** @example RCP-2026-00001 */
-            receiptNumber: string;
-            /** Format: date-time */
-            issuedAt: string;
-            /** @example 50000.0000 */
-            amount: string;
-            referenceNo?: string | null;
-            notes?: string | null;
-            /** Format: uuid */
-            issuedById: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        PaginatedReceiptsResponseDto: {
-            data: components["schemas"]["ReceiptSummaryDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        ReceiptAllocatedInvoiceDto: {
-            /** Format: uuid */
-            invoiceId: string;
-            /** @example INV-2026-00001 */
-            invoiceNumber?: string | null;
-            /** @example 50000.0000 */
-            allocatedAmount: string;
-            /** Format: date-time */
-            reversedAt?: string | null;
-        };
-        ReceiptDetailDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            paymentId: string;
-            /** @example PAY-2026-00001 */
-            paymentNumber: string;
-            /** @enum {string} */
-            paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
-            /** @enum {string} */
-            paymentStatus: "POSTED" | "REVERSED";
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Electrical Shop */
-            branchName: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @example CUST-0001 */
-            customerCode: string;
-            /** @example U Kyaw Contractor */
-            customerName: string;
-            /** @example RCP-2026-00001 */
-            receiptNumber: string;
-            /** Format: date-time */
-            issuedAt: string;
-            /** @example 50000.0000 */
-            amount: string;
-            referenceNo?: string | null;
-            notes?: string | null;
-            /** Format: uuid */
-            issuedById: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** @example Pilot Electronics & Electrical Shop */
-            tenantName: string;
-            tenantNameSecondary?: string | null;
-            /** @example MMK */
-            defaultCurrency: string;
-            /** @example 0 */
-            currencyScale: number;
-            branchAddress?: string | null;
-            branchPhone?: string | null;
-            customerPhone?: string | null;
-            footerNote?: string | null;
-            shopTagline?: string | null;
-            shopPhone?: string | null;
-            shopAddress?: string | null;
-            shopTaxId?: string | null;
-            shopFacebookPage?: string | null;
-            kbzPayPhone?: string | null;
-            kbzPayName?: string | null;
-            wavePayPhone?: string | null;
-            wavePayName?: string | null;
-            receiptHeaderNote?: string | null;
-            allocatedInvoices: components["schemas"]["ReceiptAllocatedInvoiceDto"][];
-        };
-        InvoiceSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Electrical Shop */
-            branchName: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @example CUST-0001 */
-            customerCode: string;
-            /** @example U Kyaw Contractor */
-            customerName: string;
-            /** Format: uuid */
-            saleId?: string | null;
-            /** @example INV-2026-00001 */
-            invoiceNumber?: string | null;
-            originalInvoiceNumber?: string | null;
-            /** @enum {string} */
-            sourceType: "LIVE_SALE" | "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
-            /** @enum {string} */
-            status: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
-            /** Format: date-time */
-            issuedAt: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            /** Format: date-time */
-            finalizedAt?: string | null;
-            /** Format: date-time */
-            voidedAt?: string | null;
-            /** @example 5000.0000 */
-            subtotal: string;
-            /** @example 500.0000 */
-            discountTotal: string;
-            /** @example 0.0000 */
-            taxTotal: string;
-            /** @example 4500.0000 */
-            grandTotal: string;
-            /** @example 4500.0000 */
-            paidTotal: string;
-            /** @example 0.0000 */
-            creditedTotal: string;
-            /** @example 0.0000 */
-            returnedTotal: string;
-            /** @example 0.0000 */
-            outstandingAmount: string;
-            /** Format: uuid */
-            createdById: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedInvoicesResponseDto: {
-            data: components["schemas"]["InvoiceSummaryDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        InvoiceDiscountRequestDto: {
-            /**
-             * @example PERCENTAGE
-             * @enum {string}
-             */
-            discountType: "FIXED" | "PERCENTAGE";
-            /** @example 10 */
-            discountValue: string;
-            /** @example Contractor bundle discount */
-            reason?: string | null;
-        };
-        CreateHistoricalInvoiceItemDto: {
-            /** Format: uuid */
-            productId?: string | null;
-            /** @example Old Led Light Tube 18W */
-            descriptionSnapshot?: string;
-            /** Format: uuid */
-            unitId: string;
-            /** @example 5.0000 */
-            quantity: string;
-            /** @example 4500.0000 */
-            unitPrice: string;
-            /** @example 0.00 */
-            taxRate?: string;
-        };
-        CreateHistoricalInvoiceDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @example PAPER-1998-042 */
-            originalInvoiceNumber: string;
-            /**
-             * Format: date-time
-             * @example 2026-01-15T10:30:00Z
-             */
-            issuedAt: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            /** @example 10000.0000 */
-            paidTotal?: string;
-            notes?: string | null;
-            /** Format: uuid */
-            attachmentId?: string | null;
-            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
-            items: components["schemas"]["CreateHistoricalInvoiceItemDto"][];
-        };
-        InvoiceItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            productId?: string | null;
-            /** @example Copper Electrical Wire 2.5mm */
-            descriptionSnapshot: string;
-            /** Format: uuid */
-            unitId: string;
-            /** @example MTR */
-            unitCode: string;
-            unitAllowsDecimal: boolean;
-            /** @example 5.0000 */
-            quantity: string;
-            /** @example 1.0000 */
-            conversionFactor: string;
-            /** @example 5.0000 */
-            baseQuantity: string;
-            /** @example 650.0000 */
-            catalogUnitPrice: string;
-            /** @example 600.0000 */
-            actualUnitPrice: string;
-            /** @example 0.0000 */
-            discountAmount: string;
-            /** @example 0.00 */
-            taxRate: string;
-            /** @example 0.0000 */
-            taxAmount: string;
-            /** @example 3000.0000 */
-            lineTotal: string;
-        };
-        InvoiceDiscountDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            discountType: "FIXED" | "PERCENTAGE";
-            /** @example 10.0000 */
-            discountValue: string;
-            /** @example 500.0000 */
-            computedAmount: string;
-            reason?: string | null;
-            /** Format: uuid */
-            appliedById: string;
-            /** Format: uuid */
-            approvedById?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        InvoiceAllocationSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            paymentId: string;
-            /** @example PAY-2026-00001 */
-            paymentNumber: string;
-            /** @example CASH */
-            paymentMethod: string;
-            /** @example 3000.0000 */
-            allocatedAmount: string;
-            /** Format: date-time */
-            reversedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        InvoiceReturnSummaryDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example RET-2026-00001 */
-            returnNumber: string;
-            /** @example 1500.0000 */
-            totalRefundAmount: string;
-            /** @enum {string} */
-            settlementType: "CASH_REFUND" | "CREDIT_NOTE";
-            /** Format: date-time */
-            createdAt: string;
-        };
-        InvoiceDetailDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Electrical Shop */
-            branchName: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @example CUST-0001 */
-            customerCode: string;
-            /** @example U Kyaw Contractor */
-            customerName: string;
-            /** Format: uuid */
-            saleId?: string | null;
-            /** @example INV-2026-00001 */
-            invoiceNumber?: string | null;
-            originalInvoiceNumber?: string | null;
-            /** @enum {string} */
-            sourceType: "LIVE_SALE" | "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
-            /** @enum {string} */
-            status: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
-            /** Format: date-time */
-            issuedAt: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            /** Format: date-time */
-            finalizedAt?: string | null;
-            /** Format: date-time */
-            voidedAt?: string | null;
-            /** @example 5000.0000 */
-            subtotal: string;
-            /** @example 500.0000 */
-            discountTotal: string;
-            /** @example 0.0000 */
-            taxTotal: string;
-            /** @example 4500.0000 */
-            grandTotal: string;
-            /** @example 4500.0000 */
-            paidTotal: string;
-            /** @example 0.0000 */
-            creditedTotal: string;
-            /** @example 0.0000 */
-            returnedTotal: string;
-            /** @example 0.0000 */
-            outstandingAmount: string;
-            /** Format: uuid */
-            createdById: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            /** Format: uuid */
-            voidedById?: string | null;
-            voidReason?: string | null;
-            notes?: string | null;
-            version: number;
-            items: components["schemas"]["InvoiceItemDto"][];
-            discounts: components["schemas"]["InvoiceDiscountDto"][];
-            paymentAllocations: components["schemas"]["InvoiceAllocationSummaryDto"][];
-            returns: components["schemas"]["InvoiceReturnSummaryDto"][];
-        };
-        CommercialCartLineDto: {
-            /** Format: uuid */
-            productId: string;
-            /** Format: uuid */
-            unitId?: string;
-            /** @example 5.0000 */
-            quantity: string;
-            /** @example 620.0000 */
-            actualUnitPrice?: string;
-        };
-        CreateDraftInvoiceDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            customerId: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            notes?: string | null;
-            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
-            items: components["schemas"]["CommercialCartLineDto"][];
-        };
-        UpdateDraftInvoiceDto: {
-            /** Format: uuid */
-            customerId?: string;
-            /** Format: date-time */
-            dueAt?: string | null;
-            notes?: string | null;
-            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
-            items?: components["schemas"]["CommercialCartLineDto"][];
-        };
-        SplitPaymentTenderDto: {
-            /**
-             * @example CASH
-             * @enum {string}
-             */
-            paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
-            /** @example 50000.0000 */
-            amount: string;
-            referenceNo?: string | null;
-            notes?: string | null;
-        };
-        FinalizeInvoiceDto: {
-            /** @description Single-use manager discount override token */
-            discountOverrideToken?: string;
-            payments?: components["schemas"]["SplitPaymentTenderDto"][];
-        };
-        VoidInvoiceDto: {
-            /** @example Customer cancelled order before pickup */
-            reason: string;
-        };
-        SalesReturnItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            invoiceItemId: string;
-            /** Format: uuid */
-            productId?: string | null;
-            /** Format: uuid */
-            unitId: string;
-            /** @example PCS */
-            unitCode: string;
-            /** @example 1.0000 */
-            quantity: string;
-            /** @example 1.0000 */
-            conversionFactor: string;
-            /** @example 1.0000 */
-            baseQuantity: string;
-            /** @example 4500.0000 */
-            unitPrice: string;
-            /** @example 0.0000 */
-            discountRefundAmount: string;
-            /** @example 0.0000 */
-            taxRefundAmount: string;
-            /** @example 4500.0000 */
-            lineTotal: string;
-        };
-        SalesReturnDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Electrical Shop */
-            branchName: string;
-            /** Format: uuid */
-            invoiceId: string;
-            /** @example INV-2026-00001 */
-            invoiceNumber?: string | null;
-            /** Format: uuid */
-            customerId: string;
-            /** @example CUST-0001 */
-            customerCode: string;
-            /** @example U Kyaw Contractor */
-            customerName: string;
-            /** @example RET-2026-00001 */
-            returnNumber: string;
-            reason: string;
-            /** @example 4500.0000 */
-            totalRefundAmount: string;
-            /** @example 0.0000 */
-            arCreditApplied: string;
-            /** @example 4500.0000 */
-            netSettlementAmount: string;
-            /** @example 0.0000 */
-            loyaltyRefundDeduction: string;
-            /** @enum {string} */
-            settlementType: "CASH_REFUND" | "CREDIT_NOTE";
-            /** Format: uuid */
-            createdById: string;
-            /** Format: date-time */
-            createdAt: string;
-            items: components["schemas"]["SalesReturnItemDto"][];
-        };
-        PaginatedSalesReturnsResponseDto: {
-            data: components["schemas"]["SalesReturnDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreateSalesReturnLineDto: {
-            /** Format: uuid */
-            invoiceItemId: string;
-            /** @example 2.0000 */
-            quantity: string;
-        };
-        CreateSalesReturnDto: {
-            /** Format: uuid */
-            invoiceId: string;
-            /** @example Damaged LED drivers returned by contractor */
-            reason: string;
-            /**
-             * @example CREDIT_NOTE
-             * @enum {string}
-             */
-            settlementType: "CASH_REFUND" | "CREDIT_NOTE";
-            items: components["schemas"]["CreateSalesReturnLineDto"][];
-        };
-        PresignAttachmentDto: {
-            /** @enum {string} */
-            purpose: "IMPORT" | "EXPENSE" | "RECEIPT";
-            filename: string;
-            mimeType: string;
-            byteSize: number;
-        };
-        AttachmentResponseDto: {
-            id: string;
-            filename: string;
-            mimeType: string;
-            byteSize: number;
-            /** @enum {string} */
-            purpose: "IMPORT" | "EXPENSE" | "RECEIPT";
-            status: string;
-            createdAt: string;
-        };
-        PresignedUploadInstructionsDto: {
-            /** @enum {string} */
-            method: "POST" | "PUT";
-            uploadUrl: string;
-            fields: {
-                [key: string]: string;
-            };
-            headers: {
-                [key: string]: string;
-            };
-            expiresAt: string;
-        };
-        PresignAttachmentResponseDto: {
-            attachment: components["schemas"]["AttachmentResponseDto"];
-            upload: components["schemas"]["PresignedUploadInstructionsDto"];
-        };
-        ConfirmAttachmentDto: {
-            /** Format: uuid */
-            attachmentId: string;
-        };
-        DownloadAttachmentResponseDto: {
-            attachment: components["schemas"]["AttachmentResponseDto"];
-            downloadUrl: string;
-            expiresAt: string;
-        };
-        CalculateSalesCartDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            customerId: string;
-            /** Format: uuid */
-            saleId?: string | null;
-            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
-            items: components["schemas"]["CommercialCartLineDto"][];
-        };
-        CalculatedCartLineDto: {
-            /** Format: uuid */
-            productId: string;
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** Format: uuid */
-            unitId: string;
-            /** @example MTR */
-            unitCode: string;
-            /** @example Copper Electrical Wire 2.5mm */
-            descriptionSnapshot: string;
-            unitAllowsDecimal: boolean;
-            /** @example 10.0000 */
-            quantity: string;
-            /** @example 1.0000 */
-            conversionFactor: string;
-            /** @example 10.0000 */
-            baseQuantity: string;
-            /** @example 650.0000 */
-            catalogUnitPrice: string;
-            /** @example 620.0000 */
-            actualUnitPrice: string;
-            /** @example 0.0000 */
-            discountAmount: string;
-            /** @example 0.00 */
-            taxRate: string;
-            /** @example 0.0000 */
-            taxAmount: string;
-            /** @example 6200.0000 */
-            lineTotal: string;
-            /** @example 90.0000 */
-            availableBranchStock: string;
-            hasSufficientStock: boolean;
-        };
-        CalculateSalesCartResponseDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            customerId: string;
-            customerIsWalkIn: boolean;
-            customerCreditLimit?: string | null;
-            /** @example 0.0000 */
-            customerOpenArBalance: string;
-            requireManagerPinForOverride: boolean;
-            allowNegativeStock: boolean;
-            /** @example 6500.0000 */
-            catalogSubtotal: string;
-            /** @example 6200.0000 */
-            subtotal: string;
-            /** @example 300.0000 */
-            linePriceReductionTotal: string;
-            /** @example 0.0000 */
-            discountTotal: string;
-            /** @example 0.0000 */
-            taxTotal: string;
-            /** @example 6200.0000 */
-            grandTotal: string;
-            /** @example 300.0000 */
-            effectiveDiscountAmount: string;
-            /** @example 4.62 */
-            effectiveDiscountPercent: string;
-            /** @example 5.00 */
-            callerMaxDiscountPercent: string;
-            requiresDiscountOverride: boolean;
-            cartPayloadHash: string;
-            lines: components["schemas"]["CalculatedCartLineDto"][];
-        };
-        RequestDiscountOverrideDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            customerId: string;
-            /** Format: uuid */
-            saleId?: string | null;
-            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
-            items: components["schemas"]["CommercialCartLineDto"][];
-            /** @example Long-term electrical contractor bulk order */
-            reason: string;
-            /**
-             * Format: email
-             * @example owner@pilot-electronics.local
-             */
-            approverEmail?: string;
-            approverPassword?: string;
-        };
-        DiscountOverrideResponseDto: {
-            overrideToken: string;
-            /** Format: date-time */
-            expiresAt: string;
-            /** Format: uuid */
-            approvedById: string;
-            /** @example Pilot Shop Owner */
-            approvedByName: string;
-            /** @example 12.00 */
-            effectiveDiscountPercent: string;
-            /** @example 1200.0000 */
-            approvedDiscountTotal: string;
-            cartPayloadHash: string;
-        };
-        SaleItemDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            productId: string;
-            /** @example WIRE-2.5MM */
-            sku: string;
-            /** @example Copper Electrical Wire 2.5mm */
-            productName: string;
-            /** Format: uuid */
-            unitId: string;
-            /** @example MTR */
-            unitCode: string;
-            /** @example 10.0000 */
-            quantity: string;
-            /** @example 1.0000 */
-            conversionFactor: string;
-            /** @example 650.0000 */
-            catalogUnitPrice: string;
-            /** @example 620.0000 */
-            actualUnitPrice: string;
-            /** @example 6200.0000 */
-            lineTotal: string;
-        };
-        SaleRecordDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Electrical Shop */
-            branchName: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @example WALK-IN */
-            customerCode: string;
-            /** @example Walk-In Customer */
-            customerName: string;
-            /** @example SAL-2026-00001 */
-            saleNumber: string;
-            /** @enum {string} */
-            channel: "POS" | "BACKOFFICE";
-            /** @enum {string} */
-            status: "DRAFT" | "COMPLETED" | "VOIDED";
-            /** Format: date-time */
-            soldAt: string;
-            /** Format: uuid */
-            cashierId: string;
-            /** @enum {string|null} */
-            discountType?: "FIXED" | "PERCENTAGE" | null;
-            discountValue?: string | null;
-            discountReason?: string | null;
-            notes?: string | null;
-            /** Format: uuid */
-            invoiceId?: string | null;
-            /** @example INV-2026-00001 */
-            invoiceNumber?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            items: components["schemas"]["SaleItemDto"][];
-        };
-        PaginatedSalesResponseDto: {
-            data: components["schemas"]["SaleRecordDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreateDraftSaleDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            customerId: string;
-            /** @enum {string} */
-            channel?: "POS" | "BACKOFFICE";
-            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
-            notes?: string | null;
-            items: components["schemas"]["CommercialCartLineDto"][];
-        };
-        UpdateDraftSaleDto: {
-            /** Format: uuid */
-            customerId?: string;
-            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
-            notes?: string | null;
-            items?: components["schemas"]["CommercialCartLineDto"][];
-        };
-        CheckoutSaleDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            customerId: string;
-            /** Format: uuid */
-            saleId?: string | null;
-            /** @enum {string} */
-            channel?: "POS" | "BACKOFFICE";
-            /** Format: date-time */
-            dueAt?: string | null;
-            notes?: string | null;
-            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
-            /** @description Single-use bound manager discount override token */
-            discountOverrideToken?: string;
-            items: components["schemas"]["CommercialCartLineDto"][];
-            payments?: components["schemas"]["SplitPaymentTenderDto"][];
-        };
-        SaleCheckoutResponseDto: {
-            sale: components["schemas"]["SaleRecordDto"];
-            invoice: components["schemas"]["InvoiceDetailDto"];
-            payments: components["schemas"]["PaymentItemDto"][];
-        };
-        PreviewImportDto: {
-            /** @enum {string} */
-            importType: "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "HISTORICAL_INVOICES";
-            /** Format: uuid */
-            attachmentId?: string;
-        };
-        ImportRowErrorDto: {
-            rowNumber: number;
-            field: string;
-            message: string;
-        };
-        ImportBatchResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            importType: "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "HISTORICAL_INVOICES";
-            /** Format: uuid */
-            attachmentId?: string | null;
-            filename: string;
-            status: string;
-            totalRows: number;
-            validRows: number;
-            errorSummary: components["schemas"]["ImportRowErrorDto"][];
-            previewSample: Record<string, never>[];
-            /** Format: uuid */
-            importedById: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            committedAt?: string | null;
-        };
-        CommitImportDto: {
-            /** Format: uuid */
-            batchId: string;
-        };
-        CommitImportResponseDto: {
-            batch: components["schemas"]["ImportBatchResponseDto"];
-            appliedCount: number;
-        };
-        PaginatedImportBatchesResponseDto: {
-            data: components["schemas"]["ImportBatchResponseDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        ExpenseCategoryDto: {
-            /** Format: uuid */
-            id: string;
-            /** @example Rent & Utilities */
-            name: string;
-            nameSecondary?: string | null;
-            isActive: boolean;
-            /** Format: date-time */
-            archivedAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedExpenseCategoriesResponseDto: {
-            data: components["schemas"]["ExpenseCategoryDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreateExpenseCategoryDto: {
-            /** @example Packaging & Delivery */
-            name: string;
-            nameSecondary?: string | null;
-            /** @default true */
-            isActive: boolean;
-        };
-        UpdateExpenseCategoryDto: {
-            name?: string;
-            nameSecondary?: string | null;
-            isActive?: boolean;
-            archive?: boolean;
-        };
-        ExpenseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            branchId: string;
-            /** @example MAIN */
-            branchCode: string;
-            /** @example Main Electrical Shop */
-            branchName: string;
-            /** Format: uuid */
-            categoryId: string;
-            /** @example Rent & Utilities */
-            categoryName: string;
-            /** @example EXP-2026-00001 */
-            expenseNumber: string;
-            /** @enum {string} */
-            status: "POSTED" | "VOIDED";
-            /** @example 150000.0000 */
-            amount: string;
-            /** Format: date-time */
-            incurredAt: string;
-            description?: string | null;
-            /** Format: uuid */
-            attachmentId?: string | null;
-            attachmentFilename?: string | null;
-            /** Format: date-time */
-            voidedAt?: string | null;
-            /** Format: uuid */
-            voidedById?: string | null;
-            voidReason?: string | null;
-            /** Format: uuid */
-            createdById: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        PaginatedExpensesResponseDto: {
-            data: components["schemas"]["ExpenseDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        CreateExpenseDto: {
-            /** Format: uuid */
-            branchId: string;
-            /** Format: uuid */
-            categoryId: string;
-            /** @example 150000 */
-            amount: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-20T10:00:00.000Z
-             */
-            incurredAt: string;
-            description?: string;
-            /** Format: uuid */
-            attachmentId?: string;
-        };
-        VoidExpenseDto: {
-            /** @example Entered against wrong utility bill */
-            reason: string;
-        };
-        AttachExpenseReceiptDto: {
-            /** Format: uuid */
-            attachmentId: string;
-        };
-        DashboardKpisDto: {
-            netSales: string;
-            invoiceCount: number;
-            collectedPayments: string;
-            outstandingAr: string;
-            overdueInvoiceCount: number;
-            outstandingAp: string;
-            operatingExpenses: string;
-            estimatedGrossProfit: string;
-            /** @example 32.50 */
-            grossMarginPercent: string;
-            inventoryWacValue: string;
-            lowStockCount: number;
-            pendingPurchaseCount: number;
-        };
-        DashboardDailyTrendPointDto: {
-            /** @example 2026-11-20 */
-            date: string;
-            netSales: string;
-            collectedPayments: string;
-            expenses: string;
-        };
-        DashboardPaymentMixItemDto: {
-            /** @example CASH */
-            method: string;
-            amount: string;
-            count: number;
-        };
-        DashboardTopProductItemDto: {
-            /** Format: uuid */
-            productId: string;
-            sku: string;
-            name: string;
-            nameSecondary?: string | null;
-            baseUnitName: string;
-            quantitySold: string;
-            netRevenue: string;
-        };
-        DashboardLowStockItemDto: {
-            /** Format: uuid */
-            productId: string;
-            /** Format: uuid */
-            branchId: string;
-            branchName: string;
-            sku: string;
-            name: string;
-            nameSecondary?: string | null;
-            quantityOnHand: string;
-            reorderLevel: string;
-        };
-        DashboardRecentInvoiceItemDto: {
-            /** Format: uuid */
-            id: string;
-            invoiceNumber: string;
-            customerName: string;
-            customerNameSecondary?: string | null;
-            /** Format: date-time */
-            issuedAt: string;
-            grandTotal: string;
-            outstandingAmount: string;
-            status: string;
-        };
-        DashboardSummaryResponseDto: {
-            currency: string;
-            currencyScale: number;
-            fromDate: string;
-            toDate: string;
-            /** Format: uuid */
-            branchId?: string;
-            kpis: components["schemas"]["DashboardKpisDto"];
-            dailyTrend: components["schemas"]["DashboardDailyTrendPointDto"][];
-            paymentMix: components["schemas"]["DashboardPaymentMixItemDto"][];
-            topProducts: components["schemas"]["DashboardTopProductItemDto"][];
-            lowStockItems: components["schemas"]["DashboardLowStockItemDto"][];
-            recentInvoices: components["schemas"]["DashboardRecentInvoiceItemDto"][];
-        };
-        SalesSummaryMetricsDto: {
-            invoiceCount: number;
-            returnCount: number;
-            grossSubtotal: string;
-            discountTotal: string;
-            taxTotal: string;
-            grossSalesTotal: string;
-            returnsTotal: string;
-            netRevenueExTax: string;
-            netSalesTotal: string;
-            grossCogs: string;
-            returnedCogs: string;
-            netCogs: string;
-            grossProfit: string;
-            /** @example 32.50 */
-            grossMarginPercent: string;
-        };
-        HistoricalMigratedSummaryDto: {
-            invoiceCount: number;
-            grandTotal: string;
-            outstandingAmount: string;
-        };
-        PaymentMethodBreakdownDto: {
-            paymentMethod: string;
-            count: number;
-            totalAmount: string;
-        };
-        DailySalesSeriesItemDto: {
-            /** @example 2026-11-20 */
-            date: string;
-            invoiceCount: number;
-            salesTotal: string;
-            returnsTotal: string;
-            netSalesTotal: string;
-        };
-        TopProductSalesItemDto: {
-            /** Format: uuid */
-            productId: string;
-            sku: string;
-            productName: string;
-            netBaseQuantity: string;
-            netSalesAmount: string;
-        };
-        SalesSummaryReportResponseDto: {
-            currency: string;
-            currencyScale: number;
-            fromDate: string;
-            toDate: string;
-            summary: components["schemas"]["SalesSummaryMetricsDto"];
-            historicalMigrated: components["schemas"]["HistoricalMigratedSummaryDto"];
-            paymentsByMethod: components["schemas"]["PaymentMethodBreakdownDto"][];
-            dailySeries: components["schemas"]["DailySalesSeriesItemDto"][];
-            topProducts: components["schemas"]["TopProductSalesItemDto"][];
-        };
-        InventoryValuationSummaryDto: {
-            totalSkus: number;
-            totalQuantityOnHand: string;
-            totalInventoryValue: string;
-            lowStockCount: number;
-        };
-        InventoryValuationItemDto: {
-            /** Format: uuid */
-            branchId: string;
-            branchCode: string;
-            branchName: string;
-            /** Format: uuid */
-            productId: string;
-            sku: string;
-            productName: string;
-            categoryName?: string | null;
-            baseUnitCode: string;
-            quantityOnHand: string;
-            reservedQuantity: string;
-            availableQuantity: string;
-            averageCost: string;
-            stockValue: string;
-            reorderLevel: string;
-            isLowStock: boolean;
-        };
-        InventoryValuationReportResponseDto: {
-            currency: string;
-            currencyScale: number;
-            summary: components["schemas"]["InventoryValuationSummaryDto"];
-            data: components["schemas"]["InventoryValuationItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        AgingBucketsDto: {
-            current: string;
-            days1To30: string;
-            days31To60: string;
-            days61To90: string;
-            days90Plus: string;
-            totalOutstanding: string;
-        };
-        CustomerArAgingRowDto: {
-            current: string;
-            days1To30: string;
-            days31To60: string;
-            days61To90: string;
-            days90Plus: string;
-            totalOutstanding: string;
-            /** Format: uuid */
-            customerId: string;
-            customerCode: string;
-            customerName: string;
-            phone?: string | null;
-            creditLimit?: string | null;
-            openInvoiceCount: number;
-        };
-        ArAgingReportResponseDto: {
-            currency: string;
-            currencyScale: number;
-            asOfDate: string;
-            summary: components["schemas"]["AgingBucketsDto"];
-            customers: components["schemas"]["CustomerArAgingRowDto"][];
-        };
-        SupplierApAgingRowDto: {
-            current: string;
-            days1To30: string;
-            days31To60: string;
-            days61To90: string;
-            days90Plus: string;
-            totalOutstanding: string;
-            /** Format: uuid */
-            supplierId: string;
-            supplierCode: string;
-            supplierName: string;
-            paymentTermsDays: number;
-            openPurchaseCount: number;
-        };
-        ApAgingReportResponseDto: {
-            currency: string;
-            currencyScale: number;
-            asOfDate: string;
-            summary: components["schemas"]["AgingBucketsDto"];
-            suppliers: components["schemas"]["SupplierApAgingRowDto"][];
-        };
-        ExpensesReportSummaryDto: {
-            postedCount: number;
-            totalAmount: string;
-            voidedCount: number;
-            voidedTotal: string;
-        };
-        ExpenseCategoryBreakdownDto: {
-            /** Format: uuid */
-            categoryId: string;
-            categoryName: string;
-            expenseCount: number;
-            totalAmount: string;
-            /** @example 45.00 */
-            sharePercent: string;
-        };
-        ExpenseBranchBreakdownDto: {
-            /** Format: uuid */
-            branchId: string;
-            branchCode: string;
-            branchName: string;
-            expenseCount: number;
-            totalAmount: string;
-        };
-        ExpenseMonthBreakdownDto: {
-            /** @example 2026-11 */
-            month: string;
-            expenseCount: number;
-            totalAmount: string;
-        };
-        ExpensesReportResponseDto: {
-            currency: string;
-            currencyScale: number;
-            fromDate: string;
-            toDate: string;
-            summary: components["schemas"]["ExpensesReportSummaryDto"];
-            byCategory: components["schemas"]["ExpenseCategoryBreakdownDto"][];
-            byBranch: components["schemas"]["ExpenseBranchBreakdownDto"][];
-            byMonth: components["schemas"]["ExpenseMonthBreakdownDto"][];
-        };
-        LoyaltyProgramOverviewDto: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            pointsCurrencyRatio: string;
-            expiryDays?: number | null;
-            allowNegativeClawback: boolean;
-        };
-        LoyaltyReportSummaryDto: {
-            totalAccounts: number;
-            totalPositivePoints: string;
-            totalNegativePoints: string;
-            estimatedNetLiabilityAmount: string;
-            totalLifetimeEarned: string;
-            totalLifetimeRedeemed: string;
-            expiringSoonLotCount: number;
-            expiringSoonPoints: string;
-            earnedInPeriod: string;
-            redeemedInPeriod: string;
-            expiredInPeriod: string;
-            reversedNetInPeriod: string;
-            adjustedNetInPeriod: string;
-        };
-        LoyaltyTopAccountDto: {
-            /** Format: uuid */
-            customerId: string;
-            customerCode: string;
-            customerName: string;
-            currentBalance: string;
-            lifetimeEarned: string;
-            lifetimeRedeemed: string;
-        };
-        LoyaltyReportResponseDto: {
-            currency: string;
-            currencyScale: number;
-            fromDate: string;
-            toDate: string;
-            activeProgram?: components["schemas"]["LoyaltyProgramOverviewDto"] | null;
-            summary: components["schemas"]["LoyaltyReportSummaryDto"];
-            topAccounts: components["schemas"]["LoyaltyTopAccountDto"][];
-        };
+  schemas: {
+    HealthStatusResponseDto: {
+      /**
+       * @example ok
+       * @enum {string}
+       */
+      status: "ok";
+      /** @example retail-erp-api */
+      service: string;
+      /** @example 0.1.0 */
+      version: string;
+      /** Format: date-time */
+      timestamp: string;
     };
-    responses: never;
-    parameters: never;
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+    ApiErrorDetailDto: {
+      /** @example email */
+      field?: string;
+      /** @example email must be an email */
+      message: string;
+      /** @example isEmail */
+      code?: string;
+    };
+    ApiErrorEnvelope: {
+      /** @example 400 */
+      statusCode: number;
+      /** @example VALIDATION_ERROR */
+      code: string;
+      /** @example Request validation failed. */
+      message: string;
+      /** @example 8a5e03f1-7bc0-4bb5-896e-58c24f88f4c1 */
+      requestId: string;
+      /** Format: date-time */
+      timestamp: string;
+      /** @example /api/v1/branches */
+      path: string;
+      details?: components["schemas"]["ApiErrorDetailDto"][];
+    };
+    AuditLogItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      actorId: string;
+      /** @enum {string} */
+      actorType: "STAFF" | "CUSTOMER" | "SYSTEM" | "AUTH_LOOKUP";
+      /** @example BRANCH_CREATED */
+      action: string;
+      /** @example BRANCH */
+      entityType: string;
+      /** Format: uuid */
+      entityId: string;
+      oldValues?: {
+        [key: string]: unknown;
+      } | null;
+      newValues?: {
+        [key: string]: unknown;
+      } | null;
+      /** @example req-123 */
+      requestId: string;
+      ipAddress?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PaginationMetaDto: {
+      /** @example 1 */
+      page: number;
+      /** @example 20 */
+      limit: number;
+      /** @example 1 */
+      totalItems: number;
+      /** @example 1 */
+      totalPages: number;
+      /** @example false */
+      hasNextPage: boolean;
+      /** @example false */
+      hasPreviousPage: boolean;
+    };
+    PaginatedAuditLogsResponseDto: {
+      data: components["schemas"]["AuditLogItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    PlatformSubscriptionDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      planId: string;
+      /** @example starter */
+      planCode: string;
+      /** @example Starter Retail Plan */
+      planName: string;
+      /** @enum {string} */
+      status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: date-time */
+      endsAt?: string | null;
+    };
+    PlatformTenantDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example pilot-electronics */
+      slug: string;
+      /** @example PILOT */
+      domainCode: string;
+      /** @example Pilot Electronics & Electrical Shop */
+      name: string;
+      /** @enum {string} */
+      status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+      /** @example MMK */
+      defaultCurrency: string;
+      /** @example 2 */
+      currencyScale: number;
+      /** @example Asia/Yangon */
+      timezone: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      activeSubscription?: components["schemas"]["PlatformSubscriptionDto"] | null;
+    };
+    PaginatedPlatformTenantsResponseDto: {
+      data: components["schemas"]["PlatformTenantDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreatePlatformTenantDto: {
+      /** @example yangon-leds */
+      slug: string;
+      /** @example YANGON_LEDS */
+      domainCode?: string;
+      /** @example Yangon LED & Wire Depot */
+      name: string;
+      /**
+       * @default MMK
+       * @example MMK
+       */
+      defaultCurrency: string;
+      /** @default 2 */
+      currencyScale: number;
+      /**
+       * @default Asia/Yangon
+       * @example Asia/Yangon
+       */
+      timezone: string;
+      /**
+       * @default ACTIVE
+       * @enum {string}
+       */
+      status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+      /**
+       * @default starter
+       * @example starter
+       */
+      planCode: string;
+      /**
+       * @default Main Shop
+       * @example Main Shop
+       */
+      mainBranchName: string;
+      /**
+       * Format: email
+       * @example owner@yangon-leds.local
+       */
+      ownerEmail: string;
+      /** @example Kyaw Zin */
+      ownerFullName: string;
+      /** @example 09250000099 */
+      ownerPhone?: string;
+      ownerPassword: string;
+    };
+    UpdateTenantStatusDto: {
+      /** @enum {string} */
+      status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+      /** @example Unpaid renewal past grace period */
+      reason?: string;
+    };
+    PlatformPlanDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example starter */
+      code: string;
+      /** @example Starter Retail Plan */
+      name: string;
+      /** @example 29000.00 */
+      monthlyPrice: string;
+      /** @example 3 */
+      maxBranches: number;
+      /** @example 15 */
+      maxUsers: number;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    CreatePlatformPlanDto: {
+      /** @example growth */
+      code: string;
+      /** @example Growth Multi-Branch Plan */
+      name: string;
+      /** @example 69000.00 */
+      monthlyPrice: string;
+      /** @example 10 */
+      maxBranches: number;
+      /** @example 50 */
+      maxUsers: number;
+    };
+    AssignTenantSubscriptionDto: {
+      /** @example starter */
+      planCode: string;
+      /** @enum {string} */
+      status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+      /** Format: date-time */
+      endsAt?: string | null;
+    };
+    PlatformAuditLogDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      actorUserId?: string | null;
+      /** Format: uuid */
+      targetTenantId?: string | null;
+      /** @example PLATFORM_TENANT_CREATED */
+      action: string;
+      metadata: {
+        [key: string]: unknown;
+      };
+      requestId: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PaginatedPlatformAuditLogsResponseDto: {
+      data: components["schemas"]["PlatformAuditLogDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    DbPoolMetricsDto: {
+      totalCount: number;
+      idleCount: number;
+      waitingCount: number;
+    };
+    PlatformMetricsResponseDto: {
+      uptimeSeconds: number;
+      memoryRssMb: number;
+      totalRequests: number;
+      serverErrors: number;
+      slowRequests: number;
+      overallP50Ms: number;
+      overallP95Ms: number;
+      overallP99Ms: number;
+      posCheckoutCount: number;
+      posCheckoutP95Ms: number;
+      posCheckoutAvgMs: number;
+      dbPool: components["schemas"]["DbPoolMetricsDto"];
+    };
+    StaffLoginDto: {
+      /**
+       * @description Required for staff ERP login; omitted for platform super-admin login.
+       * @example DUWUNSTAR
+       */
+      domainCode?: string;
+      /**
+       * Format: email
+       * @example owner@duwun-star.local
+       */
+      email: string;
+      password: string;
+      /**
+       * @default staff
+       * @enum {string}
+       */
+      surface: "staff" | "platform";
+      /**
+       * @description Mandatory 6-digit TOTP authenticator code when surface is 'platform'
+       * @example 123456
+       */
+      mfaCode?: string;
+    };
+    AuthUserDto: {
+      /** Format: uuid */
+      id: string;
+      email?: string | null;
+      /** @example Pilot Shop Owner */
+      fullName: string;
+      phone?: string | null;
+      /** @enum {string} */
+      platformRole?: "NONE" | "SUPER_ADMIN";
+    };
+    AuthTenantDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example pilot-electronics */
+      slug: string;
+      /** @example PILOT */
+      domainCode: string;
+      /** @example Pilot Electronics & Electrical Shop */
+      name: string;
+      /** @example ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း */
+      nameSecondary?: string | null;
+      /** @enum {string} */
+      status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+      /**
+       * @example LIVE
+       * @enum {string}
+       */
+      workspaceMode: "LIVE" | "UAT" | "DEMO";
+      /** @example duwun-star */
+      organizationGroupSlug?: string | null;
+      /** @example MMK */
+      defaultCurrency: string;
+      /** @example 0 */
+      currencyScale: number;
+      /** @example Asia/Yangon */
+      timezone: string;
+    };
+    AuthCustomerSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example CUST-0001 */
+      code: string;
+      /** @example U Kyaw Contractor */
+      name: string;
+      /** @example 09250000001 */
+      phone: string;
+    };
+    StaffMembershipDto: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example pilot-electronics */
+      tenantSlug: string;
+      /** @example PILOT */
+      tenantDomainCode: string;
+      /** @example Pilot Electronics & Electrical Shop */
+      tenantName: string;
+      /** @example ဒူဝံကြယ် လျှပ်စစ်နှင့် အိမ်ဆောက်ပစ္စည်း */
+      tenantNameSecondary?: string | null;
+      /** @enum {string} */
+      tenantStatus: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+      /**
+       * @example LIVE
+       * @enum {string}
+       */
+      workspaceMode: "LIVE" | "UAT" | "DEMO";
+      /** @example duwun-star */
+      organizationGroupSlug?: string | null;
+      /** @example MMK */
+      defaultCurrency: string;
+      /** @example 0 */
+      currencyScale: number;
+      /** @example Asia/Yangon */
+      timezone: string;
+      isOwner: boolean;
+      /** @enum {string} */
+      status: "INVITED" | "ACTIVE" | "SUSPENDED";
+    };
+    UserPreferencesDto: {
+      /**
+       * @example DRAWER
+       * @enum {string}
+       */
+      navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
+      /**
+       * @example LIGHT
+       * @enum {string}
+       */
+      themeMode: "LIGHT" | "DARK" | "SYSTEM";
+      /**
+       * @example EN
+       * @enum {string}
+       */
+      locale: "EN" | "MY";
+      /**
+       * @example COMFORTABLE
+       * @enum {string}
+       */
+      tableDensity: "COMFORTABLE" | "COMPACT";
+      /**
+       * @example LIVE
+       * @enum {string}
+       */
+      defaultWorkspaceMode: "LIVE" | "UAT" | "DEMO";
+      /** @example false */
+      sidebarCollapsed: boolean;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PortalPreferencesDto: {
+      /**
+       * @example LIGHT
+       * @enum {string}
+       */
+      themeMode: "LIGHT" | "DARK" | "SYSTEM";
+      /**
+       * @example EN
+       * @enum {string}
+       */
+      locale: "EN" | "MY";
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    AuthSessionResponseDto: {
+      accessToken: string;
+      /** @description Returned only for Customer Portal clients or native mobile Staff clients (`x-client-platform: mobile` without browser Origin) */
+      refreshToken?: string;
+      /** @example 900 */
+      expiresInSeconds: number;
+      /** @enum {string} */
+      audience: "retail-erp:staff" | "retail-erp:portal" | "retail-erp:platform";
+      /** @enum {string} */
+      actorType: "STAFF" | "CUSTOMER" | "PLATFORM";
+      user: components["schemas"]["AuthUserDto"];
+      tenant?: components["schemas"]["AuthTenantDto"] | null;
+      customer?: components["schemas"]["AuthCustomerSummaryDto"] | null;
+      /** Format: uuid */
+      branchId?: string | null;
+      allowedBranchIds?: string[];
+      /** @example 5.00 */
+      maxDiscountPercent?: string;
+      memberships: components["schemas"]["StaffMembershipDto"][];
+      permissions: string[];
+      preferences?: components["schemas"]["UserPreferencesDto"] | null;
+      portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
+    };
+    PortalLoginDto: {
+      /** @example DUWUNSTAR */
+      tenantCode: string;
+      /** @example 09250000001 */
+      phone: string;
+      /** @example 246810 */
+      passcode: string;
+    };
+    RefreshTokenRequestDto: {
+      /** @description Required for mobile/non-cookie clients */
+      refreshToken?: string;
+    };
+    AuthMeResponseDto: {
+      /** @enum {string} */
+      actorType: "STAFF" | "CUSTOMER" | "PLATFORM";
+      /** @enum {string} */
+      audience: "retail-erp:staff" | "retail-erp:portal" | "retail-erp:platform";
+      user: components["schemas"]["AuthUserDto"];
+      tenant?: components["schemas"]["AuthTenantDto"] | null;
+      customer?: components["schemas"]["AuthCustomerSummaryDto"] | null;
+      /** Format: uuid */
+      branchId?: string | null;
+      allowedBranchIds?: string[];
+      /** @example 5.00 */
+      maxDiscountPercent?: string;
+      memberships: components["schemas"]["StaffMembershipDto"][];
+      permissions: string[];
+      preferences?: components["schemas"]["UserPreferencesDto"] | null;
+      portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
+    };
+    BranchItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example MAIN */
+      code: string;
+      /** @example Main Electrical Shop */
+      name: string;
+      nameSecondary?: string | null;
+      address?: string | null;
+      phone?: string | null;
+      isDefault: boolean;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedBranchesResponseDto: {
+      data: components["schemas"]["BranchItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateBranchDto: {
+      /** @example NORTH */
+      code: string;
+      /** @example North Dagon Electrical Counter */
+      name: string;
+      nameSecondary?: string | null;
+      address?: string | null;
+      phone?: string | null;
+      /** @default false */
+      isDefault: boolean;
+      /** @default true */
+      isActive: boolean;
+    };
+    UpdateBranchDto: {
+      /** @example Main Showroom Updated */
+      name?: string;
+      nameSecondary?: string | null;
+      address?: string | null;
+      phone?: string | null;
+      isDefault?: boolean;
+      isActive?: boolean;
+    };
+    PermissionItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example branches.read */
+      code: string;
+      /** @example branches */
+      module: string;
+      /** @example View shop branches */
+      description: string;
+    };
+    RoleItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example Owner */
+      name: string;
+      description?: string | null;
+      /** @example 100.00 */
+      maxDiscountPercent: string;
+      isSystem: boolean;
+      permissionCodes: string[];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    CreateRoleDto: {
+      /** @example Senior Cashier */
+      name: string;
+      description?: string | null;
+      /** @example 10.00 */
+      maxDiscountPercent: string;
+      /**
+       * @example [
+       *       "sales.create",
+       *       "invoices.read"
+       *     ]
+       */
+      permissionCodes: string[];
+    };
+    UpdateRoleDto: {
+      /** @example Shift Lead */
+      name?: string;
+      description?: string | null;
+      /** @example 15.00 */
+      maxDiscountPercent?: string;
+      permissionCodes?: string[];
+    };
+    UserProfileResponseDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example owner@duwun-star.local */
+      email: string;
+      /** @example U Aung Kyaw (Duwun Star Owner) */
+      fullName: string;
+      /** @example 09250001001 */
+      phone?: string | null;
+      /**
+       * @example NONE
+       * @enum {string}
+       */
+      platformRole: "NONE" | "SUPER_ADMIN";
+      /** @example true */
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    UpdateUserProfileDto: {
+      /** @example U Aung Kyaw */
+      fullName?: string;
+      /** @example 09250001001 */
+      phone?: string | null;
+    };
+    ChangePasswordDto: {
+      currentPassword: string;
+      newPassword: string;
+    };
+    ChangePasswordResponseDto: {
+      /** @example true */
+      success: boolean;
+      /** @example 1 */
+      revokedOtherSessionsCount: number;
+    };
+    UpdateUserPreferencesDto: {
+      /** @enum {string} */
+      navigationLayout?: "DRAWER" | "TOP_MENU" | "TILES";
+      /** @enum {string} */
+      themeMode?: "LIGHT" | "DARK" | "SYSTEM";
+      /** @enum {string} */
+      locale?: "EN" | "MY";
+      /** @enum {string} */
+      tableDensity?: "COMFORTABLE" | "COMPACT";
+      /** @enum {string} */
+      defaultWorkspaceMode?: "LIVE" | "UAT" | "DEMO";
+      sidebarCollapsed?: boolean;
+    };
+    StaffRoleAssignmentItemDto: {
+      /** Format: uuid */
+      roleId: string;
+      /** @example Cashier */
+      roleName: string;
+      /** Format: uuid */
+      branchId?: string | null;
+      /** @example MAIN */
+      branchCode?: string | null;
+    };
+    StaffMemberItemDto: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      userId: string;
+      /** @example owner@pilot-electronics.local */
+      email: string;
+      /** @example Pilot Shop Owner */
+      fullName: string;
+      phone?: string | null;
+      isUserActive: boolean;
+      isOwner: boolean;
+      /** @enum {string} */
+      status: "INVITED" | "ACTIVE" | "SUSPENDED";
+      roleAssignments: components["schemas"]["StaffRoleAssignmentItemDto"][];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedUsersResponseDto: {
+      data: components["schemas"]["StaffMemberItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    StaffRoleAssignmentInputDto: {
+      /** Format: uuid */
+      roleId: string;
+      /**
+       * Format: uuid
+       * @description Optional branch restriction; omit or null for tenant-wide role scope
+       */
+      branchId?: string | null;
+    };
+    CreateStaffUserDto: {
+      /**
+       * Format: email
+       * @example cashier1@pilot-electronics.local
+       */
+      email: string;
+      /** @example Aye Chan */
+      fullName: string;
+      /** @example 09251112233 */
+      phone?: string | null;
+      password: string;
+      /** @default false */
+      isOwner: boolean;
+      roleAssignments: components["schemas"]["StaffRoleAssignmentInputDto"][];
+    };
+    StaffInvitationResponseDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example staff@example.com */
+      email: string;
+      isOwner: boolean;
+      /** @enum {string} */
+      status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** @example Invitation dispatched. */
+      message: string;
+    };
+    CreateStaffInvitationDto: {
+      /**
+       * Format: email
+       * @example staff@example.com
+       */
+      email: string;
+      /** @default false */
+      isOwner: boolean;
+      roleAssignments: components["schemas"]["StaffRoleAssignmentInputDto"][];
+    };
+    UpdateStaffUserDto: {
+      isOwner?: boolean;
+      /** @enum {string} */
+      status?: "ACTIVE" | "SUSPENDED";
+      roleAssignments?: components["schemas"]["StaffRoleAssignmentInputDto"][];
+    };
+    AcceptStaffInvitationDto: {
+      /** @description Single-use invitation token delivered out of band */
+      token: string;
+    };
+    AcceptStaffInvitationResponseDto: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example pilot-electronics */
+      tenantSlug: string;
+      /** @example Pilot Electronics & Electrical Shop */
+      tenantName: string;
+      /**
+       * @example ACTIVE
+       * @enum {string}
+       */
+      status: "ACTIVE";
+    };
+    SettingEntryDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example finance.currency */
+      key: string;
+      value: {
+        [key: string]: unknown;
+      };
+      /** Format: uuid */
+      updatedById?: string | null;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    TenantSettingsResponseDto: {
+      /** Format: uuid */
+      tenantId: string;
+      /** @example MMK */
+      defaultCurrency: string;
+      /** @example 0 */
+      currencyScale: number;
+      /** @example 2 */
+      quantityScale: number;
+      /** @example Asia/Yangon */
+      timezone: string;
+      settings: components["schemas"]["SettingEntryDto"][];
+    };
+    SettingUpdateItemDto: {
+      /**
+       * @example finance.currency
+       * @enum {string}
+       */
+      key:
+        | "finance.currency"
+        | "inventory.allow_negative_stock"
+        | "inventory.quantity_scale"
+        | "tax.default_rate_percent"
+        | "receipt.footer_note"
+        | "shop.profile"
+        | "pos.require_manager_pin_for_override"
+        | "invoices.void_window_hours";
+      /**
+       * @example {
+       *       "currency": "MMK",
+       *       "scale": 0
+       *     }
+       */
+      value: {
+        [key: string]: unknown;
+      };
+    };
+    UpdateSettingsDto: {
+      settings: components["schemas"]["SettingUpdateItemDto"][];
+    };
+    ShopProfileResponseDto: {
+      /** Format: uuid */
+      tenantId: string;
+      /** @example duwun-star */
+      slug: string;
+      /** @example Duwun Star */
+      name: string;
+      /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
+      nameSecondary?: string | null;
+      /**
+       * @example LIVE
+       * @enum {string}
+       */
+      workspaceMode: "LIVE" | "UAT" | "DEMO";
+      /** @example MMK */
+      defaultCurrency: string;
+      /** @example 0 */
+      currencyScale: number;
+      /** @example 2 */
+      quantityScale: number;
+      /** @example Asia/Yangon */
+      timezone: string;
+      /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
+      tagline: string;
+      /** @example 09250001000 */
+      phone: string;
+      /** @example sales@duwun-star.local */
+      email: string;
+      /** @example No. 42, Electrical Market Road, Yangon */
+      address: string;
+      /** @example  */
+      taxId: string;
+      /** @example facebook.com/DuwunStarElectrical */
+      facebookPage: string;
+      /** @example 09250001000 */
+      kbzPayPhone: string;
+      /** @example Duwun Star Electrical */
+      kbzPayName: string;
+      /** @example 09250001000 */
+      wavePayPhone: string;
+      /** @example Duwun Star Electrical */
+      wavePayName: string;
+      /** @example Genuine Electrical Supplies */
+      receiptHeaderNote: string;
+      /** @example Thank you for shopping with Duwun Star! */
+      receiptFooterNote: string;
+    };
+    UpdateShopProfileDto: {
+      /** @example Duwun Star */
+      name?: string;
+      /** @example ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် */
+      nameSecondary?: string | null;
+      /** @example Asia/Yangon */
+      timezone?: string;
+      tagline?: string;
+      phone?: string;
+      email?: string;
+      address?: string;
+      taxId?: string;
+      facebookPage?: string;
+      kbzPayPhone?: string;
+      kbzPayName?: string;
+      wavePayPhone?: string;
+      wavePayName?: string;
+      receiptHeaderNote?: string;
+      receiptFooterNote?: string;
+    };
+    NumberSequenceDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      branchId?: string | null;
+      /** @example INVOICE */
+      entityType: string;
+      /** @example INV-2026- */
+      prefix: string;
+      /** @example 1 */
+      nextValue: number;
+      /** @enum {string} */
+      resetPeriod: "YEARLY" | "NONE";
+      /** @example 2026 */
+      currentPeriodKey: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    UpdateNumberSequenceDto: {
+      /** @example INV-2026- */
+      prefix?: string;
+      /** @enum {string} */
+      resetPeriod?: "YEARLY" | "NONE";
+      nextValue?: number;
+    };
+    CustomerPortalAccountDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example 09250000001 */
+      phone: string;
+      email?: string | null;
+      isActive: boolean;
+      isLocked: boolean;
+      /** Format: date-time */
+      lockedUntil?: string | null;
+      /** Format: date-time */
+      lastLoginAt?: string | null;
+    };
+    CustomerItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example CUST-0001 */
+      code: string;
+      /** @example U Kyaw Contractor */
+      name: string;
+      nameSecondary?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+      /** @example 500000.0000 */
+      creditLimit?: string | null;
+      isWalkIn: boolean;
+      isActive: boolean;
+      /** Format: date-time */
+      archivedAt?: string | null;
+      /** @example 45000.00 */
+      outstandingArBalance: string;
+      /** @example 0.00 */
+      availableCreditBalance: string;
+      portalAccount?: components["schemas"]["CustomerPortalAccountDto"] | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedCustomersResponseDto: {
+      data: components["schemas"]["CustomerItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateCustomerDto: {
+      /** @example CUST-0002 */
+      code: string;
+      /** @example Aung Electrical Contractor */
+      name: string;
+      nameSecondary?: string | null;
+      /** @example 09250000002 */
+      phone?: string | null;
+      /**
+       * Format: email
+       * @example aung@contractor.local
+       */
+      email?: string | null;
+      /** @example Sanchaung Township, Yangon */
+      address?: string | null;
+      /** @example 500000.00 */
+      creditLimit?: string | null;
+    };
+    UpdateCustomerDto: {
+      /** @example CUST-0002 */
+      code?: string;
+      /** @example Aung Electrical Contractor Co. */
+      name?: string;
+      nameSecondary?: string | null;
+      /** @example 09250000002 */
+      phone?: string | null;
+      /** Format: email */
+      email?: string | null;
+      address?: string | null;
+      /** @example 500000.00 */
+      creditLimit?: string | null;
+      isActive?: boolean;
+    };
+    ProvisionCustomerPortalDto: {
+      /** @example 09250000002 */
+      phone: string;
+      /** @example 246810 */
+      passcode: string;
+      /** Format: email */
+      email?: string | null;
+    };
+    UpdateCustomerPortalDto: {
+      /** @example 09250000002 */
+      phone?: string;
+      /** @example 357924 */
+      passcode?: string;
+      /** Format: email */
+      email?: string | null;
+      isActive?: boolean;
+    };
+    CustomerCreditItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @enum {string} */
+      sourceType: "SALES_RETURN" | "OVERPAYMENT";
+      /** Format: uuid */
+      sourceId: string;
+      /** @example 15000.00 */
+      originalAmount: string;
+      /** @example 5000.00 */
+      remainingAmount: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PortalProfileResponseDto: {
+      /** Format: uuid */
+      customerId: string;
+      /** Format: uuid */
+      customerUserId: string;
+      /** Format: uuid */
+      tenantId: string;
+      tenantSlug: string;
+      tenantName: string;
+      tenantNameSecondary?: string | null;
+      defaultCurrency: string;
+      currencyScale: number;
+      code: string;
+      name: string;
+      nameSecondary?: string | null;
+      phone: string;
+      email?: string | null;
+      address?: string | null;
+      creditLimit?: string | null;
+      outstandingArBalance: string;
+      /** @example 0.0000 */
+      loyaltyBalance: string;
+      isActive: boolean;
+      /** Format: date-time */
+      lastLoginAt?: string | null;
+      preferences: components["schemas"]["PortalPreferencesDto"];
+    };
+    UpdatePortalPreferencesDto: {
+      /** @enum {string} */
+      themeMode?: "LIGHT" | "DARK" | "SYSTEM";
+      /** @enum {string} */
+      locale?: "EN" | "MY";
+    };
+    PortalInvoiceSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      invoiceNumber?: string | null;
+      originalInvoiceNumber?: string | null;
+      sourceType: string;
+      /** @enum {string} */
+      status: "FINALIZED" | "MIGRATED" | "VOIDED";
+      /** Format: date-time */
+      issuedAt: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      subtotal: string;
+      discountTotal: string;
+      taxTotal: string;
+      grandTotal: string;
+      paidTotal: string;
+      creditedTotal: string;
+      returnedTotal: string;
+      outstandingAmount: string;
+    };
+    PaginatedPortalInvoicesResponseDto: {
+      data: components["schemas"]["PortalInvoiceSummaryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    PortalInvoiceItemDto: {
+      /** Format: uuid */
+      id: string;
+      descriptionSnapshot: string;
+      quantity: string;
+      unitPrice: string;
+      discountAmount: string;
+      taxRate: string;
+      taxAmount: string;
+      lineTotal: string;
+    };
+    PortalInvoiceDiscountDto: {
+      /** Format: uuid */
+      id: string;
+      discountType: string;
+      discountValue: string;
+      computedAmount: string;
+      reason?: string | null;
+    };
+    PortalInvoicePaymentAllocationDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      paymentId: string;
+      paymentNumber: string;
+      paymentMethod: string;
+      allocatedAmount: string;
+      /** Format: date-time */
+      paidAt: string;
+    };
+    PortalInvoiceDetailDto: {
+      /** Format: uuid */
+      id: string;
+      invoiceNumber?: string | null;
+      originalInvoiceNumber?: string | null;
+      sourceType: string;
+      /** @enum {string} */
+      status: "FINALIZED" | "MIGRATED" | "VOIDED";
+      /** Format: date-time */
+      issuedAt: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      subtotal: string;
+      discountTotal: string;
+      taxTotal: string;
+      grandTotal: string;
+      paidTotal: string;
+      creditedTotal: string;
+      returnedTotal: string;
+      outstandingAmount: string;
+      notes?: string | null;
+      items: components["schemas"]["PortalInvoiceItemDto"][];
+      discounts: components["schemas"]["PortalInvoiceDiscountDto"][];
+      allocations: components["schemas"]["PortalInvoicePaymentAllocationDto"][];
+    };
+    PortalReceiptSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      paymentId: string;
+      receiptNumber: string;
+      paymentNumber: string;
+      paymentMethod: string;
+      paymentStatus: string;
+      amount: string;
+      /** Format: date-time */
+      issuedAt: string;
+      notes?: string | null;
+    };
+    PaginatedPortalReceiptsResponseDto: {
+      data: components["schemas"]["PortalReceiptSummaryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    PortalReceiptAllocationDto: {
+      /** Format: uuid */
+      invoiceId: string;
+      invoiceNumber?: string | null;
+      originalInvoiceNumber?: string | null;
+      allocatedAmount: string;
+      invoiceGrandTotal: string;
+    };
+    PortalReceiptDetailDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      paymentId: string;
+      receiptNumber: string;
+      paymentNumber: string;
+      paymentMethod: string;
+      paymentStatus: string;
+      amount: string;
+      /** Format: date-time */
+      issuedAt: string;
+      notes?: string | null;
+      referenceNo?: string | null;
+      unallocatedAmount: string;
+      allocations: components["schemas"]["PortalReceiptAllocationDto"][];
+    };
+    PortalLoyaltyTransactionDto: {
+      /** Format: uuid */
+      id: string;
+      txType: string;
+      pointsDelta: string;
+      balanceAfter: string;
+      referenceType: string;
+      /** Format: uuid */
+      referenceId?: string | null;
+      notes?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PortalLoyaltyResponseDto: {
+      currentBalance: string;
+      lifetimeEarned: string;
+      lifetimeRedeemed: string;
+      transactions: components["schemas"]["PortalLoyaltyTransactionDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CategoryItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      parentId?: string | null;
+      /** @example Wires & Cables */
+      name: string;
+      nameSecondary?: string | null;
+      isActive: boolean;
+      /** Format: date-time */
+      archivedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    CreateCategoryDto: {
+      /** Format: uuid */
+      parentId?: string | null;
+      /** @example Wires & Cables */
+      name: string;
+      nameSecondary?: string | null;
+    };
+    UpdateCategoryDto: {
+      /** Format: uuid */
+      parentId?: string | null;
+      /** @example Electrical Cables */
+      name?: string;
+      nameSecondary?: string | null;
+      isActive?: boolean;
+    };
+    BrandItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example Philips Lighting */
+      name: string;
+      nameSecondary?: string | null;
+      isActive: boolean;
+      /** Format: date-time */
+      archivedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    CreateBrandDto: {
+      /** @example Philips Lighting */
+      name: string;
+      nameSecondary?: string | null;
+    };
+    UpdateBrandDto: {
+      /** @example Philips */
+      name?: string;
+      nameSecondary?: string | null;
+      isActive?: boolean;
+    };
+    UnitItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example PCS */
+      code: string;
+      /** @example Piece */
+      name: string;
+      nameSecondary?: string | null;
+      allowsDecimal: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    CreateUnitDto: {
+      /**
+       * @description Short uppercase unit code
+       * @example MTR
+       */
+      code: string;
+      /** @example Meter */
+      name: string;
+      nameSecondary?: string | null;
+      /** @example true */
+      allowsDecimal: boolean;
+    };
+    UpdateUnitDto: {
+      /** @example MTR */
+      code?: string;
+      /** @example Meter */
+      name?: string;
+      nameSecondary?: string | null;
+      /** @example true */
+      allowsDecimal?: boolean;
+    };
+    ProductAttachmentDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example thw-wire-2.5mm.png */
+      filename: string;
+      /** @example image/png */
+      mimeType: string;
+      /** @example 102400 */
+      byteSize: number;
+    };
+    ProductConversionItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      unitId: string;
+      /** @example ROLL */
+      unitCode: string;
+      /** @example Roll */
+      unitName: string;
+      allowsDecimal: boolean;
+      /** @example 90.0 */
+      factorToBase: string;
+      /** @example 57000.00 */
+      defaultUnitPrice?: string | null;
+      isDefaultSaleUnit: boolean;
+      isDefaultPurchaseUnit: boolean;
+    };
+    ProductSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example 8851234567890 */
+      barcode?: string | null;
+      /** @example THW Electrical Wire 2.5mm */
+      name: string;
+      nameSecondary?: string | null;
+      /** Format: uuid */
+      categoryId?: string | null;
+      categoryName?: string | null;
+      /** Format: uuid */
+      brandId?: string | null;
+      brandName?: string | null;
+      /** Format: uuid */
+      baseUnitId: string;
+      /** @example MTR */
+      baseUnitCode: string;
+      /** @example Meter */
+      baseUnitName: string;
+      baseUnitAllowsDecimal: boolean;
+      /** Format: uuid */
+      attachmentId?: string | null;
+      attachment?: components["schemas"]["ProductAttachmentDto"] | null;
+      /** @example 650.00 */
+      defaultSellingPrice: string;
+      /** @example 500.0000 */
+      averageCost: string;
+      /** @example 0.00 */
+      taxRate: string;
+      isTaxExempt: boolean;
+      /** @example 100.0 */
+      reorderLevel: string;
+      isActive: boolean;
+      /** Format: date-time */
+      archivedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      unitConversions?: components["schemas"]["ProductConversionItemDto"][];
+    };
+    PaginatedProductsResponseDto: {
+      data: components["schemas"]["ProductSummaryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    ProductBranchBalanceDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      /** @example 180.0 */
+      quantityOnHand: string;
+      /** @example 0.0 */
+      reservedQuantity: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ProductDetailDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example 8851234567890 */
+      barcode?: string | null;
+      /** @example THW Electrical Wire 2.5mm */
+      name: string;
+      nameSecondary?: string | null;
+      /** Format: uuid */
+      categoryId?: string | null;
+      categoryName?: string | null;
+      /** Format: uuid */
+      brandId?: string | null;
+      brandName?: string | null;
+      /** Format: uuid */
+      baseUnitId: string;
+      /** @example MTR */
+      baseUnitCode: string;
+      /** @example Meter */
+      baseUnitName: string;
+      baseUnitAllowsDecimal: boolean;
+      /** Format: uuid */
+      attachmentId?: string | null;
+      attachment?: components["schemas"]["ProductAttachmentDto"] | null;
+      /** @example 650.00 */
+      defaultSellingPrice: string;
+      /** @example 500.0000 */
+      averageCost: string;
+      /** @example 0.00 */
+      taxRate: string;
+      isTaxExempt: boolean;
+      /** @example 100.0 */
+      reorderLevel: string;
+      isActive: boolean;
+      /** Format: date-time */
+      archivedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      unitConversions: components["schemas"]["ProductConversionItemDto"][];
+      branchBalances: components["schemas"]["ProductBranchBalanceDto"][];
+    };
+    CreateProductDto: {
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example 8851234567890 */
+      barcode?: string | null;
+      /** @example THW Electrical Wire 2.5mm */
+      name: string;
+      nameSecondary?: string | null;
+      /** Format: uuid */
+      categoryId?: string | null;
+      /** Format: uuid */
+      brandId?: string | null;
+      /** Format: uuid */
+      baseUnitId: string;
+      /** Format: uuid */
+      attachmentId?: string | null;
+      /** @example 650.00 */
+      defaultSellingPrice: string;
+      /**
+       * @default 0.00
+       * @example 0.00
+       */
+      taxRate: string;
+      /** @default false */
+      isTaxExempt: boolean;
+      /**
+       * @default 0.0
+       * @example 100.0
+       */
+      reorderLevel: string;
+    };
+    UpdateProductDto: {
+      /** @example WIRE-2.5MM */
+      sku?: string;
+      /** @example 8851234567890 */
+      barcode?: string | null;
+      /** @example THW Electrical Wire 2.5mm (Red) */
+      name?: string;
+      nameSecondary?: string | null;
+      /** Format: uuid */
+      categoryId?: string | null;
+      /** Format: uuid */
+      brandId?: string | null;
+      /** Format: uuid */
+      baseUnitId?: string;
+      /** Format: uuid */
+      attachmentId?: string | null;
+      /** @example 700.00 */
+      defaultSellingPrice?: string;
+      /** @example 0.00 */
+      taxRate?: string;
+      isTaxExempt?: boolean;
+      /** @example 100.0 */
+      reorderLevel?: string;
+      isActive?: boolean;
+    };
+    ProductUnitConversionInputDto: {
+      /** Format: uuid */
+      unitId: string;
+      /** @example 90.0 */
+      factorToBase: string;
+      /** @example 57000.00 */
+      defaultUnitPrice?: string | null;
+      /** @default false */
+      isDefaultSaleUnit: boolean;
+      /** @default false */
+      isDefaultPurchaseUnit: boolean;
+    };
+    ReplaceProductConversionsDto: {
+      conversions: components["schemas"]["ProductUnitConversionInputDto"][];
+    };
+    ProductSupplierLinkDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** @example SUP-0001 */
+      supplierCode: string;
+      /** @example Yangon Electrical Wholesale */
+      supplierName: string;
+      supplierNameSecondary?: string | null;
+      supplierIsActive: boolean;
+      /** Format: uuid */
+      productId: string;
+      /** @example YEW-CBL-25 */
+      supplierProductCode?: string | null;
+      /** @example 950.0000 */
+      lastPurchasePrice?: string | null;
+      isPreferred: boolean;
+      /** @example 3 */
+      leadTimeDays?: number | null;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PresignAttachmentDto: {
+      /** @enum {string} */
+      purpose: "IMPORT" | "EXPENSE" | "RECEIPT" | "PRODUCT";
+      filename: string;
+      mimeType: string;
+      byteSize: number;
+    };
+    AttachmentResponseDto: {
+      id: string;
+      filename: string;
+      mimeType: string;
+      byteSize: number;
+      /** @enum {string} */
+      purpose: "IMPORT" | "EXPENSE" | "RECEIPT" | "PRODUCT";
+      status: string;
+      createdAt: string;
+    };
+    PresignedUploadInstructionsDto: {
+      /** @enum {string} */
+      method: "POST" | "PUT";
+      uploadUrl: string;
+      fields: {
+        [key: string]: string;
+      };
+      headers: {
+        [key: string]: string;
+      };
+      expiresAt: string;
+    };
+    PresignAttachmentResponseDto: {
+      attachment: components["schemas"]["AttachmentResponseDto"];
+      upload: components["schemas"]["PresignedUploadInstructionsDto"];
+    };
+    ConfirmAttachmentDto: {
+      /** Format: uuid */
+      attachmentId: string;
+    };
+    DownloadAttachmentResponseDto: {
+      attachment: components["schemas"]["AttachmentResponseDto"];
+      downloadUrl: string;
+      expiresAt: string;
+    };
+    InventoryBalanceItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      branchNameSecondary?: string | null;
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example THW Electrical Wire 2.5mm */
+      productName: string;
+      productNameSecondary?: string | null;
+      /** Format: uuid */
+      baseUnitId: string;
+      /** @example MTR */
+      baseUnitCode: string;
+      baseUnitAllowsDecimal: boolean;
+      /** @example 180.0 */
+      quantityOnHand: string;
+      /** @example 0.0 */
+      reservedQuantity: string;
+      /** @example 500.0000 */
+      averageCost: string;
+      /** @example 50.0 */
+      reorderLevel: string;
+      isLowStock: boolean;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedInventoryResponseDto: {
+      data: components["schemas"]["InventoryBalanceItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    InventoryMovementItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      branchNameSecondary?: string | null;
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example THW Electrical Wire 2.5mm */
+      productName: string;
+      productNameSecondary?: string | null;
+      /** @enum {string} */
+      movementType:
+        | "PURCHASE_IN"
+        | "PURCHASE_RETURN"
+        | "SALE_OUT"
+        | "RETURN_IN"
+        | "ADJUSTMENT"
+        | "OPENING_BALANCE"
+        | "TRANSFER_OUT"
+        | "TRANSFER_IN";
+      /** @example 100.0 */
+      quantityDelta: string;
+      /** @example 100.0 */
+      balanceAfter: string;
+      /** @example 500.0000 */
+      unitCost: string;
+      /** @example STOCK_ADJUSTMENT */
+      referenceType: string;
+      /** Format: uuid */
+      referenceId: string;
+      /** Format: uuid */
+      actorId: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PaginatedInventoryMovementsResponseDto: {
+      data: components["schemas"]["InventoryMovementItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    StockAdjustmentItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      branchNameSecondary?: string | null;
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example THW Electrical Wire 2.5mm */
+      productName: string;
+      productNameSecondary?: string | null;
+      /** @example ADJ-2026-00001 */
+      adjustmentNumber: string;
+      /** @enum {string} */
+      reasonCode: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
+      /** @example 100.0 */
+      quantityDelta: string;
+      /** @example 500.0000 */
+      unitCost?: string | null;
+      notes?: string | null;
+      /** Format: uuid */
+      approvedById?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PaginatedStockAdjustmentsResponseDto: {
+      data: components["schemas"]["StockAdjustmentItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateStockAdjustmentDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      productId: string;
+      /**
+       * Format: uuid
+       * @description Optional base or conversion unitId. Defaults to product base unit.
+       */
+      unitId?: string;
+      /** @enum {string} */
+      reasonCode: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
+      /**
+       * @description Positive or negative quantity in the selected unit (max 1 decimal)
+       * @example 100.0
+       */
+      quantityDelta: string;
+      /**
+       * @description Required for positive adjustments and opening balances.
+       * @example 500.0000
+       */
+      unitCost?: string | null;
+      /** @example Opening shelf stock count */
+      notes?: string | null;
+    };
+    SupplierItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example SUP-0001 */
+      code: string;
+      /** @example Yangon Electrical Wholesale */
+      name: string;
+      nameSecondary?: string | null;
+      /** @example +959421000001 */
+      phone?: string | null;
+      /** @example orders@yew.example.com */
+      email?: string | null;
+      address?: string | null;
+      /** @example 14 */
+      paymentTermsDays: number;
+      /** @example 45000.00 */
+      outstandingApBalance: string;
+      isActive: boolean;
+      /** Format: date-time */
+      archivedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedSuppliersResponseDto: {
+      data: components["schemas"]["SupplierItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateSupplierDto: {
+      /** @example SUP-0001 */
+      code: string;
+      /** @example Yangon Electrical Wholesale */
+      name: string;
+      nameSecondary?: string | null;
+      /** @example +959421000001 */
+      phone?: string | null;
+      /**
+       * Format: email
+       * @example orders@yew.example.com
+       */
+      email?: string | null;
+      /** @example Mingalar Taungnyunt Township, Yangon */
+      address?: string | null;
+      /**
+       * @default 0
+       * @example 14
+       */
+      paymentTermsDays: number;
+    };
+    UpdateSupplierDto: {
+      /** @example SUP-0001 */
+      code?: string;
+      /** @example Yangon Electrical Wholesale Co., Ltd. */
+      name?: string;
+      nameSecondary?: string | null;
+      /** @example +959421000001 */
+      phone?: string | null;
+      /**
+       * Format: email
+       * @example orders@yew.example.com
+       */
+      email?: string | null;
+      address?: string | null;
+      /** @example 30 */
+      paymentTermsDays?: number;
+      isActive?: boolean;
+    };
+    SupplierProductItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** @example SUP-0001 */
+      supplierCode: string;
+      /** @example Yangon Electrical Wholesale */
+      supplierName: string;
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example THW Electrical Wire 2.5mm */
+      productName: string;
+      productNameSecondary?: string | null;
+      /** @example MTR */
+      baseUnitCode: string;
+      /** @example YEW-CBL-25 */
+      supplierProductCode?: string | null;
+      /** @example 950.0000 */
+      lastPurchasePrice?: string | null;
+      isPreferred: boolean;
+      /** @example 3 */
+      leadTimeDays?: number | null;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    UpsertSupplierProductDto: {
+      /** Format: uuid */
+      productId: string;
+      /** @example YEW-CBL-25 */
+      supplierProductCode?: string | null;
+      /** @example 950.0000 */
+      lastPurchasePrice?: string | null;
+      /** @default false */
+      isPreferred: boolean;
+      /** @example 3 */
+      leadTimeDays?: number | null;
+      /** @default true */
+      isActive: boolean;
+    };
+    UpdateSupplierProductDto: {
+      /** @example YEW-CBL-25 */
+      supplierProductCode?: string | null;
+      /** @example 960.0000 */
+      lastPurchasePrice?: string | null;
+      isPreferred?: boolean;
+      /** @example 5 */
+      leadTimeDays?: number | null;
+      isActive?: boolean;
+    };
+    PurchaseSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** @example SUP-0001 */
+      supplierCode: string;
+      /** @example Yangon Electrical Wholesale */
+      supplierName: string;
+      /** @example PO-2026-00001 */
+      purchaseNumber: string;
+      /** @enum {string} */
+      status: "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+      /** Format: date-time */
+      purchasedAt: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /** Format: date-time */
+      receivedAt?: string | null;
+      /** Format: uuid */
+      receivedById?: string | null;
+      /** @example 99000.00 */
+      subtotal: string;
+      /** @example 0.00 */
+      discountAmount: string;
+      /** @example 0.00 */
+      taxTotal: string;
+      /** @example 99000.00 */
+      totalAmount: string;
+      /** @example 50000.00 */
+      paidAmount: string;
+      /** @example 0.00 */
+      returnedAmount: string;
+      /** @example 0.00 */
+      creditedAmount: string;
+      /** @example 49000.00 */
+      outstandingAmount: string;
+      notes?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedPurchasesResponseDto: {
+      data: components["schemas"]["PurchaseSummaryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    PurchaseItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example THW Electrical Wire 2.5mm */
+      productName: string;
+      /** Format: uuid */
+      unitId: string;
+      /** @example ROLL */
+      unitCode: string;
+      unitAllowsDecimal: boolean;
+      /** @example 2.0 */
+      orderedQuantity: string;
+      /** @example 1.0 */
+      receivedQuantity: string;
+      /** @example 0.0 */
+      returnedQuantity: string;
+      /** @example 90.0 */
+      conversionFactor: string;
+      /** @example 180.0 */
+      baseQuantity: string;
+      /** @example 49500.00 */
+      unitCost: string;
+      /** @example 0.00 */
+      taxAmount: string;
+      /** @example 99000.00 */
+      lineTotal: string;
+    };
+    GoodsReceiptItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      purchaseItemId: string;
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example THW Electrical Wire 2.5mm */
+      productName: string;
+      /** Format: uuid */
+      unitId: string;
+      /** @example ROLL */
+      unitCode: string;
+      /** @example 1.0 */
+      receivedQuantity: string;
+      /** @example 90.0 */
+      conversionFactor: string;
+      /** @example 90.0 */
+      baseQuantity: string;
+      /** @example 49500.00 */
+      unitCost: string;
+      /** @example 550.0000 */
+      baseUnitCost: string;
+      /** @example 49500.00 */
+      lineTotal: string;
+    };
+    GoodsReceiptDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      /** Format: uuid */
+      purchaseId: string;
+      /** @example PO-2026-00001 */
+      purchaseNumber: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** @example SUP-0001 */
+      supplierCode: string;
+      /** @example Yangon Electrical Wholesale */
+      supplierName: string;
+      /** @example GRN-2026-00001 */
+      receiptNumber: string;
+      /** Format: date-time */
+      receivedAt: string;
+      /** Format: uuid */
+      receivedById: string;
+      notes?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      items: components["schemas"]["GoodsReceiptItemDto"][];
+    };
+    SupplierInvoiceDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** @example SUP-0001 */
+      supplierCode: string;
+      /** @example Yangon Electrical Wholesale */
+      supplierName: string;
+      /** Format: uuid */
+      purchaseId: string;
+      /** @example PO-2026-00001 */
+      purchaseNumber: string;
+      /** Format: uuid */
+      goodsReceiptId?: string | null;
+      /** @example SINV-2026-00001 */
+      invoiceNumber: string;
+      supplierReferenceNo?: string | null;
+      /** @enum {string} */
+      status: "OPEN" | "PARTIALLY_PAID" | "PAID" | "VOIDED";
+      /** Format: date-time */
+      invoiceDate: string;
+      /** Format: date-time */
+      dueDate?: string | null;
+      /** @example 49500.00 */
+      subtotal: string;
+      /** @example 0.00 */
+      discountAmount: string;
+      /** @example 0.00 */
+      taxTotal: string;
+      /** @example 49500.00 */
+      totalAmount: string;
+      /** @example 0.00 */
+      paidAmount: string;
+      /** @example 0.00 */
+      creditedAmount: string;
+      /** @example 49500.00 */
+      outstandingAmount: string;
+      notes?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PurchasePaymentDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      purchaseId: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** Format: uuid */
+      supplierInvoiceId?: string | null;
+      /** @enum {string} */
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
+      /** @example 50000.00 */
+      amount: string;
+      /** Format: date-time */
+      paidAt: string;
+      referenceNo?: string | null;
+      notes?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PurchaseReturnItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      purchaseItemId: string;
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example THW Electrical Wire 2.5mm */
+      productName: string;
+      /** Format: uuid */
+      unitId: string;
+      /** @example ROLL */
+      unitCode: string;
+      /** @example 1.0 */
+      quantity: string;
+      /** @example 90.0 */
+      conversionFactor: string;
+      /** @example 90.0 */
+      baseQuantity: string;
+      /** @example 49500.00 */
+      unitCost: string;
+      /** @example 550.0000 */
+      baseUnitCost: string;
+      /** @example 0.00 */
+      taxRefundAmount: string;
+      /** @example 49500.00 */
+      lineTotal: string;
+    };
+    PurchaseReturnDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      purchaseId: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** Format: uuid */
+      supplierInvoiceId?: string | null;
+      /** @example PRET-2026-00001 */
+      returnNumber: string;
+      /** @example Damaged wire insulation returned to vendor */
+      reason: string;
+      /** Format: date-time */
+      returnedAt: string;
+      /** @example 49500.00 */
+      totalReturnAmount: string;
+      /** @example 49500.00 */
+      apCreditApplied: string;
+      /** @example 0.00 */
+      refundDueAmount: string;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      items: components["schemas"]["PurchaseReturnItemDto"][];
+    };
+    PurchaseDetailDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** @example SUP-0001 */
+      supplierCode: string;
+      /** @example Yangon Electrical Wholesale */
+      supplierName: string;
+      /** @example PO-2026-00001 */
+      purchaseNumber: string;
+      /** @enum {string} */
+      status: "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+      /** Format: date-time */
+      purchasedAt: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /** Format: date-time */
+      receivedAt?: string | null;
+      /** Format: uuid */
+      receivedById?: string | null;
+      /** @example 99000.00 */
+      subtotal: string;
+      /** @example 0.00 */
+      discountAmount: string;
+      /** @example 0.00 */
+      taxTotal: string;
+      /** @example 99000.00 */
+      totalAmount: string;
+      /** @example 50000.00 */
+      paidAmount: string;
+      /** @example 0.00 */
+      returnedAmount: string;
+      /** @example 0.00 */
+      creditedAmount: string;
+      /** @example 49000.00 */
+      outstandingAmount: string;
+      notes?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      items: components["schemas"]["PurchaseItemDto"][];
+      goodsReceipts: components["schemas"]["GoodsReceiptDto"][];
+      supplierInvoices: components["schemas"]["SupplierInvoiceDto"][];
+      payments: components["schemas"]["PurchasePaymentDto"][];
+      returns: components["schemas"]["PurchaseReturnDto"][];
+    };
+    CreatePurchaseLineDto: {
+      /** Format: uuid */
+      productId: string;
+      /**
+       * Format: uuid
+       * @description Defaults to product base unit if omitted.
+       */
+      unitId?: string;
+      /** @example 2.0 */
+      orderedQuantity: string;
+      /** @example 49500.00 */
+      unitCost: string;
+      /**
+       * @default 0.00
+       * @example 0.00
+       */
+      taxAmount: string;
+    };
+    CreatePurchaseDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** Format: date-time */
+      purchasedAt?: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /**
+       * @default 0.00
+       * @example 0.00
+       */
+      discountAmount: string;
+      /** @example Monthly wire restock */
+      notes?: string | null;
+      items: components["schemas"]["CreatePurchaseLineDto"][];
+    };
+    ReceivePurchaseLineDto: {
+      /** Format: uuid */
+      purchaseItemId: string;
+      /** @example 1.0 */
+      quantityToReceive: string;
+    };
+    ReceivePurchaseDto: {
+      /** Format: date-time */
+      receivedAt?: string;
+      /** @example Delivered in 2 cartons by truck */
+      notes?: string | null;
+      /** @description Optional partial receive lines. Omit to receive all remaining quantities. */
+      items?: components["schemas"]["ReceivePurchaseLineDto"][];
+    };
+    RecordPurchasePaymentDto: {
+      /** Format: uuid */
+      supplierInvoiceId?: string | null;
+      /** @enum {string} */
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
+      /** @example 50000.00 */
+      amount: string;
+      /** Format: date-time */
+      paidAt?: string;
+      /** @example KBZ-88412 */
+      referenceNo?: string | null;
+      /** @example First installment */
+      notes?: string | null;
+    };
+    CreateSupplierInvoiceDto: {
+      /** Format: uuid */
+      goodsReceiptId?: string | null;
+      /** @example BILL-YEW-8821 */
+      supplierReferenceNo?: string | null;
+      /** Format: date-time */
+      invoiceDate?: string;
+      /** Format: date-time */
+      dueDate?: string | null;
+      /** @example 49500.00 */
+      subtotal: string;
+      /**
+       * @default 0.00
+       * @example 0.00
+       */
+      discountAmount: string;
+      /**
+       * @default 0.00
+       * @example 0.00
+       */
+      taxTotal: string;
+      notes?: string | null;
+    };
+    CreatePurchaseReturnLineDto: {
+      /** Format: uuid */
+      purchaseItemId: string;
+      /** @example 1.0 */
+      quantityToReturn: string;
+    };
+    CreatePurchaseReturnDto: {
+      /** Format: uuid */
+      supplierInvoiceId?: string | null;
+      /** @example Damaged wire insulation returned to vendor */
+      reason: string;
+      /** Format: date-time */
+      returnedAt?: string;
+      items: components["schemas"]["CreatePurchaseReturnLineDto"][];
+    };
+    PaginatedGoodsReceiptsResponseDto: {
+      data: components["schemas"]["GoodsReceiptDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    PaginatedSupplierInvoicesResponseDto: {
+      data: components["schemas"]["SupplierInvoiceDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    PaymentAllocationItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      invoiceId: string;
+      /** @example INV-2026-00001 */
+      invoiceNumber?: string | null;
+      /** @example 50000.00 */
+      allocatedAmount: string;
+      /** Format: date-time */
+      reversedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PaymentItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Electrical Shop */
+      branchName: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @example CUST-0001 */
+      customerCode: string;
+      /** @example U Kyaw Contractor */
+      customerName: string;
+      /** @example PAY-2026-00001 */
+      paymentNumber: string;
+      /** @enum {string} */
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      /** @example 50000.00 */
+      amount: string;
+      /** @example 0.00 */
+      unallocatedAmount: string;
+      /** @enum {string} */
+      status: "POSTED" | "REVERSED";
+      /** Format: date-time */
+      reversedAt?: string | null;
+      /** Format: uuid */
+      reversedById?: string | null;
+      reversalReason?: string | null;
+      /** Format: date-time */
+      paidAt: string;
+      referenceNo?: string | null;
+      notes?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: uuid */
+      receiptId?: string | null;
+      /** @example RCP-2026-00001 */
+      receiptNumber?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      allocations: components["schemas"]["PaymentAllocationItemDto"][];
+    };
+    PaginatedPaymentsResponseDto: {
+      data: components["schemas"]["PaymentItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    PaymentAllocationRequestDto: {
+      /** Format: uuid */
+      invoiceId: string;
+      /** @example 50000.00 */
+      amount: string;
+    };
+    CreatePaymentDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      customerId: string;
+      /**
+       * @example CASH
+       * @enum {string}
+       */
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      /** @example 50000.00 */
+      amount: string;
+      /** Format: date-time */
+      paidAt?: string;
+      /** @example KBZ-99012 */
+      referenceNo?: string | null;
+      notes?: string | null;
+      allocations?: components["schemas"]["PaymentAllocationRequestDto"][];
+    };
+    AllocatePaymentDto: {
+      allocations: components["schemas"]["PaymentAllocationRequestDto"][];
+    };
+    ReversePaymentDto: {
+      /** @example Entered duplicate bank transfer receipt. */
+      reason: string;
+    };
+    LoyaltyProgramDto: {
+      id: string;
+      name: string;
+      isActive: boolean;
+      pointsCurrencyRatio: string;
+      expiryDays?: number | null;
+      allowNegativeClawback: boolean;
+      createdAt: string;
+      updatedAt: string;
+    };
+    LoyaltyRuleDto: {
+      id: string;
+      programId: string;
+      /** @enum {string} */
+      ruleType: "EARN_ON_PAID" | "REDEEM_VALUE" | "BONUS";
+      minEligibleAmount: string;
+      pointsPerUnit: string;
+      maxRedeemPercent: string;
+      isActive: boolean;
+      createdAt: string;
+      updatedAt: string;
+    };
+    LoyaltyProgramBundleDto: {
+      program?: components["schemas"]["LoyaltyProgramDto"] | null;
+      rules: components["schemas"]["LoyaltyRuleDto"][];
+    };
+    UpsertLoyaltyProgramDto: {
+      name: string;
+      /** @default true */
+      isActive: boolean;
+      /** @example 100.0000 */
+      pointsCurrencyRatio: string;
+      expiryDays?: number | null;
+      /** @default false */
+      allowNegativeClawback: boolean;
+    };
+    CreateLoyaltyRuleDto: {
+      /** @enum {string} */
+      ruleType: "EARN_ON_PAID" | "REDEEM_VALUE" | "BONUS";
+      /** @example 0.00 */
+      minEligibleAmount: string;
+      /** @example 0.0100 */
+      pointsPerUnit: string;
+      /** @example 50.00 */
+      maxRedeemPercent: string;
+      /** @default true */
+      isActive: boolean;
+    };
+    UpdateLoyaltyRuleDto: {
+      minEligibleAmount?: string;
+      pointsPerUnit?: string;
+      maxRedeemPercent?: string;
+      isActive?: boolean;
+    };
+    LoyaltyTransactionDto: {
+      id: string;
+      accountId: string;
+      customerId: string;
+      txType: string;
+      pointsDelta: string;
+      balanceAfter: string;
+      referenceType: string;
+      referenceId?: string | null;
+      notes?: string | null;
+      createdAt: string;
+    };
+    CustomerLoyaltySummaryDto: {
+      customerId: string;
+      customerName: string;
+      programActive: boolean;
+      pointsCurrencyRatio: string;
+      maxRedeemPercent: string;
+      currentBalance: string;
+      lifetimeEarned: string;
+      lifetimeRedeemed: string;
+      transactions: components["schemas"]["LoyaltyTransactionDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    AdjustLoyaltyPointsDto: {
+      /** Format: uuid */
+      customerId: string;
+      /** @example 100.0000 */
+      pointsDelta: string;
+      notes: string;
+    };
+    LoyaltyExpireSweepResponseDto: {
+      accountsSwept: number;
+      pointsExpired: string;
+    };
+    ReceiptSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      paymentId: string;
+      /** @example PAY-2026-00001 */
+      paymentNumber: string;
+      /** @enum {string} */
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      /** @enum {string} */
+      paymentStatus: "POSTED" | "REVERSED";
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Electrical Shop */
+      branchName: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @example CUST-0001 */
+      customerCode: string;
+      /** @example U Kyaw Contractor */
+      customerName: string;
+      /** @example RCP-2026-00001 */
+      receiptNumber: string;
+      /** Format: date-time */
+      issuedAt: string;
+      /** @example 50000.00 */
+      amount: string;
+      referenceNo?: string | null;
+      notes?: string | null;
+      /** Format: uuid */
+      issuedById: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PaginatedReceiptsResponseDto: {
+      data: components["schemas"]["ReceiptSummaryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    ReceiptAllocatedInvoiceDto: {
+      /** Format: uuid */
+      invoiceId: string;
+      /** @example INV-2026-00001 */
+      invoiceNumber?: string | null;
+      /** @example 50000.00 */
+      allocatedAmount: string;
+      /** Format: date-time */
+      reversedAt?: string | null;
+    };
+    ReceiptDetailDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      paymentId: string;
+      /** @example PAY-2026-00001 */
+      paymentNumber: string;
+      /** @enum {string} */
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      /** @enum {string} */
+      paymentStatus: "POSTED" | "REVERSED";
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Electrical Shop */
+      branchName: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @example CUST-0001 */
+      customerCode: string;
+      /** @example U Kyaw Contractor */
+      customerName: string;
+      /** @example RCP-2026-00001 */
+      receiptNumber: string;
+      /** Format: date-time */
+      issuedAt: string;
+      /** @example 50000.00 */
+      amount: string;
+      referenceNo?: string | null;
+      notes?: string | null;
+      /** Format: uuid */
+      issuedById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** @example Pilot Electronics & Electrical Shop */
+      tenantName: string;
+      tenantNameSecondary?: string | null;
+      /** @example MMK */
+      defaultCurrency: string;
+      /** @example 2 */
+      currencyScale: number;
+      branchAddress?: string | null;
+      branchPhone?: string | null;
+      customerPhone?: string | null;
+      footerNote?: string | null;
+      shopTagline?: string | null;
+      shopPhone?: string | null;
+      shopAddress?: string | null;
+      shopTaxId?: string | null;
+      shopFacebookPage?: string | null;
+      kbzPayPhone?: string | null;
+      kbzPayName?: string | null;
+      wavePayPhone?: string | null;
+      wavePayName?: string | null;
+      receiptHeaderNote?: string | null;
+      allocatedInvoices: components["schemas"]["ReceiptAllocatedInvoiceDto"][];
+    };
+    InvoiceSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Electrical Shop */
+      branchName: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @example CUST-0001 */
+      customerCode: string;
+      /** @example U Kyaw Contractor */
+      customerName: string;
+      /** Format: uuid */
+      saleId?: string | null;
+      /** @example INV-2026-00001 */
+      invoiceNumber?: string | null;
+      originalInvoiceNumber?: string | null;
+      /** @enum {string} */
+      sourceType: "LIVE_SALE" | "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
+      /** @enum {string} */
+      status: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
+      /** Format: date-time */
+      issuedAt: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /** Format: date-time */
+      finalizedAt?: string | null;
+      /** Format: date-time */
+      voidedAt?: string | null;
+      /** @example 5000.00 */
+      subtotal: string;
+      /** @example 500.00 */
+      discountTotal: string;
+      /** @example 0.00 */
+      taxTotal: string;
+      /** @example 4500.00 */
+      grandTotal: string;
+      /** @example 4500.00 */
+      paidTotal: string;
+      /** @example 0.00 */
+      creditedTotal: string;
+      /** @example 0.00 */
+      returnedTotal: string;
+      /** @example 0.00 */
+      outstandingAmount: string;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedInvoicesResponseDto: {
+      data: components["schemas"]["InvoiceSummaryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    InvoiceDiscountRequestDto: {
+      /**
+       * @example PERCENTAGE
+       * @enum {string}
+       */
+      discountType: "FIXED" | "PERCENTAGE";
+      /** @example 10.00 */
+      discountValue: string;
+      /** @example Contractor bundle discount */
+      reason?: string | null;
+    };
+    CreateHistoricalInvoiceItemDto: {
+      /** Format: uuid */
+      productId?: string | null;
+      /** @example Old Led Light Tube 18W */
+      descriptionSnapshot?: string;
+      /** Format: uuid */
+      unitId: string;
+      /** @example 5.0 */
+      quantity: string;
+      /** @example 4500.00 */
+      unitPrice: string;
+      /** @example 0.00 */
+      taxRate?: string;
+    };
+    CreateHistoricalInvoiceDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @example PAPER-1998-042 */
+      originalInvoiceNumber: string;
+      /**
+       * Format: date-time
+       * @example 2026-01-15T10:30:00Z
+       */
+      issuedAt: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /** @example 10000.00 */
+      paidTotal?: string;
+      notes?: string | null;
+      /** Format: uuid */
+      attachmentId?: string | null;
+      invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+      items: components["schemas"]["CreateHistoricalInvoiceItemDto"][];
+    };
+    InvoiceItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      productId?: string | null;
+      /** @example Copper Electrical Wire 2.5mm */
+      descriptionSnapshot: string;
+      /** Format: uuid */
+      unitId: string;
+      /** @example MTR */
+      unitCode: string;
+      unitAllowsDecimal: boolean;
+      /** @example 5.0 */
+      quantity: string;
+      /** @example 1.0 */
+      conversionFactor: string;
+      /** @example 5.0 */
+      baseQuantity: string;
+      /** @example 650.00 */
+      catalogUnitPrice: string;
+      /** @example 600.00 */
+      actualUnitPrice: string;
+      /** @example 0.00 */
+      discountAmount: string;
+      /** @example 0.00 */
+      taxRate: string;
+      /** @example 0.00 */
+      taxAmount: string;
+      /** @example 3000.00 */
+      lineTotal: string;
+    };
+    InvoiceDiscountDto: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      discountType: "FIXED" | "PERCENTAGE";
+      /** @example 10.00 */
+      discountValue: string;
+      /** @example 500.00 */
+      computedAmount: string;
+      reason?: string | null;
+      /** Format: uuid */
+      appliedById: string;
+      /** Format: uuid */
+      approvedById?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    InvoiceAllocationSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      paymentId: string;
+      /** @example PAY-2026-00001 */
+      paymentNumber: string;
+      /** @example CASH */
+      paymentMethod: string;
+      /** @example 3000.00 */
+      allocatedAmount: string;
+      /** Format: date-time */
+      reversedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    InvoiceReturnSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example RET-2026-00001 */
+      returnNumber: string;
+      /** @example 1500.00 */
+      totalRefundAmount: string;
+      /** @enum {string} */
+      settlementType: "CASH_REFUND" | "CREDIT_NOTE";
+      /** Format: date-time */
+      createdAt: string;
+    };
+    InvoiceDetailDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Electrical Shop */
+      branchName: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @example CUST-0001 */
+      customerCode: string;
+      /** @example U Kyaw Contractor */
+      customerName: string;
+      /** Format: uuid */
+      saleId?: string | null;
+      /** @example INV-2026-00001 */
+      invoiceNumber?: string | null;
+      originalInvoiceNumber?: string | null;
+      /** @enum {string} */
+      sourceType: "LIVE_SALE" | "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
+      /** @enum {string} */
+      status: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
+      /** Format: date-time */
+      issuedAt: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /** Format: date-time */
+      finalizedAt?: string | null;
+      /** Format: date-time */
+      voidedAt?: string | null;
+      /** @example 5000.00 */
+      subtotal: string;
+      /** @example 500.00 */
+      discountTotal: string;
+      /** @example 0.00 */
+      taxTotal: string;
+      /** @example 4500.00 */
+      grandTotal: string;
+      /** @example 4500.00 */
+      paidTotal: string;
+      /** @example 0.00 */
+      creditedTotal: string;
+      /** @example 0.00 */
+      returnedTotal: string;
+      /** @example 0.00 */
+      outstandingAmount: string;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: uuid */
+      voidedById?: string | null;
+      voidReason?: string | null;
+      notes?: string | null;
+      version: number;
+      items: components["schemas"]["InvoiceItemDto"][];
+      discounts: components["schemas"]["InvoiceDiscountDto"][];
+      paymentAllocations: components["schemas"]["InvoiceAllocationSummaryDto"][];
+      returns: components["schemas"]["InvoiceReturnSummaryDto"][];
+    };
+    CommercialCartLineDto: {
+      /** Format: uuid */
+      productId: string;
+      /** Format: uuid */
+      unitId?: string;
+      /** @example 5.0 */
+      quantity: string;
+      /** @example 620.00 */
+      actualUnitPrice?: string;
+    };
+    CreateDraftInvoiceDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      customerId: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      notes?: string | null;
+      invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+      items: components["schemas"]["CommercialCartLineDto"][];
+    };
+    UpdateDraftInvoiceDto: {
+      /** Format: uuid */
+      customerId?: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      notes?: string | null;
+      invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+      items?: components["schemas"]["CommercialCartLineDto"][];
+    };
+    SplitPaymentTenderDto: {
+      /**
+       * @example CASH
+       * @enum {string}
+       */
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      /** @example 50000.00 */
+      amount: string;
+      referenceNo?: string | null;
+      notes?: string | null;
+    };
+    FinalizeInvoiceDto: {
+      /** @description Single-use manager discount override token */
+      discountOverrideToken?: string;
+      payments?: components["schemas"]["SplitPaymentTenderDto"][];
+    };
+    VoidInvoiceDto: {
+      /** @example Customer cancelled order before pickup */
+      reason: string;
+    };
+    SalesReturnItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      invoiceItemId: string;
+      /** Format: uuid */
+      productId?: string | null;
+      /** Format: uuid */
+      unitId: string;
+      /** @example PCS */
+      unitCode: string;
+      /** @example 1.0 */
+      quantity: string;
+      /** @example 1.0 */
+      conversionFactor: string;
+      /** @example 1.0 */
+      baseQuantity: string;
+      /** @example 4500.00 */
+      unitPrice: string;
+      /** @example 0.00 */
+      discountRefundAmount: string;
+      /** @example 0.00 */
+      taxRefundAmount: string;
+      /** @example 4500.00 */
+      lineTotal: string;
+    };
+    SalesReturnDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Electrical Shop */
+      branchName: string;
+      /** Format: uuid */
+      invoiceId: string;
+      /** @example INV-2026-00001 */
+      invoiceNumber?: string | null;
+      /** Format: uuid */
+      customerId: string;
+      /** @example CUST-0001 */
+      customerCode: string;
+      /** @example U Kyaw Contractor */
+      customerName: string;
+      /** @example RET-2026-00001 */
+      returnNumber: string;
+      reason: string;
+      /** @example 4500.00 */
+      totalRefundAmount: string;
+      /** @example 0.00 */
+      arCreditApplied: string;
+      /** @example 4500.00 */
+      netSettlementAmount: string;
+      /** @example 0.00 */
+      loyaltyRefundDeduction: string;
+      /** @enum {string} */
+      settlementType: "CASH_REFUND" | "CREDIT_NOTE";
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      items: components["schemas"]["SalesReturnItemDto"][];
+    };
+    PaginatedSalesReturnsResponseDto: {
+      data: components["schemas"]["SalesReturnDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateSalesReturnLineDto: {
+      /** Format: uuid */
+      invoiceItemId: string;
+      /** @example 2.0 */
+      quantity: string;
+    };
+    CreateSalesReturnDto: {
+      /** Format: uuid */
+      invoiceId: string;
+      /** @example Damaged LED drivers returned by contractor */
+      reason: string;
+      /**
+       * @example CREDIT_NOTE
+       * @enum {string}
+       */
+      settlementType: "CASH_REFUND" | "CREDIT_NOTE";
+      items: components["schemas"]["CreateSalesReturnLineDto"][];
+    };
+    CalculateSalesCartDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      customerId: string;
+      /** Format: uuid */
+      saleId?: string | null;
+      invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+      items: components["schemas"]["CommercialCartLineDto"][];
+    };
+    CalculatedCartLineDto: {
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** Format: uuid */
+      unitId: string;
+      /** @example MTR */
+      unitCode: string;
+      /** @example Copper Electrical Wire 2.5mm */
+      descriptionSnapshot: string;
+      unitAllowsDecimal: boolean;
+      /** @example 10.0 */
+      quantity: string;
+      /** @example 1.0 */
+      conversionFactor: string;
+      /** @example 10.0 */
+      baseQuantity: string;
+      /** @example 650.00 */
+      catalogUnitPrice: string;
+      /** @example 620.00 */
+      actualUnitPrice: string;
+      /** @example 0.00 */
+      discountAmount: string;
+      /** @example 0.00 */
+      taxRate: string;
+      /** @example 0.00 */
+      taxAmount: string;
+      /** @example 6200.00 */
+      lineTotal: string;
+      /** @example 90.0 */
+      availableBranchStock: string;
+      hasSufficientStock: boolean;
+    };
+    CalculateSalesCartResponseDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      customerId: string;
+      customerIsWalkIn: boolean;
+      customerCreditLimit?: string | null;
+      /** @example 0.00 */
+      customerOpenArBalance: string;
+      requireManagerPinForOverride: boolean;
+      allowNegativeStock: boolean;
+      /** @example 6500.00 */
+      catalogSubtotal: string;
+      /** @example 6200.00 */
+      subtotal: string;
+      /** @example 300.00 */
+      linePriceReductionTotal: string;
+      /** @example 0.00 */
+      discountTotal: string;
+      /** @example 0.00 */
+      taxTotal: string;
+      /** @example 6200.00 */
+      grandTotal: string;
+      /** @example 300.00 */
+      effectiveDiscountAmount: string;
+      /** @example 4.62 */
+      effectiveDiscountPercent: string;
+      /** @example 5.00 */
+      callerMaxDiscountPercent: string;
+      requiresDiscountOverride: boolean;
+      cartPayloadHash: string;
+      lines: components["schemas"]["CalculatedCartLineDto"][];
+    };
+    RequestDiscountOverrideDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      customerId: string;
+      /** Format: uuid */
+      saleId?: string | null;
+      invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+      items: components["schemas"]["CommercialCartLineDto"][];
+      /** @example Long-term electrical contractor bulk order */
+      reason: string;
+      /**
+       * Format: email
+       * @example owner@pilot-electronics.local
+       */
+      approverEmail?: string;
+      approverPassword?: string;
+    };
+    DiscountOverrideResponseDto: {
+      overrideToken: string;
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: uuid */
+      approvedById: string;
+      /** @example Pilot Shop Owner */
+      approvedByName: string;
+      /** @example 12.00 */
+      effectiveDiscountPercent: string;
+      /** @example 1200.00 */
+      approvedDiscountTotal: string;
+      cartPayloadHash: string;
+    };
+    SaleItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      productId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example Copper Electrical Wire 2.5mm */
+      productName: string;
+      /** Format: uuid */
+      unitId: string;
+      /** @example MTR */
+      unitCode: string;
+      /** @example 10.0 */
+      quantity: string;
+      /** @example 1.0 */
+      conversionFactor: string;
+      /** @example 650.00 */
+      catalogUnitPrice: string;
+      /** @example 620.00 */
+      actualUnitPrice: string;
+      /** @example 6200.00 */
+      lineTotal: string;
+    };
+    SaleRecordDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Electrical Shop */
+      branchName: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @example WALK-IN */
+      customerCode: string;
+      /** @example Walk-In Customer */
+      customerName: string;
+      /** @example SAL-2026-00001 */
+      saleNumber: string;
+      /** @enum {string} */
+      channel: "POS" | "BACKOFFICE";
+      /** @enum {string} */
+      status: "DRAFT" | "COMPLETED" | "VOIDED";
+      /** Format: date-time */
+      soldAt: string;
+      /** Format: uuid */
+      cashierId: string;
+      /** @enum {string|null} */
+      discountType?: "FIXED" | "PERCENTAGE" | null;
+      discountValue?: string | null;
+      discountReason?: string | null;
+      notes?: string | null;
+      /** Format: uuid */
+      invoiceId?: string | null;
+      /** @example INV-2026-00001 */
+      invoiceNumber?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      items: components["schemas"]["SaleItemDto"][];
+    };
+    PaginatedSalesResponseDto: {
+      data: components["schemas"]["SaleRecordDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateDraftSaleDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      customerId: string;
+      /** @enum {string} */
+      channel?: "POS" | "BACKOFFICE";
+      invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+      notes?: string | null;
+      items: components["schemas"]["CommercialCartLineDto"][];
+    };
+    UpdateDraftSaleDto: {
+      /** Format: uuid */
+      customerId?: string;
+      invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+      notes?: string | null;
+      items?: components["schemas"]["CommercialCartLineDto"][];
+    };
+    CheckoutSaleDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      customerId: string;
+      /** Format: uuid */
+      saleId?: string | null;
+      /** @enum {string} */
+      channel?: "POS" | "BACKOFFICE";
+      /** Format: date-time */
+      dueAt?: string | null;
+      notes?: string | null;
+      invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+      /** @description Single-use bound manager discount override token */
+      discountOverrideToken?: string;
+      items: components["schemas"]["CommercialCartLineDto"][];
+      payments?: components["schemas"]["SplitPaymentTenderDto"][];
+    };
+    SaleCheckoutResponseDto: {
+      sale: components["schemas"]["SaleRecordDto"];
+      invoice: components["schemas"]["InvoiceDetailDto"];
+      payments: components["schemas"]["PaymentItemDto"][];
+    };
+    PreviewImportDto: {
+      /** @enum {string} */
+      importType: "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "HISTORICAL_INVOICES";
+      /** Format: uuid */
+      attachmentId?: string;
+    };
+    ImportRowErrorDto: {
+      rowNumber: number;
+      field: string;
+      message: string;
+    };
+    ImportBatchResponseDto: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      importType: "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "HISTORICAL_INVOICES";
+      /** Format: uuid */
+      attachmentId?: string | null;
+      filename: string;
+      status: string;
+      totalRows: number;
+      validRows: number;
+      errorSummary: components["schemas"]["ImportRowErrorDto"][];
+      previewSample: Record<string, never>[];
+      /** Format: uuid */
+      importedById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      committedAt?: string | null;
+    };
+    CommitImportDto: {
+      /** Format: uuid */
+      batchId: string;
+    };
+    CommitImportResponseDto: {
+      batch: components["schemas"]["ImportBatchResponseDto"];
+      appliedCount: number;
+    };
+    PaginatedImportBatchesResponseDto: {
+      data: components["schemas"]["ImportBatchResponseDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    ExpenseCategoryDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example Rent & Utilities */
+      name: string;
+      nameSecondary?: string | null;
+      isActive: boolean;
+      /** Format: date-time */
+      archivedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedExpenseCategoriesResponseDto: {
+      data: components["schemas"]["ExpenseCategoryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateExpenseCategoryDto: {
+      /** @example Packaging & Delivery */
+      name: string;
+      nameSecondary?: string | null;
+      /** @default true */
+      isActive: boolean;
+    };
+    UpdateExpenseCategoryDto: {
+      name?: string;
+      nameSecondary?: string | null;
+      isActive?: boolean;
+      archive?: boolean;
+    };
+    ExpenseDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Electrical Shop */
+      branchName: string;
+      /** Format: uuid */
+      categoryId: string;
+      /** @example Rent & Utilities */
+      categoryName: string;
+      /** @example EXP-2026-00001 */
+      expenseNumber: string;
+      /** @enum {string} */
+      status: "POSTED" | "VOIDED";
+      /** @example 150000.00 */
+      amount: string;
+      /** Format: date-time */
+      incurredAt: string;
+      description?: string | null;
+      /** Format: uuid */
+      attachmentId?: string | null;
+      attachmentFilename?: string | null;
+      /** Format: date-time */
+      voidedAt?: string | null;
+      /** Format: uuid */
+      voidedById?: string | null;
+      voidReason?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedExpensesResponseDto: {
+      data: components["schemas"]["ExpenseDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateExpenseDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      categoryId: string;
+      /** @example 150000.00 */
+      amount: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-20T10:00:00.000Z
+       */
+      incurredAt: string;
+      description?: string;
+      /** Format: uuid */
+      attachmentId?: string;
+    };
+    VoidExpenseDto: {
+      /** @example Entered against wrong utility bill */
+      reason: string;
+    };
+    AttachExpenseReceiptDto: {
+      /** Format: uuid */
+      attachmentId: string;
+    };
+    DashboardKpisDto: {
+      netSales: string;
+      invoiceCount: number;
+      collectedPayments: string;
+      outstandingAr: string;
+      overdueInvoiceCount: number;
+      outstandingAp: string;
+      operatingExpenses: string;
+      estimatedGrossProfit: string;
+      /** @example 32.50 */
+      grossMarginPercent: string;
+      inventoryWacValue: string;
+      lowStockCount: number;
+      pendingPurchaseCount: number;
+    };
+    DashboardDailyTrendPointDto: {
+      /** @example 2026-11-20 */
+      date: string;
+      netSales: string;
+      collectedPayments: string;
+      expenses: string;
+    };
+    DashboardPaymentMixItemDto: {
+      /** @example CASH */
+      method: string;
+      amount: string;
+      count: number;
+    };
+    DashboardTopProductItemDto: {
+      /** Format: uuid */
+      productId: string;
+      sku: string;
+      name: string;
+      nameSecondary?: string | null;
+      baseUnitName: string;
+      quantitySold: string;
+      netRevenue: string;
+    };
+    DashboardLowStockItemDto: {
+      /** Format: uuid */
+      productId: string;
+      /** Format: uuid */
+      branchId: string;
+      branchName: string;
+      sku: string;
+      name: string;
+      nameSecondary?: string | null;
+      quantityOnHand: string;
+      reorderLevel: string;
+    };
+    DashboardRecentInvoiceItemDto: {
+      /** Format: uuid */
+      id: string;
+      invoiceNumber: string;
+      customerName: string;
+      customerNameSecondary?: string | null;
+      /** Format: date-time */
+      issuedAt: string;
+      grandTotal: string;
+      outstandingAmount: string;
+      status: string;
+    };
+    DashboardSummaryResponseDto: {
+      currency: string;
+      currencyScale: number;
+      fromDate: string;
+      toDate: string;
+      /** Format: uuid */
+      branchId?: string;
+      kpis: components["schemas"]["DashboardKpisDto"];
+      dailyTrend: components["schemas"]["DashboardDailyTrendPointDto"][];
+      paymentMix: components["schemas"]["DashboardPaymentMixItemDto"][];
+      topProducts: components["schemas"]["DashboardTopProductItemDto"][];
+      lowStockItems: components["schemas"]["DashboardLowStockItemDto"][];
+      recentInvoices: components["schemas"]["DashboardRecentInvoiceItemDto"][];
+    };
+    SalesSummaryMetricsDto: {
+      invoiceCount: number;
+      returnCount: number;
+      grossSubtotal: string;
+      discountTotal: string;
+      taxTotal: string;
+      grossSalesTotal: string;
+      returnsTotal: string;
+      netRevenueExTax: string;
+      netSalesTotal: string;
+      grossCogs: string;
+      returnedCogs: string;
+      netCogs: string;
+      grossProfit: string;
+      /** @example 32.50 */
+      grossMarginPercent: string;
+    };
+    HistoricalMigratedSummaryDto: {
+      invoiceCount: number;
+      grandTotal: string;
+      outstandingAmount: string;
+    };
+    PaymentMethodBreakdownDto: {
+      paymentMethod: string;
+      count: number;
+      totalAmount: string;
+    };
+    DailySalesSeriesItemDto: {
+      /** @example 2026-11-20 */
+      date: string;
+      invoiceCount: number;
+      salesTotal: string;
+      returnsTotal: string;
+      netSalesTotal: string;
+    };
+    TopProductSalesItemDto: {
+      /** Format: uuid */
+      productId: string;
+      sku: string;
+      productName: string;
+      netBaseQuantity: string;
+      netSalesAmount: string;
+    };
+    SalesSummaryReportResponseDto: {
+      currency: string;
+      currencyScale: number;
+      fromDate: string;
+      toDate: string;
+      summary: components["schemas"]["SalesSummaryMetricsDto"];
+      historicalMigrated: components["schemas"]["HistoricalMigratedSummaryDto"];
+      paymentsByMethod: components["schemas"]["PaymentMethodBreakdownDto"][];
+      dailySeries: components["schemas"]["DailySalesSeriesItemDto"][];
+      topProducts: components["schemas"]["TopProductSalesItemDto"][];
+    };
+    InventoryValuationSummaryDto: {
+      totalSkus: number;
+      totalQuantityOnHand: string;
+      totalInventoryValue: string;
+      lowStockCount: number;
+    };
+    InventoryValuationItemDto: {
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      /** Format: uuid */
+      productId: string;
+      sku: string;
+      productName: string;
+      categoryName?: string | null;
+      baseUnitCode: string;
+      quantityOnHand: string;
+      reservedQuantity: string;
+      availableQuantity: string;
+      averageCost: string;
+      stockValue: string;
+      reorderLevel: string;
+      isLowStock: boolean;
+    };
+    InventoryValuationReportResponseDto: {
+      currency: string;
+      currencyScale: number;
+      summary: components["schemas"]["InventoryValuationSummaryDto"];
+      data: components["schemas"]["InventoryValuationItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    AgingBucketsDto: {
+      current: string;
+      days1To30: string;
+      days31To60: string;
+      days61To90: string;
+      days90Plus: string;
+      totalOutstanding: string;
+    };
+    CustomerArAgingRowDto: {
+      current: string;
+      days1To30: string;
+      days31To60: string;
+      days61To90: string;
+      days90Plus: string;
+      totalOutstanding: string;
+      /** Format: uuid */
+      customerId: string;
+      customerCode: string;
+      customerName: string;
+      phone?: string | null;
+      creditLimit?: string | null;
+      openInvoiceCount: number;
+    };
+    ArAgingReportResponseDto: {
+      currency: string;
+      currencyScale: number;
+      asOfDate: string;
+      summary: components["schemas"]["AgingBucketsDto"];
+      customers: components["schemas"]["CustomerArAgingRowDto"][];
+    };
+    SupplierApAgingRowDto: {
+      current: string;
+      days1To30: string;
+      days31To60: string;
+      days61To90: string;
+      days90Plus: string;
+      totalOutstanding: string;
+      /** Format: uuid */
+      supplierId: string;
+      supplierCode: string;
+      supplierName: string;
+      paymentTermsDays: number;
+      openPurchaseCount: number;
+    };
+    ApAgingReportResponseDto: {
+      currency: string;
+      currencyScale: number;
+      asOfDate: string;
+      summary: components["schemas"]["AgingBucketsDto"];
+      suppliers: components["schemas"]["SupplierApAgingRowDto"][];
+    };
+    ExpensesReportSummaryDto: {
+      postedCount: number;
+      totalAmount: string;
+      voidedCount: number;
+      voidedTotal: string;
+    };
+    ExpenseCategoryBreakdownDto: {
+      /** Format: uuid */
+      categoryId: string;
+      categoryName: string;
+      expenseCount: number;
+      totalAmount: string;
+      /** @example 45.00 */
+      sharePercent: string;
+    };
+    ExpenseBranchBreakdownDto: {
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      expenseCount: number;
+      totalAmount: string;
+    };
+    ExpenseMonthBreakdownDto: {
+      /** @example 2026-11 */
+      month: string;
+      expenseCount: number;
+      totalAmount: string;
+    };
+    ExpensesReportResponseDto: {
+      currency: string;
+      currencyScale: number;
+      fromDate: string;
+      toDate: string;
+      summary: components["schemas"]["ExpensesReportSummaryDto"];
+      byCategory: components["schemas"]["ExpenseCategoryBreakdownDto"][];
+      byBranch: components["schemas"]["ExpenseBranchBreakdownDto"][];
+      byMonth: components["schemas"]["ExpenseMonthBreakdownDto"][];
+    };
+    LoyaltyProgramOverviewDto: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      pointsCurrencyRatio: string;
+      expiryDays?: number | null;
+      allowNegativeClawback: boolean;
+    };
+    LoyaltyReportSummaryDto: {
+      totalAccounts: number;
+      totalPositivePoints: string;
+      totalNegativePoints: string;
+      estimatedNetLiabilityAmount: string;
+      totalLifetimeEarned: string;
+      totalLifetimeRedeemed: string;
+      expiringSoonLotCount: number;
+      expiringSoonPoints: string;
+      earnedInPeriod: string;
+      redeemedInPeriod: string;
+      expiredInPeriod: string;
+      reversedNetInPeriod: string;
+      adjustedNetInPeriod: string;
+    };
+    LoyaltyTopAccountDto: {
+      /** Format: uuid */
+      customerId: string;
+      customerCode: string;
+      customerName: string;
+      currentBalance: string;
+      lifetimeEarned: string;
+      lifetimeRedeemed: string;
+    };
+    LoyaltyReportResponseDto: {
+      currency: string;
+      currencyScale: number;
+      fromDate: string;
+      toDate: string;
+      activeProgram?: components["schemas"]["LoyaltyProgramOverviewDto"] | null;
+      summary: components["schemas"]["LoyaltyReportSummaryDto"];
+      topAccounts: components["schemas"]["LoyaltyTopAccountDto"][];
+    };
+  };
+  responses: never;
+  parameters: never;
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    HealthController_getHealth_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Service is healthy */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthStatusResponseDto"];
-                };
-            };
-        };
-    };
-    HealthController_getReadiness_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Service is ready */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthStatusResponseDto"];
-                };
-            };
-            /** @description Service dependencies are not ready */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    AuditLogsController_listAuditLogs_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                entityType?: string;
-                entityId?: string;
-                action?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedAuditLogsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PlatformController_listTenants_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                status?: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedPlatformTenantsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PlatformController_createTenant_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePlatformTenantDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformTenantDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PlatformController_getTenant_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformTenantDto"];
-                };
-            };
-        };
-    };
-    PlatformController_updateTenantStatus_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateTenantStatusDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformTenantDto"];
-                };
-            };
-        };
-    };
-    PlatformController_listPlans_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformPlanDto"][];
-                };
-            };
-        };
-    };
-    PlatformController_createPlan_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePlatformPlanDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformPlanDto"];
-                };
-            };
-        };
-    };
-    PlatformController_assignSubscription_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignTenantSubscriptionDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformSubscriptionDto"];
-                };
-            };
-        };
-    };
-    PlatformController_listPlatformAuditLogs_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                targetTenantId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedPlatformAuditLogsResponseDto"];
-                };
-            };
-        };
-    };
-    PlatformController_getMetrics_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformMetricsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    AuthController_staffLogin_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StaffLoginDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthSessionResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    AuthController_listMemberships_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffMembershipDto"][];
-                };
-            };
-        };
-    };
-    AuthController_switchTenant_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SwitchTenantDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthSessionResponseDto"];
-                };
-            };
-        };
-    };
-    AuthController_portalLogin_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PortalLoginDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthSessionResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    AuthController_refresh_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RefreshTokenRequestDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthSessionResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    AuthController_logout_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RefreshTokenRequestDto"];
-            };
-        };
-        responses: {
-            /** @description Logged out cleanly */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AuthController_me_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthMeResponseDto"];
-                };
-            };
-        };
-    };
-    BranchesController_listBranches_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                isActive?: boolean;
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedBranchesResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    BranchesController_createBranch_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateBranchDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BranchItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    BranchesController_getBranch_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BranchItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    BranchesController_deleteBranch_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Branch deleted */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    BranchesController_updateBranch_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateBranchDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BranchItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PermissionsController_listPermissions_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PermissionItemDto"][];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    RolesController_listRoles_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleItemDto"][];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    RolesController_createRole_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateRoleDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleItemDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    RolesController_deleteRole_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Custom role deleted */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    RolesController_updateRole_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateRoleDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleItemDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UserProfileController_getProfile_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserProfileResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UserProfileController_updateProfile_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateUserProfileDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserProfileResponseDto"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UserProfileController_changePassword_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangePasswordDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangePasswordResponseDto"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UserPreferencesController_getPreferences_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPreferencesDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UserPreferencesController_updatePreferences_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateUserPreferencesDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPreferencesDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UsersController_listUsers_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                status?: "INVITED" | "ACTIVE" | "SUSPENDED";
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedUsersResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UsersController_addUser_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateStaffUserDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffMemberItemDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UsersController_listInvitations_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffInvitationResponseDto"][];
-                };
-            };
-        };
-    };
-    UsersController_createInvitation_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateStaffInvitationDto"];
-            };
-        };
-        responses: {
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffInvitationResponseDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UsersController_updateUser_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                membershipId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateStaffUserDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffMemberItemDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    StaffInvitationsAuthController_acceptInvitation_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AcceptStaffInvitationDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AcceptStaffInvitationResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SettingsController_getSettings_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantSettingsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SettingsController_updateSettings_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateSettingsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantSettingsResponseDto"];
-                };
-            };
-        };
-    };
-    SettingsController_getShopProfile_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopProfileResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SettingsController_updateShopProfile_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateShopProfileDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShopProfileResponseDto"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SettingsController_resetDemoWorkspace_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResetDemoWorkspaceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthSessionResponseDto"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    NumberSequencesController_listSequences_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NumberSequenceDto"][];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    NumberSequencesController_updateSequence_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateNumberSequenceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NumberSequenceDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CustomersController_listCustomers_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                search?: string;
-                includeArchived?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedCustomersResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CustomersController_createCustomer_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCustomerDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CustomersController_getCustomer_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CustomersController_updateCustomer_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateCustomerDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CustomersController_provisionPortalAccess_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProvisionCustomerPortalDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerPortalAccountDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CustomersController_revokePortalAccess_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Customer portal access removed */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CustomersController_updatePortalAccess_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateCustomerPortalDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerPortalAccountDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CustomersController_listCustomerCredits_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerCreditItemDto"][];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PortalCustomersController_getMe_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalProfileResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PortalCustomersController_updatePreferences_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdatePortalPreferencesDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalPreferencesDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PortalCustomersController_listInvoices_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                status?: "FINALIZED" | "MIGRATED" | "VOIDED";
-                unpaidOnly?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedPortalInvoicesResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PortalCustomersController_getInvoice_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalInvoiceDetailDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PortalCustomersController_listReceipts_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedPortalReceiptsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PortalCustomersController_getReceipt_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalReceiptDetailDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PortalCustomersController_getLoyalty_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalLoyaltyResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CategoriesController_listCategories_v1: {
-        parameters: {
-            query?: {
-                includeArchived?: boolean;
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CategoryItemDto"][];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CategoriesController_createCategory_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCategoryDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CategoryItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    CategoriesController_updateCategory_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateCategoryDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CategoryItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    BrandsController_listBrands_v1: {
-        parameters: {
-            query?: {
-                includeArchived?: boolean;
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandItemDto"][];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    BrandsController_createBrand_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateBrandDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    BrandsController_updateBrand_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateBrandDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UnitsController_listUnits_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnitItemDto"][];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UnitsController_createUnit_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateUnitDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnitItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    UnitsController_updateUnit_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateUnitDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnitItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ProductsController_listProducts_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                search?: string;
-                categoryId?: string;
-                brandId?: string;
-                includeArchived?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedProductsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ProductsController_createProduct_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateProductDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductDetailDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ProductsController_getProduct_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductDetailDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ProductsController_updateProduct_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateProductDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductDetailDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ProductsController_replaceUnitConversions_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReplaceProductConversionsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductConversionItemDto"][];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InventoryController_listInventory_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                productId?: string;
-                search?: string;
-                lowStockOnly?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedInventoryResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InventoryController_listMovements_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                productId?: string;
-                movementType?: "PURCHASE_IN" | "SALE_OUT" | "RETURN_IN" | "ADJUSTMENT" | "OPENING_BALANCE" | "TRANSFER_OUT" | "TRANSFER_IN";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedInventoryMovementsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InventoryController_listStockAdjustments_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                productId?: string;
-                reasonCode?: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedStockAdjustmentsResponseDto"];
-                };
-            };
-        };
-    };
-    InventoryController_createStockAdjustment_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateStockAdjustmentDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockAdjustmentItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SuppliersController_listSuppliers_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                search?: string;
-                includeArchived?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedSuppliersResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SuppliersController_createSupplier_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSupplierDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SupplierItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SuppliersController_getSupplier_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SupplierItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SuppliersController_updateSupplier_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateSupplierDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SupplierItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PurchasesController_listPurchases_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                supplierId?: string;
-                status?: "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedPurchasesResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PurchasesController_createPurchase_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePurchaseDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PurchaseDetailDto"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PurchasesController_getPurchase_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PurchaseDetailDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PurchasesController_receivePurchase_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReceivePurchaseDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PurchaseDetailDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PurchasesController_cancelPurchase_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PurchaseDetailDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PurchasesController_recordPurchasePayment_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecordPurchasePaymentDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PurchaseDetailDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PaymentsController_listPayments_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                customerId?: string;
-                status?: "POSTED" | "REVERSED";
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedPaymentsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PaymentsController_recordPayment_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePaymentDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaymentItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PaymentsController_getPayment_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaymentItemDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PaymentsController_allocatePayment_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AllocatePaymentDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaymentItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    PaymentsController_reversePayment_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReversePaymentDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaymentItemDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    LoyaltyController_getProgram_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoyaltyProgramBundleDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    LoyaltyController_upsertProgram_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpsertLoyaltyProgramDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoyaltyProgramDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    LoyaltyController_listRules_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoyaltyRuleDto"][];
-                };
-            };
-        };
-    };
-    LoyaltyController_createRule_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateLoyaltyRuleDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoyaltyRuleDto"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    LoyaltyController_updateRule_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateLoyaltyRuleDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoyaltyRuleDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    LoyaltyController_getCustomerAccount_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-            };
-            header?: never;
-            path: {
-                customerId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerLoyaltySummaryDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    LoyaltyController_adjustPoints_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdjustLoyaltyPointsDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoyaltyTransactionDto"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    LoyaltyController_expireSweep_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoyaltyExpireSweepResponseDto"];
-                };
-            };
-        };
-    };
-    ReceiptsController_listReceipts_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                customerId?: string;
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedReceiptsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ReceiptsController_getReceipt_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReceiptDetailDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InvoicesController_listInvoices_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                customerId?: string;
-                status?: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
-                unpaidOnly?: boolean;
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedInvoicesResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InvoicesController_createDraftInvoice_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateDraftInvoiceDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceDetailDto"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InvoicesController_createHistoricalInvoice_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateHistoricalInvoiceDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceDetailDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InvoicesController_getInvoice_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceDetailDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InvoicesController_updateDraftInvoice_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateDraftInvoiceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceDetailDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InvoicesController_finalizeInvoice_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FinalizeInvoiceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceDetailDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    InvoicesController_voidInvoice_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoidInvoiceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceDetailDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesReturnsController_listSalesReturns_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                invoiceId?: string;
-                customerId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedSalesReturnsResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesReturnsController_createSalesReturn_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSalesReturnDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReturnDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesReturnsController_getSalesReturn_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesReturnDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    AttachmentsController_presign_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PresignAttachmentDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PresignAttachmentResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    AttachmentsController_confirm_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmAttachmentDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttachmentResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    AttachmentsController_getDownloadUrl_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DownloadAttachmentResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesController_calculatePreview_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CalculateSalesCartDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalculateSalesCartResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesController_issueDiscountOverride_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RequestDiscountOverrideDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscountOverrideResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesController_listSales_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                customerId?: string;
-                status?: "DRAFT" | "COMPLETED" | "VOIDED";
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedSalesResponseDto"];
-                };
-            };
-        };
-    };
-    SalesController_createDraftSale_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateDraftSaleDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SaleRecordDto"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesController_getSale_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SaleRecordDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesController_updateDraftSale_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateDraftSaleDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SaleRecordDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesController_voidDraftSale_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SaleRecordDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    SalesController_checkout_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique request key */
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CheckoutSaleDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SaleCheckoutResponseDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ImportsController_preview_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreviewImportDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportBatchResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ImportsController_commit_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CommitImportDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommitImportResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ImportsController_listBatches_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                importType?: "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "HISTORICAL_INVOICES";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedImportBatchesResponseDto"];
-                };
-            };
-        };
-    };
-    ImportsController_getBatch_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                batchId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportBatchResponseDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ExpenseCategoriesController_listCategories_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                includeArchived?: boolean;
-                isActive?: boolean;
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedExpenseCategoriesResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ExpenseCategoriesController_createCategory_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateExpenseCategoryDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpenseCategoryDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ExpenseCategoriesController_updateCategory_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateExpenseCategoryDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpenseCategoryDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ExpensesController_listExpenses_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                sortBy?: "incurredAt" | "createdAt" | "amount" | "expenseNumber";
-                branchId?: string;
-                categoryId?: string;
-                status?: "POSTED" | "VOIDED";
-                fromDate?: string;
-                toDate?: string;
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedExpensesResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ExpensesController_createExpense_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateExpenseDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpenseDto"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ExpensesController_getExpense_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpenseDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ExpensesController_voidExpense_v1: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoidExpenseDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpenseDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ExpensesController_attachReceipt_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttachExpenseReceiptDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpenseDto"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ReportsController_getDashboard_v1: {
-        parameters: {
-            query?: {
-                branchId?: string;
-                fromDate?: string;
-                toDate?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardSummaryResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ReportsController_getSalesSummary_v1: {
-        parameters: {
-            query?: {
-                branchId?: string;
-                fromDate?: string;
-                toDate?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesSummaryReportResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ReportsController_getInventoryValuation_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                sortOrder?: "asc" | "desc";
-                branchId?: string;
-                categoryId?: string;
-                lowStockOnly?: boolean;
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InventoryValuationReportResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ReportsController_getArAging_v1: {
-        parameters: {
-            query?: {
-                branchId?: string;
-                asOfDate?: string;
-                includeHistorical?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ArAgingReportResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ReportsController_getApAging_v1: {
-        parameters: {
-            query?: {
-                branchId?: string;
-                asOfDate?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApAgingReportResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ReportsController_getExpensesReport_v1: {
-        parameters: {
-            query?: {
-                branchId?: string;
-                fromDate?: string;
-                toDate?: string;
-                categoryId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpensesReportResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
-    ReportsController_getLoyaltyReport_v1: {
-        parameters: {
-            query?: {
-                fromDate?: string;
-                toDate?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoyaltyReportResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorEnvelope"];
-                };
-            };
-        };
-    };
+  HealthController_getHealth_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Service is healthy */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HealthStatusResponseDto"];
+        };
+      };
+    };
+  };
+  HealthController_getReadiness_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Service is ready */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HealthStatusResponseDto"];
+        };
+      };
+      /** @description Service dependencies are not ready */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AuditLogsController_listAuditLogs_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        entityType?: string;
+        entityId?: string;
+        action?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedAuditLogsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PlatformController_listTenants_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        status?: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedPlatformTenantsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PlatformController_createTenant_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreatePlatformTenantDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformTenantDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PlatformController_getTenant_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformTenantDto"];
+        };
+      };
+    };
+  };
+  PlatformController_updateTenantStatus_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateTenantStatusDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformTenantDto"];
+        };
+      };
+    };
+  };
+  PlatformController_listPlans_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformPlanDto"][];
+        };
+      };
+    };
+  };
+  PlatformController_createPlan_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreatePlatformPlanDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformPlanDto"];
+        };
+      };
+    };
+  };
+  PlatformController_assignSubscription_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AssignTenantSubscriptionDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformSubscriptionDto"];
+        };
+      };
+    };
+  };
+  PlatformController_listPlatformAuditLogs_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        targetTenantId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedPlatformAuditLogsResponseDto"];
+        };
+      };
+    };
+  };
+  PlatformController_getMetrics_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformMetricsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AuthController_staffLogin_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StaffLoginDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuthSessionResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AuthController_listMemberships_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaffMembershipDto"][];
+        };
+      };
+    };
+  };
+  AuthController_portalLogin_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PortalLoginDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuthSessionResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AuthController_refresh_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RefreshTokenRequestDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuthSessionResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AuthController_logout_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RefreshTokenRequestDto"];
+      };
+    };
+    responses: {
+      /** @description Logged out cleanly */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  AuthController_me_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuthMeResponseDto"];
+        };
+      };
+    };
+  };
+  BranchesController_listBranches_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        isActive?: boolean;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedBranchesResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  BranchesController_createBranch_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateBranchDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BranchItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  BranchesController_getBranch_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BranchItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  BranchesController_deleteBranch_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Branch deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  BranchesController_updateBranch_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateBranchDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BranchItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PermissionsController_listPermissions_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PermissionItemDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  RolesController_listRoles_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RoleItemDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  RolesController_createRole_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateRoleDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RoleItemDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  RolesController_deleteRole_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Custom role deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  RolesController_updateRole_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateRoleDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RoleItemDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_getProfile_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserProfileResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_updateProfile_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateUserProfileDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserProfileResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_changePassword_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangePasswordDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChangePasswordResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserPreferencesController_getPreferences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserPreferencesDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserPreferencesController_updatePreferences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateUserPreferencesDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserPreferencesDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UsersController_listUsers_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        status?: "INVITED" | "ACTIVE" | "SUSPENDED";
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedUsersResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UsersController_addUser_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateStaffUserDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaffMemberItemDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UsersController_listInvitations_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaffInvitationResponseDto"][];
+        };
+      };
+    };
+  };
+  UsersController_createInvitation_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateStaffInvitationDto"];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaffInvitationResponseDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UsersController_updateUser_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateStaffUserDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaffMemberItemDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StaffInvitationsAuthController_acceptInvitation_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AcceptStaffInvitationDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AcceptStaffInvitationResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SettingsController_getSettings_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TenantSettingsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SettingsController_updateSettings_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateSettingsDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TenantSettingsResponseDto"];
+        };
+      };
+    };
+  };
+  SettingsController_getShopProfile_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ShopProfileResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SettingsController_updateShopProfile_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateShopProfileDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ShopProfileResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  NumberSequencesController_listSequences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NumberSequenceDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  NumberSequencesController_updateSequence_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateNumberSequenceDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NumberSequenceDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CustomersController_listCustomers_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        search?: string;
+        includeArchived?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedCustomersResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CustomersController_createCustomer_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateCustomerDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CustomersController_getCustomer_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CustomersController_updateCustomer_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateCustomerDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CustomersController_provisionPortalAccess_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ProvisionCustomerPortalDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerPortalAccountDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CustomersController_revokePortalAccess_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Customer portal access removed */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CustomersController_updatePortalAccess_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateCustomerPortalDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerPortalAccountDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CustomersController_listCustomerCredits_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerCreditItemDto"][];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PortalCustomersController_getMe_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PortalProfileResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PortalCustomersController_updatePreferences_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdatePortalPreferencesDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PortalPreferencesDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PortalCustomersController_listInvoices_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        status?: "FINALIZED" | "MIGRATED" | "VOIDED";
+        unpaidOnly?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedPortalInvoicesResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PortalCustomersController_getInvoice_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PortalInvoiceDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PortalCustomersController_listReceipts_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedPortalReceiptsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PortalCustomersController_getReceipt_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PortalReceiptDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PortalCustomersController_getLoyalty_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PortalLoyaltyResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CategoriesController_listCategories_v1: {
+    parameters: {
+      query?: {
+        includeArchived?: boolean;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CategoryItemDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CategoriesController_createCategory_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateCategoryDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CategoryItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CategoriesController_updateCategory_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateCategoryDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CategoryItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  BrandsController_listBrands_v1: {
+    parameters: {
+      query?: {
+        includeArchived?: boolean;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BrandItemDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  BrandsController_createBrand_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateBrandDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BrandItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  BrandsController_updateBrand_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateBrandDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BrandItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UnitsController_listUnits_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UnitItemDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UnitsController_createUnit_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateUnitDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UnitItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UnitsController_updateUnit_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateUnitDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UnitItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ProductsController_listProducts_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        search?: string;
+        categoryId?: string;
+        brandId?: string;
+        includeArchived?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedProductsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ProductsController_createProduct_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateProductDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ProductsController_getProduct_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ProductsController_updateProduct_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateProductDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ProductsController_replaceUnitConversions_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReplaceProductConversionsDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductConversionItemDto"][];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ProductsController_listProductSuppliers_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductSupplierLinkDto"][];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AttachmentsController_presign_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PresignAttachmentDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PresignAttachmentResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AttachmentsController_confirm_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmAttachmentDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AttachmentResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AttachmentsController_getDownloadUrl_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DownloadAttachmentResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InventoryController_listInventory_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        productId?: string;
+        search?: string;
+        lowStockOnly?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedInventoryResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InventoryController_listMovements_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        productId?: string;
+        movementType?:
+          | "PURCHASE_IN"
+          | "PURCHASE_RETURN"
+          | "SALE_OUT"
+          | "RETURN_IN"
+          | "ADJUSTMENT"
+          | "OPENING_BALANCE"
+          | "TRANSFER_OUT"
+          | "TRANSFER_IN";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedInventoryMovementsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InventoryController_listStockAdjustments_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        productId?: string;
+        reasonCode?: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedStockAdjustmentsResponseDto"];
+        };
+      };
+    };
+  };
+  InventoryController_createStockAdjustment_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateStockAdjustmentDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockAdjustmentItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SuppliersController_listSuppliers_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        search?: string;
+        includeArchived?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedSuppliersResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SuppliersController_createSupplier_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateSupplierDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SuppliersController_getSupplier_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SuppliersController_updateSupplier_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateSupplierDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SuppliersController_listSupplierProducts_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierProductItemDto"][];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SuppliersController_upsertSupplierProduct_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpsertSupplierProductDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierProductItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SuppliersController_deleteSupplierProduct_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        productId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SuppliersController_updateSupplierProduct_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        productId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateSupplierProductDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierProductItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_listPurchases_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        supplierId?: string;
+        status?: "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedPurchasesResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_createPurchase_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreatePurchaseDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PurchaseDetailDto"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_getPurchase_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PurchaseDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_receivePurchase_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReceivePurchaseDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PurchaseDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_cancelPurchase_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PurchaseDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_recordPurchasePayment_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordPurchasePaymentDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PurchaseDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_listPurchaseGoodsReceipts_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["GoodsReceiptDto"][];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_createSupplierInvoice_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateSupplierInvoiceDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierInvoiceDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_listPurchaseReturns_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PurchaseReturnDto"][];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_createPurchaseReturn_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreatePurchaseReturnDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PurchaseReturnDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  GoodsReceiptsController_listGoodsReceipts_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        supplierId?: string;
+        purchaseId?: string;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedGoodsReceiptsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  GoodsReceiptsController_getGoodsReceipt_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["GoodsReceiptDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SupplierInvoicesController_listSupplierInvoices_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        supplierId?: string;
+        purchaseId?: string;
+        status?: "OPEN" | "PARTIALLY_PAID" | "PAID" | "VOIDED";
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedSupplierInvoicesResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SupplierInvoicesController_getSupplierInvoice_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierInvoiceDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SupplierInvoicesController_voidSupplierInvoice_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierInvoiceDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PaymentsController_listPayments_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        customerId?: string;
+        status?: "POSTED" | "REVERSED";
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedPaymentsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PaymentsController_recordPayment_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreatePaymentDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaymentItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PaymentsController_getPayment_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaymentItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PaymentsController_allocatePayment_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AllocatePaymentDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaymentItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PaymentsController_reversePayment_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReversePaymentDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaymentItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  LoyaltyController_getProgram_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoyaltyProgramBundleDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  LoyaltyController_upsertProgram_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpsertLoyaltyProgramDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoyaltyProgramDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  LoyaltyController_listRules_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoyaltyRuleDto"][];
+        };
+      };
+    };
+  };
+  LoyaltyController_createRule_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateLoyaltyRuleDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoyaltyRuleDto"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  LoyaltyController_updateRule_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateLoyaltyRuleDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoyaltyRuleDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  LoyaltyController_getCustomerAccount_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+      };
+      header?: never;
+      path: {
+        customerId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerLoyaltySummaryDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  LoyaltyController_adjustPoints_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        "idempotency-key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdjustLoyaltyPointsDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoyaltyTransactionDto"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  LoyaltyController_expireSweep_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoyaltyExpireSweepResponseDto"];
+        };
+      };
+    };
+  };
+  ReceiptsController_listReceipts_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        customerId?: string;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedReceiptsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReceiptsController_getReceipt_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReceiptDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_listInvoices_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        customerId?: string;
+        status?: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
+        unpaidOnly?: boolean;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedInvoicesResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_createDraftInvoice_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateDraftInvoiceDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvoiceDetailDto"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_createHistoricalInvoice_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateHistoricalInvoiceDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvoiceDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_getInvoice_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvoiceDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_updateDraftInvoice_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateDraftInvoiceDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvoiceDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_finalizeInvoice_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FinalizeInvoiceDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvoiceDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_voidInvoice_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VoidInvoiceDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvoiceDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesReturnsController_listSalesReturns_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        invoiceId?: string;
+        customerId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedSalesReturnsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesReturnsController_createSalesReturn_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateSalesReturnDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SalesReturnDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesReturnsController_getSalesReturn_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SalesReturnDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesController_calculatePreview_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CalculateSalesCartDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CalculateSalesCartResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesController_issueDiscountOverride_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RequestDiscountOverrideDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DiscountOverrideResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesController_listSales_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        customerId?: string;
+        status?: "DRAFT" | "COMPLETED" | "VOIDED";
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedSalesResponseDto"];
+        };
+      };
+    };
+  };
+  SalesController_createDraftSale_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateDraftSaleDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaleRecordDto"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesController_getSale_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaleRecordDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesController_updateDraftSale_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateDraftSaleDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaleRecordDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesController_voidDraftSale_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaleRecordDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SalesController_checkout_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutSaleDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SaleCheckoutResponseDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ImportsController_preview_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PreviewImportDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImportBatchResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ImportsController_commit_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        "idempotency-key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CommitImportDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommitImportResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ImportsController_listBatches_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        importType?: "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "HISTORICAL_INVOICES";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedImportBatchesResponseDto"];
+        };
+      };
+    };
+  };
+  ImportsController_getBatch_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImportBatchResponseDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ExpenseCategoriesController_listCategories_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        includeArchived?: boolean;
+        isActive?: boolean;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedExpenseCategoriesResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ExpenseCategoriesController_createCategory_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateExpenseCategoryDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExpenseCategoryDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ExpenseCategoriesController_updateCategory_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateExpenseCategoryDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExpenseCategoryDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ExpensesController_listExpenses_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        sortBy?: "incurredAt" | "createdAt" | "amount" | "expenseNumber";
+        branchId?: string;
+        categoryId?: string;
+        status?: "POSTED" | "VOIDED";
+        fromDate?: string;
+        toDate?: string;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedExpensesResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ExpensesController_createExpense_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        "idempotency-key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateExpenseDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExpenseDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ExpensesController_getExpense_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExpenseDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ExpensesController_voidExpense_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        "idempotency-key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VoidExpenseDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExpenseDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ExpensesController_attachReceipt_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AttachExpenseReceiptDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExpenseDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getDashboard_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        fromDate?: string;
+        toDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DashboardSummaryResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getSalesSummary_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        fromDate?: string;
+        toDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SalesSummaryReportResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getInventoryValuation_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        categoryId?: string;
+        lowStockOnly?: boolean;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InventoryValuationReportResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getArAging_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        asOfDate?: string;
+        includeHistorical?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ArAgingReportResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getApAging_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        asOfDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApAgingReportResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getExpensesReport_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        fromDate?: string;
+        toDate?: string;
+        categoryId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExpensesReportResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getLoyaltyReport_v1: {
+    parameters: {
+      query?: {
+        fromDate?: string;
+        toDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoyaltyReportResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
 }

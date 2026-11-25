@@ -61,18 +61,26 @@ export class ProductsFacade {
       : undefined;
 
     const priceDec = toDecimal(input.defaultSellingPrice);
-    if (priceDec.isNegative()) {
+    const roundedPrice = roundMoney(priceDec, 2);
+    if (priceDec.isNegative() || !priceDec.equals(toDecimal(roundedPrice))) {
       throw new ValidationDomainError(
-        "defaultSellingPrice cannot be negative.",
+        "defaultSellingPrice must be a non-negative decimal with up to 2 fractional digits.",
         "INVALID_MONEY_AMOUNT",
       );
     }
-    const defaultSellingPrice = roundMoney(priceDec, 4);
+    const defaultSellingPrice = roundedPrice;
     const taxRate = roundMoney(toDecimal(input.taxRate ?? "0"), 2);
     if (compareDecimal(taxRate, "0") < 0 || compareDecimal(taxRate, "100") > 0) {
       throw new ValidationDomainError("taxRate must be between 0 and 100.", "INVALID_TAX_RATE");
     }
-    const reorderLevel = roundQuantity(toDecimal(input.reorderLevel ?? "0"), 4);
+    const reorderDec = toDecimal(input.reorderLevel ?? "0");
+    const reorderLevel = roundQuantity(reorderDec, 1);
+    if (reorderDec.isNegative() || !reorderDec.equals(toDecimal(reorderLevel))) {
+      throw new ValidationDomainError(
+        "reorderLevel must be a non-negative decimal with up to 1 fractional digit.",
+        "INVALID_QUANTITY",
+      );
+    }
 
     if (existing) {
       const updated = await this.productRepo.update(existing.id, {

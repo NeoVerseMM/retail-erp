@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { MONEY_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Transform } from "class-transformer";
 import {
   IsBoolean,
@@ -163,7 +164,7 @@ export class ExpenseDto {
   @ApiProperty({ enum: ["POSTED", "VOIDED"] })
   readonly status!: ExpenseStatusValue;
 
-  @ApiProperty({ example: "150000.0000" })
+  @ApiProperty({ example: "150000.00" })
   readonly amount!: string;
 
   @ApiProperty({ format: "date-time" })
@@ -253,10 +254,12 @@ export class CreateExpenseDto {
   @IsUUID()
   readonly categoryId!: string;
 
-  @ApiProperty({ example: "150000" })
+  @ApiProperty({ example: "150000.00" })
   @TrimString()
   @IsString()
-  @Matches(/^\d+(\.\d{1,4})?$/)
+  @Matches(MONEY_INPUT_PATTERN, {
+    message: "amount must be a non-negative decimal with up to 2 fractional digits.",
+  })
   readonly amount!: string;
 
   @ApiProperty({ format: "date-time", example: "2026-11-20T10:00:00.000Z" })

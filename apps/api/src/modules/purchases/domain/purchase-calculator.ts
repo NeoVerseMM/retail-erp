@@ -31,10 +31,10 @@ function parsePositiveQuantityForUnit(
   fieldName: string,
 ): ExactDecimal {
   const dec = parseFiniteDecimal(raw, fieldName);
-  const rounded = toDecimal(roundQuantity(dec, 4));
+  const rounded = toDecimal(roundQuantity(dec, 1));
   if (!dec.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} cannot have more than 4 fractional digits.`,
+      `${fieldName} cannot have more than 1 fractional digit.`,
       "INVALID_QUANTITY_PRECISION",
     );
   }
@@ -103,7 +103,7 @@ export function calculatePurchaseDraft(
     );
 
     const factor = toDecimal(
-      roundQuantity(parseFiniteDecimal(item.conversionFactor, `items[${idx}].conversionFactor`), 4),
+      roundQuantity(parseFiniteDecimal(item.conversionFactor, `items[${idx}].conversionFactor`), 1),
     );
     if (factor.lte(0)) {
       throw new ValidationDomainError(
@@ -112,7 +112,7 @@ export function calculatePurchaseDraft(
       );
     }
 
-    const baseQuantity = toDecimal(roundQuantity(orderedQty.times(factor), 4));
+    const baseQuantity = toDecimal(roundQuantity(orderedQty.times(factor), 1));
     if (baseQuantity.lte(0)) {
       throw new ValidationDomainError(
         `items[${idx}] converted base quantity must be positive.`,
@@ -121,10 +121,10 @@ export function calculatePurchaseDraft(
     }
 
     const rawUnitCost = parseFiniteDecimal(item.unitCost, `items[${idx}].unitCost`);
-    const unitCost = toDecimal(roundMoney(rawUnitCost, 4));
+    const unitCost = toDecimal(roundMoney(rawUnitCost, 2));
     if (unitCost.isNegative() || !rawUnitCost.equals(unitCost)) {
       throw new ValidationDomainError(
-        `items[${idx}].unitCost must be a non-negative decimal with up to 4 fractional digits.`,
+        `items[${idx}].unitCost must be a non-negative decimal with up to 2 fractional digits.`,
         "INVALID_UNIT_COST",
       );
     }
@@ -133,27 +133,27 @@ export function calculatePurchaseDraft(
       item.taxAmount !== undefined
         ? parseFiniteDecimal(item.taxAmount, `items[${idx}].taxAmount`)
         : toDecimal("0");
-    const taxAmount = toDecimal(roundMoney(rawTax, 4));
+    const taxAmount = toDecimal(roundMoney(rawTax, 2));
     if (taxAmount.isNegative() || !rawTax.equals(taxAmount)) {
       throw new ValidationDomainError(
-        `items[${idx}].taxAmount must be a non-negative decimal with up to 4 fractional digits.`,
+        `items[${idx}].taxAmount must be a non-negative decimal with up to 2 fractional digits.`,
         "INVALID_TAX_AMOUNT",
       );
     }
 
-    const lineSubtotal = toDecimal(roundMoney(orderedQty.times(unitCost), 4));
-    const lineTotal = toDecimal(roundMoney(lineSubtotal.plus(taxAmount), 4));
+    const lineSubtotal = toDecimal(roundMoney(orderedQty.times(unitCost), 2));
+    const lineTotal = toDecimal(roundMoney(lineSubtotal.plus(taxAmount), 2));
 
     return {
       productId: item.productId,
       unitId: item.unitId,
-      orderedQuantity: orderedQty.toFixed(4),
-      conversionFactor: factor.toFixed(4),
-      baseQuantity: baseQuantity.toFixed(4),
-      unitCost: unitCost.toFixed(4),
-      taxAmount: taxAmount.toFixed(4),
-      lineSubtotal: lineSubtotal.toFixed(4),
-      lineTotal: lineTotal.toFixed(4),
+      orderedQuantity: orderedQty.toFixed(1),
+      conversionFactor: factor.toFixed(1),
+      baseQuantity: baseQuantity.toFixed(1),
+      unitCost: unitCost.toFixed(2),
+      taxAmount: taxAmount.toFixed(2),
+      lineSubtotal: lineSubtotal.toFixed(2),
+      lineTotal: lineTotal.toFixed(2),
     };
   });
 
@@ -167,11 +167,11 @@ export function calculatePurchaseDraft(
     discountAmountInput !== undefined
       ? parseFiniteDecimal(discountAmountInput, "discountAmount")
       : toDecimal("0");
-  const discountAmount = toDecimal(roundMoney(rawDiscount, 4));
+  const discountAmount = toDecimal(roundMoney(rawDiscount, 2));
 
   if (discountAmount.isNegative() || !rawDiscount.equals(discountAmount)) {
     throw new ValidationDomainError(
-      "discountAmount must be a non-negative decimal with up to 4 fractional digits.",
+      "discountAmount must be a non-negative decimal with up to 2 fractional digits.",
       "INVALID_PURCHASE_DISCOUNT",
     );
   }
@@ -188,15 +188,15 @@ export function calculatePurchaseDraft(
       4,
     ),
   );
-  const totalAmount = toDecimal(roundMoney(subtotal.minus(discountAmount).plus(taxTotal), 4));
+  const totalAmount = toDecimal(roundMoney(subtotal.minus(discountAmount).plus(taxTotal), 2));
 
   return {
     lines,
-    subtotal: subtotal.toFixed(4),
-    discountAmount: discountAmount.toFixed(4),
-    taxTotal: taxTotal.toFixed(4),
-    totalAmount: totalAmount.toFixed(4),
-    outstandingAmount: totalAmount.toFixed(4),
+    subtotal: subtotal.toFixed(2),
+    discountAmount: discountAmount.toFixed(2),
+    taxTotal: taxTotal.toFixed(2),
+    totalAmount: totalAmount.toFixed(2),
+    outstandingAmount: totalAmount.toFixed(2),
   };
 }
 
@@ -207,6 +207,8 @@ export interface LockedPurchaseState {
   readonly discountAmount: string;
   readonly totalAmount: string;
   readonly paidAmount: string;
+  readonly returnedAmount?: string;
+  readonly creditedAmount?: string;
   readonly outstandingAmount: string;
   readonly items: ReadonlyArray<{
     readonly id: string;
@@ -215,18 +217,26 @@ export interface LockedPurchaseState {
     readonly unitAllowsDecimal: boolean;
     readonly orderedQuantity: string;
     readonly receivedQuantity: string;
+    readonly returnedQuantity?: string;
     readonly conversionFactor: string;
     readonly baseQuantity: string;
     readonly unitCost: string;
+    readonly taxAmount?: string;
+    readonly lineTotal?: string;
   }>;
 }
 
 export interface ReceiveLineInstruction {
   readonly purchaseItemId: string;
   readonly productId: string;
+  readonly unitId: string;
+  readonly receivedQuantity: string;
+  readonly conversionFactor: string;
   readonly nextReceivedQuantity: string;
   readonly incomingBaseQuantity: string;
+  readonly unitCost: string;
   readonly incomingBaseUnitCost: string;
+  readonly lineTotal: string;
 }
 
 export interface ComputedReceivePlan {
@@ -265,7 +275,7 @@ export function calculateReceivePlan(
           const remaining = toDecimal(
             roundQuantity(
               toDecimal(item.orderedQuantity).minus(toDecimal(item.receivedQuantity)),
-              4,
+              1,
             ),
           );
           return { purchaseItemId: item.id, quantityToReceive: remaining };
@@ -335,7 +345,7 @@ export function calculateReceivePlan(
     const orderedQty = toDecimal(poItem.orderedQuantity);
     const alreadyReceived = toDecimal(poItem.receivedQuantity);
     const nextReceived = toDecimal(
-      roundQuantity(alreadyReceived.plus(target.quantityToReceive), 4),
+      roundQuantity(alreadyReceived.plus(target.quantityToReceive), 1),
     );
     if (nextReceived.gt(orderedQty)) {
       throw new ValidationDomainError(
@@ -345,11 +355,11 @@ export function calculateReceivePlan(
     }
 
     const factor = toDecimal(poItem.conversionFactor);
-    const priorBaseQty = toDecimal(roundQuantity(alreadyReceived.times(factor), 4));
+    const priorBaseQty = toDecimal(roundQuantity(alreadyReceived.times(factor), 1));
     const targetBaseQty = nextReceived.equals(orderedQty)
       ? toDecimal(poItem.baseQuantity)
-      : toDecimal(roundQuantity(nextReceived.times(factor), 4));
-    const incomingBaseQty = toDecimal(roundQuantity(targetBaseQty.minus(priorBaseQty), 4));
+      : toDecimal(roundQuantity(nextReceived.times(factor), 1));
+    const incomingBaseQty = toDecimal(roundQuantity(targetBaseQty.minus(priorBaseQty), 1));
     if (incomingBaseQty.lte(0)) {
       throw new ValidationDomainError(
         "Incoming base quantity must be positive.",
@@ -359,15 +369,21 @@ export function calculateReceivePlan(
 
     const effectivePurchaseUnitCost = toDecimal(poItem.unitCost).times(netMultiplier);
     const incomingBaseUnitCost = divideMoney(effectivePurchaseUnitCost, factor, 4);
+    const lineTotal = roundMoney(target.quantityToReceive.times(toDecimal(poItem.unitCost)), 2);
 
     nextReceivedByItemId.set(poItem.id, nextReceived);
 
     return {
       purchaseItemId: poItem.id,
       productId: poItem.productId,
-      nextReceivedQuantity: nextReceived.toFixed(4),
-      incomingBaseQuantity: incomingBaseQty.toFixed(4),
+      unitId: poItem.unitId,
+      receivedQuantity: target.quantityToReceive.toFixed(1),
+      conversionFactor: factor.toFixed(1),
+      nextReceivedQuantity: nextReceived.toFixed(1),
+      incomingBaseQuantity: incomingBaseQty.toFixed(1),
+      unitCost: toDecimal(poItem.unitCost).toFixed(2),
       incomingBaseUnitCost,
+      lineTotal,
     };
   });
 
@@ -388,7 +404,7 @@ export function calculateReceivePlan(
 export function calculatePaymentUpdate(
   purchase: Pick<
     LockedPurchaseState,
-    "status" | "totalAmount" | "paidAmount" | "outstandingAmount"
+    "status" | "totalAmount" | "paidAmount" | "creditedAmount" | "outstandingAmount"
   >,
   rawPaymentAmount: string,
 ): {
@@ -404,10 +420,10 @@ export function calculatePaymentUpdate(
   }
 
   const parsed = parseFiniteDecimal(rawPaymentAmount, "amount");
-  const normalized = toDecimal(roundMoney(parsed, 4));
+  const normalized = toDecimal(roundMoney(parsed, 2));
   if (normalized.lte(0) || !parsed.equals(normalized)) {
     throw new ValidationDomainError(
-      "Payment amount must be a positive decimal with up to 4 fractional digits.",
+      "Payment amount must be a positive decimal with up to 2 fractional digits.",
       "INVALID_PAYMENT_AMOUNT",
     );
   }
@@ -420,12 +436,406 @@ export function calculatePaymentUpdate(
     );
   }
 
-  const nextPaid = toDecimal(roundMoney(toDecimal(purchase.paidAmount).plus(normalized), 4));
-  const nextOutstanding = toDecimal(roundMoney(toDecimal(purchase.totalAmount).minus(nextPaid), 4));
+  const credited = toDecimal(purchase.creditedAmount ?? "0.00");
+  const nextPaid = toDecimal(roundMoney(toDecimal(purchase.paidAmount).plus(normalized), 2));
+  const nextOutstanding = toDecimal(
+    roundMoney(toDecimal(purchase.totalAmount).minus(nextPaid).minus(credited), 2),
+  );
 
   return {
-    normalizedAmount: normalized.toFixed(4),
-    nextPaidAmount: nextPaid.toFixed(4),
-    nextOutstandingAmount: nextOutstanding.toFixed(4),
+    normalizedAmount: normalized.toFixed(2),
+    nextPaidAmount: nextPaid.toFixed(2),
+    nextOutstandingAmount: nextOutstanding.toFixed(2),
+  };
+}
+
+export interface ComputedSupplierInvoiceDraft {
+  readonly subtotal: string;
+  readonly discountAmount: string;
+  readonly taxTotal: string;
+  readonly totalAmount: string;
+  readonly outstandingAmount: string;
+}
+
+export function calculateSupplierInvoiceDraft(
+  purchase: Pick<LockedPurchaseState, "status" | "totalAmount"> & {
+    readonly existingNonVoidedInvoicedTotal: string;
+  },
+  input: {
+    readonly subtotal: string;
+    readonly discountAmount?: string;
+    readonly taxTotal?: string;
+  },
+): ComputedSupplierInvoiceDraft {
+  if (purchase.status === "CANCELLED") {
+    throw new ConflictDomainError(
+      "Cannot record a supplier invoice for a cancelled purchase order.",
+      "PURCHASE_CANCELLED",
+    );
+  }
+
+  const rawSubtotal = parseFiniteDecimal(input.subtotal, "subtotal");
+  const subtotal = toDecimal(roundMoney(rawSubtotal, 2));
+  if (subtotal.isNegative() || !rawSubtotal.equals(subtotal)) {
+    throw new ValidationDomainError(
+      "subtotal must be a non-negative decimal with up to 2 fractional digits.",
+      "INVALID_INVOICE_SUBTOTAL",
+    );
+  }
+
+  const rawDiscount =
+    input.discountAmount !== undefined
+      ? parseFiniteDecimal(input.discountAmount, "discountAmount")
+      : toDecimal("0");
+  const discountAmount = toDecimal(roundMoney(rawDiscount, 2));
+  if (discountAmount.isNegative() || !rawDiscount.equals(discountAmount)) {
+    throw new ValidationDomainError(
+      "discountAmount must be a non-negative decimal with up to 2 fractional digits.",
+      "INVALID_INVOICE_DISCOUNT",
+    );
+  }
+  if (discountAmount.gt(subtotal)) {
+    throw new ValidationDomainError(
+      "Supplier invoice discountAmount cannot exceed subtotal.",
+      "INVALID_INVOICE_DISCOUNT",
+    );
+  }
+
+  const rawTax =
+    input.taxTotal !== undefined ? parseFiniteDecimal(input.taxTotal, "taxTotal") : toDecimal("0");
+  const taxTotal = toDecimal(roundMoney(rawTax, 2));
+  if (taxTotal.isNegative() || !rawTax.equals(taxTotal)) {
+    throw new ValidationDomainError(
+      "taxTotal must be a non-negative decimal with up to 2 fractional digits.",
+      "INVALID_INVOICE_TAX",
+    );
+  }
+
+  const totalAmount = toDecimal(roundMoney(subtotal.minus(discountAmount).plus(taxTotal), 2));
+  if (totalAmount.lte(0)) {
+    throw new ValidationDomainError(
+      "Supplier invoice totalAmount must be greater than zero.",
+      "INVALID_INVOICE_TOTAL",
+    );
+  }
+
+  const nextInvoicedTotal = toDecimal(
+    roundMoney(toDecimal(purchase.existingNonVoidedInvoicedTotal).plus(totalAmount), 2),
+  );
+  if (nextInvoicedTotal.gt(toDecimal(purchase.totalAmount))) {
+    throw new ValidationDomainError(
+      "Total invoiced amount across supplier bills cannot exceed purchase order total.",
+      "INVOICE_EXCEEDS_PURCHASE_TOTAL",
+    );
+  }
+
+  return {
+    subtotal: subtotal.toFixed(2),
+    discountAmount: discountAmount.toFixed(2),
+    taxTotal: taxTotal.toFixed(2),
+    totalAmount: totalAmount.toFixed(2),
+    outstandingAmount: totalAmount.toFixed(2),
+  };
+}
+
+export interface LockedSupplierInvoiceState {
+  readonly id: string;
+  readonly status: "OPEN" | "PARTIALLY_PAID" | "PAID" | "VOIDED";
+  readonly totalAmount: string;
+  readonly paidAmount: string;
+  readonly creditedAmount: string;
+  readonly outstandingAmount: string;
+}
+
+export function calculateSupplierInvoicePaymentUpdate(
+  invoice: LockedSupplierInvoiceState,
+  rawPaymentAmount: string,
+): {
+  readonly normalizedAmount: string;
+  readonly nextPaidAmount: string;
+  readonly nextOutstandingAmount: string;
+  readonly nextStatus: "PARTIALLY_PAID" | "PAID";
+} {
+  if (invoice.status === "VOIDED") {
+    throw new ConflictDomainError(
+      "Cannot record payment against a voided supplier invoice.",
+      "SUPPLIER_INVOICE_VOIDED",
+    );
+  }
+  if (invoice.status === "PAID") {
+    throw new ConflictDomainError(
+      "Supplier invoice has already been paid in full.",
+      "SUPPLIER_INVOICE_ALREADY_PAID",
+    );
+  }
+
+  const parsed = parseFiniteDecimal(rawPaymentAmount, "amount");
+  const normalized = toDecimal(roundMoney(parsed, 2));
+  if (normalized.lte(0) || !parsed.equals(normalized)) {
+    throw new ValidationDomainError(
+      "Payment amount must be a positive decimal with up to 2 fractional digits.",
+      "INVALID_PAYMENT_AMOUNT",
+    );
+  }
+
+  const outstanding = toDecimal(invoice.outstandingAmount);
+  if (normalized.gt(outstanding)) {
+    throw new ValidationDomainError(
+      "Payment amount exceeds supplier invoice outstanding balance.",
+      "PAYMENT_EXCEEDS_INVOICE_OUTSTANDING",
+    );
+  }
+
+  const nextPaid = toDecimal(roundMoney(toDecimal(invoice.paidAmount).plus(normalized), 2));
+  const nextOutstanding = toDecimal(
+    roundMoney(
+      toDecimal(invoice.totalAmount).minus(nextPaid).minus(toDecimal(invoice.creditedAmount)),
+      2,
+    ),
+  );
+
+  return {
+    normalizedAmount: normalized.toFixed(2),
+    nextPaidAmount: nextPaid.toFixed(2),
+    nextOutstandingAmount: nextOutstanding.toFixed(2),
+    nextStatus: nextOutstanding.isZero() ? "PAID" : "PARTIALLY_PAID",
+  };
+}
+
+export interface PurchaseReturnLinePlan {
+  readonly purchaseItemId: string;
+  readonly productId: string;
+  readonly unitId: string;
+  readonly quantity: string;
+  readonly conversionFactor: string;
+  readonly baseQuantity: string;
+  readonly nextReturnedQuantity: string;
+  readonly unitCost: string;
+  readonly baseUnitCost: string;
+  readonly taxRefundAmount: string;
+  readonly lineTotal: string;
+}
+
+export interface ComputedPurchaseReturnPlan {
+  readonly lines: readonly PurchaseReturnLinePlan[];
+  readonly totalReturnAmount: string;
+  readonly apCreditApplied: string;
+  readonly refundDueAmount: string;
+  readonly nextPurchaseReturnedAmount: string;
+  readonly nextPurchaseCreditedAmount: string;
+  readonly nextPurchaseOutstandingAmount: string;
+  readonly invoiceCreditUpdate: {
+    readonly supplierInvoiceId: string;
+    readonly nextCreditedAmount: string;
+    readonly nextOutstandingAmount: string;
+    readonly nextStatus: "OPEN" | "PARTIALLY_PAID" | "PAID";
+  } | null;
+}
+
+export function calculatePurchaseReturnPlan(
+  purchase: LockedPurchaseState,
+  requestedLines: ReadonlyArray<{
+    readonly purchaseItemId: string;
+    readonly quantityToReturn: string;
+  }>,
+  reason: string,
+  linkedInvoice?: LockedSupplierInvoiceState | null,
+): ComputedPurchaseReturnPlan {
+  if (!reason.trim()) {
+    throw new ValidationDomainError(
+      "A purchase return reason is required.",
+      "INVALID_RETURN_REASON",
+    );
+  }
+
+  if (purchase.status !== "PARTIALLY_RECEIVED" && purchase.status !== "RECEIVED") {
+    throw new ConflictDomainError(
+      `Cannot return goods for purchase order in status "${purchase.status}".`,
+      "PURCHASE_CANNOT_BE_RETURNED",
+    );
+  }
+
+  if (linkedInvoice && linkedInvoice.status === "VOIDED") {
+    throw new ConflictDomainError(
+      "Cannot link a purchase return to a voided supplier invoice.",
+      "SUPPLIER_INVOICE_VOIDED",
+    );
+  }
+
+  if (requestedLines.length === 0) {
+    throw new ValidationDomainError(
+      "A purchase return must contain at least one item.",
+      "EMPTY_RETURN_LINES",
+    );
+  }
+
+  const itemById = new Map(purchase.items.map((item) => [item.id, item]));
+  const seenIds = new Set<string>();
+
+  const subtotal = toDecimal(purchase.subtotal);
+  const discountAmount = toDecimal(purchase.discountAmount);
+  const netMultiplier =
+    discountAmount.gt(0) && subtotal.gt(0)
+      ? toDecimal("1").minus(discountAmount.div(subtotal))
+      : toDecimal("1");
+
+  const lines: PurchaseReturnLinePlan[] = requestedLines.map((line, idx) => {
+    if (seenIds.has(line.purchaseItemId)) {
+      throw new ValidationDomainError(
+        `Duplicate purchaseItemId "${line.purchaseItemId}" in return payload.`,
+        "DUPLICATE_RETURN_ITEM",
+      );
+    }
+    seenIds.add(line.purchaseItemId);
+
+    const poItem = itemById.get(line.purchaseItemId);
+    if (!poItem) {
+      throw new ValidationDomainError(
+        `Purchase item "${line.purchaseItemId}" does not belong to this purchase order.`,
+        "PURCHASE_ITEM_NOT_FOUND",
+      );
+    }
+
+    const qtyToReturn = parsePositiveQuantityForUnit(
+      line.quantityToReturn,
+      poItem.unitAllowsDecimal,
+      `items[${idx}].quantityToReturn`,
+    );
+
+    const receivedQty = toDecimal(poItem.receivedQuantity);
+    const alreadyReturned = toDecimal(poItem.returnedQuantity ?? "0.0");
+    const nextReturned = toDecimal(roundQuantity(alreadyReturned.plus(qtyToReturn), 1));
+    if (nextReturned.gt(receivedQty)) {
+      throw new ValidationDomainError(
+        `Return quantity for item "${poItem.id}" exceeds received quantity.`,
+        "RETURN_QUANTITY_EXCEEDS_RECEIVED",
+      );
+    }
+
+    const factor = toDecimal(poItem.conversionFactor);
+    const priorReturnedBase = toDecimal(roundQuantity(alreadyReturned.times(factor), 1));
+    const totalReceivedBase = toDecimal(roundQuantity(receivedQty.times(factor), 1));
+    const targetReturnedBase = nextReturned.equals(receivedQty)
+      ? totalReceivedBase
+      : toDecimal(roundQuantity(nextReturned.times(factor), 1));
+    const returnBaseQty = toDecimal(roundQuantity(targetReturnedBase.minus(priorReturnedBase), 1));
+    if (returnBaseQty.lte(0)) {
+      throw new ValidationDomainError(
+        "Return base quantity must be positive.",
+        "POSITIVE_QUANTITY_REQUIRED",
+      );
+    }
+
+    const effectivePurchaseUnitCost = toDecimal(poItem.unitCost).times(netMultiplier);
+    const baseUnitCost = divideMoney(effectivePurchaseUnitCost, factor, 4);
+
+    const itemTax = toDecimal(poItem.taxAmount ?? "0.00");
+    const orderedQty = toDecimal(poItem.orderedQuantity);
+    const taxRefund =
+      itemTax.gt(0) && orderedQty.gt(0)
+        ? toDecimal(roundMoney(itemTax.times(qtyToReturn).div(orderedQty), 2))
+        : toDecimal("0.00");
+
+    const lineSubtotal = toDecimal(roundMoney(qtyToReturn.times(effectivePurchaseUnitCost), 2));
+    const lineTotal = toDecimal(roundMoney(lineSubtotal.plus(taxRefund), 2));
+
+    return {
+      purchaseItemId: poItem.id,
+      productId: poItem.productId,
+      unitId: poItem.unitId,
+      quantity: qtyToReturn.toFixed(1),
+      conversionFactor: factor.toFixed(1),
+      baseQuantity: returnBaseQty.toFixed(1),
+      nextReturnedQuantity: nextReturned.toFixed(1),
+      unitCost: toDecimal(poItem.unitCost).toFixed(2),
+      baseUnitCost,
+      taxRefundAmount: taxRefund.toFixed(2),
+      lineTotal: lineTotal.toFixed(2),
+    };
+  });
+
+  // Sort deterministically by productId to prevent inventory/product lock deadlocks
+  lines.sort((a, b) => a.productId.localeCompare(b.productId));
+
+  const rawTotalReturn = toDecimal(
+    sumMoney(
+      lines.map((l) => l.lineTotal),
+      2,
+    ),
+  );
+  const priorReturnedAmount = toDecimal(purchase.returnedAmount ?? "0.00");
+  const priorCreditedAmount = toDecimal(purchase.creditedAmount ?? "0.00");
+  const maxRemainingReturnable = toDecimal(
+    roundMoney(toDecimal(purchase.totalAmount).minus(priorReturnedAmount), 2),
+  );
+  const totalReturnAmount = rawTotalReturn.gt(maxRemainingReturnable)
+    ? maxRemainingReturnable
+    : rawTotalReturn;
+
+  if (totalReturnAmount.lte(0)) {
+    throw new ValidationDomainError(
+      "Calculated purchase return amount must be greater than zero.",
+      "INVALID_RETURN_AMOUNT",
+    );
+  }
+
+  const outstanding = toDecimal(purchase.outstandingAmount);
+  const apCreditApplied = totalReturnAmount.gt(outstanding) ? outstanding : totalReturnAmount;
+  const refundDueAmount = toDecimal(roundMoney(totalReturnAmount.minus(apCreditApplied), 2));
+
+  const nextPurchaseReturnedAmount = toDecimal(
+    roundMoney(priorReturnedAmount.plus(totalReturnAmount), 2),
+  );
+  const nextPurchaseCreditedAmount = toDecimal(
+    roundMoney(priorCreditedAmount.plus(apCreditApplied), 2),
+  );
+  const nextPurchaseOutstandingAmount = toDecimal(
+    roundMoney(
+      toDecimal(purchase.totalAmount)
+        .minus(toDecimal(purchase.paidAmount))
+        .minus(nextPurchaseCreditedAmount),
+      2,
+    ),
+  );
+
+  let invoiceCreditUpdate: ComputedPurchaseReturnPlan["invoiceCreditUpdate"] = null;
+  if (linkedInvoice && apCreditApplied.gt(0)) {
+    const invOutstanding = toDecimal(linkedInvoice.outstandingAmount);
+    const creditForInvoice = apCreditApplied.gt(invOutstanding) ? invOutstanding : apCreditApplied;
+    if (creditForInvoice.gt(0)) {
+      const nextInvCredited = toDecimal(
+        roundMoney(toDecimal(linkedInvoice.creditedAmount).plus(creditForInvoice), 2),
+      );
+      const nextInvOutstanding = toDecimal(
+        roundMoney(
+          toDecimal(linkedInvoice.totalAmount)
+            .minus(toDecimal(linkedInvoice.paidAmount))
+            .minus(nextInvCredited),
+          2,
+        ),
+      );
+      const nextStatus: "OPEN" | "PARTIALLY_PAID" | "PAID" = nextInvOutstanding.isZero()
+        ? "PAID"
+        : toDecimal(linkedInvoice.paidAmount).plus(nextInvCredited).gt(0)
+          ? "PARTIALLY_PAID"
+          : "OPEN";
+      invoiceCreditUpdate = {
+        supplierInvoiceId: linkedInvoice.id,
+        nextCreditedAmount: nextInvCredited.toFixed(2),
+        nextOutstandingAmount: nextInvOutstanding.toFixed(2),
+        nextStatus,
+      };
+    }
+  }
+
+  return {
+    lines,
+    totalReturnAmount: totalReturnAmount.toFixed(2),
+    apCreditApplied: apCreditApplied.toFixed(2),
+    refundDueAmount: refundDueAmount.toFixed(2),
+    nextPurchaseReturnedAmount: nextPurchaseReturnedAmount.toFixed(2),
+    nextPurchaseCreditedAmount: nextPurchaseCreditedAmount.toFixed(2),
+    nextPurchaseOutstandingAmount: nextPurchaseOutstandingAmount.toFixed(2),
+    invoiceCreditUpdate,
   };
 }

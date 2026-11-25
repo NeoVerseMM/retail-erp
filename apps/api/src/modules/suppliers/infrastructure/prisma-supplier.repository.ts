@@ -1,13 +1,55 @@
 import { Injectable } from "@nestjs/common";
 import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
-import { ConflictDomainError } from "../../../common/domain/domain-error.js";
+import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   ListSuppliersFilter,
+  SupplierProductRecord,
   SupplierRecord,
   SupplierRepositoryPort,
 } from "../domain/supplier.repository.js";
+
+function mapSupplierProduct(row: {
+  id: string;
+  tenantId: string;
+  supplierId: string;
+  supplier: { code: string; name: string };
+  productId: string;
+  product: {
+    sku: string;
+    name: string;
+    nameSecondary: string | null;
+    baseUnit: { code: string };
+  };
+  supplierProductCode: string | null;
+  lastPurchasePrice: Prisma.Decimal | null;
+  isPreferred: boolean;
+  leadTimeDays: number | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): SupplierProductRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    supplierId: row.supplierId,
+    supplierCode: row.supplier.code,
+    supplierName: row.supplier.name,
+    productId: row.productId,
+    sku: row.product.sku,
+    productName: row.product.name,
+    productNameSecondary: row.product.nameSecondary,
+    baseUnitCode: row.product.baseUnit.code,
+    supplierProductCode: row.supplierProductCode,
+    lastPurchasePrice: row.lastPurchasePrice?.toFixed(4) ?? null,
+    isPreferred: row.isPreferred,
+    leadTimeDays: row.leadTimeDays,
+    isActive: row.isActive,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
 
 @Injectable()
 export class PrismaSupplierRepository implements SupplierRepositoryPort {
@@ -59,7 +101,7 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
       for (const entry of grouped) {
         balanceMap.set(
           entry.supplierId,
-          (entry._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(4),
+          (entry._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
         );
       }
     }
@@ -67,7 +109,7 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
     return {
       items: rows.map((row) => ({
         ...row,
-        outstandingApBalance: balanceMap.get(row.id) ?? "0.0000",
+        outstandingApBalance: balanceMap.get(row.id) ?? "0.00",
       })),
       totalItems,
     };
@@ -91,7 +133,7 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
 
     return {
       ...row,
-      outstandingApBalance: (aggregate._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(4),
+      outstandingApBalance: (aggregate._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
     };
   }
 
@@ -123,7 +165,7 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
       });
       return {
         ...created,
-        outstandingApBalance: "0.0000",
+        outstandingApBalance: "0.00",
       };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -168,5 +210,165 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
       }
       throw error;
     }
+  }
+
+  async listSupplierProducts(supplierId: string): Promise<readonly SupplierProductRecord[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.supplierProduct.findMany({
+      where: { supplierId },
+      include: {
+        supplier: { select: { code: true, name: true } },
+        product: {
+          select: {
+            sku: true,
+            name: true,
+            nameSecondary: true,
+            baseUnit: { select: { code: true } },
+          },
+        },
+      },
+      orderBy: [{ isPreferred: "desc" }, { product: { name: "asc" } }],
+    });
+    return rows.map(mapSupplierProduct);
+  }
+
+  async findSupplierProduct(
+    supplierId: string,
+    productId: string,
+  ): Promise<SupplierProductRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.supplierProduct.findFirst({
+      where: { supplierId, productId },
+      include: {
+        supplier: { select: { code: true, name: true } },
+        product: {
+          select: {
+            sku: true,
+            name: true,
+            nameSecondary: true,
+            baseUnit: { select: { code: true } },
+          },
+        },
+      },
+    });
+    return row ? mapSupplierProduct(row) : null;
+  }
+
+  async upsertSupplierProduct(input: {
+    readonly id: string;
+    readonly tenantId: string;
+    readonly supplierId: string;
+    readonly productId: string;
+    readonly supplierProductCode: string | null;
+    readonly lastPurchasePrice: string | null;
+    readonly isPreferred: boolean;
+    readonly leadTimeDays: number | null;
+    readonly isActive: boolean;
+  }): Promise<SupplierProductRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const product = await tx.product.findUnique({
+      where: { id: input.productId },
+      select: { id: true, isActive: true, archivedAt: true },
+    });
+    if (!product || !product.isActive || product.archivedAt !== null) {
+      throw new ValidationDomainError(
+        `Product "${input.productId}" does not exist or is archived.`,
+        "INVALID_PRODUCT",
+      );
+    }
+
+    if (input.isPreferred) {
+      await tx.supplierProduct.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          productId: input.productId,
+          supplierId: { not: input.supplierId },
+          isPreferred: true,
+        },
+        data: { isPreferred: false },
+      });
+    }
+
+    await tx.supplierProduct.upsert({
+      where: {
+        tenantId_supplierId_productId: {
+          tenantId: input.tenantId,
+          supplierId: input.supplierId,
+          productId: input.productId,
+        },
+      },
+      update: {
+        supplierProductCode: input.supplierProductCode,
+        lastPurchasePrice: input.lastPurchasePrice,
+        isPreferred: input.isPreferred,
+        leadTimeDays: input.leadTimeDays,
+        isActive: input.isActive,
+      },
+      create: {
+        id: input.id,
+        tenantId: input.tenantId,
+        supplierId: input.supplierId,
+        productId: input.productId,
+        supplierProductCode: input.supplierProductCode,
+        lastPurchasePrice: input.lastPurchasePrice,
+        isPreferred: input.isPreferred,
+        leadTimeDays: input.leadTimeDays,
+        isActive: input.isActive,
+      },
+    });
+
+    const saved = await this.findSupplierProduct(input.supplierId, input.productId);
+    if (!saved) {
+      throw new Error("Upserted supplier product link could not be reloaded.");
+    }
+    return saved;
+  }
+
+  async updateSupplierProduct(
+    supplierId: string,
+    productId: string,
+    patch: {
+      readonly supplierProductCode?: string | null;
+      readonly lastPurchasePrice?: string | null;
+      readonly isPreferred?: boolean;
+      readonly leadTimeDays?: number | null;
+      readonly isActive?: boolean;
+    },
+  ): Promise<SupplierProductRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const existing = await this.findSupplierProduct(supplierId, productId);
+    if (!existing) {
+      throw new Error("Supplier product link not found for update.");
+    }
+
+    if (patch.isPreferred === true) {
+      await tx.supplierProduct.updateMany({
+        where: {
+          tenantId: existing.tenantId,
+          productId,
+          supplierId: { not: supplierId },
+          isPreferred: true,
+        },
+        data: { isPreferred: false },
+      });
+    }
+
+    await tx.supplierProduct.update({
+      where: { id: existing.id },
+      data: patch,
+    });
+
+    const updated = await this.findSupplierProduct(supplierId, productId);
+    if (!updated) {
+      throw new Error("Updated supplier product link could not be reloaded.");
+    }
+    return updated;
+  }
+
+  async deleteSupplierProduct(supplierId: string, productId: string): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.supplierProduct.deleteMany({
+      where: { supplierId, productId },
+    });
   }
 }

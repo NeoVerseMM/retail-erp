@@ -8,10 +8,10 @@ import {
 } from "./expense-validator.js";
 
 describe("expense-validator", () => {
-  it("normalizes positive expense amounts matching tenant currencyScale to 4 decimals", () => {
-    expect(normalizeExpenseAmount("150000", 0)).toBe("150000.0000");
-    expect(normalizeExpenseAmount("150000.00", 0)).toBe("150000.0000");
-    expect(normalizeExpenseAmount("125.75", 2)).toBe("125.7500");
+  it("normalizes positive expense amounts matching tenant currencyScale to 2 decimals", () => {
+    expect(normalizeExpenseAmount("150000", 0)).toBe("150000.00");
+    expect(normalizeExpenseAmount("150000.00", 0)).toBe("150000.00");
+    expect(normalizeExpenseAmount("125.75", 2)).toBe("125.75");
   });
 
   it("rejects zero, negative, malformed, or over-scale expense amounts", () => {
@@ -19,6 +19,7 @@ describe("expense-validator", () => {
     expect(() => normalizeExpenseAmount("-500", 0)).toThrow(ValidationDomainError);
     expect(() => normalizeExpenseAmount("1500.5", 0)).toThrow(ValidationDomainError);
     expect(() => normalizeExpenseAmount("10.123", 2)).toThrow(ValidationDomainError);
+    expect(() => normalizeExpenseAmount("10.123", 4)).toThrow(ValidationDomainError);
     expect(() => normalizeExpenseAmount("abc", 0)).toThrow(ValidationDomainError);
   });
 

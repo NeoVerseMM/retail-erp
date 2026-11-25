@@ -71,14 +71,14 @@ export function parsePositiveMoney(raw: DecimalInput, fieldName: string): string
       "INVALID_DECIMAL_VALUE",
     );
   }
-  const rounded = toDecimal(roundMoney(parsed, 4));
+  const rounded = toDecimal(roundMoney(parsed, 2));
   if (rounded.lte(0) || !parsed.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} must be a positive decimal with up to 4 fractional digits.`,
+      `${fieldName} must be a positive decimal with up to 2 fractional digits.`,
       "INVALID_MONETARY_AMOUNT",
     );
   }
-  return rounded.toFixed(4);
+  return rounded.toFixed(2);
 }
 
 export function validatePaymentMethodSupported(
@@ -146,8 +146,8 @@ export function validatePaymentAllocationPlan(input: {
       );
     }
 
-    const nextPaidTotal = addMoney(invoice.paidTotal, allocAmount, 4);
-    const nextOutstandingAmount = subtractMoney(invoice.outstandingAmount, allocAmount, 4);
+    const nextPaidTotal = addMoney(invoice.paidTotal, allocAmount, 2);
+    const nextOutstandingAmount = subtractMoney(invoice.outstandingAmount, allocAmount, 2);
     resolvedAllocations.push({
       invoiceId: invoice.id,
       allocatedAmount: allocAmount,
@@ -160,7 +160,7 @@ export function validatePaymentAllocationPlan(input: {
 
   const totalAllocated = sumMoney(
     resolvedAllocations.map((entry) => entry.allocatedAmount),
-    4,
+    2,
   );
   if (compareDecimal(totalAllocated, normalizedAmount) > 0) {
     throw new ValidationDomainError(
@@ -169,7 +169,7 @@ export function validatePaymentAllocationPlan(input: {
     );
   }
 
-  const unallocatedAmount = subtractMoney(normalizedAmount, totalAllocated, 4);
+  const unallocatedAmount = subtractMoney(normalizedAmount, totalAllocated, 2);
   if (input.customerIsWalkIn && compareDecimal(unallocatedAmount, "0") > 0) {
     throw new ValidationDomainError(
       "Walk-in customers cannot carry unallocated payment overpayments or store credits.",
@@ -274,8 +274,8 @@ export function planCreditNoteConsumption(
       continue;
     }
     const used = available.gte(remainingToCover) ? remainingToCover : available;
-    const usedStr = roundMoney(used, 4);
-    const nextRemainingAmount = subtractMoney(available, usedStr, 4);
+    const usedStr = roundMoney(used, 2);
+    const nextRemainingAmount = subtractMoney(available, usedStr, 2);
 
     usages.push({
       creditId: credit.id,
@@ -284,7 +284,7 @@ export function planCreditNoteConsumption(
       amountUsed: usedStr,
       nextRemainingAmount,
     });
-    remainingToCover = toDecimal(subtractMoney(remainingToCover, usedStr, 4));
+    remainingToCover = toDecimal(subtractMoney(remainingToCover, usedStr, 2));
   }
 
   if (remainingToCover.gt(0)) {

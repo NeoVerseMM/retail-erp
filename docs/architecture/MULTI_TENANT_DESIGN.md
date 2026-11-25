@@ -1,22 +1,20 @@
-# Multi-Tenant Design — Shared Database & PostgreSQL Row Level Security
+# Multi-Tenant Design — Separate Platform DB, Shop DB Routing & PostgreSQL RLS
 
-**Status:** Stage 5 Remediated Baseline  
-**Mandatory ADR:** [ADR-0003](../adr/ADR-0003-shared-database-multi-tenancy-and-postgresql-rls.md)
+**Status:** Phase 5 Synchronized Baseline (`ADR-0003` + `ADR-0012` + `ADR-0015`)  
+**Mandatory ADRs:** [ADR-0003](../adr/ADR-0003-shared-database-multi-tenancy-and-postgresql-rls.md) · [ADR-0012](../adr/ADR-0012-separate-platform-and-per-shop-business-databases.md)
 
 ---
 
-## 1. Strategic Multi-Tenancy Model
+## 1. Strategic Multi-Tenancy Model (`ADR-0012`)
 
-Retail ERP SaaS implements a **Shared-Database, Shared-Schema-Structure Multi-Tenant Architecture**:
+Retail ERP SaaS isolates control-plane and shop operational data across **physically separated Platform and Business PostgreSQL databases per environment**:
 
-- Every environment runs **one** PostgreSQL database:
-  - Development: `retail_erp_dev` (plus `retail_erp_shadow` for Prisma `migrate dev`)
-  - Staging: `retail_erp_staging`
-  - Production: `retail_erp_prod`
-- Dedicated per-customer databases and per-tenant schemas are **prohibited**.
-- Logical separation inside each database uses two PostgreSQL schemas:
-  - `platform` (**7 tables**, no tenant RLS): `tenants`, `users`, `tenant_memberships`, `subscription_plans`, `subscriptions`, `platform_audit_logs`, `auth_refresh_tokens`.
-  - `business` (**43 tables**, strict `tenant_id` + `FORCE ROW LEVEL SECURITY`): all 37 core domain entities plus `membership_role_assignments`, `sale_items`, `idempotency_records`, `import_batches`, `customer_refresh_tokens`, `customer_credits`, and `loyalty_point_lots`.
+- **Development**: `duwunstar_platform_dev` + `duwunstardev` (plus `_shadow` DBs for Prisma Migrate)
+- **UAT**: `duwunstar_platform_uat` + `duwunstaruat`
+- **Production**: `duwunstar_platform` + `duwunstar` (with dedicated Business DBs for future SaaS shops routed via backend-controlled `platform.tenant_databases.db_key` aliases resolving `BUSINESS_DB_URL_<UPPER_SNAKE_DB_KEY>`)
+- Inside each database pair:
+  - `platform` (**10 tables**, Platform DB, no tenant RLS): `tenants`, `tenant_databases`, `users`, `user_preferences`, `tenant_memberships`, `subscription_plans`, `subscriptions`, `platform_audit_logs`, `auth_refresh_tokens`, `staff_invitations`.
+  - `business` (**52 tables**, Business DB, strict `tenant_id` + `FORCE ROW LEVEL SECURITY`): all shop operational tables including `supplier_products`, `goods_receipts`, `goods_receipt_items`, `supplier_invoices`, `purchase_returns`, `purchase_return_items`, `customer_user_preferences`, `customer_refresh_tokens`, `sale_items`, `idempotency_records`, and `import_batches`.
 
 ---
 

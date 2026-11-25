@@ -20,7 +20,7 @@ describe("PrismaUsersRepository security & platform audit persistence", () => {
 
     const unitOfWork = {
       runInPlatformTransaction: async <T>(work: () => Promise<T>) => work(),
-      getActiveTransaction: () => fakeTx,
+      getActivePlatformTransaction: () => fakeTx,
     } as unknown as PrismaUnitOfWork;
 
     const repo = new PrismaUsersRepository(unitOfWork);
@@ -65,13 +65,13 @@ describe("PrismaUsersRepository security & platform audit persistence", () => {
     });
   });
 
-  it("writes USER_PROFILE_UPDATED to platform_audit_logs for PRE_TENANT_STAFF / PLATFORM actors", async () => {
+  it("writes USER_PROFILE_UPDATED to platform_audit_logs for PLATFORM actors", async () => {
     const previous = {
       id: "01930000-0000-7000-8000-000000000088",
       email: "staff@duwun-star.local",
       fullName: "Old Name",
       phone: null,
-      platformRole: "NONE" as const,
+      platformRole: "SUPER_ADMIN" as const,
       isActive: true,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -89,7 +89,7 @@ describe("PrismaUsersRepository security & platform audit persistence", () => {
 
     const unitOfWork = {
       runInPlatformTransaction: async <T>(work: () => Promise<T>) => work(),
-      getActiveTransaction: () => fakeTx,
+      getActivePlatformTransaction: () => fakeTx,
     } as unknown as PrismaUnitOfWork;
 
     const repo = new PrismaUsersRepository(unitOfWork);
@@ -97,9 +97,9 @@ describe("PrismaUsersRepository security & platform audit persistence", () => {
       previous.id,
       { fullName: "New Name", phone: "09250001000" },
       {
-        actorType: "PRE_TENANT_STAFF",
+        actorType: "PLATFORM",
         targetTenantId: null,
-        requestId: "req-pretenant-profile-1",
+        requestId: "req-platform-profile-1",
       },
     );
 
@@ -110,10 +110,10 @@ describe("PrismaUsersRepository security & platform audit persistence", () => {
         targetTenantId: null,
         action: "USER_PROFILE_UPDATED",
         metadata: {
-          actorType: "PRE_TENANT_STAFF",
+          actorType: "PLATFORM",
           changedFields: ["fullName", "phone"],
         },
-        requestId: "req-pretenant-profile-1",
+        requestId: "req-platform-profile-1",
       },
     });
   });

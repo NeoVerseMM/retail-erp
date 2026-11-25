@@ -246,34 +246,34 @@ export class CalculatedCartLineDto {
   @ApiProperty()
   readonly unitAllowsDecimal!: boolean;
 
-  @ApiProperty({ example: "10.0000" })
+  @ApiProperty({ example: "10.0" })
   readonly quantity!: string;
 
-  @ApiProperty({ example: "1.0000" })
+  @ApiProperty({ example: "1.0" })
   readonly conversionFactor!: string;
 
-  @ApiProperty({ example: "10.0000" })
+  @ApiProperty({ example: "10.0" })
   readonly baseQuantity!: string;
 
-  @ApiProperty({ example: "650.0000" })
+  @ApiProperty({ example: "650.00" })
   readonly catalogUnitPrice!: string;
 
-  @ApiProperty({ example: "620.0000" })
+  @ApiProperty({ example: "620.00" })
   readonly actualUnitPrice!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly discountAmount!: string;
 
   @ApiProperty({ example: "0.00" })
   readonly taxRate!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly taxAmount!: string;
 
-  @ApiProperty({ example: "6200.0000" })
+  @ApiProperty({ example: "6200.00" })
   readonly lineTotal!: string;
 
-  @ApiProperty({ example: "90.0000" })
+  @ApiProperty({ example: "90.0" })
   readonly availableBranchStock!: string;
 
   @ApiProperty()
@@ -293,7 +293,7 @@ export class CalculateSalesCartResponseDto {
   @ApiPropertyOptional({ nullable: true })
   readonly customerCreditLimit!: string | null;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly customerOpenArBalance!: string;
 
   @ApiProperty()
@@ -302,25 +302,25 @@ export class CalculateSalesCartResponseDto {
   @ApiProperty()
   readonly allowNegativeStock!: boolean;
 
-  @ApiProperty({ example: "6500.0000" })
+  @ApiProperty({ example: "6500.00" })
   readonly catalogSubtotal!: string;
 
-  @ApiProperty({ example: "6200.0000" })
+  @ApiProperty({ example: "6200.00" })
   readonly subtotal!: string;
 
-  @ApiProperty({ example: "300.0000" })
+  @ApiProperty({ example: "300.00" })
   readonly linePriceReductionTotal!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly discountTotal!: string;
 
-  @ApiProperty({ example: "0.0000" })
+  @ApiProperty({ example: "0.00" })
   readonly taxTotal!: string;
 
-  @ApiProperty({ example: "6200.0000" })
+  @ApiProperty({ example: "6200.00" })
   readonly grandTotal!: string;
 
-  @ApiProperty({ example: "300.0000" })
+  @ApiProperty({ example: "300.00" })
   readonly effectiveDiscountAmount!: string;
 
   @ApiProperty({ example: "4.62" })
@@ -355,7 +355,7 @@ export class DiscountOverrideResponseDto {
   @ApiProperty({ example: "12.00" })
   readonly effectiveDiscountPercent!: string;
 
-  @ApiProperty({ example: "1200.0000" })
+  @ApiProperty({ example: "1200.00" })
   readonly approvedDiscountTotal!: string;
 
   @ApiProperty()
@@ -381,19 +381,19 @@ export class SaleItemDto {
   @ApiProperty({ example: "MTR" })
   readonly unitCode!: string;
 
-  @ApiProperty({ example: "10.0000" })
+  @ApiProperty({ example: "10.0" })
   readonly quantity!: string;
 
-  @ApiProperty({ example: "1.0000" })
+  @ApiProperty({ example: "1.0" })
   readonly conversionFactor!: string;
 
-  @ApiProperty({ example: "650.0000" })
+  @ApiProperty({ example: "650.00" })
   readonly catalogUnitPrice!: string;
 
-  @ApiProperty({ example: "620.0000" })
+  @ApiProperty({ example: "620.00" })
   readonly actualUnitPrice!: string;
 
-  @ApiProperty({ example: "6200.0000" })
+  @ApiProperty({ example: "6200.00" })
   readonly lineTotal!: string;
 }
 

@@ -4,13 +4,13 @@ A production-oriented, multi-tenant **Retail ERP SaaS Platform** built for small
 
 ## Architectural Pillars
 
-- **Shared-Database Multi-Tenancy + Defense-in-Depth RLS**: Single PostgreSQL database per environment (`retail_erp_dev`, `retail_erp_staging`, `retail_erp_prod`) partitioned logically into `platform` and `business` schemas, enforced by server-resolved tenant context (`set_config(..., true)` inside interactive transactions), composite tenant-scoped foreign keys, and `FORCE ROW LEVEL SECURITY` using a `NOBYPASSRLS` application role.
-- **Modular Monolith + Clean Architecture (NestJS)**: 24 bounded modules organized into Presentation, Application, Domain, and Infrastructure layers with Repository Pattern and zero circular dependencies.
+- **Separate Platform DB + Per-Shop Business DBs (`ADR-0012` + Defense-in-Depth RLS)**: Physically isolated Platform DB (`duwunstar_platform_dev`, `duwunstar_platform_uat`, `duwunstar_platform`) and Business DB (`duwunstardev`, `duwunstaruat`, `duwunstar`) per environment, with future SaaS shops routed via backend-controlled `platform.tenant_databases.db_key` aliases. Inside `business`, every table retains `tenant_id`, composite tenant-scoped foreign keys, and `FORCE ROW LEVEL SECURITY` using a `NOBYPASSRLS` application role (`retail_erp_app`).
+- **Modular Monolith + Clean Architecture (NestJS)**: 26 bounded modules (`+ Health`) organized into Presentation, Application, Domain, and Infrastructure layers with Repository Pattern and zero circular dependencies.
 - **API-First Design**: NestJS owns all business logic and exposes versioned REST endpoints (`/api/v1`) documented in OpenAPI 3.1. Next.js and Flutter share the same REST API.
-- **Exact Financial Precision**: Monetary amounts, unit prices, quantities, and unit conversion factors use fixed-point `NUMERIC(18, 4)` in PostgreSQL and `decimal.js` in TypeScript — never IEEE-754 floating-point math.
-- **Admin-Only Web Portal + Mobile Customer Portal (`ADR-0008` & `ADR-0009`)**:
-  - `apps/web`: Next.js App Router **Staff Admin ERP Web Portal** (`(auth)` + `(admin)`) featuring 3 selectable enterprise shells (**Drawer**, **Top Menu**, **Tiles**), real-time Executive Dashboard, PostgreSQL-persisted Light/Dark/System & English/Myanmar (`EN`/`MY`) preferences, standardized ERP naming, and isolated `LIVE` / `UAT` / `DEMO` workspaces with Immutable Workspace Rotation reset.
-  - `apps/mobile`: Native Flutter (iOS and Android only — **no Flutter Web**), serving as the **Customer Portal** (Phone + Passcode login) and Staff Mobile POS/Inventory, syncing Light/Dark themes, `EN`/`MY` localization, and bilingual Burmese catalog items from PostgreSQL preferences.
+- **Exact Financial Precision (`ADR-0014`)**: PostgreSQL columns and `@retail-erp/shared-utils` (`decimal.js`) / Dart `Decimal` enforce fixed-point `NUMERIC(18, 2)` for money & prices (`2dp`), `NUMERIC(18, 1)` for quantities & UOM conversion factors (`1dp`), and `NUMERIC(18, 4)` for internal WAC/costs & loyalty values (`4dp`) — never IEEE-754 floating-point math.
+- **Domain-Code Staff Web Portal + Customer-Only Mobile App (`ADR-0008` / `ADR-0009` / `ADR-0013`)**:
+  - `apps/web`: Next.js App Router **Staff Admin ERP Web Portal** (`(auth)` Domain Code + email/password login and `(admin)` routes) featuring 3 selectable enterprise shells (**Drawer**, **Top Menu**, **Tiles**), Executive Dashboard, PostgreSQL-persisted Light/Dark/System & English/Myanmar (`EN`/`MY`) preferences, product attachments, M:N supplier catalogs, and normalized PO -> GRN -> Supplier Invoice -> Payment / Purchase Return workflows (`ADR-0015`).
+  - `apps/mobile`: Native Flutter (iOS and Android only — **no Flutter Web**), serving **strictly as the Customer Portal** (Phone + Passcode authentication against a backend-validated `TENANT_CODE`), syncing Light/Dark themes, `EN`/`MY` localization, invoices, receipts, and loyalty history.
 
 ## Repository Structure
 

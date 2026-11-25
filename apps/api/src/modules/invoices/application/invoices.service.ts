@@ -561,13 +561,13 @@ export class InvoicesService {
             tenders.length > 0
               ? sumMoney(
                   tenders.map((t) => t.amount),
-                  4,
+                  2,
                 )
-              : "0.0000";
+              : "0.00";
           const projectedOutstanding =
             compareDecimal(totalTender, computed.grandTotal) >= 0
-              ? "0.0000"
-              : subtractMoney(computed.grandTotal, totalTender, 4);
+              ? "0.00"
+              : subtractMoney(computed.grandTotal, totalTender, 2);
 
           if (customerSnapshot.isWalkIn && compareDecimal(projectedOutstanding, "0") > 0) {
             throw new ValidationDomainError(
@@ -580,7 +580,7 @@ export class InvoicesService {
             customerSnapshot.creditLimit !== null &&
             compareDecimal(projectedOutstanding, "0") > 0
           ) {
-            const projectedAr = addMoney(customerSnapshot.openArBalance, projectedOutstanding, 4);
+            const projectedAr = addMoney(customerSnapshot.openArBalance, projectedOutstanding, 2);
             if (compareDecimal(projectedAr, customerSnapshot.creditLimit) > 0) {
               throw new ValidationDomainError(
                 `Projected AR balance (${projectedAr}) exceeds customer credit limit (${customerSnapshot.creditLimit}).`,
@@ -591,8 +591,8 @@ export class InvoicesService {
 
           const deductionByProduct = new Map<string, string>();
           for (const line of computed.lines) {
-            const prev = deductionByProduct.get(line.productId) ?? "0.0000";
-            deductionByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 4));
+            const prev = deductionByProduct.get(line.productId) ?? "0.0";
+            deductionByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 1));
           }
           const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
             a.localeCompare(b),

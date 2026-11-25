@@ -6,12 +6,15 @@ services:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-retail_erp_dev}
+      POSTGRES_DB: ${PLATFORM_POSTGRES_DB:-duwunstar_platform_dev}
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres_dev_only}
+      PLATFORM_POSTGRES_DB: ${PLATFORM_POSTGRES_DB:-duwunstar_platform_dev}
+      BUSINESS_POSTGRES_DB: ${BUSINESS_POSTGRES_DB:-duwunstardev}
+      PLATFORM_SHADOW_DB: ${PLATFORM_SHADOW_DB:-duwunstar_platform_dev_shadow}
+      BUSINESS_SHADOW_DB: ${BUSINESS_SHADOW_DB:-duwunstardev_shadow}
       RETAIL_ERP_MIGRATOR_PASSWORD: ${RETAIL_ERP_MIGRATOR_PASSWORD:-migrator_dev_only}
       RETAIL_ERP_APP_PASSWORD: ${RETAIL_ERP_APP_PASSWORD:-app_dev_only}
-      RETAIL_ERP_SHADOW_DB: ${RETAIL_ERP_SHADOW_DB:-retail_erp_shadow}
     volumes:
       - retail_erp_pg_data:/var/lib/postgresql/data
       - ../database/init:/docker-entrypoint-initdb.d:ro
@@ -19,7 +22,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_SUPERUSER:-postgres} -d ${POSTGRES_DB:-retail_erp_dev}",
+          "pg_isready -U ${POSTGRES_SUPERUSER:-postgres} -d ${PLATFORM_POSTGRES_DB:-duwunstar_platform_dev}",
         ]
       interval: 5s
       timeout: 5s

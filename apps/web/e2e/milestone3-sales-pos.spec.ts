@@ -12,6 +12,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   // 1. Authenticate once as Pilot Shop Owner
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
   await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
@@ -104,9 +105,9 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await posProdSelect.selectOption(targetProdVal);
 
   await page.getByLabel("Qty #1", { exact: true }).fill("3");
-  await page.getByLabel("Selling price", { exact: true }).fill("9500");
+  await page.getByLabel("Selling price #1", { exact: true }).fill("9500");
   await page.getByRole("button", { name: "Calculate Totals" }).click();
-  await expect(page.getByText("28,500 MMK").first()).toBeVisible();
+  await expect(page.getByText("28,500.00 MMK").first()).toBeVisible();
 
   await page.getByLabel("Tender amount #1", { exact: true }).fill("10000");
   await page.getByRole("button", { name: "Complete Sale & Print" }).click();
@@ -127,14 +128,14 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
 
   const inspectorDrawer = page.getByTestId("invoices-inspector-drawer");
   await expect(inspectorDrawer).toBeVisible();
-  await expect(inspectorDrawer.getByText(/Open AR: 18,500 MMK/)).toBeVisible();
+  await expect(inspectorDrawer.getByText(/Open AR: 18,500\.00 MMK/)).toBeVisible();
 
   await inspectorDrawer.getByRole("button", { name: "Issue Sales Return" }).click();
   await page.getByLabel(/Return qty/i).fill("1");
   await page.getByLabel("Return reason", { exact: true }).fill("1 floodlight damaged in transit");
   await page.getByRole("button", { name: "Submit Sales Return" }).click();
   await expect(page.getByText(/Issued sales return RET-/).first()).toBeVisible();
-  await expect(inspectorDrawer.getByText(/Open AR: 9,000 MMK/)).toBeVisible();
+  await expect(inspectorDrawer.getByText(/Open AR: 9,000\.00 MMK/)).toBeVisible();
 
   await inspectorDrawer.getByRole("button", { name: /^Close / }).click();
   await expect(inspectorDrawer).not.toBeVisible();

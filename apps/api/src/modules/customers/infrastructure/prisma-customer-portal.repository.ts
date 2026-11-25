@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   CustomerPortalRepositoryPort,
   PortalCustomerProfileRecord,
@@ -25,7 +25,7 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
     customerUserId: string,
   ): Promise<PortalCustomerProfileRecord | null> {
     const tx = this.unitOfWork.getActiveTransaction();
-    // Strict Pattern C queries only (customer_users, customers, invoices, loyalty_accounts, platform.tenants)
+    // Query business DB for customer user + profile, then resolve tenant metadata from Platform DB
     const user = await tx.customerUser.findFirst({
       where: {
         id: customerUserId,
@@ -33,10 +33,24 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       },
       include: {
         customer: true,
-        tenant: true,
       },
     });
     if (!user) {
+      return null;
+    }
+
+    const platform = this.unitOfWork.getPlatformClient();
+    const tenant = await platform.tenant.findUnique({
+      where: { id: user.tenantId },
+      select: {
+        slug: true,
+        name: true,
+        nameSecondary: true,
+        defaultCurrency: true,
+        currencyScale: true,
+      },
+    });
+    if (!tenant) {
       return null;
     }
 
@@ -73,18 +87,18 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       customerId: user.customer.id,
       customerUserId: user.id,
       tenantId: user.tenantId,
-      tenantSlug: user.tenant.slug,
-      tenantName: user.tenant.name,
-      tenantNameSecondary: user.tenant.nameSecondary,
-      defaultCurrency: user.tenant.defaultCurrency,
-      currencyScale: user.tenant.currencyScale,
+      tenantSlug: tenant.slug,
+      tenantName: tenant.name,
+      tenantNameSecondary: tenant.nameSecondary,
+      defaultCurrency: tenant.defaultCurrency,
+      currencyScale: tenant.currencyScale,
       code: user.customer.code,
       name: user.customer.name,
       nameSecondary: user.customer.nameSecondary,
       phone: user.phone,
       email: user.email ?? user.customer.email,
       address: user.customer.address,
-      creditLimit: user.customer.creditLimit ? user.customer.creditLimit.toFixed(4) : null,
+      creditLimit: user.customer.creditLimit ? user.customer.creditLimit.toFixed(2) : null,
       outstandingArBalance: (arAgg._sum.outstandingAmount ?? 0).toString(),
       loyaltyBalance: loyaltyAccount ? loyaltyAccount.currentBalance.toFixed(4) : "0.0000",
       isActive: user.isActive && user.customer.isActive && user.customer.archivedAt === null,
@@ -164,14 +178,14 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
         status: row.status,
         issuedAt: row.issuedAt,
         dueAt: row.dueAt,
-        subtotal: row.subtotal.toFixed(4),
-        discountTotal: row.discountTotal.toFixed(4),
-        taxTotal: row.taxTotal.toFixed(4),
-        grandTotal: row.grandTotal.toFixed(4),
-        paidTotal: row.paidTotal.toFixed(4),
-        creditedTotal: row.creditedTotal.toFixed(4),
-        returnedTotal: row.returnedTotal.toFixed(4),
-        outstandingAmount: row.outstandingAmount.toFixed(4),
+        subtotal: row.subtotal.toFixed(2),
+        discountTotal: row.discountTotal.toFixed(2),
+        taxTotal: row.taxTotal.toFixed(2),
+        grandTotal: row.grandTotal.toFixed(2),
+        paidTotal: row.paidTotal.toFixed(2),
+        creditedTotal: row.creditedTotal.toFixed(2),
+        returnedTotal: row.returnedTotal.toFixed(2),
+        outstandingAmount: row.outstandingAmount.toFixed(2),
       })),
       totalItems,
     };
@@ -220,30 +234,30 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       status: row.status,
       issuedAt: row.issuedAt,
       dueAt: row.dueAt,
-      subtotal: row.subtotal.toFixed(4),
-      discountTotal: row.discountTotal.toFixed(4),
-      taxTotal: row.taxTotal.toFixed(4),
-      grandTotal: row.grandTotal.toFixed(4),
-      paidTotal: row.paidTotal.toFixed(4),
-      creditedTotal: row.creditedTotal.toFixed(4),
-      returnedTotal: row.returnedTotal.toFixed(4),
-      outstandingAmount: row.outstandingAmount.toFixed(4),
+      subtotal: row.subtotal.toFixed(2),
+      discountTotal: row.discountTotal.toFixed(2),
+      taxTotal: row.taxTotal.toFixed(2),
+      grandTotal: row.grandTotal.toFixed(2),
+      paidTotal: row.paidTotal.toFixed(2),
+      creditedTotal: row.creditedTotal.toFixed(2),
+      returnedTotal: row.returnedTotal.toFixed(2),
+      outstandingAmount: row.outstandingAmount.toFixed(2),
       notes: row.notes,
       items: row.items.map((item) => ({
         id: item.id,
         descriptionSnapshot: item.descriptionSnapshot,
-        quantity: item.quantity.toFixed(4),
-        unitPrice: item.actualUnitPrice.toFixed(4),
-        discountAmount: item.discountAmount.toFixed(4),
+        quantity: item.quantity.toFixed(1),
+        unitPrice: item.actualUnitPrice.toFixed(2),
+        discountAmount: item.discountAmount.toFixed(2),
         taxRate: item.taxRate.toFixed(2),
-        taxAmount: item.taxAmount.toFixed(4),
-        lineTotal: item.lineTotal.toFixed(4),
+        taxAmount: item.taxAmount.toFixed(2),
+        lineTotal: item.lineTotal.toFixed(2),
       })),
       discounts: row.discounts.map((d) => ({
         id: d.id,
         discountType: d.discountType,
-        discountValue: d.discountValue.toFixed(4),
-        computedAmount: d.computedAmount.toFixed(4),
+        discountValue: d.discountValue.toFixed(2),
+        computedAmount: d.computedAmount.toFixed(2),
         reason: d.reason,
       })),
       allocations: row.allocations.map((alloc) => ({
@@ -251,7 +265,7 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
         paymentId: alloc.paymentId,
         paymentNumber: alloc.payment.paymentNumber,
         paymentMethod: alloc.payment.paymentMethod,
-        allocatedAmount: alloc.allocatedAmount.toFixed(4),
+        allocatedAmount: alloc.allocatedAmount.toFixed(2),
         paidAt: alloc.payment.paidAt,
       })),
     };
@@ -296,7 +310,7 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
         paymentNumber: row.payment.paymentNumber,
         paymentMethod: row.payment.paymentMethod,
         paymentStatus: row.payment.status,
-        amount: row.amount.toFixed(4),
+        amount: row.amount.toFixed(2),
         issuedAt: row.issuedAt,
         notes: row.notes,
       })),
@@ -353,17 +367,17 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       paymentNumber: row.payment.paymentNumber,
       paymentMethod: row.payment.paymentMethod,
       paymentStatus: row.payment.status,
-      amount: row.amount.toFixed(4),
+      amount: row.amount.toFixed(2),
       issuedAt: row.issuedAt,
       notes: row.notes,
       referenceNo: row.payment.referenceNo,
-      unallocatedAmount: row.payment.unallocatedAmount.toFixed(4),
+      unallocatedAmount: row.payment.unallocatedAmount.toFixed(2),
       allocations: row.payment.allocations.map((alloc) => ({
         invoiceId: alloc.invoiceId,
         invoiceNumber: alloc.invoice.invoiceNumber,
         originalInvoiceNumber: alloc.invoice.originalInvoiceNumber,
-        allocatedAmount: alloc.allocatedAmount.toFixed(4),
-        invoiceGrandTotal: alloc.invoice.grandTotal.toFixed(4),
+        allocatedAmount: alloc.allocatedAmount.toFixed(2),
+        invoiceGrandTotal: alloc.invoice.grandTotal.toFixed(2),
       })),
     };
   }

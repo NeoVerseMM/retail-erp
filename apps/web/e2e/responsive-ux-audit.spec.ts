@@ -33,22 +33,6 @@ const AUDIT_ROUTES = [
   { path: "/admin/settings", heading: "Shop Profile & System Settings" },
 ] as const;
 
-interface RectBox {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-function boxesDoNotIntersect(a: RectBox, b: RectBox, tolerance = 1): boolean {
-  return (
-    a.x + a.width <= b.x + tolerance ||
-    b.x + b.width <= a.x + tolerance ||
-    a.y + a.height <= b.y + tolerance ||
-    b.y + b.height <= a.y + tolerance
-  );
-}
-
 async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
   const popover = page.getByTestId("header-user-menu-popover");
   if (!(await popover.isVisible())) {
@@ -61,10 +45,10 @@ async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
 async function resetManagerPreferences(apiRequest: APIRequestContext): Promise<void> {
   const loginRes = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
     data: {
+      domainCode: "DUWUNSTAR",
       email: "manager@duwun-star.local",
       password: process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!",
       surface: "staff",
-      tenantSlug: "duwun-star",
     },
   });
   expect(loginRes.ok()).toBe(true);
@@ -91,15 +75,14 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("manager@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
     await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
     await page.waitForURL("**/admin");
     await expect(page.getByRole("heading", { name: "Shop Overview" })).toBeVisible();
 
-    // Verify compact single-row sticky header height in LIVE mode (no vertical bloat)
-    const liveBadge = page.getByTestId("workspace-environment-banner");
-    await expect(liveBadge).toHaveAttribute("data-workspace-mode", "LIVE");
+    // Verify compact single-row sticky header height (no vertical bloat)
     await expect(page.getByTestId("erp-shell")).toHaveAttribute("data-layout", "DRAWER");
     const headerBox = await page.locator("header").first().boundingBox();
     expect(headerBox).not.toBeNull();
@@ -123,18 +106,15 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
 
       await expect(leftCluster).toBeVisible();
       await expect(rightCluster).toBeVisible();
-      await expect(liveBadge).toBeVisible();
       await expect(cmdPaletteTrigger).toBeVisible();
       await expect(viewTrigger).toBeVisible();
 
       const leftBox = await leftCluster.boundingBox();
       const rightBox = await rightCluster.boundingBox();
-      const badgeBox = await liveBadge.boundingBox();
       const cmdBox = await cmdPaletteTrigger.boundingBox();
 
       expect(leftBox, `header-left-cluster box at ${vp.width}x${vp.height}`).not.toBeNull();
       expect(rightBox, `header-right-cluster box at ${vp.width}x${vp.height}`).not.toBeNull();
-      expect(badgeBox, `LiveWorkspaceBadge box at ${vp.width}x${vp.height}`).not.toBeNull();
       expect(cmdBox, `command-palette-trigger box at ${vp.width}x${vp.height}`).not.toBeNull();
 
       expect(
@@ -142,19 +122,10 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
         `header-left-cluster right edge <= header-right-cluster left edge at ${vp.width}x${vp.height} (left=${JSON.stringify(leftBox)}, right=${JSON.stringify(rightBox)})`,
       ).toBeLessThanOrEqual(rightBox!.x + 1);
 
-      expect(
-        boxesDoNotIntersect(badgeBox!, cmdBox!),
-        `LiveWorkspaceBadge must not intersect command-palette-trigger at ${vp.width}x${vp.height} (badge=${JSON.stringify(badgeBox)}, cmd=${JSON.stringify(cmdBox)})`,
-      ).toBe(true);
-      expect(
-        boxesDoNotIntersect(badgeBox!, rightBox!),
-        `LiveWorkspaceBadge must not intersect header-right-cluster at ${vp.width}x${vp.height} (badge=${JSON.stringify(badgeBox)}, right=${JSON.stringify(rightBox)})`,
-      ).toBe(true);
-
       await viewTrigger.click();
       await expect(viewPopover).toBeVisible();
       await expect(page.getByTestId("popover-user-profile-link")).toBeVisible();
-      await expect(page.getByTestId("header-workspace-switcher")).toBeVisible();
+      await expect(page.getByTestId("header-workspace-switcher")).toHaveCount(0);
       const popBox = await viewPopover.boundingBox();
       expect(popBox, `header-user-menu-popover box at ${vp.width}x${vp.height}`).not.toBeNull();
       expect(
@@ -225,36 +196,10 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await page.keyboard.press("Escape");
     await expect(viewPopover).not.toBeVisible();
 
-    // 4. Desktop (1280x800) Dashboard Tables Stay Tabular in DEMO Workspace
+    // 4. Desktop (1280x800) Dashboard Tables Stay Tabular on Duwun Star LIVE Workspace
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/admin");
     await expect(page.getByRole("heading", { name: "Shop Overview" })).toBeVisible();
-
-    await ensureViewDisplayOpen(page);
-    const wsSelect = page.getByTestId("header-workspace-switcher");
-    await expect(wsSelect).toBeVisible();
-    const demoTenantId = await wsSelect.evaluate((el) => {
-      const select = el as HTMLSelectElement;
-      return Array.from(select.options).find((o) => o.text.includes("(DEMO)"))?.value ?? "";
-    });
-    expect(demoTenantId).not.toBe("");
-    await wsSelect.selectOption(demoTenantId);
-
-    // If a concurrent worker just rotated duwun-star-demo, reload once and re-select the active DEMO workspace
-    const demoBanner = page.getByTestId("workspace-environment-banner");
-    try {
-      await expect(demoBanner).toHaveAttribute("data-workspace-mode", "DEMO", { timeout: 6000 });
-    } catch {
-      await page.reload();
-      await ensureViewDisplayOpen(page);
-      await expect(wsSelect).toBeVisible();
-      const freshDemoId = await wsSelect.evaluate((el) => {
-        const select = el as HTMLSelectElement;
-        return Array.from(select.options).find((o) => o.text.includes("(DEMO)"))?.value ?? "";
-      });
-      await wsSelect.selectOption(freshDemoId);
-      await expect(demoBanner).toHaveAttribute("data-workspace-mode", "DEMO");
-    }
 
     const topProductsThead = page.locator('[aria-labelledby="dash-top-products-heading"] thead');
     const lowStockThead = page.locator('[aria-labelledby="dash-low-stock-heading"] thead');
@@ -267,20 +212,6 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
       "table-header-group",
     );
 
-    // Switch to UAT Sandbox (never rotated by demo-reset) for deterministic POS quick-pick & shell navigation
-    await ensureViewDisplayOpen(page);
-    await expect(wsSelect).toBeVisible();
-    const uatTenantId = await wsSelect.evaluate((el) => {
-      const select = el as HTMLSelectElement;
-      return Array.from(select.options).find((o) => o.text.includes("(UAT)"))?.value ?? "";
-    });
-    expect(uatTenantId).not.toBe("");
-    await wsSelect.selectOption(uatTenantId);
-    await expect(page.getByTestId("workspace-environment-banner")).toHaveAttribute(
-      "data-workspace-mode",
-      "UAT",
-    );
-
     // 5. 2-Pane POS Quick-Pick + Live Server Totals Preview + "Exact" Tender Button
     await page.getByRole("link", { name: "POS Counter", exact: true }).click();
     await page.waitForURL("**/admin/pos");
@@ -291,9 +222,9 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await expect(quickPickTile).toBeVisible();
     await quickPickTile.click();
 
-    await expect(page.getByLabel("Cart item #1", { exact: true })).not.toHaveValue("");
+    await expect(page.getByLabel("Qty #1", { exact: true })).toHaveValue("1");
     await expect(page.getByText("Grand Total")).toBeVisible();
-    await expect(page.getByText("1,200 MMK").first()).toBeVisible();
+    await expect(page.getByText("1,200.00 MMK").first()).toBeVisible();
 
     const tenderAmountInput = page.getByLabel("Tender amount #1", { exact: true });
     await tenderAmountInput.fill("");

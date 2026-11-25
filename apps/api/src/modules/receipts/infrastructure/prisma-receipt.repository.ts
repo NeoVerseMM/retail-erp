@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import type { Prisma } from "../../../generated/prisma/client.js";
+import type { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   ListReceiptsFilter,
   ReceiptDetailRecord,
@@ -98,7 +98,7 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
         customerName: row.payment.customer.name,
         receiptNumber: row.receiptNumber,
         issuedAt: row.issuedAt,
-        amount: row.amount.toFixed(4),
+        amount: row.amount.toFixed(2),
         referenceNo: row.payment.referenceNo,
         notes: row.notes,
         issuedById: row.issuedById,
@@ -113,14 +113,6 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
     const row = await tx.receipt.findUnique({
       where: { id: receiptId },
       include: {
-        tenant: {
-          select: {
-            name: true,
-            nameSecondary: true,
-            defaultCurrency: true,
-            currencyScale: true,
-          },
-        },
         payment: {
           include: {
             branch: { select: { code: true, name: true, address: true, phone: true } },
@@ -137,10 +129,26 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
       return null;
     }
 
-    const settings = await tx.setting.findMany({
-      where: { key: { in: ["receipt.footer_note", "shop.profile"] } },
-      select: { key: true, value: true },
-    });
+    const platform = this.unitOfWork.getPlatformClient();
+    const [tenant, settings] = await Promise.all([
+      platform.tenant.findUnique({
+        where: { id: row.tenantId },
+        select: {
+          name: true,
+          nameSecondary: true,
+          defaultCurrency: true,
+          currencyScale: true,
+        },
+      }),
+      tx.setting.findMany({
+        where: { key: { in: ["receipt.footer_note", "shop.profile"] } },
+        select: { key: true, value: true },
+      }),
+    ]);
+    if (!tenant) {
+      return null;
+    }
+
     const footerObj = asJsonObject(settings.find((s) => s.key === "receipt.footer_note")?.value);
     const shopProfileObj = asJsonObject(settings.find((s) => s.key === "shop.profile")?.value);
     const footerNote = readOptionalTrimmedString(footerObj, "text");
@@ -148,10 +156,10 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
     return {
       id: row.id,
       tenantId: row.tenantId,
-      tenantName: row.tenant.name,
-      tenantNameSecondary: row.tenant.nameSecondary ?? null,
-      defaultCurrency: row.tenant.defaultCurrency,
-      currencyScale: row.tenant.currencyScale,
+      tenantName: tenant.name,
+      tenantNameSecondary: tenant.nameSecondary ?? null,
+      defaultCurrency: tenant.defaultCurrency,
+      currencyScale: tenant.currencyScale,
       paymentId: row.paymentId,
       paymentNumber: row.payment.paymentNumber,
       paymentMethod: row.payment.paymentMethod,
@@ -186,7 +194,7 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
       allocatedInvoices: row.payment.allocations.map((alloc) => ({
         invoiceId: alloc.invoiceId,
         invoiceNumber: alloc.invoice.invoiceNumber,
-        allocatedAmount: alloc.allocatedAmount.toFixed(4),
+        allocatedAmount: alloc.allocatedAmount.toFixed(2),
         reversedAt: alloc.reversedAt,
       })),
     };

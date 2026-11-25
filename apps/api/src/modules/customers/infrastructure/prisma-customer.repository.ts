@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   CustomerCreditRecord,
   CustomerPortalAccountSummary,
@@ -103,7 +103,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       for (const entry of arGrouped) {
         arMap.set(
           entry.customerId,
-          (entry._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(4),
+          (entry._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
         );
       }
 
@@ -118,7 +118,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       for (const entry of creditGrouped) {
         creditMap.set(
           entry.customerId,
-          (entry._sum.remainingAmount ?? new Prisma.Decimal(0)).toFixed(4),
+          (entry._sum.remainingAmount ?? new Prisma.Decimal(0)).toFixed(2),
         );
       }
     }
@@ -133,12 +133,12 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
         phone: row.phone,
         email: row.email,
         address: row.address,
-        creditLimit: row.creditLimit ? row.creditLimit.toFixed(4) : null,
+        creditLimit: row.creditLimit ? row.creditLimit.toFixed(2) : null,
         isWalkIn: row.isWalkIn,
         isActive: row.isActive,
         archivedAt: row.archivedAt,
-        outstandingArBalance: arMap.get(row.id) ?? "0.0000",
-        availableCreditBalance: creditMap.get(row.id) ?? "0.0000",
+        outstandingArBalance: arMap.get(row.id) ?? "0.00",
+        availableCreditBalance: creditMap.get(row.id) ?? "0.00",
         portalAccount: mapPortalSummary(row.customerUsers[0] ?? null),
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
@@ -193,12 +193,12 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       phone: row.phone,
       email: row.email,
       address: row.address,
-      creditLimit: row.creditLimit ? row.creditLimit.toFixed(4) : null,
+      creditLimit: row.creditLimit ? row.creditLimit.toFixed(2) : null,
       isWalkIn: row.isWalkIn,
       isActive: row.isActive,
       archivedAt: row.archivedAt,
-      outstandingArBalance: (arAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(4),
-      availableCreditBalance: (creditAgg._sum.remainingAmount ?? new Prisma.Decimal(0)).toFixed(4),
+      outstandingArBalance: (arAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
+      availableCreditBalance: (creditAgg._sum.remainingAmount ?? new Prisma.Decimal(0)).toFixed(2),
       portalAccount: mapPortalSummary(row.customerUsers[0] ?? null),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -242,12 +242,12 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
         phone: created.phone,
         email: created.email,
         address: created.address,
-        creditLimit: created.creditLimit ? created.creditLimit.toFixed(4) : null,
+        creditLimit: created.creditLimit ? created.creditLimit.toFixed(2) : null,
         isWalkIn: created.isWalkIn,
         isActive: created.isActive,
         archivedAt: created.archivedAt,
-        outstandingArBalance: "0.0000",
-        availableCreditBalance: "0.0000",
+        outstandingArBalance: "0.00",
+        availableCreditBalance: "0.00",
         portalAccount: null,
         createdAt: created.createdAt,
         updatedAt: created.updatedAt,
@@ -457,8 +457,8 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       customerId: row.customerId,
       sourceType: row.sourceType,
       sourceId: row.sourceId,
-      originalAmount: row.originalAmount.toFixed(4),
-      remainingAmount: row.remainingAmount.toFixed(4),
+      originalAmount: row.originalAmount.toFixed(2),
+      remainingAmount: row.remainingAmount.toFixed(2),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     }));

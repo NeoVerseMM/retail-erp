@@ -2,12 +2,13 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
   IsEmail,
   IsIn,
+  IsNotEmpty,
   IsOptional,
   IsString,
-  IsUUID,
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from "class-validator";
 import { PortalPreferencesDto } from "../../customers/presentation/portal-customers.dto.js";
 import { UserPreferencesDto } from "../../users/presentation/users.dto.js";
@@ -15,7 +16,17 @@ import { UserPreferencesDto } from "../../users/presentation/users.dto.js";
 const WORKSPACE_MODES = ["LIVE", "UAT", "DEMO"] as const;
 
 export class StaffLoginDto {
-  @ApiProperty({ example: "owner@pilot-electronics.local" })
+  @ApiPropertyOptional({
+    example: "DUWUNSTAR",
+    description: "Required for staff ERP login; omitted for platform super-admin login.",
+  })
+  @ValidateIf((dto: StaffLoginDto) => (dto.surface ?? "staff") !== "platform")
+  @IsString()
+  @IsNotEmpty({ message: "domainCode is required for staff sign-in." })
+  @MaxLength(64)
+  readonly domainCode?: string;
+
+  @ApiProperty({ example: "owner@duwun-star.local" })
   @IsEmail()
   @MaxLength(255)
   readonly email!: string;
@@ -31,12 +42,6 @@ export class StaffLoginDto {
   @IsIn(["staff", "platform"])
   readonly surface: "staff" | "platform" = "staff";
 
-  @ApiPropertyOptional({ example: "pilot-electronics" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(64)
-  readonly tenantSlug?: string;
-
   @ApiPropertyOptional({
     example: "123456",
     description: "Mandatory 6-digit TOTP authenticator code when surface is 'platform'",
@@ -47,18 +52,13 @@ export class StaffLoginDto {
   readonly mfaCode?: string;
 }
 
-export class SwitchTenantDto {
-  @ApiProperty({ format: "uuid" })
-  @IsUUID()
-  readonly tenantId!: string;
-}
-
 export class PortalLoginDto {
-  @ApiProperty({ example: "pilot-electronics" })
+  @ApiProperty({ example: "DUWUNSTAR" })
   @IsString()
-  @MinLength(3)
+  @IsNotEmpty()
+  @MinLength(2)
   @MaxLength(64)
-  readonly tenantSlug!: string;
+  readonly tenantCode!: string;
 
   @ApiProperty({ example: "09250000001" })
   @IsString()
@@ -104,6 +104,9 @@ export class AuthTenantDto {
 
   @ApiProperty({ example: "pilot-electronics" })
   readonly slug!: string;
+
+  @ApiProperty({ example: "PILOT" })
+  readonly domainCode!: string;
 
   @ApiProperty({ example: "Pilot Electronics & Electrical Shop" })
   readonly name!: string;
@@ -154,6 +157,9 @@ export class StaffMembershipDto {
   @ApiProperty({ example: "pilot-electronics" })
   readonly tenantSlug!: string;
 
+  @ApiProperty({ example: "PILOT" })
+  readonly tenantDomainCode!: string;
+
   @ApiProperty({ example: "Pilot Electronics & Electrical Shop" })
   readonly tenantName!: string;
 
@@ -201,11 +207,8 @@ export class AuthSessionResponseDto {
   @ApiProperty({ enum: ["retail-erp:staff", "retail-erp:portal", "retail-erp:platform"] })
   readonly audience!: string;
 
-  @ApiProperty({ enum: ["STAFF", "PRE_TENANT_STAFF", "CUSTOMER", "PLATFORM"] })
+  @ApiProperty({ enum: ["STAFF", "CUSTOMER", "PLATFORM"] })
   readonly actorType!: string;
-
-  @ApiProperty()
-  readonly requiresTenantSelection!: boolean;
 
   @ApiProperty({ type: AuthUserDto })
   readonly user!: AuthUserDto;
@@ -239,7 +242,7 @@ export class AuthSessionResponseDto {
 }
 
 export class AuthMeResponseDto {
-  @ApiProperty({ enum: ["STAFF", "PRE_TENANT_STAFF", "CUSTOMER", "PLATFORM"] })
+  @ApiProperty({ enum: ["STAFF", "CUSTOMER", "PLATFORM"] })
   readonly actorType!: string;
 
   @ApiProperty({ enum: ["retail-erp:staff", "retail-erp:portal", "retail-erp:platform"] })

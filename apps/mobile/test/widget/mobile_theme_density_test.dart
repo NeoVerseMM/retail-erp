@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:retail_erp_mobile/app.dart';
 import 'package:retail_erp_mobile/core/di/core_providers.dart';
-import 'package:retail_erp_mobile/core/offline/offline_checkout_queue.dart';
 import 'package:retail_erp_mobile/core/preferences/preferences_models.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 import 'package:retail_erp_mobile/core/theme/app_theme.dart';
@@ -12,32 +11,36 @@ import 'package:retail_erp_mobile/core/theme/app_tokens.dart';
 import 'package:retail_erp_mobile/core/widgets/app_widgets.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
-import 'package:retail_erp_mobile/features/staff/domain/staff_models.dart';
-import 'package:retail_erp_mobile/features/staff/domain/staff_repository.dart';
+import 'package:retail_erp_mobile/features/portal/domain/portal_models.dart';
+import 'package:retail_erp_mobile/features/portal/domain/portal_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'a11y_test_helper.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
 
-class _MockStaffRepository extends Mock implements StaffRepository {}
+class _MockPortalRepository extends Mock implements PortalRepository {}
 
-AuthSession _staffSession() => const AuthSession(
-  actorType: AppActorType.staff,
-  audience: 'staff_erp',
-  requiresTenantSelection: false,
-  user: AuthUser(id: 'u-1', fullName: 'Ko Min Htet', email: 'cashier@duwun.local'),
+AuthSession _customerSession() => const AuthSession(
+  actorType: AppActorType.customer,
+  audience: 'retail-erp:portal',
+  user: AuthUser(id: 'cu-1', fullName: 'U Kyaw Min', phone: '09400000001'),
   tenant: AuthTenant(
     id: 't-1',
-    slug: 'duwun-star-demo',
-    name: 'Duwun Star — Demo',
+    slug: 'duwun-star',
+    domainCode: 'DUWUNSTAR',
+    name: 'Duwun Star Electronic Shop',
     status: 'ACTIVE',
-    workspaceMode: AppWorkspaceMode.demo,
     defaultCurrency: 'MMK',
     currencyScale: 0,
     timezone: 'Asia/Yangon',
   ),
-  permissions: <String>['sales.create', 'inventory.adjust'],
+  customer: AuthCustomerSummary(
+    id: 'c-1',
+    code: 'CUST-0001',
+    name: 'U Kyaw Min',
+    phone: '09400000001',
+  ),
 );
 
 void main() {
@@ -45,128 +48,104 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  void stubDenseStaffData(_MockAuthRepository authRepo, _MockStaffRepository staffRepo) {
-    when(() => authRepo.restoreSession()).thenAnswer((_) async => _staffSession());
-    when(() => staffRepo.listBranches()).thenAnswer(
-      (_) async => const [
-        StaffBranch(
-          id: 'b-1',
-          code: 'MAIN',
-          name: 'Main Showroom',
-          isDefault: true,
-          isActive: true,
-        ),
-      ],
-    );
-    when(() => staffRepo.listCustomers(search: any(named: 'search'))).thenAnswer(
-      (_) async => const [
-        StaffCustomer(
-          id: 'c-1',
-          code: 'WALKIN',
-          name: 'Walk-In Customer',
-          isWalkIn: true,
-          isActive: true,
-          outstandingArBalance: '0.0000',
-        ),
-      ],
-    );
-    when(() => staffRepo.listCategories()).thenAnswer((_) async => const []);
-    when(() => staffRepo.getShopProfile()).thenAnswer((_) async => null);
-    when(() => staffRepo.listProducts(search: any(named: 'search'))).thenAnswer(
-      (_) async => [
-        for (var i = 1; i <= 6; i++)
-          StaffProduct(
-            id: 'prod-$i',
-            sku: 'DW-SKU-0$i',
-            name: 'Product $i',
-            nameSecondary: 'ပစ္စည်း $i',
-            baseUnitId: 'u-pcs',
-            baseUnitCode: 'PCS',
-            baseUnitAllowsDecimal: false,
-            defaultSellingPrice: '${i * 2500}.0000',
-            averageCost: '${i * 1800}.0000',
-            taxRate: '0.00',
-            isActive: true,
-          ),
-      ],
+  void stubDensePortalData(_MockAuthRepository authRepo, _MockPortalRepository portalRepo) {
+    when(() => authRepo.restoreSession()).thenAnswer((_) async => _customerSession());
+    when(() => portalRepo.getProfile()).thenAnswer(
+      (_) async => const PortalProfile(
+        customerId: 'c-1',
+        customerUserId: 'cu-1',
+        tenantId: 't-1',
+        tenantSlug: 'duwun-star',
+        tenantName: 'Duwun Star Electronic Shop',
+        defaultCurrency: 'MMK',
+        currencyScale: 0,
+        code: 'CUST-0001',
+        name: 'U Kyaw Min',
+        phone: '09400000001',
+        creditLimit: '500000.0000',
+        outstandingArBalance: '125000.0000',
+        loyaltyBalance: '340.0000',
+        isActive: true,
+      ),
     );
     when(
-      () => staffRepo.listInventory(
-        branchId: any(named: 'branchId'),
-        search: any(named: 'search'),
-        lowStockOnly: any(named: 'lowStockOnly'),
+      () => portalRepo.listInvoices(
+        status: any(named: 'status'),
+        unpaidOnly: any(named: 'unpaidOnly'),
+        page: any(named: 'page'),
+        limit: any(named: 'limit'),
       ),
     ).thenAnswer(
       (_) async => [
-        for (var i = 1; i <= 4; i++)
-          InventoryBalanceItem(
-            id: 'ib-$i',
-            branchId: 'b-1',
-            branchCode: 'MAIN',
-            branchName: 'Main Showroom',
-            productId: 'prod-$i',
-            sku: 'DW-SKU-0$i',
-            productName: 'Stock Item $i',
-            productNameSecondary: 'ကုန်ပစ္စည်း $i',
-            baseUnitId: 'u-pcs',
-            baseUnitCode: 'PCS',
-            baseUnitAllowsDecimal: false,
-            quantityOnHand: '${i * 4}.0000',
-            reservedQuantity: '0.0000',
-            averageCost: '${i * 1800}.0000',
-            reorderLevel: '10.0000',
-            isLowStock: i <= 2,
-          ),
-      ],
-    );
-    when(() => staffRepo.listInvoices(status: any(named: 'status'))).thenAnswer(
-      (_) async => [
         for (var i = 1; i <= 6; i++)
-          StaffInvoiceSummary(
+          PortalInvoiceSummary(
             id: 'inv-$i',
-            branchCode: 'MAIN',
-            branchName: 'Main Showroom',
-            customerCode: 'CUST-00$i',
-            customerName: 'Customer $i',
             invoiceNumber: 'INV-2026-000$i',
             sourceType: 'LIVE_SALE',
             status: 'FINALIZED',
             issuedAt: '2026-11-23T10:0$i:00.000Z',
+            subtotal: '${i * 15000}.0000',
+            discountTotal: '0.0000',
+            taxTotal: '0.0000',
             grandTotal: '${i * 15000}.0000',
             paidTotal: '${i * 15000}.0000',
+            creditedTotal: '0.0000',
+            returnedTotal: '0.0000',
             outstandingAmount: '0.0000',
           ),
       ],
     );
-    when(() => staffRepo.listReceipts()).thenAnswer(
+    when(
+      () => portalRepo.listReceipts(
+        page: any(named: 'page'),
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer(
       (_) async => [
         for (var i = 1; i <= 6; i++)
-          StaffReceiptSummary(
+          PortalReceiptSummary(
             id: 'rcp-$i',
             paymentId: 'pay-$i',
+            receiptNumber: 'RCP-2026-000$i',
             paymentNumber: 'PAY-2026-000$i',
             paymentMethod: i.isEven ? 'BANK_TRANSFER' : 'CASH',
             paymentStatus: 'POSTED',
-            branchCode: 'MAIN',
-            customerCode: 'CUST-00$i',
-            customerName: 'Customer $i',
-            receiptNumber: 'RCP-2026-000$i',
-            issuedAt: '2026-11-23T11:0$i:00.000Z',
             amount: '${i * 10000}.0000',
+            issuedAt: '2026-11-23T11:0$i:00.000Z',
           ),
       ],
     );
+    when(
+      () => portalRepo.getLoyalty(
+        page: any(named: 'page'),
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer(
+      (_) async => const PortalLoyaltySummary(
+        currentBalance: '340.0000',
+        lifetimeEarned: '500.0000',
+        lifetimeRedeemed: '160.0000',
+        totalItems: 1,
+        transactions: [
+          PortalLoyaltyTransaction(
+            id: 'ltx-1',
+            txType: 'EARN',
+            pointsDelta: '50.0000',
+            balanceAfter: '340.0000',
+            referenceType: 'INVOICE',
+            createdAt: '2026-11-23T10:00:00.000Z',
+          ),
+        ],
+      ),
+    );
   }
 
-  Widget buildApp(_MockAuthRepository authRepo, _MockStaffRepository staffRepo) {
+  Widget buildApp(_MockAuthRepository authRepo, _MockPortalRepository portalRepo) {
     return ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(authRepo),
-        staffRepositoryProvider.overrideWithValue(staffRepo),
+        portalRepositoryProvider.overrideWithValue(portalRepo),
         tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
-        offlineQueueProvider.overrideWithValue(
-          OfflineCheckoutQueue(prefsFactory: SharedPreferences.getInstance),
-        ),
       ],
       child: const RetailErpApp(),
     );
@@ -203,7 +182,7 @@ void main() {
   );
 
   testWidgets(
-    'high-density mobile layout fits 5+ POS/Invoice/Receipt rows & 3+ Stock rows on 390x844 in Light and Dark modes',
+    'high-density Customer Portal layout fits Invoice/Receipt cards cleanly on 390x844 in Light and Dark modes',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -213,34 +192,15 @@ void main() {
       final handle = tester.ensureSemantics();
       try {
         final authRepo = _MockAuthRepository();
-        final staffRepo = _MockStaffRepository();
-        stubDenseStaffData(authRepo, staffRepo);
+        final portalRepo = _MockPortalRepository();
+        stubDensePortalData(authRepo, portalRepo);
 
         tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
-        await tester.pumpWidget(buildApp(authRepo, staffRepo));
+        await tester.pumpWidget(buildApp(authRepo, portalRepo));
         await tester.pumpAndSettle();
-
-        // POS catalog density: 5th product fits within 844px viewport and card height < 110dp.
-        expect(tester.getRect(find.text('Product 5')).bottom, lessThanOrEqualTo(844));
-        final firstProductCard = find.ancestor(
-          of: find.text('Product 1'),
-          matching: find.byType(AppCard),
-        );
-        expect(tester.getSize(firstProductCard).height, lessThan(110));
         await expectAccessible(tester);
 
-        // Dark mode POS accessibility
         tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-        await tester.pumpAndSettle();
-        await expectAccessible(tester);
-
-        // Stock density: 3rd stock item fits comfortably in 844px viewport.
-        await tester.tap(find.text('Stock'));
-        await tester.pumpAndSettle();
-        expect(tester.getRect(find.text('Stock Item 3')).bottom, lessThanOrEqualTo(844));
-        await expectAccessible(tester);
-
-        tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
         await tester.pumpAndSettle();
         await expectAccessible(tester);
 
@@ -255,7 +215,7 @@ void main() {
         expect(tester.getSize(firstInvoiceCard).height, lessThan(110));
         await expectAccessible(tester);
 
-        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
         await tester.pumpAndSettle();
         await expectAccessible(tester);
 
@@ -270,7 +230,7 @@ void main() {
         expect(tester.getSize(firstReceiptCard).height, lessThan(110));
         await expectAccessible(tester);
 
-        tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
         await tester.pumpAndSettle();
         await expectAccessible(tester);
       } finally {
@@ -295,7 +255,7 @@ void main() {
                 body: Center(
                   child: AppGlassSurface(
                     tier: AppGlassTier.floating,
-                    child: Padding(padding: EdgeInsets.all(12), child: Text('Floating Cart')),
+                    child: Padding(padding: EdgeInsets.all(12), child: Text('Glass Card')),
                   ),
                 ),
               ),
@@ -368,11 +328,11 @@ void main() {
         home: Scaffold(
           body: Column(
             children: <Widget>[
-              AppButton(label: 'Checkout', onPressed: () {}),
+              AppButton(label: 'View Invoices', onPressed: () {}),
               AppSearchField(
-                label: 'Search catalog',
+                label: 'Search invoices',
                 controller: searchController,
-                hintText: 'Search SKU',
+                hintText: 'Search number',
               ),
             ],
           ),

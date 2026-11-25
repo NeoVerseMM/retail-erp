@@ -17,6 +17,12 @@ describe("OpenAPI contract baseline", () => {
     expect(spec).toContain("/api/v1/auth/staff/login:");
     expect(spec).toContain("/api/v1/auth/portal/login:");
     expect(spec).toContain("/api/v1/auth/refresh:");
+    expect(spec).not.toContain("/api/v1/auth/staff/switch-tenant:");
+    expect(spec).not.toContain("SwitchTenantDto:");
+    expect(spec).not.toContain("PRE_TENANT_STAFF");
+    expect(spec).not.toContain("requiresTenantSelection:");
+    expect(spec).toContain("domainCode:");
+    expect(spec).toContain("tenantCode:");
     expect(spec).toContain("/api/v1/branches:");
     expect(spec).toContain("/api/v1/branches/{id}:");
     expect(spec).toContain("/api/v1/platform/tenants:");
@@ -89,7 +95,6 @@ describe("OpenAPI contract baseline", () => {
     expect(spec).toContain("/api/v1/users/me/change-password:");
     expect(spec).toContain("/api/v1/portal/me/preferences:");
     expect(spec).toContain("/api/v1/settings/shop-profile:");
-    expect(spec).toContain("/api/v1/settings/demo-workspace/reset:");
     expect(spec).toContain("/api/v1/number-sequences:");
     expect(spec).toContain("/api/v1/number-sequences/{id}:");
     expect(spec).toContain("/api/v1/platform/metrics:");
@@ -102,7 +107,6 @@ describe("OpenAPI contract baseline", () => {
     expect(spec).toContain("ShopProfileResponseDto:");
     expect(spec).toContain("UpdateShopProfileDto:");
     expect(spec).toContain("PortalPreferencesDto:");
-    expect(spec).toContain("ResetDemoWorkspaceDto:");
     expect(spec).toContain("ApiErrorEnvelope:");
   });
 });

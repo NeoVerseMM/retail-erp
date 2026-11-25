@@ -6,11 +6,16 @@ import {
   MAX_ATTACHMENT_BYTES,
 } from "../domain/attachment-validator.js";
 
-const ATTACHMENT_PURPOSES: readonly AttachmentPurposeValue[] = ["IMPORT", "EXPENSE", "RECEIPT"];
+const ATTACHMENT_PURPOSES: readonly AttachmentPurposeValue[] = [
+  "IMPORT",
+  "EXPENSE",
+  "RECEIPT",
+  "PRODUCT",
+];
 
 export class PresignAttachmentDto {
   @ApiProperty({ enum: ATTACHMENT_PURPOSES })
-  @IsEnum(["IMPORT", "EXPENSE", "RECEIPT"])
+  @IsEnum(["IMPORT", "EXPENSE", "RECEIPT", "PRODUCT"])
   purpose!: AttachmentPurposeValue;
 
   @ApiProperty({ maxLength: 255 })

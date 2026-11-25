@@ -84,6 +84,7 @@ describe("pos-helpers", () => {
   describe("stepQuantity", () => {
     it("increments and decrements quantities while clamping minimum to 1", () => {
       expect(stepQuantity("2", 1)).toBe("3");
+      expect(stepQuantity("1.5", 1)).toBe("2.5");
       expect(stepQuantity("2", -1)).toBe("1");
       expect(stepQuantity("1", -1)).toBe("1");
       expect(stepQuantity("0.5", -1)).toBe("1");
@@ -105,36 +106,36 @@ describe("pos-helpers", () => {
   describe("resolveProductUnitPrice", () => {
     const mockProduct = {
       baseUnitId: "unit-meter",
-      defaultSellingPrice: "650.0000",
+      defaultSellingPrice: "650.00",
       unitConversions: [
         {
           unitId: "unit-roll",
-          factorToBase: "90.0000",
-          defaultUnitPrice: "57000.0000",
+          factorToBase: "90.0",
+          defaultUnitPrice: "57000.00",
         },
         {
           unitId: "unit-pack",
-          factorToBase: "10.0000",
+          factorToBase: "10.0",
           defaultUnitPrice: null,
         },
       ],
     };
 
     it("returns base selling price when unitId is baseUnitId or empty", () => {
-      expect(resolveProductUnitPrice(mockProduct, "unit-meter")).toBe("650.0000");
-      expect(resolveProductUnitPrice(mockProduct, "")).toBe("650.0000");
+      expect(resolveProductUnitPrice(mockProduct, "unit-meter")).toBe("650.00");
+      expect(resolveProductUnitPrice(mockProduct, "")).toBe("650.00");
     });
 
     it("returns explicit defaultUnitPrice when configured on conversion unit", () => {
-      expect(resolveProductUnitPrice(mockProduct, "unit-roll")).toBe("57000.0000");
+      expect(resolveProductUnitPrice(mockProduct, "unit-roll")).toBe("57000.00");
     });
 
     it("calculates defaultSellingPrice * factorToBase when conversion defaultUnitPrice is null", () => {
-      expect(resolveProductUnitPrice(mockProduct, "unit-pack")).toBe("6500.0000");
+      expect(resolveProductUnitPrice(mockProduct, "unit-pack")).toBe("6500.00");
     });
 
     it("falls back to defaultSellingPrice when unitId is unknown or product is undefined", () => {
-      expect(resolveProductUnitPrice(mockProduct, "unit-unknown")).toBe("650.0000");
+      expect(resolveProductUnitPrice(mockProduct, "unit-unknown")).toBe("650.00");
       expect(resolveProductUnitPrice(undefined, "unit-meter")).toBe("");
     });
   });

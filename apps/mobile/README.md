@@ -1,8 +1,21 @@
 # Retail ERP Mobile (`apps/mobile`)
 
-Native **iOS & Android** Flutter application sharing the NestJS REST API (`/api/v1`). Per `OBD-05` / `ADR-0008`, `apps/mobile` is the dedicated **Customer Portal** client (Phone + Passcode login consuming `/api/v1/auth/portal/login` and `/api/v1/portal/*`), with optional staff mobile workflows in Milestone 6.
+Native **iOS & Android** Flutter application sharing the NestJS REST API (`/api/v1`). Per `ADR-0008` / `ADR-0013`, `apps/mobile` is **strictly the Customer App** (Phone Number + Passcode login consuming `/api/v1/auth/portal/login` and `/api/v1/portal/*`). All staff POS, inventory, and shop administration workflows live exclusively in the Next.js Staff Admin ERP Web Portal (`apps/web`).
 
-> **Scope Restriction**: **Flutter Web is explicitly excluded.** Target platforms are `--platforms=ios,android` only. The Staff Admin ERP Web Portal lives exclusively in `apps/web` (Next.js).
+> **Scope Restriction**: **Flutter Web is explicitly excluded.** Target platforms are `--platforms=ios,android` only. Staff POS/inventory screens are prohibited in `apps/mobile`.
+
+## Environment Configuration (`--dart-define`)
+
+Customers do **not** enter a shop or domain code at login; the app binds to the configured shop tenant via `--dart-define`:
+
+- `API_BASE_URL`: Backend API origin (`http://localhost:4000` on iOS/macOS or `http://10.0.2.2:4000` on Android emulator in debug/dev; `https://...` **required** in release builds).
+- `TENANT_CODE`: Configured shop domain code sent to `POST /api/v1/auth/portal/login` (defaults to `DUWUNSTAR` in non-release dev builds; **required** in release builds).
+
+```bash
+flutter run \
+  --dart-define=API_BASE_URL=http://localhost:4000 \
+  --dart-define=TENANT_CODE=DUWUNSTAR
+```
 
 ## Independence from Node / pnpm
 

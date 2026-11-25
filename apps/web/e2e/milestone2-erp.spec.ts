@@ -12,6 +12,7 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   // 1. Authenticate once for all Milestone 2 routes
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
   await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
@@ -100,9 +101,9 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await expect(page.getByText(/Recorded ADJ-/).first()).toBeVisible();
   await expect(adjustDrawer).not.toBeVisible();
 
-  // Search balances to verify 90.00 MTR on hand and 500 MMK WAC
+  // Search balances to verify 90.0 MTR on hand and 500.00 MMK WAC
   await page.getByRole("searchbox", { name: "Search SKU or product", exact: true }).fill(sku);
-  await expect(page.getByRole("cell", { name: "90.00 MTR" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "90.0 MTR" })).toBeVisible();
 
   // 5. Navigate to Purchases (/admin/purchases): create supplier, create Draft PO, receive & pay
   await page.getByRole("link", { name: "Suppliers & Purchases", exact: true }).click();
@@ -155,5 +156,7 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await poInspectorDrawer.getByLabel(/Payment amount/i).fill("54000");
   await poInspectorDrawer.getByLabel(/Reference no/i).fill(`REF-${uniqueSuffix}`);
   await poInspectorDrawer.getByRole("button", { name: "Record Supplier Payment" }).click();
-  await expect(page.getByText(/Recorded payment on PO-.*Outstanding: 0 MMK/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Recorded payment on PO-.*Outstanding: 0\.00 MMK/).first(),
+  ).toBeVisible();
 });

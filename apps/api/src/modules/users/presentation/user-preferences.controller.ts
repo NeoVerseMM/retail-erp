@@ -31,7 +31,7 @@ function toUserPreferencesDto(record: UserPreferencesRecord): UserPreferencesDto
 
 @ApiTags("User Preferences")
 @ApiBearerAuth()
-@RequireAudience("STAFF", "PRE_TENANT_STAFF", "PLATFORM")
+@RequireAudience("STAFF", "PLATFORM")
 @Controller("users/me/preferences")
 export class UserPreferencesController {
   constructor(private readonly usersService: UsersService) {}

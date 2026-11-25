@@ -3,7 +3,17 @@ import 'package:decimal/decimal.dart';
 /// Exact arbitrary-precision decimal helpers for money, quantities, and loyalty points.
 /// IEEE-754 `double` must never be used for financial or stock computations.
 abstract final class MoneyFormatter {
+  static const int defaultMoneyScale = 2;
+  static const int defaultQuantityScale = 1;
+  static const int wacCostScale = 4;
+
   static final RegExp _thousandsPattern = RegExp(r'\B(?=(\d{3})+(?!\d))');
+  static final RegExp _moneyInputPattern = RegExp(r'^\d+(\.\d{1,2})?$');
+  static final RegExp _quantityInputPattern = RegExp(r'^\d+(\.\d{1})?$');
+
+  static bool isValidMoneyInput(String raw) => _moneyInputPattern.hasMatch(raw.trim());
+
+  static bool isValidQuantityInput(String raw) => _quantityInputPattern.hasMatch(raw.trim());
 
   static Decimal? tryParse(String? raw) {
     if (raw == null) return null;
@@ -53,8 +63,8 @@ abstract final class MoneyFormatter {
     return includeCurrency ? '$signed $currency' : signed;
   }
 
-  /// Formats decimal quantities cleanly (e.g. `50.0000` -> `50`, `2.5000` -> `2.5`).
-  static String formatDecimalCompact(String raw, {int maxDecimals = 4}) {
+  /// Formats decimal quantities cleanly (e.g. `50.0` -> `50`, `2.5` -> `2.5`).
+  static String formatDecimalCompact(String raw, {int maxDecimals = defaultQuantityScale}) {
     final parsed = tryParse(raw);
     if (parsed == null) return raw;
     final isNeg = parsed < Decimal.zero;

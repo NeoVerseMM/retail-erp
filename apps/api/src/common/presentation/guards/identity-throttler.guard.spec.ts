@@ -34,6 +34,30 @@ describe("extractIdentityTracker", () => {
     expect(trackerIp).toMatch(/^change-password-ip:[0-9a-f]{16}$/);
   });
 
+  it("tracks staff login by (domainCode, email) and portal login by (tenantCode, phone)", () => {
+    const staffReq = {
+      originalUrl: "/api/v1/auth/staff/login",
+      headers: {},
+      body: { domainCode: " duwunstar ", email: " Owner@Duwun-Star.local " },
+    } as unknown as Request;
+
+    const platformReq = {
+      originalUrl: "/api/v1/auth/staff/login",
+      headers: {},
+      body: { email: "SuperAdmin@Retail-Erp.local", surface: "platform" },
+    } as unknown as Request;
+
+    const portalReq = {
+      originalUrl: "/api/v1/auth/portal/login",
+      headers: {},
+      body: { tenantCode: " duwunstar ", phone: " 09-250 (000) 001 " },
+    } as unknown as Request;
+
+    expect(extractIdentityTracker(staffReq)).toBe("staff:DUWUNSTAR:owner@duwun-star.local");
+    expect(extractIdentityTracker(platformReq)).toBe("staff:superadmin@retail-erp.local");
+    expect(extractIdentityTracker(portalReq)).toBe("portal:DUWUNSTAR:09250000001");
+  });
+
   it("ignores non-identity endpoints", () => {
     const req = {
       originalUrl: "/api/v1/users/me/profile",

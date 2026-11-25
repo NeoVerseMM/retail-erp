@@ -1,5 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
+import {
+  normalizeBilingualText,
+  normalizeOptionalBilingualText,
+  roundCost,
+  toDecimal,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
@@ -12,9 +17,55 @@ import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.
 import {
   SUPPLIER_REPOSITORY_PORT,
   type ListSuppliersFilter,
+  type SupplierProductRecord,
   type SupplierRecord,
   type SupplierRepositoryPort,
 } from "../domain/supplier.repository.js";
+
+function normalizeNullableCost4(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+  try {
+    const dec = toDecimal(trimmed);
+    if (!dec.isFinite() || dec.isNegative()) {
+      throw new Error("negative");
+    }
+    const rounded = roundCost(dec, 4);
+    if (!dec.equals(toDecimal(rounded))) {
+      throw new ValidationDomainError(
+        "lastPurchasePrice cannot have more than 4 fractional digits.",
+        "INVALID_PURCHASE_PRICE",
+      );
+    }
+    return rounded;
+  } catch (error) {
+    if (error instanceof ValidationDomainError) {
+      throw error;
+    }
+    throw new ValidationDomainError(
+      "lastPurchasePrice must be a non-negative decimal with up to 4 fractional digits.",
+      "INVALID_PURCHASE_PRICE",
+    );
+  }
+}
+
+function normalizeLeadTimeDays(value: number | null | undefined): number | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (!Number.isInteger(value) || value < 0) {
+    throw new ValidationDomainError(
+      "leadTimeDays must be a non-negative integer.",
+      "INVALID_LEAD_TIME",
+    );
+  }
+  return value;
+}
 
 function normalizeNullableTrimmed(value: string | null | undefined): string | null {
   if (value === undefined || value === null) {
@@ -201,6 +252,176 @@ export class SuppliersService {
       });
 
       return updated;
+    });
+  }
+
+  async listSupplierProducts(
+    principal: StaffTenantContext,
+    supplierId: string,
+  ): Promise<readonly SupplierProductRecord[]> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const supplier = await this.supplierRepo.findById(supplierId, principal.allowedBranchIds);
+      if (!supplier) {
+        throw new NotFoundDomainError(`Supplier "${supplierId}" not found.`, "SUPPLIER_NOT_FOUND");
+      }
+      return this.supplierRepo.listSupplierProducts(supplier.id);
+    });
+  }
+
+  async upsertSupplierProduct(
+    principal: StaffTenantContext,
+    supplierId: string,
+    input: {
+      readonly productId: string;
+      readonly supplierProductCode?: string | null;
+      readonly lastPurchasePrice?: string | null;
+      readonly isPreferred?: boolean;
+      readonly leadTimeDays?: number | null;
+      readonly isActive?: boolean;
+    },
+  ): Promise<SupplierProductRecord> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const supplier = await this.supplierRepo.findById(supplierId, principal.allowedBranchIds);
+      if (!supplier) {
+        throw new NotFoundDomainError(`Supplier "${supplierId}" not found.`, "SUPPLIER_NOT_FOUND");
+      }
+
+      const saved = await this.supplierRepo.upsertSupplierProduct({
+        id: uuidv7(),
+        tenantId: principal.tenantId,
+        supplierId: supplier.id,
+        productId: input.productId,
+        supplierProductCode: normalizeNullableTrimmed(input.supplierProductCode),
+        lastPurchasePrice: normalizeNullableCost4(input.lastPurchasePrice),
+        isPreferred: input.isPreferred ?? false,
+        leadTimeDays: normalizeLeadTimeDays(input.leadTimeDays),
+        isActive: input.isActive ?? true,
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "SUPPLIER_PRODUCT_LINKED",
+        entityType: "SUPPLIER_PRODUCT",
+        entityId: saved.id,
+        newValues: {
+          supplierId: saved.supplierId,
+          productId: saved.productId,
+          supplierProductCode: saved.supplierProductCode,
+          lastPurchasePrice: saved.lastPurchasePrice,
+          isPreferred: saved.isPreferred,
+          leadTimeDays: saved.leadTimeDays,
+        },
+        requestId: principal.requestId,
+      });
+
+      return saved;
+    });
+  }
+
+  async updateSupplierProduct(
+    principal: StaffTenantContext,
+    supplierId: string,
+    productId: string,
+    patch: {
+      readonly supplierProductCode?: string | null;
+      readonly lastPurchasePrice?: string | null;
+      readonly isPreferred?: boolean;
+      readonly leadTimeDays?: number | null;
+      readonly isActive?: boolean;
+    },
+  ): Promise<SupplierProductRecord> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const supplier = await this.supplierRepo.findById(supplierId, principal.allowedBranchIds);
+      if (!supplier) {
+        throw new NotFoundDomainError(`Supplier "${supplierId}" not found.`, "SUPPLIER_NOT_FOUND");
+      }
+
+      const existing = await this.supplierRepo.findSupplierProduct(supplier.id, productId);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Supplier product link (${supplierId}, ${productId}) not found.`,
+          "SUPPLIER_PRODUCT_NOT_FOUND",
+        );
+      }
+
+      const updated = await this.supplierRepo.updateSupplierProduct(supplier.id, productId, {
+        ...(patch.supplierProductCode !== undefined
+          ? { supplierProductCode: normalizeNullableTrimmed(patch.supplierProductCode) }
+          : {}),
+        ...(patch.lastPurchasePrice !== undefined
+          ? { lastPurchasePrice: normalizeNullableCost4(patch.lastPurchasePrice) }
+          : {}),
+        ...(patch.isPreferred !== undefined ? { isPreferred: patch.isPreferred } : {}),
+        ...(patch.leadTimeDays !== undefined
+          ? { leadTimeDays: normalizeLeadTimeDays(patch.leadTimeDays) }
+          : {}),
+        ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "SUPPLIER_PRODUCT_UPDATED",
+        entityType: "SUPPLIER_PRODUCT",
+        entityId: updated.id,
+        oldValues: {
+          supplierProductCode: existing.supplierProductCode,
+          lastPurchasePrice: existing.lastPurchasePrice,
+          isPreferred: existing.isPreferred,
+          leadTimeDays: existing.leadTimeDays,
+          isActive: existing.isActive,
+        },
+        newValues: {
+          supplierProductCode: updated.supplierProductCode,
+          lastPurchasePrice: updated.lastPurchasePrice,
+          isPreferred: updated.isPreferred,
+          leadTimeDays: updated.leadTimeDays,
+          isActive: updated.isActive,
+        },
+        requestId: principal.requestId,
+      });
+
+      return updated;
+    });
+  }
+
+  async deleteSupplierProduct(
+    principal: StaffTenantContext,
+    supplierId: string,
+    productId: string,
+  ): Promise<void> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const supplier = await this.supplierRepo.findById(supplierId, principal.allowedBranchIds);
+      if (!supplier) {
+        throw new NotFoundDomainError(`Supplier "${supplierId}" not found.`, "SUPPLIER_NOT_FOUND");
+      }
+
+      const existing = await this.supplierRepo.findSupplierProduct(supplier.id, productId);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Supplier product link (${supplierId}, ${productId}) not found.`,
+          "SUPPLIER_PRODUCT_NOT_FOUND",
+        );
+      }
+
+      await this.supplierRepo.deleteSupplierProduct(supplier.id, productId);
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "SUPPLIER_PRODUCT_UNLINKED",
+        entityType: "SUPPLIER_PRODUCT",
+        entityId: existing.id,
+        oldValues: {
+          supplierId: existing.supplierId,
+          productId: existing.productId,
+        },
+        requestId: principal.requestId,
+      });
     });
   }
 }

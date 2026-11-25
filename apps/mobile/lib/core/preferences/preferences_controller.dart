@@ -7,8 +7,7 @@ import '../errors/app_failure.dart';
 import '../l10n/app_l10n.dart';
 import 'preferences_models.dart';
 
-/// Server-synced theme & locale state hydrated from [AuthController] and
-/// `/api/v1/portal/me` or `/api/v1/users/me/preferences`.
+/// Server-synced theme & locale state hydrated from [AuthController] and `/api/v1/portal/me`.
 class PreferencesController extends Notifier<AppPreferencesState> {
   AppPreferencesState _lastConfirmed = const AppPreferencesState();
   int _requestSeq = 0;
@@ -18,14 +17,12 @@ class PreferencesController extends Notifier<AppPreferencesState> {
     final hydration = ref.watch(
       authControllerProvider.select((async) {
         final session = async.asData?.value;
-        if (session == null) {
+        if (session == null || session.actorType != AppActorType.customer) {
           return null;
         }
         return (
-          actorType: session.actorType,
           userId: session.user.id,
           tenantId: session.tenant?.id,
-          userPrefs: session.preferences,
           portalPrefs: session.portalPreferences,
         );
       }),
@@ -36,18 +33,9 @@ class PreferencesController extends Notifier<AppPreferencesState> {
       return _lastConfirmed;
     }
 
-    if (hydration.actorType == AppActorType.customer) {
-      final portalPrefs = hydration.portalPrefs;
-      final hydrated = portalPrefs != null
-          ? AppPreferencesState(themeMode: portalPrefs.themeMode, locale: portalPrefs.locale)
-          : const AppPreferencesState();
-      _lastConfirmed = hydrated;
-      return hydrated;
-    }
-
-    final staffPrefs = hydration.userPrefs;
-    final hydrated = staffPrefs != null
-        ? AppPreferencesState(themeMode: staffPrefs.themeMode, locale: staffPrefs.locale)
+    final portalPrefs = hydration.portalPrefs;
+    final hydrated = portalPrefs != null
+        ? AppPreferencesState(themeMode: portalPrefs.themeMode, locale: portalPrefs.locale)
         : const AppPreferencesState();
     _lastConfirmed = hydrated;
     return hydrated;
@@ -98,26 +86,14 @@ class PreferencesController extends Notifier<AppPreferencesState> {
     );
 
     try {
-      if (session.actorType == AppActorType.customer) {
-        final updated = await repo.updatePortalPreferences(themeMode: themeMode, locale: locale);
-        if (!ref.mounted || seq != _requestSeq) {
-          return false;
-        }
-        final confirmed = AppPreferencesState(themeMode: updated.themeMode, locale: updated.locale);
-        _lastConfirmed = confirmed;
-        state = confirmed;
-        authNotifier.applySyncedPortalPreferences(updated);
-        return true;
-      }
-
-      final updated = await repo.updateUserPreferences(themeMode: themeMode, locale: locale);
+      final updated = await repo.updatePortalPreferences(themeMode: themeMode, locale: locale);
       if (!ref.mounted || seq != _requestSeq) {
         return false;
       }
       final confirmed = AppPreferencesState(themeMode: updated.themeMode, locale: updated.locale);
       _lastConfirmed = confirmed;
       state = confirmed;
-      authNotifier.applySyncedUserPreferences(updated);
+      authNotifier.applySyncedPortalPreferences(updated);
       return true;
     } on AppFailure catch (failure) {
       if (!ref.mounted || seq != _requestSeq) {

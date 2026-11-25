@@ -295,7 +295,8 @@ class PortalOverviewScreen extends ConsumerWidget {
                 );
               }
               final currency = profileAsync.asData?.value.defaultCurrency ?? 'MMK';
-              final scale = profileAsync.asData?.value.currencyScale ?? 0;
+              final scale =
+                  profileAsync.asData?.value.currencyScale ?? MoneyFormatter.defaultMoneyScale;
               final recent = invoices.take(5).toList(growable: false);
               final isMyanmar = context.isMyanmarLocale;
 

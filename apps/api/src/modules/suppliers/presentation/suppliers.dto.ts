@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { COST_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Transform, Type } from "class-transformer";
 import {
   IsBoolean,
@@ -6,6 +7,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   Min,
@@ -169,7 +171,7 @@ export class SupplierItemDto {
   @ApiProperty({ example: 14 })
   readonly paymentTermsDays!: number;
 
-  @ApiProperty({ example: "45000.0000" })
+  @ApiProperty({ example: "45000.00" })
   readonly outstandingApBalance!: string;
 
   @ApiProperty()
@@ -191,4 +193,133 @@ export class PaginatedSuppliersResponseDto {
 
   @ApiProperty({ type: PaginationMetaDto })
   readonly meta!: PaginationMetaDto;
+}
+
+export class UpsertSupplierProductDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly productId!: string;
+
+  @ApiPropertyOptional({ example: "YEW-CBL-25", nullable: true, maxLength: 64 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(64)
+  readonly supplierProductCode?: string | null;
+
+  @ApiPropertyOptional({ example: "950.0000", nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined && value !== "")
+  @IsString()
+  @Matches(COST_INPUT_PATTERN, {
+    message: "lastPurchasePrice must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly lastPurchasePrice?: string | null;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  readonly isPreferred?: boolean;
+
+  @ApiPropertyOptional({ example: 3, nullable: true, minimum: 0 })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  readonly leadTimeDays?: number | null;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  readonly isActive?: boolean;
+}
+
+export class UpdateSupplierProductDto {
+  @ApiPropertyOptional({ example: "YEW-CBL-25", nullable: true, maxLength: 64 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(64)
+  readonly supplierProductCode?: string | null;
+
+  @ApiPropertyOptional({ example: "960.0000", nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined && value !== "")
+  @IsString()
+  @Matches(COST_INPUT_PATTERN, {
+    message: "lastPurchasePrice must be a non-negative decimal with up to 4 fractional digits.",
+  })
+  readonly lastPurchasePrice?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  readonly isPreferred?: boolean;
+
+  @ApiPropertyOptional({ example: 5, nullable: true, minimum: 0 })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  readonly leadTimeDays?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  readonly isActive?: boolean;
+}
+
+export class SupplierProductItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly supplierId!: string;
+
+  @ApiProperty({ example: "SUP-0001" })
+  readonly supplierCode!: string;
+
+  @ApiProperty({ example: "Yangon Electrical Wholesale" })
+  readonly supplierName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly productId!: string;
+
+  @ApiProperty({ example: "WIRE-2.5MM" })
+  readonly sku!: string;
+
+  @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
+  readonly productName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly productNameSecondary!: string | null;
+
+  @ApiProperty({ example: "MTR" })
+  readonly baseUnitCode!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "YEW-CBL-25" })
+  readonly supplierProductCode!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "950.0000" })
+  readonly lastPurchasePrice!: string | null;
+
+  @ApiProperty()
+  readonly isPreferred!: boolean;
+
+  @ApiPropertyOptional({ type: Number, nullable: true, example: 3 })
+  readonly leadTimeDays!: number | null;
+
+  @ApiProperty()
+  readonly isActive!: boolean;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
 }

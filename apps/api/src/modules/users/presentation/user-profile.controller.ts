@@ -41,7 +41,7 @@ function toUserProfileDto(record: UserProfileRecord): UserProfileResponseDto {
 
 @ApiTags("User Profile")
 @ApiBearerAuth()
-@RequireAudience("STAFF", "PRE_TENANT_STAFF", "PLATFORM")
+@RequireAudience("STAFF", "PLATFORM")
 @Controller("users/me")
 export class UserProfileController {
   constructor(

@@ -7,7 +7,7 @@ import {
 } from "@retail-erp/shared-utils";
 import { toSqlLikeContainsPattern } from "../../../common/infrastructure/database/sql-like.util.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   BranchScopeFilter,
   DashboardQueryData,
@@ -56,14 +56,14 @@ export class PrismaReportRepository implements ReportRepositoryPort {
   async getTenantCurrencyInfo(
     tenantId: string,
   ): Promise<{ readonly defaultCurrency: string; readonly currencyScale: number }> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const tenant = await tx.tenant.findUnique({
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenant = await platformClient.tenant.findUnique({
       where: { id: tenantId },
       select: { defaultCurrency: true, currencyScale: true },
     });
     return {
       defaultCurrency: tenant?.defaultCurrency ?? "MMK",
-      currencyScale: tenant?.currencyScale ?? 0,
+      currencyScale: tenant?.currencyScale ?? 2,
     };
   }
 
@@ -449,17 +449,17 @@ export class PrismaReportRepository implements ReportRepositoryPort {
     const stock = stockAgg[0];
     const pendingPu = pendingPuRows[0];
 
-    let collectedPaymentsTotal = "0.0000";
+    let collectedPaymentsTotal = "0.00";
     for (const row of payMixRows) {
-      collectedPaymentsTotal = addMoney(collectedPaymentsTotal, row.total_amount.toString(), 4);
+      collectedPaymentsTotal = addMoney(collectedPaymentsTotal, row.total_amount.toString(), 2);
     }
 
     const topProductReturnByProduct = new Map(
       topProductReturnRows.map((r) => [
         r.product_id,
         {
-          qty: roundQuantity(r.qty_ret.toString(), 4),
-          amount: roundMoney(r.ret_amount.toString(), 4),
+          qty: roundQuantity(r.qty_ret.toString(), 1),
+          amount: roundMoney(r.ret_amount.toString(), 2),
         },
       ]),
     );
@@ -469,44 +469,44 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       currencyScale: currencyInfo.currencyScale,
       liveInvoices: {
         invoiceCount: Number(live?.cnt ?? 0n),
-        subtotal: roundMoney(live?.subtotal.toString() ?? "0", 4),
-        discountTotal: roundMoney(live?.discount_total.toString() ?? "0", 4),
-        taxTotal: roundMoney(live?.tax_total.toString() ?? "0", 4),
-        grandTotal: roundMoney(live?.grand_total.toString() ?? "0", 4),
+        subtotal: roundMoney(live?.subtotal.toString() ?? "0", 2),
+        discountTotal: roundMoney(live?.discount_total.toString() ?? "0", 2),
+        taxTotal: roundMoney(live?.tax_total.toString() ?? "0", 2),
+        grandTotal: roundMoney(live?.grand_total.toString() ?? "0", 2),
       },
       returnsSummary: {
-        totalRefundAmount: roundMoney(ret?.total_refund.toString() ?? "0", 4),
-        taxRefundAmount: roundMoney(ret?.tax_refund.toString() ?? "0", 4),
+        totalRefundAmount: roundMoney(ret?.total_refund.toString() ?? "0", 2),
+        taxRefundAmount: roundMoney(ret?.tax_refund.toString() ?? "0", 2),
       },
-      grossCogs: roundMoney(grossCogsRows[0]?.gross_cogs.toString() ?? "0", 4),
-      returnedCogs: roundMoney(retCogsRows[0]?.returned_cogs.toString() ?? "0", 4),
+      grossCogs: roundMoney(grossCogsRows[0]?.gross_cogs.toString() ?? "0", 2),
+      returnedCogs: roundMoney(retCogsRows[0]?.returned_cogs.toString() ?? "0", 2),
       collectedPaymentsTotal,
-      outstandingAr: roundMoney(ar?.outstanding_ar.toString() ?? "0", 4),
+      outstandingAr: roundMoney(ar?.outstanding_ar.toString() ?? "0", 2),
       overdueInvoiceCount: Number(ar?.overdue_cnt ?? 0n),
-      outstandingAp: roundMoney(ap?.outstanding_ap.toString() ?? "0", 4),
-      operatingExpensesTotal: roundMoney(exp?.total_expenses.toString() ?? "0", 4),
-      inventoryWacValue: roundMoney(stock?.total_value.toString() ?? "0", 4),
+      outstandingAp: roundMoney(ap?.outstanding_ap.toString() ?? "0", 2),
+      operatingExpensesTotal: roundMoney(exp?.total_expenses.toString() ?? "0", 2),
+      inventoryWacValue: roundMoney(stock?.total_value.toString() ?? "0", 2),
       lowStockCount: Number(stock?.low_stock_cnt ?? 0n),
       pendingPurchaseCount: Number(pendingPu?.cnt ?? 0n),
       dailySalesRows: dailySales.map((d) => ({
         day: d.day,
-        salesTotal: roundMoney(d.sales_total.toString(), 4),
+        salesTotal: roundMoney(d.sales_total.toString(), 2),
       })),
       dailyReturnRows: dailyReturns.map((r) => ({
         day: r.day,
-        returnsTotal: roundMoney(r.returns_total.toString(), 4),
+        returnsTotal: roundMoney(r.returns_total.toString(), 2),
       })),
       dailyPaymentRows: dailyPayments.map((p) => ({
         day: p.day,
-        amountTotal: roundMoney(p.amount_total.toString(), 4),
+        amountTotal: roundMoney(p.amount_total.toString(), 2),
       })),
       dailyExpenseRows: dailyExpenses.map((e) => ({
         day: e.day,
-        amountTotal: roundMoney(e.amount_total.toString(), 4),
+        amountTotal: roundMoney(e.amount_total.toString(), 2),
       })),
       paymentMix: payMixRows.map((p) => ({
         method: p.payment_method,
-        amount: roundMoney(p.total_amount.toString(), 4),
+        amount: roundMoney(p.total_amount.toString(), 2),
         count: Number(p.cnt),
       })),
       topProductSalesRows: topProductRows.map((p) => {
@@ -517,10 +517,10 @@ export class PrismaReportRepository implements ReportRepositoryPort {
           name: p.name,
           nameSecondary: p.name_secondary,
           baseUnitName: p.base_unit_name,
-          quantitySold: roundQuantity(p.qty_sold.toString(), 4),
-          grossRevenue: roundMoney(p.gross_amount.toString(), 4),
-          quantityReturned: retRow?.qty ?? "0.0000",
-          returnedRevenue: retRow?.amount ?? "0.0000",
+          quantitySold: roundQuantity(p.qty_sold.toString(), 1),
+          grossRevenue: roundMoney(p.gross_amount.toString(), 2),
+          quantityReturned: retRow?.qty ?? "0.0",
+          returnedRevenue: retRow?.amount ?? "0.00",
         };
       }),
       lowStockItems: lowStockRows.map((item) => ({
@@ -530,8 +530,8 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         sku: item.sku,
         name: item.name,
         nameSecondary: item.name_secondary,
-        quantityOnHand: roundQuantity(item.quantity_on_hand.toString(), 4),
-        reorderLevel: roundQuantity(item.reorder_level.toString(), 4),
+        quantityOnHand: roundQuantity(item.quantity_on_hand.toString(), 1),
+        reorderLevel: roundQuantity(item.reorder_level.toString(), 1),
       })),
       recentInvoices: recentInvoiceRows.map((inv) => ({
         id: inv.id,
@@ -539,8 +539,8 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         customerName: inv.customer_name,
         customerNameSecondary: inv.customer_name_secondary,
         issuedAt: inv.issued_at,
-        grandTotal: roundMoney(inv.grand_total.toString(), 4),
-        outstandingAmount: roundMoney(inv.outstanding_amount.toString(), 4),
+        grandTotal: roundMoney(inv.grand_total.toString(), 2),
+        outstandingAmount: roundMoney(inv.outstanding_amount.toString(), 2),
         status: inv.status,
       })),
     };
@@ -787,8 +787,8 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       productReturnRows.map((r) => [
         r.product_id,
         {
-          qty: roundQuantity(r.qty_ret.toString(), 4),
-          amount: roundMoney(r.ret_amount.toString(), 4),
+          qty: roundQuantity(r.qty_ret.toString(), 1),
+          amount: roundMoney(r.ret_amount.toString(), 2),
         },
       ]),
     );
@@ -802,36 +802,36 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       currencyScale: currencyInfo.currencyScale,
       liveInvoices: {
         invoiceCount: Number(live?.cnt ?? 0n),
-        subtotal: roundMoney(live?.subtotal.toString() ?? "0", 4),
-        discountTotal: roundMoney(live?.discount_total.toString() ?? "0", 4),
-        taxTotal: roundMoney(live?.tax_total.toString() ?? "0", 4),
-        grandTotal: roundMoney(live?.grand_total.toString() ?? "0", 4),
+        subtotal: roundMoney(live?.subtotal.toString() ?? "0", 2),
+        discountTotal: roundMoney(live?.discount_total.toString() ?? "0", 2),
+        taxTotal: roundMoney(live?.tax_total.toString() ?? "0", 2),
+        grandTotal: roundMoney(live?.grand_total.toString() ?? "0", 2),
       },
       historicalMigrated: {
         invoiceCount: Number(hist?.cnt ?? 0n),
-        grandTotal: roundMoney(hist?.grand_total.toString() ?? "0", 4),
-        outstandingAmount: roundMoney(hist?.outstanding_amount.toString() ?? "0", 4),
+        grandTotal: roundMoney(hist?.grand_total.toString() ?? "0", 2),
+        outstandingAmount: roundMoney(hist?.outstanding_amount.toString() ?? "0", 2),
       },
       returnsSummary: {
         returnCount: Number(ret?.cnt ?? 0n),
-        totalRefundAmount: roundMoney(ret?.total_refund.toString() ?? "0", 4),
-        taxRefundAmount: roundMoney(ret?.tax_refund.toString() ?? "0", 4),
+        totalRefundAmount: roundMoney(ret?.total_refund.toString() ?? "0", 2),
+        taxRefundAmount: roundMoney(ret?.tax_refund.toString() ?? "0", 2),
       },
-      grossCogs: roundMoney(grossCogsRows[0]?.gross_cogs.toString() ?? "0", 4),
-      returnedCogs: roundMoney(retCogsRows[0]?.returned_cogs.toString() ?? "0", 4),
+      grossCogs: roundMoney(grossCogsRows[0]?.gross_cogs.toString() ?? "0", 2),
+      returnedCogs: roundMoney(retCogsRows[0]?.returned_cogs.toString() ?? "0", 2),
       paymentsByMethod: payRows.map((p) => ({
         paymentMethod: p.payment_method,
         count: Number(p.cnt),
-        totalAmount: roundMoney(p.total_amount.toString(), 4),
+        totalAmount: roundMoney(p.total_amount.toString(), 2),
       })),
       dailySalesRows: dailySales.map((d) => ({
         day: d.day,
-        salesTotal: roundMoney(d.sales_total.toString(), 4),
+        salesTotal: roundMoney(d.sales_total.toString(), 2),
         invoiceCount: Number(d.cnt),
       })),
       dailyReturnRows: dailyReturns.map((r) => ({
         day: r.day,
-        returnsTotal: roundMoney(r.returns_total.toString(), 4),
+        returnsTotal: roundMoney(r.returns_total.toString(), 2),
       })),
       productSalesRows: productSoldRows.map((p) => {
         const retItem = retByProduct.get(p.product_id);
@@ -839,10 +839,10 @@ export class PrismaReportRepository implements ReportRepositoryPort {
           productId: p.product_id,
           sku: p.sku,
           productName: p.name,
-          baseQuantitySold: roundQuantity(p.qty_sold.toString(), 4),
-          grossAmount: roundMoney(p.gross_amount.toString(), 4),
-          baseQuantityReturned: retItem?.qty ?? "0.0000",
-          returnedAmount: retItem?.amount ?? "0.0000",
+          baseQuantitySold: roundQuantity(p.qty_sold.toString(), 1),
+          grossAmount: roundMoney(p.gross_amount.toString(), 2),
+          baseQuantityReturned: retItem?.qty ?? "0.0",
+          returnedAmount: retItem?.amount ?? "0.00",
         };
       }),
     };
@@ -967,8 +967,8 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       totalItems,
       summary: {
         totalSkus: totalItems,
-        totalQuantityOnHand: roundQuantity(agg?.total_qty.toString() ?? "0", 4),
-        totalInventoryValue: roundMoney(agg?.total_value.toString() ?? "0", 4),
+        totalQuantityOnHand: roundQuantity(agg?.total_qty.toString() ?? "0", 1),
+        totalInventoryValue: roundMoney(agg?.total_value.toString() ?? "0", 2),
         lowStockCount: Number(agg?.low_stock_cnt ?? 0n),
       },
       rows: rows.map((row) => ({
@@ -980,10 +980,10 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         productName: row.product_name,
         categoryName: row.category_name,
         baseUnitCode: row.base_unit_code,
-        quantityOnHand: roundQuantity(row.quantity_on_hand.toString(), 4),
-        reservedQuantity: roundQuantity(row.reserved_quantity.toString(), 4),
+        quantityOnHand: roundQuantity(row.quantity_on_hand.toString(), 1),
+        reservedQuantity: roundQuantity(row.reserved_quantity.toString(), 1),
         averageCost: roundMoney(row.average_cost.toString(), 4),
-        reorderLevel: roundQuantity(row.reorder_level.toString(), 4),
+        reorderLevel: roundQuantity(row.reorder_level.toString(), 1),
       })),
     };
   }
@@ -1035,10 +1035,10 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       customerCode: r.customer_code,
       customerName: r.customer_name,
       customerPhone: r.customer_phone,
-      creditLimit: r.credit_limit ? roundMoney(r.credit_limit.toString(), 4) : null,
+      creditLimit: r.credit_limit ? roundMoney(r.credit_limit.toString(), 2) : null,
       issuedAt: r.issued_at,
       dueAt: r.due_at,
-      outstandingAmount: roundMoney(r.outstanding_amount.toString(), 4),
+      outstandingAmount: roundMoney(r.outstanding_amount.toString(), 2),
     }));
   }
 
@@ -1085,7 +1085,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       paymentTermsDays: r.payment_terms_days,
       purchasedAt: r.purchased_at,
       dueAt: r.due_at,
-      outstandingAmount: roundMoney(r.outstanding_amount.toString(), 4),
+      outstandingAmount: roundMoney(r.outstanding_amount.toString(), 2),
     }));
   }
 
@@ -1194,16 +1194,16 @@ export class PrismaReportRepository implements ReportRepositoryPort {
     `;
 
     let postedCount = 0;
-    let totalAmount = "0.0000";
+    let totalAmount = "0.00";
     let voidedCount = 0;
-    let voidedTotal = "0.0000";
+    let voidedTotal = "0.00";
     for (const row of statusAgg) {
       if (row.status === "POSTED") {
         postedCount = Number(row.cnt);
-        totalAmount = roundMoney(row.total_amount.toString(), 4);
+        totalAmount = roundMoney(row.total_amount.toString(), 2);
       } else if (row.status === "VOIDED") {
         voidedCount = Number(row.cnt);
-        voidedTotal = roundMoney(row.total_amount.toString(), 4);
+        voidedTotal = roundMoney(row.total_amount.toString(), 2);
       }
     }
 
@@ -1218,19 +1218,19 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         categoryId: c.category_id,
         categoryName: c.category_name,
         expenseCount: Number(c.cnt),
-        totalAmount: roundMoney(c.total_amount.toString(), 4),
+        totalAmount: roundMoney(c.total_amount.toString(), 2),
       })),
       byBranch: branchRows.map((b) => ({
         branchId: b.branch_id,
         branchCode: b.branch_code,
         branchName: b.branch_name,
         expenseCount: Number(b.cnt),
-        totalAmount: roundMoney(b.total_amount.toString(), 4),
+        totalAmount: roundMoney(b.total_amount.toString(), 2),
       })),
       byMonth: monthRows.map((m) => ({
         month: m.month,
         expenseCount: Number(m.cnt),
-        totalAmount: roundMoney(m.total_amount.toString(), 4),
+        totalAmount: roundMoney(m.total_amount.toString(), 2),
       })),
     };
   }

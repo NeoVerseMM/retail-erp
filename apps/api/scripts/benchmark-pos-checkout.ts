@@ -15,6 +15,8 @@ loadEnv({ path: resolve(currentDir, "../.env") });
 
 // Run benchmark strictly over runtime NOBYPASSRLS credentials.
 delete process.env["DIRECT_DATABASE_URL"];
+delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
+delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
 
 interface HttpCallResult<T> {
   readonly ok: boolean;
@@ -169,22 +171,27 @@ async function provisionBenchmarkTenant(
   const slug = `bench-${index}-${suffix}`;
   const ownerEmail = `bench-${index}-${suffix}@example.local`;
 
-  const tenantCreate = await httpJson<{ id: string }>(baseUrl, "POST", "/api/v1/platform/tenants", {
-    token: platformToken,
-    body: {
-      slug,
-      name: `Benchmark Shop ${index} ${suffix}`,
-      defaultCurrency: "MMK",
-      currencyScale: 0,
-      timezone: "Asia/Yangon",
-      status: "ACTIVE",
-      planCode: "starter",
-      mainBranchName: `Benchmark Main ${index}`,
-      ownerEmail,
-      ownerFullName: `Benchmark Owner ${index}`,
-      ownerPassword: "TenantPassword#2026!",
+  const tenantCreate = await httpJson<{ id: string; domainCode: string }>(
+    baseUrl,
+    "POST",
+    "/api/v1/platform/tenants",
+    {
+      token: platformToken,
+      body: {
+        slug,
+        name: `Benchmark Shop ${index} ${suffix}`,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        mainBranchName: `Benchmark Main ${index}`,
+        ownerEmail,
+        ownerFullName: `Benchmark Owner ${index}`,
+        ownerPassword: "TenantPassword#2026!",
+      },
     },
-  });
+  );
   if (!tenantCreate.ok) {
     throw new Error(`Tenant ${index} bootstrap failed (${tenantCreate.status})`);
   }
@@ -195,6 +202,7 @@ async function provisionBenchmarkTenant(
     "/api/v1/auth/staff/login",
     {
       body: {
+        domainCode: tenantCreate.data.domainCode,
         email: ownerEmail,
         password: "TenantPassword#2026!",
         surface: "staff",
@@ -293,8 +301,10 @@ async function runPosCheckout(
 }
 
 async function runBenchmark(): Promise<void> {
-  if (!process.env["DATABASE_URL"]) {
-    throw new Error("DATABASE_URL (retail_erp_app) must be set.");
+  if (!process.env["PLATFORM_DATABASE_URL"] || !process.env["BUSINESS_DB_URL_DUWUNSTAR"]) {
+    throw new Error(
+      "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set.",
+    );
   }
 
   const tempDir = await mkdtemp(resolve(tmpdir(), "retail-erp-bench-"));
@@ -303,6 +313,8 @@ async function runBenchmark(): Promise<void> {
 
   const childEnv: NodeJS.ProcessEnv = { ...process.env };
   delete childEnv["DIRECT_DATABASE_URL"];
+  delete childEnv["PLATFORM_DIRECT_DATABASE_URL"];
+  delete childEnv["BUSINESS_DIRECT_DATABASE_URL"];
   childEnv["API_PORT"] = String(port);
   childEnv["PORT"] = String(port);
   childEnv["STORAGE_DRIVER"] = "local";

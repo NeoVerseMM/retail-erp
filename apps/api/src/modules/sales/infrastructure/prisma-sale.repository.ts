@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma-business/client.js";
 import type { DiscountTypeValue } from "../domain/sales-calculator.js";
 import type {
   ListSalesFilter,
@@ -223,14 +223,14 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       channel: row.channel,
       status: row.status,
       discountType: row.discount_type,
-      discountValue: row.discount_value ? new Prisma.Decimal(row.discount_value).toFixed(4) : null,
+      discountValue: row.discount_value ? new Prisma.Decimal(row.discount_value).toFixed(2) : null,
       discountReason: row.discount_reason,
       notes: row.notes,
       items: items.map((item) => ({
         productId: item.productId,
         unitId: item.unitId,
-        quantity: item.quantity.toFixed(4),
-        actualUnitPrice: item.actualUnitPrice.toFixed(4),
+        quantity: item.quantity.toFixed(1),
+        actualUnitPrice: item.actualUnitPrice.toFixed(2),
       })),
     };
   }
@@ -361,7 +361,7 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       soldAt: row.soldAt,
       cashierId: row.cashierId,
       discountType: row.discountType,
-      discountValue: row.discountValue ? row.discountValue.toFixed(4) : null,
+      discountValue: row.discountValue ? row.discountValue.toFixed(2) : null,
       discountReason: row.discountReason,
       notes: row.notes,
       invoiceId: linkedInvoice?.id ?? null,
@@ -375,11 +375,11 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
         productName: item.product.name,
         unitId: item.unitId,
         unitCode: item.unit.code,
-        quantity: item.quantity.toFixed(4),
-        conversionFactor: item.conversionFactor.toFixed(4),
-        catalogUnitPrice: item.catalogUnitPrice.toFixed(4),
-        actualUnitPrice: item.actualUnitPrice.toFixed(4),
-        lineTotal: item.lineTotal.toFixed(4),
+        quantity: item.quantity.toFixed(1),
+        conversionFactor: item.conversionFactor.toFixed(1),
+        catalogUnitPrice: item.catalogUnitPrice.toFixed(2),
+        actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        lineTotal: item.lineTotal.toFixed(2),
       })),
     };
   }

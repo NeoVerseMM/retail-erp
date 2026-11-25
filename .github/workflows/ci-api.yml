@@ -38,13 +38,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: retail_erp_test
+          POSTGRES_DB: postgres
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci_test_password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U postgres -d retail_erp_test"
+          --health-cmd="pg_isready -U postgres -d postgres"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
@@ -71,8 +71,10 @@ jobs:
         env:
           PGHOST: localhost
           PGUSER: postgres
-          PGDATABASE: retail_erp_test
+          POSTGRES_MAINTENANCE_DB: postgres
           PGPASSWORD: ci_test_password
+          PLATFORM_POSTGRES_DB: duwunstar_platform_test
+          BUSINESS_POSTGRES_DB: duwunstar_test
           RETAIL_ERP_MIGRATOR_PASSWORD: migrator_dev_only
           RETAIL_ERP_APP_PASSWORD: app_dev_only
           CREATE_SHADOW_DB: "false"
@@ -80,18 +82,19 @@ jobs:
           sudo apt-get update && sudo apt-get install -y postgresql-client
           bash infrastructure/database/init/01-init-roles-and-schemas.sh
 
-      - name: Validate Prisma schema & generate client
+      - name: Validate Prisma schemas & generate dual clients
         env:
-          DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/retail_erp_test
+          PLATFORM_DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstar_platform_test
+          BUSINESS_DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstar_test
         run: |
-          pnpm --filter @retail-erp/api exec prisma validate
-          if grep -qE '^\s*model\s+' apps/api/prisma/schema.prisma; then
-            pnpm --filter @retail-erp/api exec prisma generate
-          fi
+          pnpm --filter @retail-erp/api run prisma:validate
+          pnpm --filter @retail-erp/api run prisma:generate
 
       - name: Apply Prisma migrations and seed baseline (migrator role scoped to step)
         env:
-          DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/retail_erp_test
+          PLATFORM_DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstar_platform_test
+          BUSINESS_DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstar_test
+          DEFAULT_BUSINESS_DB_KEY: duwunstar
           MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-min-32-chars!!
           SEED_SUPERADMIN_TOTP_SECRET: JBSWY3DPEHPK3PXP
           SEED_ADMIN_PASSWORD: ${{ secrets.CI_SEED_ADMIN_PASSWORD || 'DevAdmin#2026!' }}
@@ -114,7 +117,9 @@ jobs:
 
       - name: Run unit tests (shared packages and API)
         env:
-          DATABASE_URL: postgresql://retail_erp_app:app_dev_only@localhost:5432/retail_erp_test
+          PLATFORM_DATABASE_URL: postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstar_platform_test
+          DEFAULT_BUSINESS_DB_KEY: duwunstar
+          BUSINESS_DB_URL_DUWUNSTAR: postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstar_test
           JWT_ACCESS_SECRET: ci-test-jwt-access-secret-min-32-chars!!
           MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-min-32-chars!!
         run: pnpm turbo run test --filter=@retail-erp/api...
@@ -122,7 +127,9 @@ jobs:
       - name: Run PostgreSQL RLS & tenant isolation integration tests (NOBYPASSRLS role only)
         env:
           NODE_ENV: test
-          DATABASE_URL: postgresql://retail_erp_app:app_dev_only@localhost:5432/retail_erp_test
+          PLATFORM_DATABASE_URL: postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstar_platform_test
+          DEFAULT_BUSINESS_DB_KEY: duwunstar
+          BUSINESS_DB_URL_DUWUNSTAR: postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstar_test
           JWT_ACCESS_SECRET: ci-test-jwt-access-secret-min-32-chars!!
           MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-min-32-chars!!
           SEED_SUPERADMIN_TOTP_SECRET: JBSWY3DPEHPK3PXP

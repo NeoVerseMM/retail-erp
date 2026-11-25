@@ -16,7 +16,6 @@ export type AuthSession = components["schemas"]["AuthSessionResponseDto"];
 export type StaffMembership = components["schemas"]["StaffMembershipDto"];
 export type UserPreferences = components["schemas"]["UserPreferencesDto"];
 export type UpdateUserPreferences = components["schemas"]["UpdateUserPreferencesDto"];
-export type ResetDemoWorkspaceDto = components["schemas"]["ResetDemoWorkspaceDto"];
 export type WorkspaceMode = components["schemas"]["AuthTenantDto"]["workspaceMode"];
 export type NavigationLayout = UserPreferences["navigationLayout"];
 export type ThemePreference = UserPreferences["themeMode"];
@@ -26,10 +25,8 @@ export type TableDensity = UserPreferences["tableDensity"];
 interface AuthContextValue {
   readonly session: AuthSession | null;
   readonly isLoading: boolean;
-  readonly login: (email: string, password: string) => Promise<AuthSession>;
-  readonly switchTenant: (tenantId: string) => Promise<AuthSession>;
+  readonly login: (domainCode: string, email: string, password: string) => Promise<AuthSession>;
   readonly applyRotatedSession: (nextSession: AuthSession) => void;
-  readonly resetDemoWorkspace: (input: ResetDemoWorkspaceDto) => Promise<AuthSession>;
   readonly applySessionPreferences: (preferences: UserPreferences) => void;
   readonly applyTenantProfile: (profile: TenantProfilePatch) => void;
   readonly applyUserProfile: (user: UserProfilePatch) => void;
@@ -112,9 +109,10 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   }, []);
 
   const login = useCallback(
-    async (email: string, password: string): Promise<AuthSession> => {
+    async (domainCode: string, email: string, password: string): Promise<AuthSession> => {
       const { data, error } = await apiClient.POST("/api/v1/auth/staff/login", {
         body: {
+          domainCode: domainCode.trim().toUpperCase(),
           email,
           password,
           surface: "staff",
@@ -122,39 +120,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       });
 
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Invalid email or password."));
-      }
-
-      applyRotatedSession(data);
-      return data;
-    },
-    [applyRotatedSession],
-  );
-
-  const switchTenant = useCallback(
-    async (tenantId: string): Promise<AuthSession> => {
-      const { data, error } = await apiClient.POST("/api/v1/auth/staff/switch-tenant", {
-        body: { tenantId },
-      });
-
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to switch shop."));
-      }
-
-      applyRotatedSession(data);
-      return data;
-    },
-    [applyRotatedSession],
-  );
-
-  const resetDemoWorkspace = useCallback(
-    async (input: ResetDemoWorkspaceDto): Promise<AuthSession> => {
-      const { data, error } = await apiClient.POST("/api/v1/settings/demo-workspace/reset", {
-        body: input,
-      });
-
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to reset workspace data."));
+        throw new Error(extractApiErrorMessage(error, "Invalid domain code, email, or password."));
       }
 
       applyRotatedSession(data);
@@ -192,9 +158,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         session,
         isLoading,
         login,
-        switchTenant,
         applyRotatedSession,
-        resetDemoWorkspace,
         applySessionPreferences,
         applyTenantProfile,
         applyUserProfile,

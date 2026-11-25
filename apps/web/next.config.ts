@@ -32,12 +32,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   agentRules: false,
-  allowedDevOrigins: [
-    "192.168.100.123",
-    "192.168.100.*",
-    "100.64.100.6",
-    "*.local",
-  ],
+  allowedDevOrigins: ["192.168.100.123", "192.168.100.*", "100.64.100.6", "*.local"],
   async headers() {
     const securityHeaders = [
       { key: "Content-Security-Policy", value: cspDirectives },
