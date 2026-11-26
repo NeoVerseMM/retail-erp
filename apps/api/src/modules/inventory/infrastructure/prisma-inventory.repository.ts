@@ -19,7 +19,14 @@ import type {
   ListStockAdjustmentsFilter,
   LockedInventoryProductState,
   StockAdjustmentRecord,
+  StockAdjustmentStatusValue,
 } from "../domain/inventory.repository.js";
+
+const STOCK_ADJUSTMENT_INCLUDE = {
+  branch: { select: { code: true, name: true, nameSecondary: true } },
+  product: { select: { sku: true, name: true, nameSecondary: true } },
+  unit: { select: { code: true } },
+} as const;
 
 function buildBranchWhere(
   branchId?: string,
@@ -241,46 +248,24 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       ...(branchWhere ? { branchId: branchWhere } : {}),
       ...(filter.productId ? { productId: filter.productId } : {}),
       ...(filter.reasonCode ? { reasonCode: filter.reasonCode } : {}),
+      ...(filter.status ? { status: filter.status } : {}),
     };
 
     const totalItems = await tx.stockAdjustment.count({ where });
     const rows = await tx.stockAdjustment.findMany({
       where,
-      include: {
-        branch: { select: { code: true, name: true, nameSecondary: true } },
-        product: { select: { sku: true, name: true, nameSecondary: true } },
-        unit: { select: { code: true } },
-      },
+      include: STOCK_ADJUSTMENT_INCLUDE,
       orderBy: [{ createdAt: filter.sortOrder === "asc" ? "asc" : "desc" }],
       skip: (filter.page - 1) * filter.limit,
       take: filter.limit,
     });
 
+    const userNames = await this.findPlatformUserNamesByIds(
+      rows.flatMap((row) => [row.createdById, row.approvedById, row.rejectedById]),
+    );
+
     return {
-      items: rows.map((row) => ({
-        id: row.id,
-        tenantId: row.tenantId,
-        branchId: row.branchId,
-        branchCode: row.branch.code,
-        branchName: row.branch.name,
-        branchNameSecondary: row.branch.nameSecondary,
-        productId: row.productId,
-        sku: row.product.sku,
-        productName: row.product.name,
-        productNameSecondary: row.product.nameSecondary,
-        adjustmentNumber: row.adjustmentNumber,
-        reasonCode: row.reasonCode,
-        unitId: row.unitId,
-        unitCode: row.unit?.code ?? null,
-        enteredQuantity: row.enteredQuantity ? row.enteredQuantity.toFixed(4) : null,
-        conversionFactor: row.conversionFactor ? row.conversionFactor.toFixed(6) : null,
-        quantityDelta: formatBaseQuantity(row.quantityDelta.toString()),
-        unitCost: row.unitCost?.toFixed(4) ?? null,
-        notes: row.notes,
-        approvedById: row.approvedById,
-        createdById: row.createdById,
-        createdAt: row.createdAt,
-      })),
+      items: rows.map((row) => this.mapAdjustment(row, userNames)),
       totalItems,
     };
   }
@@ -514,50 +499,196 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     readonly tenantId: string;
     readonly branchId: string;
     readonly productId: string;
-    readonly unitId: string;
+    readonly unitId: string | null;
+    readonly stockCountId?: string | null;
+    readonly stockCountLineId?: string | null;
     readonly adjustmentNumber: string;
     readonly reasonCode: StockAdjustmentRecord["reasonCode"];
-    readonly enteredQuantity: string;
-    readonly conversionFactor: string;
+    readonly status: StockAdjustmentStatusValue;
+    readonly enteredQuantity: string | null;
+    readonly conversionFactor: string | null;
     readonly quantityDelta: string;
     readonly unitCost: string | null;
     readonly notes: string | null;
     readonly approvedById: string | null;
+    readonly approvedAt: Date | null;
     readonly createdById: string;
   }): Promise<StockAdjustmentRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     const created = await tx.stockAdjustment.create({
-      data: input,
-      include: {
-        branch: { select: { code: true, name: true, nameSecondary: true } },
-        product: { select: { sku: true, name: true, nameSecondary: true } },
-        unit: { select: { code: true } },
+      data: {
+        id: input.id,
+        tenantId: input.tenantId,
+        branchId: input.branchId,
+        productId: input.productId,
+        unitId: input.unitId,
+        stockCountId: input.stockCountId ?? null,
+        stockCountLineId: input.stockCountLineId ?? null,
+        adjustmentNumber: input.adjustmentNumber,
+        reasonCode: input.reasonCode,
+        status: input.status,
+        enteredQuantity: input.enteredQuantity,
+        conversionFactor: input.conversionFactor,
+        quantityDelta: input.quantityDelta,
+        unitCost: input.unitCost,
+        notes: input.notes,
+        approvedById: input.approvedById,
+        approvedAt: input.approvedAt,
+        createdById: input.createdById,
       },
+      include: STOCK_ADJUSTMENT_INCLUDE,
     });
 
+    const userNames = await this.findPlatformUserNamesByIds([
+      created.createdById,
+      created.approvedById,
+      created.rejectedById,
+    ]);
+    return this.mapAdjustment(created, userNames);
+  }
+
+  async lockStockAdjustmentById(id: string): Promise<StockAdjustmentRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM business.stock_adjustments WHERE id = ${id}::uuid FOR UPDATE
+    `;
+    if (locked.length === 0) {
+      return null;
+    }
+    const row = await tx.stockAdjustment.findUnique({
+      where: { id },
+      include: STOCK_ADJUSTMENT_INCLUDE,
+    });
+    if (!row) {
+      return null;
+    }
+    const userNames = await this.findPlatformUserNamesByIds([
+      row.createdById,
+      row.approvedById,
+      row.rejectedById,
+    ]);
+    return this.mapAdjustment(row, userNames);
+  }
+
+  async updateStockAdjustmentDecision(input: {
+    readonly id: string;
+    readonly status: "APPROVED" | "REJECTED";
+    readonly actorId: string;
+    readonly decidedAt: Date;
+    readonly rejectionReason?: string | null;
+  }): Promise<StockAdjustmentRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const updated = await tx.stockAdjustment.update({
+      where: { id: input.id },
+      data:
+        input.status === "APPROVED"
+          ? {
+              status: "APPROVED",
+              approvedById: input.actorId,
+              approvedAt: input.decidedAt,
+              rejectedById: null,
+              rejectedAt: null,
+              rejectionReason: null,
+            }
+          : {
+              status: "REJECTED",
+              rejectedById: input.actorId,
+              rejectedAt: input.decidedAt,
+              rejectionReason: input.rejectionReason ?? "Rejected",
+              approvedById: null,
+              approvedAt: null,
+            },
+      include: STOCK_ADJUSTMENT_INCLUDE,
+    });
+
+    const userNames = await this.findPlatformUserNamesByIds([
+      updated.createdById,
+      updated.approvedById,
+      updated.rejectedById,
+    ]);
+    return this.mapAdjustment(updated, userNames);
+  }
+
+  async findPlatformUserNamesByIds(
+    userIds: readonly (string | null | undefined)[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const unique = [
+      ...new Set(userIds.filter((v): v is string => typeof v === "string" && v.length > 0)),
+    ];
+    if (unique.length === 0) {
+      return new Map();
+    }
+    const platform = this.unitOfWork.getPlatformClient();
+    const users = await platform.user.findMany({
+      where: { id: { in: unique } },
+      select: { id: true, fullName: true },
+    });
+    return new Map(users.map((u) => [u.id, u.fullName]));
+  }
+
+  private mapAdjustment(
+    row: {
+      id: string;
+      tenantId: string;
+      branchId: string;
+      branch: { code: string; name: string; nameSecondary: string | null };
+      productId: string;
+      product: { sku: string; name: string; nameSecondary: string | null };
+      unit: { code: string } | null;
+      stockCountId: string | null;
+      stockCountLineId: string | null;
+      adjustmentNumber: string;
+      reasonCode: StockAdjustmentRecord["reasonCode"];
+      status: StockAdjustmentStatusValue;
+      unitId: string | null;
+      enteredQuantity: Prisma.Decimal | null;
+      conversionFactor: Prisma.Decimal | null;
+      quantityDelta: Prisma.Decimal;
+      unitCost: Prisma.Decimal | null;
+      notes: string | null;
+      approvedById: string | null;
+      approvedAt: Date | null;
+      rejectedById: string | null;
+      rejectedAt: Date | null;
+      rejectionReason: string | null;
+      createdById: string;
+      createdAt: Date;
+    },
+    userNames: ReadonlyMap<string, string>,
+  ): StockAdjustmentRecord {
     return {
-      id: created.id,
-      tenantId: created.tenantId,
-      branchId: created.branchId,
-      branchCode: created.branch.code,
-      branchName: created.branch.name,
-      branchNameSecondary: created.branch.nameSecondary,
-      productId: created.productId,
-      sku: created.product.sku,
-      productName: created.product.name,
-      productNameSecondary: created.product.nameSecondary,
-      adjustmentNumber: created.adjustmentNumber,
-      reasonCode: created.reasonCode,
-      unitId: created.unitId,
-      unitCode: created.unit?.code ?? null,
-      enteredQuantity: created.enteredQuantity ? created.enteredQuantity.toFixed(4) : null,
-      conversionFactor: created.conversionFactor ? created.conversionFactor.toFixed(6) : null,
-      quantityDelta: formatBaseQuantity(created.quantityDelta.toString()),
-      unitCost: created.unitCost?.toFixed(4) ?? null,
-      notes: created.notes,
-      approvedById: created.approvedById,
-      createdById: created.createdById,
-      createdAt: created.createdAt,
+      id: row.id,
+      tenantId: row.tenantId,
+      branchId: row.branchId,
+      branchCode: row.branch.code,
+      branchName: row.branch.name,
+      branchNameSecondary: row.branch.nameSecondary,
+      productId: row.productId,
+      sku: row.product.sku,
+      productName: row.product.name,
+      productNameSecondary: row.product.nameSecondary,
+      stockCountId: row.stockCountId,
+      stockCountLineId: row.stockCountLineId,
+      adjustmentNumber: row.adjustmentNumber,
+      reasonCode: row.reasonCode,
+      status: row.status,
+      unitId: row.unitId,
+      unitCode: row.unit?.code ?? null,
+      enteredQuantity: row.enteredQuantity ? row.enteredQuantity.toFixed(4) : null,
+      conversionFactor: row.conversionFactor ? row.conversionFactor.toFixed(6) : null,
+      quantityDelta: formatBaseQuantity(row.quantityDelta.toString()),
+      unitCost: row.unitCost?.toFixed(4) ?? null,
+      notes: row.notes,
+      approvedById: row.approvedById,
+      approvedByName: row.approvedById ? (userNames.get(row.approvedById) ?? null) : null,
+      approvedAt: row.approvedAt,
+      rejectedById: row.rejectedById,
+      rejectedByName: row.rejectedById ? (userNames.get(row.rejectedById) ?? null) : null,
+      rejectedAt: row.rejectedAt,
+      rejectionReason: row.rejectionReason,
+      createdById: row.createdById,
+      createdByName: userNames.get(row.createdById) ?? null,
+      createdAt: row.createdAt,
     };
   }
 

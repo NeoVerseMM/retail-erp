@@ -10,7 +10,15 @@ import {
   toDecimal,
 } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpDown, Boxes, PackageX, Sliders, Wallet } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpDown,
+  Boxes,
+  ClipboardCheck,
+  PackageX,
+  Sliders,
+  Wallet,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, type FormEvent } from "react";
 import {
@@ -30,6 +38,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { StockAdjustmentsTab } from "@/features/inventory/stock-adjustments-tab";
+import { StockCountsTab } from "@/features/inventory/stock-counts-tab";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -45,7 +55,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type AdjustmentReason = "OPENING" | "COUNT_CORRECTION" | "DAMAGE" | "SHRINKAGE";
-type InventoryTab = "balances" | "movements";
+type InventoryTab = "balances" | "movements" | "adjustments" | "counts";
 type StockBandFilter = "all" | "normal" | "low" | "out";
 
 function parseStockBandParam(raw: string | null): StockBandFilter {
@@ -131,6 +141,9 @@ function AdminInventoryContent({
 
   const canRead = hasPermission("inventory.read");
   const canAdjust = hasPermission("inventory.adjust");
+  const canApproveAdjust = hasPermission("inventory.adjust.approve");
+  const canCount = hasPermission("inventory.count");
+  const canManageCounts = hasPermission("inventory.count.manage");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -271,6 +284,28 @@ function AdminInventoryContent({
     },
   });
 
+  const pendingAdjustmentsQuery = useQuery({
+    queryKey: ["stock-adjustments-pending-count", branchFilter],
+    enabled: canRead,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/stock-adjustments", {
+        params: {
+          query: {
+            page: 1,
+            limit: 1,
+            sortOrder: "desc",
+            status: "PENDING_APPROVAL",
+            ...(branchFilter ? { branchId: branchFilter } : {}),
+          },
+        },
+      });
+      if (error || !data) {
+        return 0;
+      }
+      return data.meta.totalItems;
+    },
+  });
+
   const adjustMutation = useMutation({
     mutationFn: async () => {
       const trimmedDelta = quantityDelta.trim();
@@ -291,6 +326,7 @@ function AdminInventoryContent({
           quantityDelta: trimmedDelta,
           ...(unitCost.trim() ? { unitCost: unitCost.trim() } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
+          submitForApproval: !canApproveAdjust,
         },
       });
       if (error || !data) {
@@ -304,11 +340,19 @@ function AdminInventoryContent({
       setNotes("");
       setAdjustDrawerOpen(false);
       setFeedbackError(null);
-      const message = `Recorded ${created.adjustmentNumber} (${formatQuantityDisplay(created.quantityDelta, quantityScale)} ${created.sku}).`;
+      const message =
+        created.status === "PENDING_APPROVAL"
+          ? `Submitted ${created.adjustmentNumber} (${formatQuantityDisplay(created.quantityDelta, quantityScale)} ${created.sku}) for manager approval.`
+          : `Recorded ${created.adjustmentNumber} (${formatQuantityDisplay(created.quantityDelta, quantityScale)} ${created.sku}).`;
       setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "success" });
+      pushToast({
+        title: message,
+        variant: created.status === "PENDING_APPROVAL" ? "info" : "success",
+      });
       void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory-movements"] });
+      void queryClient.invalidateQueries({ queryKey: ["stock-adjustments"] });
+      void queryClient.invalidateQueries({ queryKey: ["stock-adjustments-pending-count"] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
     },
     onError: (err) => {
@@ -518,7 +562,7 @@ function AdminInventoryContent({
               onClick={() => setActiveTab("balances")}
               className="erp-tab"
             >
-              <span>Stock Balances</span>
+              <span>{t.inventoryOps.tabBalances}</span>
               <span className="ml-1.5 text-[11px] font-medium opacity-75 tabular-nums">
                 ({totalBranchSkus})
               </span>
@@ -531,12 +575,39 @@ function AdminInventoryContent({
               className="erp-tab flex items-center gap-1.5"
             >
               <ArrowUpDown className="size-3.5" aria-hidden="true" />
-              <span>Movement Ledger</span>
+              <span>{t.inventoryOps.tabMovements}</span>
               {movementsMeta ? (
                 <span className="text-[11px] font-medium opacity-75 tabular-nums">
                   ({movementsMeta.totalItems})
                 </span>
               ) : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="inv-tab-adjustments"
+              aria-selected={activeTab === "adjustments"}
+              onClick={() => setActiveTab("adjustments")}
+              className="erp-tab flex items-center gap-1.5"
+            >
+              <Sliders className="size-3.5" aria-hidden="true" />
+              <span>{t.inventoryOps.tabAdjustments}</span>
+              {(pendingAdjustmentsQuery.data ?? 0) > 0 ? (
+                <span className="rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+                  {pendingAdjustmentsQuery.data}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="inv-tab-counts"
+              aria-selected={activeTab === "counts"}
+              onClick={() => setActiveTab("counts")}
+              className="erp-tab flex items-center gap-1.5"
+            >
+              <ClipboardCheck className="size-3.5" aria-hidden="true" />
+              <span>{t.inventoryOps.tabStockCounts}</span>
             </button>
           </div>
 
@@ -620,7 +691,7 @@ function AdminInventoryContent({
               </div>
             }
           />
-        ) : (
+        ) : activeTab === "movements" ? (
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {MOVEMENT_TYPE_FILTERS.map((opt) => (
@@ -655,10 +726,30 @@ function AdminInventoryContent({
               {movementsMeta?.totalItems ?? movements.length} ledger entries
             </p>
           </div>
-        )}
+        ) : null}
 
         <CardContent className="p-0">
-          {activeTab === "balances" ? (
+          {activeTab === "adjustments" ? (
+            <StockAdjustmentsTab
+              branchFilter={branchFilter}
+              canApprove={canApproveAdjust}
+              quantityScale={quantityScale}
+              currencyScale={currencyScale}
+              currency={currency}
+            />
+          ) : activeTab === "counts" ? (
+            <StockCountsTab
+              branchFilter={branchFilter}
+              activeBranches={activeBranches}
+              defaultBranchId={effectiveAdjBranchId}
+              canCount={canCount}
+              canManage={canManageCounts}
+              canApprove={canApproveAdjust}
+              quantityScale={quantityScale}
+              currencyScale={currencyScale}
+              currency={currency}
+            />
+          ) : activeTab === "balances" ? (
             <>
               <h2 id="stock-balances-heading" className="sr-only">
                 Stock Balances
@@ -1034,7 +1125,9 @@ function AdminInventoryContent({
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-[var(--text-muted)]">
-              Positive additions require a unit cost; movement writes are atomic.
+              {canApproveAdjust
+                ? "Positive additions require a unit cost; movement writes are atomic."
+                : t.inventoryOps.submitForApprovalNote}
             </span>
             <div className="flex items-center gap-2">
               <Button type="button" variant="ghost" onClick={() => setAdjustDrawerOpen(false)}>
@@ -1045,7 +1138,11 @@ function AdminInventoryContent({
                 form="inventory-adjust-form"
                 disabled={adjustMutation.isPending}
               >
-                {adjustMutation.isPending ? "Posting..." : "Submit Adjustment"}
+                {adjustMutation.isPending
+                  ? "Posting..."
+                  : canApproveAdjust
+                    ? "Submit Adjustment"
+                    : "Submit for Approval"}
               </Button>
             </div>
           </div>

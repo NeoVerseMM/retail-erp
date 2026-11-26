@@ -812,4 +812,27 @@ export const enDictionary: ErpDictionary = {
       other: "Additional Permissions",
     },
   },
+  inventoryOps: {
+    tabBalances: "Stock Balances",
+    tabMovements: "Movement Ledger",
+    tabAdjustments: "Adjustments & Approvals",
+    tabStockCounts: "Physical Stock Counts",
+    adjustApprove: "Approve & Post",
+    adjustReject: "Reject",
+    submitForApprovalNote:
+      "Submitted adjustments enter the manager approval queue before modifying branch stock.",
+    startStockCount: "New Stock Count",
+    blindCountBadge: "Blind Count",
+    blindMaskedBanner:
+      "Blind count mode is active: system balances and variances remain hidden until manager review.",
+    recountRequestedBanner:
+      "Recount requested: verify and re-enter physical shelf quantities for flagged items.",
+    cycleSuggestionsTitle: "Priority Cycle Count Suggestions",
+    cycleSuggestionsDesc:
+      "Prioritized across high stock value, fast movement, recent mismatches, and overdue counts.",
+    submitCount: "Submit for Manager Review",
+    requestRecount: "Request Recount",
+    approveCount: "Approve & Post Variances",
+    cancelCount: "Cancel Session",
+  },
 };

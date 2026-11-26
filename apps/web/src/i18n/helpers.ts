@@ -62,6 +62,22 @@ const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }
   LOW_STOCK: { EN: "Low Stock", MY: "လက်ကျန်နည်း" },
   OUT_OF_STOCK: { EN: "Out of Stock", MY: "လက်ကျန်ပြတ်" },
   FAILED: { EN: "Failed", MY: "မအောင်မြင်ပါ" },
+  PENDING_APPROVAL: { EN: "Pending Approval", MY: "အတည်ပြုရန် စောင့်ဆိုင်း" },
+  APPROVED: { EN: "Approved", MY: "အတည်ပြုပြီး" },
+  REJECTED: { EN: "Rejected", MY: "ငြင်းပယ်ပြီး" },
+  IN_PROGRESS: { EN: "In Progress", MY: "ရေတွက်နေဆဲ" },
+  SUBMITTED: { EN: "Submitted for Review", MY: "စစ်ဆေးရန် တင်ပြပြီး" },
+  COUNTED: { EN: "Counted", MY: "ရေတွက်ပြီး" },
+  RECOUNT_REQUIRED: { EN: "Recount Required", MY: "ပြန်လည်ရေတွက်ရန်" },
+  ADJUSTED: { EN: "Adjusted", MY: "ညှိနှိုင်းပြီး" },
+  SKIPPED: { EN: "Skipped", MY: "ကျော်လွှားထားသည်" },
+  FULL: { EN: "Full Count", MY: "ဆိုင်လုံးကျွတ် ရေတွက်" },
+  CYCLE: { EN: "Cycle Count", MY: "အလှည့်ကျ ရေတွက်" },
+  CATEGORY: { EN: "Category Count", MY: "အမျိုးအစားအလိုက်" },
+  SPOT: { EN: "Spot Count", MY: "ကွက်ကြား ရေတွက်" },
+  COUNT_CORRECTION: { EN: "Count Correction", MY: "ရေတွက်မှု ပြင်ဆင်ချက်" },
+  DAMAGE: { EN: "Damage", MY: "ပျက်စီး" },
+  SHRINKAGE: { EN: "Shrinkage", MY: "ပျောက်ဆုံး / လျော့နည်း" },
 };
 
 export function getDictionary(locale: AppLocale): ErpDictionary {

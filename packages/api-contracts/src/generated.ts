@@ -1434,8 +1434,196 @@ export interface paths {
     /** List stock adjustments and opening balances */
     get: operations["InventoryController_listStockAdjustments_v1"];
     put?: never;
-    /** Create an idempotent stock adjustment or opening stock balance */
+    /** Create an idempotent stock adjustment (immediately approved for managers, or queued PENDING_APPROVAL) */
     post: operations["InventoryController_createStockAdjustment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-adjustments/{id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve a pending stock adjustment and post stock movement */
+    post: operations["InventoryController_approveStockAdjustment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-adjustments/{id}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reject a pending stock adjustment with a mandatory reason */
+    post: operations["InventoryController_rejectStockAdjustment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts/suggestions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Rank branch SKUs for priority cycle counting (high value, fast moving, frequent mismatch, overdue) */
+    get: operations["StockCountsController_getSuggestions_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List stock count sessions with blind-masking when active */
+    get: operations["StockCountsController_listStockCounts_v1"];
+    put?: never;
+    /** Create a FULL, CYCLE, CATEGORY, or SPOT physical stock count session */
+    post: operations["StockCountsController_createStockCount_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get physical stock count session summary */
+    get: operations["StockCountsController_getStockCountDetail_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts/{id}/lines": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List searchable/paginated lines and recount attempts for a stock count */
+    get: operations["StockCountsController_listStockCountLines_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts/{id}/lines/{lineId}/count": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record a physical shelf count entry on a stock count line */
+    post: operations["StockCountsController_recordLineCount_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts/{id}/submit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Submit counted lines for manager variance review */
+    post: operations["StockCountsController_submitStockCount_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts/{id}/recount": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Flag one or more lines for mandatory recounting */
+    post: operations["StockCountsController_requestRecount_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts/{id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve submitted stock count and post variance adjustments to ledger */
+    post: operations["StockCountsController_approveStockCount_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/stock-counts/{id}/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancel an unapproved stock count session without altering stock */
+    post: operations["StockCountsController_cancelStockCount_v1"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4713,10 +4901,16 @@ export interface components {
       /** @example THW Electrical Wire 2.5mm */
       productName: string;
       productNameSecondary?: string | null;
+      /** Format: uuid */
+      stockCountId?: string | null;
+      /** Format: uuid */
+      stockCountLineId?: string | null;
       /** @example ADJ-2026-00001 */
       adjustmentNumber: string;
       /** @enum {string} */
       reasonCode: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
+      /** @enum {string} */
+      status: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
       /** Format: uuid */
       unitId?: string | null;
       /** @example YRD */
@@ -4732,8 +4926,18 @@ export interface components {
       notes?: string | null;
       /** Format: uuid */
       approvedById?: string | null;
+      approvedByName?: string | null;
+      /** Format: date-time */
+      approvedAt?: string | null;
+      /** Format: uuid */
+      rejectedById?: string | null;
+      rejectedByName?: string | null;
+      /** Format: date-time */
+      rejectedAt?: string | null;
+      rejectionReason?: string | null;
       /** Format: uuid */
       createdById: string;
+      createdByName?: string | null;
       /** Format: date-time */
       createdAt: string;
     };
@@ -4765,6 +4969,206 @@ export interface components {
       unitCost?: string | null;
       /** @example Opening shelf stock count */
       notes?: string | null;
+      /**
+       * @description Force PENDING_APPROVAL even when caller holds inventory.adjust.approve.
+       * @default false
+       */
+      submitForApproval: boolean;
+    };
+    RejectStockAdjustmentDto: {
+      /** @example Incorrect count unit; please recount shelf B */
+      reason: string;
+    };
+    CycleCountCandidateDto: {
+      /** Format: uuid */
+      productId: string;
+      sku: string;
+      name: string;
+      nameSecondary?: string | null;
+      categoryName?: string | null;
+      baseUnitCode: string;
+      quantityOnHand: string;
+      averageCost: string;
+      stockValue: string;
+      movementCount30d: number;
+      mismatchCount90d: number;
+      /** Format: date-time */
+      lastCountedAt?: string | null;
+      daysSinceLastCount?: number | null;
+      priorityScore: number;
+      priorityReasons: ("HIGH_VALUE" | "FAST_MOVING" | "FREQUENT_MISMATCH" | "OVERDUE_COUNT")[];
+    };
+    StockCountSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      branchNameSecondary?: string | null;
+      /** @example SC-2026-00001 */
+      countNumber: string;
+      /** @enum {string} */
+      countType: "FULL" | "CYCLE" | "CATEGORY" | "SPOT";
+      /** @enum {string} */
+      status: "IN_PROGRESS" | "SUBMITTED" | "APPROVED" | "CANCELLED";
+      isBlind: boolean;
+      blindMasked: boolean;
+      /** Format: uuid */
+      categoryId?: string | null;
+      categoryName?: string | null;
+      title?: string | null;
+      notes?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      createdByName?: string | null;
+      /** Format: uuid */
+      submittedById?: string | null;
+      submittedByName?: string | null;
+      /** Format: date-time */
+      submittedAt?: string | null;
+      /** Format: uuid */
+      approvedById?: string | null;
+      approvedByName?: string | null;
+      /** Format: date-time */
+      approvedAt?: string | null;
+      approvalNotes?: string | null;
+      /** Format: uuid */
+      cancelledById?: string | null;
+      /** Format: date-time */
+      cancelledAt?: string | null;
+      cancelReason?: string | null;
+      totalLines: number;
+      pendingLines: number;
+      countedLines: number;
+      recountLines: number;
+      skippedLines: number;
+      adjustedLines: number;
+      varianceLines?: number | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedStockCountsResponseDto: {
+      data: components["schemas"]["StockCountSummaryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    CreateStockCountDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** @enum {string} */
+      countType: "FULL" | "CYCLE" | "CATEGORY" | "SPOT";
+      /** @default true */
+      isBlind: boolean;
+      /** Format: uuid */
+      categoryId?: string;
+      productIds?: string[];
+      /** @default 50 */
+      cycleLimit: number;
+      title?: string | null;
+      notes?: string | null;
+    };
+    StockCountUnitOptionDto: {
+      /** Format: uuid */
+      unitId: string;
+      unitCode: string;
+      unitName: string;
+      allowsDecimal: boolean;
+      factorToBase: string;
+      isBaseUnit: boolean;
+    };
+    StockCountEntryDto: {
+      /** Format: uuid */
+      id: string;
+      attemptNumber: number;
+      /** Format: uuid */
+      unitId: string;
+      unitCode: string;
+      enteredQuantity: string;
+      conversionFactor: string;
+      countedBaseQuantity: string;
+      systemQuantityAtCount?: string | null;
+      varianceBaseQuantity?: string | null;
+      /** Format: uuid */
+      countedById: string;
+      countedByName?: string | null;
+      notes?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    StockCountLineItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      stockCountId: string;
+      /** Format: uuid */
+      productId: string;
+      sku: string;
+      productName: string;
+      productNameSecondary?: string | null;
+      categoryName?: string | null;
+      /** Format: uuid */
+      baseUnitId: string;
+      baseUnitCode: string;
+      baseUnitAllowsDecimal: boolean;
+      /** @enum {string} */
+      status: "PENDING" | "COUNTED" | "RECOUNT_REQUIRED" | "SKIPPED" | "ADJUSTED";
+      systemQuantitySnapshot?: string | null;
+      liveQuantityOnHand?: string | null;
+      hasStockChangedSinceCount: boolean;
+      unitCostSnapshot?: string | null;
+      /** Format: uuid */
+      countedUnitId?: string | null;
+      countedUnitCode?: string | null;
+      enteredQuantity?: string | null;
+      conversionFactor?: string | null;
+      countedBaseQuantity?: string | null;
+      varianceBaseQuantity?: string | null;
+      varianceValue?: string | null;
+      recountCount: number;
+      recountReason?: string | null;
+      /** Format: uuid */
+      countedById?: string | null;
+      countedByName?: string | null;
+      /** Format: date-time */
+      countedAt?: string | null;
+      notes?: string | null;
+      availableUnits: components["schemas"]["StockCountUnitOptionDto"][];
+      entries: components["schemas"]["StockCountEntryDto"][];
+    };
+    PaginatedStockCountLinesResponseDto: {
+      data: components["schemas"]["StockCountLineItemDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    RecordStockCountLineDto: {
+      /** Format: uuid */
+      unitId?: string;
+      /**
+       * @description Non-negative counted quantity (max 4 decimals)
+       * @example 3.2500
+       */
+      enteredQuantity: string;
+      notes?: string | null;
+    };
+    SubmitStockCountDto: {
+      /** @default false */
+      skipUncounted: boolean;
+    };
+    RequestStockCountRecountDto: {
+      lineIds: string[];
+      /** @example Large variance on wire rolls; recount shelf A2 */
+      reason: string;
+    };
+    ApproveStockCountDto: {
+      notes?: string | null;
+      skipLineIds?: string[];
+    };
+    CancelStockCountDto: {
+      /** @example Count cancelled before shift end */
+      reason: string;
     };
     SupplierItemDto: {
       /** Format: uuid */
@@ -10589,6 +10993,7 @@ export interface operations {
         branchId?: string;
         productId?: string;
         reasonCode?: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
+        status?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
       };
       header?: never;
       path?: never;
@@ -10628,6 +11033,524 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StockAdjustmentItemDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InventoryController_approveStockAdjustment_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockAdjustmentItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InventoryController_rejectStockAdjustment_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RejectStockAdjustmentDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockAdjustmentItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_getSuggestions_v1: {
+    parameters: {
+      query: {
+        branchId: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CycleCountCandidateDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_listStockCounts_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        status?: "IN_PROGRESS" | "SUBMITTED" | "APPROVED" | "CANCELLED";
+        countType?: "FULL" | "CYCLE" | "CATEGORY" | "SPOT";
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedStockCountsResponseDto"];
+        };
+      };
+    };
+  };
+  StockCountsController_createStockCount_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateStockCountDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockCountSummaryDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_getStockCountDetail_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockCountSummaryDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_listStockCountLines_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        search?: string;
+        status?: "PENDING" | "COUNTED" | "RECOUNT_REQUIRED" | "SKIPPED" | "ADJUSTED";
+        onlyWithVariance?: boolean;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedStockCountLinesResponseDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_recordLineCount_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        lineId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordStockCountLineDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockCountLineItemDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_submitStockCount_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SubmitStockCountDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockCountSummaryDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_requestRecount_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RequestStockCountRecountDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockCountSummaryDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_approveStockCount_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApproveStockCountDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockCountSummaryDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  StockCountsController_cancelStockCount_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CancelStockCountDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StockCountSummaryDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
         };
       };
       409: {

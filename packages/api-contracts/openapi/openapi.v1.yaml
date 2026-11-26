@@ -3993,6 +3993,15 @@ paths:
               - SHRINKAGE
               - COUNT_CORRECTION
               - OPENING
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING_APPROVAL
+              - APPROVED
+              - REJECTED
       responses:
         "200":
           description: ""
@@ -4041,9 +4050,593 @@ paths:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
       security:
         - bearer: []
-      summary: Create an idempotent stock adjustment or opening stock balance
+      summary: Create an idempotent stock adjustment (immediately approved for
+        managers, or queued PENDING_APPROVAL)
       tags:
         - Inventory & Stock Control
+  /api/v1/stock-adjustments/{id}/approve:
+    post:
+      operationId: InventoryController_approveStockAdjustment_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockAdjustmentItemDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Approve a pending stock adjustment and post stock movement
+      tags:
+        - Inventory & Stock Control
+  /api/v1/stock-adjustments/{id}/reject:
+    post:
+      operationId: InventoryController_rejectStockAdjustment_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectStockAdjustmentDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockAdjustmentItemDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Reject a pending stock adjustment with a mandatory reason
+      tags:
+        - Inventory & Stock Control
+  /api/v1/stock-counts/suggestions:
+    get:
+      operationId: StockCountsController_getSuggestions_v1
+      parameters:
+        - name: branchId
+          required: true
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 200
+            default: 50
+            type: number
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CycleCountCandidateDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Rank branch SKUs for priority cycle counting (high value, fast moving,
+        frequent mismatch, overdue)
+      tags:
+        - Inventory & Stock Counts
+  /api/v1/stock-counts:
+    get:
+      operationId: StockCountsController_listStockCounts_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - IN_PROGRESS
+              - SUBMITTED
+              - APPROVED
+              - CANCELLED
+        - name: countType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - FULL
+              - CYCLE
+              - CATEGORY
+              - SPOT
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 120
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedStockCountsResponseDto"
+      security:
+        - bearer: []
+      summary: List stock count sessions with blind-masking when active
+      tags:
+        - Inventory & Stock Counts
+    post:
+      operationId: StockCountsController_createStockCount_v1
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStockCountDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountSummaryDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Create a FULL, CYCLE, CATEGORY, or SPOT physical stock count session
+      tags:
+        - Inventory & Stock Counts
+  /api/v1/stock-counts/{id}:
+    get:
+      operationId: StockCountsController_getStockCountDetail_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountSummaryDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get physical stock count session summary
+      tags:
+        - Inventory & Stock Counts
+  /api/v1/stock-counts/{id}/lines:
+    get:
+      operationId: StockCountsController_listStockCountLines_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 120
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - COUNTED
+              - RECOUNT_REQUIRED
+              - SKIPPED
+              - ADJUSTED
+        - name: onlyWithVariance
+          required: false
+          in: query
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedStockCountLinesResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List searchable/paginated lines and recount attempts for a stock count
+      tags:
+        - Inventory & Stock Counts
+  /api/v1/stock-counts/{id}/lines/{lineId}/count:
+    post:
+      operationId: StockCountsController_recordLineCount_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: lineId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordStockCountLineDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountLineItemDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Record a physical shelf count entry on a stock count line
+      tags:
+        - Inventory & Stock Counts
+  /api/v1/stock-counts/{id}/submit:
+    post:
+      operationId: StockCountsController_submitStockCount_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitStockCountDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountSummaryDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Submit counted lines for manager variance review
+      tags:
+        - Inventory & Stock Counts
+  /api/v1/stock-counts/{id}/recount:
+    post:
+      operationId: StockCountsController_requestRecount_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestStockCountRecountDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountSummaryDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Flag one or more lines for mandatory recounting
+      tags:
+        - Inventory & Stock Counts
+  /api/v1/stock-counts/{id}/approve:
+    post:
+      operationId: StockCountsController_approveStockCount_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveStockCountDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountSummaryDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Approve submitted stock count and post variance adjustments to ledger
+      tags:
+        - Inventory & Stock Counts
+  /api/v1/stock-counts/{id}/cancel:
+    post:
+      operationId: StockCountsController_cancelStockCount_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelStockCountDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockCountSummaryDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Cancel an unapproved stock count session without altering stock
+      tags:
+        - Inventory & Stock Counts
   /api/v1/suppliers:
     get:
       operationId: SuppliersController_listSuppliers_v1
@@ -12601,6 +13194,16 @@ components:
           type:
             - string
             - "null"
+        stockCountId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        stockCountLineId:
+          type:
+            - string
+            - "null"
+          format: uuid
         adjustmentNumber:
           type: string
           example: ADJ-2026-00001
@@ -12610,6 +13213,12 @@ components:
             - SHRINKAGE
             - COUNT_CORRECTION
             - OPENING
+          type: string
+        status:
+          enum:
+            - PENDING_APPROVAL
+            - APPROVED
+            - REJECTED
           type: string
         unitId:
           type:
@@ -12648,9 +13257,40 @@ components:
             - string
             - "null"
           format: uuid
+        approvedByName:
+          type:
+            - string
+            - "null"
+        approvedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        rejectedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        rejectedByName:
+          type:
+            - string
+            - "null"
+        rejectedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        rejectionReason:
+          type:
+            - string
+            - "null"
         createdById:
           type: string
           format: uuid
+        createdByName:
+          type:
+            - string
+            - "null"
         createdAt:
           type: string
           format: date-time
@@ -12665,6 +13305,7 @@ components:
         - productName
         - adjustmentNumber
         - reasonCode
+        - status
         - quantityDelta
         - createdById
         - createdAt
@@ -12712,11 +13353,568 @@ components:
             - "null"
           maxLength: 1000
           example: Opening shelf stock count
+        submitForApproval:
+          type: boolean
+          default: false
+          description: Force PENDING_APPROVAL even when caller holds
+            inventory.adjust.approve.
       required:
         - branchId
         - productId
         - reasonCode
         - quantityDelta
+    RejectStockAdjustmentDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+          example: Incorrect count unit; please recount shelf B
+      required:
+        - reason
+    CycleCountCandidateDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        nameSecondary:
+          type:
+            - string
+            - "null"
+        categoryName:
+          type:
+            - string
+            - "null"
+        baseUnitCode:
+          type: string
+        quantityOnHand:
+          type: string
+        averageCost:
+          type: string
+        stockValue:
+          type: string
+        movementCount30d:
+          type: number
+        mismatchCount90d:
+          type: number
+        lastCountedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        daysSinceLastCount:
+          type:
+            - number
+            - "null"
+        priorityScore:
+          type: number
+        priorityReasons:
+          type: array
+          items:
+            type: string
+            enum:
+              - HIGH_VALUE
+              - FAST_MOVING
+              - FREQUENT_MISMATCH
+              - OVERDUE_COUNT
+      required:
+        - productId
+        - sku
+        - name
+        - baseUnitCode
+        - quantityOnHand
+        - averageCost
+        - stockValue
+        - movementCount30d
+        - mismatchCount90d
+        - priorityScore
+        - priorityReasons
+    StockCountSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+        branchName:
+          type: string
+        branchNameSecondary:
+          type:
+            - string
+            - "null"
+        countNumber:
+          type: string
+          example: SC-2026-00001
+        countType:
+          enum: &a15
+            - FULL
+            - CYCLE
+            - CATEGORY
+            - SPOT
+          type: string
+        status:
+          enum:
+            - IN_PROGRESS
+            - SUBMITTED
+            - APPROVED
+            - CANCELLED
+          type: string
+        isBlind:
+          type: boolean
+        blindMasked:
+          type: boolean
+        categoryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        categoryName:
+          type:
+            - string
+            - "null"
+        title:
+          type:
+            - string
+            - "null"
+        notes:
+          type:
+            - string
+            - "null"
+        createdById:
+          type: string
+          format: uuid
+        createdByName:
+          type:
+            - string
+            - "null"
+        submittedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        submittedByName:
+          type:
+            - string
+            - "null"
+        submittedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        approvedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        approvedByName:
+          type:
+            - string
+            - "null"
+        approvedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        approvalNotes:
+          type:
+            - string
+            - "null"
+        cancelledById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        cancelledAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        cancelReason:
+          type:
+            - string
+            - "null"
+        totalLines:
+          type: number
+        pendingLines:
+          type: number
+        countedLines:
+          type: number
+        recountLines:
+          type: number
+        skippedLines:
+          type: number
+        adjustedLines:
+          type: number
+        varianceLines:
+          type:
+            - number
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - branchId
+        - branchCode
+        - branchName
+        - countNumber
+        - countType
+        - status
+        - isBlind
+        - blindMasked
+        - createdById
+        - totalLines
+        - pendingLines
+        - countedLines
+        - recountLines
+        - skippedLines
+        - adjustedLines
+        - createdAt
+        - updatedAt
+    PaginatedStockCountsResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCountSummaryDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
+    CreateStockCountDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        countType:
+          enum: *a15
+          type: string
+        isBlind:
+          type: boolean
+          default: true
+        categoryId:
+          type: string
+          format: uuid
+        productIds:
+          maxItems: 500
+          type: array
+          items:
+            type: string
+            format: uuid
+        cycleLimit:
+          type: number
+          minimum: 1
+          maximum: 500
+          default: 50
+        title:
+          type:
+            - string
+            - "null"
+          maxLength: 160
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+      required:
+        - branchId
+        - countType
+    StockCountUnitOptionDto:
+      type: object
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        unitCode:
+          type: string
+        unitName:
+          type: string
+        allowsDecimal:
+          type: boolean
+        factorToBase:
+          type: string
+        isBaseUnit:
+          type: boolean
+      required:
+        - unitId
+        - unitCode
+        - unitName
+        - allowsDecimal
+        - factorToBase
+        - isBaseUnit
+    StockCountEntryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        attemptNumber:
+          type: number
+        unitId:
+          type: string
+          format: uuid
+        unitCode:
+          type: string
+        enteredQuantity:
+          type: string
+        conversionFactor:
+          type: string
+        countedBaseQuantity:
+          type: string
+        systemQuantityAtCount:
+          type:
+            - string
+            - "null"
+        varianceBaseQuantity:
+          type:
+            - string
+            - "null"
+        countedById:
+          type: string
+          format: uuid
+        countedByName:
+          type:
+            - string
+            - "null"
+        notes:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - attemptNumber
+        - unitId
+        - unitCode
+        - enteredQuantity
+        - conversionFactor
+        - countedBaseQuantity
+        - countedById
+        - createdAt
+    StockCountLineItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        stockCountId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        productName:
+          type: string
+        productNameSecondary:
+          type:
+            - string
+            - "null"
+        categoryName:
+          type:
+            - string
+            - "null"
+        baseUnitId:
+          type: string
+          format: uuid
+        baseUnitCode:
+          type: string
+        baseUnitAllowsDecimal:
+          type: boolean
+        status:
+          enum:
+            - PENDING
+            - COUNTED
+            - RECOUNT_REQUIRED
+            - SKIPPED
+            - ADJUSTED
+          type: string
+        systemQuantitySnapshot:
+          type:
+            - string
+            - "null"
+        liveQuantityOnHand:
+          type:
+            - string
+            - "null"
+        hasStockChangedSinceCount:
+          type: boolean
+        unitCostSnapshot:
+          type:
+            - string
+            - "null"
+        countedUnitId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        countedUnitCode:
+          type:
+            - string
+            - "null"
+        enteredQuantity:
+          type:
+            - string
+            - "null"
+        conversionFactor:
+          type:
+            - string
+            - "null"
+        countedBaseQuantity:
+          type:
+            - string
+            - "null"
+        varianceBaseQuantity:
+          type:
+            - string
+            - "null"
+        varianceValue:
+          type:
+            - string
+            - "null"
+        recountCount:
+          type: number
+        recountReason:
+          type:
+            - string
+            - "null"
+        countedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        countedByName:
+          type:
+            - string
+            - "null"
+        countedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        notes:
+          type:
+            - string
+            - "null"
+        availableUnits:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCountUnitOptionDto"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCountEntryDto"
+      required:
+        - id
+        - stockCountId
+        - productId
+        - sku
+        - productName
+        - baseUnitId
+        - baseUnitCode
+        - baseUnitAllowsDecimal
+        - status
+        - hasStockChangedSinceCount
+        - recountCount
+        - availableUnits
+        - entries
+    PaginatedStockCountLinesResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCountLineItemDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
+    RecordStockCountLineDto:
+      type: object
+      properties:
+        unitId:
+          type: string
+          format: uuid
+        enteredQuantity:
+          type: string
+          example: "3.2500"
+          description: Non-negative counted quantity (max 4 decimals)
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+      required:
+        - enteredQuantity
+    SubmitStockCountDto:
+      type: object
+      properties:
+        skipUncounted:
+          type: boolean
+          default: false
+    RequestStockCountRecountDto:
+      type: object
+      properties:
+        lineIds:
+          minItems: 1
+          maxItems: 200
+          type: array
+          items:
+            type: string
+            format: uuid
+        reason:
+          type: string
+          maxLength: 1000
+          example: Large variance on wire rolls; recount shelf A2
+      required:
+        - lineIds
+        - reason
+    ApproveStockCountDto:
+      type: object
+      properties:
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        skipLineIds:
+          maxItems: 500
+          type: array
+          items:
+            type: string
+            format: uuid
+    CancelStockCountDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+          example: Count cancelled before shift end
+      required:
+        - reason
     SupplierItemDto:
       type: object
       properties:
@@ -13039,7 +14237,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a15
+          enum: &a16
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -13462,7 +14660,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: &a16
+          enum: &a17
             - CASH
             - MMQR
             - KPAY
@@ -13662,7 +14860,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a15
+          enum: *a16
           type: string
         purchasedAt:
           type: string
@@ -13866,7 +15064,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: *a16
+          enum: *a17
           type: string
         amount:
           type: string
@@ -14050,7 +15248,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a17
+          enum: &a18
             - CASH
             - MMQR
             - KPAY
@@ -14172,7 +15370,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a17
+          enum: *a18
           type: string
           example: CASH
         amount:
@@ -14258,7 +15456,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a18
+          enum: &a19
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -14327,7 +15525,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a18
+          enum: *a19
           type: string
         minEligibleAmount:
           type: string
@@ -14472,10 +15670,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a17
+          enum: *a18
           type: string
         paymentStatus:
-          enum: &a19
+          enum: &a20
             - POSTED
             - REVERSED
           type: string
@@ -14588,10 +15786,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a17
+          enum: *a18
           type: string
         paymentStatus:
-          enum: *a19
+          enum: *a20
           type: string
         branchId:
           type: string
@@ -14771,13 +15969,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a21
+          enum: &a22
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a22
+          enum: &a23
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -14873,7 +16071,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a20
+          enum: &a21
             - FIXED
             - PERCENTAGE
           type: string
@@ -15040,7 +16238,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a20
+          enum: *a21
           type: string
         discountValue:
           type: string
@@ -15116,7 +16314,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a23
+          enum: &a24
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -15171,10 +16369,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a21
+          enum: *a22
           type: string
         status:
-          enum: *a22
+          enum: *a23
           type: string
         issuedAt:
           type: string
@@ -15365,7 +16563,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a17
+          enum: *a18
           type: string
           example: CASH
         amount:
@@ -15511,7 +16709,7 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a23
+          enum: *a24
           type: string
         refundPaymentMethod:
           type:
@@ -15598,7 +16796,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a23
+          enum: *a24
           type: string
           example: CREDIT_NOTE
         refundPaymentMethod:
@@ -15957,7 +17155,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a24
+          enum: &a25
             - POS
             - BACKOFFICE
           type: string
@@ -16052,7 +17250,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a24
+          enum: *a25
           type: string
         invoiceDiscount:
           anyOf:
@@ -16107,7 +17305,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a24
+          enum: *a25
           type: string
         dueAt:
           type:
@@ -16159,7 +17357,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a25
+          enum: &a26
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -16190,7 +17388,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a25
+          enum: *a26
           type: string
         attachmentId:
           type:

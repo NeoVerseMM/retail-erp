@@ -19,7 +19,11 @@ import {
   assertBranchAccess,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
-import { ValidationDomainError } from "../../../common/domain/domain-error.js";
+import {
+  ConflictDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
@@ -33,6 +37,7 @@ import {
   type InventoryRepositoryPort,
   type StockAdjustmentReasonValue,
   type StockAdjustmentRecord,
+  type StockAdjustmentStatusValue,
 } from "../domain/inventory.repository.js";
 import { InventoryFacade } from "./inventory.facade.js";
 
@@ -47,8 +52,11 @@ export interface StockAdjustmentResponsePayload {
   readonly sku: string;
   readonly productName: string;
   readonly productNameSecondary: string | null;
+  readonly stockCountId: string | null;
+  readonly stockCountLineId: string | null;
   readonly adjustmentNumber: string;
   readonly reasonCode: StockAdjustmentReasonValue;
+  readonly status: StockAdjustmentStatusValue;
   readonly unitId: string | null;
   readonly unitCode: string | null;
   readonly enteredQuantity: string | null;
@@ -57,11 +65,18 @@ export interface StockAdjustmentResponsePayload {
   readonly unitCost: string | null;
   readonly notes: string | null;
   readonly approvedById: string | null;
+  readonly approvedByName: string | null;
+  readonly approvedAt: string | null;
+  readonly rejectedById: string | null;
+  readonly rejectedByName: string | null;
+  readonly rejectedAt: string | null;
+  readonly rejectionReason: string | null;
   readonly createdById: string;
+  readonly createdByName: string | null;
   readonly createdAt: string;
 }
 
-function serializeAdjustment(record: StockAdjustmentRecord): StockAdjustmentResponsePayload {
+export function serializeAdjustment(record: StockAdjustmentRecord): StockAdjustmentResponsePayload {
   return {
     id: record.id,
     tenantId: record.tenantId,
@@ -73,8 +88,11 @@ function serializeAdjustment(record: StockAdjustmentRecord): StockAdjustmentResp
     sku: record.sku,
     productName: record.productName,
     productNameSecondary: record.productNameSecondary,
+    stockCountId: record.stockCountId,
+    stockCountLineId: record.stockCountLineId,
     adjustmentNumber: record.adjustmentNumber,
     reasonCode: record.reasonCode,
+    status: record.status,
     unitId: record.unitId,
     unitCode: record.unitCode,
     enteredQuantity: record.enteredQuantity,
@@ -83,7 +101,14 @@ function serializeAdjustment(record: StockAdjustmentRecord): StockAdjustmentResp
     unitCost: record.unitCost,
     notes: record.notes,
     approvedById: record.approvedById,
+    approvedByName: record.approvedByName,
+    approvedAt: record.approvedAt ? record.approvedAt.toISOString() : null,
+    rejectedById: record.rejectedById,
+    rejectedByName: record.rejectedByName,
+    rejectedAt: record.rejectedAt ? record.rejectedAt.toISOString() : null,
+    rejectionReason: record.rejectionReason,
     createdById: record.createdById,
+    createdByName: record.createdByName,
     createdAt: record.createdAt.toISOString(),
   };
 }
@@ -166,6 +191,7 @@ export class InventoryService {
       readonly branchId?: string;
       readonly productId?: string;
       readonly reasonCode?: StockAdjustmentReasonValue;
+      readonly status?: StockAdjustmentStatusValue;
     },
   ) {
     const branchScope = resolveScopedBranchFilter(principal, query.branchId);
@@ -177,6 +203,7 @@ export class InventoryService {
         ...branchScope,
         productId: query.productId,
         reasonCode: query.reasonCode,
+        status: query.status,
       });
       return {
         data: result.items,
@@ -196,9 +223,13 @@ export class InventoryService {
       readonly quantityDelta: string;
       readonly unitCost?: string | null;
       readonly notes?: string | null;
+      readonly submitForApproval?: boolean;
     },
   ): Promise<IdempotentExecutionResult<StockAdjustmentResponsePayload>> {
     assertBranchAccess(principal, input.branchId);
+    const canApproveImmediately =
+      principal.permissions.includes("inventory.adjust.approve") &&
+      input.submitForApproval !== true;
 
     return this.unitOfWork.runInTenantTransaction(principal, () =>
       this.idempotencyPort.executeIdempotent({
@@ -261,20 +292,28 @@ export class InventoryService {
           const normalizedBaseDelta = formatBaseQuantity(baseQtyDelta);
           const normalizedEnteredQty = unitQtyDelta.toFixed(4);
           const normalizedFactor = toDecimal(unitResolution.factorToBase).toFixed(6);
+          const now = new Date();
 
-          // Lock inventory -> products inside InventoryFacade BEFORE acquiring number_sequences lock
-          const movementResult = await this.inventoryFacade.applyStockMovementInCurrentTx({
-            tenantId: principal.tenantId,
-            branchId: input.branchId,
-            productId: input.productId,
-            movementType: input.reasonCode === "OPENING" ? "OPENING_BALANCE" : "ADJUSTMENT",
-            quantityDelta: normalizedBaseDelta,
-            unitCost: baseUnitCost ?? "0.0000",
-            updateWac: isInbound,
-            referenceType: "STOCK_ADJUSTMENT",
-            referenceId: adjustmentId,
-            actorId: principal.actorId,
-          });
+          let balanceAfter: string | null = null;
+          let averageCostAfter: string | null = null;
+
+          if (canApproveImmediately) {
+            // Lock inventory -> products inside InventoryFacade BEFORE acquiring number_sequences lock
+            const movementResult = await this.inventoryFacade.applyStockMovementInCurrentTx({
+              tenantId: principal.tenantId,
+              branchId: input.branchId,
+              productId: input.productId,
+              movementType: input.reasonCode === "OPENING" ? "OPENING_BALANCE" : "ADJUSTMENT",
+              quantityDelta: normalizedBaseDelta,
+              unitCost: baseUnitCost ?? "0.0000",
+              updateWac: isInbound,
+              referenceType: "STOCK_ADJUSTMENT",
+              referenceId: adjustmentId,
+              actorId: principal.actorId,
+            });
+            balanceAfter = movementResult.balanceAfter;
+            averageCostAfter = movementResult.averageCostAfter;
+          }
 
           const adjustmentNumber = await this.numberSequencePort.nextSequenceNumber(
             principal.tenantId,
@@ -290,12 +329,14 @@ export class InventoryService {
             unitId: unitResolution.selectedUnitId,
             adjustmentNumber,
             reasonCode: input.reasonCode,
+            status: canApproveImmediately ? "APPROVED" : "PENDING_APPROVAL",
             enteredQuantity: normalizedEnteredQty,
             conversionFactor: normalizedFactor,
             quantityDelta: normalizedBaseDelta,
             unitCost: baseUnitCost,
             notes: input.notes?.trim() ? input.notes.trim() : null,
-            approvedById: principal.actorId,
+            approvedById: canApproveImmediately ? principal.actorId : null,
+            approvedAt: canApproveImmediately ? now : null,
             createdById: principal.actorId,
           });
 
@@ -303,7 +344,9 @@ export class InventoryService {
             tenantId: principal.tenantId,
             actorId: principal.actorId,
             actorType: "STAFF",
-            action: "STOCK_ADJUSTMENT_CREATED",
+            action: canApproveImmediately
+              ? "STOCK_ADJUSTMENT_CREATED"
+              : "STOCK_ADJUSTMENT_SUBMITTED",
             entityType: "STOCK_ADJUSTMENT",
             entityId: adjustment.id,
             newValues: {
@@ -311,10 +354,11 @@ export class InventoryService {
               branchId: adjustment.branchId,
               productId: adjustment.productId,
               reasonCode: adjustment.reasonCode,
+              status: adjustment.status,
               quantityDelta: adjustment.quantityDelta,
               unitCost: adjustment.unitCost,
-              balanceAfter: movementResult.balanceAfter,
-              averageCostAfter: movementResult.averageCostAfter,
+              ...(balanceAfter !== null ? { balanceAfter } : {}),
+              ...(averageCostAfter !== null ? { averageCostAfter } : {}),
             },
             requestId: principal.requestId,
           });
@@ -323,5 +367,143 @@ export class InventoryService {
         },
       }),
     );
+  }
+
+  async approveStockAdjustment(
+    principal: StaffTenantContext,
+    idempotencyKey: string,
+    adjustmentId: string,
+  ): Promise<IdempotentExecutionResult<StockAdjustmentResponsePayload>> {
+    return this.unitOfWork.runInTenantTransaction(principal, () =>
+      this.idempotencyPort.executeIdempotent({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        endpoint: `POST /api/v1/stock-adjustments/${adjustmentId}/approve`,
+        idempotencyKey,
+        payload: { adjustmentId },
+        successStatusCode: 200,
+        work: async () => {
+          const existing = await this.inventoryRepo.lockStockAdjustmentById(adjustmentId);
+          if (!existing) {
+            throw new NotFoundDomainError(
+              `Stock adjustment "${adjustmentId}" was not found.`,
+              "STOCK_ADJUSTMENT_NOT_FOUND",
+            );
+          }
+
+          assertBranchAccess(principal, existing.branchId);
+
+          if (existing.status !== "PENDING_APPROVAL") {
+            throw new ConflictDomainError(
+              `Stock adjustment "${existing.adjustmentNumber}" is already ${existing.status}.`,
+              "STOCK_ADJUSTMENT_NOT_PENDING",
+            );
+          }
+
+          const deltaDecimal = toDecimal(existing.quantityDelta);
+          const isInbound = deltaDecimal.gt(0);
+
+          const movementResult = await this.inventoryFacade.applyStockMovementInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: existing.branchId,
+            productId: existing.productId,
+            movementType: existing.reasonCode === "OPENING" ? "OPENING_BALANCE" : "ADJUSTMENT",
+            quantityDelta: existing.quantityDelta,
+            unitCost: existing.unitCost ?? "0.0000",
+            updateWac: isInbound,
+            referenceType: "STOCK_ADJUSTMENT",
+            referenceId: existing.id,
+            actorId: principal.actorId,
+          });
+
+          const decidedAt = new Date();
+          const updated = await this.inventoryRepo.updateStockAdjustmentDecision({
+            id: existing.id,
+            status: "APPROVED",
+            actorId: principal.actorId,
+            decidedAt,
+          });
+
+          await this.auditLogsFacade.recordInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            actorType: "STAFF",
+            action: "STOCK_ADJUSTMENT_APPROVED",
+            entityType: "STOCK_ADJUSTMENT",
+            entityId: updated.id,
+            oldValues: { status: existing.status },
+            newValues: {
+              status: updated.status,
+              approvedById: updated.approvedById,
+              balanceAfter: movementResult.balanceAfter,
+              averageCostAfter: movementResult.averageCostAfter,
+            },
+            requestId: principal.requestId,
+          });
+
+          return serializeAdjustment(updated);
+        },
+      }),
+    );
+  }
+
+  async rejectStockAdjustment(
+    principal: StaffTenantContext,
+    adjustmentId: string,
+    reason: string,
+  ): Promise<StockAdjustmentResponsePayload> {
+    const trimmedReason = reason.trim();
+    if (!trimmedReason) {
+      throw new ValidationDomainError(
+        "A rejection reason is required when rejecting a stock adjustment.",
+        "REJECTION_REASON_REQUIRED",
+      );
+    }
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.inventoryRepo.lockStockAdjustmentById(adjustmentId);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Stock adjustment "${adjustmentId}" was not found.`,
+          "STOCK_ADJUSTMENT_NOT_FOUND",
+        );
+      }
+
+      assertBranchAccess(principal, existing.branchId);
+
+      if (existing.status !== "PENDING_APPROVAL") {
+        throw new ConflictDomainError(
+          `Stock adjustment "${existing.adjustmentNumber}" is already ${existing.status}.`,
+          "STOCK_ADJUSTMENT_NOT_PENDING",
+        );
+      }
+
+      const decidedAt = new Date();
+      const updated = await this.inventoryRepo.updateStockAdjustmentDecision({
+        id: existing.id,
+        status: "REJECTED",
+        actorId: principal.actorId,
+        decidedAt,
+        rejectionReason: trimmedReason,
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "STOCK_ADJUSTMENT_REJECTED",
+        entityType: "STOCK_ADJUSTMENT",
+        entityId: updated.id,
+        oldValues: { status: existing.status },
+        newValues: {
+          status: updated.status,
+          rejectedById: updated.rejectedById,
+          rejectionReason: updated.rejectionReason,
+        },
+        requestId: principal.requestId,
+      });
+
+      return serializeAdjustment(updated);
+    });
   }
 }

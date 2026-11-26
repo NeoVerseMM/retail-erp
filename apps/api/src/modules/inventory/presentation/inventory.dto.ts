@@ -9,10 +9,17 @@ import {
 import type {
   InventoryMovementTypeValue,
   StockAdjustmentReasonValue,
+  StockAdjustmentStatusValue,
 } from "../domain/inventory.repository.js";
 
 const SIGNED_QUANTITY_PATTERN = SIGNED_QUANTITY_INPUT_PATTERN;
 const NON_NEGATIVE_COST_PATTERN = COST_INPUT_PATTERN;
+
+const ADJUSTMENT_STATUSES: readonly StockAdjustmentStatusValue[] = [
+  "PENDING_APPROVAL",
+  "APPROVED",
+  "REJECTED",
+];
 
 const MOVEMENT_TYPES: readonly InventoryMovementTypeValue[] = [
   "PURCHASE_IN",
@@ -88,6 +95,11 @@ export class ListStockAdjustmentsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(ADJUSTMENT_REASONS)
   readonly reasonCode?: StockAdjustmentReasonValue;
+
+  @ApiPropertyOptional({ enum: ADJUSTMENT_STATUSES })
+  @IsOptional()
+  @IsIn(ADJUSTMENT_STATUSES)
+  readonly status?: StockAdjustmentStatusValue;
 }
 
 export class CreateStockAdjustmentDto {
@@ -138,6 +150,22 @@ export class CreateStockAdjustmentDto {
   @IsString()
   @MaxLength(1000)
   readonly notes?: string | null;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: false,
+    description: "Force PENDING_APPROVAL even when caller holds inventory.adjust.approve.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly submitForApproval?: boolean;
+}
+
+export class RejectStockAdjustmentDto {
+  @ApiProperty({ example: "Incorrect count unit; please recount shelf B" })
+  @IsString()
+  @MaxLength(1000)
+  readonly reason!: string;
 }
 
 export class InventoryBalanceItemDto {
@@ -302,11 +330,20 @@ export class StockAdjustmentItemDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly productNameSecondary?: string | null;
 
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly stockCountId!: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly stockCountLineId!: string | null;
+
   @ApiProperty({ example: "ADJ-2026-00001" })
   readonly adjustmentNumber!: string;
 
   @ApiProperty({ enum: ADJUSTMENT_REASONS })
   readonly reasonCode!: StockAdjustmentReasonValue;
+
+  @ApiProperty({ enum: ADJUSTMENT_STATUSES })
+  readonly status!: StockAdjustmentStatusValue;
 
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   readonly unitId!: string | null;
@@ -332,8 +369,29 @@ export class StockAdjustmentItemDto {
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   readonly approvedById!: string | null;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly approvedByName!: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly approvedAt!: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly rejectedById!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly rejectedByName!: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly rejectedAt!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly rejectionReason!: string | null;
+
   @ApiProperty({ format: "uuid" })
   readonly createdById!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly createdByName!: string | null;
 
   @ApiProperty({ format: "date-time" })
   readonly createdAt!: string;

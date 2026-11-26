@@ -1,10 +1,22 @@
-import { Body, Controller, Get, Post, Query, Req, Res } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -21,7 +33,7 @@ import {
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import { extractRequiredIdempotencyKey } from "../../../common/presentation/idempotency.helper.js";
-import { InventoryService } from "../application/inventory.service.js";
+import { InventoryService, serializeAdjustment } from "../application/inventory.service.js";
 import {
   CreateStockAdjustmentDto,
   ListInventoryMovementsQueryDto,
@@ -30,6 +42,7 @@ import {
   PaginatedInventoryMovementsResponseDto,
   PaginatedInventoryResponseDto,
   PaginatedStockAdjustmentsResponseDto,
+  RejectStockAdjustmentDto,
   StockAdjustmentItemDto,
 } from "./inventory.dto.js";
 
@@ -90,17 +103,17 @@ export class InventoryController {
   ): Promise<PaginatedStockAdjustmentsResponseDto> {
     const result = await this.inventoryService.listStockAdjustments(principal, query);
     return {
-      data: result.data.map((row) => ({
-        ...row,
-        createdAt: row.createdAt.toISOString(),
-      })),
+      data: result.data.map(serializeAdjustment),
       meta: result.meta,
     };
   }
 
   @Post("stock-adjustments")
   @RequirePermissions("inventory.adjust")
-  @ApiOperation({ summary: "Create an idempotent stock adjustment or opening stock balance" })
+  @ApiOperation({
+    summary:
+      "Create an idempotent stock adjustment (immediately approved for managers, or queued PENDING_APPROVAL)",
+  })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
   @ApiCreatedResponse({ type: StockAdjustmentItemDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
@@ -119,5 +132,46 @@ export class InventoryController {
     );
     res.status(result.statusCode);
     return result.data;
+  }
+
+  @Post("stock-adjustments/:id/approve")
+  @HttpCode(200)
+  @RequirePermissions("inventory.adjust.approve")
+  @ApiOperation({ summary: "Approve a pending stock adjustment and post stock movement" })
+  @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiOkResponse({ type: StockAdjustmentItemDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async approveStockAdjustment(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Req() req: RequestWithContext,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StockAdjustmentItemDto> {
+    const idempotencyKey = extractRequiredIdempotencyKey(req);
+    const result = await this.inventoryService.approveStockAdjustment(
+      principal,
+      idempotencyKey,
+      id,
+    );
+    res.status(result.statusCode);
+    return result.data;
+  }
+
+  @Post("stock-adjustments/:id/reject")
+  @HttpCode(200)
+  @RequirePermissions("inventory.adjust.approve")
+  @ApiOperation({ summary: "Reject a pending stock adjustment with a mandatory reason" })
+  @ApiOkResponse({ type: StockAdjustmentItemDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async rejectStockAdjustment(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: RejectStockAdjustmentDto,
+  ): Promise<StockAdjustmentItemDto> {
+    return this.inventoryService.rejectStockAdjustment(principal, id, body.reason);
   }
 }

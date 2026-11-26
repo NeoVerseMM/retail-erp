@@ -334,6 +334,42 @@ enum DailyClosingStatus {
   @@schema("business")
 }
 
+enum StockAdjustmentStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+
+  @@schema("business")
+}
+
+enum StockCountType {
+  FULL
+  CYCLE
+  CATEGORY
+  SPOT
+
+  @@schema("business")
+}
+
+enum StockCountStatus {
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  CANCELLED
+
+  @@schema("business")
+}
+
+enum StockCountLineStatus {
+  PENDING
+  COUNTED
+  RECOUNT_REQUIRED
+  SKIPPED
+  ADJUSTED
+
+  @@schema("business")
+}
+
 // =============================================================================
 // Business Tables (48 tables — all tenant-scoped with FORCE ROW LEVEL SECURITY)
 // =============================================================================
@@ -373,6 +409,7 @@ model Branch {
   cashMovements             CashMovement[]
   managerApprovals          ManagerApproval[]
   dailyClosings             DailyClosing[]
+  stockCounts               StockCount[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -657,9 +694,10 @@ model Category {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  parent   Category?  @relation("CategoryTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
-  children Category[] @relation("CategoryTree")
-  products Product[]
+  parent      Category?    @relation("CategoryTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
+  children    Category[]   @relation("CategoryTree")
+  products    Product[]
+  stockCounts StockCount[]
 
   @@unique([tenantId, id])
   @@index([tenantId, parentId])
@@ -704,8 +742,11 @@ model Unit {
   purchaseReturnItems PurchaseReturnItem[]
   saleItems           SaleItem[]
   invoiceItems        InvoiceItem[]
-  salesReturnItems    SalesReturnItem[]
-  stockAdjustments    StockAdjustment[]
+  salesReturnItems       SalesReturnItem[]
+  stockAdjustments       StockAdjustment[]
+  stockCountBaseLines    StockCountLine[]        @relation("StockCountLineBaseUnit")
+  stockCountCountedLines StockCountLine[]        @relation("StockCountLineCountedUnit")
+  stockCountEntries      StockCountEntry[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -744,6 +785,7 @@ model Product {
   inventoryBalances   Inventory[]
   inventoryMovements  InventoryMovement[]
   stockAdjustments    StockAdjustment[]
+  stockCountLines     StockCountLine[]
   purchaseItems       PurchaseItem[]
   goodsReceiptItems   GoodsReceiptItem[]
   purchaseReturnItems PurchaseReturnItem[]
@@ -834,26 +876,139 @@ model StockAdjustment {
   branchId         String                @map("branch_id") @db.Uuid
   productId        String                @map("product_id") @db.Uuid
   unitId           String?               @map("unit_id") @db.Uuid
+  stockCountId     String?               @map("stock_count_id") @db.Uuid
+  stockCountLineId String?               @map("stock_count_line_id") @db.Uuid
   adjustmentNumber String                @map("adjustment_number") @db.VarChar(64)
   reasonCode       StockAdjustmentReason @map("reason_code")
+  status           StockAdjustmentStatus @default(APPROVED)
   enteredQuantity  Decimal?              @map("entered_quantity") @db.Decimal(22, 4)
   conversionFactor Decimal?              @map("conversion_factor") @db.Decimal(24, 6)
   quantityDelta    Decimal               @map("quantity_delta") @db.Decimal(28, 10)
   unitCost         Decimal?              @map("unit_cost") @db.Decimal(18, 4)
   notes            String?               @db.Text
   approvedById     String?               @map("approved_by_id") @db.Uuid
+  approvedAt       DateTime?             @map("approved_at") @db.Timestamptz(6)
+  rejectedById     String?               @map("rejected_by_id") @db.Uuid
+  rejectedAt       DateTime?             @map("rejected_at") @db.Timestamptz(6)
+  rejectionReason  String?               @map("rejection_reason") @db.Text
   createdById      String                @map("created_by_id") @db.Uuid
   createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  branch  Branch  @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  product Product @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
-  unit    Unit?   @relation(fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict)
+  branch         Branch          @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  product        Product         @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  unit           Unit?           @relation(fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict)
+  stockCount     StockCount?     @relation(fields: [tenantId, stockCountId], references: [tenantId, id], onDelete: Restrict)
+  stockCountLine StockCountLine? @relation(fields: [tenantId, stockCountLineId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, adjustmentNumber])
   @@index([tenantId, branchId, createdAt(sort: Desc)])
+  @@index([tenantId, status, createdAt(sort: Desc)])
   @@index([tenantId, unitId])
+  @@index([tenantId, stockCountId])
+  @@index([tenantId, stockCountLineId])
   @@map("stock_adjustments")
+  @@schema("business")
+}
+
+model StockCount {
+  id            String           @id @db.Uuid
+  tenantId      String           @map("tenant_id") @db.Uuid
+  branchId      String           @map("branch_id") @db.Uuid
+  countNumber   String           @map("count_number") @db.VarChar(64)
+  countType     StockCountType   @map("count_type")
+  status        StockCountStatus @default(IN_PROGRESS)
+  isBlind       Boolean          @default(true) @map("is_blind")
+  categoryId    String?          @map("category_id") @db.Uuid
+  title         String?          @db.VarChar(160)
+  notes         String?          @db.Text
+  createdById   String           @map("created_by_id") @db.Uuid
+  submittedById String?          @map("submitted_by_id") @db.Uuid
+  submittedAt   DateTime?        @map("submitted_at") @db.Timestamptz(6)
+  approvedById  String?          @map("approved_by_id") @db.Uuid
+  approvedAt    DateTime?        @map("approved_at") @db.Timestamptz(6)
+  approvalNotes String?          @map("approval_notes") @db.Text
+  cancelledById String?          @map("cancelled_by_id") @db.Uuid
+  cancelledAt   DateTime?        @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason  String?          @map("cancel_reason") @db.Text
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch           Branch            @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  category         Category?         @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  lines            StockCountLine[]
+  entries          StockCountEntry[]
+  stockAdjustments StockAdjustment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, countNumber])
+  @@index([tenantId, branchId, status, createdAt(sort: Desc)])
+  @@index([tenantId, categoryId])
+  @@map("stock_counts")
+  @@schema("business")
+}
+
+model StockCountLine {
+  id                     String               @id @db.Uuid
+  tenantId               String               @map("tenant_id") @db.Uuid
+  stockCountId           String               @map("stock_count_id") @db.Uuid
+  productId              String               @map("product_id") @db.Uuid
+  baseUnitId             String               @map("base_unit_id") @db.Uuid
+  status                 StockCountLineStatus @default(PENDING)
+  systemQuantitySnapshot Decimal              @map("system_quantity_snapshot") @db.Decimal(28, 10)
+  unitCostSnapshot       Decimal              @map("unit_cost_snapshot") @db.Decimal(18, 4)
+  countedUnitId          String?              @map("counted_unit_id") @db.Uuid
+  enteredQuantity        Decimal?             @map("entered_quantity") @db.Decimal(22, 4)
+  conversionFactor       Decimal?             @map("conversion_factor") @db.Decimal(24, 6)
+  countedBaseQuantity    Decimal?             @map("counted_base_quantity") @db.Decimal(28, 10)
+  varianceBaseQuantity   Decimal?             @map("variance_base_quantity") @db.Decimal(28, 10)
+  recountCount           Int                  @default(0) @map("recount_count")
+  recountReason          String?              @map("recount_reason") @db.Text
+  countedById            String?              @map("counted_by_id") @db.Uuid
+  countedAt              DateTime?            @map("counted_at") @db.Timestamptz(6)
+  notes                  String?              @db.Text
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  stockCount       StockCount        @relation(fields: [tenantId, stockCountId], references: [tenantId, id], onDelete: Restrict)
+  product          Product           @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  baseUnit         Unit              @relation("StockCountLineBaseUnit", fields: [tenantId, baseUnitId], references: [tenantId, id], onDelete: Restrict)
+  countedUnit      Unit?             @relation("StockCountLineCountedUnit", fields: [tenantId, countedUnitId], references: [tenantId, id], onDelete: Restrict)
+  entries          StockCountEntry[]
+  stockAdjustments StockAdjustment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, stockCountId, productId])
+  @@index([tenantId, stockCountId, status])
+  @@index([tenantId, productId])
+  @@map("stock_count_lines")
+  @@schema("business")
+}
+
+model StockCountEntry {
+  id                   String   @id @db.Uuid
+  tenantId             String   @map("tenant_id") @db.Uuid
+  stockCountId         String   @map("stock_count_id") @db.Uuid
+  stockCountLineId     String   @map("stock_count_line_id") @db.Uuid
+  attemptNumber        Int      @map("attempt_number")
+  unitId               String   @map("unit_id") @db.Uuid
+  enteredQuantity      Decimal  @map("entered_quantity") @db.Decimal(22, 4)
+  conversionFactor     Decimal  @map("conversion_factor") @db.Decimal(24, 6)
+  countedBaseQuantity  Decimal  @map("counted_base_quantity") @db.Decimal(28, 10)
+  systemQuantityAtCount Decimal @map("system_quantity_at_count") @db.Decimal(28, 10)
+  varianceBaseQuantity Decimal  @map("variance_base_quantity") @db.Decimal(28, 10)
+  countedById          String   @map("counted_by_id") @db.Uuid
+  notes                String?  @db.Text
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  stockCount     StockCount     @relation(fields: [tenantId, stockCountId], references: [tenantId, id], onDelete: Restrict)
+  stockCountLine StockCountLine @relation(fields: [tenantId, stockCountLineId], references: [tenantId, id], onDelete: Restrict)
+  unit           Unit           @relation(fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, stockCountLineId, attemptNumber])
+  @@index([tenantId, stockCountId, createdAt(sort: Desc)])
+  @@map("stock_count_entries")
   @@schema("business")
 }
 

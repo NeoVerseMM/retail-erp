@@ -9,6 +9,7 @@ export type InventoryMovementTypeValue =
   | "TRANSFER_IN";
 
 export type StockAdjustmentReasonValue = "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
+export type StockAdjustmentStatusValue = "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
 
 export interface InventoryBalanceRecord {
   readonly id: string;
@@ -64,8 +65,11 @@ export interface StockAdjustmentRecord {
   readonly sku: string;
   readonly productName: string;
   readonly productNameSecondary: string | null;
+  readonly stockCountId: string | null;
+  readonly stockCountLineId: string | null;
   readonly adjustmentNumber: string;
   readonly reasonCode: StockAdjustmentReasonValue;
+  readonly status: StockAdjustmentStatusValue;
   readonly unitId: string | null;
   readonly unitCode: string | null;
   readonly enteredQuantity: string | null;
@@ -74,7 +78,14 @@ export interface StockAdjustmentRecord {
   readonly unitCost: string | null;
   readonly notes: string | null;
   readonly approvedById: string | null;
+  readonly approvedByName: string | null;
+  readonly approvedAt: Date | null;
+  readonly rejectedById: string | null;
+  readonly rejectedByName: string | null;
+  readonly rejectedAt: Date | null;
+  readonly rejectionReason: string | null;
   readonly createdById: string;
+  readonly createdByName: string | null;
   readonly createdAt: Date;
 }
 
@@ -129,6 +140,7 @@ export interface ListStockAdjustmentsFilter {
   readonly allowedBranchIds?: readonly string[];
   readonly productId?: string;
   readonly reasonCode?: StockAdjustmentReasonValue;
+  readonly status?: StockAdjustmentStatusValue;
 }
 
 export interface InventoryRepositoryPort {
@@ -175,17 +187,30 @@ export interface InventoryRepositoryPort {
     readonly tenantId: string;
     readonly branchId: string;
     readonly productId: string;
-    readonly unitId: string;
+    readonly unitId: string | null;
+    readonly stockCountId?: string | null;
+    readonly stockCountLineId?: string | null;
     readonly adjustmentNumber: string;
     readonly reasonCode: StockAdjustmentReasonValue;
-    readonly enteredQuantity: string;
-    readonly conversionFactor: string;
+    readonly status: StockAdjustmentStatusValue;
+    readonly enteredQuantity: string | null;
+    readonly conversionFactor: string | null;
     readonly quantityDelta: string;
     readonly unitCost: string | null;
     readonly notes: string | null;
     readonly approvedById: string | null;
+    readonly approvedAt: Date | null;
     readonly createdById: string;
   }): Promise<StockAdjustmentRecord>;
+  lockStockAdjustmentById(id: string): Promise<StockAdjustmentRecord | null>;
+  updateStockAdjustmentDecision(input: {
+    readonly id: string;
+    readonly status: "APPROVED" | "REJECTED";
+    readonly actorId: string;
+    readonly decidedAt: Date;
+    readonly rejectionReason?: string | null;
+  }): Promise<StockAdjustmentRecord>;
+  findPlatformUserNamesByIds(userIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
 export const INVENTORY_REPOSITORY_PORT = Symbol("INVENTORY_REPOSITORY_PORT");

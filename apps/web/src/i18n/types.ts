@@ -665,4 +665,23 @@ export interface ErpDictionary {
       readonly other: string;
     };
   };
+  readonly inventoryOps: {
+    readonly tabBalances: string;
+    readonly tabMovements: string;
+    readonly tabAdjustments: string;
+    readonly tabStockCounts: string;
+    readonly adjustApprove: string;
+    readonly adjustReject: string;
+    readonly submitForApprovalNote: string;
+    readonly startStockCount: string;
+    readonly blindCountBadge: string;
+    readonly blindMaskedBanner: string;
+    readonly recountRequestedBanner: string;
+    readonly cycleSuggestionsTitle: string;
+    readonly cycleSuggestionsDesc: string;
+    readonly submitCount: string;
+    readonly requestRecount: string;
+    readonly approveCount: string;
+    readonly cancelCount: string;
+  };
 }
