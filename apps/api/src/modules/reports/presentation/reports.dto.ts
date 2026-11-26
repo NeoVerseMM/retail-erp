@@ -1,6 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import { IsBoolean, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
+import { Transform, Type } from "class-transformer";
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
 import {
   PaginationMetaDto,
   PaginationQueryDto,
@@ -428,4 +438,68 @@ export class DashboardSummaryResponseDto {
   readonly lowStockItems!: DashboardLowStockItemDto[];
   @ApiProperty({ type: [DashboardRecentInvoiceItemDto] })
   readonly recentInvoices!: DashboardRecentInvoiceItemDto[];
+}
+
+export class SupplierDuesQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-26" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly asOfDate?: string;
+
+  @ApiPropertyOptional({ example: 30, default: 30, minimum: 1, maximum: 365 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  readonly horizonDays?: number;
+}
+
+export class SupplierDueSummaryDto {
+  @ApiProperty() readonly overdueTotal!: string;
+  @ApiProperty() readonly dueIn7DaysTotal!: string;
+  @ApiProperty() readonly dueIn30DaysTotal!: string;
+  @ApiProperty() readonly dueIn60DaysTotal!: string;
+  @ApiProperty() readonly dueLaterTotal!: string;
+  @ApiProperty() readonly totalOutstanding!: string;
+  @ApiProperty() readonly overdueCount!: number;
+  @ApiProperty() readonly upcomingWithinHorizonCount!: number;
+}
+
+export class SupplierDueItemDto {
+  @ApiProperty({ enum: ["SUPPLIER_INVOICE", "PURCHASE_ORDER"] })
+  readonly documentType!: "SUPPLIER_INVOICE" | "PURCHASE_ORDER";
+  @ApiProperty({ format: "uuid" }) readonly documentId!: string;
+  @ApiProperty() readonly documentNumber!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly supplierReferenceNo!: string | null;
+  @ApiProperty({ format: "uuid" }) readonly purchaseId!: string;
+  @ApiProperty() readonly purchaseNumber!: string;
+  @ApiProperty({ format: "uuid" }) readonly branchId!: string;
+  @ApiProperty() readonly branchCode!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty({ format: "uuid" }) readonly supplierId!: string;
+  @ApiProperty() readonly supplierCode!: string;
+  @ApiProperty() readonly supplierName!: string;
+  @ApiProperty({ format: "date-time" }) readonly documentDate!: string;
+  @ApiPropertyOptional({ format: "date-time", nullable: true }) readonly dueDate!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly daysUntilDue!: number | null;
+  @ApiProperty({ enum: ["OVERDUE", "DUE_7", "DUE_30", "DUE_60", "FUTURE", "NO_DUE_DATE"] })
+  readonly urgency!: "OVERDUE" | "DUE_7" | "DUE_30" | "DUE_60" | "FUTURE" | "NO_DUE_DATE";
+  @ApiProperty() readonly withinHorizon!: boolean;
+  @ApiProperty() readonly totalAmount!: string;
+  @ApiProperty() readonly outstandingAmount!: string;
+}
+
+export class SupplierDuesReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly asOfDate!: string;
+  @ApiProperty() readonly horizonDays!: number;
+  @ApiProperty({ type: SupplierDueSummaryDto }) readonly summary!: SupplierDueSummaryDto;
+  @ApiProperty({ type: [SupplierDueItemDto] }) readonly items!: SupplierDueItemDto[];
 }

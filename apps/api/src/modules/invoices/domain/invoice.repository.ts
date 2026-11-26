@@ -31,6 +31,7 @@ export interface CartResolutionContext {
   readonly customerName: string;
   readonly customerIsWalkIn: boolean;
   readonly customerCreditLimit: string | null;
+  readonly customerCreditDays: number;
   readonly customerOpenArBalance: string;
   readonly tenantDefaultTaxRate: string;
   readonly currencyScale: number;
@@ -330,6 +331,7 @@ export interface InvoiceRepositoryPort {
     readonly id: string;
     readonly isWalkIn: boolean;
     readonly creditLimit: string | null;
+    readonly creditDays: number;
     readonly openArBalance: string;
   }>;
   createDraftInvoice(input: {

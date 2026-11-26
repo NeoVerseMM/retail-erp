@@ -2822,6 +2822,53 @@ paths:
       summary: List customer credit notes and overpayment credits
       tags:
         - Customers & AR
+  /api/v1/customers/{id}/statement:
+    get:
+      operationId: CustomersController_getCustomerStatement_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-30
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerStatementResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get chronological customer AR & credit account statement
+      tags:
+        - Customers & AR
   /api/v1/portal/me:
     get:
       operationId: PortalCustomersController_getMe_v1
@@ -4729,6 +4776,53 @@ paths:
       summary: Create a supplier
       tags:
         - Procurement — Suppliers
+  /api/v1/suppliers/{id}/statement:
+    get:
+      operationId: SuppliersController_getSupplierStatement_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-30
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierStatementResponseDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get chronological supplier AP account statement with running balance
+      tags:
+        - Procurement — Suppliers
   /api/v1/suppliers/{id}:
     get:
       operationId: SuppliersController_getSupplier_v1
@@ -5098,6 +5192,39 @@ paths:
       security:
         - bearer: []
       summary: Idempotently receive partial or full goods on a purchase order
+      tags:
+        - Procurement — Purchases & AP
+  /api/v1/purchases/{id}/approve:
+    post:
+      operationId: PurchasesController_approvePurchase_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseDetailDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Approve a purchase order so stock receiving can proceed
       tags:
         - Procurement — Purchases & AP
   /api/v1/purchases/{id}/cancel:
@@ -5571,6 +5698,156 @@ paths:
       summary: Void an unsettled supplier invoice
       tags:
         - Procurement — Supplier Invoices (AP Bills)
+  /api/v1/supplier-payments:
+    get:
+      operationId: SupplierPaymentsController_listSupplierPayments_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: supplierId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: paymentMethod
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - CASH
+              - MMQR
+              - KPAY
+              - BANK_TRANSFER
+              - CARD
+              - OTHER
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 120
+            example: SPAY-2026
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedSupplierPaymentsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List multi-invoice supplier AP payments
+      tags:
+        - Procurement — Supplier Payments
+    post:
+      operationId: SupplierPaymentsController_recordSupplierPayment_v1
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupplierPaymentDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Idempotently record a multi-invoice supplier AP payment (explicit or
+        oldest-due auto-allocate)
+      tags:
+        - Procurement — Supplier Payments
+  /api/v1/supplier-payments/{id}:
+    get:
+      operationId: SupplierPaymentsController_getSupplierPayment_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get multi-invoice supplier payment detail
+      tags:
+        - Procurement — Supplier Payments
   /api/v1/payments:
     get:
       operationId: PaymentsController_listPayments_v1
@@ -6380,6 +6657,12 @@ paths:
           in: path
           schema:
             type: string
+        - name: x-approval-token
+          in: header
+          description: One-time manager PIN approval token for CREDIT_LIMIT_OVERRIDE
+          required: false
+          schema:
+            type: string
         - name: Idempotency-Key
           in: header
           description: Unique request key
@@ -6879,6 +7162,12 @@ paths:
     post:
       operationId: SalesController_checkout_v1
       parameters:
+        - name: x-approval-token
+          in: header
+          description: One-time manager PIN approval token for CREDIT_LIMIT_OVERRIDE
+          required: false
+          schema:
+            type: string
         - name: Idempotency-Key
           in: header
           description: Unique request key
@@ -7775,6 +8064,56 @@ paths:
       security:
         - bearer: []
       summary: Accounts payable aging report grouped by supplier
+      tags:
+        - Business Reports
+  /api/v1/reports/supplier-dues:
+    get:
+      operationId: ReportsController_getSupplierDues_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: asOfDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-26
+            type: string
+        - name: horizonDays
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 365
+            default: 30
+            example: 30
+            type: number
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierDuesReportResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Upcoming and overdue supplier invoice & AP obligations
       tags:
         - Business Reports
   /api/v1/reports/expenses:
@@ -11401,6 +11740,9 @@ components:
             - string
             - "null"
           example: "500000.0000"
+        creditDays:
+          type: number
+          example: 15
         isWalkIn:
           type: boolean
         isActive:
@@ -11431,6 +11773,7 @@ components:
         - tenantId
         - code
         - name
+        - creditDays
         - isWalkIn
         - isActive
         - outstandingArBalance
@@ -11492,6 +11835,12 @@ components:
             - string
             - "null"
           example: "500000.00"
+        creditDays:
+          type: number
+          minimum: 0
+          maximum: 3650
+          example: 15
+          default: 0
       required:
         - code
         - name
@@ -11536,6 +11885,11 @@ components:
             - string
             - "null"
           example: "500000.00"
+        creditDays:
+          type: number
+          minimum: 0
+          maximum: 3650
+          example: 30
         isActive:
           type: boolean
     ProvisionCustomerPortalDto:
@@ -11625,6 +11979,119 @@ components:
         - remainingAmount
         - createdAt
         - updatedAt
+    CustomerStatementEntryDto:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date-time
+        dueDate:
+          type:
+            - string
+            - "null"
+          format: date-time
+        entryType:
+          enum:
+            - INVOICE
+            - HISTORICAL_INVOICE
+            - MIGRATED_PAYMENT
+            - PAYMENT
+            - CREDIT_NOTE_APPLIED
+            - SALES_RETURN_CREDIT
+          type: string
+        documentId:
+          type: string
+        documentNumber:
+          type: string
+        referenceNo:
+          type:
+            - string
+            - "null"
+        branchName:
+          type: string
+        description:
+          type: string
+        debit:
+          type: string
+          example: "60000.00"
+        credit:
+          type: string
+          example: "0.00"
+        runningBalance:
+          type: string
+          example: "60000.00"
+      required:
+        - date
+        - entryType
+        - documentId
+        - documentNumber
+        - branchName
+        - description
+        - debit
+        - credit
+        - runningBalance
+    CustomerStatementResponseDto:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        customerCode:
+          type: string
+        customerName:
+          type: string
+        phone:
+          type:
+            - string
+            - "null"
+        creditLimit:
+          type:
+            - string
+            - "null"
+        creditDays:
+          type: number
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type:
+            - string
+            - "null"
+        toDate:
+          type:
+            - string
+            - "null"
+        openingBalance:
+          type: string
+        totalDebits:
+          type: string
+        totalCredits:
+          type: string
+        closingBalance:
+          type: string
+        currentOutstandingAr:
+          type: string
+        currentAvailableCredit:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerStatementEntryDto"
+      required:
+        - customerId
+        - customerCode
+        - customerName
+        - creditDays
+        - currency
+        - currencyScale
+        - openingBalance
+        - totalDebits
+        - totalCredits
+        - closingBalance
+        - currentOutstandingAr
+        - currentAvailableCredit
+        - entries
     PortalProfileResponseDto:
       type: object
       properties:
@@ -13989,6 +14456,108 @@ components:
       required:
         - data
         - meta
+    SupplierStatementEntryDto:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date-time
+        dueDate:
+          type:
+            - string
+            - "null"
+          format: date-time
+        entryType:
+          enum:
+            - SUPPLIER_INVOICE
+            - PURCHASE
+            - SUPPLIER_PAYMENT
+            - PURCHASE_PAYMENT
+            - PURCHASE_RETURN
+          type: string
+        documentId:
+          type: string
+          format: uuid
+        documentNumber:
+          type: string
+        referenceNo:
+          type:
+            - string
+            - "null"
+        branchName:
+          type: string
+        description:
+          type: string
+        debit:
+          type: string
+          example: "100000.00"
+        credit:
+          type: string
+          example: "0.00"
+        runningBalance:
+          type: string
+          example: "100000.00"
+      required:
+        - date
+        - entryType
+        - documentId
+        - documentNumber
+        - branchName
+        - description
+        - debit
+        - credit
+        - runningBalance
+    SupplierStatementResponseDto:
+      type: object
+      properties:
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+        supplierName:
+          type: string
+        paymentTermsDays:
+          type: number
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type:
+            - string
+            - "null"
+        toDate:
+          type:
+            - string
+            - "null"
+        openingBalance:
+          type: string
+        totalDebits:
+          type: string
+        totalCredits:
+          type: string
+        closingBalance:
+          type: string
+        currentApBalance:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierStatementEntryDto"
+      required:
+        - supplierId
+        - supplierCode
+        - supplierName
+        - paymentTermsDays
+        - currency
+        - currencyScale
+        - openingBalance
+        - totalDebits
+        - totalCredits
+        - closingBalance
+        - currentApBalance
+        - entries
     CreateSupplierDto:
       type: object
       properties:
@@ -14289,6 +14858,16 @@ components:
           type:
             - string
             - "null"
+        approvedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        approvedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
         createdById:
           type: string
           format: uuid
@@ -14576,6 +15155,11 @@ components:
         invoiceDate:
           type: string
           format: date-time
+        creditTermDays:
+          type:
+            - number
+            - "null"
+          example: 30
         dueDate:
           type:
             - string
@@ -14655,6 +15239,11 @@ components:
           type: string
           format: uuid
         supplierInvoiceId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        supplierPaymentId:
           type:
             - string
             - "null"
@@ -14908,6 +15497,16 @@ components:
           type:
             - string
             - "null"
+        approvedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        approvedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
         createdById:
           type: string
           format: uuid
@@ -15016,6 +15615,11 @@ components:
             - "null"
           maxLength: 1000
           example: Monthly wire restock
+        submitForApproval:
+          type: boolean
+          default: false
+          description: When true, keeps the purchase order unapproved until a manager with
+            purchases.approve approves it.
         items:
           minItems: 1
           type: array
@@ -15104,6 +15708,15 @@ components:
         invoiceDate:
           type: string
           format: date-time
+        creditTermDays:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 3650
+          example: 30
+          description: Optional override for supplier credit term days (defaults to
+            supplier terms).
         dueDate:
           type:
             - string
@@ -15187,6 +15800,186 @@ components:
       required:
         - data
         - meta
+    SupplierPaymentAllocationDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purchaseId:
+          type: string
+          format: uuid
+        purchaseNumber:
+          type: string
+          example: PO-2026-00001
+        supplierInvoiceId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        supplierInvoiceNumber:
+          type:
+            - string
+            - "null"
+          example: SINV-2026-00001
+        supplierReferenceNo:
+          type:
+            - string
+            - "null"
+          example: BILL-YEW-8821
+        amount:
+          type: string
+          example: "50000.00"
+      required:
+        - id
+        - purchaseId
+        - purchaseNumber
+        - amount
+    SupplierPaymentDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          example: MAIN
+        branchName:
+          type: string
+          example: Main Shop
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          example: SUP-0001
+        supplierName:
+          type: string
+          example: Yangon Electrical Wholesale
+        paymentNumber:
+          type: string
+          example: SPAY-2026-00001
+        paymentMethod:
+          enum: *a17
+          type: string
+        cashierSessionId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        totalAmount:
+          type: string
+          example: "100000.00"
+        paidAt:
+          type: string
+          format: date-time
+        referenceNo:
+          type:
+            - string
+            - "null"
+        notes:
+          type:
+            - string
+            - "null"
+        createdById:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentAllocationDto"
+      required:
+        - id
+        - tenantId
+        - branchId
+        - branchCode
+        - branchName
+        - supplierId
+        - supplierCode
+        - supplierName
+        - paymentNumber
+        - paymentMethod
+        - totalAmount
+        - paidAt
+        - createdById
+        - createdAt
+        - allocations
+    PaginatedSupplierPaymentsResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
+    SupplierPaymentAllocationRequestDto:
+      type: object
+      properties:
+        supplierInvoiceId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          example: "50000.00"
+      required:
+        - supplierInvoiceId
+        - amount
+    CreateSupplierPaymentDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+        paymentMethod:
+          enum: *a17
+          type: string
+        totalAmount:
+          type: string
+          example: "100000.00"
+        paidAt:
+          type: string
+          format: date-time
+        referenceNo:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+          example: KBZ-TX-99412
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        autoAllocate:
+          type: boolean
+          default: false
+          description: When true, automatically allocates oldest-due open supplier
+            invoices first for this supplier.
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentAllocationRequestDto"
+      required:
+        - branchId
+        - supplierId
+        - paymentMethod
+        - totalAmount
     PaymentAllocationItemDto:
       type: object
       properties:
@@ -15390,6 +16183,11 @@ components:
             - string
             - "null"
           maxLength: 1000
+        autoAllocate:
+          type: boolean
+          default: false
+          description: When true, automatically allocates oldest-due open customer
+            invoices first.
         allocations:
           type: array
           items:
@@ -15715,6 +16513,11 @@ components:
         issuedById:
           type: string
           format: uuid
+        receivedByName:
+          type:
+            - string
+            - "null"
+          example: Senior Sales Staff
         createdAt:
           type: string
           format: date-time
@@ -15829,6 +16632,11 @@ components:
         issuedById:
           type: string
           format: uuid
+        receivedByName:
+          type:
+            - string
+            - "null"
+          example: Senior Sales Staff
         createdAt:
           type: string
           format: date-time
@@ -16589,6 +17397,10 @@ components:
           type: string
           maxLength: 256
           description: Single-use manager discount override token
+        creditLimitApprovalToken:
+          type: string
+          maxLength: 256
+          description: Single-use manager PIN approval token for credit limit override
         payments:
           type: array
           items:
@@ -16936,6 +17748,9 @@ components:
           type:
             - string
             - "null"
+        customerCreditDays:
+          type: number
+          example: 15
         customerOpenArBalance:
           type: string
           example: "0.00"
@@ -16982,6 +17797,7 @@ components:
         - branchId
         - customerId
         - customerIsWalkIn
+        - customerCreditDays
         - customerOpenArBalance
         - requireManagerPinForOverride
         - allowNegativeStock
@@ -17325,6 +18141,10 @@ components:
           type: string
           maxLength: 256
           description: Single-use bound manager discount override token
+        creditLimitApprovalToken:
+          type: string
+          maxLength: 256
+          description: Single-use manager PIN approval token for credit limit override
         items:
           minItems: 1
           type: array
@@ -18301,6 +19121,138 @@ components:
         - asOfDate
         - summary
         - suppliers
+    SupplierDueSummaryDto:
+      type: object
+      properties:
+        overdueTotal:
+          type: string
+        dueIn7DaysTotal:
+          type: string
+        dueIn30DaysTotal:
+          type: string
+        dueIn60DaysTotal:
+          type: string
+        dueLaterTotal:
+          type: string
+        totalOutstanding:
+          type: string
+        overdueCount:
+          type: number
+        upcomingWithinHorizonCount:
+          type: number
+      required:
+        - overdueTotal
+        - dueIn7DaysTotal
+        - dueIn30DaysTotal
+        - dueIn60DaysTotal
+        - dueLaterTotal
+        - totalOutstanding
+        - overdueCount
+        - upcomingWithinHorizonCount
+    SupplierDueItemDto:
+      type: object
+      properties:
+        documentType:
+          enum:
+            - SUPPLIER_INVOICE
+            - PURCHASE_ORDER
+          type: string
+        documentId:
+          type: string
+          format: uuid
+        documentNumber:
+          type: string
+        supplierReferenceNo:
+          type:
+            - string
+            - "null"
+        purchaseId:
+          type: string
+          format: uuid
+        purchaseNumber:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+        branchName:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+        supplierName:
+          type: string
+        documentDate:
+          type: string
+          format: date-time
+        dueDate:
+          type:
+            - string
+            - "null"
+          format: date-time
+        daysUntilDue:
+          type:
+            - number
+            - "null"
+        urgency:
+          enum:
+            - OVERDUE
+            - DUE_7
+            - DUE_30
+            - DUE_60
+            - FUTURE
+            - NO_DUE_DATE
+          type: string
+        withinHorizon:
+          type: boolean
+        totalAmount:
+          type: string
+        outstandingAmount:
+          type: string
+      required:
+        - documentType
+        - documentId
+        - documentNumber
+        - purchaseId
+        - purchaseNumber
+        - branchId
+        - branchCode
+        - branchName
+        - supplierId
+        - supplierCode
+        - supplierName
+        - documentDate
+        - urgency
+        - withinHorizon
+        - totalAmount
+        - outstandingAmount
+    SupplierDuesReportResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        asOfDate:
+          type: string
+        horizonDays:
+          type: number
+        summary:
+          $ref: "#/components/schemas/SupplierDueSummaryDto"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierDueItemDto"
+      required:
+        - currency
+        - currencyScale
+        - asOfDate
+        - horizonDays
+        - summary
+        - items
     ExpensesReportSummaryDto:
       type: object
       properties:

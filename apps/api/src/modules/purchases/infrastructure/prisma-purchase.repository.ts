@@ -1,6 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { formatBaseQuantity } from "@retail-erp/shared-utils";
-import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import {
+  ConflictDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
@@ -12,6 +16,7 @@ import type {
   ListGoodsReceiptsFilter,
   ListPurchasesFilter,
   ListSupplierInvoicesFilter,
+  ListSupplierPaymentsFilter,
   PurchaseDetailRecord,
   PurchaseRepositoryPort,
   PurchaseReturnRecord,
@@ -20,7 +25,13 @@ import type {
   SupplierInvoiceRecord,
   SupplierInvoiceStatusValue,
   SupplierPaymentMethodValue,
+  SupplierPaymentRecord,
 } from "../domain/purchase.repository.js";
+import type {
+  LockedSupplierInvoiceForPayment,
+  PlannedPurchaseBalanceUpdate,
+  PlannedSupplierInvoiceUpdate,
+} from "../domain/supplier-payment-planner.js";
 
 function buildBranchWhere(
   branchId?: string,
@@ -57,6 +68,8 @@ function mapSummary(row: {
   creditedAmount: Prisma.Decimal;
   outstandingAmount: Prisma.Decimal;
   notes: string | null;
+  approvedById: string | null;
+  approvedAt: Date | null;
   createdById: string;
   createdAt: Date;
   updatedAt: Date;
@@ -85,6 +98,8 @@ function mapSummary(row: {
     creditedAmount: row.creditedAmount.toFixed(2),
     outstandingAmount: row.outstandingAmount.toFixed(2),
     notes: row.notes,
+    approvedById: row.approvedById,
+    approvedAt: row.approvedAt,
     createdById: row.createdById,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -168,6 +183,7 @@ function mapSupplierInvoice(row: {
   supplierReferenceNo: string | null;
   status: SupplierInvoiceStatusValue;
   invoiceDate: Date;
+  creditTermDays: number | null;
   dueDate: Date | null;
   subtotal: Prisma.Decimal;
   discountAmount: Prisma.Decimal;
@@ -197,6 +213,7 @@ function mapSupplierInvoice(row: {
     supplierReferenceNo: row.supplierReferenceNo,
     status: row.status,
     invoiceDate: row.invoiceDate,
+    creditTermDays: row.creditTermDays,
     dueDate: row.dueDate,
     subtotal: row.subtotal.toFixed(2),
     discountAmount: row.discountAmount.toFixed(2),
@@ -417,6 +434,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         purchaseId: payment.purchaseId,
         supplierId: payment.supplierId,
         supplierInvoiceId: payment.supplierInvoiceId,
+        supplierPaymentId: payment.supplierPaymentId,
         paymentMethod: payment.paymentMethod,
         cashierSessionId: payment.cashierSessionId,
         amount: payment.amount.toFixed(2),
@@ -525,6 +543,8 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     readonly totalAmount: string;
     readonly outstandingAmount: string;
     readonly notes: string | null;
+    readonly approvedById: string | null;
+    readonly approvedAt: Date | null;
     readonly createdById: string;
     readonly items: ReadonlyArray<{
       readonly id: string;
@@ -556,6 +576,8 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         paidAmount: "0.00",
         outstandingAmount: input.outstandingAmount,
         notes: input.notes,
+        approvedById: input.approvedById,
+        approvedAt: input.approvedAt,
         createdById: input.createdById,
       },
     });
@@ -601,6 +623,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         branch_id: string;
         supplier_id: string;
         status: LockedPurchaseState["status"];
+        approved_at: Date | null;
         subtotal: Prisma.Decimal;
         discount_amount: Prisma.Decimal;
         total_amount: Prisma.Decimal;
@@ -615,6 +638,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         branch_id,
         supplier_id,
         status,
+        approved_at,
         subtotal,
         discount_amount,
         total_amount,
@@ -677,6 +701,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       branchId: purchaseRow.branch_id,
       supplierId: purchaseRow.supplier_id,
       status: purchaseRow.status,
+      approvedAt: purchaseRow.approved_at,
       subtotal: new Prisma.Decimal(purchaseRow.subtotal).toFixed(2),
       discountAmount: new Prisma.Decimal(purchaseRow.discount_amount).toFixed(2),
       totalAmount: new Prisma.Decimal(purchaseRow.total_amount).toFixed(2),
@@ -804,6 +829,33 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       throw new Error("Cancelled purchase order could not be reloaded.");
     }
     return detail;
+  }
+
+  async markApproved(
+    purchaseId: string,
+    approvedById: string,
+    approvedAt: Date,
+  ): Promise<PurchaseDetailRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.purchase.update({
+      where: { id: purchaseId },
+      data: { approvedById, approvedAt },
+    });
+
+    const detail = await this.findDetailById(purchaseId);
+    if (!detail) {
+      throw new Error("Approved purchase order could not be reloaded.");
+    }
+    return detail;
+  }
+
+  async findSupplierPaymentTermsDays(supplierId: string): Promise<number> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const supplier = await tx.supplier.findUnique({
+      where: { id: supplierId },
+      select: { paymentTermsDays: true },
+    });
+    return supplier?.paymentTermsDays ?? 0;
   }
 
   async createPaymentAndUpdateBalance(input: {
@@ -1104,6 +1156,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     readonly invoiceNumber: string;
     readonly supplierReferenceNo: string | null;
     readonly invoiceDate: Date;
+    readonly creditTermDays: number | null;
     readonly dueDate: Date | null;
     readonly subtotal: string;
     readonly discountAmount: string;
@@ -1127,6 +1180,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         supplierReferenceNo: input.supplierReferenceNo,
         status: "OPEN",
         invoiceDate: input.invoiceDate,
+        creditTermDays: input.creditTermDays,
         dueDate: input.dueDate,
         subtotal: input.subtotal,
         discountAmount: input.discountAmount,
@@ -1302,5 +1356,498 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       orderBy: [{ returnedAt: "desc" }, { createdAt: "desc" }],
     });
     return rows.map(mapPurchaseReturn);
+  }
+
+  private mapSupplierPayment(row: {
+    id: string;
+    tenantId: string;
+    branchId: string;
+    branch: { code: string; name: string };
+    supplierId: string;
+    supplier: { code: string; name: string };
+    paymentNumber: string;
+    paymentMethod: SupplierPaymentMethodValue;
+    cashierSessionId: string | null;
+    totalAmount: Prisma.Decimal;
+    paidAt: Date;
+    referenceNo: string | null;
+    notes: string | null;
+    createdById: string;
+    createdAt: Date;
+    allocations: Array<{
+      id: string;
+      purchaseId: string;
+      purchase: { purchaseNumber: string };
+      supplierInvoiceId: string | null;
+      supplierInvoice: { invoiceNumber: string; supplierReferenceNo: string | null } | null;
+      amount: Prisma.Decimal;
+    }>;
+  }): SupplierPaymentRecord {
+    return {
+      id: row.id,
+      tenantId: row.tenantId,
+      branchId: row.branchId,
+      branchCode: row.branch.code,
+      branchName: row.branch.name,
+      supplierId: row.supplierId,
+      supplierCode: row.supplier.code,
+      supplierName: row.supplier.name,
+      paymentNumber: row.paymentNumber,
+      paymentMethod: row.paymentMethod,
+      cashierSessionId: row.cashierSessionId,
+      totalAmount: row.totalAmount.toFixed(2),
+      paidAt: row.paidAt,
+      referenceNo: row.referenceNo,
+      notes: row.notes,
+      createdById: row.createdById,
+      createdAt: row.createdAt,
+      allocations: row.allocations.map((alloc) => ({
+        id: alloc.id,
+        purchaseId: alloc.purchaseId,
+        purchaseNumber: alloc.purchase.purchaseNumber,
+        supplierInvoiceId: alloc.supplierInvoiceId,
+        supplierInvoiceNumber: alloc.supplierInvoice?.invoiceNumber ?? null,
+        supplierReferenceNo: alloc.supplierInvoice?.supplierReferenceNo ?? null,
+        amount: alloc.amount.toFixed(2),
+      })),
+    };
+  }
+
+  async listSupplierPayments(filter: ListSupplierPaymentsFilter): Promise<{
+    readonly items: readonly SupplierPaymentRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
+    const search = filter.search?.trim();
+
+    const where: Prisma.SupplierPaymentWhereInput = {
+      ...(branchWhere ? { branchId: branchWhere } : {}),
+      ...(filter.supplierId ? { supplierId: filter.supplierId } : {}),
+      ...(filter.paymentMethod ? { paymentMethod: filter.paymentMethod } : {}),
+      ...(search
+        ? {
+            OR: [
+              { paymentNumber: { contains: search, mode: "insensitive" } },
+              { referenceNo: { contains: search, mode: "insensitive" } },
+              { supplier: { name: { contains: search, mode: "insensitive" } } },
+              { supplier: { code: { contains: search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    const totalItems = await tx.supplierPayment.count({ where });
+    const rows = await tx.supplierPayment.findMany({
+      where,
+      include: {
+        branch: { select: { code: true, name: true } },
+        supplier: { select: { code: true, name: true } },
+        allocations: {
+          include: {
+            purchase: { select: { purchaseNumber: true } },
+            supplierInvoice: { select: { invoiceNumber: true, supplierReferenceNo: true } },
+          },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        },
+      },
+      orderBy: [{ paidAt: filter.sortOrder === "asc" ? "asc" : "desc" }, { id: "asc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+
+    return {
+      items: rows.map((row) => this.mapSupplierPayment(row)),
+      totalItems,
+    };
+  }
+
+  async findSupplierPaymentById(id: string): Promise<SupplierPaymentRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.supplierPayment.findUnique({
+      where: { id },
+      include: {
+        branch: { select: { code: true, name: true } },
+        supplier: { select: { code: true, name: true } },
+        allocations: {
+          include: {
+            purchase: { select: { purchaseNumber: true } },
+            supplierInvoice: { select: { invoiceNumber: true, supplierReferenceNo: true } },
+          },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        },
+      },
+    });
+    return row ? this.mapSupplierPayment(row) : null;
+  }
+
+  async assertActiveBranchExists(branchId: string): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branch = await tx.branch.findUnique({ where: { id: branchId } });
+    if (!branch || !branch.isActive || branch.archivedAt !== null) {
+      throw new ValidationDomainError(
+        `Branch "${branchId}" does not exist or is inactive.`,
+        "INVALID_BRANCH",
+      );
+    }
+  }
+
+  async findSupplierInvoiceBranchesByIds(
+    invoiceIds: readonly string[],
+  ): Promise<ReadonlyArray<{ readonly id: string; readonly branchId: string }>> {
+    if (invoiceIds.length === 0) {
+      return [];
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    const uniqueIds = [...new Set(invoiceIds)];
+    return tx.supplierInvoice.findMany({
+      where: { id: { in: uniqueIds } },
+      select: { id: true, branchId: true },
+    });
+  }
+
+  async lockSupplierForPayment(
+    tenantId: string,
+    supplierId: string,
+  ): Promise<{
+    readonly id: string;
+    readonly isActive: boolean;
+    readonly archivedAt: Date | null;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.$queryRaw<
+      Array<{ id: string; is_active: boolean; archived_at: Date | null }>
+    >`
+      SELECT id, is_active, archived_at
+      FROM business.suppliers
+      WHERE tenant_id = ${tenantId}::uuid
+        AND id = ${supplierId}::uuid
+      FOR UPDATE
+    `;
+    const row = rows[0];
+    if (!row) {
+      throw new NotFoundDomainError(`Supplier "${supplierId}" not found.`, "SUPPLIER_NOT_FOUND");
+    }
+    if (!row.is_active || row.archived_at !== null) {
+      throw new ValidationDomainError(
+        `Supplier "${supplierId}" is inactive or archived.`,
+        "INACTIVE_SUPPLIER",
+      );
+    }
+    return {
+      id: row.id,
+      isActive: row.is_active,
+      archivedAt: row.archived_at,
+    };
+  }
+
+  async lockSupplierInvoicesByIds(
+    tenantId: string,
+    invoiceIds: readonly string[],
+  ): Promise<ReadonlyMap<string, LockedSupplierInvoiceForPayment>> {
+    if (invoiceIds.length === 0) {
+      return new Map();
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    const sortedIds = [...new Set(invoiceIds)].sort((a, b) => a.localeCompare(b));
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        tenant_id: string;
+        branch_id: string;
+        supplier_id: string;
+        purchase_id: string;
+        purchase_number: string;
+        invoice_number: string;
+        supplier_reference_no: string | null;
+        status: LockedSupplierInvoiceForPayment["status"];
+        invoice_date: Date;
+        due_date: Date | null;
+        total_amount: Prisma.Decimal;
+        paid_amount: Prisma.Decimal;
+        credited_amount: Prisma.Decimal;
+        outstanding_amount: Prisma.Decimal;
+      }>
+    >`
+      SELECT
+        si.id,
+        si.tenant_id,
+        si.branch_id,
+        si.supplier_id,
+        si.purchase_id,
+        p.purchase_number,
+        si.invoice_number,
+        si.supplier_reference_no,
+        si.status,
+        si.invoice_date,
+        si.due_date,
+        si.total_amount,
+        si.paid_amount,
+        si.credited_amount,
+        si.outstanding_amount
+      FROM business.supplier_invoices AS si
+      JOIN business.purchases AS p
+        ON p.tenant_id = si.tenant_id
+       AND p.id = si.purchase_id
+      WHERE si.tenant_id = ${tenantId}::uuid
+        AND si.id IN (${Prisma.join(sortedIds.map((id) => Prisma.sql`${id}::uuid`))})
+      ORDER BY si.id ASC
+      FOR UPDATE OF si
+    `;
+
+    const result = new Map<string, LockedSupplierInvoiceForPayment>();
+    for (const row of rows) {
+      result.set(row.id, {
+        id: row.id,
+        tenantId: row.tenant_id,
+        branchId: row.branch_id,
+        supplierId: row.supplier_id,
+        purchaseId: row.purchase_id,
+        purchaseNumber: row.purchase_number,
+        invoiceNumber: row.invoice_number,
+        supplierReferenceNo: row.supplier_reference_no,
+        status: row.status,
+        invoiceDate: row.invoice_date,
+        dueDate: row.due_date,
+        totalAmount: new Prisma.Decimal(row.total_amount).toFixed(2),
+        paidAmount: new Prisma.Decimal(row.paid_amount).toFixed(2),
+        creditedAmount: new Prisma.Decimal(row.credited_amount).toFixed(2),
+        outstandingAmount: new Prisma.Decimal(row.outstanding_amount).toFixed(2),
+      });
+    }
+    return result;
+  }
+
+  async lockOpenSupplierInvoicesForAutoAllocation(
+    tenantId: string,
+    supplierId: string,
+    allowedBranchIds?: readonly string[],
+  ): Promise<readonly LockedSupplierInvoiceForPayment[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchClause =
+      allowedBranchIds && allowedBranchIds.length > 0
+        ? Prisma.sql`AND si.branch_id IN (${Prisma.join(allowedBranchIds.map((id) => Prisma.sql`${id}::uuid`))})`
+        : Prisma.empty;
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        tenant_id: string;
+        branch_id: string;
+        supplier_id: string;
+        purchase_id: string;
+        purchase_number: string;
+        invoice_number: string;
+        supplier_reference_no: string | null;
+        status: LockedSupplierInvoiceForPayment["status"];
+        invoice_date: Date;
+        due_date: Date | null;
+        total_amount: Prisma.Decimal;
+        paid_amount: Prisma.Decimal;
+        credited_amount: Prisma.Decimal;
+        outstanding_amount: Prisma.Decimal;
+      }>
+    >`
+      SELECT
+        si.id,
+        si.tenant_id,
+        si.branch_id,
+        si.supplier_id,
+        si.purchase_id,
+        p.purchase_number,
+        si.invoice_number,
+        si.supplier_reference_no,
+        si.status,
+        si.invoice_date,
+        si.due_date,
+        si.total_amount,
+        si.paid_amount,
+        si.credited_amount,
+        si.outstanding_amount
+      FROM business.supplier_invoices AS si
+      JOIN business.purchases AS p
+        ON p.tenant_id = si.tenant_id
+       AND p.id = si.purchase_id
+      WHERE si.tenant_id = ${tenantId}::uuid
+        AND si.supplier_id = ${supplierId}::uuid
+        AND si.status IN ('OPEN'::"business"."SupplierInvoiceStatus", 'PARTIALLY_PAID'::"business"."SupplierInvoiceStatus")
+        AND si.outstanding_amount > 0
+        ${branchClause}
+      ORDER BY si.id ASC
+      FOR UPDATE OF si
+    `;
+
+    return rows.map((row) => ({
+      id: row.id,
+      tenantId: row.tenant_id,
+      branchId: row.branch_id,
+      supplierId: row.supplier_id,
+      purchaseId: row.purchase_id,
+      purchaseNumber: row.purchase_number,
+      invoiceNumber: row.invoice_number,
+      supplierReferenceNo: row.supplier_reference_no,
+      status: row.status,
+      invoiceDate: row.invoice_date,
+      dueDate: row.due_date,
+      totalAmount: new Prisma.Decimal(row.total_amount).toFixed(2),
+      paidAmount: new Prisma.Decimal(row.paid_amount).toFixed(2),
+      creditedAmount: new Prisma.Decimal(row.credited_amount).toFixed(2),
+      outstandingAmount: new Prisma.Decimal(row.outstanding_amount).toFixed(2),
+    }));
+  }
+
+  async lockPurchasesByIds(
+    tenantId: string,
+    purchaseIds: readonly string[],
+  ): Promise<
+    ReadonlyMap<
+      string,
+      Pick<
+        LockedPurchaseState,
+        "id" | "status" | "totalAmount" | "paidAmount" | "creditedAmount" | "outstandingAmount"
+      >
+    >
+  > {
+    if (purchaseIds.length === 0) {
+      return new Map();
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    const sortedIds = [...new Set(purchaseIds)].sort((a, b) => a.localeCompare(b));
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        status: LockedPurchaseState["status"];
+        total_amount: Prisma.Decimal;
+        paid_amount: Prisma.Decimal;
+        credited_amount: Prisma.Decimal;
+        outstanding_amount: Prisma.Decimal;
+      }>
+    >`
+      SELECT
+        id,
+        status,
+        total_amount,
+        paid_amount,
+        credited_amount,
+        outstanding_amount
+      FROM business.purchases
+      WHERE tenant_id = ${tenantId}::uuid
+        AND id IN (${Prisma.join(sortedIds.map((id) => Prisma.sql`${id}::uuid`))})
+      ORDER BY id ASC
+      FOR UPDATE
+    `;
+
+    const result = new Map<
+      string,
+      Pick<
+        LockedPurchaseState,
+        "id" | "status" | "totalAmount" | "paidAmount" | "creditedAmount" | "outstandingAmount"
+      >
+    >();
+    for (const row of rows) {
+      result.set(row.id, {
+        id: row.id,
+        status: row.status,
+        totalAmount: new Prisma.Decimal(row.total_amount).toFixed(2),
+        paidAmount: new Prisma.Decimal(row.paid_amount).toFixed(2),
+        creditedAmount: new Prisma.Decimal(row.credited_amount).toFixed(2),
+        outstandingAmount: new Prisma.Decimal(row.outstanding_amount).toFixed(2),
+      });
+    }
+    return result;
+  }
+
+  async createSupplierPaymentWithAllocations(input: {
+    readonly id: string;
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly supplierId: string;
+    readonly paymentNumber: string;
+    readonly paymentMethod: SupplierPaymentMethodValue;
+    readonly cashierSessionId: string | null;
+    readonly totalAmount: string;
+    readonly paidAt: Date;
+    readonly referenceNo: string | null;
+    readonly notes: string | null;
+    readonly idempotencyKey: string;
+    readonly createdById: string;
+    readonly invoiceUpdates: readonly PlannedSupplierInvoiceUpdate[];
+    readonly purchaseUpdates: readonly PlannedPurchaseBalanceUpdate[];
+  }): Promise<SupplierPaymentRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const { v7: generateUuid } = await import("uuid");
+
+    try {
+      await tx.supplierPayment.create({
+        data: {
+          id: input.id,
+          tenantId: input.tenantId,
+          branchId: input.branchId,
+          supplierId: input.supplierId,
+          paymentNumber: input.paymentNumber,
+          paymentMethod: input.paymentMethod,
+          cashierSessionId: input.cashierSessionId,
+          totalAmount: input.totalAmount,
+          paidAt: input.paidAt,
+          referenceNo: input.referenceNo,
+          notes: input.notes,
+          idempotencyKey: input.idempotencyKey,
+          createdById: input.createdById,
+        },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictDomainError(
+          "Duplicate supplier payment idempotency key or payment number.",
+          "IDEMPOTENCY_CONFLICT",
+        );
+      }
+      throw error;
+    }
+
+    for (const invUpdate of input.invoiceUpdates) {
+      await tx.purchasePayment.create({
+        data: {
+          id: generateUuid(),
+          tenantId: input.tenantId,
+          purchaseId: invUpdate.purchaseId,
+          supplierId: input.supplierId,
+          supplierInvoiceId: invUpdate.supplierInvoiceId,
+          supplierPaymentId: input.id,
+          paymentMethod: input.paymentMethod,
+          cashierSessionId: input.cashierSessionId,
+          amount: invUpdate.allocatedAmount,
+          paidAt: input.paidAt,
+          referenceNo: input.referenceNo,
+          notes: input.notes,
+          idempotencyKey: null,
+          createdById: input.createdById,
+        },
+      });
+
+      await tx.supplierInvoice.update({
+        where: { id: invUpdate.supplierInvoiceId },
+        data: {
+          paidAmount: invUpdate.nextPaidAmount,
+          outstandingAmount: invUpdate.nextOutstandingAmount,
+          status: invUpdate.nextStatus,
+        },
+      });
+    }
+
+    for (const poUpdate of input.purchaseUpdates) {
+      await tx.purchase.update({
+        where: { id: poUpdate.purchaseId },
+        data: {
+          paidAmount: poUpdate.nextPaidAmount,
+          outstandingAmount: poUpdate.nextOutstandingAmount,
+        },
+      });
+    }
+
+    const created = await this.findSupplierPaymentById(input.id);
+    if (!created) {
+      throw new Error("Created supplier payment could not be reloaded.");
+    }
+    return created;
   }
 }

@@ -1045,6 +1045,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/customers/{id}/statement": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get chronological customer AR & credit account statement */
+    get: operations["CustomersController_getCustomerStatement_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/portal/me": {
     parameters: {
       query?: never;
@@ -1648,6 +1665,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/suppliers/{id}/statement": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get chronological supplier AP account statement with running balance */
+    get: operations["SuppliersController_getSupplierStatement_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/suppliers/{id}": {
     parameters: {
       query?: never;
@@ -1748,6 +1782,23 @@ export interface paths {
     put?: never;
     /** Idempotently receive partial or full goods on a purchase order */
     post: operations["PurchasesController_receivePurchase_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchases/{id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve a purchase order so stock receiving can proceed */
+    post: operations["PurchasesController_approvePurchase_v1"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1919,6 +1970,41 @@ export interface paths {
     put?: never;
     /** Void an unsettled supplier invoice */
     post: operations["SupplierInvoicesController_voidSupplierInvoice_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/supplier-payments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List multi-invoice supplier AP payments */
+    get: operations["SupplierPaymentsController_listSupplierPayments_v1"];
+    put?: never;
+    /** Idempotently record a multi-invoice supplier AP payment (explicit or oldest-due auto-allocate) */
+    post: operations["SupplierPaymentsController_recordSupplierPayment_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/supplier-payments/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get multi-invoice supplier payment detail */
+    get: operations["SupplierPaymentsController_getSupplierPayment_v1"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2607,6 +2693,23 @@ export interface paths {
     };
     /** Accounts payable aging report grouped by supplier */
     get: operations["ReportsController_getApAging_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/supplier-dues": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Upcoming and overdue supplier invoice & AP obligations */
+    get: operations["ReportsController_getSupplierDues_v1"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4156,6 +4259,8 @@ export interface components {
       address?: string | null;
       /** @example 500000.0000 */
       creditLimit?: string | null;
+      /** @example 15 */
+      creditDays: number;
       isWalkIn: boolean;
       isActive: boolean;
       /** Format: date-time */
@@ -4191,6 +4296,11 @@ export interface components {
       address?: string | null;
       /** @example 500000.00 */
       creditLimit?: string | null;
+      /**
+       * @default 0
+       * @example 15
+       */
+      creditDays: number;
     };
     UpdateCustomerDto: {
       /** @example CUST-0002 */
@@ -4205,6 +4315,8 @@ export interface components {
       address?: string | null;
       /** @example 500000.00 */
       creditLimit?: string | null;
+      /** @example 30 */
+      creditDays?: number;
       isActive?: boolean;
     };
     ProvisionCustomerPortalDto: {
@@ -4243,6 +4355,51 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+    };
+    CustomerStatementEntryDto: {
+      /** Format: date-time */
+      date: string;
+      /** Format: date-time */
+      dueDate?: string | null;
+      /** @enum {string} */
+      entryType:
+        | "INVOICE"
+        | "HISTORICAL_INVOICE"
+        | "MIGRATED_PAYMENT"
+        | "PAYMENT"
+        | "CREDIT_NOTE_APPLIED"
+        | "SALES_RETURN_CREDIT";
+      documentId: string;
+      documentNumber: string;
+      referenceNo?: string | null;
+      branchName: string;
+      description: string;
+      /** @example 60000.00 */
+      debit: string;
+      /** @example 0.00 */
+      credit: string;
+      /** @example 60000.00 */
+      runningBalance: string;
+    };
+    CustomerStatementResponseDto: {
+      /** Format: uuid */
+      customerId: string;
+      customerCode: string;
+      customerName: string;
+      phone?: string | null;
+      creditLimit?: string | null;
+      creditDays: number;
+      currency: string;
+      currencyScale: number;
+      fromDate?: string | null;
+      toDate?: string | null;
+      openingBalance: string;
+      totalDebits: string;
+      totalCredits: string;
+      closingBalance: string;
+      currentOutstandingAr: string;
+      currentAvailableCredit: string;
+      entries: components["schemas"]["CustomerStatementEntryDto"][];
     };
     PortalProfileResponseDto: {
       /** Format: uuid */
@@ -5201,6 +5358,48 @@ export interface components {
       data: components["schemas"]["SupplierItemDto"][];
       meta: components["schemas"]["PaginationMetaDto"];
     };
+    SupplierStatementEntryDto: {
+      /** Format: date-time */
+      date: string;
+      /** Format: date-time */
+      dueDate?: string | null;
+      /** @enum {string} */
+      entryType:
+        | "SUPPLIER_INVOICE"
+        | "PURCHASE"
+        | "SUPPLIER_PAYMENT"
+        | "PURCHASE_PAYMENT"
+        | "PURCHASE_RETURN";
+      /** Format: uuid */
+      documentId: string;
+      documentNumber: string;
+      referenceNo?: string | null;
+      branchName: string;
+      description: string;
+      /** @example 100000.00 */
+      debit: string;
+      /** @example 0.00 */
+      credit: string;
+      /** @example 100000.00 */
+      runningBalance: string;
+    };
+    SupplierStatementResponseDto: {
+      /** Format: uuid */
+      supplierId: string;
+      supplierCode: string;
+      supplierName: string;
+      paymentTermsDays: number;
+      currency: string;
+      currencyScale: number;
+      fromDate?: string | null;
+      toDate?: string | null;
+      openingBalance: string;
+      totalDebits: string;
+      totalCredits: string;
+      closingBalance: string;
+      currentApBalance: string;
+      entries: components["schemas"]["SupplierStatementEntryDto"][];
+    };
     CreateSupplierDto: {
       /** @example SUP-0001 */
       code: string;
@@ -5344,6 +5543,10 @@ export interface components {
       outstandingAmount: string;
       notes?: string | null;
       /** Format: uuid */
+      approvedById?: string | null;
+      /** Format: date-time */
+      approvedAt?: string | null;
+      /** Format: uuid */
       createdById: string;
       /** Format: date-time */
       createdAt: string;
@@ -5475,6 +5678,8 @@ export interface components {
       status: "OPEN" | "PARTIALLY_PAID" | "PAID" | "VOIDED";
       /** Format: date-time */
       invoiceDate: string;
+      /** @example 30 */
+      creditTermDays?: number | null;
       /** Format: date-time */
       dueDate?: string | null;
       /** @example 49500.00 */
@@ -5510,6 +5715,8 @@ export interface components {
       supplierId: string;
       /** Format: uuid */
       supplierInvoiceId?: string | null;
+      /** Format: uuid */
+      supplierPaymentId?: string | null;
       /** @enum {string} */
       paymentMethod: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
       /** Format: uuid */
@@ -5633,6 +5840,10 @@ export interface components {
       outstandingAmount: string;
       notes?: string | null;
       /** Format: uuid */
+      approvedById?: string | null;
+      /** Format: date-time */
+      approvedAt?: string | null;
+      /** Format: uuid */
       createdById: string;
       /** Format: date-time */
       createdAt: string;
@@ -5678,6 +5889,11 @@ export interface components {
       discountAmount: string;
       /** @example Monthly wire restock */
       notes?: string | null;
+      /**
+       * @description When true, keeps the purchase order unapproved until a manager with purchases.approve approves it.
+       * @default false
+       */
+      submitForApproval: boolean;
       items: components["schemas"]["CreatePurchaseLineDto"][];
     };
     ReceivePurchaseLineDto: {
@@ -5715,6 +5931,11 @@ export interface components {
       supplierReferenceNo?: string | null;
       /** Format: date-time */
       invoiceDate?: string;
+      /**
+       * @description Optional override for supplier credit term days (defaults to supplier terms).
+       * @example 30
+       */
+      creditTermDays?: number | null;
       /** Format: date-time */
       dueDate?: string | null;
       /** @example 49500.00 */
@@ -5753,6 +5974,88 @@ export interface components {
     PaginatedSupplierInvoicesResponseDto: {
       data: components["schemas"]["SupplierInvoiceDto"][];
       meta: components["schemas"]["PaginationMetaDto"];
+    };
+    SupplierPaymentAllocationDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      purchaseId: string;
+      /** @example PO-2026-00001 */
+      purchaseNumber: string;
+      /** Format: uuid */
+      supplierInvoiceId?: string | null;
+      /** @example SINV-2026-00001 */
+      supplierInvoiceNumber?: string | null;
+      /** @example BILL-YEW-8821 */
+      supplierReferenceNo?: string | null;
+      /** @example 50000.00 */
+      amount: string;
+    };
+    SupplierPaymentDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** @example SUP-0001 */
+      supplierCode: string;
+      /** @example Yangon Electrical Wholesale */
+      supplierName: string;
+      /** @example SPAY-2026-00001 */
+      paymentNumber: string;
+      /** @enum {string} */
+      paymentMethod: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
+      /** Format: uuid */
+      cashierSessionId?: string | null;
+      /** @example 100000.00 */
+      totalAmount: string;
+      /** Format: date-time */
+      paidAt: string;
+      referenceNo?: string | null;
+      notes?: string | null;
+      /** Format: uuid */
+      createdById: string;
+      /** Format: date-time */
+      createdAt: string;
+      allocations: components["schemas"]["SupplierPaymentAllocationDto"][];
+    };
+    PaginatedSupplierPaymentsResponseDto: {
+      data: components["schemas"]["SupplierPaymentDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    SupplierPaymentAllocationRequestDto: {
+      /** Format: uuid */
+      supplierInvoiceId: string;
+      /** @example 50000.00 */
+      amount: string;
+    };
+    CreateSupplierPaymentDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      supplierId: string;
+      /** @enum {string} */
+      paymentMethod: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
+      /** @example 100000.00 */
+      totalAmount: string;
+      /** Format: date-time */
+      paidAt?: string;
+      /** @example KBZ-TX-99412 */
+      referenceNo?: string | null;
+      notes?: string | null;
+      /**
+       * @description When true, automatically allocates oldest-due open supplier invoices first for this supplier.
+       * @default false
+       */
+      autoAllocate: boolean;
+      allocations?: components["schemas"]["SupplierPaymentAllocationRequestDto"][];
     };
     PaymentAllocationItemDto: {
       /** Format: uuid */
@@ -5845,6 +6148,11 @@ export interface components {
       /** @example KBZ-99012 */
       referenceNo?: string | null;
       notes?: string | null;
+      /**
+       * @description When true, automatically allocates oldest-due open customer invoices first.
+       * @default false
+       */
+      autoAllocate: boolean;
       allocations?: components["schemas"]["PaymentAllocationRequestDto"][];
     };
     AllocatePaymentDto: {
@@ -5979,6 +6287,8 @@ export interface components {
       notes?: string | null;
       /** Format: uuid */
       issuedById: string;
+      /** @example Senior Sales Staff */
+      receivedByName?: string | null;
       /** Format: date-time */
       createdAt: string;
     };
@@ -6032,6 +6342,8 @@ export interface components {
       notes?: string | null;
       /** Format: uuid */
       issuedById: string;
+      /** @example Senior Sales Staff */
+      receivedByName?: string | null;
       /** Format: date-time */
       createdAt: string;
       /** @example Pilot Electronics & Electrical Shop */
@@ -6352,6 +6664,8 @@ export interface components {
     FinalizeInvoiceDto: {
       /** @description Single-use manager discount override token */
       discountOverrideToken?: string;
+      /** @description Single-use manager PIN approval token for credit limit override */
+      creditLimitApprovalToken?: string;
       payments?: components["schemas"]["SplitPaymentTenderDto"][];
     };
     VoidInvoiceDto: {
@@ -6524,6 +6838,8 @@ export interface components {
       customerId: string;
       customerIsWalkIn: boolean;
       customerCreditLimit?: string | null;
+      /** @example 15 */
+      customerCreditDays: number;
       /** @example 0.00 */
       customerOpenArBalance: string;
       requireManagerPinForOverride: boolean;
@@ -6689,6 +7005,8 @@ export interface components {
       invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
       /** @description Single-use bound manager discount override token */
       discountOverrideToken?: string;
+      /** @description Single-use manager PIN approval token for credit limit override */
+      creditLimitApprovalToken?: string;
       items: components["schemas"]["CommercialCartLineDto"][];
       payments?: components["schemas"]["SplitPaymentTenderDto"][];
     };
@@ -7057,6 +7375,53 @@ export interface components {
       asOfDate: string;
       summary: components["schemas"]["AgingBucketsDto"];
       suppliers: components["schemas"]["SupplierApAgingRowDto"][];
+    };
+    SupplierDueSummaryDto: {
+      overdueTotal: string;
+      dueIn7DaysTotal: string;
+      dueIn30DaysTotal: string;
+      dueIn60DaysTotal: string;
+      dueLaterTotal: string;
+      totalOutstanding: string;
+      overdueCount: number;
+      upcomingWithinHorizonCount: number;
+    };
+    SupplierDueItemDto: {
+      /** @enum {string} */
+      documentType: "SUPPLIER_INVOICE" | "PURCHASE_ORDER";
+      /** Format: uuid */
+      documentId: string;
+      documentNumber: string;
+      supplierReferenceNo?: string | null;
+      /** Format: uuid */
+      purchaseId: string;
+      purchaseNumber: string;
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      /** Format: uuid */
+      supplierId: string;
+      supplierCode: string;
+      supplierName: string;
+      /** Format: date-time */
+      documentDate: string;
+      /** Format: date-time */
+      dueDate?: string | null;
+      daysUntilDue?: number | null;
+      /** @enum {string} */
+      urgency: "OVERDUE" | "DUE_7" | "DUE_30" | "DUE_60" | "FUTURE" | "NO_DUE_DATE";
+      withinHorizon: boolean;
+      totalAmount: string;
+      outstandingAmount: string;
+    };
+    SupplierDuesReportResponseDto: {
+      currency: string;
+      currencyScale: number;
+      asOfDate: string;
+      horizonDays: number;
+      summary: components["schemas"]["SupplierDueSummaryDto"];
+      items: components["schemas"]["SupplierDueItemDto"][];
     };
     ExpensesReportSummaryDto: {
       postedCount: number;
@@ -9952,6 +10317,39 @@ export interface operations {
       };
     };
   };
+  CustomersController_getCustomerStatement_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        fromDate?: string;
+        toDate?: string;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerStatementResponseDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
   PortalCustomersController_getMe_v1: {
     parameters: {
       query?: never;
@@ -11643,6 +12041,39 @@ export interface operations {
       };
     };
   };
+  SuppliersController_getSupplierStatement_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        fromDate?: string;
+        toDate?: string;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierStatementResponseDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
   SuppliersController_getSupplier_v1: {
     parameters: {
       query?: never;
@@ -11975,6 +12406,43 @@ export interface operations {
         };
       };
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PurchasesController_approvePurchase_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PurchaseDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -12376,6 +12844,120 @@ export interface operations {
         };
       };
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SupplierPaymentsController_listSupplierPayments_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        supplierId?: string;
+        paymentMethod?: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedSupplierPaymentsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SupplierPaymentsController_recordSupplierPayment_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateSupplierPaymentDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierPaymentDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  SupplierPaymentsController_getSupplierPayment_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierPaymentDto"];
+        };
+      };
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -13093,6 +13675,8 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
+        /** @description One-time manager PIN approval token for CREDIT_LIMIT_OVERRIDE */
+        "x-approval-token"?: string;
         /** @description Unique request key */
         "Idempotency-Key": string;
       };
@@ -13541,6 +14125,8 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
+        /** @description One-time manager PIN approval token for CREDIT_LIMIT_OVERRIDE */
+        "x-approval-token"?: string;
         /** @description Unique request key */
         "Idempotency-Key": string;
       };
@@ -14284,6 +14870,45 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ApAgingReportResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getSupplierDues_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        asOfDate?: string;
+        horizonDays?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierDuesReportResponseDto"];
         };
       };
       401: {

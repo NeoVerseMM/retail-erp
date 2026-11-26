@@ -540,6 +540,7 @@ export const enDictionary: ErpDictionary = {
     receiptPrefix: "Receipt",
     paymentLabel: "Payment",
     customerLabel: "Customer",
+    receivedByLabel: "Received By",
     paymentMethodLabel: "Payment Method",
     referenceLabel: "Ref",
     allocatedInvoicesLabel: "Allocated Invoices",

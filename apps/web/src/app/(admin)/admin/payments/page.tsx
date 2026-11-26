@@ -23,11 +23,13 @@ import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/resp
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
+import { previewOldestFirstAllocations } from "@/features/purchases/credit-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -77,6 +79,7 @@ export default function PaymentsPage() {
   const [payAmount, setPayAmount] = useState("");
   const [payReference, setPayReference] = useState("");
   const [payNotes, setPayNotes] = useState("");
+  const [autoAllocate, setAutoAllocate] = useState(false);
   const [allocByInvoice, setAllocByInvoice] = useState<Record<string, string>>({});
 
   // Allocate unallocated payment dialog
@@ -254,7 +257,8 @@ export default function PaymentsPage() {
           amount: payAmount.trim(),
           referenceNo: payReference.trim() || null,
           notes: payNotes.trim() || null,
-          ...(allocations.length > 0 ? { allocations } : {}),
+          autoAllocate,
+          ...(!autoAllocate && allocations.length > 0 ? { allocations } : {}),
         },
       });
       if (error || !data) {
@@ -266,6 +270,7 @@ export default function PaymentsPage() {
       setPayAmount("");
       setPayReference("");
       setPayNotes("");
+      setAutoAllocate(false);
       setAllocByInvoice({});
       setFeedbackError(null);
       const message = `Recorded ${created.paymentNumber} (Receipt ${created.receiptNumber ?? "issued"}).`;
@@ -426,15 +431,38 @@ export default function PaymentsPage() {
     Object.values(allocByInvoice).filter((val) => isPositiveAmount(val)),
     currencyScale,
   );
-  const remainingUnallocatedDraft = isPositiveAmount(payAmount)
-    ? (() => {
-        try {
-          return subtractMoney(payAmount.trim(), allocatedDraftTotal, currencyScale);
-        } catch {
-          return null;
-        }
-      })()
+  const autoAllocatePreview = autoAllocate
+    ? previewOldestFirstAllocations(
+        payAmount,
+        openInvoices.map((inv) => ({
+          id: inv.id,
+          invoiceNumber: inv.invoiceNumber ?? null,
+          dueDate: inv.dueAt ?? null,
+          issuedAt: inv.issuedAt,
+          outstandingAmount: inv.outstandingAmount,
+        })),
+        currencyScale,
+      )
     : null;
+
+  const remainingUnallocatedDraft = isPositiveAmount(payAmount)
+    ? autoAllocatePreview
+      ? autoAllocatePreview.unallocatedAmount
+      : (() => {
+          try {
+            return subtractMoney(payAmount.trim(), allocatedDraftTotal, currencyScale);
+          } catch {
+            return null;
+          }
+        })()
+    : null;
+
+  const autoAllocatePreviewByInvoice: Record<string, string> = {};
+  if (autoAllocatePreview) {
+    for (const item of autoAllocatePreview.allocations) {
+      autoAllocatePreviewByInvoice[item.id] = item.amount;
+    }
+  }
 
   return (
     <div className="space-y-3.5">
@@ -643,6 +671,13 @@ export default function PaymentsPage() {
                           </span>
                         ) : null}
                       </div>
+                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                        <Checkbox
+                          checked={autoAllocate}
+                          onChange={(event) => setAutoAllocate(event.target.checked)}
+                        />
+                        <span>Auto-allocate oldest due invoices first</span>
+                      </label>
                       <div className="max-h-56 space-y-2 overflow-y-auto pe-0.5">
                         {openInvoices.map((inv) => (
                           <div
@@ -654,40 +689,60 @@ export default function PaymentsPage() {
                                 <span className="font-mono font-semibold text-[var(--text-primary)]">
                                   {inv.invoiceNumber ?? inv.id}
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setAllocByInvoice((prev) => ({
-                                      ...prev,
-                                      [inv.id]: inv.outstandingAmount,
-                                    }));
-                                    if (!payAmount.trim()) {
-                                      setPayAmount(inv.outstandingAmount);
-                                    }
-                                  }}
-                                  className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
-                                >
-                                  Fill open
-                                </button>
+                                {!autoAllocate ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAllocByInvoice((prev) => ({
+                                        ...prev,
+                                        [inv.id]: inv.outstandingAmount,
+                                      }));
+                                      if (!payAmount.trim()) {
+                                        setPayAmount(inv.outstandingAmount);
+                                      }
+                                    }}
+                                    className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
+                                  >
+                                    Fill open
+                                  </button>
+                                ) : null}
                               </div>
                               <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
                                 Open:{" "}
                                 {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
+                                {inv.dueAt ? ` · Due ${inv.dueAt.slice(0, 10)}` : ""}
                               </p>
                             </div>
-                            <Input
-                              aria-label={`Allocate to ${inv.invoiceNumber ?? inv.id}`}
-                              inputMode="decimal"
-                              placeholder="0"
-                              value={allocByInvoice[inv.id] ?? ""}
-                              onChange={(event) =>
-                                setAllocByInvoice((prev) => ({
-                                  ...prev,
-                                  [inv.id]: event.target.value,
-                                }))
-                              }
-                              className="font-mono tabular-nums sm:col-span-5"
-                            />
+                            {autoAllocate ? (
+                              <div className="text-end font-mono text-xs font-semibold tabular-nums sm:col-span-5">
+                                {autoAllocatePreviewByInvoice[inv.id] ? (
+                                  <span className="text-[var(--status-success-fg)]">
+                                    Auto:{" "}
+                                    {formatMoneyDisplay(
+                                      autoAllocatePreviewByInvoice[inv.id]!,
+                                      currencyScale,
+                                      currency,
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="text-[var(--text-muted)]">—</span>
+                                )}
+                              </div>
+                            ) : (
+                              <Input
+                                aria-label={`Allocate to ${inv.invoiceNumber ?? inv.id}`}
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={allocByInvoice[inv.id] ?? ""}
+                                onChange={(event) =>
+                                  setAllocByInvoice((prev) => ({
+                                    ...prev,
+                                    [inv.id]: event.target.value,
+                                  }))
+                                }
+                                className="font-mono tabular-nums sm:col-span-5"
+                              />
+                            )}
                           </div>
                         ))}
                       </div>

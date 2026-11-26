@@ -1,13 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MONEY_INPUT_PATTERN } from "@retail-erp/shared-utils";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   IsBoolean,
   IsEmail,
+  IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateIf,
 } from "class-validator";
@@ -84,6 +88,14 @@ export class CreateCustomerDto {
     message: "creditLimit must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly creditLimit?: string | null;
+
+  @ApiPropertyOptional({ example: 15, default: 0, minimum: 0, maximum: 3650 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(3650)
+  readonly creditDays?: number;
 }
 
 export class UpdateCustomerDto {
@@ -139,6 +151,14 @@ export class UpdateCustomerDto {
     message: "creditLimit must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly creditLimit?: string | null;
+
+  @ApiPropertyOptional({ example: 30, minimum: 0, maximum: 3650 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(3650)
+  readonly creditDays?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -246,6 +266,9 @@ export class CustomerItemDto {
   @ApiPropertyOptional({ type: String, nullable: true, example: "500000.0000" })
   readonly creditLimit!: string | null;
 
+  @ApiProperty({ example: 15 })
+  readonly creditDays!: number;
+
   @ApiProperty()
   readonly isWalkIn!: boolean;
 
@@ -306,4 +329,72 @@ export class CustomerCreditItemDto {
 
   @ApiProperty({ format: "date-time" })
   readonly updatedAt!: string;
+}
+
+export class CustomerStatementQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-01" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly fromDate?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-30" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly toDate?: string;
+}
+
+export class CustomerStatementEntryDto {
+  @ApiProperty({ format: "date-time" }) readonly date!: string;
+  @ApiPropertyOptional({ format: "date-time", nullable: true }) readonly dueDate!: string | null;
+  @ApiProperty({
+    enum: [
+      "INVOICE",
+      "HISTORICAL_INVOICE",
+      "MIGRATED_PAYMENT",
+      "PAYMENT",
+      "CREDIT_NOTE_APPLIED",
+      "SALES_RETURN_CREDIT",
+    ],
+  })
+  readonly entryType!:
+    | "INVOICE"
+    | "HISTORICAL_INVOICE"
+    | "MIGRATED_PAYMENT"
+    | "PAYMENT"
+    | "CREDIT_NOTE_APPLIED"
+    | "SALES_RETURN_CREDIT";
+  @ApiProperty() readonly documentId!: string;
+  @ApiProperty() readonly documentNumber!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly referenceNo!: string | null;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty() readonly description!: string;
+  @ApiProperty({ example: "60000.00" }) readonly debit!: string;
+  @ApiProperty({ example: "0.00" }) readonly credit!: string;
+  @ApiProperty({ example: "60000.00" }) readonly runningBalance!: string;
+}
+
+export class CustomerStatementResponseDto {
+  @ApiProperty({ format: "uuid" }) readonly customerId!: string;
+  @ApiProperty() readonly customerCode!: string;
+  @ApiProperty() readonly customerName!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly phone!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly creditLimit!: string | null;
+  @ApiProperty() readonly creditDays!: number;
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiPropertyOptional({ nullable: true }) readonly fromDate!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly toDate!: string | null;
+  @ApiProperty() readonly openingBalance!: string;
+  @ApiProperty() readonly totalDebits!: string;
+  @ApiProperty() readonly totalCredits!: string;
+  @ApiProperty() readonly closingBalance!: string;
+  @ApiProperty() readonly currentOutstandingAr!: string;
+  @ApiProperty() readonly currentAvailableCredit!: string;
+  @ApiProperty({ type: [CustomerStatementEntryDto] })
+  readonly entries!: CustomerStatementEntryDto[];
 }

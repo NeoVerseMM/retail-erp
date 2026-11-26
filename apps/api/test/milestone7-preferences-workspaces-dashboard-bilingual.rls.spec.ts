@@ -1192,7 +1192,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
         productId: dashProductId,
         name: "ကြေးကြိုး ၄ မီလီ",
         nameSecondary: "4mm Copper Wire",
-        quantitySold: "5.0",
+        quantitySold: "5.0000",
         netRevenue: "10000.00",
       }),
     ]);
@@ -1203,8 +1203,8 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
         branchId: branchA1Id,
         name: "ကြေးကြိုး ၄ မီလီ",
         nameSecondary: "4mm Copper Wire",
-        quantityOnHand: "35.0",
-        reorderLevel: "50.0",
+        quantityOnHand: "35.0000",
+        reorderLevel: "50.0000",
       }),
     ]);
 

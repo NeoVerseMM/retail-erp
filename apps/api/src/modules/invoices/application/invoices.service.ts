@@ -483,6 +483,7 @@ export class InvoicesService {
     idempotencyKey: string,
     input: {
       readonly discountOverrideToken?: string;
+      readonly creditLimitApprovalToken?: string | null;
       readonly payments?: readonly SplitTenderInput[];
     },
   ): Promise<IdempotentExecutionResult<SerializedInvoiceDetail>> {
@@ -509,6 +510,7 @@ export class InvoicesService {
         payload: {
           invoiceId,
           discountOverrideToken: input.discountOverrideToken ?? null,
+          hasCreditLimitApproval: Boolean(input.creditLimitApprovalToken?.trim()),
           payments: tenders,
         },
         successStatusCode: 200,
@@ -597,6 +599,11 @@ export class InvoicesService {
               "WALK_IN_REQUIRES_FULL_PAYMENT",
             );
           }
+
+          let creditLimitApproval: {
+            readonly approvedById: string;
+            readonly consumedApprovalId: string;
+          } | null = null;
           if (
             !customerSnapshot.isWalkIn &&
             customerSnapshot.creditLimit !== null &&
@@ -604,12 +611,49 @@ export class InvoicesService {
           ) {
             const projectedAr = addMoney(customerSnapshot.openArBalance, projectedOutstanding, 2);
             if (compareDecimal(projectedAr, customerSnapshot.creditLimit) > 0) {
-              throw new ValidationDomainError(
-                `Projected AR balance (${projectedAr}) exceeds customer credit limit (${customerSnapshot.creditLimit}).`,
-                "CREDIT_LIMIT_EXCEEDED",
+              if (!input.creditLimitApprovalToken?.trim()) {
+                throw new ValidationDomainError(
+                  `Projected AR balance (${projectedAr}) exceeds customer credit limit (${customerSnapshot.creditLimit}).`,
+                  "CREDIT_LIMIT_EXCEEDED",
+                  [
+                    {
+                      field: "projectedTotalAr",
+                      message: projectedAr,
+                      code: "CREDIT_LIMIT_EXCEEDED",
+                    },
+                    {
+                      field: "creditLimit",
+                      message: customerSnapshot.creditLimit,
+                      code: "CREDIT_LIMIT_EXCEEDED",
+                    },
+                  ],
+                );
+              }
+
+              creditLimitApproval = await this.approvalsFacade.consumeExplicitApprovalInCurrentTx(
+                principal,
+                {
+                  action: "CREDIT_LIMIT_OVERRIDE",
+                  branchId: draft.branchId,
+                  binding: {
+                    customerId: draft.customerId,
+                    projectedTotalAr: projectedAr,
+                  },
+                  approvalToken: input.creditLimitApprovalToken,
+                  consumedEntityType: "INVOICE",
+                  consumedEntityId: draft.id,
+                },
               );
             }
           }
+
+          const effectiveDueAt =
+            draft.dueAt ??
+            (!customerSnapshot.isWalkIn &&
+            compareDecimal(projectedOutstanding, "0") > 0 &&
+            customerSnapshot.creditDays > 0
+              ? new Date(now.getTime() + customerSnapshot.creditDays * 86_400_000)
+              : null);
 
           const deductionByProduct = new Map<string, string>();
           for (const line of computed.lines) {
@@ -641,7 +685,7 @@ export class InvoicesService {
             tenantId: principal.tenantId,
             invoiceId: draft.id,
             customerId: draft.customerId,
-            dueAt: draft.dueAt,
+            dueAt: effectiveDueAt,
             subtotal: computed.subtotal,
             discountTotal: computed.discountTotal,
             taxTotal: computed.taxTotal,
@@ -741,6 +785,12 @@ export class InvoicesService {
               grandTotal: finalized.grandTotal,
               paidTotal: finalized.paidTotal,
               outstandingAmount: finalized.outstandingAmount,
+              ...(creditLimitApproval
+                ? {
+                    creditLimitOverrideById: creditLimitApproval.approvedById,
+                    creditLimitApprovalId: creditLimitApproval.consumedApprovalId,
+                  }
+                : {}),
             },
             requestId: principal.requestId,
           });

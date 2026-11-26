@@ -42,6 +42,8 @@ import {
   CustomerCreditItemDto,
   CustomerItemDto,
   CustomerPortalAccountDto,
+  CustomerStatementQueryDto,
+  CustomerStatementResponseDto,
   ListCustomersQueryDto,
   PaginatedCustomersResponseDto,
   ProvisionCustomerPortalDto,
@@ -72,6 +74,7 @@ function toCustomerDto(customer: CustomerRecord): CustomerItemDto {
     email: customer.email,
     address: customer.address,
     creditLimit: customer.creditLimit,
+    creditDays: customer.creditDays,
     isWalkIn: customer.isWalkIn,
     isActive: customer.isActive,
     archivedAt: customer.archivedAt?.toISOString() ?? null,
@@ -223,5 +226,22 @@ export class CustomersController {
   ): Promise<CustomerCreditItemDto[]> {
     const credits = await this.customersService.listCustomerCredits(principal, id);
     return credits.map(toCreditDto);
+  }
+
+  @Get(":id/statement")
+  @RequirePermissions("customers.read")
+  @ApiOperation({ summary: "Get chronological customer AR & credit account statement" })
+  @ApiOkResponse({ type: CustomerStatementResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async getCustomerStatement(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query() query: CustomerStatementQueryDto,
+  ): Promise<CustomerStatementResponseDto> {
+    const statement = await this.customersService.getCustomerStatement(principal, id, query);
+    return {
+      ...statement,
+      entries: statement.entries.map((entry) => ({ ...entry })),
+    };
   }
 }

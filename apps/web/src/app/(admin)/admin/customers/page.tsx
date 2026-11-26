@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { CustomerStatementDrawer } from "@/features/customers/customer-statement-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
@@ -81,8 +82,9 @@ export default function CustomersPage() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [creditLimit, setCreditLimit] = useState("");
+  const [creditDays, setCreditDays] = useState("0");
 
-  // Portal Access modal & Credits inspection
+  // Portal Access modal, Statement & Credits inspection
   const [portalTarget, setPortalTarget] = useState<CustomerItem | null>(null);
   const [portalPhone, setPortalPhone] = useState("");
   const [portalEmail, setPortalEmail] = useState("");
@@ -90,6 +92,10 @@ export default function CustomersPage() {
   const [portalActive, setPortalActive] = useState(true);
 
   const [creditCustomerId, setCreditCustomerId] = useState<string | null>(null);
+  const [statementCustomer, setStatementCustomer] = useState<{
+    readonly id: string;
+    readonly label: string;
+  } | null>(null);
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
@@ -132,6 +138,7 @@ export default function CustomersPage() {
 
   const createCustomerMutation = useMutation({
     mutationFn: async () => {
+      const parsedCreditDays = creditDays.trim() ? Number.parseInt(creditDays.trim(), 10) : 0;
       const { data, error } = await apiClient.POST("/api/v1/customers", {
         body: {
           code: code.trim().toUpperCase(),
@@ -141,6 +148,8 @@ export default function CustomersPage() {
           email: email.trim() || null,
           address: address.trim() || null,
           creditLimit: creditLimit.trim() ? creditLimit.trim() : null,
+          creditDays:
+            Number.isFinite(parsedCreditDays) && parsedCreditDays >= 0 ? parsedCreditDays : 0,
         },
       });
       if (error || !data) {
@@ -156,6 +165,7 @@ export default function CustomersPage() {
       setEmail("");
       setAddress("");
       setCreditLimit("");
+      setCreditDays("0");
       setCreateDrawerOpen(false);
       setFeedbackError(null);
       const message = `Created customer ${created.code} — ${created.name}.`;
@@ -525,10 +535,21 @@ export default function CustomersPage() {
                         </td>
                         <td data-label="Credit Limit" className="min-w-[140px]">
                           <div className="min-w-0">
-                            <div className="font-mono text-xs whitespace-nowrap tabular-nums">
-                              {customer.creditLimit
-                                ? formatMoneyDisplay(customer.creditLimit, currencyScale, currency)
-                                : "Unrestricted"}
+                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs whitespace-nowrap tabular-nums">
+                              <span>
+                                {customer.creditLimit
+                                  ? formatMoneyDisplay(
+                                      customer.creditLimit,
+                                      currencyScale,
+                                      currency,
+                                    )
+                                  : "Unrestricted"}
+                              </span>
+                              {customer.creditDays > 0 ? (
+                                <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                                  Net {customer.creditDays}d
+                                </span>
+                              ) : null}
                             </div>
                             {utilPct !== null ? (
                               <div className="mt-1 space-y-0.5">
@@ -606,14 +627,29 @@ export default function CustomersPage() {
                               </Button>
                             ) : null}
                             {!customer.isWalkIn ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setCreditCustomerId(customer.id)}
-                              >
-                                Credits
-                              </Button>
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    setStatementCustomer({
+                                      id: customer.id,
+                                      label: `${customer.code} — ${customer.name}`,
+                                    })
+                                  }
+                                >
+                                  Statement
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setCreditCustomerId(customer.id)}
+                                >
+                                  Credits
+                                </Button>
+                              </>
                             ) : null}
                             {!customer.isWalkIn && canWrite ? (
                               <Button
@@ -726,6 +762,21 @@ export default function CustomersPage() {
               value={creditLimit}
               onChange={(event) => setCreditLimit(event.target.value)}
               placeholder="Leave empty for unrestricted"
+              className="font-mono tabular-nums"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cust-credit-days">Credit terms (days)</Label>
+            <Input
+              id="cust-credit-days"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={3650}
+              value={creditDays}
+              onChange={(event) => setCreditDays(event.target.value)}
+              placeholder="0 = immediate / no default due days"
               className="font-mono tabular-nums"
             />
           </div>
@@ -859,6 +910,13 @@ export default function CustomersPage() {
           </div>
         )}
       </ModalDialog>
+      <CustomerStatementDrawer
+        customerId={statementCustomer?.id ?? null}
+        customerLabel={statementCustomer?.label}
+        onClose={() => setStatementCustomer(null)}
+        currency={currency}
+        currencyScale={currencyScale}
+      />
     </div>
   );
 }

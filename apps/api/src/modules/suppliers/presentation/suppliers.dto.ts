@@ -323,3 +323,62 @@ export class SupplierProductItemDto {
   @ApiProperty({ format: "date-time" })
   readonly updatedAt!: string;
 }
+
+export class SupplierStatementQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-01" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly fromDate?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-30" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly toDate?: string;
+}
+
+export class SupplierStatementEntryDto {
+  @ApiProperty({ format: "date-time" }) readonly date!: string;
+  @ApiPropertyOptional({ format: "date-time", nullable: true }) readonly dueDate!: string | null;
+  @ApiProperty({
+    enum: [
+      "SUPPLIER_INVOICE",
+      "PURCHASE",
+      "SUPPLIER_PAYMENT",
+      "PURCHASE_PAYMENT",
+      "PURCHASE_RETURN",
+    ],
+  })
+  readonly entryType!:
+    "SUPPLIER_INVOICE" | "PURCHASE" | "SUPPLIER_PAYMENT" | "PURCHASE_PAYMENT" | "PURCHASE_RETURN";
+  @ApiProperty({ format: "uuid" }) readonly documentId!: string;
+  @ApiProperty() readonly documentNumber!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly referenceNo!: string | null;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty() readonly description!: string;
+  @ApiProperty({ example: "100000.00" }) readonly debit!: string;
+  @ApiProperty({ example: "0.00" }) readonly credit!: string;
+  @ApiProperty({ example: "100000.00" }) readonly runningBalance!: string;
+}
+
+export class SupplierStatementResponseDto {
+  @ApiProperty({ format: "uuid" }) readonly supplierId!: string;
+  @ApiProperty() readonly supplierCode!: string;
+  @ApiProperty() readonly supplierName!: string;
+  @ApiProperty() readonly paymentTermsDays!: number;
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiPropertyOptional({ nullable: true }) readonly fromDate!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly toDate!: string | null;
+  @ApiProperty() readonly openingBalance!: string;
+  @ApiProperty() readonly totalDebits!: string;
+  @ApiProperty() readonly totalCredits!: string;
+  @ApiProperty() readonly closingBalance!: string;
+  @ApiProperty() readonly currentApBalance!: string;
+  @ApiProperty({ type: [SupplierStatementEntryDto] })
+  readonly entries!: SupplierStatementEntryDto[];
+}

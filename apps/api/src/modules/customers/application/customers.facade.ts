@@ -120,6 +120,7 @@ export class CustomersFacade {
       email,
       address,
       creditLimit,
+      creditDays: 0,
     });
     await this.auditLogsFacade.recordInCurrentTx({
       tenantId: principal.tenantId,

@@ -15,6 +15,7 @@ import {
   computeInventoryValuationItems,
   computeLoyaltyReport,
   computeSalesSummaryReport,
+  computeSupplierDuesReport,
   parseReportAsOfDate,
   resolveReportDateRange,
 } from "../domain/report-calculator.js";
@@ -148,6 +149,35 @@ export class ReportsService {
         currencyScale: currencyInfo.currencyScale,
         asOfDateStr,
         asOf,
+        rows,
+      });
+    });
+  }
+
+  async getSupplierDues(
+    principal: StaffTenantContext,
+    input: {
+      readonly branchId?: string;
+      readonly asOfDate?: string;
+      readonly horizonDays?: number;
+    },
+  ) {
+    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const { asOfDateStr, asOf } = parseReportAsOfDate(input.asOfDate);
+    const horizonDays = input.horizonDays ?? 30;
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const currencyInfo = await this.reportRepo.getTenantCurrencyInfo(principal.tenantId);
+      const rows = await this.reportRepo.getOpenSupplierDues({
+        tenantId: principal.tenantId,
+        branchFilter,
+      });
+      return computeSupplierDuesReport({
+        currency: currencyInfo.defaultCurrency,
+        currencyScale: currencyInfo.currencyScale,
+        asOfDateStr,
+        asOf,
+        horizonDays,
         rows,
       });
     });

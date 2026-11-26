@@ -16,6 +16,7 @@ import type {
   LoyaltyReportQueryData,
   OpenApPurchaseRow,
   OpenArInvoiceRow,
+  OpenSupplierDueRow,
   SalesSummaryQueryData,
 } from "./report.repository.js";
 
@@ -430,6 +431,137 @@ export function computeApAgingReport(input: {
     asOfDate: input.asOfDateStr,
     summary: finalizeBuckets(summaryBuckets),
     suppliers,
+  };
+}
+
+export type SupplierDueUrgency =
+  "OVERDUE" | "DUE_7" | "DUE_30" | "DUE_60" | "FUTURE" | "NO_DUE_DATE";
+
+export function computeSupplierDuesReport(input: {
+  readonly currency: string;
+  readonly currencyScale: number;
+  readonly asOfDateStr: string;
+  readonly asOf: Date;
+  readonly horizonDays: number;
+  readonly rows: readonly OpenSupplierDueRow[];
+}) {
+  const asOfUtcDay = Date.UTC(
+    input.asOf.getUTCFullYear(),
+    input.asOf.getUTCMonth(),
+    input.asOf.getUTCDate(),
+  );
+
+  let overdueTotal = "0.00";
+  let dueIn7DaysTotal = "0.00";
+  let dueIn30DaysTotal = "0.00";
+  let dueIn60DaysTotal = "0.00";
+  let dueLaterTotal = "0.00";
+  let totalOutstanding = "0.00";
+  let overdueCount = 0;
+  let upcomingWithinHorizonCount = 0;
+
+  const items = input.rows.map((row) => {
+    totalOutstanding = addMoney(totalOutstanding, row.outstandingAmount, 2);
+
+    const derivedDueDate =
+      row.dueDate ??
+      (row.creditTermDays && row.creditTermDays > 0
+        ? new Date(row.documentDate.getTime() + row.creditTermDays * DAY_MS)
+        : row.paymentTermsDays > 0
+          ? new Date(row.documentDate.getTime() + row.paymentTermsDays * DAY_MS)
+          : null);
+
+    let daysUntilDue: number | null = null;
+    let urgency: SupplierDueUrgency = "NO_DUE_DATE";
+    let withinHorizon = false;
+
+    if (derivedDueDate) {
+      const dueUtcDay = Date.UTC(
+        derivedDueDate.getUTCFullYear(),
+        derivedDueDate.getUTCMonth(),
+        derivedDueDate.getUTCDate(),
+      );
+      daysUntilDue = Math.round((dueUtcDay - asOfUtcDay) / DAY_MS);
+
+      if (daysUntilDue < 0) {
+        urgency = "OVERDUE";
+        overdueTotal = addMoney(overdueTotal, row.outstandingAmount, 2);
+        overdueCount += 1;
+        withinHorizon = true;
+      } else if (daysUntilDue <= 7) {
+        urgency = "DUE_7";
+        dueIn7DaysTotal = addMoney(dueIn7DaysTotal, row.outstandingAmount, 2);
+      } else if (daysUntilDue <= 30) {
+        urgency = "DUE_30";
+        dueIn30DaysTotal = addMoney(dueIn30DaysTotal, row.outstandingAmount, 2);
+      } else if (daysUntilDue <= 60) {
+        urgency = "DUE_60";
+        dueIn60DaysTotal = addMoney(dueIn60DaysTotal, row.outstandingAmount, 2);
+      } else {
+        urgency = "FUTURE";
+        dueLaterTotal = addMoney(dueLaterTotal, row.outstandingAmount, 2);
+      }
+
+      if (daysUntilDue >= 0 && daysUntilDue <= input.horizonDays) {
+        upcomingWithinHorizonCount += 1;
+        withinHorizon = true;
+      }
+    } else {
+      dueLaterTotal = addMoney(dueLaterTotal, row.outstandingAmount, 2);
+    }
+
+    return {
+      documentType: row.documentType,
+      documentId: row.documentId,
+      documentNumber: row.documentNumber,
+      supplierReferenceNo: row.supplierReferenceNo,
+      purchaseId: row.purchaseId,
+      purchaseNumber: row.purchaseNumber,
+      branchId: row.branchId,
+      branchCode: row.branchCode,
+      branchName: row.branchName,
+      supplierId: row.supplierId,
+      supplierCode: row.supplierCode,
+      supplierName: row.supplierName,
+      documentDate: row.documentDate.toISOString(),
+      dueDate: derivedDueDate?.toISOString() ?? null,
+      daysUntilDue,
+      urgency,
+      withinHorizon,
+      totalAmount: row.totalAmount,
+      outstandingAmount: row.outstandingAmount,
+    };
+  });
+
+  items.sort((a, b) => {
+    if (a.daysUntilDue !== null && b.daysUntilDue !== null) {
+      if (a.daysUntilDue !== b.daysUntilDue) {
+        return a.daysUntilDue - b.daysUntilDue;
+      }
+    } else if (a.daysUntilDue !== null) {
+      return -1;
+    } else if (b.daysUntilDue !== null) {
+      return 1;
+    }
+    return a.documentDate.localeCompare(b.documentDate);
+  });
+
+  return {
+    currency: input.currency,
+    currencyScale: input.currencyScale,
+    asOfDate: input.asOfDateStr,
+    horizonDays: input.horizonDays,
+    summary: {
+      overdueTotal,
+      dueIn7DaysTotal,
+      dueIn30DaysTotal,
+      dueIn60DaysTotal,
+      dueLaterTotal,
+      totalOutstanding,
+      overdueCount,
+      upcomingWithinHorizonCount,
+    },
+    items,
   };
 }
 

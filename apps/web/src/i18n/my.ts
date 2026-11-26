@@ -507,6 +507,7 @@ export const myDictionary: ErpDictionary = {
     receiptPrefix: "ပြေစာ",
     paymentLabel: "ငွေပေးချေမှု",
     customerLabel: "ဖောက်သည်",
+    receivedByLabel: "လက်ခံသူ",
     paymentMethodLabel: "ပေးချေနည်း",
     referenceLabel: "အကိုးအကား",
     allocatedInvoicesLabel: "ပေးချေထားသော ဘောင်ချာများ",

@@ -4,13 +4,17 @@ import { Type } from "class-transformer";
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from "class-validator";
@@ -18,6 +22,7 @@ import {
   PaginationMetaDto,
   PaginationQueryDto,
 } from "../../../common/presentation/dto/common.dto.js";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 import type {
   PurchaseStatusValue,
   SupplierInvoiceStatusValue,
@@ -141,6 +146,15 @@ export class CreatePurchaseDto {
   @IsString()
   @MaxLength(1000)
   readonly notes?: string | null;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      "When true, keeps the purchase order unapproved until a manager with purchases.approve approves it.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly submitForApproval?: boolean;
 
   @ApiProperty({ type: [CreatePurchaseLineDto] })
   @IsArray()
@@ -284,6 +298,9 @@ export class PurchasePaymentDto {
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   readonly supplierInvoiceId!: string | null;
 
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly supplierPaymentId!: string | null;
+
   @ApiProperty({ enum: PAYMENT_METHODS })
   readonly paymentMethod!: SupplierPaymentMethodValue;
 
@@ -378,6 +395,12 @@ export class PurchaseSummaryDto {
 
   @ApiPropertyOptional({ nullable: true })
   readonly notes!: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly approvedById!: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly approvedAt!: string | null;
 
   @ApiProperty({ format: "uuid" })
   readonly createdById!: string;
@@ -556,6 +579,17 @@ export class CreateSupplierInvoiceDto {
   @IsDateString()
   readonly invoiceDate?: string;
 
+  @ApiPropertyOptional({
+    example: 30,
+    nullable: true,
+    description: "Optional override for supplier credit term days (defaults to supplier terms).",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(3650)
+  readonly creditTermDays?: number | null;
+
   @ApiPropertyOptional({ format: "date-time", nullable: true })
   @IsOptional()
   @IsDateString()
@@ -636,6 +670,9 @@ export class SupplierInvoiceDto {
 
   @ApiProperty({ format: "date-time" })
   readonly invoiceDate!: string;
+
+  @ApiPropertyOptional({ example: 30, nullable: true })
+  readonly creditTermDays!: number | null;
 
   @ApiPropertyOptional({ format: "date-time", nullable: true })
   readonly dueDate!: string | null;
@@ -831,6 +868,185 @@ export class PurchaseDetailDto extends PurchaseSummaryDto {
 export class PaginatedPurchasesResponseDto {
   @ApiProperty({ type: [PurchaseSummaryDto] })
   readonly data!: PurchaseSummaryDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
+}
+
+export class ListSupplierPaymentsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly supplierId?: string;
+
+  @ApiPropertyOptional({ enum: PAYMENT_METHODS })
+  @IsOptional()
+  @IsIn(PAYMENT_METHODS)
+  readonly paymentMethod?: SupplierPaymentMethodValue;
+
+  @ApiPropertyOptional({ example: "SPAY-2026" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  readonly search?: string;
+}
+
+export class SupplierPaymentAllocationRequestDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly supplierInvoiceId!: string;
+
+  @ApiProperty({ example: "50000.00" })
+  @IsString()
+  @Matches(MONEY_PATTERN, {
+    message: "amount must be a positive decimal with up to 2 fractional digits.",
+  })
+  readonly amount!: string;
+}
+
+export class CreateSupplierPaymentDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly branchId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly supplierId!: string;
+
+  @ApiProperty({ enum: PAYMENT_METHODS })
+  @IsIn(PAYMENT_METHODS)
+  readonly paymentMethod!: SupplierPaymentMethodValue;
+
+  @ApiProperty({ example: "100000.00" })
+  @IsString()
+  @Matches(MONEY_PATTERN, {
+    message: "totalAmount must be a positive decimal with up to 2 fractional digits.",
+  })
+  readonly totalAmount!: string;
+
+  @ApiPropertyOptional({ format: "date-time" })
+  @IsOptional()
+  @IsDateString()
+  readonly paidAt?: string;
+
+  @ApiPropertyOptional({ example: "KBZ-TX-99412", nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(120)
+  readonly referenceNo?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(1000)
+  readonly notes?: string | null;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      "When true, automatically allocates oldest-due open supplier invoices first for this supplier.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly autoAllocate?: boolean;
+
+  @ApiPropertyOptional({ type: [SupplierPaymentAllocationRequestDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SupplierPaymentAllocationRequestDto)
+  readonly allocations?: SupplierPaymentAllocationRequestDto[];
+}
+
+export class SupplierPaymentAllocationDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly purchaseId!: string;
+
+  @ApiProperty({ example: "PO-2026-00001" })
+  readonly purchaseNumber!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly supplierInvoiceId!: string | null;
+
+  @ApiPropertyOptional({ example: "SINV-2026-00001", nullable: true })
+  readonly supplierInvoiceNumber!: string | null;
+
+  @ApiPropertyOptional({ example: "BILL-YEW-8821", nullable: true })
+  readonly supplierReferenceNo!: string | null;
+
+  @ApiProperty({ example: "50000.00" })
+  readonly amount!: string;
+}
+
+export class SupplierPaymentDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly supplierId!: string;
+
+  @ApiProperty({ example: "SUP-0001" })
+  readonly supplierCode!: string;
+
+  @ApiProperty({ example: "Yangon Electrical Wholesale" })
+  readonly supplierName!: string;
+
+  @ApiProperty({ example: "SPAY-2026-00001" })
+  readonly paymentNumber!: string;
+
+  @ApiProperty({ enum: PAYMENT_METHODS })
+  readonly paymentMethod!: SupplierPaymentMethodValue;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly cashierSessionId!: string | null;
+
+  @ApiProperty({ example: "100000.00" })
+  readonly totalAmount!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly paidAt!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly referenceNo!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  readonly notes!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly createdById!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ type: [SupplierPaymentAllocationDto] })
+  readonly allocations!: SupplierPaymentAllocationDto[];
+}
+
+export class PaginatedSupplierPaymentsResponseDto {
+  @ApiProperty({ type: [SupplierPaymentDto] })
+  readonly data!: SupplierPaymentDto[];
 
   @ApiProperty({ type: PaginationMetaDto })
   readonly meta!: PaginationMetaDto;

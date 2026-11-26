@@ -14,7 +14,8 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { validatePosPinInput } from "./cash-helpers";
 
-type ApprovalAction = "CASH_DROP" | "SALE_VOID" | "SALES_RETURN" | "PAYMENT_REVERSAL";
+type ApprovalAction =
+  "CASH_DROP" | "SALE_VOID" | "SALES_RETURN" | "PAYMENT_REVERSAL" | "CREDIT_LIMIT_OVERRIDE";
 type ManagerApprovalResponseDto = components["schemas"]["ManagerApprovalResponseDto"];
 
 interface ManagerApprovalModalProps {

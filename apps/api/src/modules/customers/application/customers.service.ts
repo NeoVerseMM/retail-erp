@@ -11,6 +11,7 @@ import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
+import { assertBranchAccess } from "../../../common/domain/branch-scope.js";
 import {
   ConflictDomainError,
   NotFoundDomainError,
@@ -20,6 +21,10 @@ import { normalizePhone } from "../../../common/domain/phone.util.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  buildCustomerStatement,
+  type CustomerStatementReport,
+} from "../domain/customer-statement.calculator.js";
 import {
   CUSTOMER_REPOSITORY_PORT,
   type CustomerCreditRecord,
@@ -111,6 +116,7 @@ export class CustomersService {
       readonly email?: string | null;
       readonly address?: string | null;
       readonly creditLimit?: string | null;
+      readonly creditDays?: number;
     },
   ): Promise<CustomerRecord> {
     const code = input.code.trim().toUpperCase();
@@ -119,6 +125,13 @@ export class CustomersService {
     const email = normalizeNullableEmail(input.email) ?? null;
     const address = normalizeNullableString(input.address) ?? null;
     const creditLimit = normalizeCreditLimit(input.creditLimit) ?? null;
+    const creditDays = input.creditDays ?? 0;
+    if (!Number.isInteger(creditDays) || creditDays < 0) {
+      throw new ValidationDomainError(
+        "creditDays must be a non-negative integer.",
+        "INVALID_CREDIT_DAYS",
+      );
+    }
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const created = await this.customerRepo.create({
@@ -131,6 +144,7 @@ export class CustomersService {
         email,
         address,
         creditLimit,
+        creditDays,
       });
 
       await this.auditLogsFacade.recordInCurrentTx({
@@ -146,6 +160,7 @@ export class CustomersService {
           nameSecondary: created.nameSecondary,
           phone: created.phone,
           creditLimit: created.creditLimit,
+          creditDays: created.creditDays,
         },
         requestId: principal.requestId,
       });
@@ -165,10 +180,20 @@ export class CustomersService {
       readonly email?: string | null;
       readonly address?: string | null;
       readonly creditLimit?: string | null;
+      readonly creditDays?: number;
       readonly isActive?: boolean;
     },
   ): Promise<CustomerRecord> {
     const normalizedCreditLimit = normalizeCreditLimit(input.creditLimit);
+    if (
+      input.creditDays !== undefined &&
+      (!Number.isInteger(input.creditDays) || input.creditDays < 0)
+    ) {
+      throw new ValidationDomainError(
+        "creditDays must be a non-negative integer.",
+        "INVALID_CREDIT_DAYS",
+      );
+    }
     const phoneRaw = normalizeNullableString(input.phone);
     const normalizedPhone =
       phoneRaw === undefined ? undefined : phoneRaw === null ? null : normalizePhone(phoneRaw);
@@ -187,12 +212,13 @@ export class CustomersService {
           );
         }
         if (
-          normalizedCreditLimit !== undefined &&
-          normalizedCreditLimit !== null &&
-          toDecimal(normalizedCreditLimit).gt(0)
+          (normalizedCreditLimit !== undefined &&
+            normalizedCreditLimit !== null &&
+            toDecimal(normalizedCreditLimit).gt(0)) ||
+          (input.creditDays !== undefined && input.creditDays > 0)
         ) {
           throw new ValidationDomainError(
-            "Walk-in customer cannot carry a credit limit.",
+            "Walk-in customer cannot carry a credit limit or credit terms.",
             "WALK_IN_CREDIT_NOT_ALLOWED",
           );
         }
@@ -212,6 +238,7 @@ export class CustomersService {
           ? { address: normalizeNullableString(input.address) ?? null }
           : {}),
         ...(normalizedCreditLimit !== undefined ? { creditLimit: normalizedCreditLimit } : {}),
+        ...(input.creditDays !== undefined ? { creditDays: input.creditDays } : {}),
         ...(input.isActive !== undefined
           ? { isActive: input.isActive, archivedAt: input.isActive ? null : new Date() }
           : {}),
@@ -231,6 +258,7 @@ export class CustomersService {
           name: existing.name,
           nameSecondary: existing.nameSecondary,
           creditLimit: existing.creditLimit,
+          creditDays: existing.creditDays,
           isActive: existing.isActive,
         },
         newValues: {
@@ -238,6 +266,7 @@ export class CustomersService {
           name: updated.name,
           nameSecondary: updated.nameSecondary,
           creditLimit: updated.creditLimit,
+          creditDays: updated.creditDays,
           isActive: updated.isActive,
         },
         requestId: principal.requestId,
@@ -444,6 +473,29 @@ export class CustomersService {
         throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
       }
       return this.customerRepo.listCredits(customerId);
+    });
+  }
+
+  async getCustomerStatement(
+    principal: StaffTenantContext,
+    customerId: string,
+    query: { readonly branchId?: string; readonly fromDate?: string; readonly toDate?: string },
+  ): Promise<CustomerStatementReport> {
+    if (query.branchId) {
+      assertBranchAccess(principal, query.branchId);
+    }
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const source = await this.customerRepo.getStatementData({
+        tenantId: principal.tenantId,
+        customerId,
+        branchId: query.branchId,
+        allowedBranchIds: principal.allowedBranchIds,
+      });
+      if (!source) {
+        throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
+      }
+      return buildCustomerStatement(source, query.fromDate, query.toDate);
     });
   }
 }

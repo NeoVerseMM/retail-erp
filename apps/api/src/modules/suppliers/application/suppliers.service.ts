@@ -11,9 +11,14 @@ import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
+import { assertBranchAccess } from "../../../common/domain/branch-scope.js";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  buildSupplierStatement,
+  type SupplierStatementReport,
+} from "../domain/supplier-statement.calculator.js";
 import {
   SUPPLIER_REPOSITORY_PORT,
   type ListSuppliersFilter,
@@ -422,6 +427,29 @@ export class SuppliersService {
         },
         requestId: principal.requestId,
       });
+    });
+  }
+
+  async getSupplierStatement(
+    principal: StaffTenantContext,
+    supplierId: string,
+    query: { readonly branchId?: string; readonly fromDate?: string; readonly toDate?: string },
+  ): Promise<SupplierStatementReport> {
+    if (query.branchId) {
+      assertBranchAccess(principal, query.branchId);
+    }
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const source = await this.supplierRepo.getStatementData({
+        tenantId: principal.tenantId,
+        supplierId,
+        branchId: query.branchId,
+        allowedBranchIds: principal.allowedBranchIds,
+      });
+      if (!source) {
+        throw new NotFoundDomainError(`Supplier "${supplierId}" not found.`, "SUPPLIER_NOT_FOUND");
+      }
+      return buildSupplierStatement(source, query.fromDate, query.toDate);
     });
   }
 }

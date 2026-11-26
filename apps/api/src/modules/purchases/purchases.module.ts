@@ -8,10 +8,16 @@ import { PrismaPurchaseRepository } from "./infrastructure/prisma-purchase.repos
 import { GoodsReceiptsController } from "./presentation/goods-receipts.controller.js";
 import { PurchasesController } from "./presentation/purchases.controller.js";
 import { SupplierInvoicesController } from "./presentation/supplier-invoices.controller.js";
+import { SupplierPaymentsController } from "./presentation/supplier-payments.controller.js";
 
 @Module({
   imports: [AuditLogsModule, InventoryModule, CashManagementModule],
-  controllers: [PurchasesController, GoodsReceiptsController, SupplierInvoicesController],
+  controllers: [
+    PurchasesController,
+    GoodsReceiptsController,
+    SupplierInvoicesController,
+    SupplierPaymentsController,
+  ],
   providers: [
     PrismaPurchaseRepository,
     { provide: PURCHASE_REPOSITORY_PORT, useExisting: PrismaPurchaseRepository },

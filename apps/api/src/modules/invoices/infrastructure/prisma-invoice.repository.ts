@@ -245,6 +245,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         name: true,
         isWalkIn: true,
         creditLimit: true,
+        creditDays: true,
         isActive: true,
         archivedAt: true,
       },
@@ -405,6 +406,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       customerName: customer.name,
       customerIsWalkIn: customer.isWalkIn,
       customerCreditLimit: customer.creditLimit ? customer.creditLimit.toFixed(2) : null,
+      customerCreditDays: customer.creditDays,
       customerOpenArBalance,
       tenantDefaultTaxRate,
       currencyScale,
@@ -630,6 +632,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly id: string;
     readonly isWalkIn: boolean;
     readonly creditLimit: string | null;
+    readonly creditDays: number;
     readonly openArBalance: string;
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
@@ -638,11 +641,12 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         id: string;
         is_walk_in: boolean;
         credit_limit: Prisma.Decimal | null;
+        credit_days: number;
         is_active: boolean;
         archived_at: Date | null;
       }>
     >`
-      SELECT id, is_walk_in, credit_limit, is_active, archived_at
+      SELECT id, is_walk_in, credit_limit, credit_days, is_active, archived_at
       FROM business.customers
       WHERE tenant_id = ${tenantId}::uuid
         AND id = ${customerId}::uuid
@@ -673,6 +677,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       creditLimit: customer.credit_limit
         ? new Prisma.Decimal(customer.credit_limit).toFixed(2)
         : null,
+      creditDays: customer.credit_days,
       openArBalance: new Prisma.Decimal(arRows[0]?.open_ar ?? 0).toFixed(2),
     };
   }

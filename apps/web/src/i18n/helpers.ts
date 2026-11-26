@@ -78,6 +78,14 @@ const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }
   COUNT_CORRECTION: { EN: "Count Correction", MY: "ရေတွက်မှု ပြင်ဆင်ချက်" },
   DAMAGE: { EN: "Damage", MY: "ပျက်စီး" },
   SHRINKAGE: { EN: "Shrinkage", MY: "ပျောက်ဆုံး / လျော့နည်း" },
+  AWAITING_APPROVAL: { EN: "Awaiting Approval", MY: "အတည်ပြုရန် စောင့်ဆိုင်း" },
+  DUE_7: { EN: "Due ≤ 7 Days", MY: "၇ ရက်အတွင်း ပေးရန်" },
+  DUE_30: { EN: "Due ≤ 30 Days", MY: "၃၀ ရက်အတွင်း ပေးရန်" },
+  DUE_60: { EN: "Due ≤ 60 Days", MY: "၆၀ ရက်အတွင်း ပေးရန်" },
+  FUTURE: { EN: "Due Later", MY: "နောင်ရက်များ" },
+  NO_DUE_DATE: { EN: "No Due Date", MY: "ရက်သတ်မှတ်မရှိ" },
+  INVOICE: { EN: "Invoice", MY: "ဘောင်ချာ" },
+  PAYMENT: { EN: "Payment", MY: "ငွေပေးချေမှု" },
 };
 
 export function getDictionary(locale: AppLocale): ErpDictionary {

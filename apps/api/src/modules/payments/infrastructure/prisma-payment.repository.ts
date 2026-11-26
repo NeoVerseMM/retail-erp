@@ -10,6 +10,7 @@ import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-o
 import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   AllocationInvoiceSnapshot,
+  AutoAllocatableInvoiceSnapshot,
   CustomerPaymentMethodValue,
   PlannedCreditUsage,
   PlannedInvoiceAllocation,
@@ -276,6 +277,82 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
       });
     }
     return result;
+  }
+
+  async lockOpenInvoicesForCustomerAutoAllocation(
+    tenantId: string,
+    customerId: string,
+    allowedBranchIds?: readonly string[],
+  ): Promise<{
+    readonly ordered: readonly AutoAllocatableInvoiceSnapshot[];
+    readonly invoiceById: ReadonlyMap<string, AllocationInvoiceSnapshot>;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchClause =
+      allowedBranchIds && allowedBranchIds.length > 0
+        ? Prisma.sql`AND branch_id IN (${Prisma.join(allowedBranchIds.map((id) => Prisma.sql`${id}::uuid`))})`
+        : Prisma.empty;
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        customer_id: string;
+        invoice_number: string | null;
+        source_type: AllocationInvoiceSnapshot["sourceType"];
+        status: AllocationInvoiceSnapshot["status"];
+        issued_at: Date;
+        due_at: Date | null;
+        grand_total: Prisma.Decimal;
+        paid_total: Prisma.Decimal;
+        credited_total: Prisma.Decimal;
+        returned_total: Prisma.Decimal;
+        outstanding_amount: Prisma.Decimal;
+      }>
+    >`
+      SELECT
+        id,
+        customer_id,
+        invoice_number,
+        source_type,
+        status,
+        issued_at,
+        due_at,
+        grand_total,
+        paid_total,
+        credited_total,
+        returned_total,
+        outstanding_amount
+      FROM business.invoices
+      WHERE tenant_id = ${tenantId}::uuid
+        AND customer_id = ${customerId}::uuid
+        AND status IN ('FINALIZED'::"business"."InvoiceStatus", 'MIGRATED'::"business"."InvoiceStatus")
+        AND outstanding_amount > 0
+        ${branchClause}
+      ORDER BY id ASC
+      FOR UPDATE
+    `;
+
+    const ordered: AutoAllocatableInvoiceSnapshot[] = [];
+    const invoiceById = new Map<string, AllocationInvoiceSnapshot>();
+    for (const row of rows) {
+      const snap: AutoAllocatableInvoiceSnapshot = {
+        id: row.id,
+        customerId: row.customer_id,
+        invoiceNumber: row.invoice_number,
+        sourceType: row.source_type ?? "LIVE_SALE",
+        status: row.status,
+        issuedAt: row.issued_at,
+        dueAt: row.due_at,
+        grandTotal: new Prisma.Decimal(row.grand_total).toFixed(2),
+        paidTotal: new Prisma.Decimal(row.paid_total).toFixed(2),
+        creditedTotal: new Prisma.Decimal(row.credited_total).toFixed(2),
+        returnedTotal: new Prisma.Decimal(row.returned_total).toFixed(2),
+        outstandingAmount: new Prisma.Decimal(row.outstanding_amount).toFixed(2),
+      };
+      ordered.push(snap);
+      invoiceById.set(snap.id, snap);
+    }
+
+    return { ordered, invoiceById };
   }
 
   async lockAvailableCustomerCredits(

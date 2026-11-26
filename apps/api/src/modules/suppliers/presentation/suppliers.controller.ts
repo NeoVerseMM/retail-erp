@@ -38,6 +38,8 @@ import {
   PaginatedSuppliersResponseDto,
   SupplierItemDto,
   SupplierProductItemDto,
+  SupplierStatementQueryDto,
+  SupplierStatementResponseDto,
   UpdateSupplierDto,
   UpdateSupplierProductDto,
   UpsertSupplierProductDto,
@@ -91,6 +93,23 @@ export class SuppliersController {
     return {
       data: result.data.map(toSupplierDto),
       meta: result.meta,
+    };
+  }
+
+  @Get(":id/statement")
+  @RequirePermissions("purchases.read")
+  @ApiOperation({ summary: "Get chronological supplier AP account statement with running balance" })
+  @ApiOkResponse({ type: SupplierStatementResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async getSupplierStatement(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query() query: SupplierStatementQueryDto,
+  ): Promise<SupplierStatementResponseDto> {
+    const statement = await this.suppliersService.getSupplierStatement(principal, id, query);
+    return {
+      ...statement,
+      entries: statement.entries.map((entry) => ({ ...entry })),
     };
   }
 

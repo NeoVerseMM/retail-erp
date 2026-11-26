@@ -3,6 +3,7 @@ import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
+import type { CustomerStatementSourceData } from "../domain/customer-statement.calculator.js";
 import type {
   CustomerCreditRecord,
   CustomerPortalAccountSummary,
@@ -134,6 +135,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
         email: row.email,
         address: row.address,
         creditLimit: row.creditLimit ? row.creditLimit.toFixed(2) : null,
+        creditDays: row.creditDays,
         isWalkIn: row.isWalkIn,
         isActive: row.isActive,
         archivedAt: row.archivedAt,
@@ -194,6 +196,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       email: row.email,
       address: row.address,
       creditLimit: row.creditLimit ? row.creditLimit.toFixed(2) : null,
+      creditDays: row.creditDays,
       isWalkIn: row.isWalkIn,
       isActive: row.isActive,
       archivedAt: row.archivedAt,
@@ -215,6 +218,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
     readonly email: string | null;
     readonly address: string | null;
     readonly creditLimit: string | null;
+    readonly creditDays: number;
   }): Promise<CustomerRecord> {
     try {
       const tx = this.unitOfWork.getActiveTransaction();
@@ -229,6 +233,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
           email: input.email,
           address: input.address,
           creditLimit: input.creditLimit,
+          creditDays: input.creditDays,
           isWalkIn: false,
           isActive: true,
         },
@@ -243,6 +248,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
         email: created.email,
         address: created.address,
         creditLimit: created.creditLimit ? created.creditLimit.toFixed(2) : null,
+        creditDays: created.creditDays,
         isWalkIn: created.isWalkIn,
         isActive: created.isActive,
         archivedAt: created.archivedAt,
@@ -273,6 +279,7 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       readonly email?: string | null;
       readonly address?: string | null;
       readonly creditLimit?: string | null;
+      readonly creditDays?: number;
       readonly isActive?: boolean;
       readonly archivedAt?: Date | null;
     },
@@ -462,5 +469,132 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     }));
+  }
+
+  async getStatementData(input: {
+    readonly tenantId: string;
+    readonly customerId: string;
+    readonly branchId?: string;
+    readonly allowedBranchIds?: readonly string[];
+  }): Promise<CustomerStatementSourceData | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchScopeIds = input.branchId
+      ? [input.branchId]
+      : input.allowedBranchIds
+        ? [...input.allowedBranchIds]
+        : undefined;
+    const branchWhere = branchScopeIds ? { in: branchScopeIds } : undefined;
+
+    const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
+    if (!customer) {
+      return null;
+    }
+
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenant = await platformClient.tenant.findUnique({
+      where: { id: input.tenantId },
+      select: { defaultCurrency: true, currencyScale: true },
+    });
+
+    const [arAgg, creditAgg, invoices, payments, salesReturns] = await Promise.all([
+      tx.invoice.aggregate({
+        where: {
+          customerId: customer.id,
+          status: { in: ["FINALIZED", "MIGRATED"] },
+          ...(branchWhere ? { branchId: branchWhere } : {}),
+        },
+        _sum: { outstandingAmount: true },
+      }),
+      tx.customerCredit.aggregate({
+        where: { customerId: customer.id, remainingAmount: { gt: 0 } },
+        _sum: { remainingAmount: true },
+      }),
+      tx.invoice.findMany({
+        where: {
+          customerId: customer.id,
+          status: { in: ["FINALIZED", "MIGRATED"] },
+          ...(branchWhere ? { branchId: branchWhere } : {}),
+        },
+        include: {
+          branch: { select: { name: true } },
+          allocations: {
+            where: { reversedAt: null },
+            select: { allocatedAmount: true },
+          },
+        },
+        orderBy: [{ issuedAt: "asc" }, { id: "asc" }],
+      }),
+      tx.payment.findMany({
+        where: {
+          customerId: customer.id,
+          status: "POSTED",
+          ...(branchWhere ? { branchId: branchWhere } : {}),
+        },
+        include: { branch: { select: { name: true } } },
+        orderBy: [{ paidAt: "asc" }, { id: "asc" }],
+      }),
+      tx.salesReturn.findMany({
+        where: {
+          customerId: customer.id,
+          ...(branchWhere ? { branchId: branchWhere } : {}),
+        },
+        include: { branch: { select: { name: true } } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      }),
+    ]);
+
+    return {
+      customerId: customer.id,
+      customerCode: customer.code,
+      customerName: customer.name,
+      phone: customer.phone,
+      creditLimit: customer.creditLimit ? customer.creditLimit.toFixed(2) : null,
+      creditDays: customer.creditDays,
+      currentOutstandingAr: (arAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
+      currentAvailableCredit: (creditAgg._sum.remainingAmount ?? new Prisma.Decimal(0)).toFixed(2),
+      currency: tenant?.defaultCurrency ?? "MMK",
+      currencyScale: tenant?.currencyScale ?? 2,
+      invoices: invoices.map((inv) => {
+        const activeAllocSum = inv.allocations.reduce(
+          (sum, alloc) => sum.plus(alloc.allocatedAmount),
+          new Prisma.Decimal(0),
+        );
+        return {
+          id: inv.id,
+          branchId: inv.branchId,
+          branchName: inv.branch.name,
+          invoiceNumber: inv.invoiceNumber ?? inv.originalInvoiceNumber ?? inv.id,
+          originalInvoiceNumber: inv.originalInvoiceNumber,
+          sourceType: inv.sourceType,
+          issuedAt: inv.issuedAt,
+          dueAt: inv.dueAt,
+          grandTotal: inv.grandTotal.toFixed(2),
+          paidTotal: inv.paidTotal.toFixed(2),
+          activeAllocatedTotal: activeAllocSum.toFixed(2),
+        };
+      }),
+      payments: payments.map((pay) => ({
+        id: pay.id,
+        branchId: pay.branchId,
+        branchName: pay.branch.name,
+        paymentNumber: pay.paymentNumber,
+        paymentMethod: pay.paymentMethod,
+        amount: pay.amount.toFixed(2),
+        paidAt: pay.paidAt,
+        referenceNo: pay.referenceNo,
+        notes: pay.notes,
+      })),
+      salesReturns: salesReturns.map((ret) => ({
+        id: ret.id,
+        branchId: ret.branchId,
+        branchName: ret.branch.name,
+        returnNumber: ret.returnNumber,
+        settlementType: ret.settlementType,
+        arCreditApplied: ret.arCreditApplied.toFixed(2),
+        netSettlementAmount: ret.netSettlementAmount.toFixed(2),
+        reason: ret.reason,
+        createdAt: ret.createdAt,
+      })),
+    };
   }
 }

@@ -1,3 +1,5 @@
+import type { SupplierStatementSourceData } from "./supplier-statement.calculator.js";
+
 export interface SupplierRecord {
   readonly id: string;
   readonly tenantId: string;
@@ -101,6 +103,12 @@ export interface SupplierRepositoryPort {
     },
   ): Promise<SupplierProductRecord>;
   deleteSupplierProduct(supplierId: string, productId: string): Promise<void>;
+  getStatementData(input: {
+    readonly tenantId: string;
+    readonly supplierId: string;
+    readonly branchId?: string;
+    readonly allowedBranchIds?: readonly string[];
+  }): Promise<SupplierStatementSourceData | null>;
 }
 
 export const SUPPLIER_REPOSITORY_PORT = Symbol("SUPPLIER_REPOSITORY_PORT");

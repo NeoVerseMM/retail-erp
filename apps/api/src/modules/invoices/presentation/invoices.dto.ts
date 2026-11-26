@@ -326,6 +326,15 @@ export class FinalizeInvoiceDto {
   @MaxLength(256)
   readonly discountOverrideToken?: string;
 
+  @ApiPropertyOptional({
+    description: "Single-use manager PIN approval token for credit limit override",
+  })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(256)
+  readonly creditLimitApprovalToken?: string;
+
   @ApiPropertyOptional({ type: [SplitPaymentTenderDto] })
   @IsOptional()
   @IsArray()

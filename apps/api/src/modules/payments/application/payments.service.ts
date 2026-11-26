@@ -19,7 +19,11 @@ import {
   assertBranchAccess,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
-import { ConflictDomainError, NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import {
+  ConflictDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
@@ -30,6 +34,7 @@ import {
   type PaymentStatusValue,
   type PlannedCreditUsage,
   type RequestedAllocationInput,
+  planAutoAllocationsOldestFirst,
   planCreditNoteConsumption,
   planExistingPaymentAllocation,
   validatePaymentAllocationPlan,
@@ -181,11 +186,19 @@ export class PaymentsService {
       readonly paidAt?: string;
       readonly referenceNo?: string | null;
       readonly notes?: string | null;
+      readonly autoAllocate?: boolean;
       readonly allocations?: readonly RequestedAllocationInput[];
     },
   ): Promise<IdempotentExecutionResult<SerializedPaymentRecord>> {
     assertBranchAccess(principal, input.branchId);
     const allocations = input.allocations ?? [];
+    const autoAllocate = input.autoAllocate === true;
+    if (autoAllocate && allocations.length > 0) {
+      throw new ValidationDomainError(
+        "Cannot provide both autoAllocate=true and explicit allocations.",
+        "CONFLICTING_ALLOCATION_MODE",
+      );
+    }
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       await this.paymentRepo.assertActiveBranchExists(input.branchId);
@@ -203,7 +216,7 @@ export class PaymentsService {
         actorId: principal.actorId,
         endpoint: "POST /api/v1/payments",
         idempotencyKey,
-        payload: { ...input, allocations },
+        payload: { ...input, autoAllocate, allocations },
         successStatusCode: 201,
         work: async () => this.recordPaymentInCurrentTx(principal, idempotencyKey, input),
       });
@@ -221,6 +234,7 @@ export class PaymentsService {
       readonly paidAt?: string;
       readonly referenceNo?: string | null;
       readonly notes?: string | null;
+      readonly autoAllocate?: boolean;
       readonly allocations?: readonly RequestedAllocationInput[];
       readonly source?: PaymentSourceValue;
       readonly cashierSessionId?: string | null;
@@ -244,15 +258,29 @@ export class PaymentsService {
             ).cashierSessionId
           : null;
 
-    const allocations = input.allocations ?? [];
+    const explicitAllocations = input.allocations ?? [];
+    const autoAllocate = input.autoAllocate === true && explicitAllocations.length === 0;
     const customer = await this.paymentRepo.lockCustomerForPayment(
       principal.tenantId,
       input.customerId,
     );
-    const invoiceById = await this.paymentRepo.lockInvoicesForPayment(
-      principal.tenantId,
-      allocations.map((a) => a.invoiceId),
-    );
+
+    let allocations = explicitAllocations;
+    let invoiceById;
+    if (autoAllocate) {
+      const autoContext = await this.paymentRepo.lockOpenInvoicesForCustomerAutoAllocation(
+        principal.tenantId,
+        input.customerId,
+        principal.allowedBranchIds,
+      );
+      invoiceById = autoContext.invoiceById;
+      allocations = planAutoAllocationsOldestFirst(autoContext.ordered, input.amount);
+    } else {
+      invoiceById = await this.paymentRepo.lockInvoicesForPayment(
+        principal.tenantId,
+        explicitAllocations.map((a) => a.invoiceId),
+      );
+    }
 
     const plan = validatePaymentAllocationPlan({
       paymentMethod: input.paymentMethod,

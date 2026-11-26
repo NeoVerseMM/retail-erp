@@ -22,6 +22,7 @@ export interface ReceiptSummaryRecord {
   readonly referenceNo: string | null;
   readonly notes: string | null;
   readonly issuedById: string;
+  readonly receivedByName: string | null;
   readonly createdAt: Date;
 }
 

@@ -57,6 +57,7 @@ import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
 import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
 import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
 import { validatePosPinInput } from "@/features/cash/cash-helpers";
+import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
@@ -65,6 +66,10 @@ import {
   resolveProductUnitPrice,
   stepQuantity,
 } from "@/features/pos/pos-helpers";
+import {
+  extractCreditLimitExceededDetails,
+  type CreditLimitExceededDetails,
+} from "@/features/purchases/credit-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { hasMultipleBranches } from "@/lib/branch-helpers";
@@ -224,6 +229,13 @@ export default function PosPage() {
   const [isSwitchingStaff, setIsSwitchingStaff] = useState(false);
 
   const [printReceiptId, setPrintReceiptId] = useState<string | null>(null);
+  const [creditLimitModal, setCreditLimitModal] = useState<
+    | (CreditLimitExceededDetails & {
+        readonly customerId: string;
+        readonly customerName: string;
+      })
+    | null
+  >(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
@@ -839,7 +851,7 @@ export default function PosPage() {
   });
 
   const checkoutMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (creditLimitApprovalToken?: string) => {
       if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
         throw new Error("Branch, customer, and cart items are required for checkout.");
       }
@@ -877,16 +889,25 @@ export default function PosPage() {
           invoiceDiscount: normalizedDiscount,
           notes: saleNotes.trim() || null,
           ...(overrideToken ? { discountOverrideToken: overrideToken } : {}),
+          ...(creditLimitApprovalToken ? { creditLimitApprovalToken } : {}),
           items: normalizedLines,
           ...(activeTenders.length > 0 ? { payments: activeTenders } : {}),
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "POS checkout failed."));
+        const creditDetails = extractCreditLimitExceededDetails(error);
+        const err = new Error(extractApiErrorMessage(error, "POS checkout failed.")) as Error & {
+          creditLimitExceeded?: CreditLimitExceededDetails;
+        };
+        if (creditDetails && !creditLimitApprovalToken) {
+          err.creditLimitExceeded = creditDetails;
+        }
+        throw err;
       }
       return data;
     },
     onSuccess: (res) => {
+      setCreditLimitModal(null);
       setCartSheetOpen(false);
       resetCartState();
       const message = `Completed sale ${res.sale.saleNumber} -> Invoice ${
@@ -914,6 +935,16 @@ export default function PosPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
+      const candidate = err as Error & { creditLimitExceeded?: CreditLimitExceededDetails };
+      if (candidate.creditLimitExceeded && effectiveCustomerId) {
+        const custName =
+          (customersQuery.data ?? []).find((c) => c.id === effectiveCustomerId)?.name ?? "Customer";
+        setCreditLimitModal({
+          customerId: effectiveCustomerId,
+          customerName: custName,
+          ...candidate.creditLimitExceeded,
+        });
+      }
       setFeedbackError(err instanceof Error ? err.message : "POS checkout failed.");
     },
   });
@@ -1041,7 +1072,7 @@ export default function PosPage() {
     event.preventDefault();
     setFeedbackError(null);
     setFeedbackSuccess(null);
-    checkoutMutation.mutate();
+    checkoutMutation.mutate(undefined);
   }
 
   if (!canCreateSale) {
@@ -2848,6 +2879,31 @@ export default function PosPage() {
         receiptId={printReceiptId}
         open={Boolean(printReceiptId)}
         onClose={() => setPrintReceiptId(null)}
+      />
+
+      <ManagerApprovalModal
+        open={Boolean(creditLimitModal)}
+        onClose={() => setCreditLimitModal(null)}
+        action="CREDIT_LIMIT_OVERRIDE"
+        branchId={effectiveBranchId}
+        binding={
+          creditLimitModal
+            ? {
+                customerId: creditLimitModal.customerId,
+                projectedTotalAr: creditLimitModal.projectedTotalAr,
+              }
+            : {}
+        }
+        title="Manager Approval — Credit Limit Override"
+        description={
+          creditLimitModal
+            ? `${creditLimitModal.customerName}: projected AR ${formatMoneyDisplay(creditLimitModal.projectedTotalAr, currencyScale, currency)} exceeds credit limit ${formatMoneyDisplay(creditLimitModal.creditLimit, currencyScale, currency)}. Enter Manager PIN to allow this credit sale.`
+            : ""
+        }
+        onApproved={(approval) => {
+          setCreditLimitModal(null);
+          checkoutMutation.mutate(approval.approvalToken);
+        }}
       />
     </div>
   );

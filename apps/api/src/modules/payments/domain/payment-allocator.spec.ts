@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import {
   type AllocationInvoiceSnapshot,
+  planAutoAllocationsOldestFirst,
   planCreditNoteConsumption,
   planExistingPaymentAllocation,
   validatePaymentAllocationPlan,
@@ -211,5 +212,42 @@ describe("payment-allocator domain rules", () => {
         invoiceById: makeInvoices(),
       }),
     ).toThrow(ValidationDomainError);
+  });
+
+  it("auto-allocates oldest-due invoices first and leaves overpayment remainder when exceeding total open AR", () => {
+    const planned = planAutoAllocationsOldestFirst(
+      [
+        {
+          id: INV_2,
+          customerId: CUST_ID,
+          status: "FINALIZED",
+          grandTotal: "40000.00",
+          paidTotal: "0.00",
+          creditedTotal: "0.00",
+          returnedTotal: "0.00",
+          outstandingAmount: "40000.00",
+          issuedAt: new Date("2026-11-05T00:00:00Z"),
+          dueAt: new Date("2026-11-20T00:00:00Z"),
+        },
+        {
+          id: INV_1,
+          customerId: CUST_ID,
+          status: "FINALIZED",
+          grandTotal: "60000.00",
+          paidTotal: "0.00",
+          creditedTotal: "0.00",
+          returnedTotal: "0.00",
+          outstandingAmount: "60000.00",
+          issuedAt: new Date("2026-11-01T00:00:00Z"),
+          dueAt: new Date("2026-11-16T00:00:00Z"),
+        },
+      ],
+      "90000.00",
+    );
+
+    expect(planned).toEqual([
+      { invoiceId: INV_1, amount: "60000.00" },
+      { invoiceId: INV_2, amount: "30000.00" },
+    ]);
   });
 });

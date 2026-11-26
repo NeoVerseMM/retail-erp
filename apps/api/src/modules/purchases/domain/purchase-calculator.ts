@@ -222,6 +222,7 @@ export function calculatePurchaseDraft(
 export interface LockedPurchaseState {
   readonly id: string;
   readonly status: "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+  readonly approvedAt?: Date | null;
   readonly subtotal: string;
   readonly discountAmount: string;
   readonly totalAmount: string;

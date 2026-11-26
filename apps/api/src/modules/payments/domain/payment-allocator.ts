@@ -296,3 +296,54 @@ export function planCreditNoteConsumption(
 
   return usages;
 }
+
+export interface AutoAllocatableInvoiceSnapshot extends AllocationInvoiceSnapshot {
+  readonly issuedAt: Date;
+  readonly dueAt: Date | null;
+}
+
+/**
+ * Plans oldest-due-first (falling back to issuedAt ASC, id ASC) invoice allocations
+ * for a customer collection payment. Excess payment leaves unallocated remainder
+ * which downstream rules convert into OVERPAYMENT customer credit.
+ */
+export function planAutoAllocationsOldestFirst(
+  openInvoices: readonly AutoAllocatableInvoiceSnapshot[],
+  amount: string,
+): readonly RequestedAllocationInput[] {
+  const normalizedAmount = parsePositiveMoney(amount, "amount");
+  let remaining = toDecimal(normalizedAmount);
+
+  const sorted = [...openInvoices].sort((a, b) => {
+    const aDue = (a.dueAt ?? a.issuedAt).getTime();
+    const bDue = (b.dueAt ?? b.issuedAt).getTime();
+    if (aDue !== bDue) {
+      return aDue - bDue;
+    }
+    const issuedDiff = a.issuedAt.getTime() - b.issuedAt.getTime();
+    if (issuedDiff !== 0) {
+      return issuedDiff;
+    }
+    return a.id.localeCompare(b.id);
+  });
+
+  const planned: RequestedAllocationInput[] = [];
+  for (const inv of sorted) {
+    if (remaining.lte(0)) {
+      break;
+    }
+    if (inv.status !== "FINALIZED" && inv.status !== "MIGRATED") {
+      continue;
+    }
+    const outstanding = toDecimal(inv.outstandingAmount);
+    if (outstanding.lte(0)) {
+      continue;
+    }
+    const slice = remaining.gte(outstanding) ? outstanding : remaining;
+    const sliceStr = slice.toFixed(2);
+    planned.push({ invoiceId: inv.id, amount: sliceStr });
+    remaining = toDecimal(subtractMoney(remaining, sliceStr, 2));
+  }
+
+  return planned;
+}

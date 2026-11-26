@@ -82,6 +82,18 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
       take: filter.limit,
     });
 
+    const issuerIds = [...new Set(rows.map((row) => row.issuedById))];
+    const userMap = new Map<string, string>();
+    if (issuerIds.length > 0) {
+      const users = await this.unitOfWork.getPlatformClient().user.findMany({
+        where: { id: { in: issuerIds } },
+        select: { id: true, fullName: true },
+      });
+      for (const user of users) {
+        userMap.set(user.id, user.fullName);
+      }
+    }
+
     return {
       items: rows.map((row) => ({
         id: row.id,
@@ -102,6 +114,7 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
         referenceNo: row.payment.referenceNo,
         notes: row.notes,
         issuedById: row.issuedById,
+        receivedByName: userMap.get(row.issuedById) ?? null,
         createdAt: row.createdAt,
       })),
       totalItems,
@@ -130,7 +143,7 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
     }
 
     const platform = this.unitOfWork.getPlatformClient();
-    const [tenant, settings] = await Promise.all([
+    const [tenant, issuerUser, settings] = await Promise.all([
       platform.tenant.findUnique({
         where: { id: row.tenantId },
         select: {
@@ -139,6 +152,10 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
           defaultCurrency: true,
           currencyScale: true,
         },
+      }),
+      platform.user.findUnique({
+        where: { id: row.issuedById },
+        select: { fullName: true },
       }),
       tx.setting.findMany({
         where: { key: { in: ["receipt.footer_note", "shop.profile"] } },
@@ -190,6 +207,7 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
       wavePayName: readOptionalTrimmedString(shopProfileObj, "wavePayName"),
       receiptHeaderNote: readOptionalTrimmedString(shopProfileObj, "receiptHeaderNote"),
       issuedById: row.issuedById,
+      receivedByName: issuerUser?.fullName ?? null,
       createdAt: row.createdAt,
       allocatedInvoices: row.payment.allocations.map((alloc) => ({
         invoiceId: alloc.invoiceId,

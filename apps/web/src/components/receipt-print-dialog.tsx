@@ -136,6 +136,11 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                   {detail.customerPhone}
                 </p>
               ) : null}
+              {detail.receivedByName ? (
+                <p className="mt-1 text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                  {r.receivedByLabel}: {detail.receivedByName}
+                </p>
+              ) : null}
             </div>
             <div className="sm:text-right">
               <p className="text-xs font-semibold text-[var(--text-muted)]">

@@ -3,6 +3,7 @@ import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
+import type { SupplierStatementSourceData } from "../domain/supplier-statement.calculator.js";
 import type {
   ListSuppliersFilter,
   SupplierProductRecord,
@@ -370,5 +371,152 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
     await tx.supplierProduct.deleteMany({
       where: { supplierId, productId },
     });
+  }
+
+  async getStatementData(input: {
+    readonly tenantId: string;
+    readonly supplierId: string;
+    readonly branchId?: string;
+    readonly allowedBranchIds?: readonly string[];
+  }): Promise<SupplierStatementSourceData | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchScopeIds = input.branchId
+      ? [input.branchId]
+      : input.allowedBranchIds
+        ? [...input.allowedBranchIds]
+        : undefined;
+    const branchWhere = branchScopeIds ? { in: branchScopeIds } : undefined;
+
+    const supplier = await tx.supplier.findUnique({ where: { id: input.supplierId } });
+    if (!supplier) {
+      return null;
+    }
+
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenant = await platformClient.tenant.findUnique({
+      where: { id: input.tenantId },
+      select: { defaultCurrency: true, currencyScale: true },
+    });
+
+    const [apAgg, purchases, supplierPayments, standalonePayments, purchaseReturns] =
+      await Promise.all([
+        tx.purchase.aggregate({
+          where: {
+            supplierId: supplier.id,
+            status: { not: "CANCELLED" },
+            ...(branchWhere ? { branchId: branchWhere } : {}),
+          },
+          _sum: { outstandingAmount: true },
+        }),
+        tx.purchase.findMany({
+          where: {
+            supplierId: supplier.id,
+            status: { not: "CANCELLED" },
+            ...(branchWhere ? { branchId: branchWhere } : {}),
+          },
+          include: {
+            branch: { select: { name: true } },
+            supplierInvoices: {
+              include: { branch: { select: { name: true } } },
+              orderBy: [{ invoiceDate: "asc" }, { id: "asc" }],
+            },
+          },
+          orderBy: [{ purchasedAt: "asc" }, { id: "asc" }],
+        }),
+        tx.supplierPayment.findMany({
+          where: {
+            supplierId: supplier.id,
+            ...(branchWhere ? { branchId: branchWhere } : {}),
+          },
+          include: { branch: { select: { name: true } } },
+          orderBy: [{ paidAt: "asc" }, { id: "asc" }],
+        }),
+        tx.purchasePayment.findMany({
+          where: {
+            supplierId: supplier.id,
+            supplierPaymentId: null,
+            ...(branchWhere ? { purchase: { branchId: branchWhere } } : {}),
+          },
+          include: {
+            purchase: {
+              select: {
+                purchaseNumber: true,
+                branchId: true,
+                branch: { select: { name: true } },
+              },
+            },
+          },
+          orderBy: [{ paidAt: "asc" }, { id: "asc" }],
+        }),
+        tx.purchaseReturn.findMany({
+          where: {
+            supplierId: supplier.id,
+            ...(branchWhere ? { branchId: branchWhere } : {}),
+          },
+          include: { branch: { select: { name: true } } },
+          orderBy: [{ returnedAt: "asc" }, { id: "asc" }],
+        }),
+      ]);
+
+    return {
+      supplierId: supplier.id,
+      supplierCode: supplier.code,
+      supplierName: supplier.name,
+      paymentTermsDays: supplier.paymentTermsDays,
+      currentApBalance: (apAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
+      currency: tenant?.defaultCurrency ?? "MMK",
+      currencyScale: tenant?.currencyScale ?? 2,
+      purchases: purchases.map((po) => ({
+        id: po.id,
+        branchId: po.branchId,
+        branchName: po.branch.name,
+        purchaseNumber: po.purchaseNumber,
+        purchasedAt: po.purchasedAt,
+        dueAt: po.dueAt,
+        totalAmount: po.totalAmount.toFixed(2),
+        supplierInvoices: po.supplierInvoices.map((inv) => ({
+          id: inv.id,
+          branchId: inv.branchId,
+          branchName: inv.branch.name,
+          invoiceNumber: inv.invoiceNumber,
+          supplierReferenceNo: inv.supplierReferenceNo,
+          invoiceDate: inv.invoiceDate,
+          dueDate: inv.dueDate,
+          totalAmount: inv.totalAmount.toFixed(2),
+          status: inv.status,
+        })),
+      })),
+      supplierPayments: supplierPayments.map((sp) => ({
+        id: sp.id,
+        branchId: sp.branchId,
+        branchName: sp.branch.name,
+        paymentNumber: sp.paymentNumber,
+        paymentMethod: sp.paymentMethod,
+        totalAmount: sp.totalAmount.toFixed(2),
+        paidAt: sp.paidAt,
+        referenceNo: sp.referenceNo,
+        notes: sp.notes,
+      })),
+      standalonePurchasePayments: standalonePayments.map((pp) => ({
+        id: pp.id,
+        branchId: pp.purchase.branchId,
+        branchName: pp.purchase.branch.name,
+        purchaseNumber: pp.purchase.purchaseNumber,
+        paymentMethod: pp.paymentMethod,
+        amount: pp.amount.toFixed(2),
+        paidAt: pp.paidAt,
+        referenceNo: pp.referenceNo,
+        notes: pp.notes,
+      })),
+      purchaseReturns: purchaseReturns.map((ret) => ({
+        id: ret.id,
+        branchId: ret.branchId,
+        branchName: ret.branch.name,
+        returnNumber: ret.returnNumber,
+        returnedAt: ret.returnedAt,
+        apCreditApplied: ret.apCreditApplied.toFixed(2),
+        reason: ret.reason,
+      })),
+    };
   }
 }

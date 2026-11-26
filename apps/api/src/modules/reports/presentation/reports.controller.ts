@@ -31,6 +31,8 @@ import {
   InventoryValuationReportResponseDto,
   LoyaltyReportResponseDto,
   SalesSummaryReportResponseDto,
+  SupplierDuesQueryDto,
+  SupplierDuesReportResponseDto,
 } from "./reports.dto.js";
 
 @ApiTags("Business Reports")
@@ -103,6 +105,18 @@ export class ReportsController {
     @Query() query: ApAgingQueryDto,
   ): Promise<ApAgingReportResponseDto> {
     return this.reportsService.getApAging(principal, query);
+  }
+
+  @Get("supplier-dues")
+  @ApiOperation({ summary: "Upcoming and overdue supplier invoice & AP obligations" })
+  @ApiOkResponse({ type: SupplierDuesReportResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async getSupplierDues(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: SupplierDuesQueryDto,
+  ): Promise<SupplierDuesReportResponseDto> {
+    return this.reportsService.getSupplierDues(principal, query);
   }
 
   @Get("expenses")

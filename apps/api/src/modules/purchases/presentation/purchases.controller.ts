@@ -78,6 +78,8 @@ function toSummaryDto(row: PurchaseSummaryRecord): PurchaseSummaryDto {
     creditedAmount: row.creditedAmount,
     outstandingAmount: row.outstandingAmount,
     notes: row.notes,
+    approvedById: row.approvedById,
+    approvedAt: row.approvedAt?.toISOString() ?? null,
     createdById: row.createdById,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -169,6 +171,21 @@ export class PurchasesController {
     const result = await this.purchasesService.receivePurchase(principal, id, idempotencyKey, body);
     res.status(result.statusCode);
     return toDetailDto(result.data);
+  }
+
+  @Post(":id/approve")
+  @HttpCode(200)
+  @RequirePermissions("purchases.approve")
+  @ApiOperation({ summary: "Approve a purchase order so stock receiving can proceed" })
+  @ApiOkResponse({ type: PurchaseDetailDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async approvePurchase(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<PurchaseDetailDto> {
+    const approved = await this.purchasesService.approvePurchase(principal, id);
+    return toDetailDto(approved);
   }
 
   @Post(":id/cancel")

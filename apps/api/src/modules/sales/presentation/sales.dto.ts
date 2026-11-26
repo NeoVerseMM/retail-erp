@@ -201,6 +201,15 @@ export class CheckoutSaleDto {
   @MaxLength(256)
   readonly discountOverrideToken?: string;
 
+  @ApiPropertyOptional({
+    description: "Single-use manager PIN approval token for credit limit override",
+  })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(256)
+  readonly creditLimitApprovalToken?: string;
+
   @ApiProperty({ type: [CommercialCartLineDto] })
   @IsArray()
   @ArrayMinSize(1)
@@ -304,6 +313,9 @@ export class CalculateSalesCartResponseDto {
 
   @ApiPropertyOptional({ nullable: true })
   readonly customerCreditLimit!: string | null;
+
+  @ApiProperty({ example: 15 })
+  readonly customerCreditDays!: number;
 
   @ApiProperty({ example: "0.00" })
   readonly customerOpenArBalance!: string;

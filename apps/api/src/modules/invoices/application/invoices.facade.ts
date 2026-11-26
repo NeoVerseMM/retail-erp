@@ -24,6 +24,7 @@ import {
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
 import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
 import {
   PaymentsFacade,
@@ -55,6 +56,7 @@ export class InvoicesFacade {
     private readonly discountOverrideFacade: DiscountOverrideFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
     private readonly attachmentsFacade: AttachmentsFacade,
+    private readonly approvalsFacade: ApprovalsFacade,
   ) {}
 
   async calculateCartPreviewInCurrentTx(
@@ -132,6 +134,7 @@ export class InvoicesFacade {
     }>;
     readonly invoiceDiscount?: InvoiceDiscountInput | null;
     readonly discountOverrideToken?: string;
+    readonly creditLimitApprovalToken?: string | null;
     readonly cashierSessionId?: string | null;
     readonly payments: readonly SplitTenderInput[];
   }): Promise<{
@@ -186,6 +189,13 @@ export class InvoicesFacade {
       );
     }
 
+    const now = new Date();
+    const invoiceId = uuidv7();
+    let creditLimitApproval: {
+      readonly approvedById: string;
+      readonly consumedApprovalId: string;
+    } | null = null;
+
     if (
       !customerSnapshot.isWalkIn &&
       customerSnapshot.creditLimit !== null &&
@@ -193,15 +203,49 @@ export class InvoicesFacade {
     ) {
       const projectedTotalAr = addMoney(customerSnapshot.openArBalance, projectedOutstanding, 2);
       if (compareDecimal(projectedTotalAr, customerSnapshot.creditLimit) > 0) {
-        throw new ValidationDomainError(
-          `Projected AR balance (${projectedTotalAr}) exceeds customer credit limit (${customerSnapshot.creditLimit}).`,
-          "CREDIT_LIMIT_EXCEEDED",
+        if (!input.creditLimitApprovalToken?.trim()) {
+          throw new ValidationDomainError(
+            `Projected AR balance (${projectedTotalAr}) exceeds customer credit limit (${customerSnapshot.creditLimit}).`,
+            "CREDIT_LIMIT_EXCEEDED",
+            [
+              {
+                field: "projectedTotalAr",
+                message: projectedTotalAr,
+                code: "CREDIT_LIMIT_EXCEEDED",
+              },
+              {
+                field: "creditLimit",
+                message: customerSnapshot.creditLimit,
+                code: "CREDIT_LIMIT_EXCEEDED",
+              },
+            ],
+          );
+        }
+
+        creditLimitApproval = await this.approvalsFacade.consumeExplicitApprovalInCurrentTx(
+          input.principal,
+          {
+            action: "CREDIT_LIMIT_OVERRIDE",
+            branchId: input.branchId,
+            binding: {
+              customerId: input.customerId,
+              projectedTotalAr,
+            },
+            approvalToken: input.creditLimitApprovalToken,
+            consumedEntityType: "INVOICE",
+            consumedEntityId: invoiceId,
+          },
         );
       }
     }
 
-    const now = new Date();
-    const invoiceId = uuidv7();
+    const effectiveDueAt =
+      input.dueAt ??
+      (!customerSnapshot.isWalkIn &&
+      compareDecimal(projectedOutstanding, "0") > 0 &&
+      customerSnapshot.creditDays > 0
+        ? new Date(now.getTime() + customerSnapshot.creditDays * 86_400_000)
+        : null);
 
     // Deduct stock atomically ordered deterministically by productId ASC
     const deductionByProduct = new Map<string, string>();
@@ -245,7 +289,7 @@ export class InvoicesFacade {
       saleId: input.saleId,
       invoiceNumber,
       issuedAt: now,
-      dueAt: input.dueAt,
+      dueAt: effectiveDueAt,
       finalizedAt: now,
       subtotal: computed.subtotal,
       discountTotal: computed.discountTotal,
@@ -326,6 +370,12 @@ export class InvoicesFacade {
         paidTotal: invoice.paidTotal,
         outstandingAmount: invoice.outstandingAmount,
         effectiveDiscountPercent: computed.effectiveDiscountPercent,
+        ...(creditLimitApproval
+          ? {
+              creditLimitOverrideById: creditLimitApproval.approvedById,
+              creditLimitApprovalId: creditLimitApproval.consumedApprovalId,
+            }
+          : {}),
       },
       requestId: input.principal.requestId,
     });

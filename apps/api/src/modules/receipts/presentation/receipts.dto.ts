@@ -83,6 +83,9 @@ export class ReceiptSummaryDto {
   @ApiProperty({ format: "uuid" })
   readonly issuedById!: string;
 
+  @ApiPropertyOptional({ example: "Senior Sales Staff", nullable: true })
+  readonly receivedByName!: string | null;
+
   @ApiProperty({ format: "date-time" })
   readonly createdAt!: string;
 }

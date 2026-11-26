@@ -4,6 +4,7 @@ import { Type } from "class-transformer";
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsOptional,
@@ -113,6 +114,14 @@ export class CreatePaymentDto {
   @IsString()
   @MaxLength(1000)
   readonly notes?: string | null;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: "When true, automatically allocates oldest-due open customer invoices first.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly autoAllocate?: boolean;
 
   @ApiPropertyOptional({ type: [PaymentAllocationRequestDto] })
   @IsOptional()

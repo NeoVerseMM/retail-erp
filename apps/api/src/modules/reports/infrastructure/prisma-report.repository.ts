@@ -17,6 +17,7 @@ import type {
   LoyaltyReportQueryData,
   OpenApPurchaseRow,
   OpenArInvoiceRow,
+  OpenSupplierDueRow,
   ReportRepositoryPort,
   SalesSummaryQueryData,
 } from "../domain/report.repository.js";
@@ -1088,6 +1089,162 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       dueAt: r.due_at,
       outstandingAmount: roundMoney(r.outstanding_amount.toString(), 2),
     }));
+  }
+
+  async getOpenSupplierDues(input: {
+    readonly tenantId: string;
+    readonly branchFilter: BranchScopeFilter;
+  }): Promise<readonly OpenSupplierDueRow[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const invBranch = buildBranchSql("si", input.branchFilter);
+    const purBranch = buildBranchSql("pu", input.branchFilter);
+
+    const [invoiceRows, unbilledPoRows] = await Promise.all([
+      tx.$queryRaw<
+        Array<{
+          id: string;
+          invoice_number: string;
+          supplier_reference_no: string | null;
+          purchase_id: string;
+          purchase_number: string;
+          branch_id: string;
+          branch_code: string;
+          branch_name: string;
+          supplier_id: string;
+          supplier_code: string;
+          supplier_name: string;
+          payment_terms_days: number;
+          credit_term_days: number | null;
+          invoice_date: Date;
+          due_date: Date | null;
+          total_amount: { toString(): string };
+          outstanding_amount: { toString(): string };
+        }>
+      >`
+        SELECT
+          "si"."id",
+          "si"."invoice_number",
+          "si"."supplier_reference_no",
+          "si"."purchase_id",
+          "pu"."purchase_number",
+          "si"."branch_id",
+          "br"."code" AS "branch_code",
+          "br"."name" AS "branch_name",
+          "si"."supplier_id",
+          "s"."code" AS "supplier_code",
+          "s"."name" AS "supplier_name",
+          "s"."payment_terms_days",
+          "si"."credit_term_days",
+          "si"."invoice_date",
+          "si"."due_date",
+          "si"."total_amount",
+          "si"."outstanding_amount"
+        FROM "business"."supplier_invoices" "si"
+        JOIN "business"."purchases" "pu"
+          ON "pu"."tenant_id" = "si"."tenant_id" AND "pu"."id" = "si"."purchase_id"
+        JOIN "business"."branches" "br"
+          ON "br"."tenant_id" = "si"."tenant_id" AND "br"."id" = "si"."branch_id"
+        JOIN "business"."suppliers" "s"
+          ON "s"."tenant_id" = "si"."tenant_id" AND "s"."id" = "si"."supplier_id"
+        WHERE "si"."tenant_id" = ${input.tenantId}::uuid
+          AND "si"."status" IN ('OPEN', 'PARTIALLY_PAID')
+          AND "si"."outstanding_amount" > 0
+          ${invBranch}
+        ORDER BY COALESCE("si"."due_date", "si"."invoice_date") ASC, "si"."id" ASC
+      `,
+      tx.$queryRaw<
+        Array<{
+          id: string;
+          purchase_number: string;
+          branch_id: string;
+          branch_code: string;
+          branch_name: string;
+          supplier_id: string;
+          supplier_code: string;
+          supplier_name: string;
+          payment_terms_days: number;
+          purchased_at: Date;
+          due_at: Date | null;
+          total_amount: { toString(): string };
+          outstanding_amount: { toString(): string };
+        }>
+      >`
+        SELECT
+          "pu"."id",
+          "pu"."purchase_number",
+          "pu"."branch_id",
+          "br"."code" AS "branch_code",
+          "br"."name" AS "branch_name",
+          "pu"."supplier_id",
+          "s"."code" AS "supplier_code",
+          "s"."name" AS "supplier_name",
+          "s"."payment_terms_days",
+          "pu"."purchased_at",
+          "pu"."due_at",
+          "pu"."total_amount",
+          "pu"."outstanding_amount"
+        FROM "business"."purchases" "pu"
+        JOIN "business"."branches" "br"
+          ON "br"."tenant_id" = "pu"."tenant_id" AND "br"."id" = "pu"."branch_id"
+        JOIN "business"."suppliers" "s"
+          ON "s"."tenant_id" = "pu"."tenant_id" AND "s"."id" = "pu"."supplier_id"
+        WHERE "pu"."tenant_id" = ${input.tenantId}::uuid
+          AND "pu"."status" IN ('PARTIALLY_RECEIVED', 'RECEIVED')
+          AND "pu"."outstanding_amount" > 0
+          ${purBranch}
+          AND NOT EXISTS (
+            SELECT 1
+            FROM "business"."supplier_invoices" "si"
+            WHERE "si"."tenant_id" = "pu"."tenant_id"
+              AND "si"."purchase_id" = "pu"."id"
+              AND "si"."status" <> 'VOIDED'
+          )
+        ORDER BY COALESCE("pu"."due_at", "pu"."purchased_at") ASC, "pu"."id" ASC
+      `,
+    ]);
+
+    return [
+      ...invoiceRows.map((row) => ({
+        documentType: "SUPPLIER_INVOICE" as const,
+        documentId: row.id,
+        documentNumber: row.invoice_number,
+        supplierReferenceNo: row.supplier_reference_no,
+        purchaseId: row.purchase_id,
+        purchaseNumber: row.purchase_number,
+        branchId: row.branch_id,
+        branchCode: row.branch_code,
+        branchName: row.branch_name,
+        supplierId: row.supplier_id,
+        supplierCode: row.supplier_code,
+        supplierName: row.supplier_name,
+        paymentTermsDays: row.payment_terms_days,
+        creditTermDays: row.credit_term_days,
+        documentDate: row.invoice_date,
+        dueDate: row.due_date,
+        totalAmount: roundMoney(row.total_amount.toString(), 2),
+        outstandingAmount: roundMoney(row.outstanding_amount.toString(), 2),
+      })),
+      ...unbilledPoRows.map((row) => ({
+        documentType: "PURCHASE_ORDER" as const,
+        documentId: row.id,
+        documentNumber: row.purchase_number,
+        supplierReferenceNo: null,
+        purchaseId: row.id,
+        purchaseNumber: row.purchase_number,
+        branchId: row.branch_id,
+        branchCode: row.branch_code,
+        branchName: row.branch_name,
+        supplierId: row.supplier_id,
+        supplierCode: row.supplier_code,
+        supplierName: row.supplier_name,
+        paymentTermsDays: row.payment_terms_days,
+        creditTermDays: row.payment_terms_days > 0 ? row.payment_terms_days : null,
+        documentDate: row.purchased_at,
+        dueDate: row.due_at,
+        totalAmount: roundMoney(row.total_amount.toString(), 2),
+        outstandingAmount: roundMoney(row.outstanding_amount.toString(), 2),
+      })),
+    ];
   }
 
   async getExpensesReportData(input: {

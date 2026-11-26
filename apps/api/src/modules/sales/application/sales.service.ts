@@ -166,6 +166,7 @@ export class SalesService {
         customerId: context.customerId,
         customerIsWalkIn: context.customerIsWalkIn,
         customerCreditLimit: context.customerCreditLimit,
+        customerCreditDays: context.customerCreditDays,
         customerOpenArBalance: context.customerOpenArBalance,
         requireManagerPinForOverride: context.requireManagerPinForOverride,
         allowNegativeStock: context.allowNegativeStock,
@@ -473,6 +474,7 @@ export class SalesService {
       readonly notes?: string | null;
       readonly invoiceDiscount?: InvoiceDiscountInput | null;
       readonly discountOverrideToken?: string;
+      readonly creditLimitApprovalToken?: string | null;
       readonly items: ReadonlyArray<{
         readonly productId: string;
         readonly unitId?: string;
@@ -507,12 +509,18 @@ export class SalesService {
         }
       }
 
+      const { creditLimitApprovalToken, ...idempotencyBase } = input;
       return this.idempotencyPort.executeIdempotent({
         tenantId: principal.tenantId,
         actorId: principal.actorId,
         endpoint: "POST /api/v1/sales/checkout",
         idempotencyKey,
-        payload: { ...input, saleId: input.saleId ?? null, payments: tenders },
+        payload: {
+          ...idempotencyBase,
+          saleId: input.saleId ?? null,
+          payments: tenders,
+          hasCreditLimitApproval: Boolean(creditLimitApprovalToken?.trim()),
+        },
         successStatusCode: 201,
         work: async () => {
           const now = new Date();
@@ -616,6 +624,7 @@ export class SalesService {
               items: input.items,
               invoiceDiscount: input.invoiceDiscount,
               discountOverrideToken: input.discountOverrideToken,
+              creditLimitApprovalToken: input.creditLimitApprovalToken,
               cashierSessionId,
               payments: tenders,
             });

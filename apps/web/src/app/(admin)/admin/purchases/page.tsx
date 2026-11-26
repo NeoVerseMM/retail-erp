@@ -9,6 +9,7 @@ import {
   sumMoney,
 } from "@retail-erp/shared-utils";
 import {
+  CheckCircle2,
   Clock,
   ClipboardList,
   PackageMinus,
@@ -20,6 +21,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
+import { SupplierPaymentDrawer } from "@/features/purchases/supplier-payment-drawer";
+import { SupplierStatementDrawer } from "@/features/purchases/supplier-statement-drawer";
+import { computeDerivedDueDate } from "@/features/purchases/credit-helpers";
 import {
   EmptyState,
   FilterToolbar,
@@ -52,7 +56,7 @@ import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
-type PurchasesTab = "orders" | "suppliers";
+type PurchasesTab = "orders" | "suppliers" | "payments";
 type SupplierPayMethod = "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
 type PoStatusFilter = "" | "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
 
@@ -80,6 +84,9 @@ export default function PurchasesPage() {
 
   const canRead = hasPermission("purchases.read");
   const canWrite = hasPermission("purchases.write");
+  const canApprove = hasPermission("purchases.approve");
+  const canPaySupplier = hasPermission("suppliers.payments.write");
+  const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -94,6 +101,12 @@ export default function PurchasesPage() {
   const [selectedPurchaseId, setSelectedPurchaseId] = useState<string | null>(null);
   const [poDrawerOpen, setPoDrawerOpen] = useState(false);
   const [supplierDrawerOpen, setSupplierDrawerOpen] = useState(false);
+  const [paymentDrawerOpen, setPaymentDrawerOpen] = useState(false);
+  const [paymentDefaultSupplierId, setPaymentDefaultSupplierId] = useState<string | null>(null);
+  const [statementSupplier, setStatementSupplier] = useState<{
+    readonly id: string;
+    readonly label: string;
+  } | null>(null);
 
   // Supplier form
   const [supCode, setSupCode] = useState("");
@@ -136,6 +149,7 @@ export default function PurchasesPage() {
   // Supplier Invoice form state
   const [sinvGrnId, setSinvGrnId] = useState("");
   const [sinvRefNo, setSinvRefNo] = useState("");
+  const [sinvCreditTermDays, setSinvCreditTermDays] = useState("");
   const [sinvSubtotal, setSinvSubtotal] = useState("");
   const [sinvDiscount, setSinvDiscount] = useState("0.00");
   const [sinvTax, setSinvTax] = useState("0.00");
@@ -238,6 +252,41 @@ export default function PurchasesPage() {
     },
   });
 
+  const supplierDuesQuery = useQuery({
+    queryKey: ["supplier-dues"],
+    enabled: canRead && canReadReports,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/reports/supplier-dues", {
+        params: { query: { horizonDays: 60 } },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to load upcoming supplier dues."));
+      }
+      return data;
+    },
+  });
+
+  const supplierPaymentsQuery = useQuery({
+    queryKey: ["supplier-payments", searchTerm],
+    enabled: canRead && activeTab === "payments",
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/supplier-payments", {
+        params: {
+          query: {
+            page: 1,
+            limit: 50,
+            sortOrder: "desc",
+            ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+          },
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to load supplier payments."));
+      }
+      return data;
+    },
+  });
+
   const supplierProductsQuery = useQuery({
     queryKey: ["supplier-products", selectedSupplierForProducts?.id],
     enabled: Boolean(selectedSupplierForProducts) && canRead,
@@ -317,6 +366,7 @@ export default function PurchasesPage() {
           supplierId: effectiveSupplierId,
           discountAmount: poDiscount.trim() || "0",
           notes: poNotes.trim() || null,
+          submitForApproval: false,
           items: resolvedLines,
         },
       });
@@ -472,11 +522,44 @@ export default function PurchasesPage() {
     },
   });
 
+  const approvePurchaseMutation = useMutation({
+    mutationFn: async (purchaseId: string) => {
+      const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/approve", {
+        params: { path: { id: purchaseId } },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Unable to approve purchase order."));
+      }
+      return data;
+    },
+    onSuccess: (approved) => {
+      setFeedbackError(null);
+      const message = `Approved purchase order ${approved.purchaseNumber} for goods receiving.`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["purchases"] });
+      void queryClient.invalidateQueries({ queryKey: ["purchase-detail", approved.id] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : "Unable to approve purchase order.");
+    },
+  });
+
   const createSupplierInvoiceMutation = useMutation({
     mutationFn: async () => {
       const detail = purchaseDetailQuery.data;
       if (!detail || !sinvSubtotal.trim()) {
         throw new Error("Enter a supplier invoice subtotal.");
+      }
+      const parsedCreditDays = sinvCreditTermDays.trim()
+        ? Number.parseInt(sinvCreditTermDays.trim(), 10)
+        : undefined;
+      if (
+        parsedCreditDays !== undefined &&
+        (!Number.isFinite(parsedCreditDays) || parsedCreditDays < 0 || parsedCreditDays > 3650)
+      ) {
+        throw new Error("Credit term days must be an integer between 0 and 3650.");
       }
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/invoices", {
         params: {
@@ -486,6 +569,7 @@ export default function PurchasesPage() {
         body: {
           goodsReceiptId: sinvGrnId || null,
           supplierReferenceNo: sinvRefNo.trim() || null,
+          ...(parsedCreditDays !== undefined ? { creditTermDays: parsedCreditDays } : {}),
           subtotal: sinvSubtotal.trim(),
           discountAmount: sinvDiscount.trim() || "0.00",
           taxTotal: sinvTax.trim() || "0.00",
@@ -499,6 +583,7 @@ export default function PurchasesPage() {
     onSuccess: (created) => {
       setSinvGrnId("");
       setSinvRefNo("");
+      setSinvCreditTermDays("");
       setSinvSubtotal("");
       setSinvDiscount("0.00");
       setSinvTax("0.00");
@@ -509,6 +594,8 @@ export default function PurchasesPage() {
       void queryClient.invalidateQueries({ queryKey: ["purchase-detail", selectedPurchaseId] });
       void queryClient.invalidateQueries({ queryKey: ["purchases"] });
       void queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      void queryClient.invalidateQueries({ queryKey: ["supplier-dues"] });
+      void queryClient.invalidateQueries({ queryKey: ["supplier-statement"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -786,10 +873,27 @@ export default function PurchasesPage() {
               options={[
                 { value: "orders", label: "Purchase Orders" },
                 { value: "suppliers", label: "Suppliers & AP" },
+                { value: "payments", label: "Supplier Payments" },
               ]}
             />
 
-            {canWrite ? (
+            {activeTab === "payments" ? (
+              canPaySupplier ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  data-testid="purchases-record-supplier-payment-button"
+                  onClick={() => {
+                    setPaymentDefaultSupplierId(null);
+                    setPaymentDrawerOpen(true);
+                  }}
+                  className="gap-1.5"
+                >
+                  <Wallet className="size-4" aria-hidden="true" />
+                  <span>Pay Supplier</span>
+                </Button>
+              ) : null
+            ) : canWrite ? (
               activeTab === "orders" ? (
                 <Button
                   type="button"
@@ -881,7 +985,190 @@ export default function PurchasesPage() {
         ]}
       />
 
-      {activeTab === "suppliers" ? (
+      {canReadReports &&
+      supplierDuesQuery.data &&
+      compareDecimal(supplierDuesQuery.data.summary.totalOutstanding, "0") > 0 ? (
+        <Card className="p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+            <div>
+              <h2 className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
+                Upcoming Supplier Dues (Next 60 Days)
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                {supplierDuesQuery.data.summary.overdueCount} overdue ·{" "}
+                {supplierDuesQuery.data.summary.upcomingWithinHorizonCount} due within 60 days
+              </p>
+            </div>
+            {canPaySupplier ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setPaymentDefaultSupplierId(null);
+                  setPaymentDrawerOpen(true);
+                }}
+                className="gap-1.5"
+              >
+                <Wallet className="size-3.5" aria-hidden="true" />
+                <span>Pay Supplier Bills</span>
+              </Button>
+            ) : null}
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-4">
+            <div className="erp-surface-subtle rounded-[var(--radius-sm)] px-3 py-2">
+              <p className="text-[11px] font-medium text-[var(--status-danger-fg)]">Overdue</p>
+              <p className="font-mono text-sm font-bold text-[var(--status-danger-fg)] tabular-nums">
+                {formatMoneyDisplay(
+                  supplierDuesQuery.data.summary.overdueTotal,
+                  currencyScale,
+                  currency,
+                )}
+              </p>
+            </div>
+            <div className="erp-surface-subtle rounded-[var(--radius-sm)] px-3 py-2">
+              <p className="text-[11px] font-medium text-[var(--status-warning-fg)]">
+                Due ≤ 7 days
+              </p>
+              <p className="font-mono text-sm font-semibold tabular-nums">
+                {formatMoneyDisplay(
+                  supplierDuesQuery.data.summary.dueIn7DaysTotal,
+                  currencyScale,
+                  currency,
+                )}
+              </p>
+            </div>
+            <div className="erp-surface-subtle rounded-[var(--radius-sm)] px-3 py-2">
+              <p className="text-[11px] font-medium text-[var(--text-secondary)]">Due ≤ 30 days</p>
+              <p className="font-mono text-sm font-semibold tabular-nums">
+                {formatMoneyDisplay(
+                  supplierDuesQuery.data.summary.dueIn30DaysTotal,
+                  currencyScale,
+                  currency,
+                )}
+              </p>
+            </div>
+            <div className="erp-surface-subtle rounded-[var(--radius-sm)] px-3 py-2">
+              <p className="text-[11px] font-medium text-[var(--text-secondary)]">Due ≤ 60 days</p>
+              <p className="font-mono text-sm font-semibold tabular-nums">
+                {formatMoneyDisplay(
+                  supplierDuesQuery.data.summary.dueIn60DaysTotal,
+                  currencyScale,
+                  currency,
+                )}
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
+      {activeTab === "payments" ? (
+        <Card variant="worklist">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+            <div>
+              <h2
+                id="supplier-payments-heading"
+                className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+              >
+                Supplier Payment Vouchers (SPAY)
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Multi-invoice supplier AP settlements (allocated oldest due first or explicitly).
+              </p>
+            </div>
+          </div>
+
+          <FilterToolbar
+            embedded
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchInputId="supplier-payments-search"
+            searchLabel="Search supplier payments"
+            searchPlaceholder="SPAY #, supplier, or reference..."
+            summaryText={`${supplierPaymentsQuery.data?.data.length ?? 0} payments`}
+          />
+
+          <CardContent className="p-0">
+            {supplierPaymentsQuery.isLoading ? (
+              <div className="p-4">
+                <TableSkeleton rows={5} columns={7} label={t.actions.loading} />
+              </div>
+            ) : (supplierPaymentsQuery.data?.data.length ?? 0) === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  title={t.emptyStates.noRecords}
+                  actionLabel={canPaySupplier ? "Pay Supplier" : undefined}
+                  onAction={
+                    canPaySupplier
+                      ? () => {
+                          setPaymentDefaultSupplierId(null);
+                          setPaymentDrawerOpen(true);
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            ) : (
+              <ResponsiveTableWrapper
+                headingId="supplier-payments-heading"
+                mode="scroll"
+                flush
+                stickyHeader
+              >
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th>Payment #</th>
+                      <th>Date</th>
+                      <th className="min-w-[180px]">{t.table.supplier}</th>
+                      <th>{t.table.method}</th>
+                      <th>Allocations</th>
+                      <th>Ref #</th>
+                      <th className="text-end">{t.table.amount}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(supplierPaymentsQuery.data?.data ?? []).map((spay) => (
+                      <tr key={spay.id}>
+                        <td
+                          data-label="Payment #"
+                          className="font-mono text-xs font-semibold whitespace-nowrap"
+                        >
+                          {spay.paymentNumber}
+                        </td>
+                        <td data-label="Date" className="font-mono text-xs whitespace-nowrap">
+                          {spay.paidAt.slice(0, 10)}
+                        </td>
+                        <td data-label={t.table.supplier} className="min-w-[180px] text-xs">
+                          <span className="font-mono">{spay.supplierCode}</span> —{" "}
+                          {spay.supplierName}
+                        </td>
+                        <td data-label={t.table.method} className="text-xs whitespace-nowrap">
+                          {localizeStatus(spay.paymentMethod)}
+                        </td>
+                        <td data-label="Allocations" className="font-mono text-xs">
+                          {spay.allocations
+                            .map((alloc) => alloc.supplierInvoiceNumber ?? alloc.purchaseNumber)
+                            .join(", ") || "—"}
+                        </td>
+                        <td data-label="Ref #" className="font-mono text-xs whitespace-nowrap">
+                          {spay.referenceNo ?? "—"}
+                        </td>
+                        <td
+                          data-label={t.table.amount}
+                          className="text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
+                        >
+                          {formatMoneyDisplay(spay.totalAmount, currencyScale, currency)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
+            )}
+          </CardContent>
+        </Card>
+      ) : activeTab === "suppliers" ? (
         <Card variant="worklist">
           <div className="border-b border-[var(--border-subtle)] px-4 pt-3 pb-2">
             <h2
@@ -995,22 +1282,50 @@ export default function PurchasesPage() {
                             {formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency)}
                           </td>
                           <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={
-                                selectedSupplierForProducts?.id === sup.id ? "default" : "outline"
-                              }
-                              onClick={() =>
-                                setSelectedSupplierForProducts({
-                                  id: sup.id,
-                                  code: sup.code,
-                                  name: sup.name,
-                                })
-                              }
-                            >
-                              Products
-                            </Button>
+                            <div className="inline-flex flex-wrap justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  setStatementSupplier({
+                                    id: sup.id,
+                                    label: `${sup.code} — ${sup.name}`,
+                                  })
+                                }
+                              >
+                                Statement
+                              </Button>
+                              {canPaySupplier && hasAp ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setPaymentDefaultSupplierId(sup.id);
+                                    setPaymentDrawerOpen(true);
+                                  }}
+                                >
+                                  Pay
+                                </Button>
+                              ) : null}
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={
+                                  selectedSupplierForProducts?.id === sup.id ? "default" : "outline"
+                                }
+                                onClick={() =>
+                                  setSelectedSupplierForProducts({
+                                    id: sup.id,
+                                    code: sup.code,
+                                    name: sup.name,
+                                  })
+                                }
+                              >
+                                Products
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1117,7 +1432,18 @@ export default function PurchasesPage() {
                             {po.supplierName}
                           </td>
                           <td data-label={t.table.status}>
-                            <StatusBadge status={po.status} label={localizeStatus(po.status)} />
+                            <StatusBadge
+                              status={
+                                po.status === "DRAFT" && !po.approvedAt
+                                  ? "AWAITING_APPROVAL"
+                                  : po.status
+                              }
+                              label={localizeStatus(
+                                po.status === "DRAFT" && !po.approvedAt
+                                  ? "AWAITING_APPROVAL"
+                                  : po.status,
+                              )}
+                            />
                           </td>
                           <td
                             data-label={t.table.total}
@@ -1497,7 +1823,26 @@ export default function PurchasesPage() {
             <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-5">
               <div className="space-y-1">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">Order Status</p>
-                <StatusBadge status={detail.status} label={localizeStatus(detail.status)} />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge
+                    status={
+                      detail.status === "DRAFT" && !detail.approvedAt
+                        ? "AWAITING_APPROVAL"
+                        : detail.status
+                    }
+                    label={localizeStatus(
+                      detail.status === "DRAFT" && !detail.approvedAt
+                        ? "AWAITING_APPROVAL"
+                        : detail.status,
+                    )}
+                  />
+                  {detail.approvedAt ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-success-fg)]">
+                      <CheckCircle2 className="size-3" aria-hidden="true" />
+                      <span>Approved</span>
+                    </span>
+                  ) : null}
+                </div>
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">Order Total</p>
@@ -1609,6 +1954,28 @@ export default function PurchasesPage() {
                 </table>
               </ResponsiveTableWrapper>
 
+              {detail.status === "DRAFT" && !detail.approvedAt ? (
+                <Alert>
+                  <AlertTitle>PO approval required before goods receiving</AlertTitle>
+                  <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      An authorized Owner or Manager must approve this PO before stock can be
+                      received into inventory.
+                    </span>
+                    {canApprove ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={approvePurchaseMutation.isPending}
+                        onClick={() => approvePurchaseMutation.mutate(detail.id)}
+                      >
+                        {approvePurchaseMutation.isPending ? "Approving..." : "Approve PO"}
+                      </Button>
+                    ) : null}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+
               {canWrite && (detail.status === "DRAFT" || detail.status === "PARTIALLY_RECEIVED") ? (
                 <div className="space-y-2 pt-1">
                   <div className="space-y-1">
@@ -1637,7 +2004,7 @@ export default function PurchasesPage() {
                     <Button
                       type="button"
                       size="sm"
-                      disabled={receiveMutation.isPending}
+                      disabled={receiveMutation.isPending || !detail.approvedAt}
                       onClick={() => receiveMutation.mutate()}
                     >
                       {receiveMutation.isPending ? "Receiving..." : "Receive Goods"}
@@ -1707,6 +2074,7 @@ export default function PurchasesPage() {
                       <tr>
                         <th>Invoice #</th>
                         <th>Vendor Ref</th>
+                        <th>Due Date</th>
                         <th>Status</th>
                         <th className="text-right">Total</th>
                         <th className="text-right">Paid</th>
@@ -1729,6 +2097,15 @@ export default function PurchasesPage() {
                             </td>
                             <td data-label="Vendor Ref" className="font-mono text-xs">
                               {inv.supplierReferenceNo ?? "—"}
+                            </td>
+                            <td
+                              data-label="Due Date"
+                              className="font-mono text-xs whitespace-nowrap"
+                            >
+                              {inv.dueDate ? inv.dueDate.slice(0, 10) : "—"}
+                              {inv.creditTermDays !== null && inv.creditTermDays !== undefined
+                                ? ` (${inv.creditTermDays}d)`
+                                : ""}
                             </td>
                             <td data-label="Status">
                               <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
@@ -1847,7 +2224,40 @@ export default function PurchasesPage() {
                       className="font-mono tabular-nums"
                     />
                   </div>
-                  <div className="flex items-end justify-end">
+                  <div className="space-y-1">
+                    <Label htmlFor="sinv-credit-days">Credit term (days, opt)</Label>
+                    <Input
+                      id="sinv-credit-days"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={3650}
+                      value={sinvCreditTermDays}
+                      onChange={(event) => setSinvCreditTermDays(event.target.value)}
+                      placeholder={String(
+                        suppliers.find((s) => s.id === detail.supplierId)?.paymentTermsDays ?? 0,
+                      )}
+                      className="font-mono tabular-nums"
+                    />
+                    {(() => {
+                      const supplierDefaultDays =
+                        suppliers.find((s) => s.id === detail.supplierId)?.paymentTermsDays ?? 0;
+                      const parsedDays = sinvCreditTermDays.trim()
+                        ? Number.parseInt(sinvCreditTermDays.trim(), 10)
+                        : undefined;
+                      const derived = computeDerivedDueDate(
+                        new Date().toISOString().slice(0, 10),
+                        parsedDays,
+                        supplierDefaultDays,
+                      );
+                      return derived ? (
+                        <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                          Derived due: {derived}
+                        </p>
+                      ) : null;
+                    })()}
+                  </div>
+                  <div className="flex items-end justify-end sm:col-span-3">
                     <Button
                       type="submit"
                       size="sm"
@@ -2299,6 +2709,41 @@ export default function PurchasesPage() {
           ) : null}
         </div>
       </SlideOverDrawer>
+
+      <SupplierPaymentDrawer
+        open={paymentDrawerOpen}
+        onClose={() => setPaymentDrawerOpen(false)}
+        suppliers={suppliers}
+        branches={activeBranches}
+        defaultSupplierId={paymentDefaultSupplierId}
+        defaultBranchId={effectiveBranchId}
+        currency={currency}
+        currencyScale={currencyScale}
+        onRecorded={(recorded) => {
+          setPaymentDrawerOpen(false);
+          setFeedbackError(null);
+          const message = `Recorded supplier payment ${recorded.paymentNumber} (${formatMoneyDisplay(recorded.totalAmount, currencyScale, currency)}).`;
+          setFeedbackSuccess(message);
+          pushToast({ title: message, variant: "success" });
+          void queryClient.invalidateQueries({ queryKey: ["purchases"] });
+          void queryClient.invalidateQueries({ queryKey: ["purchase-detail"] });
+          void queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+          void queryClient.invalidateQueries({ queryKey: ["supplier-payments"] });
+          void queryClient.invalidateQueries({ queryKey: ["supplier-dues"] });
+          void queryClient.invalidateQueries({ queryKey: ["supplier-statement"] });
+          void queryClient.invalidateQueries({ queryKey: ["supplier-open-invoices"] });
+          void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+          void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
+        }}
+      />
+
+      <SupplierStatementDrawer
+        supplierId={statementSupplier?.id ?? null}
+        supplierLabel={statementSupplier?.label}
+        onClose={() => setStatementSupplier(null)}
+        currency={currency}
+        currencyScale={currencyScale}
+      />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   computeInventoryValuationSummary,
   computeLoyaltyReport,
   computeSalesSummaryReport,
+  computeSupplierDuesReport,
   resolveReportDateRange,
 } from "./report-calculator.js";
 
@@ -311,5 +312,85 @@ describe("report-calculator", () => {
       netRevenue: "70000.00",
     });
     expect(dashboard.recentInvoices[0]?.issuedAt).toBe("2026-11-20T08:00:00.000Z");
+  });
+
+  it("classifies overdue and upcoming supplier dues within horizon days", () => {
+    const report = computeSupplierDuesReport({
+      currency: "MMK",
+      currencyScale: 0,
+      asOfDateStr: "2026-11-26",
+      asOf: new Date("2026-11-26T23:59:59.999Z"),
+      horizonDays: 30,
+      rows: [
+        {
+          documentType: "SUPPLIER_INVOICE",
+          documentId: "sinv-1",
+          documentNumber: "SINV-2026-00001",
+          supplierReferenceNo: "BILL-1",
+          purchaseId: "po-1",
+          purchaseNumber: "PO-2026-00001",
+          branchId: "b1",
+          branchCode: "MAIN",
+          branchName: "Main Shop",
+          supplierId: "s1",
+          supplierCode: "SUP-1",
+          supplierName: "Vendor A",
+          paymentTermsDays: 30,
+          creditTermDays: 30,
+          documentDate: new Date("2026-10-20T00:00:00Z"),
+          dueDate: new Date("2026-11-19T00:00:00Z"),
+          totalAmount: "40000.00",
+          outstandingAmount: "40000.00",
+        },
+        {
+          documentType: "SUPPLIER_INVOICE",
+          documentId: "sinv-2",
+          documentNumber: "SINV-2026-00002",
+          supplierReferenceNo: "BILL-2",
+          purchaseId: "po-2",
+          purchaseNumber: "PO-2026-00002",
+          branchId: "b1",
+          branchCode: "MAIN",
+          branchName: "Main Shop",
+          supplierId: "s1",
+          supplierCode: "SUP-1",
+          supplierName: "Vendor A",
+          paymentTermsDays: 30,
+          creditTermDays: 30,
+          documentDate: new Date("2026-11-01T00:00:00Z"),
+          dueDate: new Date("2026-12-01T00:00:00Z"),
+          totalAmount: "60000.00",
+          outstandingAmount: "60000.00",
+        },
+        {
+          documentType: "PURCHASE_ORDER",
+          documentId: "po-3",
+          documentNumber: "PO-2026-00003",
+          supplierReferenceNo: null,
+          purchaseId: "po-3",
+          purchaseNumber: "PO-2026-00003",
+          branchId: "b1",
+          branchCode: "MAIN",
+          branchName: "Main Shop",
+          supplierId: "s2",
+          supplierCode: "SUP-2",
+          supplierName: "Vendor B",
+          paymentTermsDays: 45,
+          creditTermDays: 45,
+          documentDate: new Date("2026-11-26T00:00:00Z"),
+          dueDate: null,
+          totalAmount: "50000.00",
+          outstandingAmount: "50000.00",
+        },
+      ],
+    });
+
+    expect(report.summary.overdueTotal).toBe("40000.00");
+    expect(report.summary.dueIn7DaysTotal).toBe("60000.00");
+    expect(report.summary.dueIn60DaysTotal).toBe("50000.00");
+    expect(report.summary.totalOutstanding).toBe("150000.00");
+    expect(report.summary.overdueCount).toBe(1);
+    expect(report.summary.upcomingWithinHorizonCount).toBe(1);
+    expect(report.items.map((item) => item.documentId)).toEqual(["sinv-1", "sinv-2", "po-3"]);
   });
 });

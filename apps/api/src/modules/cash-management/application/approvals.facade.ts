@@ -310,4 +310,96 @@ export class ApprovalsFacade {
       consumedApprovalId: locked.id,
     };
   }
+
+  /**
+   * Consumes a mandatory one-time manager PIN approval token regardless of the caller's
+   * role permissions (used for explicit overrides like CREDIT_LIMIT_OVERRIDE).
+   */
+  async consumeExplicitApprovalInCurrentTx(
+    principal: StaffTenantContext,
+    input: {
+      readonly action: ApprovalActionType;
+      readonly branchId: string;
+      readonly binding: Readonly<Record<string, string>>;
+      readonly approvalToken?: string | null;
+      readonly consumedEntityType: string;
+      readonly consumedEntityId: string;
+    },
+  ): Promise<{ readonly approvedById: string; readonly consumedApprovalId: string }> {
+    const token = input.approvalToken?.trim() ?? "";
+    if (token.length === 0) {
+      throw new ForbiddenDomainError(
+        `Manager PIN approval token is required for "${input.action}".`,
+        "MANAGER_APPROVAL_REQUIRED",
+      );
+    }
+
+    const tokenHash = this.passwordHasher.sha256Hex(token);
+    const locked = await this.repo.lockApprovalByTokenHash(principal.tenantId, tokenHash);
+    if (!locked) {
+      throw new ForbiddenDomainError("Invalid manager approval token.", "INVALID_MANAGER_APPROVAL");
+    }
+
+    if (locked.consumedAt !== null) {
+      throw new ConflictDomainError(
+        "Manager approval token has already been used.",
+        "MANAGER_APPROVAL_ALREADY_CONSUMED",
+      );
+    }
+
+    if (locked.expiresAt.getTime() <= Date.now()) {
+      throw new ForbiddenDomainError(
+        "Manager approval token has expired.",
+        "MANAGER_APPROVAL_EXPIRED",
+      );
+    }
+
+    const expectedHash = computeApprovalBindingHash({
+      action: input.action,
+      branchId: input.branchId,
+      binding: input.binding,
+    });
+
+    if (
+      locked.action !== input.action ||
+      locked.branchId !== input.branchId ||
+      locked.requestedById !== principal.actorId ||
+      locked.bindingHash !== expectedHash
+    ) {
+      throw new ForbiddenDomainError(
+        "Manager approval token does not match the requested operation or cashier.",
+        "MANAGER_APPROVAL_MISMATCH",
+      );
+    }
+
+    const now = new Date();
+    await this.repo.consumeApproval(
+      principal.tenantId,
+      locked.id,
+      now,
+      input.consumedEntityType,
+      input.consumedEntityId,
+    );
+
+    await this.auditLogsFacade.recordInCurrentTx({
+      tenantId: principal.tenantId,
+      actorId: principal.actorId,
+      actorType: "STAFF",
+      action: "MANAGER_APPROVAL_CONSUMED",
+      entityType: "MANAGER_APPROVAL",
+      entityId: locked.id,
+      newValues: {
+        action: locked.action,
+        approvedById: locked.approvedById,
+        consumedEntityType: input.consumedEntityType,
+        consumedEntityId: input.consumedEntityId,
+      },
+      requestId: principal.requestId,
+    });
+
+    return {
+      approvedById: locked.approvedById,
+      consumedApprovalId: locked.id,
+    };
+  }
 }

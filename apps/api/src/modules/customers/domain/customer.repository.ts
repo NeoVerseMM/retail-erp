@@ -1,3 +1,5 @@
+import type { CustomerStatementSourceData } from "./customer-statement.calculator.js";
+
 export interface CustomerPortalAccountSummary {
   readonly id: string;
   readonly phone: string;
@@ -18,6 +20,7 @@ export interface CustomerRecord {
   readonly email: string | null;
   readonly address: string | null;
   readonly creditLimit: string | null;
+  readonly creditDays: number;
   readonly isWalkIn: boolean;
   readonly isActive: boolean;
   readonly archivedAt: Date | null;
@@ -80,6 +83,7 @@ export interface CustomerRepositoryPort {
     readonly email: string | null;
     readonly address: string | null;
     readonly creditLimit: string | null;
+    readonly creditDays: number;
   }): Promise<CustomerRecord>;
   update(
     id: string,
@@ -91,6 +95,7 @@ export interface CustomerRepositoryPort {
       readonly email?: string | null;
       readonly address?: string | null;
       readonly creditLimit?: string | null;
+      readonly creditDays?: number;
       readonly isActive?: boolean;
       readonly archivedAt?: Date | null;
     },
@@ -140,6 +145,12 @@ export interface CustomerRepositoryPort {
     readonly archivedAt: Date | null;
   } | null>;
   listCredits(customerId: string): Promise<readonly CustomerCreditRecord[]>;
+  getStatementData(input: {
+    readonly tenantId: string;
+    readonly customerId: string;
+    readonly branchId?: string;
+    readonly allowedBranchIds?: readonly string[];
+  }): Promise<CustomerStatementSourceData | null>;
 }
 
 export const CUSTOMER_REPOSITORY_PORT = Symbol("CUSTOMER_REPOSITORY_PORT");

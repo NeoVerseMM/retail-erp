@@ -164,6 +164,11 @@ export class InvoicesController {
       "Idempotently finalize a DRAFT invoice (assigns INV number, deducts stock, optionally settles tenders)",
   })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiHeader({
+    name: APPROVAL_TOKEN_HEADER,
+    required: false,
+    description: "One-time manager PIN approval token for CREDIT_LIMIT_OVERRIDE",
+  })
   @ApiOkResponse({ type: InvoiceDetailDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
   @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
@@ -175,7 +180,14 @@ export class InvoicesController {
     @Body() body: FinalizeInvoiceDto,
   ): Promise<InvoiceDetailDto> {
     const idempotencyKey = extractRequiredIdempotencyKey(req);
-    const result = await this.invoicesService.finalizeInvoice(principal, id, idempotencyKey, body);
+    const rawApproval = req.headers[APPROVAL_TOKEN_HEADER];
+    const headerToken = Array.isArray(rawApproval) ? rawApproval[0] : rawApproval;
+    const creditLimitApprovalToken =
+      headerToken?.trim() || body.creditLimitApprovalToken?.trim() || undefined;
+    const result = await this.invoicesService.finalizeInvoice(principal, id, idempotencyKey, {
+      ...body,
+      creditLimitApprovalToken,
+    });
     res.status(result.statusCode);
     return toInvoiceDetailDto(result.data);
   }

@@ -1,5 +1,6 @@
 import type {
   AllocationInvoiceSnapshot,
+  AutoAllocatableInvoiceSnapshot,
   CustomerPaymentMethodValue,
   PaymentStatusValue,
   PlannedCreditUsage,
@@ -117,6 +118,14 @@ export interface PaymentRepositoryPort {
     tenantId: string,
     invoiceIds: readonly string[],
   ): Promise<ReadonlyMap<string, AllocationInvoiceSnapshot>>;
+  lockOpenInvoicesForCustomerAutoAllocation(
+    tenantId: string,
+    customerId: string,
+    allowedBranchIds?: readonly string[],
+  ): Promise<{
+    readonly ordered: readonly AutoAllocatableInvoiceSnapshot[];
+    readonly invoiceById: ReadonlyMap<string, AllocationInvoiceSnapshot>;
+  }>;
   lockAvailableCustomerCredits(
     tenantId: string,
     customerId: string,

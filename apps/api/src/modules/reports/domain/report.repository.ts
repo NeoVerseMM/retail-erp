@@ -81,6 +81,27 @@ export interface OpenApPurchaseRow {
   readonly outstandingAmount: string;
 }
 
+export interface OpenSupplierDueRow {
+  readonly documentType: "SUPPLIER_INVOICE" | "PURCHASE_ORDER";
+  readonly documentId: string;
+  readonly documentNumber: string;
+  readonly supplierReferenceNo: string | null;
+  readonly purchaseId: string;
+  readonly purchaseNumber: string;
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly supplierId: string;
+  readonly supplierCode: string;
+  readonly supplierName: string;
+  readonly paymentTermsDays: number;
+  readonly creditTermDays: number | null;
+  readonly documentDate: Date;
+  readonly dueDate: Date | null;
+  readonly totalAmount: string;
+  readonly outstandingAmount: string;
+}
+
 export interface ExpensesReportQueryData {
   readonly currency: string;
   readonly currencyScale: number;
@@ -273,6 +294,11 @@ export interface ReportRepositoryPort {
     readonly tenantId: string;
     readonly branchFilter: BranchScopeFilter;
   }): Promise<readonly OpenApPurchaseRow[]>;
+
+  getOpenSupplierDues(input: {
+    readonly tenantId: string;
+    readonly branchFilter: BranchScopeFilter;
+  }): Promise<readonly OpenSupplierDueRow[]>;
 
   getExpensesReportData(input: {
     readonly tenantId: string;

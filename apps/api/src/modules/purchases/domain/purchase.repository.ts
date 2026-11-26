@@ -1,4 +1,9 @@
 import type { LockedPurchaseState, LockedSupplierInvoiceState } from "./purchase-calculator.js";
+import type {
+  LockedSupplierInvoiceForPayment,
+  PlannedPurchaseBalanceUpdate,
+  PlannedSupplierInvoiceUpdate,
+} from "./supplier-payment-planner.js";
 
 export type PurchaseStatusValue = "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
 export type SupplierPaymentMethodValue =
@@ -29,6 +34,7 @@ export interface PurchasePaymentRecord {
   readonly purchaseId: string;
   readonly supplierId: string;
   readonly supplierInvoiceId: string | null;
+  readonly supplierPaymentId: string | null;
   readonly paymentMethod: SupplierPaymentMethodValue;
   readonly cashierSessionId: string | null;
   readonly amount: string;
@@ -38,6 +44,48 @@ export interface PurchasePaymentRecord {
   readonly idempotencyKey: string | null;
   readonly createdById: string;
   readonly createdAt: Date;
+}
+
+export interface SupplierPaymentAllocationRecord {
+  readonly id: string;
+  readonly purchaseId: string;
+  readonly purchaseNumber: string;
+  readonly supplierInvoiceId: string | null;
+  readonly supplierInvoiceNumber: string | null;
+  readonly supplierReferenceNo: string | null;
+  readonly amount: string;
+}
+
+export interface SupplierPaymentRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly supplierId: string;
+  readonly supplierCode: string;
+  readonly supplierName: string;
+  readonly paymentNumber: string;
+  readonly paymentMethod: SupplierPaymentMethodValue;
+  readonly cashierSessionId: string | null;
+  readonly totalAmount: string;
+  readonly paidAt: Date;
+  readonly referenceNo: string | null;
+  readonly notes: string | null;
+  readonly createdById: string;
+  readonly createdAt: Date;
+  readonly allocations: readonly SupplierPaymentAllocationRecord[];
+}
+
+export interface ListSupplierPaymentsFilter {
+  readonly page: number;
+  readonly limit: number;
+  readonly sortOrder: "asc" | "desc";
+  readonly branchId?: string;
+  readonly allowedBranchIds?: readonly string[];
+  readonly supplierId?: string;
+  readonly paymentMethod?: SupplierPaymentMethodValue;
+  readonly search?: string;
 }
 
 export interface GoodsReceiptItemRecord {
@@ -91,6 +139,7 @@ export interface SupplierInvoiceRecord {
   readonly supplierReferenceNo: string | null;
   readonly status: SupplierInvoiceStatusValue;
   readonly invoiceDate: Date;
+  readonly creditTermDays: number | null;
   readonly dueDate: Date | null;
   readonly subtotal: string;
   readonly discountAmount: string;
@@ -164,6 +213,8 @@ export interface PurchaseSummaryRecord {
   readonly creditedAmount: string;
   readonly outstandingAmount: string;
   readonly notes: string | null;
+  readonly approvedById: string | null;
+  readonly approvedAt: Date | null;
   readonly createdById: string;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -250,6 +301,8 @@ export interface PurchaseRepositoryPort {
     readonly totalAmount: string;
     readonly outstandingAmount: string;
     readonly notes: string | null;
+    readonly approvedById: string | null;
+    readonly approvedAt: Date | null;
     readonly createdById: string;
     readonly items: ReadonlyArray<{
       readonly id: string;
@@ -296,6 +349,12 @@ export interface PurchaseRepositoryPort {
     }>;
   }): Promise<PurchaseDetailRecord>;
   markCancelled(purchaseId: string): Promise<PurchaseDetailRecord>;
+  markApproved(
+    purchaseId: string,
+    approvedById: string,
+    approvedAt: Date,
+  ): Promise<PurchaseDetailRecord>;
+  findSupplierPaymentTermsDays(supplierId: string): Promise<number>;
   createPaymentAndUpdateBalance(input: {
     readonly paymentId: string;
     readonly tenantId: string;
@@ -352,6 +411,7 @@ export interface PurchaseRepositoryPort {
     readonly invoiceNumber: string;
     readonly supplierReferenceNo: string | null;
     readonly invoiceDate: Date;
+    readonly creditTermDays: number | null;
     readonly dueDate: Date | null;
     readonly subtotal: string;
     readonly discountAmount: string;
@@ -403,6 +463,57 @@ export interface PurchaseRepositoryPort {
     }>;
   }): Promise<PurchaseReturnRecord>;
   listPurchaseReturns(purchaseId: string): Promise<readonly PurchaseReturnRecord[]>;
+  listSupplierPayments(filter: ListSupplierPaymentsFilter): Promise<{
+    readonly items: readonly SupplierPaymentRecord[];
+    readonly totalItems: number;
+  }>;
+  findSupplierPaymentById(id: string): Promise<SupplierPaymentRecord | null>;
+  assertActiveBranchExists(branchId: string): Promise<void>;
+  findSupplierInvoiceBranchesByIds(
+    invoiceIds: readonly string[],
+  ): Promise<ReadonlyArray<{ readonly id: string; readonly branchId: string }>>;
+  lockSupplierForPayment(
+    tenantId: string,
+    supplierId: string,
+  ): Promise<{ readonly id: string; readonly isActive: boolean; readonly archivedAt: Date | null }>;
+  lockSupplierInvoicesByIds(
+    tenantId: string,
+    invoiceIds: readonly string[],
+  ): Promise<ReadonlyMap<string, LockedSupplierInvoiceForPayment>>;
+  lockOpenSupplierInvoicesForAutoAllocation(
+    tenantId: string,
+    supplierId: string,
+    allowedBranchIds?: readonly string[],
+  ): Promise<readonly LockedSupplierInvoiceForPayment[]>;
+  lockPurchasesByIds(
+    tenantId: string,
+    purchaseIds: readonly string[],
+  ): Promise<
+    ReadonlyMap<
+      string,
+      Pick<
+        LockedPurchaseState,
+        "id" | "status" | "totalAmount" | "paidAmount" | "creditedAmount" | "outstandingAmount"
+      >
+    >
+  >;
+  createSupplierPaymentWithAllocations(input: {
+    readonly id: string;
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly supplierId: string;
+    readonly paymentNumber: string;
+    readonly paymentMethod: SupplierPaymentMethodValue;
+    readonly cashierSessionId: string | null;
+    readonly totalAmount: string;
+    readonly paidAt: Date;
+    readonly referenceNo: string | null;
+    readonly notes: string | null;
+    readonly idempotencyKey: string;
+    readonly createdById: string;
+    readonly invoiceUpdates: readonly PlannedSupplierInvoiceUpdate[];
+    readonly purchaseUpdates: readonly PlannedPurchaseBalanceUpdate[];
+  }): Promise<SupplierPaymentRecord>;
 }
 
 export const PURCHASE_REPOSITORY_PORT = Symbol("PURCHASE_REPOSITORY_PORT");

@@ -423,6 +423,7 @@ export interface ErpDictionary {
     readonly receiptPrefix: string;
     readonly paymentLabel: string;
     readonly customerLabel: string;
+    readonly receivedByLabel: string;
     readonly paymentMethodLabel: string;
     readonly referenceLabel: string;
     readonly allocatedInvoicesLabel: string;
