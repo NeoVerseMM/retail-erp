@@ -1,7 +1,16 @@
 import {
+  BASE_QUANTITY_SCALE,
+  CONVERSION_FACTOR_SCALE,
   type DecimalInput,
+  MONEY_SCALE,
+  QUANTITY_SCALE,
+  convertToExactBaseQuantity,
   divideMoney,
+  formatBaseQuantity,
+  roundBaseQuantity,
+  roundConversionFactor,
   roundMoney,
+  roundMoneyForCurrency,
   roundQuantity,
   sumMoney,
   toDecimal,
@@ -31,10 +40,10 @@ function parsePositiveQuantityForUnit(
   fieldName: string,
 ): ExactDecimal {
   const dec = parseFiniteDecimal(raw, fieldName);
-  const rounded = toDecimal(roundQuantity(dec, 1));
+  const rounded = toDecimal(roundQuantity(dec, QUANTITY_SCALE));
   if (!dec.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} cannot have more than 1 fractional digit.`,
+      `${fieldName} cannot have more than ${QUANTITY_SCALE} fractional digits.`,
       "INVALID_QUANTITY_PRECISION",
     );
   }
@@ -87,6 +96,7 @@ export interface ComputedPurchaseDraft {
 export function calculatePurchaseDraft(
   items: readonly DraftPurchaseLineInput[],
   discountAmountInput?: string,
+  currencyScale = MONEY_SCALE,
 ): ComputedPurchaseDraft {
   if (items.length === 0) {
     throw new ValidationDomainError(
@@ -102,17 +112,16 @@ export function calculatePurchaseDraft(
       `items[${idx}].orderedQuantity`,
     );
 
-    const factor = toDecimal(
-      roundQuantity(parseFiniteDecimal(item.conversionFactor, `items[${idx}].conversionFactor`), 1),
-    );
-    if (factor.lte(0)) {
+    const rawFactor = parseFiniteDecimal(item.conversionFactor, `items[${idx}].conversionFactor`);
+    const factor = toDecimal(roundConversionFactor(rawFactor, CONVERSION_FACTOR_SCALE));
+    if (factor.lte(0) || !rawFactor.equals(factor)) {
       throw new ValidationDomainError(
-        `items[${idx}].conversionFactor must be strictly positive.`,
+        `items[${idx}].conversionFactor must be strictly positive with up to ${CONVERSION_FACTOR_SCALE} fractional digits.`,
         "INVALID_CONVERSION_FACTOR",
       );
     }
 
-    const baseQuantity = toDecimal(roundQuantity(orderedQty.times(factor), 1));
+    const baseQuantity = convertToExactBaseQuantity(orderedQty, factor);
     if (baseQuantity.lte(0)) {
       throw new ValidationDomainError(
         `items[${idx}] converted base quantity must be positive.`,
@@ -141,15 +150,17 @@ export function calculatePurchaseDraft(
       );
     }
 
-    const lineSubtotal = toDecimal(roundMoney(orderedQty.times(unitCost), 2));
-    const lineTotal = toDecimal(roundMoney(lineSubtotal.plus(taxAmount), 2));
+    const lineSubtotal = toDecimal(
+      roundMoneyForCurrency(orderedQty.times(unitCost), currencyScale),
+    );
+    const lineTotal = toDecimal(roundMoneyForCurrency(lineSubtotal.plus(taxAmount), currencyScale));
 
     return {
       productId: item.productId,
       unitId: item.unitId,
-      orderedQuantity: orderedQty.toFixed(1),
-      conversionFactor: factor.toFixed(1),
-      baseQuantity: baseQuantity.toFixed(1),
+      orderedQuantity: orderedQty.toFixed(QUANTITY_SCALE),
+      conversionFactor: factor.toFixed(CONVERSION_FACTOR_SCALE),
+      baseQuantity: formatBaseQuantity(baseQuantity),
       unitCost: unitCost.toFixed(2),
       taxAmount: taxAmount.toFixed(2),
       lineSubtotal: lineSubtotal.toFixed(2),
@@ -158,18 +169,21 @@ export function calculatePurchaseDraft(
   });
 
   const subtotal = toDecimal(
-    sumMoney(
-      lines.map((l) => l.lineSubtotal),
-      4,
+    roundMoneyForCurrency(
+      sumMoney(
+        lines.map((l) => l.lineSubtotal),
+        4,
+      ),
+      currencyScale,
     ),
   );
   const rawDiscount =
     discountAmountInput !== undefined
       ? parseFiniteDecimal(discountAmountInput, "discountAmount")
       : toDecimal("0");
-  const discountAmount = toDecimal(roundMoney(rawDiscount, 2));
+  const discountAmount = toDecimal(roundMoneyForCurrency(rawDiscount, currencyScale));
 
-  if (discountAmount.isNegative() || !rawDiscount.equals(discountAmount)) {
+  if (discountAmount.isNegative() || !rawDiscount.equals(toDecimal(roundMoney(rawDiscount, 2)))) {
     throw new ValidationDomainError(
       "discountAmount must be a non-negative decimal with up to 2 fractional digits.",
       "INVALID_PURCHASE_DISCOUNT",
@@ -183,12 +197,17 @@ export function calculatePurchaseDraft(
   }
 
   const taxTotal = toDecimal(
-    sumMoney(
-      lines.map((l) => l.taxAmount),
-      4,
+    roundMoneyForCurrency(
+      sumMoney(
+        lines.map((l) => l.taxAmount),
+        4,
+      ),
+      currencyScale,
     ),
   );
-  const totalAmount = toDecimal(roundMoney(subtotal.minus(discountAmount).plus(taxTotal), 2));
+  const totalAmount = toDecimal(
+    roundMoneyForCurrency(subtotal.minus(discountAmount).plus(taxTotal), currencyScale),
+  );
 
   return {
     lines,
@@ -250,6 +269,7 @@ export function calculateReceivePlan(
     readonly purchaseItemId: string;
     readonly quantityToReceive: string;
   }>,
+  currencyScale = MONEY_SCALE,
 ): ComputedReceivePlan {
   if (purchase.status === "CANCELLED") {
     throw new ConflictDomainError(
@@ -275,7 +295,7 @@ export function calculateReceivePlan(
           const remaining = toDecimal(
             roundQuantity(
               toDecimal(item.orderedQuantity).minus(toDecimal(item.receivedQuantity)),
-              1,
+              QUANTITY_SCALE,
             ),
           );
           return { purchaseItemId: item.id, quantityToReceive: remaining };
@@ -345,7 +365,7 @@ export function calculateReceivePlan(
     const orderedQty = toDecimal(poItem.orderedQuantity);
     const alreadyReceived = toDecimal(poItem.receivedQuantity);
     const nextReceived = toDecimal(
-      roundQuantity(alreadyReceived.plus(target.quantityToReceive), 1),
+      roundQuantity(alreadyReceived.plus(target.quantityToReceive), QUANTITY_SCALE),
     );
     if (nextReceived.gt(orderedQty)) {
       throw new ValidationDomainError(
@@ -355,11 +375,13 @@ export function calculateReceivePlan(
     }
 
     const factor = toDecimal(poItem.conversionFactor);
-    const priorBaseQty = toDecimal(roundQuantity(alreadyReceived.times(factor), 1));
+    const priorBaseQty = convertToExactBaseQuantity(alreadyReceived, factor);
     const targetBaseQty = nextReceived.equals(orderedQty)
       ? toDecimal(poItem.baseQuantity)
-      : toDecimal(roundQuantity(nextReceived.times(factor), 1));
-    const incomingBaseQty = toDecimal(roundQuantity(targetBaseQty.minus(priorBaseQty), 1));
+      : convertToExactBaseQuantity(nextReceived, factor);
+    const incomingBaseQty = toDecimal(
+      roundBaseQuantity(targetBaseQty.minus(priorBaseQty), BASE_QUANTITY_SCALE),
+    );
     if (incomingBaseQty.lte(0)) {
       throw new ValidationDomainError(
         "Incoming base quantity must be positive.",
@@ -369,7 +391,10 @@ export function calculateReceivePlan(
 
     const effectivePurchaseUnitCost = toDecimal(poItem.unitCost).times(netMultiplier);
     const incomingBaseUnitCost = divideMoney(effectivePurchaseUnitCost, factor, 4);
-    const lineTotal = roundMoney(target.quantityToReceive.times(toDecimal(poItem.unitCost)), 2);
+    const lineTotal = roundMoneyForCurrency(
+      target.quantityToReceive.times(toDecimal(poItem.unitCost)),
+      currencyScale,
+    );
 
     nextReceivedByItemId.set(poItem.id, nextReceived);
 
@@ -377,10 +402,10 @@ export function calculateReceivePlan(
       purchaseItemId: poItem.id,
       productId: poItem.productId,
       unitId: poItem.unitId,
-      receivedQuantity: target.quantityToReceive.toFixed(1),
-      conversionFactor: factor.toFixed(1),
-      nextReceivedQuantity: nextReceived.toFixed(1),
-      incomingBaseQuantity: incomingBaseQty.toFixed(1),
+      receivedQuantity: target.quantityToReceive.toFixed(QUANTITY_SCALE),
+      conversionFactor: factor.toFixed(CONVERSION_FACTOR_SCALE),
+      nextReceivedQuantity: nextReceived.toFixed(QUANTITY_SCALE),
+      incomingBaseQuantity: formatBaseQuantity(incomingBaseQty),
       unitCost: toDecimal(poItem.unitCost).toFixed(2),
       incomingBaseUnitCost,
       lineTotal,
@@ -640,6 +665,7 @@ export function calculatePurchaseReturnPlan(
   }>,
   reason: string,
   linkedInvoice?: LockedSupplierInvoiceState | null,
+  currencyScale = MONEY_SCALE,
 ): ComputedPurchaseReturnPlan {
   if (!reason.trim()) {
     throw new ValidationDomainError(
@@ -703,8 +729,10 @@ export function calculatePurchaseReturnPlan(
     );
 
     const receivedQty = toDecimal(poItem.receivedQuantity);
-    const alreadyReturned = toDecimal(poItem.returnedQuantity ?? "0.0");
-    const nextReturned = toDecimal(roundQuantity(alreadyReturned.plus(qtyToReturn), 1));
+    const alreadyReturned = toDecimal(poItem.returnedQuantity ?? "0.0000");
+    const nextReturned = toDecimal(
+      roundQuantity(alreadyReturned.plus(qtyToReturn), QUANTITY_SCALE),
+    );
     if (nextReturned.gt(receivedQty)) {
       throw new ValidationDomainError(
         `Return quantity for item "${poItem.id}" exceeds received quantity.`,
@@ -713,12 +741,14 @@ export function calculatePurchaseReturnPlan(
     }
 
     const factor = toDecimal(poItem.conversionFactor);
-    const priorReturnedBase = toDecimal(roundQuantity(alreadyReturned.times(factor), 1));
-    const totalReceivedBase = toDecimal(roundQuantity(receivedQty.times(factor), 1));
+    const priorReturnedBase = convertToExactBaseQuantity(alreadyReturned, factor);
+    const totalReceivedBase = convertToExactBaseQuantity(receivedQty, factor);
     const targetReturnedBase = nextReturned.equals(receivedQty)
       ? totalReceivedBase
-      : toDecimal(roundQuantity(nextReturned.times(factor), 1));
-    const returnBaseQty = toDecimal(roundQuantity(targetReturnedBase.minus(priorReturnedBase), 1));
+      : convertToExactBaseQuantity(nextReturned, factor);
+    const returnBaseQty = toDecimal(
+      roundBaseQuantity(targetReturnedBase.minus(priorReturnedBase), BASE_QUANTITY_SCALE),
+    );
     if (returnBaseQty.lte(0)) {
       throw new ValidationDomainError(
         "Return base quantity must be positive.",
@@ -733,20 +763,24 @@ export function calculatePurchaseReturnPlan(
     const orderedQty = toDecimal(poItem.orderedQuantity);
     const taxRefund =
       itemTax.gt(0) && orderedQty.gt(0)
-        ? toDecimal(roundMoney(itemTax.times(qtyToReturn).div(orderedQty), 2))
+        ? toDecimal(
+            roundMoneyForCurrency(itemTax.times(qtyToReturn).div(orderedQty), currencyScale),
+          )
         : toDecimal("0.00");
 
-    const lineSubtotal = toDecimal(roundMoney(qtyToReturn.times(effectivePurchaseUnitCost), 2));
-    const lineTotal = toDecimal(roundMoney(lineSubtotal.plus(taxRefund), 2));
+    const lineSubtotal = toDecimal(
+      roundMoneyForCurrency(qtyToReturn.times(effectivePurchaseUnitCost), currencyScale),
+    );
+    const lineTotal = toDecimal(roundMoneyForCurrency(lineSubtotal.plus(taxRefund), currencyScale));
 
     return {
       purchaseItemId: poItem.id,
       productId: poItem.productId,
       unitId: poItem.unitId,
-      quantity: qtyToReturn.toFixed(1),
-      conversionFactor: factor.toFixed(1),
-      baseQuantity: returnBaseQty.toFixed(1),
-      nextReturnedQuantity: nextReturned.toFixed(1),
+      quantity: qtyToReturn.toFixed(QUANTITY_SCALE),
+      conversionFactor: factor.toFixed(CONVERSION_FACTOR_SCALE),
+      baseQuantity: formatBaseQuantity(returnBaseQty),
+      nextReturnedQuantity: nextReturned.toFixed(QUANTITY_SCALE),
       unitCost: toDecimal(poItem.unitCost).toFixed(2),
       baseUnitCost,
       taxRefundAmount: taxRefund.toFixed(2),

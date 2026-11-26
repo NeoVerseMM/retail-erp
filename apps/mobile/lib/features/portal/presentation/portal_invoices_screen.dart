@@ -349,7 +349,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                               const SizedBox(height: 2),
                               AppKeyValueRow(
                                 label:
-                                    '${MoneyFormatter.formatDecimalCompact(detail.items[i].quantity)} × ${MoneyFormatter.formatMoney(detail.items[i].unitPrice, scale: scale, currency: currency)}',
+                                    '${MoneyFormatter.formatDecimalCompact(detail.items[i].quantity, maxDecimals: 4)} × ${MoneyFormatter.formatMoney(detail.items[i].unitPrice, scale: scale, currency: currency)}',
                                 value: MoneyFormatter.formatMoney(
                                   detail.items[i].lineTotal,
                                   scale: scale,

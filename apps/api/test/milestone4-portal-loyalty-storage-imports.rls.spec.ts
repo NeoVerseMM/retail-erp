@@ -589,7 +589,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
     const ledStock = (
       invRes.body.data as Array<{ productId: string; quantityOnHand: string }>
     ).find((b) => b.productId === ledProductId);
-    expect(ledStock?.quantityOnHand).toBe("50.0");
+    expect(ledStock?.quantityOnHand).toBe("50.0000");
 
     // Configure loyalty program & rules BEFORE settling historical AR (proves historical AR never earns points!)
     await request(app.getHttpServer())
@@ -1210,7 +1210,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       .get(`/api/v1/inventory?branchId=${branchA1Id}&search=IMP-SW-${runSuffix}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(invAfterImport.body.data[0].quantityOnHand).toBe("40.0");
+    expect(invAfterImport.body.data[0].quantityOnHand).toBe("40.0000");
     expect(invAfterImport.body.data[0].averageCost).toBe("1500.0000");
 
     // 3) Import HISTORICAL_INVOICES via real multi-line .xlsx & confirm zero stock deduction!
@@ -1277,7 +1277,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       .get(`/api/v1/inventory?branchId=${branchA1Id}&search=IMP-SW-${runSuffix}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
-    expect(invAfterHist.body.data[0].quantityOnHand).toBe("40.0");
+    expect(invAfterHist.body.data[0].quantityOnHand).toBe("40.0000");
 
     // Tenant B cannot inspect Tenant A's import batch
     await request(app.getHttpServer())

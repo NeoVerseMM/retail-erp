@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { formatBaseQuantity } from "@retail-erp/shared-utils";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
@@ -143,9 +144,9 @@ function mapGoodsReceipt(row: {
       productName: item.product.name,
       unitId: item.unitId,
       unitCode: item.unit.code,
-      receivedQuantity: item.receivedQuantity.toFixed(1),
-      conversionFactor: item.conversionFactor.toFixed(1),
-      baseQuantity: item.baseQuantity.toFixed(1),
+      receivedQuantity: item.receivedQuantity.toFixed(4),
+      conversionFactor: item.conversionFactor.toFixed(6),
+      baseQuantity: formatBaseQuantity(item.baseQuantity.toString()),
       unitCost: item.unitCost.toFixed(2),
       baseUnitCost: item.baseUnitCost.toFixed(4),
       lineTotal: item.lineTotal.toFixed(2),
@@ -265,9 +266,9 @@ function mapPurchaseReturn(row: {
       productName: item.product.name,
       unitId: item.unitId,
       unitCode: item.unit.code,
-      quantity: item.quantity.toFixed(1),
-      conversionFactor: item.conversionFactor.toFixed(1),
-      baseQuantity: item.baseQuantity.toFixed(1),
+      quantity: item.quantity.toFixed(4),
+      conversionFactor: item.conversionFactor.toFixed(6),
+      baseQuantity: formatBaseQuantity(item.baseQuantity.toString()),
       unitCost: item.unitCost.toFixed(2),
       baseUnitCost: item.baseUnitCost.toFixed(4),
       taxRefundAmount: item.taxRefundAmount.toFixed(2),
@@ -399,11 +400,11 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         unitId: item.unitId,
         unitCode: item.unit.code,
         unitAllowsDecimal: item.unit.allowsDecimal,
-        orderedQuantity: item.orderedQuantity.toFixed(1),
-        receivedQuantity: item.receivedQuantity.toFixed(1),
-        returnedQuantity: item.returnedQuantity.toFixed(1),
-        conversionFactor: item.conversionFactor.toFixed(1),
-        baseQuantity: item.baseQuantity.toFixed(1),
+        orderedQuantity: item.orderedQuantity.toFixed(4),
+        receivedQuantity: item.receivedQuantity.toFixed(4),
+        returnedQuantity: item.returnedQuantity.toFixed(4),
+        conversionFactor: item.conversionFactor.toFixed(6),
+        baseQuantity: formatBaseQuantity(item.baseQuantity.toString()),
         unitCost: item.unitCost.toFixed(2),
         taxAmount: item.taxAmount.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),
@@ -483,7 +484,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
           productId: product.id,
           unitId: product.baseUnitId,
           unitAllowsDecimal: product.baseUnit.allowsDecimal,
-          conversionFactor: "1.0000",
+          conversionFactor: "1.000000",
         });
         continue;
       }
@@ -500,7 +501,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         productId: product.id,
         unitId: conversion.unitId,
         unitAllowsDecimal: conversion.unit.allowsDecimal,
-        conversionFactor: conversion.factorToBase.toFixed(1),
+        conversionFactor: conversion.factorToBase.toFixed(6),
       });
     }
 
@@ -688,11 +689,11 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         productId: item.product_id,
         unitId: item.unit_id,
         unitAllowsDecimal: item.allows_decimal,
-        orderedQuantity: new Prisma.Decimal(item.ordered_quantity).toFixed(1),
-        receivedQuantity: new Prisma.Decimal(item.received_quantity).toFixed(1),
-        returnedQuantity: new Prisma.Decimal(item.returned_quantity).toFixed(1),
-        conversionFactor: new Prisma.Decimal(item.conversion_factor).toFixed(1),
-        baseQuantity: new Prisma.Decimal(item.base_quantity).toFixed(1),
+        orderedQuantity: new Prisma.Decimal(item.ordered_quantity).toFixed(4),
+        receivedQuantity: new Prisma.Decimal(item.received_quantity).toFixed(4),
+        returnedQuantity: new Prisma.Decimal(item.returned_quantity).toFixed(4),
+        conversionFactor: new Prisma.Decimal(item.conversion_factor).toFixed(6),
+        baseQuantity: formatBaseQuantity(new Prisma.Decimal(item.base_quantity).toString()),
         unitCost: new Prisma.Decimal(item.unit_cost).toFixed(2),
         taxAmount: new Prisma.Decimal(item.tax_amount).toFixed(2),
         lineTotal: new Prisma.Decimal(item.line_total).toFixed(2),

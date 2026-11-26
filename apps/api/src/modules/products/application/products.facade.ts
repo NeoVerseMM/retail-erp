@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  QUANTITY_SCALE,
   compareDecimal,
   normalizeBilingualText,
   normalizeOptionalBilingualText,
@@ -74,10 +75,10 @@ export class ProductsFacade {
       throw new ValidationDomainError("taxRate must be between 0 and 100.", "INVALID_TAX_RATE");
     }
     const reorderDec = toDecimal(input.reorderLevel ?? "0");
-    const reorderLevel = roundQuantity(reorderDec, 1);
+    const reorderLevel = roundQuantity(reorderDec, QUANTITY_SCALE);
     if (reorderDec.isNegative() || !reorderDec.equals(toDecimal(reorderLevel))) {
       throw new ValidationDomainError(
-        "reorderLevel must be a non-negative decimal with up to 1 fractional digit.",
+        `reorderLevel must be a non-negative decimal with up to ${QUANTITY_SCALE} fractional digits.`,
         "INVALID_QUANTITY",
       );
     }

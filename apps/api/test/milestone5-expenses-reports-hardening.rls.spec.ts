@@ -765,7 +765,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .get("/api/v1/settings/shop-profile")
       .set("Authorization", `Bearer ${ownerBToken}`)
       .expect(200);
-    expect(tenantBProfileRes.body.quantityScale).toBe(1);
+    expect(tenantBProfileRes.body.quantityScale).toBe(2);
 
     expect(tenantBId.length).toBeGreaterThan(0);
     expect(tenantCId.length).toBeGreaterThan(0);
@@ -958,7 +958,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     expect(invRep.body.summary.totalInventoryValue).toBe("7000.00");
     expect(invRep.body.data).toHaveLength(1);
     expect(invRep.body.data[0].sku).toBe("WIRE-M5-REP");
-    expect(invRep.body.data[0].quantityOnHand).toBe("7.0");
+    expect(invRep.body.data[0].quantityOnHand).toBe("7.0000");
     expect(invRep.body.data[0].stockValue).toBe("7000.00");
 
     // 3. AR Aging Report

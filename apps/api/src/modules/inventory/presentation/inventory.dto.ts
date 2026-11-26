@@ -112,12 +112,12 @@ export class CreateStockAdjustmentDto {
   readonly reasonCode!: StockAdjustmentReasonValue;
 
   @ApiProperty({
-    example: "100.0",
-    description: "Positive or negative quantity in the selected unit (max 1 decimal)",
+    example: "100.0000",
+    description: "Positive or negative quantity in the selected unit (max 4 decimals)",
   })
   @IsString()
   @Matches(SIGNED_QUANTITY_PATTERN, {
-    message: "quantityDelta must be a signed decimal with up to 1 fractional digit.",
+    message: "quantityDelta must be a signed decimal with up to 4 fractional digits.",
   })
   readonly quantityDelta!: string;
 
@@ -180,16 +180,16 @@ export class InventoryBalanceItemDto {
   @ApiProperty()
   readonly baseUnitAllowsDecimal!: boolean;
 
-  @ApiProperty({ example: "180.0" })
+  @ApiProperty({ example: "180.0000" })
   readonly quantityOnHand!: string;
 
-  @ApiProperty({ example: "0.0" })
+  @ApiProperty({ example: "0.0000" })
   readonly reservedQuantity!: string;
 
   @ApiProperty({ example: "500.0000" })
   readonly averageCost!: string;
 
-  @ApiProperty({ example: "50.0" })
+  @ApiProperty({ example: "50.0000" })
   readonly reorderLevel!: string;
 
   @ApiProperty()
@@ -241,10 +241,10 @@ export class InventoryMovementItemDto {
   @ApiProperty({ enum: MOVEMENT_TYPES })
   readonly movementType!: InventoryMovementTypeValue;
 
-  @ApiProperty({ example: "100.0" })
+  @ApiProperty({ example: "100.0000" })
   readonly quantityDelta!: string;
 
-  @ApiProperty({ example: "100.0" })
+  @ApiProperty({ example: "100.0000" })
   readonly balanceAfter!: string;
 
   @ApiProperty({ example: "500.0000" })
@@ -308,7 +308,19 @@ export class StockAdjustmentItemDto {
   @ApiProperty({ enum: ADJUSTMENT_REASONS })
   readonly reasonCode!: StockAdjustmentReasonValue;
 
-  @ApiProperty({ example: "100.0" })
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly unitId!: string | null;
+
+  @ApiPropertyOptional({ example: "YRD", nullable: true })
+  readonly unitCode!: string | null;
+
+  @ApiPropertyOptional({ example: "3.2500", nullable: true })
+  readonly enteredQuantity!: string | null;
+
+  @ApiPropertyOptional({ example: "0.914400", nullable: true })
+  readonly conversionFactor!: string | null;
+
+  @ApiProperty({ example: "100.0000" })
   readonly quantityDelta!: string;
 
   @ApiPropertyOptional({ example: "500.0000", nullable: true })

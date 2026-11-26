@@ -86,10 +86,10 @@ export class CreatePurchaseLineDto {
   @IsUUID()
   readonly unitId?: string;
 
-  @ApiProperty({ example: "2.0" })
+  @ApiProperty({ example: "2.0000" })
   @IsString()
   @Matches(QUANTITY_PATTERN, {
-    message: "orderedQuantity must be a non-negative decimal with up to 1 fractional digit.",
+    message: "orderedQuantity must be a non-negative decimal with up to 4 fractional digits.",
   })
   readonly orderedQuantity!: string;
 
@@ -155,10 +155,10 @@ export class ReceivePurchaseLineDto {
   @IsUUID()
   readonly purchaseItemId!: string;
 
-  @ApiProperty({ example: "1.0" })
+  @ApiProperty({ example: "1.0000" })
   @IsString()
   @Matches(QUANTITY_PATTERN, {
-    message: "quantityToReceive must be a non-negative decimal with up to 1 fractional digit.",
+    message: "quantityToReceive must be a non-negative decimal with up to 4 fractional digits.",
   })
   readonly quantityToReceive!: string;
 }
@@ -687,10 +687,10 @@ export class CreatePurchaseReturnLineDto {
   @IsUUID()
   readonly purchaseItemId!: string;
 
-  @ApiProperty({ example: "1.0" })
+  @ApiProperty({ example: "1.0000" })
   @IsString()
   @Matches(QUANTITY_PATTERN, {
-    message: "quantityToReturn must be a positive decimal with up to 1 fractional digit.",
+    message: "quantityToReturn must be a positive decimal with up to 4 fractional digits.",
   })
   readonly quantityToReturn!: string;
 }

@@ -1,11 +1,19 @@
 import { createHash } from "node:crypto";
 import {
+  CONVERSION_FACTOR_SCALE,
   type DecimalInput,
+  MONEY_SCALE,
+  QUANTITY_SCALE,
   addMoney,
   allocateProportionally,
   calculatePercentageDiscount,
   compareDecimal,
+  convertToExactBaseQuantity,
+  formatBaseQuantity,
+  normalizeCurrencyScale,
+  roundConversionFactor,
   roundMoney,
+  roundMoneyForCurrency,
   roundQuantity,
   subtractMoney,
   sumMoney,
@@ -38,10 +46,10 @@ function parsePositiveQuantityForUnit(
   fieldName: string,
 ): ExactDecimal {
   const dec = parseFiniteDecimal(raw, fieldName);
-  const rounded = toDecimal(roundQuantity(dec, 1));
+  const rounded = toDecimal(roundQuantity(dec, QUANTITY_SCALE));
   if (!dec.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} cannot have more than 1 fractional digit.`,
+      `${fieldName} cannot have more than ${QUANTITY_SCALE} fractional digits.`,
       "INVALID_QUANTITY_PRECISION",
     );
   }
@@ -120,6 +128,7 @@ export function calculateCartTotals(input: {
   readonly tenantDefaultTaxRate: string;
   readonly invoiceDiscount?: InvoiceDiscountInput | null;
   readonly callerMaxDiscountPercent: string;
+  readonly currencyScale?: number;
 }): ComputedCartResult {
   if (input.items.length === 0) {
     throw new ValidationDomainError(
@@ -128,6 +137,8 @@ export function calculateCartTotals(input: {
     );
   }
 
+  const effectiveCurrencyScale = normalizeCurrencyScale(input.currencyScale);
+
   const parsedLines = input.items.map((item, idx) => {
     const qty = parsePositiveQuantityForUnit(
       item.quantity,
@@ -135,17 +146,16 @@ export function calculateCartTotals(input: {
       `items[${idx}].quantity`,
     );
 
-    const factor = toDecimal(
-      roundQuantity(parseFiniteDecimal(item.conversionFactor, `items[${idx}].conversionFactor`), 1),
-    );
-    if (factor.lte(0)) {
+    const rawFactor = parseFiniteDecimal(item.conversionFactor, `items[${idx}].conversionFactor`);
+    const factor = toDecimal(roundConversionFactor(rawFactor, CONVERSION_FACTOR_SCALE));
+    if (factor.lte(0) || !rawFactor.equals(factor)) {
       throw new ValidationDomainError(
-        `items[${idx}].conversionFactor must be strictly positive.`,
+        `items[${idx}].conversionFactor must be strictly positive with up to ${CONVERSION_FACTOR_SCALE} fractional digits.`,
         "INVALID_CONVERSION_FACTOR",
       );
     }
 
-    const baseQuantity = toDecimal(roundQuantity(qty.times(factor), 1));
+    const baseQuantity = convertToExactBaseQuantity(qty, factor);
     if (baseQuantity.lte(0)) {
       throw new ValidationDomainError(
         `items[${idx}] converted base quantity must be positive.`,
@@ -154,7 +164,10 @@ export function calculateCartTotals(input: {
     }
 
     const catalogUnitPrice = toDecimal(
-      roundMoney(parseFiniteDecimal(item.catalogUnitPrice, `items[${idx}].catalogUnitPrice`), 2),
+      roundMoneyForCurrency(
+        parseFiniteDecimal(item.catalogUnitPrice, `items[${idx}].catalogUnitPrice`),
+        effectiveCurrencyScale,
+      ),
     );
     if (catalogUnitPrice.isNegative()) {
       throw new ValidationDomainError(
@@ -167,19 +180,28 @@ export function calculateCartTotals(input: {
       item.actualUnitPrice !== undefined
         ? parseFiniteDecimal(item.actualUnitPrice, `items[${idx}].actualUnitPrice`)
         : catalogUnitPrice;
-    const actualUnitPrice = toDecimal(roundMoney(rawActual, 2));
+    const actualUnitPrice = toDecimal(roundMoney(rawActual, MONEY_SCALE));
     if (actualUnitPrice.isNegative() || !rawActual.equals(actualUnitPrice)) {
       throw new ValidationDomainError(
         `items[${idx}].actualUnitPrice must be a non-negative decimal with up to 2 fractional digits.`,
         "INVALID_UNIT_PRICE",
       );
     }
+    const normalizedActualUnitPrice = toDecimal(
+      roundMoneyForCurrency(actualUnitPrice, effectiveCurrencyScale),
+    );
 
-    const lineSubtotal = roundMoney(qty.times(actualUnitPrice), 2);
-    const catalogLineSubtotal = roundMoney(qty.times(catalogUnitPrice), 2);
-    const unitReduction = catalogUnitPrice.minus(actualUnitPrice);
+    const lineSubtotal = roundMoneyForCurrency(
+      qty.times(normalizedActualUnitPrice),
+      effectiveCurrencyScale,
+    );
+    const catalogLineSubtotal = roundMoneyForCurrency(
+      qty.times(catalogUnitPrice),
+      effectiveCurrencyScale,
+    );
+    const unitReduction = catalogUnitPrice.minus(normalizedActualUnitPrice);
     const lineDownwardReduction = unitReduction.gt(0)
-      ? roundMoney(unitReduction.times(qty), 2)
+      ? roundMoneyForCurrency(unitReduction.times(qty), effectiveCurrencyScale)
       : "0.00";
 
     const taxRateDecimal = item.isTaxExempt
@@ -199,11 +221,11 @@ export function calculateCartTotals(input: {
       productId: item.productId,
       unitId: item.unitId,
       descriptionSnapshot: item.descriptionSnapshot,
-      quantity: qty.toFixed(1),
-      conversionFactor: factor.toFixed(1),
-      baseQuantity: baseQuantity.toFixed(1),
+      quantity: qty.toFixed(QUANTITY_SCALE),
+      conversionFactor: factor.toFixed(CONVERSION_FACTOR_SCALE),
+      baseQuantity: formatBaseQuantity(baseQuantity),
       catalogUnitPrice: catalogUnitPrice.toFixed(2),
-      actualUnitPrice: actualUnitPrice.toFixed(2),
+      actualUnitPrice: normalizedActualUnitPrice.toFixed(2),
       lineSubtotal,
       catalogLineSubtotal,
       lineDownwardReduction,
@@ -211,17 +233,26 @@ export function calculateCartTotals(input: {
     };
   });
 
-  const subtotal = sumMoney(
-    parsedLines.map((line) => line.lineSubtotal),
-    2,
+  const subtotal = roundMoneyForCurrency(
+    sumMoney(
+      parsedLines.map((line) => line.lineSubtotal),
+      2,
+    ),
+    effectiveCurrencyScale,
   );
-  const catalogSubtotal = sumMoney(
-    parsedLines.map((line) => line.catalogLineSubtotal),
-    2,
+  const catalogSubtotal = roundMoneyForCurrency(
+    sumMoney(
+      parsedLines.map((line) => line.catalogLineSubtotal),
+      2,
+    ),
+    effectiveCurrencyScale,
   );
-  const linePriceReductionTotal = sumMoney(
-    parsedLines.map((line) => line.lineDownwardReduction),
-    2,
+  const linePriceReductionTotal = roundMoneyForCurrency(
+    sumMoney(
+      parsedLines.map((line) => line.lineDownwardReduction),
+      2,
+    ),
+    effectiveCurrencyScale,
   );
 
   let invoiceDiscountType: DiscountTypeValue | null = null;
@@ -243,14 +274,17 @@ export function calculateCartTotals(input: {
           "INVALID_DISCOUNT_VALUE",
         );
       }
-      if (normalizedFixed.gt(toDecimal(subtotal))) {
+      const currencyRoundedFixed = toDecimal(
+        roundMoneyForCurrency(normalizedFixed, effectiveCurrencyScale),
+      );
+      if (currencyRoundedFixed.gt(toDecimal(subtotal))) {
         throw new ValidationDomainError(
           "Fixed invoice discount cannot exceed subtotal.",
           "DISCOUNT_EXCEEDS_SUBTOTAL",
         );
       }
-      invoiceDiscountValue = normalizedFixed.toFixed(2);
-      discountTotal = normalizedFixed.toFixed(2);
+      invoiceDiscountValue = currencyRoundedFixed.toFixed(2);
+      discountTotal = currencyRoundedFixed.toFixed(2);
     } else {
       const normalizedPct = toDecimal(roundMoney(rawVal, 2));
       if (normalizedPct.isNegative() || normalizedPct.gt(100) || !rawVal.equals(normalizedPct)) {
@@ -260,7 +294,10 @@ export function calculateCartTotals(input: {
         );
       }
       invoiceDiscountValue = normalizedPct.toFixed(2);
-      discountTotal = calculatePercentageDiscount(subtotal, normalizedPct, 2);
+      discountTotal = roundMoneyForCurrency(
+        calculatePercentageDiscount(subtotal, normalizedPct, effectiveCurrencyScale),
+        effectiveCurrencyScale,
+      );
     }
   }
 
@@ -269,15 +306,21 @@ export function calculateCartTotals(input: {
       ? allocateProportionally(
           discountTotal,
           parsedLines.map((line) => line.lineSubtotal),
-          2,
-        )
+          effectiveCurrencyScale,
+        ).map((val) => roundMoneyForCurrency(val, effectiveCurrencyScale))
       : parsedLines.map(() => "0.00");
 
   const lines: ComputedCartLine[] = parsedLines.map((line, idx) => {
     const discountAmount = lineDiscountAllocations[idx] ?? "0.00";
     const taxableBase = subtractMoney(line.lineSubtotal, discountAmount, 2);
-    const taxAmount = roundMoney(toDecimal(taxableBase).times(toDecimal(line.taxRate)).div(100), 2);
-    const lineTotal = addMoney(taxableBase, taxAmount, 2);
+    const taxAmount = roundMoneyForCurrency(
+      toDecimal(taxableBase).times(toDecimal(line.taxRate)).div(100),
+      effectiveCurrencyScale,
+    );
+    const lineTotal = roundMoneyForCurrency(
+      addMoney(taxableBase, taxAmount, 2),
+      effectiveCurrencyScale,
+    );
 
     return {
       productId: line.productId,
@@ -296,11 +339,17 @@ export function calculateCartTotals(input: {
     };
   });
 
-  const taxTotal = sumMoney(
-    lines.map((line) => line.taxAmount),
-    2,
+  const taxTotal = roundMoneyForCurrency(
+    sumMoney(
+      lines.map((line) => line.taxAmount),
+      2,
+    ),
+    effectiveCurrencyScale,
   );
-  const grandTotal = subtractMoney(addMoney(subtotal, taxTotal, 2), discountTotal, 2);
+  const grandTotal = roundMoneyForCurrency(
+    subtractMoney(addMoney(subtotal, taxTotal, 2), discountTotal, 2),
+    effectiveCurrencyScale,
+  );
 
   // OBD-07 anti-markup-masking cumulative effective discount check
   const effectiveDiscountAmount = addMoney(linePriceReductionTotal, discountTotal, 2);

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { roundCost, roundMoney, toDecimal } from "@retail-erp/shared-utils";
+import { formatBaseQuantity, roundCost, roundMoney, toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import {
@@ -137,7 +137,7 @@ export class InventoryFacade {
       branchId: input.branchId,
       productId: input.productId,
       movementType: input.movementType,
-      quantityDelta: deltaDecimal.toFixed(1),
+      quantityDelta: formatBaseQuantity(deltaDecimal),
       balanceAfter: nextQuantityOnHand,
       unitCost: recordedUnitCost,
       referenceType: input.referenceType,

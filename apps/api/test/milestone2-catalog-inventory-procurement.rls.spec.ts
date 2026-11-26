@@ -274,7 +274,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         brandId,
         baseUnitId: pcsUnitId,
         defaultSellingPrice: "3500.00",
-        reorderLevel: "10.25",
+        reorderLevel: "10.12345",
       })
       .expect(400);
 
@@ -324,7 +324,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .expect(422);
     expect(invalidDecimal.body.code).toBe("DECIMAL_QUANTITY_NOT_ALLOWED");
 
-    // ADR-0014: Quantity with >1 fractional digit -> 400 Bad Request
+    // ADR-0018: Quantity with >4 fractional digits -> 400 Bad Request
     await request(app.getHttpServer())
       .post("/api/v1/stock-adjustments")
       .set("Authorization", `Bearer ${ownerAToken}`)
@@ -333,7 +333,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         branchId: branchA1Id,
         productId: wire25ProductId,
         reasonCode: "OPENING",
-        quantityDelta: "2.55",
+        quantityDelta: "2.12345",
         unitCost: "400.0000",
       })
       .expect(400);
@@ -352,7 +352,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       .expect(422);
     expect(negativeOpening.body.code).toBe("OPENING_STOCK_MUST_BE_POSITIVE");
 
-    // MTR allows fractional quantities (1dp)
+    // MTR allows fractional quantities (up to 4dp)
     const fracAdj = await request(app.getHttpServer())
       .post("/api/v1/stock-adjustments")
       .set("Authorization", `Bearer ${ownerAToken}`)
@@ -366,7 +366,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
       })
       .expect(201);
     expect(fracAdj.body.adjustmentNumber).toMatch(/^ADJ-\d{4}-00001$/);
-    expect(fracAdj.body.quantityDelta).toBe("2.5");
+    expect(fracAdj.body.quantityDelta).toBe("2.5000");
 
     // Cannot change baseUnitId after stock movements exist -> 409 PRODUCT_BASE_UNIT_LOCKED
     const lockedBaseRes = await request(app.getHttpServer())
@@ -642,7 +642,7 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
     const branch1Balance = (
       ledDetail.body.branchBalances as Array<{ branchId: string; quantityOnHand: string }>
     ).find((b) => b.branchId === branchA1Id);
-    expect(branch1Balance?.quantityOnHand).toBe("2.0");
+    expect(branch1Balance?.quantityOnHand).toBe("2.0000");
   });
 
   it("enforces cross-tenant 404 isolation, branch-scope 403 isolation, CRITICAL-01/HIGH-01/HIGH-02/MEDIUM-01/LOW-05 security controls, and OBD-01 currency lock", async () => {

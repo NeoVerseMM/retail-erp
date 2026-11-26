@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { multiplyMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
+import { roundMoneyForCurrency, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Boxes, Download, Layers, Paperclip, Plus, Ruler, Star, Tag, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -26,10 +26,11 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
+  formatConversionFactorDisplay,
   formatMoneyDisplay,
-  formatQuantityDisplay,
+  isValidConversionFactorInput,
+  isValidQuantityInput,
 } from "@/lib/money";
-import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -114,7 +115,6 @@ export default function CatalogPage() {
   const canWriteSuppliers = hasPermission("purchases.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
-  const quantityScale = useTenantQuantityScale();
 
   const [activeTab, setActiveTab] = useState<CatalogTab>("products");
   const [searchTerm, setSearchTerm] = useState("");
@@ -136,7 +136,7 @@ export default function CatalogPage() {
   const [baseUnitId, setBaseUnitId] = useState("");
   const [defaultSellingPrice, setDefaultSellingPrice] = useState("");
   const [taxRate, setTaxRate] = useState("0.00");
-  const [reorderLevel, setReorderLevel] = useState("10.0");
+  const [reorderLevel, setReorderLevel] = useState("10");
   const [createAttachmentId, setCreateAttachmentId] = useState<string | null>(null);
   const [createAttachmentFilename, setCreateAttachmentFilename] = useState<string | null>(null);
   const [isUploadingProductAttachment, setIsUploadingProductAttachment] = useState(false);
@@ -270,6 +270,10 @@ export default function CatalogPage() {
 
   const createProductMutation = useMutation({
     mutationFn: async () => {
+      const normalizedReorder = reorderLevel.trim() || "0";
+      if (!isValidQuantityInput(normalizedReorder)) {
+        throw new Error("Reorder level must be a non-negative decimal with up to 4 decimals.");
+      }
       const { data, error } = await apiClient.POST("/api/v1/products", {
         body: {
           sku: sku.trim(),
@@ -282,7 +286,7 @@ export default function CatalogPage() {
           defaultSellingPrice: defaultSellingPrice.trim(),
           taxRate: taxRate.trim() || "0.00",
           isTaxExempt: false,
-          reorderLevel: reorderLevel.trim() || "0.0",
+          reorderLevel: normalizedReorder,
           attachmentId: createAttachmentId,
         },
       });
@@ -321,6 +325,9 @@ export default function CatalogPage() {
     mutationFn: async () => {
       if (!productDetailQuery.data || !convUnitId || !convFactor.trim()) {
         throw new Error("Select a conversion unit and enter factor to base.");
+      }
+      if (!isValidConversionFactorInput(convFactor.trim())) {
+        throw new Error("Conversion factor must be a positive decimal with up to 6 decimals.");
       }
 
       const existing = productDetailQuery.data.unitConversions.map((entry) => ({
@@ -671,9 +678,8 @@ export default function CatalogPage() {
       ? (() => {
           try {
             return formatMoneyDisplay(
-              multiplyMoney(
-                productDetailQuery.data.defaultSellingPrice,
-                convFactor.trim(),
+              roundMoneyForCurrency(
+                toDecimal(productDetailQuery.data.defaultSellingPrice).times(convFactor.trim()),
                 currencyScale,
               ),
               currencyScale,
@@ -1418,7 +1424,7 @@ export default function CatalogPage() {
               id="prod-reorder"
               value={reorderLevel}
               onChange={(event) => setReorderLevel(event.target.value)}
-              placeholder="10.0"
+              placeholder="10"
               className="font-mono tabular-nums"
             />
           </div>
@@ -1601,11 +1607,8 @@ export default function CatalogPage() {
                             data-label="Factor to Base"
                             className="font-mono whitespace-nowrap tabular-nums"
                           >
-                            {formatQuantityDisplay(
-                              conv.factorToBase,
-                              quantityScale,
-                              productDetailQuery.data.baseUnitCode,
-                            )}
+                            {formatConversionFactorDisplay(conv.factorToBase)}{" "}
+                            {productDetailQuery.data.baseUnitCode}
                           </td>
                           <td
                             data-label="Optional Unit Price"
@@ -1654,7 +1657,7 @@ export default function CatalogPage() {
                       id="conv-factor"
                       value={convFactor}
                       onChange={(event) => setConvFactor(event.target.value)}
-                      placeholder="90.0"
+                      placeholder="e.g., 100 or 0.9144"
                       className="font-mono tabular-nums"
                       required
                     />

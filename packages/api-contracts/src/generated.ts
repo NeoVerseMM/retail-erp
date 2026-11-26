@@ -4493,8 +4493,8 @@ export interface components {
       /** @default false */
       isTaxExempt: boolean;
       /**
-       * @default 0.0
-       * @example 100.0
+       * @default 0.0000
+       * @example 100.0000
        */
       reorderLevel: string;
     };
@@ -4519,14 +4519,14 @@ export interface components {
       /** @example 0.00 */
       taxRate?: string;
       isTaxExempt?: boolean;
-      /** @example 100.0 */
+      /** @example 100.0000 */
       reorderLevel?: string;
       isActive?: boolean;
     };
     ProductUnitConversionInputDto: {
       /** Format: uuid */
       unitId: string;
-      /** @example 90.0 */
+      /** @example 0.914400 */
       factorToBase: string;
       /** @example 57000.00 */
       defaultUnitPrice?: string | null;
@@ -4630,13 +4630,13 @@ export interface components {
       /** @example MTR */
       baseUnitCode: string;
       baseUnitAllowsDecimal: boolean;
-      /** @example 180.0 */
+      /** @example 180.0000 */
       quantityOnHand: string;
-      /** @example 0.0 */
+      /** @example 0.0000 */
       reservedQuantity: string;
       /** @example 500.0000 */
       averageCost: string;
-      /** @example 50.0 */
+      /** @example 50.0000 */
       reorderLevel: string;
       isLowStock: boolean;
       /** Format: date-time */
@@ -4675,9 +4675,9 @@ export interface components {
         | "OPENING_BALANCE"
         | "TRANSFER_OUT"
         | "TRANSFER_IN";
-      /** @example 100.0 */
+      /** @example 100.0000 */
       quantityDelta: string;
-      /** @example 100.0 */
+      /** @example 100.0000 */
       balanceAfter: string;
       /** @example 500.0000 */
       unitCost: string;
@@ -4717,7 +4717,15 @@ export interface components {
       adjustmentNumber: string;
       /** @enum {string} */
       reasonCode: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
-      /** @example 100.0 */
+      /** Format: uuid */
+      unitId?: string | null;
+      /** @example YRD */
+      unitCode?: string | null;
+      /** @example 3.2500 */
+      enteredQuantity?: string | null;
+      /** @example 0.914400 */
+      conversionFactor?: string | null;
+      /** @example 100.0000 */
       quantityDelta: string;
       /** @example 500.0000 */
       unitCost?: string | null;
@@ -4746,8 +4754,8 @@ export interface components {
       /** @enum {string} */
       reasonCode: "DAMAGE" | "SHRINKAGE" | "COUNT_CORRECTION" | "OPENING";
       /**
-       * @description Positive or negative quantity in the selected unit (max 1 decimal)
-       * @example 100.0
+       * @description Positive or negative quantity in the selected unit (max 4 decimals)
+       * @example 100.0000
        */
       quantityDelta: string;
       /**
@@ -5240,7 +5248,7 @@ export interface components {
        * @description Defaults to product base unit if omitted.
        */
       unitId?: string;
-      /** @example 2.0 */
+      /** @example 2.0000 */
       orderedQuantity: string;
       /** @example 49500.00 */
       unitCost: string;
@@ -5271,7 +5279,7 @@ export interface components {
     ReceivePurchaseLineDto: {
       /** Format: uuid */
       purchaseItemId: string;
-      /** @example 1.0 */
+      /** @example 1.0000 */
       quantityToReceive: string;
     };
     ReceivePurchaseDto: {
@@ -5322,7 +5330,7 @@ export interface components {
     CreatePurchaseReturnLineDto: {
       /** Format: uuid */
       purchaseItemId: string;
-      /** @example 1.0 */
+      /** @example 1.0000 */
       quantityToReturn: string;
     };
     CreatePurchaseReturnDto: {
@@ -5724,7 +5732,7 @@ export interface components {
       descriptionSnapshot?: string;
       /** Format: uuid */
       unitId: string;
-      /** @example 5.0 */
+      /** @example 5.0000 */
       quantity: string;
       /** @example 4500.00 */
       unitPrice: string;
@@ -5900,7 +5908,7 @@ export interface components {
       productId: string;
       /** Format: uuid */
       unitId?: string;
-      /** @example 5.0 */
+      /** @example 5.0000 */
       quantity: string;
       /** @example 620.00 */
       actualUnitPrice?: string;
@@ -6032,7 +6040,7 @@ export interface components {
     CreateSalesReturnLineDto: {
       /** Format: uuid */
       invoiceItemId: string;
-      /** @example 2.0 */
+      /** @example 2.0000 */
       quantity: string;
     };
     CreateSalesReturnDto: {

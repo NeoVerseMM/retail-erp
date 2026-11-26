@@ -3,11 +3,15 @@ import {
   computeTenderSettlement,
   DEFAULT_MONEY_DISPLAY_SCALE,
   DEFAULT_QUANTITY_DISPLAY_SCALE,
+  formatConversionFactorDisplay,
+  formatEditableDecimal,
   formatMoneyDisplay,
   formatQuantityDisplay,
+  isValidConversionFactorInput,
   isValidCostInput,
   isValidMoneyInput,
   isValidQuantityInput,
+  isValidSignedQuantityInput,
   WAC_COST_DISPLAY_SCALE,
 } from "./money";
 
@@ -72,22 +76,39 @@ describe("formatMoneyDisplay and computeTenderSettlement", () => {
     expect(formatQuantityDisplay("99999999999999.1250", 2)).toBe("99999999999999.13");
   });
 
-  it("falls back to default scale 1 for out-of-range scales and returns raw input for invalid strings", () => {
-    expect(formatQuantityDisplay("14.50", -1, "LEN")).toBe("14.5 LEN");
-    expect(formatQuantityDisplay("14.50", 5, "LEN")).toBe("14.5 LEN");
-    expect(formatQuantityDisplay("invalid-qty", 1, "PCS")).toBe("invalid-qty PCS");
+  it("falls back to default scale 2 for out-of-range scales and returns raw input for invalid strings", () => {
+    expect(formatQuantityDisplay("14.50", -1, "LEN")).toBe("14.50 LEN");
+    expect(formatQuantityDisplay("14.50", 5, "LEN")).toBe("14.50 LEN");
+    expect(formatQuantityDisplay("invalid-qty", 2, "PCS")).toBe("invalid-qty PCS");
   });
 
-  it("exposes ADR-0014 default scale constants and input validators", () => {
+  it("formats conversion factors and editable decimals without silent truncation", () => {
+    expect(formatConversionFactorDisplay("0.914400")).toBe("0.9144");
+    expect(formatConversionFactorDisplay("100.000000")).toBe("100");
+    expect(formatConversionFactorDisplay("1000.500000")).toBe("1,000.5");
+    expect(formatEditableDecimal("2.9718000000")).toBe("2.9718");
+    expect(formatEditableDecimal("10.0000")).toBe("10");
+  });
+
+  it("exposes ADR-0018 default scale constants and input validators", () => {
     expect(DEFAULT_MONEY_DISPLAY_SCALE).toBe(2);
-    expect(DEFAULT_QUANTITY_DISPLAY_SCALE).toBe(1);
+    expect(DEFAULT_QUANTITY_DISPLAY_SCALE).toBe(2);
     expect(WAC_COST_DISPLAY_SCALE).toBe(4);
 
     expect(isValidMoneyInput("12.34")).toBe(true);
     expect(isValidMoneyInput("12.345")).toBe(false);
 
     expect(isValidQuantityInput("12.5")).toBe(true);
-    expect(isValidQuantityInput("12.55")).toBe(false);
+    expect(isValidQuantityInput("12.55")).toBe(true);
+    expect(isValidQuantityInput("12.1234")).toBe(true);
+    expect(isValidQuantityInput("12.12345")).toBe(false);
+
+    expect(isValidSignedQuantityInput("-0.1255")).toBe(true);
+    expect(isValidSignedQuantityInput("-0.12551")).toBe(false);
+
+    expect(isValidConversionFactorInput("0.9144")).toBe(true);
+    expect(isValidConversionFactorInput("0.914400")).toBe(true);
+    expect(isValidConversionFactorInput("0.9144001")).toBe(false);
 
     expect(isValidCostInput("12.3456")).toBe(true);
     expect(isValidCostInput("12.34567")).toBe(false);

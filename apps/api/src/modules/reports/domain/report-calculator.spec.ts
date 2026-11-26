@@ -307,7 +307,7 @@ describe("report-calculator", () => {
     ]);
     expect(dashboard.topProducts[0]).toMatchObject({
       productId: "p1",
-      quantitySold: "4.0",
+      quantitySold: "4.0000",
       netRevenue: "70000.00",
     });
     expect(dashboard.recentInvoices[0]?.issuedAt).toBe("2026-11-20T08:00:00.000Z");

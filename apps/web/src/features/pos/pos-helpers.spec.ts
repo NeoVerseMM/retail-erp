@@ -131,8 +131,17 @@ describe("pos-helpers", () => {
       expect(resolveProductUnitPrice(mockProduct, "unit-roll")).toBe("57000.00");
     });
 
-    it("calculates defaultSellingPrice * factorToBase when conversion defaultUnitPrice is null", () => {
+    it("calculates defaultSellingPrice * factorToBase when conversion defaultUnitPrice is null and respects currencyScale", () => {
       expect(resolveProductUnitPrice(mockProduct, "unit-pack")).toBe("6500.00");
+      const yardProduct = {
+        baseUnitId: "unit-meter",
+        defaultSellingPrice: "1000.00",
+        unitConversions: [
+          { unitId: "unit-yard", factorToBase: "0.914500", defaultUnitPrice: null },
+        ],
+      };
+      expect(resolveProductUnitPrice(yardProduct, "unit-yard", 0)).toBe("915.00");
+      expect(resolveProductUnitPrice(yardProduct, "unit-yard", 2)).toBe("914.50");
     });
 
     it("falls back to defaultSellingPrice when unitId is unknown or product is undefined", () => {

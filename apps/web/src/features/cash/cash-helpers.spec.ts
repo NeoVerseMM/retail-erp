@@ -101,12 +101,12 @@ describe("cash management helpers and terminal storage", () => {
   it("produces canonical sales-return SHA-256 hashes matching Node crypto byte-for-byte", async () => {
     const items = [
       { invoiceItemId: "item-b", quantity: "2" },
-      { invoiceItemId: "item-a", quantity: "1.5" },
+      { invoiceItemId: "item-a", quantity: "3.25" },
     ];
     const browserHash = await computeSalesReturnItemsHashBrowser(items);
     const canonical = JSON.stringify([
-      { invoiceItemId: "item-a", quantity: "1.5" },
-      { invoiceItemId: "item-b", quantity: "2.0" },
+      { invoiceItemId: "item-a", quantity: "3.2500" },
+      { invoiceItemId: "item-b", quantity: "2.0000" },
     ]);
     const expectedNodeHash = createHash("sha256").update(canonical, "utf8").digest("hex");
 

@@ -231,7 +231,7 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       items: items.map((item) => ({
         productId: item.productId,
         unitId: item.unitId,
-        quantity: item.quantity.toFixed(1),
+        quantity: item.quantity.toFixed(4),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
       })),
     };
@@ -381,8 +381,8 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
         productName: item.product.name,
         unitId: item.unitId,
         unitCode: item.unit.code,
-        quantity: item.quantity.toFixed(1),
-        conversionFactor: item.conversionFactor.toFixed(1),
+        quantity: item.quantity.toFixed(4),
+        conversionFactor: item.conversionFactor.toFixed(6),
         catalogUnitPrice: item.catalogUnitPrice.toFixed(2),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),

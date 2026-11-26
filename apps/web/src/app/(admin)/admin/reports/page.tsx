@@ -4,7 +4,13 @@ import type { components } from "@retail-erp/api-client";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { MetricStrip, PageHeader, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import {
+  MetricStrip,
+  PageHeader,
+  QuantityDisplay,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
 import {
   PermissionDeniedAlert,
   ResponsiveTableWrapper,
@@ -800,7 +806,10 @@ export default function AdminReportsPage() {
                                   </div>
                                 </td>
                                 <td className="text-end font-mono whitespace-nowrap tabular-nums">
-                                  {formatQuantityDisplay(tp.netBaseQuantity, quantityScale)}
+                                  <QuantityDisplay
+                                    value={tp.netBaseQuantity}
+                                    scale={quantityScale}
+                                  />
                                 </td>
                                 <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
                                   {formatMoneyDisplay(
@@ -996,14 +1005,17 @@ export default function AdminReportsPage() {
                               ) : null}
                             </td>
                             <td className="text-end font-mono whitespace-nowrap tabular-nums">
-                              {formatQuantityDisplay(
-                                row.quantityOnHand,
-                                quantityScale,
-                                row.baseUnitCode,
-                              )}
+                              <QuantityDisplay
+                                value={row.quantityOnHand}
+                                scale={quantityScale}
+                                unitCode={row.baseUnitCode}
+                              />
                             </td>
                             <td className="text-end font-mono whitespace-nowrap tabular-nums">
-                              {formatQuantityDisplay(row.availableQuantity, quantityScale)}
+                              <QuantityDisplay
+                                value={row.availableQuantity}
+                                scale={quantityScale}
+                              />
                             </td>
                             <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {formatMoneyDisplay(
@@ -1028,7 +1040,7 @@ export default function AdminReportsPage() {
                                 />
                               ) : (
                                 <span className="text-xs text-[var(--text-secondary)]">
-                                  {formatQuantityDisplay(row.reorderLevel, quantityScale)}
+                                  <QuantityDisplay value={row.reorderLevel} scale={quantityScale} />
                                 </span>
                               )}
                             </td>

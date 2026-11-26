@@ -1,5 +1,6 @@
 import {
   addMoney,
+  formatBaseQuantity,
   multiplyMoney,
   roundMoney,
   roundQuantity,
@@ -232,9 +233,8 @@ export function computeSalesSummaryReport(
       productId: row.productId,
       sku: row.sku,
       productName: row.productName,
-      netBaseQuantity: roundQuantity(
+      netBaseQuantity: formatBaseQuantity(
         toDecimal(row.baseQuantitySold).minus(toDecimal(row.baseQuantityReturned)),
-        1,
       ),
       netSalesAmount: subtractMoney(row.grossAmount, row.returnedAmount, 2),
     }))
@@ -271,7 +271,9 @@ export function computeSalesSummaryReport(
 
 export function computeInventoryValuationItems(rows: readonly InventoryValuationRow[]) {
   return rows.map((row) => {
-    const availableQuantity = subtractMoney(row.quantityOnHand, row.reservedQuantity, 1);
+    const availableQuantity = formatBaseQuantity(
+      toDecimal(row.quantityOnHand).minus(toDecimal(row.reservedQuantity)),
+    );
     const stockValue = multiplyMoney(row.quantityOnHand, row.averageCost, 2);
     const qtyDec = toDecimal(row.quantityOnHand);
     const reorderDec = toDecimal(row.reorderLevel);
@@ -286,12 +288,12 @@ export function computeInventoryValuationItems(rows: readonly InventoryValuation
 }
 
 export function computeInventoryValuationSummary(rows: readonly InventoryValuationRow[]) {
-  let totalQuantityOnHand = "0.0";
+  let totalQuantityDec = new Decimal("0");
   let totalInventoryValue = "0.00";
   let lowStockCount = 0;
 
   for (const item of computeInventoryValuationItems(rows)) {
-    totalQuantityOnHand = addMoney(totalQuantityOnHand, item.quantityOnHand, 1);
+    totalQuantityDec = totalQuantityDec.plus(toDecimal(item.quantityOnHand));
     totalInventoryValue = addMoney(totalInventoryValue, item.stockValue, 2);
     if (item.isLowStock) {
       lowStockCount += 1;
@@ -300,7 +302,7 @@ export function computeInventoryValuationSummary(rows: readonly InventoryValuati
 
   return {
     totalSkus: rows.length,
-    totalQuantityOnHand,
+    totalQuantityOnHand: formatBaseQuantity(totalQuantityDec),
     totalInventoryValue,
     lowStockCount,
   };
@@ -591,12 +593,11 @@ export function computeDashboardSummary(
       name: row.name,
       nameSecondary: row.nameSecondary,
       baseUnitName: row.baseUnitName,
-      quantitySold: roundQuantity(
+      quantitySold: formatBaseQuantity(
         Decimal.max(
           new Decimal("0"),
           toDecimal(row.quantitySold).minus(toDecimal(row.quantityReturned)),
         ),
-        1,
       ),
       netRevenue: subtractMoney(row.grossRevenue, row.returnedRevenue, 2),
     }))
@@ -648,8 +649,8 @@ export function computeDashboardSummary(
       sku: item.sku,
       name: item.name,
       nameSecondary: item.nameSecondary,
-      quantityOnHand: roundQuantity(item.quantityOnHand, 1),
-      reorderLevel: roundQuantity(item.reorderLevel, 1),
+      quantityOnHand: formatBaseQuantity(item.quantityOnHand),
+      reorderLevel: formatBaseQuantity(item.reorderLevel),
     })),
     recentInvoices: data.recentInvoices.map((inv) => ({
       id: inv.id,

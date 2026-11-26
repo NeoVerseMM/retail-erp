@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
+import { buildMyanmarSearchVariants, formatBaseQuantity } from "@retail-erp/shared-utils";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
@@ -75,7 +75,7 @@ function mapSummary(row: {
     averageCost: row.averageCost.toFixed(4),
     taxRate: row.taxRate.toFixed(2),
     isTaxExempt: row.isTaxExempt,
-    reorderLevel: row.reorderLevel.toFixed(1),
+    reorderLevel: formatBaseQuantity(row.reorderLevel.toString()),
     isActive: row.isActive,
     archivedAt: row.archivedAt,
     createdAt: row.createdAt,
@@ -87,7 +87,7 @@ function mapSummary(row: {
           unitCode: conv.unit.code,
           unitName: conv.unit.name,
           allowsDecimal: conv.unit.allowsDecimal,
-          factorToBase: conv.factorToBase.toFixed(1),
+          factorToBase: conv.factorToBase.toFixed(6),
           defaultUnitPrice: conv.defaultUnitPrice?.toFixed(2) ?? null,
           isDefaultSaleUnit: conv.isDefaultSaleUnit,
           isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
@@ -187,7 +187,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
         unitCode: conv.unit.code,
         unitName: conv.unit.name,
         allowsDecimal: conv.unit.allowsDecimal,
-        factorToBase: conv.factorToBase.toFixed(1),
+        factorToBase: conv.factorToBase.toFixed(6),
         defaultUnitPrice: conv.defaultUnitPrice?.toFixed(2) ?? null,
         isDefaultSaleUnit: conv.isDefaultSaleUnit,
         isDefaultPurchaseUnit: conv.isDefaultPurchaseUnit,
@@ -196,8 +196,8 @@ export class PrismaProductRepository implements ProductRepositoryPort {
         branchId: bal.branchId,
         branchCode: bal.branch.code,
         branchName: bal.branch.name,
-        quantityOnHand: bal.quantityOnHand.toFixed(1),
-        reservedQuantity: bal.reservedQuantity.toFixed(1),
+        quantityOnHand: formatBaseQuantity(bal.quantityOnHand.toString()),
+        reservedQuantity: formatBaseQuantity(bal.reservedQuantity.toString()),
         updatedAt: bal.updatedAt,
       })),
     };
@@ -399,7 +399,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
       unitCode: row.unit.code,
       unitName: row.unit.name,
       allowsDecimal: row.unit.allowsDecimal,
-      factorToBase: row.factorToBase.toFixed(1),
+      factorToBase: row.factorToBase.toFixed(6),
       defaultUnitPrice: row.defaultUnitPrice?.toFixed(2) ?? null,
       isDefaultSaleUnit: row.isDefaultSaleUnit,
       isDefaultPurchaseUnit: row.isDefaultPurchaseUnit,

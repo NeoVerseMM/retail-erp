@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  QUANTITY_SCALE,
   compareDecimal,
   formatInvoiceDescriptionSnapshot,
   normalizeOptionalBilingualText,
@@ -559,12 +560,12 @@ export class ImportsService {
         }
 
         const reorderRaw = row.cells["reorder_level"]?.trim() || "0";
-        const reorderValid = parseStrictNonNegativeDecimal(reorderRaw, 1);
+        const reorderValid = parseStrictNonNegativeDecimal(reorderRaw, QUANTITY_SCALE);
         if (reorderValid === null) {
           errors.push({
             rowNumber: row.rowNumber,
             field: "reorder_level",
-            message: "reorder_level must be non-negative with up to 1 decimal.",
+            message: `reorder_level must be non-negative with up to ${QUANTITY_SCALE} decimals.`,
           });
           continue;
         }
@@ -630,7 +631,7 @@ export class ImportsService {
           defaultSellingPrice: roundMoney(priceValid, 2),
           taxRate: roundMoney(taxValid, 2),
           isTaxExempt: exemptRaw === "true" || exemptRaw === "1" || exemptRaw === "yes",
-          reorderLevel: roundQuantity(reorderValid, 1),
+          reorderLevel: roundQuantity(reorderValid, QUANTITY_SCALE),
         } satisfies NormalizedProductRow);
       }
       return { normalizedRows, errors };
@@ -673,12 +674,12 @@ export class ImportsService {
           continue;
         }
 
-        const qtyValid = parseStrictNonNegativeDecimal(row.cells["quantity"] ?? "", 1);
+        const qtyValid = parseStrictNonNegativeDecimal(row.cells["quantity"] ?? "", QUANTITY_SCALE);
         if (qtyValid === null || compareDecimal(qtyValid, "0") <= 0) {
           errors.push({
             rowNumber: row.rowNumber,
             field: "quantity",
-            message: "quantity must be a positive decimal with up to 1 decimal.",
+            message: `quantity must be a positive decimal with up to ${QUANTITY_SCALE} decimals.`,
           });
           continue;
         }
@@ -705,7 +706,7 @@ export class ImportsService {
           rowNumber: row.rowNumber,
           branchId: branch.id,
           productId: product.id,
-          quantity: roundQuantity(qtyValid, 1),
+          quantity: roundQuantity(qtyValid, QUANTITY_SCALE),
           unitCost: roundCost(costValid, 4),
         } satisfies NormalizedOpeningStockRow);
       }
@@ -909,12 +910,12 @@ export class ImportsService {
       const descriptionSnapshot =
         sanitizeTextCell(row.cells["description"] ?? "") || defaultDesc || "Historical Paper Line";
 
-      const qtyValid = parseStrictNonNegativeDecimal(row.cells["quantity"] ?? "", 1);
+      const qtyValid = parseStrictNonNegativeDecimal(row.cells["quantity"] ?? "", QUANTITY_SCALE);
       if (qtyValid === null || compareDecimal(qtyValid, "0") <= 0) {
         errors.push({
           rowNumber: row.rowNumber,
           field: "quantity",
-          message: "quantity must be a positive decimal with up to 1 decimal.",
+          message: `quantity must be a positive decimal with up to ${QUANTITY_SCALE} decimals.`,
         });
         continue;
       }
@@ -1003,7 +1004,7 @@ export class ImportsService {
         productId,
         descriptionSnapshot,
         unitId: unit.id,
-        quantity: roundQuantity(qtyValid, 1),
+        quantity: roundQuantity(qtyValid, QUANTITY_SCALE),
         unitPrice: roundMoney(priceValid, 2),
         ...(taxRate !== undefined ? { taxRate } : {}),
       } satisfies NormalizedHistoricalInvoiceRow);

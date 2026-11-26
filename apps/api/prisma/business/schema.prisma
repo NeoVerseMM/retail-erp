@@ -705,6 +705,7 @@ model Unit {
   saleItems           SaleItem[]
   invoiceItems        InvoiceItem[]
   salesReturnItems    SalesReturnItem[]
+  stockAdjustments    StockAdjustment[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -728,7 +729,7 @@ model Product {
   averageCost         Decimal   @default(0) @map("average_cost") @db.Decimal(18, 4)
   taxRate             Decimal   @default(0) @map("tax_rate") @db.Decimal(5, 2)
   isTaxExempt         Boolean   @default(false) @map("is_tax_exempt")
-  reorderLevel        Decimal   @default(0) @map("reorder_level") @db.Decimal(18, 1)
+  reorderLevel        Decimal   @default(0) @map("reorder_level") @db.Decimal(28, 10)
   isActive            Boolean   @default(true) @map("is_active")
   archivedAt          DateTime? @map("archived_at") @db.Timestamptz(6)
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -767,7 +768,7 @@ model ProductUnitConversion {
   tenantId              String   @map("tenant_id") @db.Uuid
   productId             String   @map("product_id") @db.Uuid
   unitId                String   @map("unit_id") @db.Uuid
-  factorToBase          Decimal  @map("factor_to_base") @db.Decimal(18, 1)
+  factorToBase          Decimal  @map("factor_to_base") @db.Decimal(24, 6)
   defaultUnitPrice      Decimal? @map("default_unit_price") @db.Decimal(18, 2)
   isDefaultSaleUnit     Boolean  @default(false) @map("is_default_sale_unit")
   isDefaultPurchaseUnit Boolean  @default(false) @map("is_default_purchase_unit")
@@ -789,8 +790,8 @@ model Inventory {
   tenantId         String   @map("tenant_id") @db.Uuid
   branchId         String   @map("branch_id") @db.Uuid
   productId        String   @map("product_id") @db.Uuid
-  quantityOnHand   Decimal  @default(0) @map("quantity_on_hand") @db.Decimal(18, 1)
-  reservedQuantity Decimal  @default(0) @map("reserved_quantity") @db.Decimal(18, 1)
+  quantityOnHand   Decimal  @default(0) @map("quantity_on_hand") @db.Decimal(28, 10)
+  reservedQuantity Decimal  @default(0) @map("reserved_quantity") @db.Decimal(28, 10)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch  Branch  @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
@@ -809,8 +810,8 @@ model InventoryMovement {
   branchId      String                @map("branch_id") @db.Uuid
   productId     String                @map("product_id") @db.Uuid
   movementType  InventoryMovementType @map("movement_type")
-  quantityDelta Decimal               @map("quantity_delta") @db.Decimal(18, 1)
-  balanceAfter  Decimal               @map("balance_after") @db.Decimal(18, 1)
+  quantityDelta Decimal               @map("quantity_delta") @db.Decimal(28, 10)
+  balanceAfter  Decimal               @map("balance_after") @db.Decimal(28, 10)
   unitCost      Decimal               @map("unit_cost") @db.Decimal(18, 4)
   referenceType String                @map("reference_type") @db.VarChar(48)
   referenceId   String                @map("reference_id") @db.Uuid
@@ -832,9 +833,12 @@ model StockAdjustment {
   tenantId         String                @map("tenant_id") @db.Uuid
   branchId         String                @map("branch_id") @db.Uuid
   productId        String                @map("product_id") @db.Uuid
+  unitId           String?               @map("unit_id") @db.Uuid
   adjustmentNumber String                @map("adjustment_number") @db.VarChar(64)
   reasonCode       StockAdjustmentReason @map("reason_code")
-  quantityDelta    Decimal               @map("quantity_delta") @db.Decimal(18, 1)
+  enteredQuantity  Decimal?              @map("entered_quantity") @db.Decimal(22, 4)
+  conversionFactor Decimal?              @map("conversion_factor") @db.Decimal(24, 6)
+  quantityDelta    Decimal               @map("quantity_delta") @db.Decimal(28, 10)
   unitCost         Decimal?              @map("unit_cost") @db.Decimal(18, 4)
   notes            String?               @db.Text
   approvedById     String?               @map("approved_by_id") @db.Uuid
@@ -843,10 +847,12 @@ model StockAdjustment {
 
   branch  Branch  @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   product Product @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  unit    Unit?   @relation(fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, adjustmentNumber])
   @@index([tenantId, branchId, createdAt(sort: Desc)])
+  @@index([tenantId, unitId])
   @@map("stock_adjustments")
   @@schema("business")
 }
@@ -951,11 +957,11 @@ model PurchaseItem {
   purchaseId       String  @map("purchase_id") @db.Uuid
   productId        String  @map("product_id") @db.Uuid
   unitId           String  @map("unit_id") @db.Uuid
-  orderedQuantity  Decimal @map("ordered_quantity") @db.Decimal(18, 1)
-  receivedQuantity Decimal @default(0) @map("received_quantity") @db.Decimal(18, 1)
-  returnedQuantity Decimal @default(0) @map("returned_quantity") @db.Decimal(18, 1)
-  conversionFactor Decimal @map("conversion_factor") @db.Decimal(18, 1)
-  baseQuantity     Decimal @map("base_quantity") @db.Decimal(18, 1)
+  orderedQuantity  Decimal @map("ordered_quantity") @db.Decimal(22, 4)
+  receivedQuantity Decimal @default(0) @map("received_quantity") @db.Decimal(22, 4)
+  returnedQuantity Decimal @default(0) @map("returned_quantity") @db.Decimal(22, 4)
+  conversionFactor Decimal @map("conversion_factor") @db.Decimal(24, 6)
+  baseQuantity     Decimal @map("base_quantity") @db.Decimal(28, 10)
   unitCost         Decimal @map("unit_cost") @db.Decimal(18, 2)
   taxAmount        Decimal @default(0) @map("tax_amount") @db.Decimal(18, 2)
   lineTotal        Decimal @map("line_total") @db.Decimal(18, 2)
@@ -1007,9 +1013,9 @@ model GoodsReceiptItem {
   purchaseItemId   String   @map("purchase_item_id") @db.Uuid
   productId        String   @map("product_id") @db.Uuid
   unitId           String   @map("unit_id") @db.Uuid
-  receivedQuantity Decimal  @map("received_quantity") @db.Decimal(18, 1)
-  conversionFactor Decimal  @map("conversion_factor") @db.Decimal(18, 1)
-  baseQuantity     Decimal  @map("base_quantity") @db.Decimal(18, 1)
+  receivedQuantity Decimal  @map("received_quantity") @db.Decimal(22, 4)
+  conversionFactor Decimal  @map("conversion_factor") @db.Decimal(24, 6)
+  baseQuantity     Decimal  @map("base_quantity") @db.Decimal(28, 10)
   unitCost         Decimal  @map("unit_cost") @db.Decimal(18, 2)
   baseUnitCost     Decimal  @map("base_unit_cost") @db.Decimal(18, 4)
   lineTotal        Decimal  @map("line_total") @db.Decimal(18, 2)
@@ -1136,9 +1142,9 @@ model PurchaseReturnItem {
   purchaseItemId   String   @map("purchase_item_id") @db.Uuid
   productId        String   @map("product_id") @db.Uuid
   unitId           String   @map("unit_id") @db.Uuid
-  quantity         Decimal  @db.Decimal(18, 1)
-  conversionFactor Decimal  @map("conversion_factor") @db.Decimal(18, 1)
-  baseQuantity     Decimal  @map("base_quantity") @db.Decimal(18, 1)
+  quantity         Decimal  @db.Decimal(22, 4)
+  conversionFactor Decimal  @map("conversion_factor") @db.Decimal(24, 6)
+  baseQuantity     Decimal  @map("base_quantity") @db.Decimal(28, 10)
   unitCost         Decimal  @map("unit_cost") @db.Decimal(18, 2)
   baseUnitCost     Decimal  @map("base_unit_cost") @db.Decimal(18, 4)
   taxRefundAmount  Decimal  @default(0) @map("tax_refund_amount") @db.Decimal(18, 2)
@@ -1198,8 +1204,8 @@ model SaleItem {
   saleId           String   @map("sale_id") @db.Uuid
   productId        String   @map("product_id") @db.Uuid
   unitId           String   @map("unit_id") @db.Uuid
-  quantity         Decimal  @db.Decimal(18, 1)
-  conversionFactor Decimal  @map("conversion_factor") @db.Decimal(18, 1)
+  quantity         Decimal  @db.Decimal(22, 4)
+  conversionFactor Decimal  @map("conversion_factor") @db.Decimal(24, 6)
   catalogUnitPrice Decimal  @map("catalog_unit_price") @db.Decimal(18, 2)
   actualUnitPrice  Decimal  @map("actual_unit_price") @db.Decimal(18, 2)
   lineTotal        Decimal  @map("line_total") @db.Decimal(18, 2)
@@ -1279,9 +1285,9 @@ model InvoiceItem {
   productId                 String? @map("product_id") @db.Uuid
   descriptionSnapshot       String  @map("description_snapshot") @db.VarChar(255)
   unitId                    String  @map("unit_id") @db.Uuid
-  quantity                  Decimal @db.Decimal(18, 1)
-  conversionFactor          Decimal @map("conversion_factor") @db.Decimal(18, 1)
-  baseQuantity              Decimal @map("base_quantity") @db.Decimal(18, 1)
+  quantity                  Decimal @db.Decimal(22, 4)
+  conversionFactor          Decimal @map("conversion_factor") @db.Decimal(24, 6)
+  baseQuantity              Decimal @map("base_quantity") @db.Decimal(28, 10)
   catalogUnitPrice          Decimal @map("catalog_unit_price") @db.Decimal(18, 2)
   actualUnitPrice           Decimal @map("actual_unit_price") @db.Decimal(18, 2)
   discountAmount            Decimal @default(0) @map("discount_amount") @db.Decimal(18, 2)
@@ -1474,9 +1480,9 @@ model SalesReturnItem {
   invoiceItemId        String  @map("invoice_item_id") @db.Uuid
   productId            String? @map("product_id") @db.Uuid
   unitId               String  @map("unit_id") @db.Uuid
-  quantity             Decimal @db.Decimal(18, 1)
-  conversionFactor     Decimal @map("conversion_factor") @db.Decimal(18, 1)
-  baseQuantity         Decimal @map("base_quantity") @db.Decimal(18, 1)
+  quantity             Decimal @db.Decimal(22, 4)
+  conversionFactor     Decimal @map("conversion_factor") @db.Decimal(24, 6)
+  baseQuantity         Decimal @map("base_quantity") @db.Decimal(28, 10)
   unitPrice            Decimal @map("unit_price") @db.Decimal(18, 2)
   discountRefundAmount Decimal @default(0) @map("discount_refund_amount") @db.Decimal(18, 2)
   taxRefundAmount      Decimal @default(0) @map("tax_refund_amount") @db.Decimal(18, 2)

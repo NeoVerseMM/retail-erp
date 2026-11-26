@@ -10,6 +10,7 @@ import {
   FilterToolbar,
   MetricStrip,
   PageHeader,
+  QuantityDisplay,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -27,11 +28,7 @@ import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
-import {
-  DEFAULT_MONEY_DISPLAY_SCALE,
-  formatMoneyDisplay,
-  formatQuantityDisplay,
-} from "@/lib/money";
+import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay, isValidQuantityInput } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -407,6 +404,7 @@ export default function InvoicesPage() {
     if (!voidTarget) {
       return;
     }
+
     if (!canVoid) {
       if (voidReason.trim().length < 3) {
         setFeedbackError("Void reason must be at least 3 characters.");
@@ -436,6 +434,13 @@ export default function InvoicesPage() {
     if (items.length === 0) {
       setFeedbackError("Specify return quantity for at least one line item.");
       return;
+    }
+
+    for (const item of items) {
+      if (!isValidQuantityInput(item.quantity)) {
+        setFeedbackError("Return quantities may contain at most 4 decimal places.");
+        return;
+      }
     }
 
     if (!canVoid) {
@@ -1078,8 +1083,12 @@ export default function InvoicesPage() {
                         {item.descriptionSnapshot}
                       </p>
                       <p className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
-                        {formatQuantityDisplay(item.quantity, quantityScale, item.unitCode)} @{" "}
-                        {formatMoneyDisplay(item.actualUnitPrice, currencyScale, currency)}{" "}
+                        <QuantityDisplay
+                          value={item.quantity}
+                          scale={quantityScale}
+                          unitCode={item.unitCode}
+                        />{" "}
+                        @ {formatMoneyDisplay(item.actualUnitPrice, currencyScale, currency)}{" "}
                         (Catalog:{" "}
                         {formatMoneyDisplay(item.catalogUnitPrice, currencyScale, currency)})
                       </p>
@@ -1173,7 +1182,12 @@ export default function InvoicesPage() {
                       {item.descriptionSnapshot}
                     </p>
                     <p className="font-mono text-xs text-[var(--text-muted)]">
-                      Sold: {formatQuantityDisplay(item.quantity, quantityScale, item.unitCode)}
+                      Sold:{" "}
+                      <QuantityDisplay
+                        value={item.quantity}
+                        scale={quantityScale}
+                        unitCode={item.unitCode}
+                      />
                     </p>
                   </div>
                   <div className="w-36 space-y-1">

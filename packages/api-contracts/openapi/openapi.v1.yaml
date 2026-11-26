@@ -12116,8 +12116,8 @@ components:
           default: false
         reorderLevel:
           type: string
-          example: "100.0"
-          default: "0.0"
+          example: "100.0000"
+          default: "0.0000"
       required:
         - sku
         - name
@@ -12175,7 +12175,7 @@ components:
           type: boolean
         reorderLevel:
           type: string
-          example: "100.0"
+          example: "100.0000"
         isActive:
           type: boolean
     ProductUnitConversionInputDto:
@@ -12186,7 +12186,7 @@ components:
           format: uuid
         factorToBase:
           type: string
-          example: "90.0"
+          example: "0.914400"
         defaultUnitPrice:
           type:
             - string
@@ -12425,16 +12425,16 @@ components:
           type: boolean
         quantityOnHand:
           type: string
-          example: "180.0"
+          example: "180.0000"
         reservedQuantity:
           type: string
-          example: "0.0"
+          example: "0.0000"
         averageCost:
           type: string
           example: "500.0000"
         reorderLevel:
           type: string
-          example: "50.0"
+          example: "50.0000"
         isLowStock:
           type: boolean
         updatedAt:
@@ -12518,10 +12518,10 @@ components:
           type: string
         quantityDelta:
           type: string
-          example: "100.0"
+          example: "100.0000"
         balanceAfter:
           type: string
-          example: "100.0"
+          example: "100.0000"
         unitCost:
           type: string
           example: "500.0000"
@@ -12611,9 +12611,29 @@ components:
             - COUNT_CORRECTION
             - OPENING
           type: string
+        unitId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        unitCode:
+          type:
+            - string
+            - "null"
+          example: YRD
+        enteredQuantity:
+          type:
+            - string
+            - "null"
+          example: "3.2500"
+        conversionFactor:
+          type:
+            - string
+            - "null"
+          example: "0.914400"
         quantityDelta:
           type: string
-          example: "100.0"
+          example: "100.0000"
         unitCost:
           type:
             - string
@@ -12678,8 +12698,8 @@ components:
           type: string
         quantityDelta:
           type: string
-          example: "100.0"
-          description: Positive or negative quantity in the selected unit (max 1 decimal)
+          example: "100.0000"
+          description: Positive or negative quantity in the selected unit (max 4 decimals)
         unitCost:
           type:
             - string
@@ -13759,7 +13779,7 @@ components:
           description: Defaults to product base unit if omitted.
         orderedQuantity:
           type: string
-          example: "2.0"
+          example: "2.0000"
         unitCost:
           type: string
           example: "49500.00"
@@ -13815,7 +13835,7 @@ components:
           format: uuid
         quantityToReceive:
           type: string
-          example: "1.0"
+          example: "1.0000"
       required:
         - purchaseItemId
         - quantityToReceive
@@ -13917,7 +13937,7 @@ components:
           format: uuid
         quantityToReturn:
           type: string
-          example: "1.0"
+          example: "1.0000"
       required:
         - purchaseItemId
         - quantityToReturn
@@ -14887,7 +14907,7 @@ components:
           format: uuid
         quantity:
           type: string
-          example: "5.0"
+          example: "5.0000"
         unitPrice:
           type: string
           example: "4500.00"
@@ -15277,7 +15297,7 @@ components:
           format: uuid
         quantity:
           type: string
-          example: "5.0"
+          example: "5.0000"
         actualUnitPrice:
           type: string
           example: "620.00"
@@ -15562,7 +15582,7 @@ components:
           format: uuid
         quantity:
           type: string
-          example: "2.0"
+          example: "2.0000"
       required:
         - invoiceItemId
         - quantity

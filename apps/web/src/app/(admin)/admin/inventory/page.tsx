@@ -2,10 +2,12 @@
 
 import {
   compareDecimal,
+  convertToExactBaseQuantity,
+  formatBaseQuantity,
   generateSafeUuid,
   multiplyMoney,
-  roundQuantity,
   sumMoney,
+  toDecimal,
 } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowUpDown, Boxes, PackageX, Sliders, Wallet } from "lucide-react";
@@ -16,6 +18,7 @@ import {
   FilterToolbar,
   MetricStrip,
   PageHeader,
+  QuantityDisplay,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -32,8 +35,10 @@ import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
+  formatConversionFactorDisplay,
   formatMoneyDisplay,
   formatQuantityDisplay,
+  isValidSignedQuantityInput,
 } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
@@ -268,6 +273,10 @@ function AdminInventoryContent({
 
   const adjustMutation = useMutation({
     mutationFn: async () => {
+      const trimmedDelta = quantityDelta.trim();
+      if (!isValidSignedQuantityInput(trimmedDelta)) {
+        throw new Error("Quantity delta must be a valid decimal with up to 4 fractional digits.");
+      }
       const { data, error } = await apiClient.POST("/api/v1/stock-adjustments", {
         params: {
           header: {
@@ -279,7 +288,7 @@ function AdminInventoryContent({
           productId: effectiveAdjProductId,
           ...(adjUnitId ? { unitId: adjUnitId } : {}),
           reasonCode,
-          quantityDelta: quantityDelta.trim(),
+          quantityDelta: trimmedDelta,
           ...(unitCost.trim() ? { unitCost: unitCost.trim() } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
@@ -383,28 +392,21 @@ function AdminInventoryContent({
   const baseUnitCode =
     selectedProductDetailQuery.data?.baseUnitCode ?? selectedBalance?.baseUnitCode ?? "";
 
-  let convertedDeltaDisplay: string | null = null;
-  let projectedBalanceDisplay: string | null = null;
+  let convertedDeltaRaw: string | null = null;
+  let projectedBalanceRaw: string | null = null;
   if (quantityDelta.trim()) {
     try {
-      const converted = multiplyMoney(quantityDelta.trim(), conversionFactor, 4);
-      convertedDeltaDisplay = `${compareDecimal(converted, "0") > 0 ? "+" : ""}${formatQuantityDisplay(
-        roundQuantity(converted, quantityScale),
-        quantityScale,
-        baseUnitCode || undefined,
-      )}`;
+      convertedDeltaRaw = formatBaseQuantity(
+        convertToExactBaseQuantity(quantityDelta.trim(), conversionFactor),
+      );
       if (selectedBalance) {
-        const currentDec = selectedBalance.quantityOnHand;
-        const projectedRaw = sumMoney([currentDec, converted], 4);
-        projectedBalanceDisplay = formatQuantityDisplay(
-          roundQuantity(projectedRaw, quantityScale),
-          quantityScale,
-          baseUnitCode || undefined,
+        projectedBalanceRaw = formatBaseQuantity(
+          toDecimal(selectedBalance.quantityOnHand).plus(toDecimal(convertedDeltaRaw)),
         );
       }
     } catch {
-      convertedDeltaDisplay = null;
-      projectedBalanceDisplay = null;
+      convertedDeltaRaw = null;
+      projectedBalanceRaw = null;
     }
   }
 
@@ -755,11 +757,11 @@ function AdminInventoryContent({
                                           : "font-medium text-[var(--text-primary)]"
                                     }
                                   >
-                                    {formatQuantityDisplay(
-                                      bal.quantityOnHand,
-                                      quantityScale,
-                                      bal.baseUnitCode,
-                                    )}
+                                    <QuantityDisplay
+                                      value={bal.quantityOnHand}
+                                      scale={quantityScale}
+                                      unitCode={bal.baseUnitCode}
+                                    />
                                   </span>
                                   {bal.isLowStock ? (
                                     <StatusBadge
@@ -773,11 +775,11 @@ function AdminInventoryContent({
                                 data-label="Reorder"
                                 className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
-                                {formatQuantityDisplay(
-                                  bal.reorderLevel,
-                                  quantityScale,
-                                  bal.baseUnitCode,
-                                )}
+                                <QuantityDisplay
+                                  value={bal.reorderLevel}
+                                  scale={quantityScale}
+                                  unitCode={bal.baseUnitCode}
+                                />
                               </td>
                               <td
                                 data-label="WAC Cost"
@@ -956,14 +958,17 @@ function AdminInventoryContent({
                                       : "font-mono text-xs whitespace-nowrap tabular-nums"
                                 }
                               >
-                                {deltaSign > 0 ? "+" : ""}
-                                {formatQuantityDisplay(mov.quantityDelta, quantityScale)}
+                                <QuantityDisplay
+                                  value={mov.quantityDelta}
+                                  scale={quantityScale}
+                                  showPositiveSign
+                                />
                               </td>
                               <td
                                 data-label="Balance After"
                                 className="font-mono text-xs whitespace-nowrap tabular-nums"
                               >
-                                {formatQuantityDisplay(mov.balanceAfter, quantityScale)}
+                                <QuantityDisplay value={mov.balanceAfter} scale={quantityScale} />
                               </td>
                               <td
                                 data-label="Unit Cost"
@@ -1055,13 +1060,15 @@ function AdminInventoryContent({
             <div className="space-y-0.5">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">Current On Hand</p>
               <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-                {selectedBalance
-                  ? formatQuantityDisplay(
-                      selectedBalance.quantityOnHand,
-                      quantityScale,
-                      selectedBalance.baseUnitCode,
-                    )
-                  : "0.00 (no ledger row yet)"}
+                {selectedBalance ? (
+                  <QuantityDisplay
+                    value={selectedBalance.quantityOnHand}
+                    scale={quantityScale}
+                    unitCode={selectedBalance.baseUnitCode}
+                  />
+                ) : (
+                  "0.00 (no ledger row yet)"
+                )}
               </p>
             </div>
             <div className="space-y-0.5">
@@ -1076,11 +1083,30 @@ function AdminInventoryContent({
               <p className="text-[11px] font-medium text-[var(--text-muted)]">
                 Base Delta / Projected
               </p>
-              <p className="font-mono text-sm font-semibold text-[var(--accent-interactive)] tabular-nums">
-                {convertedDeltaDisplay
-                  ? `${convertedDeltaDisplay}${projectedBalanceDisplay ? ` → ${projectedBalanceDisplay}` : ""}`
-                  : "Enter delta"}
-              </p>
+              <div className="font-mono text-sm font-semibold text-[var(--accent-interactive)] tabular-nums">
+                {convertedDeltaRaw ? (
+                  <span className="inline-flex flex-wrap items-center gap-1">
+                    <QuantityDisplay
+                      value={convertedDeltaRaw}
+                      scale={quantityScale}
+                      unitCode={baseUnitCode || undefined}
+                      showPositiveSign
+                    />
+                    {projectedBalanceRaw ? (
+                      <>
+                        <span>→</span>
+                        <QuantityDisplay
+                          value={projectedBalanceRaw}
+                          scale={quantityScale}
+                          unitCode={baseUnitCode || undefined}
+                        />
+                      </>
+                    ) : null}
+                  </span>
+                ) : (
+                  "Enter delta"
+                )}
+              </div>
             </div>
           </div>
 
@@ -1137,7 +1163,7 @@ function AdminInventoryContent({
               </option>
               {(selectedProductDetailQuery.data?.unitConversions ?? []).map((conv) => (
                 <option key={conv.unitId} value={conv.unitId}>
-                  {conv.unitCode} (× {formatQuantityDisplay(conv.factorToBase, quantityScale)})
+                  {conv.unitCode} (× {formatConversionFactorDisplay(conv.factorToBase)})
                 </option>
               ))}
             </Select>

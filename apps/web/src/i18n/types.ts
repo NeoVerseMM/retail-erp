@@ -38,6 +38,9 @@ export interface ErpDictionary {
     readonly preferencesSyncError: string;
     readonly dismiss: string;
     readonly noData: string;
+    readonly exactStoredValue: string;
+    readonly inspectFullPrecision: string;
+    readonly quantityScaleHelper: string;
   };
   readonly domains: Record<DomainKey, string>;
   readonly nav: Record<ModuleKey, string>;

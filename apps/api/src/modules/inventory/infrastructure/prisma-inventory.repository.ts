@@ -1,5 +1,9 @@
 import { Injectable } from "@nestjs/common";
-import { buildMyanmarSearchVariants, compareDecimal } from "@retail-erp/shared-utils";
+import {
+  buildMyanmarSearchVariants,
+  compareDecimal,
+  formatBaseQuantity,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { toSqlLikeContainsPattern } from "../../../common/infrastructure/database/sql-like.util.js";
@@ -215,8 +219,8 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
         productName: row.product.name,
         productNameSecondary: row.product.nameSecondary,
         movementType: row.movementType,
-        quantityDelta: row.quantityDelta.toFixed(1),
-        balanceAfter: row.balanceAfter.toFixed(1),
+        quantityDelta: formatBaseQuantity(row.quantityDelta.toString()),
+        balanceAfter: formatBaseQuantity(row.balanceAfter.toString()),
         unitCost: row.unitCost.toFixed(4),
         referenceType: row.referenceType,
         referenceId: row.referenceId,
@@ -245,6 +249,7 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       include: {
         branch: { select: { code: true, name: true, nameSecondary: true } },
         product: { select: { sku: true, name: true, nameSecondary: true } },
+        unit: { select: { code: true } },
       },
       orderBy: [{ createdAt: filter.sortOrder === "asc" ? "asc" : "desc" }],
       skip: (filter.page - 1) * filter.limit,
@@ -265,7 +270,11 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
         productNameSecondary: row.product.nameSecondary,
         adjustmentNumber: row.adjustmentNumber,
         reasonCode: row.reasonCode,
-        quantityDelta: row.quantityDelta.toFixed(1),
+        unitId: row.unitId,
+        unitCode: row.unit?.code ?? null,
+        enteredQuantity: row.enteredQuantity ? row.enteredQuantity.toFixed(4) : null,
+        conversionFactor: row.conversionFactor ? row.conversionFactor.toFixed(6) : null,
+        quantityDelta: formatBaseQuantity(row.quantityDelta.toString()),
         unitCost: row.unitCost?.toFixed(4) ?? null,
         notes: row.notes,
         approvedById: row.approvedById,
@@ -310,7 +319,7 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
         baseUnitAllowsDecimal: product.baseUnit.allowsDecimal,
         selectedUnitId: product.baseUnitId,
         selectedUnitAllowsDecimal: product.baseUnit.allowsDecimal,
-        factorToBase: "1.0000",
+        factorToBase: "1.000000",
         productIsActive: product.isActive,
         productArchivedAt: product.archivedAt,
       };
@@ -330,7 +339,7 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       baseUnitAllowsDecimal: product.baseUnit.allowsDecimal,
       selectedUnitId: conversion.unitId,
       selectedUnitAllowsDecimal: conversion.unit.allowsDecimal,
-      factorToBase: conversion.factorToBase.toFixed(1),
+      factorToBase: conversion.factorToBase.toFixed(6),
       productIsActive: product.isActive,
       productArchivedAt: product.archivedAt,
     };
@@ -426,9 +435,9 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
 
     return {
       inventoryId: lockedInv.id,
-      quantityOnHand: new Prisma.Decimal(lockedInv.quantity_on_hand).toFixed(1),
-      tenantTotalQuantityOnHand: new Prisma.Decimal(sumRows[0]?.total_qty ?? 0).toFixed(1),
-      reservedQuantity: new Prisma.Decimal(lockedInv.reserved_quantity).toFixed(1),
+      quantityOnHand: formatBaseQuantity(lockedInv.quantity_on_hand.toString()),
+      tenantTotalQuantityOnHand: formatBaseQuantity((sumRows[0]?.total_qty ?? 0).toString()),
+      reservedQuantity: formatBaseQuantity(lockedInv.reserved_quantity.toString()),
       averageCost: new Prisma.Decimal(lockedProduct.average_cost).toFixed(4),
       productIsActive: lockedProduct.is_active,
       productArchivedAt: lockedProduct.archived_at,
@@ -490,8 +499,8 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       productName: created.product.name,
       productNameSecondary: created.product.nameSecondary,
       movementType: created.movementType,
-      quantityDelta: created.quantityDelta.toFixed(1),
-      balanceAfter: created.balanceAfter.toFixed(1),
+      quantityDelta: formatBaseQuantity(created.quantityDelta.toString()),
+      balanceAfter: formatBaseQuantity(created.balanceAfter.toString()),
       unitCost: created.unitCost.toFixed(4),
       referenceType: created.referenceType,
       referenceId: created.referenceId,
@@ -505,8 +514,11 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     readonly tenantId: string;
     readonly branchId: string;
     readonly productId: string;
+    readonly unitId: string;
     readonly adjustmentNumber: string;
     readonly reasonCode: StockAdjustmentRecord["reasonCode"];
+    readonly enteredQuantity: string;
+    readonly conversionFactor: string;
     readonly quantityDelta: string;
     readonly unitCost: string | null;
     readonly notes: string | null;
@@ -519,6 +531,7 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       include: {
         branch: { select: { code: true, name: true, nameSecondary: true } },
         product: { select: { sku: true, name: true, nameSecondary: true } },
+        unit: { select: { code: true } },
       },
     });
 
@@ -535,7 +548,11 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       productNameSecondary: created.product.nameSecondary,
       adjustmentNumber: created.adjustmentNumber,
       reasonCode: created.reasonCode,
-      quantityDelta: created.quantityDelta.toFixed(1),
+      unitId: created.unitId,
+      unitCode: created.unit?.code ?? null,
+      enteredQuantity: created.enteredQuantity ? created.enteredQuantity.toFixed(4) : null,
+      conversionFactor: created.conversionFactor ? created.conversionFactor.toFixed(6) : null,
+      quantityDelta: formatBaseQuantity(created.quantityDelta.toString()),
       unitCost: created.unitCost?.toFixed(4) ?? null,
       notes: created.notes,
       approvedById: created.approvedById,
@@ -563,8 +580,8 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     reservedQuantity: Prisma.Decimal;
     updatedAt: Date;
   }): InventoryBalanceRecord {
-    const qtyStr = row.quantityOnHand.toFixed(1);
-    const reorderStr = row.product.reorderLevel.toFixed(1);
+    const qtyStr = formatBaseQuantity(row.quantityOnHand.toString());
+    const reorderStr = formatBaseQuantity(row.product.reorderLevel.toString());
     return {
       id: row.id,
       tenantId: row.tenantId,
@@ -580,7 +597,7 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       baseUnitCode: row.product.baseUnit.code,
       baseUnitAllowsDecimal: row.product.baseUnit.allowsDecimal,
       quantityOnHand: qtyStr,
-      reservedQuantity: row.reservedQuantity.toFixed(1),
+      reservedQuantity: formatBaseQuantity(row.reservedQuantity.toString()),
       averageCost: row.product.averageCost.toFixed(4),
       reorderLevel: reorderStr,
       isLowStock: compareDecimal(reorderStr, "0") > 0 && compareDecimal(qtyStr, reorderStr) <= 0,

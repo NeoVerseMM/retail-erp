@@ -519,12 +519,12 @@ async function seedDuwunStarWorkspaceBase(
 
       await tx.setting.upsert({
         where: { tenantId_key: { tenantId: tenant.id, key: "inventory.quantity_scale" } },
-        update: { value: { scale: 1 } },
+        update: { value: { scale: 2 } },
         create: {
           id: uuidv7(),
           tenantId: tenant.id,
           key: "inventory.quantity_scale",
-          value: { scale: 1 },
+          value: { scale: 2 },
           updatedById: input.staff.ownerId,
         },
       });
@@ -1106,7 +1106,7 @@ async function seedDemoInvoiceIdempotently(
 
     const currentBal = balances.get(line.sku) ?? 0;
     const delta = Number(line.baseQuantity);
-    const nextBal = (currentBal - delta).toFixed(1);
+    const nextBal = (currentBal - delta).toFixed(4);
     balances.set(line.sku, Number(nextBal));
 
     await tx.inventory.update({
@@ -1127,7 +1127,7 @@ async function seedDemoInvoiceIdempotently(
         branchId: refs.mainBranchId,
         productId,
         movementType: "SALE_OUT",
-        quantityDelta: (-delta).toFixed(1),
+        quantityDelta: (-delta).toFixed(4),
         balanceAfter: nextBal,
         unitCost: spec.openingUnitCost,
         referenceType: "INVOICE",
@@ -1478,7 +1478,7 @@ async function seedDuwunStarDemoTransactions(
           },
         });
 
-        const nextCableBal = ((balances.get("DW-CBL-25") ?? 0) + 450).toFixed(1);
+        const nextCableBal = ((balances.get("DW-CBL-25") ?? 0) + 450).toFixed(4);
         balances.set("DW-CBL-25", Number(nextCableBal));
         await tx.inventory.update({
           where: {
@@ -1497,7 +1497,7 @@ async function seedDuwunStarDemoTransactions(
             branchId: refs.mainBranchId,
             productId: cableId,
             movementType: "PURCHASE_IN",
-            quantityDelta: "450.0",
+            quantityDelta: "450.0000",
             balanceAfter: nextCableBal,
             unitCost: "950.0000",
             referenceType: "PURCHASE",
@@ -1507,7 +1507,7 @@ async function seedDuwunStarDemoTransactions(
           },
         });
 
-        const nextLedBal = ((balances.get("DW-LED-12W") ?? 0) + 48).toFixed(1);
+        const nextLedBal = ((balances.get("DW-LED-12W") ?? 0) + 48).toFixed(4);
         balances.set("DW-LED-12W", Number(nextLedBal));
         await tx.inventory.update({
           where: {
@@ -2093,12 +2093,12 @@ async function main(): Promise<void> {
             where: {
               tenantId_key: { tenantId: pilotTenant.id, key: "inventory.quantity_scale" },
             },
-            update: { value: { scale: 1 } },
+            update: { value: { scale: 2 } },
             create: {
               id: uuidv7(),
               tenantId: pilotTenant.id,
               key: "inventory.quantity_scale",
-              value: { scale: 1 },
+              value: { scale: 2 },
               updatedById: ownerUser.id,
             },
           });

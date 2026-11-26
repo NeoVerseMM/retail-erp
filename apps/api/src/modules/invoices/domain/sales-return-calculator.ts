@@ -1,9 +1,15 @@
 import { createHash } from "node:crypto";
 import {
+  BASE_QUANTITY_SCALE,
   type DecimalInput,
+  QUANTITY_SCALE,
   addMoney,
   compareDecimal,
-  roundMoney,
+  convertToExactBaseQuantity,
+  formatBaseQuantity,
+  normalizeCurrencyScale,
+  roundBaseQuantity,
+  roundMoneyForCurrency,
   roundQuantity,
   subtractMoney,
   sumMoney,
@@ -19,7 +25,7 @@ export function computeSalesReturnItemsHash(
   const canonical = [...items]
     .map((item) => ({
       invoiceItemId: item.invoiceItemId,
-      quantity: toDecimal(item.quantity).toFixed(1),
+      quantity: toDecimal(item.quantity).toFixed(QUANTITY_SCALE),
     }))
     .sort((a, b) => a.invoiceItemId.localeCompare(b.invoiceItemId));
   return createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
@@ -48,10 +54,10 @@ function parsePositiveReturnQuantity(
   fieldName: string,
 ): ExactDecimal {
   const dec = parseFiniteDecimal(raw, fieldName);
-  const rounded = toDecimal(roundQuantity(dec, 1));
+  const rounded = toDecimal(roundQuantity(dec, QUANTITY_SCALE));
   if (!dec.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} cannot have more than 1 fractional digit.`,
+      `${fieldName} cannot have more than ${QUANTITY_SCALE} fractional digits.`,
       "INVALID_QUANTITY_PRECISION",
     );
   }
@@ -99,6 +105,7 @@ export interface ReturnableInvoiceSnapshot {
   readonly customerId: string;
   readonly customerIsWalkIn: boolean;
   readonly sourceType?: "LIVE_SALE" | "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
+  readonly currencyScale?: number;
   readonly status: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
   readonly grandTotal: string;
   readonly paidTotal: string;
@@ -157,6 +164,7 @@ export function calculateSalesReturn(input: {
     );
   }
 
+  const effectiveCurrencyScale = normalizeCurrencyScale(invoice.currencyScale);
   const itemById = new Map(invoice.items.map((item) => [item.id, item]));
   const seenItemIds = new Set<string>();
   const lines: ComputedReturnLine[] = [];
@@ -186,15 +194,24 @@ export function calculateSalesReturn(input: {
       item.unitAllowsDecimal,
       `items[${idx}].quantity`,
     );
-    const remainingQtyStr = subtractMoney(item.quantity, item.alreadyReturnedQuantity, 1);
+    const remainingQtyStr = subtractMoney(
+      item.quantity,
+      item.alreadyReturnedQuantity,
+      QUANTITY_SCALE,
+    );
     if (compareDecimal(reqQty, remainingQtyStr) > 0) {
       throw new ValidationDomainError(
-        `Return quantity (${reqQty.toFixed(1)}) exceeds remaining returnable quantity (${remainingQtyStr}) for item "${item.id}".`,
+        `Return quantity (${reqQty.toFixed(QUANTITY_SCALE)}) exceeds remaining returnable quantity (${remainingQtyStr}) for item "${item.id}".`,
         "RETURN_QUANTITY_EXCEEDS_SOLD",
       );
     }
 
-    const remainingBaseQty = subtractMoney(item.baseQuantity, item.alreadyReturnedBaseQuantity, 1);
+    const remainingBaseQty = formatBaseQuantity(
+      roundBaseQuantity(
+        toDecimal(item.baseQuantity).minus(toDecimal(item.alreadyReturnedBaseQuantity)),
+        BASE_QUANTITY_SCALE,
+      ),
+    );
     const remainingDiscount = subtractMoney(item.discountAmount, item.alreadyReturnedDiscount, 2);
     const remainingTax = subtractMoney(item.taxAmount, item.alreadyReturnedTax, 2);
     const remainingLineTotal = subtractMoney(item.lineTotal, item.alreadyReturnedLineTotal, 2);
@@ -211,21 +228,23 @@ export function calculateSalesReturn(input: {
       taxRefundAmount = remainingTax;
       lineTotal = remainingLineTotal;
     } else {
-      baseQuantity = roundQuantity(reqQty.times(toDecimal(item.conversionFactor)), 1);
+      baseQuantity = formatBaseQuantity(convertToExactBaseQuantity(reqQty, item.conversionFactor));
       const ratio = reqQty.div(toDecimal(item.quantity));
       discountRefundAmount = minMoney(
-        roundMoney(toDecimal(item.discountAmount).times(ratio), 2),
+        roundMoneyForCurrency(toDecimal(item.discountAmount).times(ratio), effectiveCurrencyScale),
         remainingDiscount,
       );
       taxRefundAmount = minMoney(
-        roundMoney(toDecimal(item.taxAmount).times(ratio), 2),
+        roundMoneyForCurrency(toDecimal(item.taxAmount).times(ratio), effectiveCurrencyScale),
         remainingTax,
       );
-      const grossLine = roundMoney(reqQty.times(toDecimal(item.actualUnitPrice)), 2);
-      const computedLine = addMoney(
-        subtractMoney(grossLine, discountRefundAmount, 2),
-        taxRefundAmount,
-        2,
+      const grossLine = roundMoneyForCurrency(
+        reqQty.times(toDecimal(item.actualUnitPrice)),
+        effectiveCurrencyScale,
+      );
+      const computedLine = roundMoneyForCurrency(
+        addMoney(subtractMoney(grossLine, discountRefundAmount, 2), taxRefundAmount, 2),
+        effectiveCurrencyScale,
       );
       lineTotal = minMoney(computedLine, remainingLineTotal);
     }
@@ -234,7 +253,7 @@ export function calculateSalesReturn(input: {
       invoiceItemId: item.id,
       productId: item.productId,
       unitId: item.unitId,
-      quantity: reqQty.toFixed(1),
+      quantity: reqQty.toFixed(QUANTITY_SCALE),
       conversionFactor: item.conversionFactor,
       baseQuantity,
       unitPrice: item.actualUnitPrice,
@@ -244,9 +263,12 @@ export function calculateSalesReturn(input: {
     });
   }
 
-  const totalRefundAmount = sumMoney(
-    lines.map((l) => l.lineTotal),
-    2,
+  const totalRefundAmount = roundMoneyForCurrency(
+    sumMoney(
+      lines.map((l) => l.lineTotal),
+      2,
+    ),
+    effectiveCurrencyScale,
   );
   if (compareDecimal(totalRefundAmount, "0") <= 0) {
     throw new ValidationDomainError(
@@ -283,8 +305,11 @@ export function calculateSalesReturn(input: {
   const restockByProduct = new Map<string, string>();
   for (const line of lines) {
     if (line.productId && compareDecimal(line.baseQuantity, "0") > 0) {
-      const prev = restockByProduct.get(line.productId) ?? "0.0";
-      restockByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 1));
+      const prev = restockByProduct.get(line.productId) ?? "0.0000";
+      restockByProduct.set(
+        line.productId,
+        formatBaseQuantity(toDecimal(prev).plus(toDecimal(line.baseQuantity))),
+      );
     }
   }
   const restockInstructions = [...restockByProduct.entries()]

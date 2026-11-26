@@ -17,6 +17,10 @@ export const myDictionary: ErpDictionary = {
     preferencesSyncError: "ဆက်တင် သိမ်းဆည်းမှု မအောင်မြင်ပါ",
     dismiss: "ပိတ်မည်",
     noData: "မှတ်တမ်း မတွေ့ရှိပါ။",
+    exactStoredValue: "တိကျသော သိမ်းဆည်းပမာဏ",
+    inspectFullPrecision: "တိကျသော ဒသမပမာဏ ကြည့်ရှုရန်",
+    quantityScaleHelper:
+      "မျက်နှာပြင်တွင် ပြသမည့် ဒသမနေရာကိုသာ ထိန်းချုပ်ပါသည် (ပုံသေ ၂ နေရာ)။ ဒေတာဘေ့စ်နှင့် စတော့တွက်ချက်မှုများသည် ဒသမတိကျမှု အပြည့်အစုံကို အမြဲထိန်းသိမ်းထားပါသည်။",
   },
   domains: {
     executive: "ဆိုင်ခြုံငုံသုံးသပ်ချက်",

@@ -378,7 +378,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
                 id: uuidv7(),
                 tenantId: provisionedPlatform.tenantId,
                 key: "inventory.quantity_scale",
-                value: { scale: 1 } as BusinessPrisma.InputJsonValue,
+                value: { scale: 2 } as BusinessPrisma.InputJsonValue,
                 updatedById: provisionedPlatform.ownerUserId,
               },
               {

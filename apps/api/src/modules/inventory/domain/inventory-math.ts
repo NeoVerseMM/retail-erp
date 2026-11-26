@@ -1,6 +1,11 @@
 import {
+  BASE_QUANTITY_SCALE,
   type DecimalInput,
+  QUANTITY_SCALE,
+  convertToExactBaseQuantity,
   divideMoney,
+  formatBaseQuantity,
+  roundBaseQuantity,
   roundCost,
   roundQuantity,
   toDecimal,
@@ -25,7 +30,7 @@ function parseFiniteDecimal(raw: DecimalInput, fieldName: string): ExactDecimal 
 }
 
 /**
- * Validates signed quantity against 1-decimal scale and unit fractional rules (OBD-03).
+ * Validates signed quantity against 4-decimal scale and unit fractional rules (ADR-0018).
  */
 export function parseSignedUnitQuantity(
   rawQuantity: DecimalInput,
@@ -33,10 +38,10 @@ export function parseSignedUnitQuantity(
   fieldName = "quantityDelta",
 ): ExactDecimal {
   const decimal = parseFiniteDecimal(rawQuantity, fieldName);
-  const rounded = toDecimal(roundQuantity(decimal, 1));
+  const rounded = toDecimal(roundQuantity(decimal, QUANTITY_SCALE));
   if (!decimal.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} cannot have more than 1 fractional digit.`,
+      `${fieldName} cannot have more than ${QUANTITY_SCALE} fractional digits.`,
       "INVALID_QUANTITY_PRECISION",
     );
   }
@@ -53,7 +58,7 @@ export function parseSignedUnitQuantity(
 }
 
 /**
- * Validates strictly positive quantity against 1-decimal scale and unit fractional rules (OBD-03).
+ * Validates strictly positive quantity against 4-decimal scale and unit fractional rules (ADR-0018).
  */
 export function parsePositiveUnitQuantity(
   rawQuantity: DecimalInput,
@@ -82,7 +87,7 @@ export function convertToBaseQuantity(
       "INVALID_CONVERSION_FACTOR",
     );
   }
-  return toDecimal(roundQuantity(qty.times(factor), 1));
+  return convertToExactBaseQuantity(qty, factor);
 }
 
 export function calculateBaseUnitCostFromPurchaseUnit(
@@ -190,8 +195,10 @@ export function ensureNonNegativeBalance(
   const current = parseFiniteDecimal(currentQty, "currentQty");
   const reserved = parseFiniteDecimal(reservedQty, "reservedQty");
   const delta = parseFiniteDecimal(baseQtyDelta, "quantityDelta");
-  const next = toDecimal(roundQuantity(current.plus(delta), 1));
-  const nextAvailable = toDecimal(roundQuantity(current.minus(reserved).plus(delta), 1));
+  const next = toDecimal(roundBaseQuantity(current.plus(delta), BASE_QUANTITY_SCALE));
+  const nextAvailable = toDecimal(
+    roundBaseQuantity(current.minus(reserved).plus(delta), BASE_QUANTITY_SCALE),
+  );
   if (!allowNegativeStock && delta.isNegative() && nextAvailable.isNegative()) {
     throw new ValidationDomainError(
       "Insufficient available stock on hand. Negative stock balances are not allowed.",
@@ -204,5 +211,5 @@ export function ensureNonNegativeBalance(
       "INSUFFICIENT_STOCK",
     );
   }
-  return next.toFixed(1);
+  return formatBaseQuantity(next);
 }

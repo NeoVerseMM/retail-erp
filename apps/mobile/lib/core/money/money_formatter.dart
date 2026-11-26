@@ -4,12 +4,12 @@ import 'package:decimal/decimal.dart';
 /// IEEE-754 `double` must never be used for financial or stock computations.
 abstract final class MoneyFormatter {
   static const int defaultMoneyScale = 2;
-  static const int defaultQuantityScale = 1;
+  static const int defaultQuantityScale = 2;
   static const int wacCostScale = 4;
 
   static final RegExp _thousandsPattern = RegExp(r'\B(?=(\d{3})+(?!\d))');
   static final RegExp _moneyInputPattern = RegExp(r'^\d+(\.\d{1,2})?$');
-  static final RegExp _quantityInputPattern = RegExp(r'^\d+(\.\d{1})?$');
+  static final RegExp _quantityInputPattern = RegExp(r'^\d+(\.\d{1,4})?$');
 
   static bool isValidMoneyInput(String raw) => _moneyInputPattern.hasMatch(raw.trim());
 
@@ -63,12 +63,12 @@ abstract final class MoneyFormatter {
     return includeCurrency ? '$signed $currency' : signed;
   }
 
-  /// Formats decimal quantities cleanly (e.g. `50.0` -> `50`, `2.5` -> `2.5`).
+  /// Formats decimal quantities cleanly (e.g. `50.0000` -> `50`, `2.9718` -> `2.9718`).
   static String formatDecimalCompact(String raw, {int maxDecimals = defaultQuantityScale}) {
     final parsed = tryParse(raw);
     if (parsed == null) return raw;
     final isNeg = parsed < Decimal.zero;
-    final fixed = parsed.abs().toStringAsFixed(maxDecimals.clamp(0, 4));
+    final fixed = parsed.abs().toStringAsFixed(maxDecimals.clamp(0, 6));
     final trimmed = fixed.contains('.')
         ? fixed.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
         : fixed;
@@ -76,6 +76,19 @@ abstract final class MoneyFormatter {
     final groupedInt = parts[0].replaceAllMapped(_thousandsPattern, (_) => ',');
     final combined = parts.length > 1 ? '$groupedInt.${parts[1]}' : groupedInt;
     return isNeg && combined != '0' ? '-$combined' : combined;
+  }
+
+  /// Displays quantities at fixed UI decimal places (default 2), preserving exact sign.
+  static String formatQuantityDisplay(String raw, {int displayScale = defaultQuantityScale}) {
+    final parsed = tryParse(raw);
+    if (parsed == null) return raw;
+    final clamped = displayScale.clamp(0, 4);
+    final isNeg = parsed < Decimal.zero;
+    final fixed = parsed.abs().toStringAsFixed(clamped);
+    final parts = fixed.split('.');
+    final groupedInt = parts[0].replaceAllMapped(_thousandsPattern, (_) => ',');
+    final body = clamped > 0 && parts.length > 1 ? '$groupedInt.${parts[1]}' : groupedInt;
+    return isNeg && body != '0' ? '-$body' : body;
   }
 
   static String formatPoints(

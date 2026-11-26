@@ -29,6 +29,7 @@ import {
   EmptyState,
   MetricStrip,
   PageHeader,
+  QuantityDisplay,
   StatusBadge,
   TableSkeleton,
   type DonutSliceItem,
@@ -42,7 +43,7 @@ import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { hasMultipleBranches } from "@/lib/branch-helpers";
-import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
+import { formatMoneyDisplay } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -823,13 +824,19 @@ export default function AdminDashboardPage() {
                                       data-label={t.table.stock}
                                       className="text-right font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums"
                                     >
-                                      {formatQuantityDisplay(item.quantityOnHand, quantityScale)}
+                                      <QuantityDisplay
+                                        value={item.quantityOnHand}
+                                        scale={quantityScale}
+                                      />
                                     </td>
                                     <td
                                       data-label="Reorder"
                                       className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                                     >
-                                      {formatQuantityDisplay(item.reorderLevel, quantityScale)}
+                                      <QuantityDisplay
+                                        value={item.reorderLevel}
+                                        scale={quantityScale}
+                                      />
                                     </td>
                                   </tr>
                                 );

@@ -422,8 +422,8 @@ describe("Phase 4 (ADR-0015) — Product Attachments, Supplier Products M:N, Nor
     expect(receive1.body.goodsReceipts[0].receiptNumber).toContain("GRN-");
     expect(receive1.body.goodsReceipts[0].notes).toBe("First truck delivery");
     expect(receive1.body.goodsReceipts[0].items[0]).toMatchObject({
-      receivedQuantity: "1.0",
-      baseQuantity: "90.0",
+      receivedQuantity: "1.0000",
+      baseQuantity: "90.0000",
       unitCost: "49500.00",
       baseUnitCost: "550.0000",
       lineTotal: "49500.00",
@@ -549,8 +549,8 @@ describe("Phase 4 (ADR-0015) — Product Attachments, Supplier Products M:N, Nor
     expect(retRes.body.apCreditApplied).toBe("49500.00");
     expect(retRes.body.refundDueAmount).toBe("0.00");
     expect(retRes.body.items[0]).toMatchObject({
-      quantity: "1.0",
-      baseQuantity: "90.0",
+      quantity: "1.0000",
+      baseQuantity: "90.0000",
       baseUnitCost: "550.0000",
       lineTotal: "49500.00",
     });
@@ -576,7 +576,7 @@ describe("Phase 4 (ADR-0015) — Product Attachments, Supplier Products M:N, Nor
     expect(poFinal.body.returnedAmount).toBe("49500.00");
     expect(poFinal.body.creditedAmount).toBe("49500.00");
     expect(poFinal.body.outstandingAmount).toBe("0.00");
-    expect(poFinal.body.items[0].returnedQuantity).toBe("1.0");
+    expect(poFinal.body.items[0].returnedQuantity).toBe("1.0000");
 
     const inv3After = await request(app.getHttpServer())
       .get(`/api/v1/supplier-invoices/${sinv3Id}`)
@@ -593,8 +593,8 @@ describe("Phase 4 (ADR-0015) — Product Attachments, Supplier Products M:N, Nor
     expect(movementsRes.body.data).toHaveLength(1);
     expect(movementsRes.body.data[0]).toMatchObject({
       movementType: "PURCHASE_RETURN",
-      quantityDelta: "-90.0",
-      balanceAfter: "90.0",
+      quantityDelta: "-90.0000",
+      balanceAfter: "90.0000",
       unitCost: "550.0000",
       referenceType: "PURCHASE_RETURN",
       referenceId: retRes.body.id,

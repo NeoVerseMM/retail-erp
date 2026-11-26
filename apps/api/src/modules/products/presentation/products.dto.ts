@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
+  CONVERSION_FACTOR_INPUT_PATTERN,
   MONEY_INPUT_PATTERN,
   PERCENT_INPUT_PATTERN,
   QUANTITY_INPUT_PATTERN,
@@ -24,6 +25,7 @@ import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 
 const MONEY_PATTERN = MONEY_INPUT_PATTERN;
 const QUANTITY_PATTERN = QUANTITY_INPUT_PATTERN;
+const CONVERSION_FACTOR_PATTERN = CONVERSION_FACTOR_INPUT_PATTERN;
 const TAX_RATE_PATTERN = PERCENT_INPUT_PATTERN;
 
 export class ListProductsQueryDto extends PaginationQueryDto {
@@ -117,11 +119,11 @@ export class CreateProductDto {
   @IsBoolean()
   readonly isTaxExempt?: boolean;
 
-  @ApiPropertyOptional({ example: "100.0", default: "0.0" })
+  @ApiPropertyOptional({ example: "100.0000", default: "0.0000" })
   @IsOptional()
   @IsString()
   @Matches(QUANTITY_PATTERN, {
-    message: "reorderLevel must be a non-negative decimal with up to 1 fractional digit.",
+    message: "reorderLevel must be a non-negative decimal with up to 4 fractional digits.",
   })
   readonly reorderLevel?: string;
 }
@@ -197,11 +199,11 @@ export class UpdateProductDto {
   @IsBoolean()
   readonly isTaxExempt?: boolean;
 
-  @ApiPropertyOptional({ example: "100.0" })
+  @ApiPropertyOptional({ example: "100.0000" })
   @IsOptional()
   @IsString()
   @Matches(QUANTITY_PATTERN, {
-    message: "reorderLevel must be a non-negative decimal with up to 1 fractional digit.",
+    message: "reorderLevel must be a non-negative decimal with up to 4 fractional digits.",
   })
   readonly reorderLevel?: string;
 
@@ -216,10 +218,10 @@ export class ProductUnitConversionInputDto {
   @IsUUID()
   readonly unitId!: string;
 
-  @ApiProperty({ example: "90.0" })
+  @ApiProperty({ example: "0.914400" })
   @IsString()
-  @Matches(QUANTITY_PATTERN, {
-    message: "factorToBase must be a positive decimal with up to 1 fractional digit.",
+  @Matches(CONVERSION_FACTOR_PATTERN, {
+    message: "factorToBase must be a positive decimal with up to 6 fractional digits.",
   })
   readonly factorToBase!: string;
 

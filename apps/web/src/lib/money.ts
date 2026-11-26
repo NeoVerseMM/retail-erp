@@ -1,20 +1,23 @@
 import {
   compareDecimal,
+  CONVERSION_FACTOR_INPUT_PATTERN,
   COST_INPUT_PATTERN,
+  DEFAULT_QUANTITY_DISPLAY_SCALE as SHARED_DEFAULT_QUANTITY_DISPLAY_SCALE,
   MONEY_INPUT_PATTERN,
   MONEY_SCALE,
   QUANTITY_INPUT_PATTERN,
-  QUANTITY_SCALE,
   roundMoney,
   roundQuantity,
+  SIGNED_QUANTITY_INPUT_PATTERN,
   subtractMoney,
   sumMoney,
   toDecimal,
+  trimTrailingDecimalZeros,
   WAC_COST_SCALE,
 } from "@retail-erp/shared-utils";
 
 export const DEFAULT_MONEY_DISPLAY_SCALE = MONEY_SCALE;
-export const DEFAULT_QUANTITY_DISPLAY_SCALE = QUANTITY_SCALE;
+export const DEFAULT_QUANTITY_DISPLAY_SCALE = SHARED_DEFAULT_QUANTITY_DISPLAY_SCALE;
 export const WAC_COST_DISPLAY_SCALE = WAC_COST_SCALE;
 
 export function isValidMoneyInput(value: string): boolean {
@@ -25,13 +28,60 @@ export function isValidQuantityInput(value: string): boolean {
   return QUANTITY_INPUT_PATTERN.test(value.trim());
 }
 
+export function isValidSignedQuantityInput(value: string): boolean {
+  return SIGNED_QUANTITY_INPUT_PATTERN.test(value.trim());
+}
+
+export function isValidConversionFactorInput(value: string): boolean {
+  return CONVERSION_FACTOR_INPUT_PATTERN.test(value.trim());
+}
+
 export function isValidCostInput(value: string): boolean {
   return COST_INPUT_PATTERN.test(value.trim());
 }
 
 /**
+ * Formats an exact stored decimal string for form inputs without ever rounding
+ * or truncating meaningful fractional digits.
+ */
+export function formatEditableDecimal(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return "";
+  }
+  try {
+    return trimTrailingDecimalZeros(trimmed);
+  } catch {
+    return trimmed;
+  }
+}
+
+/**
+ * Formats a unit conversion factor (e.g. `0.914400` -> `0.9144`, `100.000000` -> `100`)
+ * without applying UI quantity display rounding.
+ */
+export function formatConversionFactorDisplay(factor: string): string {
+  const trimmed = factor.trim();
+  if (!trimmed) {
+    return "";
+  }
+  try {
+    const clean = trimTrailingDecimalZeros(trimmed);
+    const isNegative = clean.startsWith("-");
+    const unsigned = isNegative ? clean.slice(1) : clean;
+    const dotIndex = unsigned.indexOf(".");
+    const integerPart = dotIndex >= 0 ? unsigned.slice(0, dotIndex) : unsigned;
+    const decimalPart = dotIndex >= 0 ? unsigned.slice(dotIndex) : "";
+    const groupedInt = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return `${isNegative ? "-" : ""}${groupedInt}${decimalPart}`;
+  } catch {
+    return trimmed;
+  }
+}
+
+/**
  * Formats decimal stock quantities with exact half-up rounding to the tenant's
- * configured quantity scale (0–4 decimals, default 1) across all units.
+ * configured quantity scale (0–4 decimals, default 2) across all units.
  */
 export function formatQuantityDisplay(
   quantity: string,

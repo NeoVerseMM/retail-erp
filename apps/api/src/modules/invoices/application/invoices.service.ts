@@ -2,9 +2,11 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   addMoney,
   compareDecimal,
+  formatBaseQuantity,
   roundMoney,
   subtractMoney,
   sumMoney,
+  toDecimal,
 } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -611,8 +613,11 @@ export class InvoicesService {
 
           const deductionByProduct = new Map<string, string>();
           for (const line of computed.lines) {
-            const prev = deductionByProduct.get(line.productId) ?? "0.0";
-            deductionByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 1));
+            const prev = deductionByProduct.get(line.productId) ?? "0.0000";
+            deductionByProduct.set(
+              line.productId,
+              formatBaseQuantity(toDecimal(prev).plus(toDecimal(line.baseQuantity))),
+            );
           }
           const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
             a.localeCompare(b),

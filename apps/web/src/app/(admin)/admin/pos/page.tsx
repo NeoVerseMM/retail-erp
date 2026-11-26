@@ -5,6 +5,7 @@ import {
   addMoney,
   buildMyanmarSearchVariants,
   compareDecimal,
+  formatBaseQuantity,
   generateSafeUuid,
   subtractMoney,
   sumMoney,
@@ -70,8 +71,10 @@ import { hasMultipleBranches } from "@/lib/branch-helpers";
 import {
   computeTenderSettlement,
   DEFAULT_QUANTITY_DISPLAY_SCALE,
+  formatConversionFactorDisplay,
   formatMoneyDisplay,
   formatQuantityDisplay,
+  isValidQuantityInput,
 } from "@/lib/money";
 import {
   getBoundTerminalServerSnapshot,
@@ -664,6 +667,11 @@ export default function PosPage() {
       if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
         throw new Error("Branch, customer, and at least one product line are required.");
       }
+      for (const line of normalizedLines) {
+        if (!isValidQuantityInput(line.quantity)) {
+          throw new Error("Cart line quantities may contain at most 4 decimal places.");
+        }
+      }
       const sentKey = calculationInputKey;
       const { data, error } = await apiClient.POST("/api/v1/sales/calculate", {
         body: {
@@ -835,6 +843,11 @@ export default function PosPage() {
       if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
         throw new Error("Branch, customer, and cart items are required for checkout.");
       }
+      for (const line of normalizedLines) {
+        if (!isValidQuantityInput(line.quantity)) {
+          throw new Error("Cart line quantities may contain at most 4 decimal places.");
+        }
+      }
 
       const activeTenders = tenders
         .filter((item) => {
@@ -949,7 +962,10 @@ export default function PosPage() {
   }
 
   function handleQuickPickProduct(product: (typeof products)[number]): void {
-    const { unitId: defaultUnitId, unitPrice: defaultPrice } = resolveDefaultSaleUnit(product);
+    const { unitId: defaultUnitId, unitPrice: defaultPrice } = resolveDefaultSaleUnit(
+      product,
+      currencyScale,
+    );
 
     setCartLines((prev) => {
       const emptyPlaceholderIdx = prev.findIndex((row) => !row.productId.trim());
@@ -1270,7 +1286,9 @@ export default function PosPage() {
                     (line) => line.productId === prodId && line.unitId === effectiveUnitId,
                   )
                 : undefined;
-            const catalogPriceForUnit = prod ? resolveProductUnitPrice(prod, effectiveUnitId) : "0";
+            const catalogPriceForUnit = prod
+              ? resolveProductUnitPrice(prod, effectiveUnitId, currencyScale)
+              : "0";
             const negotiatedPct = computeNegotiatedDiscountPercent(
               catalogPriceForUnit,
               row.actualUnitPrice,
@@ -1336,7 +1354,11 @@ export default function PosPage() {
                         className="h-9 min-h-7 py-0.5 text-xs font-medium sm:h-7"
                         onChange={(event) => {
                           const nextUnitId = event.target.value;
-                          const nextPrice = resolveProductUnitPrice(prod, nextUnitId);
+                          const nextPrice = resolveProductUnitPrice(
+                            prod,
+                            nextUnitId,
+                            currencyScale,
+                          );
                           updateCartLine(row.key, {
                             unitId: nextUnitId,
                             actualUnitPrice: nextPrice,
@@ -1346,20 +1368,11 @@ export default function PosPage() {
                         <option value={prod.baseUnitId}>
                           {baseUnitOption?.code ?? prod.baseUnitCode} (1x)
                         </option>
-                        {(prod.unitConversions ?? []).map((conv) => {
-                          const factorText = (() => {
-                            try {
-                              return toDecimal(conv.factorToBase).toString();
-                            } catch {
-                              return conv.factorToBase;
-                            }
-                          })();
-                          return (
-                            <option key={conv.unitId} value={conv.unitId}>
-                              {conv.unitCode} ({factorText}x)
-                            </option>
-                          );
-                        })}
+                        {(prod.unitConversions ?? []).map((conv) => (
+                          <option key={conv.unitId} value={conv.unitId}>
+                            {conv.unitCode} ({formatConversionFactorDisplay(conv.factorToBase)}x)
+                          </option>
+                        ))}
                       </Select>
 
                       {/* Selling Price Input Area */}
@@ -1443,7 +1456,7 @@ export default function PosPage() {
                         onChange={(event) => {
                           const nextProd = productMap.get(event.target.value);
                           const { unitId: defaultUnitId, unitPrice: defaultPrice } =
-                            resolveDefaultSaleUnit(nextProd);
+                            resolveDefaultSaleUnit(nextProd, currencyScale);
                           updateCartLine(row.key, {
                             productId: event.target.value,
                             unitId: defaultUnitId,
@@ -1453,7 +1466,7 @@ export default function PosPage() {
                       >
                         <option value="">{t.pos.selectProductOption}</option>
                         {products.map((p) => {
-                          const defaultSale = resolveDefaultSaleUnit(p);
+                          const defaultSale = resolveDefaultSaleUnit(p, currencyScale);
                           return (
                             <option key={p.id} value={p.id}>
                               {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
@@ -2413,7 +2426,11 @@ export default function PosPage() {
                       const inCartQtyDisplay = inCartQtyRaw ? formatQuantityCue(inCartQtyRaw) : "";
                       const stockRow = branchStockMap.get(prod.id);
                       const availableRaw = stockRow
-                        ? subtractMoney(stockRow.quantityOnHand, stockRow.reservedQuantity, 4)
+                        ? formatBaseQuantity(
+                            toDecimal(stockRow.quantityOnHand).minus(
+                              toDecimal(stockRow.reservedQuantity),
+                            ),
+                          )
                         : null;
                       const availableDisplay = availableRaw
                         ? formatQuantityDisplay(availableRaw, quantityScale)
@@ -2422,7 +2439,7 @@ export default function PosPage() {
                         ? compareDecimal(availableRaw, "0") <= 0
                         : false;
                       const isLowStock = Boolean(stockRow?.isLowStock) && !isOutOfStock;
-                      const defaultSale = resolveDefaultSaleUnit(prod);
+                      const defaultSale = resolveDefaultSaleUnit(prod, currencyScale);
                       const uomCodes = [
                         prod.baseUnitCode,
                         ...(prod.unitConversions ?? []).map((c) => c.unitCode),

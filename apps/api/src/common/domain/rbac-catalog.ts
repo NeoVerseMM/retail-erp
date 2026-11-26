@@ -347,6 +347,7 @@ export interface DefaultUnitTemplate {
 export const DEFAULT_UNIT_TEMPLATES: readonly DefaultUnitTemplate[] = [
   { code: "PCS", name: "Piece", allowsDecimal: false },
   { code: "MTR", name: "Meter", allowsDecimal: true },
+  { code: "YRD", name: "Yard", allowsDecimal: true },
   { code: "ROLL", name: "Roll", allowsDecimal: false },
   { code: "BOX", name: "Box", allowsDecimal: false },
   { code: "PKT", name: "Packet", allowsDecimal: false },

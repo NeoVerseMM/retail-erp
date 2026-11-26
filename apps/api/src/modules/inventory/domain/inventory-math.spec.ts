@@ -11,19 +11,22 @@ import {
 } from "./inventory-math.js";
 
 describe("inventory-math domain rules", () => {
-  it("enforces unit fractional rules on quantities (OBD-03)", () => {
-    expect(parsePositiveUnitQuantity("5", false).toFixed(1)).toBe("5.0");
-    expect(parsePositiveUnitQuantity("5.0", false).toFixed(1)).toBe("5.0");
-    expect(parsePositiveUnitQuantity("2.5", true).toFixed(1)).toBe("2.5");
+  it("enforces unit fractional rules on quantities (ADR-0018)", () => {
+    expect(parsePositiveUnitQuantity("5", false).toFixed(4)).toBe("5.0000");
+    expect(parsePositiveUnitQuantity("5.0000", false).toFixed(4)).toBe("5.0000");
+    expect(parsePositiveUnitQuantity("2.5", true).toFixed(4)).toBe("2.5000");
+    expect(parsePositiveUnitQuantity("3.1234", true).toFixed(4)).toBe("3.1234");
 
     expect(() => parsePositiveUnitQuantity("1.5", false)).toThrow(ValidationDomainError);
     expect(() => parseSignedUnitQuantity("-1.2", false)).toThrow(ValidationDomainError);
     expect(() => parseSignedUnitQuantity("0", true)).toThrow(ValidationDomainError);
-    expect(() => parsePositiveUnitQuantity("1.12", true)).toThrow(ValidationDomainError);
+    expect(() => parsePositiveUnitQuantity("1.12345", true)).toThrow(ValidationDomainError);
   });
 
-  it("converts purchase/sale units to base quantities and base unit costs", () => {
-    expect(convertToBaseQuantity("2", "90.0").toFixed(1)).toBe("180.0");
+  it("converts purchase/sale units to exact base quantities and base unit costs", () => {
+    expect(convertToBaseQuantity("2", "90.0").toString()).toBe("180");
+    expect(convertToBaseQuantity("3.25", "0.9144").toString()).toBe("2.9718");
+    expect(convertToBaseQuantity("0.1255", "0.9144").toString()).toBe("0.1147572");
     expect(calculateBaseUnitCostFromPurchaseUnit("49500.00", "90.0").toFixed(4)).toBe("550.0000");
   });
 
@@ -58,13 +61,17 @@ describe("inventory-math domain rules", () => {
   });
 
   it("rejects negative resulting stock when allowNegativeStock is false", () => {
-    expect(ensureNonNegativeBalance("10.0", "-4.0", false)).toBe("6.0");
-    expect(() => ensureNonNegativeBalance("3.0", "-4.0", false)).toThrow(ValidationDomainError);
-    expect(() => ensureNonNegativeBalance("10.0", "-8.0", false, "3.0")).toThrow(
+    expect(ensureNonNegativeBalance("10.0000", "-4.0000", false)).toBe("6.0000");
+    expect(() => ensureNonNegativeBalance("3.0000", "-4.0000", false)).toThrow(
       ValidationDomainError,
     );
-    expect(ensureNonNegativeBalance("10.0", "-7.0", false, "3.0")).toBe("3.0");
-    expect(ensureNonNegativeBalance("3.0", "-4.0", true)).toBe("-1.0");
+    expect(() => ensureNonNegativeBalance("10.0000", "-8.0000", false, "3.0000")).toThrow(
+      ValidationDomainError,
+    );
+    expect(ensureNonNegativeBalance("10.0000", "-7.0000", false, "3.0000")).toBe("3.0000");
+    expect(ensureNonNegativeBalance("3.0000", "-4.0000", true)).toBe("-1.0000");
+    expect(ensureNonNegativeBalance("100.0000", "-2.9718", false)).toBe("97.0282");
+    expect(ensureNonNegativeBalance("97.0282", "-0.1147572", false)).toBe("96.9134428");
   });
 
   it("recalculates Weighted Average Cost on purchase returns across partial, zero-remaining, and floor cases", () => {

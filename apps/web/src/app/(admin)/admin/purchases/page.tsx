@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   compareDecimal,
   generateSafeUuid,
+  QUANTITY_SCALE,
   subtractMoney,
   sumMoney,
 } from "@retail-erp/shared-utils";
@@ -24,6 +25,7 @@ import {
   FilterToolbar,
   MetricStrip,
   PageHeader,
+  QuantityDisplay,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -42,6 +44,7 @@ import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
+  formatConversionFactorDisplay,
   formatMoneyDisplay,
   formatQuantityDisplay,
 } from "@/lib/money";
@@ -1561,19 +1564,19 @@ export default function PurchasesPage() {
                           </td>
                           <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
                             {item.unitCode} (×{" "}
-                            {formatQuantityDisplay(item.conversionFactor, quantityScale)})
+                            {formatConversionFactorDisplay(item.conversionFactor)})
                           </td>
                           <td
                             data-label="Ordered"
                             className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                           >
-                            {formatQuantityDisplay(item.orderedQuantity, quantityScale)}
+                            <QuantityDisplay value={item.orderedQuantity} scale={quantityScale} />
                           </td>
                           <td
                             data-label="Received"
                             className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                           >
-                            {formatQuantityDisplay(item.receivedQuantity, quantityScale)}
+                            <QuantityDisplay value={item.receivedQuantity} scale={quantityScale} />
                           </td>
                           <td
                             data-label="Unit Cost"
@@ -2054,7 +2057,7 @@ export default function PurchasesPage() {
                           const remaining = subtractMoney(
                             item.receivedQuantity,
                             item.returnedQuantity,
-                            1,
+                            QUANTITY_SCALE,
                           );
                           return (
                             <div
@@ -2066,13 +2069,17 @@ export default function PurchasesPage() {
                                   <span className="font-mono">{item.sku}</span> — {item.productName}
                                 </p>
                                 <p className="text-[var(--text-muted)]">
-                                  Returnable: {formatQuantityDisplay(remaining, quantityScale)}{" "}
-                                  {item.unitCode}
+                                  Returnable:{" "}
+                                  <QuantityDisplay
+                                    value={remaining}
+                                    scale={quantityScale}
+                                    unitCode={item.unitCode}
+                                  />
                                 </p>
                               </div>
                               <Input
                                 aria-label={`Return quantity for ${item.sku}`}
-                                placeholder="0.0"
+                                placeholder="0"
                                 value={returnInputs[item.id] ?? ""}
                                 onChange={(event) =>
                                   setReturnInputs((prev) => ({

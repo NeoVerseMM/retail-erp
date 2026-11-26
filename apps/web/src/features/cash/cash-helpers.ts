@@ -292,7 +292,7 @@ export async function computeSalesReturnItemsHashBrowser(
   const canonical = [...items]
     .map((item) => ({
       invoiceItemId: item.invoiceItemId,
-      quantity: toDecimal(item.quantity).toFixed(1),
+      quantity: toDecimal(item.quantity).toFixed(4),
     }))
     .sort((a, b) => a.invoiceItemId.localeCompare(b.invoiceItemId));
   return sha256HexUtf8(JSON.stringify(canonical));

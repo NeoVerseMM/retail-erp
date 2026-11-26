@@ -86,6 +86,28 @@ describe("sales-calculator domain rules", () => {
             descriptionSnapshot: "Wire",
             unitAllowsDecimal: true,
             conversionFactor: "1.0",
+            quantity: "1.12345",
+            catalogUnitPrice: "1000.00",
+            productTaxRate: "0.00",
+            isTaxExempt: false,
+          },
+        ],
+        tenantDefaultTaxRate: "0.00",
+        callerMaxDiscountPercent: "5.00",
+      }),
+    ).toThrow(ValidationDomainError);
+
+    expect(() =>
+      calculateCartTotals({
+        branchId: BRANCH_ID,
+        customerId: CUSTOMER_ID,
+        items: [
+          {
+            productId: PROD_A,
+            unitId: UNIT_MTR,
+            descriptionSnapshot: "Wire",
+            unitAllowsDecimal: true,
+            conversionFactor: "0.9144123",
             quantity: "1.25",
             catalogUnitPrice: "1000.00",
             productTaxRate: "0.00",
@@ -255,5 +277,49 @@ describe("sales-calculator domain rules", () => {
 
     expect(result.effectiveDiscountPercent).toBe("5.00");
     expect(result.requiresDiscountOverride).toBe(true);
+  });
+
+  it("preserves exact Yard-to-Meter base quantities (0.9144) and applies MMK whole-kyat currency rounding cleanly", () => {
+    const res = calculateCartTotals({
+      branchId: BRANCH_ID,
+      customerId: CUSTOMER_ID,
+      items: [
+        {
+          productId: PROD_A,
+          unitId: UNIT_MTR,
+          descriptionSnapshot: "Wire 2.5mm (Yard)",
+          unitAllowsDecimal: true,
+          conversionFactor: "0.914400",
+          quantity: "3.25",
+          catalogUnitPrice: "1350.00",
+          productTaxRate: "0.00",
+          isTaxExempt: true,
+        },
+        {
+          productId: PROD_A,
+          unitId: UNIT_MTR,
+          descriptionSnapshot: "Wire 2.5mm (Short Cut)",
+          unitAllowsDecimal: true,
+          conversionFactor: "0.914400",
+          quantity: "0.1255",
+          catalogUnitPrice: "1000.00",
+          productTaxRate: "0.00",
+          isTaxExempt: true,
+        },
+      ],
+      tenantDefaultTaxRate: "0.00",
+      callerMaxDiscountPercent: "5.00",
+      currencyScale: 0,
+    });
+
+    expect(res.lines[0]?.quantity).toBe("3.2500");
+    expect(res.lines[0]?.conversionFactor).toBe("0.914400");
+    expect(res.lines[0]?.baseQuantity).toBe("2.9718");
+    // 3.25 * 1350 = 4387.5 -> 4388.00 whole kyat
+    expect(res.lines[0]?.lineSubtotal).toBe("4388.00");
+    expect(res.lines[1]?.baseQuantity).toBe("0.1147572");
+    // 0.1255 * 1000 = 125.5 -> 126.00 whole kyat
+    expect(res.lines[1]?.lineSubtotal).toBe("126.00");
+    expect(res.grandTotal).toBe("4514.00");
   });
 });

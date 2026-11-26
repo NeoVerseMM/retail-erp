@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { formatBaseQuantity, toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   IDEMPOTENCY_PORT,
@@ -48,6 +49,10 @@ export interface StockAdjustmentResponsePayload {
   readonly productNameSecondary: string | null;
   readonly adjustmentNumber: string;
   readonly reasonCode: StockAdjustmentReasonValue;
+  readonly unitId: string | null;
+  readonly unitCode: string | null;
+  readonly enteredQuantity: string | null;
+  readonly conversionFactor: string | null;
   readonly quantityDelta: string;
   readonly unitCost: string | null;
   readonly notes: string | null;
@@ -70,6 +75,10 @@ function serializeAdjustment(record: StockAdjustmentRecord): StockAdjustmentResp
     productNameSecondary: record.productNameSecondary,
     adjustmentNumber: record.adjustmentNumber,
     reasonCode: record.reasonCode,
+    unitId: record.unitId,
+    unitCode: record.unitCode,
+    enteredQuantity: record.enteredQuantity,
+    conversionFactor: record.conversionFactor,
     quantityDelta: record.quantityDelta,
     unitCost: record.unitCost,
     notes: record.notes,
@@ -249,6 +258,9 @@ export class InventoryService {
           }
 
           const adjustmentId = uuidv7();
+          const normalizedBaseDelta = formatBaseQuantity(baseQtyDelta);
+          const normalizedEnteredQty = unitQtyDelta.toFixed(4);
+          const normalizedFactor = toDecimal(unitResolution.factorToBase).toFixed(6);
 
           // Lock inventory -> products inside InventoryFacade BEFORE acquiring number_sequences lock
           const movementResult = await this.inventoryFacade.applyStockMovementInCurrentTx({
@@ -256,7 +268,7 @@ export class InventoryService {
             branchId: input.branchId,
             productId: input.productId,
             movementType: input.reasonCode === "OPENING" ? "OPENING_BALANCE" : "ADJUSTMENT",
-            quantityDelta: baseQtyDelta.toFixed(1),
+            quantityDelta: normalizedBaseDelta,
             unitCost: baseUnitCost ?? "0.0000",
             updateWac: isInbound,
             referenceType: "STOCK_ADJUSTMENT",
@@ -275,9 +287,12 @@ export class InventoryService {
             tenantId: principal.tenantId,
             branchId: input.branchId,
             productId: input.productId,
+            unitId: unitResolution.selectedUnitId,
             adjustmentNumber,
             reasonCode: input.reasonCode,
-            quantityDelta: baseQtyDelta.toFixed(1),
+            enteredQuantity: normalizedEnteredQty,
+            conversionFactor: normalizedFactor,
+            quantityDelta: normalizedBaseDelta,
             unitCost: baseUnitCost,
             notes: input.notes?.trim() ? input.notes.trim() : null,
             approvedById: principal.actorId,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
-import { calculateSalesReturn, type ReturnableInvoiceSnapshot } from "./sales-return-calculator.js";
+import {
+  calculateSalesReturn,
+  computeSalesReturnItemsHash,
+  type ReturnableInvoiceSnapshot,
+} from "./sales-return-calculator.js";
 
 function makeInvoice(overrides?: Partial<ReturnableInvoiceSnapshot>): ReturnableInvoiceSnapshot {
   return {
@@ -118,5 +122,9 @@ describe("sales-return-calculator domain rules", () => {
         settlementType: "CASH_REFUND",
       }),
     ).toThrow(ValidationDomainError);
+
+    expect(computeSalesReturnItemsHash([{ invoiceItemId: "item-1", quantity: "3.25" }])).toBe(
+      computeSalesReturnItemsHash([{ invoiceItemId: "item-1", quantity: "3.2500" }]),
+    );
   });
 });

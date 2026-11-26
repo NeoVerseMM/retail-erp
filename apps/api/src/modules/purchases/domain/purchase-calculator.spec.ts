@@ -40,7 +40,7 @@ describe("purchase-calculator domain rules", () => {
     expect(draft.taxTotal).toBe("0.00");
     expect(draft.totalAmount).toBe("110000.00");
     expect(draft.outstandingAmount).toBe("110000.00");
-    expect(draft.lines[0]?.baseQuantity).toBe("180.0");
+    expect(draft.lines[0]?.baseQuantity).toBe("180.0000");
 
     expect(() =>
       calculatePurchaseDraft([
@@ -55,19 +55,36 @@ describe("purchase-calculator domain rules", () => {
       ]),
     ).toThrow(ValidationDomainError);
 
-    // Rejects >2dp unitCost and >1dp quantity
+    // Rejects >2dp unitCost and >4dp quantity
     expect(() =>
       calculatePurchaseDraft([
         {
           productId: "p2",
           unitId: "u-pcs",
           unitAllowsDecimal: true,
-          orderedQuantity: "1.25",
+          orderedQuantity: "1.12345",
           conversionFactor: "1.0",
           unitCost: "1500.00",
         },
       ]),
     ).toThrow(ValidationDomainError);
+
+    const yardDraft = calculatePurchaseDraft(
+      [
+        {
+          productId: "p1",
+          unitId: "u-yard",
+          unitAllowsDecimal: true,
+          orderedQuantity: "3.25",
+          conversionFactor: "0.9144",
+          unitCost: "1350.00",
+        },
+      ],
+      undefined,
+      0,
+    );
+    expect(yardDraft.lines[0]?.baseQuantity).toBe("2.9718");
+    expect(yardDraft.totalAmount).toBe("4388.00");
 
     expect(() =>
       calculatePurchaseDraft([
@@ -112,8 +129,8 @@ describe("purchase-calculator domain rules", () => {
     ]);
     expect(partial.nextStatus).toBe("PARTIALLY_RECEIVED");
     expect(partial.instructions[0]).toMatchObject({
-      nextReceivedQuantity: "1.0",
-      incomingBaseQuantity: "90.0",
+      nextReceivedQuantity: "1.0000",
+      incomingBaseQuantity: "90.0000",
       incomingBaseUnitCost: "550.0000",
     });
 
@@ -134,7 +151,7 @@ describe("purchase-calculator domain rules", () => {
       items: [{ ...poState.items[0]!, receivedQuantity: "1.0" }],
     });
     expect(remainingFull.nextStatus).toBe("RECEIVED");
-    expect(remainingFull.instructions[0]?.incomingBaseQuantity).toBe("90.0");
+    expect(remainingFull.instructions[0]?.incomingBaseQuantity).toBe("90.0000");
   });
 
   it("validates supplier payments and prevents overpayments or payments on cancelled POs", () => {
@@ -266,7 +283,7 @@ describe("purchase-calculator domain rules", () => {
     expect(returnPlan.nextPurchaseReturnedAmount).toBe("49500.00");
     expect(returnPlan.nextPurchaseCreditedAmount).toBe("49000.00");
     expect(returnPlan.nextPurchaseOutstandingAmount).toBe("0.00");
-    expect(returnPlan.lines[0]?.baseQuantity).toBe("90.0");
+    expect(returnPlan.lines[0]?.baseQuantity).toBe("90.0000");
     expect(returnPlan.lines[0]?.baseUnitCost).toBe("550.0000");
     expect(returnPlan.invoiceCreditUpdate).toEqual({
       supplierInvoiceId: "sinv-open",

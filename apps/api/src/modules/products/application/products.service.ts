@@ -1,8 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  CONVERSION_FACTOR_SCALE,
+  QUANTITY_SCALE,
   compareDecimal,
   normalizeBilingualText,
   normalizeOptionalBilingualText,
+  roundConversionFactor,
   roundMoney,
   roundQuantity,
   toDecimal,
@@ -57,16 +60,16 @@ function normalizeMoney2(raw: string, fieldName: string): string {
   }
 }
 
-function normalizeQuantity1(raw: string, fieldName: string): string {
+function normalizeQuantity4(raw: string, fieldName: string): string {
   try {
     const decimal = toDecimal(raw);
     if (!decimal.isFinite() || decimal.isNegative()) {
       throw new Error("negative");
     }
-    const rounded = roundQuantity(decimal, 1);
+    const rounded = roundQuantity(decimal, QUANTITY_SCALE);
     if (!decimal.equals(toDecimal(rounded))) {
       throw new ValidationDomainError(
-        `${fieldName} cannot have more than 1 fractional digit.`,
+        `${fieldName} cannot have more than ${QUANTITY_SCALE} fractional digits.`,
         "INVALID_QUANTITY",
       );
     }
@@ -148,7 +151,7 @@ export class ProductsService {
     const taxRate = input.taxRate !== undefined ? normalizeTaxRate(input.taxRate) : "0.00";
     const reorderLevel =
       input.reorderLevel !== undefined
-        ? normalizeQuantity1(input.reorderLevel, "reorderLevel")
+        ? normalizeQuantity4(input.reorderLevel, "reorderLevel")
         : "0.0";
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
@@ -285,7 +288,7 @@ export class ProductsService {
           ...(patch.taxRate !== undefined ? { taxRate: normalizeTaxRate(patch.taxRate) } : {}),
           ...(patch.isTaxExempt !== undefined ? { isTaxExempt: patch.isTaxExempt } : {}),
           ...(patch.reorderLevel !== undefined
-            ? { reorderLevel: normalizeQuantity1(patch.reorderLevel, "reorderLevel") }
+            ? { reorderLevel: normalizeQuantity4(patch.reorderLevel, "reorderLevel") }
             : {}),
           ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
           ...(nextArchivedAt !== undefined ? { archivedAt: nextArchivedAt } : {}),
@@ -361,10 +364,10 @@ export class ProductsService {
         let factorString: string;
         try {
           const factorDec = toDecimal(entry.factorToBase);
-          factorString = roundQuantity(factorDec, 1);
+          factorString = roundConversionFactor(factorDec, CONVERSION_FACTOR_SCALE);
           if (!factorDec.equals(toDecimal(factorString))) {
             throw new ValidationDomainError(
-              `conversions[${idx}].factorToBase cannot have more than 1 fractional digit.`,
+              `conversions[${idx}].factorToBase cannot have more than ${CONVERSION_FACTOR_SCALE} fractional digits.`,
               "INVALID_CONVERSION_FACTOR",
             );
           }

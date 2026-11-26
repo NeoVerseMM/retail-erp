@@ -8,14 +8,20 @@ import { Decimal } from "decimal.js";
 export type DecimalInput = string | Decimal;
 
 export const MONEY_SCALE = 2;
-export const QUANTITY_SCALE = 1;
+export const QUANTITY_SCALE = 4;
+export const CONVERSION_FACTOR_SCALE = 6;
+export const BASE_QUANTITY_SCALE = 10;
+export const DEFAULT_QUANTITY_DISPLAY_SCALE = 2;
 export const WAC_COST_SCALE = 4;
 export const PERCENT_SCALE = 2;
 
 export const MONEY_INPUT_PATTERN = /^\d+(\.\d{1,2})?$/;
 export const SIGNED_MONEY_INPUT_PATTERN = /^-?\d+(\.\d{1,2})?$/;
-export const QUANTITY_INPUT_PATTERN = /^\d+(\.\d{1})?$/;
-export const SIGNED_QUANTITY_INPUT_PATTERN = /^-?\d+(\.\d{1})?$/;
+export const QUANTITY_INPUT_PATTERN = /^\d+(\.\d{1,4})?$/;
+export const SIGNED_QUANTITY_INPUT_PATTERN = /^-?\d+(\.\d{1,4})?$/;
+export const CONVERSION_FACTOR_INPUT_PATTERN = /^\d+(\.\d{1,6})?$/;
+export const BASE_QUANTITY_INPUT_PATTERN = /^\d+(\.\d{1,10})?$/;
+export const SIGNED_BASE_QUANTITY_INPUT_PATTERN = /^-?\d+(\.\d{1,10})?$/;
 export const COST_INPUT_PATTERN = /^\d+(\.\d{1,4})?$/;
 export const PERCENT_INPUT_PATTERN = /^\d+(\.\d{1,2})?$/;
 
@@ -47,7 +53,7 @@ export function toDecimal(value: DecimalInput): Decimal {
 }
 
 function assertValidScale(scale: number): void {
-  if (!Number.isInteger(scale) || scale < 0 || scale > 8) {
+  if (!Number.isInteger(scale) || scale < 0 || scale > 12) {
     throw new RangeError(`Invalid decimal scale: ${scale}.`);
   }
 }
@@ -86,10 +92,121 @@ export function roundMoney(value: DecimalInput, scale = MONEY_SCALE): string {
 }
 
 /**
- * Formats a stock quantity or conversion factor using 1 decimal place by default (ADR-0014).
+ * Formats an entered stock quantity using 4 decimal places by default (ADR-0018).
  */
 export function roundQuantity(value: DecimalInput, scale = QUANTITY_SCALE): string {
   return roundMoney(value, scale);
+}
+
+/**
+ * Formats a unit conversion factor using 6 decimal places by default (ADR-0018).
+ */
+export function roundConversionFactor(
+  value: DecimalInput,
+  scale = CONVERSION_FACTOR_SCALE,
+): string {
+  return roundMoney(value, scale);
+}
+
+/**
+ * Formats a normalized base-unit quantity using 10 decimal places by default (ADR-0018).
+ */
+export function roundBaseQuantity(value: DecimalInput, scale = BASE_QUANTITY_SCALE): string {
+  return roundMoney(value, scale);
+}
+
+/**
+ * Converts an entered transaction quantity into exact normalized base quantity at 10-dp closure
+ * (4 dp entered qty * 6 dp conversion factor <= 10 dp with zero rounding drift).
+ */
+export function convertToExactBaseQuantity(
+  quantity: DecimalInput,
+  factorToBase: DecimalInput,
+): Decimal {
+  const qty = toDecimal(quantity);
+  const factor = toDecimal(factorToBase);
+  if (factor.lte(0)) {
+    throw new RangeError("Conversion factor must be strictly positive.");
+  }
+  return qty.times(factor).toDecimalPlaces(BASE_QUANTITY_SCALE, Decimal.ROUND_HALF_UP);
+}
+
+/**
+ * Formats a normalized base quantity preserving all significant precision up to `maxScale` (10),
+ * keeping at least `minScale` (4) fractional digits and trimming insignificant zeros beyond `minScale`.
+ */
+export function formatBaseQuantity(
+  value: DecimalInput,
+  minScale = QUANTITY_SCALE,
+  maxScale = BASE_QUANTITY_SCALE,
+): string {
+  assertValidScale(minScale);
+  assertValidScale(maxScale);
+  if (minScale > maxScale) {
+    throw new RangeError(`minScale (${minScale}) cannot exceed maxScale (${maxScale}).`);
+  }
+  const fixedMax = toDecimal(value)
+    .toDecimalPlaces(maxScale, Decimal.ROUND_HALF_UP)
+    .toFixed(maxScale);
+  if (maxScale === minScale) {
+    return fixedMax;
+  }
+  const dotIndex = fixedMax.indexOf(".");
+  if (dotIndex < 0) {
+    return fixedMax;
+  }
+  const head = fixedMax.slice(0, dotIndex + 1 + minScale);
+  const tail = fixedMax.slice(dotIndex + 1 + minScale).replace(/0+$/, "");
+  const combined = `${head}${tail}`;
+  return /^-0(\.0+)?$/.test(combined) ? combined.slice(1) : combined;
+}
+
+/**
+ * Trims insignificant trailing decimal zeros without altering the mathematical value.
+ */
+export function trimTrailingDecimalZeros(value: DecimalInput): string {
+  const str = toDecimal(value).toFixed();
+  if (!str.includes(".")) {
+    return str === "-0" ? "0" : str;
+  }
+  const trimmed = str.replace(/0+$/, "").replace(/\.$/, "");
+  return trimmed === "-0" || trimmed === "" ? "0" : trimmed;
+}
+
+/**
+ * Returns true if the stored value differs from its rounded UI display value at `displayScale`.
+ */
+export function hasPrecisionBeyondDisplayScale(
+  value: DecimalInput,
+  displayScale = DEFAULT_QUANTITY_DISPLAY_SCALE,
+): boolean {
+  const clampedScale =
+    Number.isInteger(displayScale) && displayScale >= 0 && displayScale <= QUANTITY_SCALE
+      ? displayScale
+      : DEFAULT_QUANTITY_DISPLAY_SCALE;
+  const dec = toDecimal(value);
+  const displayed = toDecimal(roundMoney(dec, clampedScale));
+  return !dec.equals(displayed);
+}
+
+/**
+ * Clamps a tenant currencyScale into the canonical monetary storage range [0, MONEY_SCALE].
+ */
+export function normalizeCurrencyScale(currencyScale = MONEY_SCALE): number {
+  if (!Number.isInteger(currencyScale)) {
+    return MONEY_SCALE;
+  }
+  return Math.max(0, Math.min(MONEY_SCALE, currencyScale));
+}
+
+/**
+ * Rounds a monetary transaction amount according to tenant `currencyScale` (e.g. 0 for MMK whole-kyat)
+ * while returning canonical 2-dp string representation for DECIMAL(18, 2) storage.
+ */
+export function roundMoneyForCurrency(value: DecimalInput, currencyScale = MONEY_SCALE): string {
+  const targetScale = normalizeCurrencyScale(currencyScale);
+  const roundedAtCurrency = toDecimal(value).toDecimalPlaces(targetScale, Decimal.ROUND_HALF_UP);
+  return roundedAtCurrency.toFixed(MONEY_SCALE);
 }
 
 /**

@@ -1,8 +1,8 @@
 import {
   addMoney,
   MONEY_SCALE,
-  multiplyMoney,
   QUANTITY_SCALE,
+  roundMoneyForCurrency,
   subtractMoney,
   toDecimal,
 } from "@retail-erp/shared-utils";
@@ -101,6 +101,7 @@ export function resolveProductUnitPrice(
       }
     | undefined,
   selectedUnitId: string,
+  currencyScale = MONEY_SCALE,
 ): string {
   if (!product) {
     return "";
@@ -115,7 +116,10 @@ export function resolveProductUnitPrice(
       return conversion.defaultUnitPrice.trim();
     }
     try {
-      return multiplyMoney(product.defaultSellingPrice, conversion.factorToBase, MONEY_SCALE);
+      return roundMoneyForCurrency(
+        toDecimal(product.defaultSellingPrice).times(conversion.factorToBase),
+        currencyScale,
+      );
     } catch {
       return product.defaultSellingPrice;
     }
@@ -142,6 +146,7 @@ export function resolveDefaultSaleUnit(
         }>;
       }
     | undefined,
+  currencyScale = MONEY_SCALE,
 ): { readonly unitId: string; readonly unitCode: string; readonly unitPrice: string } {
   if (!product) {
     return { unitId: "", unitCode: "", unitPrice: "" };
@@ -149,6 +154,6 @@ export function resolveDefaultSaleUnit(
   const defaultConversion = product.unitConversions?.find((c) => c.isDefaultSaleUnit);
   const unitId = defaultConversion?.unitId ?? product.baseUnitId;
   const unitCode = defaultConversion?.unitCode ?? product.baseUnitCode;
-  const unitPrice = resolveProductUnitPrice(product, unitId);
+  const unitPrice = resolveProductUnitPrice(product, unitId, currencyScale);
   return { unitId, unitCode, unitPrice };
 }

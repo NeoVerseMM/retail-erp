@@ -1,10 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import {
-  addMoney,
   compareDecimal,
+  formatBaseQuantity,
   formatInvoiceDescriptionSnapshot,
-  multiplyMoney,
   roundMoney,
+  roundMoneyForCurrency,
   subtractMoney,
   toDecimal,
 } from "@retail-erp/shared-utils";
@@ -139,9 +139,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         unitId: item.unitId,
         unitCode: item.unit.code,
         unitAllowsDecimal: item.unit.allowsDecimal,
-        quantity: item.quantity.toFixed(1),
-        conversionFactor: item.conversionFactor.toFixed(1),
-        baseQuantity: item.baseQuantity.toFixed(1),
+        quantity: item.quantity.toFixed(4),
+        conversionFactor: item.conversionFactor.toFixed(6),
+        baseQuantity: formatBaseQuantity(item.baseQuantity.toString()),
         catalogUnitPrice: item.catalogUnitPrice.toFixed(2),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
         discountAmount: item.discountAmount.toFixed(2),
@@ -218,6 +218,13 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly items: ReadonlyArray<{ readonly productId: string; readonly unitId?: string }>;
   }): Promise<CartResolutionContext> {
     const tx = this.unitOfWork.getActiveTransaction();
+
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenant = await platformClient.tenant.findUnique({
+      where: { id: input.tenantId },
+      select: { currencyScale: true },
+    });
+    const currencyScale = tenant?.currencyScale ?? 2;
 
     const branch = await tx.branch.findUnique({
       where: { id: input.branchId },
@@ -331,8 +338,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
 
       const invRow = product.inventoryBalances[0];
       const availableBranchStock = invRow
-        ? invRow.quantityOnHand.minus(invRow.reservedQuantity).toFixed(1)
-        : "0.0";
+        ? formatBaseQuantity(invRow.quantityOnHand.minus(invRow.reservedQuantity).toString())
+        : "0.0000";
 
       const bilingualSnapshot = formatInvoiceDescriptionSnapshot(
         product.name,
@@ -347,8 +354,11 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           unitCode: product.baseUnit.code,
           descriptionSnapshot: bilingualSnapshot,
           unitAllowsDecimal: product.baseUnit.allowsDecimal,
-          conversionFactor: "1.0",
-          catalogUnitPrice: product.defaultSellingPrice.toFixed(2),
+          conversionFactor: "1.000000",
+          catalogUnitPrice: roundMoneyForCurrency(
+            product.defaultSellingPrice.toFixed(2),
+            currencyScale,
+          ),
           productTaxRate: product.taxRate.toFixed(2),
           isTaxExempt: product.isTaxExempt,
           availableBranchStock,
@@ -363,10 +373,13 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         );
       }
 
-      const factor = conversion.factorToBase.toFixed(1);
+      const factor = conversion.factorToBase.toFixed(6);
       const catalogUnitPrice = conversion.defaultUnitPrice
-        ? conversion.defaultUnitPrice.toFixed(2)
-        : multiplyMoney(product.defaultSellingPrice.toFixed(2), factor, 2);
+        ? roundMoneyForCurrency(conversion.defaultUnitPrice.toFixed(2), currencyScale)
+        : roundMoneyForCurrency(
+            toDecimal(product.defaultSellingPrice.toFixed(2)).times(factor),
+            currencyScale,
+          );
 
       return {
         productId: product.id,
@@ -394,6 +407,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       customerCreditLimit: customer.creditLimit ? customer.creditLimit.toFixed(2) : null,
       customerOpenArBalance,
       tenantDefaultTaxRate,
+      currencyScale,
       requireManagerPinForOverride,
       allowNegativeStock,
       lines,
@@ -818,7 +832,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         productId: item.productId,
         unitId: item.unitId,
         descriptionSnapshot: item.descriptionSnapshot,
-        quantity: item.quantity.toFixed(1),
+        quantity: item.quantity.toFixed(4),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
       })),
       discount: discount
@@ -1142,8 +1156,11 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     const qtyByProduct = new Map<string, string>();
     for (const item of itemRows) {
       if (!item.productId) continue;
-      const prev = qtyByProduct.get(item.productId) ?? "0.0";
-      qtyByProduct.set(item.productId, addMoney(prev, item.baseQuantity.toFixed(1), 1));
+      const prev = qtyByProduct.get(item.productId) ?? "0.0000";
+      qtyByProduct.set(
+        item.productId,
+        formatBaseQuantity(toDecimal(prev).plus(toDecimal(item.baseQuantity.toString()))),
+      );
     }
 
     const restockItems = [...qtyByProduct.entries()]
@@ -1292,6 +1309,11 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       return null;
     }
 
+    const tenant = await this.unitOfWork.getPlatformClient().tenant.findUnique({
+      where: { id: tenantId },
+      select: { currencyScale: true },
+    });
+
     const customer = await tx.customer.findUniqueOrThrow({
       where: { id: header.customer_id },
       select: { isWalkIn: true },
@@ -1322,6 +1344,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       customerId: header.customer_id,
       customerIsWalkIn: customer.isWalkIn,
       sourceType: header.source_type,
+      currencyScale: tenant?.currencyScale ?? 2,
       status: header.status,
       grandTotal: new Prisma.Decimal(header.grand_total).toFixed(2),
       paidTotal: new Prisma.Decimal(header.paid_total).toFixed(2),
@@ -1335,15 +1358,17 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           productId: item.productId,
           unitId: item.unitId,
           unitAllowsDecimal: item.unit.allowsDecimal,
-          quantity: item.quantity.toFixed(1),
-          conversionFactor: item.conversionFactor.toFixed(1),
-          baseQuantity: item.baseQuantity.toFixed(1),
+          quantity: item.quantity.toFixed(4),
+          conversionFactor: item.conversionFactor.toFixed(6),
+          baseQuantity: formatBaseQuantity(item.baseQuantity.toString()),
           actualUnitPrice: item.actualUnitPrice.toFixed(2),
           discountAmount: item.discountAmount.toFixed(2),
           taxAmount: item.taxAmount.toFixed(2),
           lineTotal: item.lineTotal.toFixed(2),
-          alreadyReturnedQuantity: (ret?.quantity ?? new Prisma.Decimal(0)).toFixed(1),
-          alreadyReturnedBaseQuantity: (ret?.baseQuantity ?? new Prisma.Decimal(0)).toFixed(1),
+          alreadyReturnedQuantity: (ret?.quantity ?? new Prisma.Decimal(0)).toFixed(4),
+          alreadyReturnedBaseQuantity: formatBaseQuantity(
+            (ret?.baseQuantity ?? new Prisma.Decimal(0)).toString(),
+          ),
           alreadyReturnedDiscount: (ret?.discountRefundAmount ?? new Prisma.Decimal(0)).toFixed(2),
           alreadyReturnedTax: (ret?.taxRefundAmount ?? new Prisma.Decimal(0)).toFixed(2),
           alreadyReturnedLineTotal: (ret?.lineTotal ?? new Prisma.Decimal(0)).toFixed(2),
@@ -1486,6 +1511,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       where: { id: input.tenantId },
       select: { currencyScale: true },
     });
+    const currencyScale = tenant?.currencyScale ?? 2;
+
     const branch = await tx.branch.findUnique({
       where: { id: input.branchId },
       select: { id: true, isActive: true },
@@ -1563,7 +1590,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     const unitById = new Map(units.map((u) => [u.id, u]));
     const productById = new Map(products.map((p) => [p.id, p]));
     const convByKey = new Map(
-      conversions.map((c) => [`${c.productId}:${c.unitId}`, c.factorToBase.toFixed(1)]),
+      conversions.map((c) => [`${c.productId}:${c.unitId}`, c.factorToBase.toFixed(6)]),
     );
 
     const resolvedLines = input.items.map((item, idx) => {
@@ -1581,7 +1608,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           productName: null,
           unitId: unit.id,
           unitAllowsDecimal: unit.allowsDecimal,
-          conversionFactor: "1.0",
+          conversionFactor: "1.000000",
         };
       }
 
@@ -1595,8 +1622,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
 
       const conversionFactor =
         item.unitId === product.baseUnitId
-          ? "1.0"
-          : (convByKey.get(`${product.id}:${item.unitId}`) ?? "1.0");
+          ? "1.000000"
+          : (convByKey.get(`${product.id}:${item.unitId}`) ?? "1.000000");
 
       return {
         productId: product.id,
@@ -1608,7 +1635,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     });
 
     return {
-      currencyScale: tenant?.currencyScale ?? 2,
+      currencyScale,
       tenantDefaultTaxRate,
       customerIsWalkIn: customer.isWalkIn,
       resolvedLines,
@@ -1873,9 +1900,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         productId: item.productId,
         unitId: item.unitId,
         unitCode: item.unit.code,
-        quantity: item.quantity.toFixed(1),
-        conversionFactor: item.conversionFactor.toFixed(1),
-        baseQuantity: item.baseQuantity.toFixed(1),
+        quantity: item.quantity.toFixed(4),
+        conversionFactor: item.conversionFactor.toFixed(6),
+        baseQuantity: formatBaseQuantity(item.baseQuantity.toString()),
         unitPrice: item.unitPrice.toFixed(2),
         discountRefundAmount: item.discountRefundAmount.toFixed(2),
         taxRefundAmount: item.taxRefundAmount.toFixed(2),

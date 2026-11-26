@@ -81,10 +81,10 @@ export class CommercialCartLineDto {
   @IsUUID()
   readonly unitId?: string;
 
-  @ApiProperty({ example: "5.0" })
+  @ApiProperty({ example: "5.0000" })
   @IsString()
   @Matches(QUANTITY_PATTERN, {
-    message: "quantity must be a non-negative decimal with up to 1 fractional digit.",
+    message: "quantity must be a non-negative decimal with up to 4 fractional digits.",
   })
   readonly quantity!: string;
 
@@ -170,10 +170,10 @@ export class CreateHistoricalInvoiceItemDto {
   @IsUUID()
   readonly unitId!: string;
 
-  @ApiProperty({ example: "5.0" })
+  @ApiProperty({ example: "5.0000" })
   @IsString()
   @Matches(QUANTITY_PATTERN, {
-    message: "quantity must be a positive decimal with up to 1 fractional digit.",
+    message: "quantity must be a positive decimal with up to 4 fractional digits.",
   })
   readonly quantity!: string;
 
@@ -365,10 +365,10 @@ export class CreateSalesReturnLineDto {
   @IsUUID()
   readonly invoiceItemId!: string;
 
-  @ApiProperty({ example: "2.0" })
+  @ApiProperty({ example: "2.0000" })
   @IsString()
   @Matches(QUANTITY_PATTERN, {
-    message: "quantity must be a positive decimal with up to 1 fractional digit.",
+    message: "quantity must be a positive decimal with up to 4 fractional digits.",
   })
   readonly quantity!: string;
 }

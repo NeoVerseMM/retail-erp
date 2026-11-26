@@ -17,6 +17,10 @@ export const enDictionary: ErpDictionary = {
     preferencesSyncError: "Failed to save preference",
     dismiss: "Dismiss",
     noData: "No records found.",
+    exactStoredValue: "Exact stored",
+    inspectFullPrecision: "Inspect exact stored precision",
+    quantityScaleHelper:
+      "Controls UI display decimal places only (default 2). Database and stock calculations always preserve full 4/6/10-decimal precision.",
   },
   domains: {
     executive: "Shop Overview",

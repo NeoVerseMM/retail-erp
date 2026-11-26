@@ -1094,6 +1094,9 @@ export default function AdminSettingsPage() {
                               }))
                             }
                           />
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            {t.common.quantityScaleHelper}
+                          </p>
                         </div>
                         <div className="space-y-1.5">
                           <Label htmlFor="set-tax">Default Tax Rate (%)</Label>

@@ -66,6 +66,10 @@ export interface StockAdjustmentRecord {
   readonly productNameSecondary: string | null;
   readonly adjustmentNumber: string;
   readonly reasonCode: StockAdjustmentReasonValue;
+  readonly unitId: string | null;
+  readonly unitCode: string | null;
+  readonly enteredQuantity: string | null;
+  readonly conversionFactor: string | null;
   readonly quantityDelta: string;
   readonly unitCost: string | null;
   readonly notes: string | null;
@@ -171,8 +175,11 @@ export interface InventoryRepositoryPort {
     readonly tenantId: string;
     readonly branchId: string;
     readonly productId: string;
+    readonly unitId: string;
     readonly adjustmentNumber: string;
     readonly reasonCode: StockAdjustmentReasonValue;
+    readonly enteredQuantity: string;
+    readonly conversionFactor: string;
     readonly quantityDelta: string;
     readonly unitCost: string | null;
     readonly notes: string | null;

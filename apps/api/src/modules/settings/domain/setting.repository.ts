@@ -1,6 +1,6 @@
 import type { ShopProfileFields } from "./shop-profile.js";
 
-export const DEFAULT_QUANTITY_DISPLAY_SCALE = 1;
+export const DEFAULT_QUANTITY_DISPLAY_SCALE = 2;
 
 export interface ShopProfileRecord extends ShopProfileFields {
   readonly tenantId: string;

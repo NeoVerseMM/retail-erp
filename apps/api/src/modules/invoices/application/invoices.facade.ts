@@ -1,9 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  QUANTITY_SCALE,
   addMoney,
   compareDecimal,
-  multiplyMoney,
+  convertToExactBaseQuantity,
+  formatBaseQuantity,
   roundMoney,
+  roundMoneyForCurrency,
   roundQuantity,
   subtractMoney,
   sumMoney,
@@ -107,6 +110,7 @@ export class InvoicesFacade {
       tenantDefaultTaxRate: context.tenantDefaultTaxRate,
       invoiceDiscount: input.invoiceDiscount,
       callerMaxDiscountPercent: callerAuthz.maxDiscountPercent,
+      currencyScale: context.currencyScale,
     });
 
     return { context, computed };
@@ -202,8 +206,11 @@ export class InvoicesFacade {
     // Deduct stock atomically ordered deterministically by productId ASC
     const deductionByProduct = new Map<string, string>();
     for (const line of computed.lines) {
-      const prev = deductionByProduct.get(line.productId) ?? "0.0";
-      deductionByProduct.set(line.productId, addMoney(prev, line.baseQuantity, 1));
+      const prev = deductionByProduct.get(line.productId) ?? "0.0000";
+      deductionByProduct.set(
+        line.productId,
+        formatBaseQuantity(toDecimal(prev).plus(toDecimal(line.baseQuantity))),
+      );
     }
     const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
@@ -404,10 +411,10 @@ export class InvoicesFacade {
       }
 
       const rawQty = toDecimal(item.quantity);
-      const qty = toDecimal(roundQuantity(rawQty, 1));
+      const qty = toDecimal(roundQuantity(rawQty, QUANTITY_SCALE));
       if (qty.lte(0) || !rawQty.equals(qty)) {
         throw new ValidationDomainError(
-          `items[${idx}].quantity must be a positive decimal with up to 1 fractional digit.`,
+          `items[${idx}].quantity must be a positive decimal with up to ${QUANTITY_SCALE} fractional digits.`,
           "POSITIVE_QUANTITY_REQUIRED",
         );
       }
@@ -439,15 +446,17 @@ export class InvoicesFacade {
 
       const descriptionSnapshot =
         item.descriptionSnapshot?.trim() || resolved.productName || "Historical Line Item";
-      const baseQuantity = multiplyMoney(qty, resolved.conversionFactor, 1);
-      const lineSubtotal = roundMoney(qty.times(unitPrice), 2);
+      const baseQuantity = formatBaseQuantity(
+        convertToExactBaseQuantity(qty, resolved.conversionFactor),
+      );
+      const lineSubtotal = roundMoneyForCurrency(qty.times(unitPrice), context.currencyScale);
 
       return {
         id: uuidv7(),
         productId: resolved.productId,
         descriptionSnapshot,
         unitId: resolved.unitId,
-        quantity: qty.toFixed(1),
+        quantity: qty.toFixed(QUANTITY_SCALE),
         conversionFactor: resolved.conversionFactor,
         baseQuantity,
         unitPrice: unitPrice.toFixed(2),
@@ -456,9 +465,12 @@ export class InvoicesFacade {
       };
     });
 
-    const subtotal = sumMoney(
-      parsedLines.map((l) => l.lineSubtotal),
-      2,
+    const subtotal = roundMoneyForCurrency(
+      sumMoney(
+        parsedLines.map((l) => l.lineSubtotal),
+        2,
+      ),
+      context.currencyScale,
     );
 
     let discountTotal = "0.00";
@@ -512,11 +524,14 @@ export class InvoicesFacade {
         }
       }
       const taxableBase = subtractMoney(line.lineSubtotal, discountAmount, 2);
-      const taxAmount = roundMoney(
+      const taxAmount = roundMoneyForCurrency(
         toDecimal(taxableBase).times(toDecimal(line.taxRate)).div(100),
-        2,
+        context.currencyScale,
       );
-      const lineTotal = addMoney(taxableBase, taxAmount, 2);
+      const lineTotal = roundMoneyForCurrency(
+        addMoney(taxableBase, taxAmount, 2),
+        context.currencyScale,
+      );
 
       return {
         id: line.id,
@@ -535,11 +550,17 @@ export class InvoicesFacade {
       };
     });
 
-    const taxTotal = sumMoney(
-      itemsWithTotals.map((l) => l.taxAmount),
-      2,
+    const taxTotal = roundMoneyForCurrency(
+      sumMoney(
+        itemsWithTotals.map((l) => l.taxAmount),
+        2,
+      ),
+      context.currencyScale,
     );
-    const grandTotal = subtractMoney(addMoney(subtotal, taxTotal, 2), discountTotal, 2);
+    const grandTotal = roundMoneyForCurrency(
+      subtractMoney(addMoney(subtotal, taxTotal, 2), discountTotal, 2),
+      context.currencyScale,
+    );
     const paidTotal = input.paidTotal !== undefined ? roundMoney(input.paidTotal, 2) : "0.00";
     if (input.paidTotal !== undefined && !toDecimal(input.paidTotal).equals(toDecimal(paidTotal))) {
       throw new ValidationDomainError(

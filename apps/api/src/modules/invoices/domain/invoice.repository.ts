@@ -33,6 +33,7 @@ export interface CartResolutionContext {
   readonly customerCreditLimit: string | null;
   readonly customerOpenArBalance: string;
   readonly tenantDefaultTaxRate: string;
+  readonly currencyScale: number;
   readonly requireManagerPinForOverride: boolean;
   readonly allowNegativeStock: boolean;
   readonly lines: readonly CartResolvedLineMeta[];

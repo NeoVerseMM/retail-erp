@@ -560,14 +560,14 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .expect(422);
     expect(decErr.body.code).toBe("DECIMAL_QUANTITY_NOT_ALLOWED");
 
-    // ADR-0014: Cart quantity >1dp rejected at DTO boundary (400)
+    // ADR-0018: Cart quantity >4dp rejected at DTO boundary (400)
     await request(app.getHttpServer())
       .post("/api/v1/sales/calculate")
       .set("Authorization", `Bearer ${cashierAToken}`)
       .send({
         branchId: branchA1Id,
         customerId: walkInCustomerAId,
-        items: [{ productId: wireProductId, unitId: mtrUnitId, quantity: "2.55" }],
+        items: [{ productId: wireProductId, unitId: mtrUnitId, quantity: "2.12345" }],
       })
       .expect(400);
 
@@ -584,8 +584,8 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         ],
       })
       .expect(200);
-    expect(previewRes.body.lines[0].baseQuantity).toBe("2.5");
-    expect(previewRes.body.lines[1].baseQuantity).toBe("100.0");
+    expect(previewRes.body.lines[0].baseQuantity).toBe("2.5000");
+    expect(previewRes.body.lines[1].baseQuantity).toBe("100.0000");
     expect(previewRes.body.requiresDiscountOverride).toBe(false);
 
     // Anti-markup-masking: markup LED to 10000 while slashing 2 LEDs @ 4000? Or line1 up + line2 down

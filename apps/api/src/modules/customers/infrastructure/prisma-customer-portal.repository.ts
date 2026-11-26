@@ -246,7 +246,7 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       items: row.items.map((item) => ({
         id: item.id,
         descriptionSnapshot: item.descriptionSnapshot,
-        quantity: item.quantity.toFixed(1),
+        quantity: item.quantity.toFixed(4),
         unitPrice: item.actualUnitPrice.toFixed(2),
         discountAmount: item.discountAmount.toFixed(2),
         taxRate: item.taxRate.toFixed(2),

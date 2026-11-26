@@ -10,6 +10,10 @@ import {
   NUMBER_SEQUENCE_PORT,
   type NumberSequencePort,
 } from "../../../common/application/number-sequence.port.js";
+import {
+  TENANT_CALENDAR_PORT,
+  type TenantCalendarPort,
+} from "../../../common/application/tenant-calendar.port.js";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
   UNIT_OF_WORK_PORT,
@@ -265,6 +269,7 @@ export class PurchasesService {
     @Inject(PURCHASE_REPOSITORY_PORT) private readonly purchaseRepo: PurchaseRepositoryPort,
     @Inject(NUMBER_SEQUENCE_PORT) private readonly numberSequencePort: NumberSequencePort,
     @Inject(IDEMPOTENCY_PORT) private readonly idempotencyPort: IdempotencyPort,
+    @Inject(TENANT_CALENDAR_PORT) private readonly calendarPort: TenantCalendarPort,
     private readonly inventoryFacade: InventoryFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
     private readonly cashFacade: CashManagementFacade,
@@ -337,11 +342,14 @@ export class PurchasesService {
     const purchasedAt = input.purchasedAt ? new Date(input.purchasedAt) : new Date();
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const refs = await this.purchaseRepo.resolveDraftReferences({
-        branchId: input.branchId,
-        supplierId: input.supplierId,
-        lines: input.items.map((item) => ({ productId: item.productId, unitId: item.unitId })),
-      });
+      const [{ currencyScale }, refs] = await Promise.all([
+        this.calendarPort.getTenantCalendar(principal.tenantId),
+        this.purchaseRepo.resolveDraftReferences({
+          branchId: input.branchId,
+          supplierId: input.supplierId,
+          lines: input.items.map((item) => ({ productId: item.productId, unitId: item.unitId })),
+        }),
+      ]);
 
       const computed = calculatePurchaseDraft(
         input.items.map((item, idx) => {
@@ -360,6 +368,7 @@ export class PurchasesService {
           };
         }),
         input.discountAmount,
+        currencyScale,
       );
 
       let dueAt: Date | null = null;
@@ -474,7 +483,8 @@ export class PurchasesService {
 
           assertBranchAccess(principal, locked.branchId);
 
-          const plan = calculateReceivePlan(locked, input.items);
+          const { currencyScale } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+          const plan = calculateReceivePlan(locked, input.items, currencyScale);
           const goodsReceiptId = uuidv7();
           const receiptNumber = await this.numberSequencePort.nextSequenceNumber(
             principal.tenantId,
@@ -1110,11 +1120,13 @@ export class PurchasesService {
             lockedInvoice = inv;
           }
 
+          const { currencyScale } = await this.calendarPort.getTenantCalendar(principal.tenantId);
           const plan = calculatePurchaseReturnPlan(
             locked,
             input.items,
             input.reason,
             lockedInvoice,
+            currencyScale,
           );
           const returnId = uuidv7();
           const returnNumber = await this.numberSequencePort.nextSequenceNumber(

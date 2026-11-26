@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import {
   addMoney,
   buildMyanmarSearchVariants,
+  formatBaseQuantity,
   roundMoney,
   roundQuantity,
 } from "@retail-erp/shared-utils";
@@ -458,7 +459,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       topProductReturnRows.map((r) => [
         r.product_id,
         {
-          qty: roundQuantity(r.qty_ret.toString(), 1),
+          qty: formatBaseQuantity(r.qty_ret.toString()),
           amount: roundMoney(r.ret_amount.toString(), 2),
         },
       ]),
@@ -517,9 +518,9 @@ export class PrismaReportRepository implements ReportRepositoryPort {
           name: p.name,
           nameSecondary: p.name_secondary,
           baseUnitName: p.base_unit_name,
-          quantitySold: roundQuantity(p.qty_sold.toString(), 1),
+          quantitySold: formatBaseQuantity(p.qty_sold.toString()),
           grossRevenue: roundMoney(p.gross_amount.toString(), 2),
-          quantityReturned: retRow?.qty ?? "0.0",
+          quantityReturned: retRow?.qty ?? "0.0000",
           returnedRevenue: retRow?.amount ?? "0.00",
         };
       }),
@@ -530,8 +531,8 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         sku: item.sku,
         name: item.name,
         nameSecondary: item.name_secondary,
-        quantityOnHand: roundQuantity(item.quantity_on_hand.toString(), 1),
-        reorderLevel: roundQuantity(item.reorder_level.toString(), 1),
+        quantityOnHand: formatBaseQuantity(item.quantity_on_hand.toString()),
+        reorderLevel: formatBaseQuantity(item.reorder_level.toString()),
       })),
       recentInvoices: recentInvoiceRows.map((inv) => ({
         id: inv.id,
@@ -787,7 +788,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       productReturnRows.map((r) => [
         r.product_id,
         {
-          qty: roundQuantity(r.qty_ret.toString(), 1),
+          qty: formatBaseQuantity(r.qty_ret.toString()),
           amount: roundMoney(r.ret_amount.toString(), 2),
         },
       ]),
@@ -839,9 +840,9 @@ export class PrismaReportRepository implements ReportRepositoryPort {
           productId: p.product_id,
           sku: p.sku,
           productName: p.name,
-          baseQuantitySold: roundQuantity(p.qty_sold.toString(), 1),
+          baseQuantitySold: formatBaseQuantity(p.qty_sold.toString()),
           grossAmount: roundMoney(p.gross_amount.toString(), 2),
-          baseQuantityReturned: retItem?.qty ?? "0.0",
+          baseQuantityReturned: retItem?.qty ?? "0.0000",
           returnedAmount: retItem?.amount ?? "0.00",
         };
       }),
@@ -967,7 +968,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       totalItems,
       summary: {
         totalSkus: totalItems,
-        totalQuantityOnHand: roundQuantity(agg?.total_qty.toString() ?? "0", 1),
+        totalQuantityOnHand: formatBaseQuantity(agg?.total_qty.toString() ?? "0"),
         totalInventoryValue: roundMoney(agg?.total_value.toString() ?? "0", 2),
         lowStockCount: Number(agg?.low_stock_cnt ?? 0n),
       },
@@ -980,10 +981,10 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         productName: row.product_name,
         categoryName: row.category_name,
         baseUnitCode: row.base_unit_code,
-        quantityOnHand: roundQuantity(row.quantity_on_hand.toString(), 1),
-        reservedQuantity: roundQuantity(row.reserved_quantity.toString(), 1),
+        quantityOnHand: formatBaseQuantity(row.quantity_on_hand.toString()),
+        reservedQuantity: formatBaseQuantity(row.reserved_quantity.toString()),
         averageCost: roundMoney(row.average_cost.toString(), 4),
-        reorderLevel: roundQuantity(row.reorder_level.toString(), 1),
+        reorderLevel: formatBaseQuantity(row.reorder_level.toString()),
       })),
     };
   }
