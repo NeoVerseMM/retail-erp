@@ -6,7 +6,8 @@ export type ApprovalActionType =
   | "PAYMENT_REVERSAL"
   | "CREDIT_LIMIT_OVERRIDE"
   | "RECEIPT_REPRINT"
-  | "CASH_DROP";
+  | "CASH_DROP"
+  | "OPENING_FLOAT_OVERRIDE";
 
 export const APPROVAL_ACTION_PERMISSION_MAP: Readonly<Record<ApprovalActionType, string>> = {
   SALE_VOID: "invoices.void",
@@ -15,6 +16,7 @@ export const APPROVAL_ACTION_PERMISSION_MAP: Readonly<Record<ApprovalActionType,
   CREDIT_LIMIT_OVERRIDE: "customers.credit.override",
   RECEIPT_REPRINT: "receipts.reprint",
   CASH_DROP: "cash.session.review",
+  OPENING_FLOAT_OVERRIDE: "cash.session.review",
 };
 
 export const APPROVAL_ACTIONS: readonly ApprovalActionType[] = [
@@ -24,6 +26,7 @@ export const APPROVAL_ACTIONS: readonly ApprovalActionType[] = [
   "CREDIT_LIMIT_OVERRIDE",
   "RECEIPT_REPRINT",
   "CASH_DROP",
+  "OPENING_FLOAT_OVERRIDE",
 ];
 
 function canonicalizeBinding(

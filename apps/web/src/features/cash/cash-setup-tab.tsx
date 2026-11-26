@@ -1,9 +1,8 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, Check, Copy, Lock, Plus, Tablet, Trash2 } from "lucide-react";
+import { Check, Copy, Lock, Tablet } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { EmptyState, StatusBadge, TableSkeleton } from "@/components/erp-ui";
@@ -11,7 +10,6 @@ import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
@@ -30,16 +28,10 @@ import {
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
+import { parseSimpleCashInput } from "./cash-helpers";
 
 type PosTerminalDto = components["schemas"]["PosTerminalDto"];
 type RegisterPosTerminalResponseDto = components["schemas"]["RegisterPosTerminalResponseDto"];
-
-interface EditableDenomRow {
-  readonly key: string;
-  readonly value: string;
-  readonly isActive: boolean;
-  readonly sortOrder: number;
-}
 
 export function CashSetupTab() {
   const queryClient = useQueryClient();
@@ -60,15 +52,12 @@ export function CashSetupTab() {
     getBoundTerminalServerSnapshot,
   );
 
-  // Denominations state
-  const [denomDraft, setDenomDraft] = useState<EditableDenomRow[] | null>(null);
-  const [newDenomValue, setNewDenomValue] = useState("");
-  const [denomError, setDenomError] = useState<string | null>(null);
-
   // Drawers state
   const [drawerBranchId, setDrawerBranchId] = useState("");
   const [drawerCode, setDrawerCode] = useState("");
   const [drawerName, setDrawerName] = useState("");
+  const [drawerDefaultFloat, setDrawerDefaultFloat] = useState("0");
+  const [editingFloatById, setEditingFloatById] = useState<Record<string, string>>({});
   const [drawerError, setDrawerError] = useState<string | null>(null);
 
   // Terminal registration & revocation state
@@ -94,18 +83,6 @@ export function CashSetupTab() {
         throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
       }
       return data.data;
-    },
-  });
-
-  const denomsQuery = useQuery({
-    queryKey: ["cash-denominations"],
-    enabled: canManageCashSettings,
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/cash/denominations");
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load cash denominations."));
-      }
-      return data;
     },
   });
 
@@ -151,55 +128,25 @@ export function CashSetupTab() {
       ? termDrawerId
       : (activeDrawersForTermBranch[0]?.id ?? "");
 
-  const effectiveDenoms: EditableDenomRow[] =
-    denomDraft ??
-    (denomsQuery.data ?? []).map((d) => ({
-      key: d.id,
-      value: d.value,
-      isActive: d.isActive,
-      sortOrder: d.sortOrder,
-    }));
-
-  const saveDenomsMutation = useMutation({
-    mutationFn: async () => {
-      if (effectiveDenoms.length === 0 || !effectiveDenoms.some((d) => d.isActive)) {
-        throw new Error("At least one active denomination is required.");
-      }
-      const { data, error } = await apiClient.PUT("/api/v1/cash/denominations", {
-        body: {
-          items: effectiveDenoms.map((row, idx) => ({
-            value: row.value,
-            isActive: row.isActive,
-            sortOrder: idx + 1,
-          })),
-        },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to save denominations."));
-      }
-      return data;
-    },
-    onSuccess: () => {
-      setDenomDraft(null);
-      setDenomError(null);
-      pushToast({ title: "Cash denominations updated.", variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["cash-denominations"] });
-    },
-    onError: (err) => {
-      setDenomError(err instanceof Error ? err.message : "Failed to save denominations.");
-    },
-  });
-
   const createDrawerMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveDrawerBranchId) {
         throw new Error("Branch is required.");
+      }
+      const parsedFloat = parseSimpleCashInput(
+        drawerDefaultFloat || "0",
+        currencyScale,
+        c.defaultOpeningFloatLabel,
+      );
+      if (!parsedFloat.valid || parsedFloat.normalized === null) {
+        throw new Error(parsedFloat.error ?? "Invalid default opening float.");
       }
       const { data, error } = await apiClient.POST("/api/v1/cash/drawers", {
         body: {
           branchId: effectiveDrawerBranchId,
           code: drawerCode.trim().toUpperCase(),
           name: drawerName.trim(),
+          defaultOpeningFloat: parsedFloat.normalized,
         },
       });
       if (error || !data) {
@@ -210,12 +157,51 @@ export function CashSetupTab() {
     onSuccess: (created) => {
       setDrawerCode("");
       setDrawerName("");
+      setDrawerDefaultFloat("0");
       setDrawerError(null);
       pushToast({ title: `Created cash drawer ${created.code}.`, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
     },
     onError: (err) => {
       setDrawerError(err instanceof Error ? err.message : "Failed to create drawer.");
+    },
+  });
+
+  const updateDrawerDefaultFloatMutation = useMutation({
+    mutationFn: async (input: { readonly id: string; readonly defaultOpeningFloat: string }) => {
+      const parsed = parseSimpleCashInput(
+        input.defaultOpeningFloat,
+        currencyScale,
+        c.defaultOpeningFloatLabel,
+      );
+      if (!parsed.valid || parsed.normalized === null) {
+        throw new Error(parsed.error ?? "Invalid default opening float.");
+      }
+      const { data, error } = await apiClient.PATCH("/api/v1/cash/drawers/{id}", {
+        params: { path: { id: input.id } },
+        body: { defaultOpeningFloat: parsed.normalized },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to update default opening float."));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setDrawerError(null);
+      setEditingFloatById((prev) => {
+        const next = { ...prev };
+        delete next[updated.id];
+        return next;
+      });
+      pushToast({
+        title: `Updated default opening float for ${updated.code}.`,
+        variant: "success",
+      });
+      void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+    },
+    onError: (err) => {
+      setDrawerError(err instanceof Error ? err.message : "Failed to update drawer float.");
     },
   });
 
@@ -293,39 +279,6 @@ export function CashSetupTab() {
     },
   });
 
-  function handleAddDenomination(): void {
-    setDenomError(null);
-    const trimmed = newDenomValue.trim();
-    if (!trimmed) {
-      return;
-    }
-    try {
-      const dec = toDecimal(trimmed);
-      if (!dec.isFinite() || dec.lte(0)) {
-        setDenomError("Denomination must be greater than zero.");
-        return;
-      }
-      const formatted = dec.toFixed(2);
-      if (effectiveDenoms.some((d) => toDecimal(d.value).equals(dec))) {
-        setDenomError("This denomination already exists.");
-        return;
-      }
-      const next = [
-        ...effectiveDenoms,
-        {
-          key: `new-${Date.now()}`,
-          value: formatted,
-          isActive: true,
-          sortOrder: effectiveDenoms.length + 1,
-        },
-      ].sort((a, b) => toDecimal(a.value).cmp(toDecimal(b.value)));
-      setDenomDraft(next);
-      setNewDenomValue("");
-    } catch {
-      setDenomError("Enter a valid numeric denomination.");
-    }
-  }
-
   function handleCreateDrawerSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setDrawerError(null);
@@ -342,125 +295,13 @@ export function CashSetupTab() {
     <div className="space-y-4">
       {canManageCashSettings ? (
         <div className="grid gap-4 lg:grid-cols-12">
-          {/* Cash Denominations Card */}
-          <Card className="lg:col-span-6">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Banknote className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-                <span>Cash Denominations ({currency})</span>
-              </CardTitle>
-              <CardDescription>
-                Configure notes and coins counted when opening or closing drawers.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {denomError ? (
-                <Alert variant="destructive" role="alert">
-                  <AlertTitle>Denomination error</AlertTitle>
-                  <AlertDescription>{denomError}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              {denomsQuery.isLoading ? (
-                <TableSkeleton rows={5} columns={2} label={t.actions.loading} />
-              ) : (
-                <>
-                  <div className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
-                    {effectiveDenoms.map((row) => (
-                      <div
-                        key={row.key}
-                        className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                      >
-                        <span className="font-mono text-sm font-semibold tabular-nums">
-                          {formatMoneyDisplay(row.value, currencyScale, currency)}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <label className="flex cursor-pointer items-center gap-1.5 font-medium text-[var(--text-secondary)]">
-                            <Checkbox
-                              checked={row.isActive}
-                              onChange={(event) =>
-                                setDenomDraft(
-                                  effectiveDenoms.map((item) =>
-                                    item.key === row.key
-                                      ? { ...item, isActive: event.target.checked }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                            <span>{row.isActive ? t.common.active : t.common.inactive}</span>
-                          </label>
-                          {row.key.startsWith("new-") ? (
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              aria-label="Remove new denomination"
-                              onClick={() =>
-                                setDenomDraft(
-                                  effectiveDenoms.filter((item) => item.key !== row.key),
-                                )
-                              }
-                              className="size-7 text-[var(--status-danger-fg)]"
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Input
-                      inputMode="decimal"
-                      placeholder="Add denomination (e.g. 20000)"
-                      value={newDenomValue}
-                      onChange={(event) => setNewDenomValue(event.target.value)}
-                      className="w-52 font-mono text-xs tabular-nums"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddDenomination}
-                    >
-                      <Plus className="mr-1 size-3.5" aria-hidden="true" />
-                      Add
-                    </Button>
-                  </div>
-
-                  <div className="flex justify-end gap-2">
-                    {denomDraft ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDenomDraft(null)}
-                      >
-                        {t.actions.reset}
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={saveDenomsMutation.isPending}
-                      onClick={() => saveDenomsMutation.mutate()}
-                    >
-                      {saveDenomsMutation.isPending ? "Saving..." : t.actions.save}
-                    </Button>
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-
           {/* Cash Drawers Card */}
-          <Card className="lg:col-span-6">
+          <Card className="lg:col-span-12">
             <CardHeader>
-              <CardTitle className="text-base">Cash Drawers</CardTitle>
+              <CardTitle className="text-base">Cash Drawers &amp; Default Opening Float</CardTitle>
               <CardDescription>
-                One active cashier session is permitted per cash drawer at any time.
+                One active cashier session is permitted per cash drawer at any time. Configure a
+                standard opening float ({currency}) per drawer for simple daily cash counts.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -473,7 +314,7 @@ export function CashSetupTab() {
 
               <form onSubmit={handleCreateDrawerSubmit} className="grid gap-2.5 sm:grid-cols-12">
                 {branches.length > 1 ? (
-                  <div className="sm:col-span-4">
+                  <div className="sm:col-span-3">
                     <Label htmlFor="new-drawer-branch" className="text-[11px]">
                       Branch
                     </Label>
@@ -490,7 +331,7 @@ export function CashSetupTab() {
                     </Select>
                   </div>
                 ) : null}
-                <div className={branches.length > 1 ? "sm:col-span-3" : "sm:col-span-4"}>
+                <div className={branches.length > 1 ? "sm:col-span-2" : "sm:col-span-3"}>
                   <Label htmlFor="new-drawer-code" className="text-[11px]">
                     Code
                   </Label>
@@ -505,7 +346,7 @@ export function CashSetupTab() {
                     required
                   />
                 </div>
-                <div className={branches.length > 1 ? "sm:col-span-5" : "sm:col-span-5"}>
+                <div className={branches.length > 1 ? "sm:col-span-4" : "sm:col-span-5"}>
                   <Label htmlFor="new-drawer-name" className="text-[11px]">
                     Drawer Name
                   </Label>
@@ -517,6 +358,19 @@ export function CashSetupTab() {
                     minLength={2}
                     maxLength={120}
                     required
+                  />
+                </div>
+                <div className={branches.length > 1 ? "sm:col-span-3" : "sm:col-span-4"}>
+                  <Label htmlFor="new-drawer-default-float" className="text-[11px]">
+                    {c.defaultOpeningFloatLabel} ({currency})
+                  </Label>
+                  <Input
+                    id="new-drawer-default-float"
+                    inputMode="decimal"
+                    value={drawerDefaultFloat}
+                    onChange={(event) => setDrawerDefaultFloat(event.target.value)}
+                    placeholder="50000"
+                    className="font-mono tabular-nums"
                   />
                 </div>
                 <div className="flex items-end sm:col-span-12">
@@ -532,41 +386,89 @@ export function CashSetupTab() {
                 <EmptyState title={t.emptyStates.noRecords} />
               ) : (
                 <div className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
-                  {allDrawers.map((drawer) => (
-                    <div
-                      key={drawer.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
-                    >
-                      <div>
-                        <p className="font-semibold text-[var(--text-primary)]">
-                          <span className="font-mono">{drawer.code}</span> — {drawer.name}
-                        </p>
-                        <p className="text-[11px] text-[var(--text-muted)]">
-                          {drawer.branchCode} · {drawer.branchName}
-                        </p>
+                  {allDrawers.map((drawer) => {
+                    const floatInputVal =
+                      editingFloatById[drawer.id] ?? drawer.defaultOpeningFloat ?? "0";
+                    const hasEditedFloat =
+                      editingFloatById[drawer.id] !== undefined &&
+                      editingFloatById[drawer.id] !== drawer.defaultOpeningFloat;
+                    return (
+                      <div
+                        key={drawer.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-xs"
+                      >
+                        <div>
+                          <p className="font-semibold text-[var(--text-primary)]">
+                            <span className="font-mono">{drawer.code}</span> — {drawer.name}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            {drawer.branchCode} · {drawer.branchName} · {c.defaultOpeningFloatLabel}
+                            :{" "}
+                            <span className="font-mono tabular-nums">
+                              {formatMoneyDisplay(
+                                drawer.defaultOpeningFloat,
+                                currencyScale,
+                                currency,
+                              )}
+                            </span>
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <Label htmlFor={`drawer-float-${drawer.id}`} className="sr-only">
+                              {c.defaultOpeningFloatLabel}
+                            </Label>
+                            <Input
+                              id={`drawer-float-${drawer.id}`}
+                              inputMode="decimal"
+                              value={floatInputVal}
+                              onChange={(event) =>
+                                setEditingFloatById((prev) => ({
+                                  ...prev,
+                                  [drawer.id]: event.target.value,
+                                }))
+                              }
+                              className="h-8 w-28 font-mono text-xs tabular-nums"
+                            />
+                            {hasEditedFloat ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={updateDrawerDefaultFloatMutation.isPending}
+                                onClick={() =>
+                                  updateDrawerDefaultFloatMutation.mutate({
+                                    id: drawer.id,
+                                    defaultOpeningFloat: floatInputVal,
+                                  })
+                                }
+                              >
+                                {t.actions.save}
+                              </Button>
+                            ) : null}
+                          </div>
+                          <StatusBadge
+                            status={drawer.isActive ? "ACTIVE" : "INACTIVE"}
+                            label={drawer.isActive ? t.common.active : t.common.inactive}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={toggleDrawerMutation.isPending}
+                            onClick={() =>
+                              toggleDrawerMutation.mutate({
+                                id: drawer.id,
+                                isActive: !drawer.isActive,
+                              })
+                            }
+                          >
+                            {drawer.isActive ? "Deactivate" : "Activate"}
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge
-                          status={drawer.isActive ? "ACTIVE" : "INACTIVE"}
-                          label={drawer.isActive ? t.common.active : t.common.inactive}
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={toggleDrawerMutation.isPending}
-                          onClick={() =>
-                            toggleDrawerMutation.mutate({
-                              id: drawer.id,
-                              isActive: !drawer.isActive,
-                            })
-                          }
-                        >
-                          {drawer.isActive ? "Deactivate" : "Activate"}
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>

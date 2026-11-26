@@ -379,7 +379,7 @@ describe("Phase 5 — Unit Conversion Precision (Yard/Meter/Roll), Currency Roun
       .send({
         branchId: branchAId,
         cashDrawerId: drawerRes.body.id as string,
-        denominations: [{ value: "10000", quantity: 5 }],
+        openingFloatAmount: "50000",
       })
       .expect(201);
 

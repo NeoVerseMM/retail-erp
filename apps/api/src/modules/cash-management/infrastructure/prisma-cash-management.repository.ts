@@ -38,6 +38,7 @@ import type {
   PlatformUserSnapshot,
   PosTerminalAuthRecord,
   PosTerminalRecord,
+  ReviewDecisionValue,
   StaffBranchAuthzSnapshot,
   StaffPosCredentialRecord,
 } from "../domain/cash-management.repository.js";
@@ -71,6 +72,7 @@ function mapDrawer(row: {
   branchId: string;
   code: string;
   name: string;
+  defaultOpeningFloat: BusinessPrisma.Decimal;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -84,6 +86,7 @@ function mapDrawer(row: {
     branchName: row.branch.name,
     code: row.code,
     name: row.name,
+    defaultOpeningFloat: row.defaultOpeningFloat.toFixed(2),
     isActive: row.isActive,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -165,9 +168,15 @@ function mapSession(
     openedAt: Date;
     openingCountId: string | null;
     openingFloat: BusinessPrisma.Decimal;
+    openingNote: string | null;
+    designatedNextFloat: BusinessPrisma.Decimal | null;
+    floatOverrideReason: string | null;
     handoverFromSessionId: string | null;
+    handoverExpectedAmount: BusinessPrisma.Decimal | null;
     handoverDifference: BusinessPrisma.Decimal | null;
     handoverNote: string | null;
+    handoverAcknowledgedByOutgoingAt: Date | null;
+    handoverAcknowledgedByIncomingAt: Date | null;
     closeReason: string | null;
     closedAt: Date | null;
     closedById: string | null;
@@ -176,8 +185,10 @@ function mapSession(
     actualClosingCash: BusinessPrisma.Decimal | null;
     cashVariance: BusinessPrisma.Decimal | null;
     varianceReason: string | null;
+    closingNote: string | null;
     reviewedAt: Date | null;
     reviewedById: string | null;
+    reviewDecision: string | null;
     reviewNotes: string | null;
     version: number;
     createdAt: Date;
@@ -206,9 +217,17 @@ function mapSession(
     openedAt: row.openedAt,
     openingCountId: row.openingCountId,
     openingFloat: row.openingFloat.toFixed(2),
+    openingNote: row.openingNote,
+    designatedNextFloat: row.designatedNextFloat ? row.designatedNextFloat.toFixed(2) : null,
+    floatOverrideReason: row.floatOverrideReason,
     handoverFromSessionId: row.handoverFromSessionId,
+    handoverExpectedAmount: row.handoverExpectedAmount
+      ? row.handoverExpectedAmount.toFixed(2)
+      : null,
     handoverDifference: row.handoverDifference ? row.handoverDifference.toFixed(2) : null,
     handoverNote: row.handoverNote,
+    handoverAcknowledgedByOutgoingAt: row.handoverAcknowledgedByOutgoingAt,
+    handoverAcknowledgedByIncomingAt: row.handoverAcknowledgedByIncomingAt,
     closeReason: (row.closeReason as CashierCloseReasonValue | null) ?? null,
     closedAt: row.closedAt,
     closedById: row.closedById,
@@ -217,8 +236,11 @@ function mapSession(
     actualClosingCash: row.actualClosingCash ? row.actualClosingCash.toFixed(2) : null,
     cashVariance: row.cashVariance ? row.cashVariance.toFixed(2) : null,
     varianceReason: row.varianceReason,
+    closingNote: row.closingNote,
     reviewedAt: row.reviewedAt,
     reviewedById: row.reviewedById,
+    reviewedByName: row.reviewedById ? (userNames.get(row.reviewedById) ?? "Staff") : null,
+    reviewDecision: (row.reviewDecision as ReviewDecisionValue | null) ?? null,
     reviewNotes: row.reviewNotes,
     version: row.version,
     createdAt: row.createdAt,
@@ -401,6 +423,7 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     readonly branchId: string;
     readonly code: string;
     readonly name: string;
+    readonly defaultOpeningFloat: string;
     readonly isActive: boolean;
   }): Promise<CashDrawerRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
@@ -412,6 +435,7 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
           branchId: input.branchId,
           code: input.code,
           name: input.name,
+          defaultOpeningFloat: input.defaultOpeningFloat,
           isActive: input.isActive,
         },
         include: { branch: { select: { code: true, name: true } } },
@@ -431,13 +455,20 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
   async updateDrawer(
     tenantId: string,
     drawerId: string,
-    patch: { readonly name?: string; readonly isActive?: boolean },
+    patch: {
+      readonly name?: string;
+      readonly defaultOpeningFloat?: string;
+      readonly isActive?: boolean;
+    },
   ): Promise<CashDrawerRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     const updated = await tx.cashDrawer.update({
       where: { tenantId_id: { tenantId, id: drawerId } },
       data: {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.defaultOpeningFloat !== undefined
+          ? { defaultOpeningFloat: patch.defaultOpeningFloat }
+          : {}),
         ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
       },
       include: { branch: { select: { code: true, name: true } } },
@@ -945,7 +976,11 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
       WHERE s."tenant_id" = ${tenantId}::uuid
         AND s."cash_drawer_id" = ${drawerId}::uuid
         AND s."close_reason" = 'HANDOVER'::"business"."CashierCloseReason"
-        AND s."status" IN ('CLOSED'::"business"."CashierSessionStatus", 'REVIEWED'::"business"."CashierSessionStatus")
+        AND s."status" IN (
+          'CLOSED'::"business"."CashierSessionStatus",
+          'REVIEWED'::"business"."CashierSessionStatus",
+          'REJECTED'::"business"."CashierSessionStatus"
+        )
         AND NOT EXISTS (
           SELECT 1
           FROM "business"."cashier_sessions" child
@@ -958,6 +993,42 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     const match = rows[0];
     if (!match) return null;
     return this.findSessionById(tenantId, match.id);
+  }
+
+  async findLatestDesignatedFloatSession(
+    tenantId: string,
+    drawerId: string,
+  ): Promise<{
+    readonly id: string;
+    readonly sessionNumber: string;
+    readonly designatedNextFloat: string;
+    readonly closedAt: Date | null;
+  } | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.cashierSession.findFirst({
+      where: {
+        tenantId,
+        cashDrawerId: drawerId,
+        closeReason: "END_OF_DAY",
+        status: { in: ["CLOSED", "REVIEWED"] },
+      },
+      select: {
+        id: true,
+        sessionNumber: true,
+        designatedNextFloat: true,
+        closedAt: true,
+      },
+      orderBy: [{ closedAt: "desc" }, { createdAt: "desc" }],
+    });
+    if (!row || row.designatedNextFloat === null) {
+      return null;
+    }
+    return {
+      id: row.id,
+      sessionNumber: row.sessionNumber,
+      designatedNextFloat: row.designatedNextFloat.toFixed(2),
+      closedAt: row.closedAt,
+    };
   }
 
   async lockSessionById(
@@ -991,7 +1062,10 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
       },
     });
     if (!row) return null;
-    const names = await this.findPlatformUserNamesByIds([row.cashierUserId]);
+    const names = await this.findPlatformUserNamesByIds([
+      row.cashierUserId,
+      row.reviewedById ?? "",
+    ]);
     return mapSession(row, names);
   }
 
@@ -1030,7 +1104,9 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
       }),
     ]);
 
-    const names = await this.findPlatformUserNamesByIds(rows.map((r) => r.cashierUserId));
+    const names = await this.findPlatformUserNamesByIds(
+      rows.flatMap((r) => [r.cashierUserId, r.reviewedById ?? ""]),
+    );
     return {
       items: rows.map((row) => mapSession(row, names)),
       totalItems,
@@ -1050,16 +1126,14 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     readonly cashierMembershipId: string;
     readonly openedAt: Date;
     readonly openingFloat: string;
+    readonly openingNote: string | null;
+    readonly floatOverrideReason: string | null;
     readonly currencyCode: string;
     readonly handoverFromSessionId: string | null;
+    readonly handoverExpectedAmount: string | null;
     readonly handoverDifference: string | null;
     readonly handoverNote: string | null;
-    readonly countLines: ReadonlyArray<{
-      readonly id: string;
-      readonly denominationValue: string;
-      readonly quantity: number;
-      readonly lineTotal: string;
-    }>;
+    readonly handoverAcknowledgedByIncomingAt: Date | null;
   }): Promise<CashierSessionRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     try {
@@ -1078,9 +1152,13 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
           openedAt: input.openedAt,
           openingCountId: null,
           openingFloat: input.openingFloat,
+          openingNote: input.openingNote,
+          floatOverrideReason: input.floatOverrideReason,
           handoverFromSessionId: input.handoverFromSessionId,
+          handoverExpectedAmount: input.handoverExpectedAmount,
           handoverDifference: input.handoverDifference,
           handoverNote: input.handoverNote,
+          handoverAcknowledgedByIncomingAt: input.handoverAcknowledgedByIncomingAt,
         },
       });
     } catch (error) {
@@ -1110,21 +1188,9 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         totalAmount: input.openingFloat,
         countedById: input.cashierUserId,
         countedAt: input.openedAt,
+        notes: input.openingNote,
       },
     });
-
-    if (input.countLines.length > 0) {
-      await tx.cashCountLine.createMany({
-        data: input.countLines.map((line) => ({
-          id: line.id,
-          tenantId: input.tenantId,
-          cashCountId: input.countId,
-          denominationValue: line.denominationValue,
-          quantity: line.quantity,
-          lineTotal: line.lineTotal,
-        })),
-      });
-    }
 
     await tx.cashierSession.update({
       where: { tenantId_id: { tenantId: input.tenantId, id: input.sessionId } },
@@ -1198,12 +1264,9 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     readonly actualClosingCash: string;
     readonly cashVariance: string;
     readonly varianceReason: string | null;
-    readonly countLines: ReadonlyArray<{
-      readonly id: string;
-      readonly denominationValue: string;
-      readonly quantity: number;
-      readonly lineTotal: string;
-    }>;
+    readonly closingNote: string | null;
+    readonly designatedNextFloat: string | null;
+    readonly handoverAcknowledgedByOutgoingAt: Date | null;
   }): Promise<CashierSessionRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     await tx.cashCount.create({
@@ -1216,22 +1279,9 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         totalAmount: input.actualClosingCash,
         countedById: input.closedById,
         countedAt: input.closedAt,
-        notes: input.varianceReason,
+        notes: input.closingNote ?? input.varianceReason,
       },
     });
-
-    if (input.countLines.length > 0) {
-      await tx.cashCountLine.createMany({
-        data: input.countLines.map((line) => ({
-          id: line.id,
-          tenantId: input.tenantId,
-          cashCountId: input.countId,
-          denominationValue: line.denominationValue,
-          quantity: line.quantity,
-          lineTotal: line.lineTotal,
-        })),
-      });
-    }
 
     await tx.cashierSession.update({
       where: { tenantId_id: { tenantId: input.tenantId, id: input.sessionId } },
@@ -1245,6 +1295,9 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         actualClosingCash: input.actualClosingCash,
         cashVariance: input.cashVariance,
         varianceReason: input.varianceReason,
+        closingNote: input.closingNote,
+        designatedNextFloat: input.designatedNextFloat,
+        handoverAcknowledgedByOutgoingAt: input.handoverAcknowledgedByOutgoingAt,
         version: { increment: 1 },
       },
     });
@@ -1259,6 +1312,7 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
   async reviewSession(input: {
     readonly tenantId: string;
     readonly sessionId: string;
+    readonly decision: ReviewDecisionValue;
     readonly reviewedById: string;
     readonly reviewedAt: Date;
     readonly reviewNotes: string | null;
@@ -1267,7 +1321,8 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     await tx.cashierSession.update({
       where: { tenantId_id: { tenantId: input.tenantId, id: input.sessionId } },
       data: {
-        status: "REVIEWED",
+        status: input.decision === "APPROVED" ? "REVIEWED" : "REJECTED",
+        reviewDecision: input.decision,
         reviewedById: input.reviewedById,
         reviewedAt: input.reviewedAt,
         reviewNotes: input.reviewNotes,
@@ -1292,12 +1347,6 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     readonly actualClosingCash: string;
     readonly cashVariance: string;
     readonly reason: string;
-    readonly countLines: ReadonlyArray<{
-      readonly id: string;
-      readonly denominationValue: string;
-      readonly quantity: number;
-      readonly lineTotal: string;
-    }>;
   }): Promise<CashierSessionRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     await tx.cashCount.create({
@@ -1314,19 +1363,6 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
       },
     });
 
-    if (input.countLines.length > 0) {
-      await tx.cashCountLine.createMany({
-        data: input.countLines.map((line) => ({
-          id: line.id,
-          tenantId: input.tenantId,
-          cashCountId: input.countId,
-          denominationValue: line.denominationValue,
-          quantity: line.quantity,
-          lineTotal: line.lineTotal,
-        })),
-      });
-    }
-
     await tx.cashierSession.update({
       where: { tenantId_id: { tenantId: input.tenantId, id: input.sessionId } },
       data: {
@@ -1334,6 +1370,7 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         actualClosingCash: input.actualClosingCash,
         cashVariance: input.cashVariance,
         varianceReason: input.reason,
+        reviewDecision: null,
         reviewedAt: null,
         reviewedById: null,
         reviewNotes: null,
@@ -2052,7 +2089,9 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
             ORDER BY "payment_method" ASC
           `
         : Promise.resolve([]),
-      this.findPlatformUserNamesByIds(sessionRows.map((s) => s.cashierUserId)),
+      this.findPlatformUserNamesByIds(
+        sessionRows.flatMap((s) => [s.cashierUserId, s.reviewedById ?? ""]),
+      ),
     ]);
 
     const salesBySession = new Map<string, { salesCount: number; salesTotal: string }>();
@@ -2085,12 +2124,27 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         cashierUserId: s.cashierUserId,
         cashierName: cashierNames.get(s.cashierUserId) ?? "Staff",
         status: s.status as CashierSessionStatusValue,
+        reviewDecision: (s.reviewDecision as ReviewDecisionValue | null) ?? null,
+        reviewedById: s.reviewedById,
+        reviewedByName: s.reviewedById ? (cashierNames.get(s.reviewedById) ?? "Staff") : null,
+        reviewedAt: s.reviewedAt,
+        reviewNotes: s.reviewNotes,
         openedAt: s.openedAt,
         closedAt: s.closedAt,
         closeReason: (s.closeReason as CashierCloseReasonValue | null) ?? null,
         openingFloat: s.openingFloat.toFixed(2),
+        openingNote: s.openingNote,
+        closingNote: s.closingNote,
+        designatedNextFloat: s.designatedNextFloat ? s.designatedNextFloat.toFixed(2) : null,
+        floatOverrideReason: s.floatOverrideReason,
         handoverFromSessionId: s.handoverFromSessionId,
+        handoverExpectedAmount: s.handoverExpectedAmount
+          ? s.handoverExpectedAmount.toFixed(2)
+          : null,
         handoverDifference: s.handoverDifference ? s.handoverDifference.toFixed(2) : null,
+        handoverNote: s.handoverNote,
+        handoverAcknowledgedByOutgoingAt: s.handoverAcknowledgedByOutgoingAt,
+        handoverAcknowledgedByIncomingAt: s.handoverAcknowledgedByIncomingAt,
         expectedClosingCash: s.expectedClosingCash ? s.expectedClosingCash.toFixed(2) : null,
         actualClosingCash: s.actualClosingCash ? s.actualClosingCash.toFixed(2) : null,
         cashVariance: s.cashVariance ? s.cashVariance.toFixed(2) : null,

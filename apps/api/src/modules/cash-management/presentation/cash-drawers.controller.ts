@@ -31,6 +31,7 @@ function toDrawerDto(row: CashDrawerRecord): CashDrawerDto {
     branchName: row.branchName,
     code: row.code,
     name: row.name,
+    defaultOpeningFloat: row.defaultOpeningFloat,
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

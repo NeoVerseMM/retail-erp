@@ -300,7 +300,7 @@ describe("Phase 6 — Credit Terms, PO Approval, Multi-Invoice Supplier Payments
         .send({
           branchId: branchAId,
           cashDrawerId: drawerAId,
-          denominations: [{ value: "10000", quantity: 10 }],
+          openingFloatAmount: "100000",
         })
         .expect(201)
     ).body.id as string;

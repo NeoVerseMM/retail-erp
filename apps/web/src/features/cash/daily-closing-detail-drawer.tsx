@@ -133,6 +133,12 @@ export function DailyClosingDetailDrawer({
             <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={detail.status} label={localizeStatus(detail.status)} />
+                {snapshot ? (
+                  <StatusBadge
+                    status={snapshot.metrics.managerReviewStatus}
+                    label={`${dc.managerReviewStatusLabel}: ${localizeStatus(snapshot.metrics.managerReviewStatus)}`}
+                  />
+                ) : null}
                 <span className="text-[11px] text-[var(--text-secondary)]">
                   {dc.reopenCountLabel}: {detail.reopenCount} · v{detail.version}
                 </span>

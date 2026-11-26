@@ -171,8 +171,23 @@ export class DailyClosingSessionItemDto {
   @ApiProperty()
   readonly cashierName!: string;
 
-  @ApiProperty({ enum: ["OPEN", "CLOSED", "REVIEWED"] })
+  @ApiProperty({ enum: ["OPEN", "CLOSED", "REVIEWED", "REJECTED"] })
   readonly status!: string;
+
+  @ApiPropertyOptional({ enum: ["APPROVED", "REJECTED"], nullable: true })
+  readonly reviewDecision!: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
+  readonly reviewedById!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly reviewedByName!: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "date-time", nullable: true })
+  readonly reviewedAt!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly reviewNotes!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly closeReason!: string | null;
@@ -186,11 +201,35 @@ export class DailyClosingSessionItemDto {
   @ApiProperty()
   readonly openingFloat!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly openingNote!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly closingNote!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly designatedNextFloat!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly floatOverrideReason!: string | null;
+
   @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
   readonly handoverFromSessionId!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
+  readonly handoverExpectedAmount!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
   readonly handoverDifference!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly handoverNote!: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "date-time", nullable: true })
+  readonly handoverAcknowledgedByOutgoingAt!: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "date-time", nullable: true })
+  readonly handoverAcknowledgedByIncomingAt!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly expectedClosingCash!: string | null;
@@ -325,6 +364,17 @@ export class DailyClosingMetricsDto {
 
   @ApiProperty()
   readonly unreviewedSessionCount!: number;
+
+  @ApiProperty()
+  readonly rejectedSessionCount!: number;
+
+  @ApiProperty()
+  readonly unapprovedVarianceSessionCount!: number;
+
+  @ApiProperty({
+    enum: ["NO_SESSIONS", "ALL_APPROVED", "PENDING_REVIEW", "PENDING_VARIANCE_REVIEW", "REJECTED"],
+  })
+  readonly managerReviewStatus!: string;
 }
 
 export class DailyClosingPreviewDto {

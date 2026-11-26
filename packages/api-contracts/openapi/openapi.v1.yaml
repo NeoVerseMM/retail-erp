@@ -747,59 +747,6 @@ paths:
       summary: Get live authenticated principal and tenant context
       tags:
         - Authentication & Sessions
-  /api/v1/cash/denominations:
-    get:
-      operationId: CashDenominationsController_listDenominations_v1
-      parameters: []
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CashDenominationDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: List configured cash denominations for the shop currency
-      tags:
-        - Cash Denominations
-    put:
-      operationId: CashDenominationsController_replaceDenominations_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReplaceCashDenominationsDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CashDenominationDto"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Replace active cash denominations for the shop currency
-      tags:
-        - Cash Denominations
   /api/v1/cash/drawers:
     get:
       operationId: CashDrawersController_listDrawers_v1
@@ -1010,8 +957,8 @@ paths:
                 $ref: "#/components/schemas/CurrentCashierSessionResponseDto"
       security:
         - bearer: []
-      summary: Get the current staff user's OPEN cashier session and any blind pending
-        handover on the drawer
+      summary: Get the current staff user's OPEN cashier session, pending handover,
+        and carry-forward float suggestion
       tags:
         - Cashier Sessions
   /api/v1/cashier-sessions:
@@ -1063,6 +1010,7 @@ paths:
               - OPEN
               - CLOSED
               - REVIEWED
+              - REJECTED
         - name: fromDate
           required: false
           in: query
@@ -1120,7 +1068,7 @@ paths:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
       security:
         - bearer: []
-      summary: Open a cashier session with denomination count and optional handover
+      summary: Open a cashier session with simple cash float and optional handover
       tags:
         - Cashier Sessions
   /api/v1/cashier-sessions/{id}/summary:
@@ -1220,7 +1168,7 @@ paths:
                 $ref: "#/components/schemas/CashierSessionDto"
       security:
         - bearer: []
-      summary: Close a cashier session with closing denomination count and variance
+      summary: Close a cashier session with total actual closing cash and variance
         reason
       tags:
         - Cashier Sessions
@@ -1254,7 +1202,7 @@ paths:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
       security:
         - bearer: []
-      summary: Manager review and approval of a closed cashier session
+      summary: Manager review (approve or reject) of a closed cashier session
       tags:
         - Cashier Sessions
   /api/v1/cashier-sessions/{id}/closing-corrections:
@@ -1313,6 +1261,7 @@ paths:
               - CREDIT_LIMIT_OVERRIDE
               - RECEIPT_REPRINT
               - CASH_DROP
+              - OPENING_FLOAT_OVERRIDE
               - DISCOUNT_OVERRIDE
       responses:
         "200":
@@ -9604,53 +9553,6 @@ components:
         - user
         - memberships
         - permissions
-    CashDenominationDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        currencyCode:
-          type: string
-          example: MMK
-        value:
-          type: string
-          example: "10000.00"
-        isActive:
-          type: boolean
-        sortOrder:
-          type: number
-      required:
-        - id
-        - currencyCode
-        - value
-        - isActive
-        - sortOrder
-    UpdateDenominationItemDto:
-      type: object
-      properties:
-        value:
-          type: string
-          example: "10000"
-        isActive:
-          type: boolean
-        sortOrder:
-          type: number
-          minimum: 1
-          maximum: 1000
-      required:
-        - value
-        - isActive
-    ReplaceCashDenominationsDto:
-      type: object
-      properties:
-        items:
-          minItems: 1
-          type: array
-          items:
-            $ref: "#/components/schemas/UpdateDenominationItemDto"
-      required:
-        - items
     CashDrawerDto:
       type: object
       properties:
@@ -9672,6 +9574,9 @@ components:
         name:
           type: string
           example: Main Counter Cash Drawer
+        defaultOpeningFloat:
+          type: string
+          example: "50000"
         isActive:
           type: boolean
         createdAt:
@@ -9687,6 +9592,7 @@ components:
         - branchName
         - code
         - name
+        - defaultOpeningFloat
         - isActive
         - createdAt
         - updatedAt
@@ -9706,6 +9612,9 @@ components:
           minLength: 2
           maxLength: 120
           example: Counter 1 Drawer
+        defaultOpeningFloat:
+          type: string
+          example: "50000"
       required:
         - branchId
         - code
@@ -9717,6 +9626,9 @@ components:
           type: string
           minLength: 2
           maxLength: 120
+        defaultOpeningFloat:
+          type: string
+          example: "50000"
         isActive:
           type: boolean
     PosTerminalDto:
@@ -9858,6 +9770,7 @@ components:
             - OPEN
             - CLOSED
             - REVIEWED
+            - REJECTED
           type: string
         cashierUserId:
           type: string
@@ -9877,11 +9790,27 @@ components:
           format: uuid
         openingFloat:
           type: string
+        openingNote:
+          type:
+            - string
+            - "null"
+        designatedNextFloat:
+          type:
+            - string
+            - "null"
+        floatOverrideReason:
+          type:
+            - string
+            - "null"
         handoverFromSessionId:
           type:
             - string
             - "null"
           format: uuid
+        handoverExpectedAmount:
+          type:
+            - string
+            - "null"
         handoverDifference:
           type:
             - string
@@ -9890,6 +9819,16 @@ components:
           type:
             - string
             - "null"
+        handoverAcknowledgedByOutgoingAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        handoverAcknowledgedByIncomingAt:
+          type:
+            - string
+            - "null"
+          format: date-time
         closeReason:
           enum:
             - HANDOVER
@@ -9929,6 +9868,10 @@ components:
           type:
             - string
             - "null"
+        closingNote:
+          type:
+            - string
+            - "null"
         reviewedAt:
           type:
             - string
@@ -9939,6 +9882,18 @@ components:
             - string
             - "null"
           format: uuid
+        reviewedByName:
+          type:
+            - string
+            - "null"
+        reviewDecision:
+          enum:
+            - APPROVED
+            - REJECTED
+            - null
+          type:
+            - string
+            - "null"
         reviewNotes:
           type:
             - string
@@ -9980,11 +9935,19 @@ components:
         cashDrawerName:
           type: string
           example: Main Counter Cash Drawer
+        cashierUserId:
+          type: string
+          format: uuid
         cashierName:
           type: string
           example: Senior Cashier
         closedAt:
           type: string
+          format: date-time
+        handoverAcknowledgedByOutgoingAt:
+          type:
+            - string
+            - "null"
           format: date-time
       required:
         - sessionId
@@ -9992,8 +9955,40 @@ components:
         - cashDrawerId
         - cashDrawerCode
         - cashDrawerName
+        - cashierUserId
         - cashierName
         - closedAt
+    OpeningFloatSuggestionDto:
+      type: object
+      properties:
+        source:
+          enum:
+            - PREVIOUS_DESIGNATED_FLOAT
+            - DRAWER_DEFAULT
+            - NONE
+          type: string
+        suggestedOpeningFloat:
+          type: string
+          example: "50000"
+        previousSessionId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        previousSessionNumber:
+          type:
+            - string
+            - "null"
+        drawerDefaultOpeningFloat:
+          type: string
+          example: "50000"
+        requiresOverrideApproval:
+          type: boolean
+      required:
+        - source
+        - suggestedOpeningFloat
+        - drawerDefaultOpeningFloat
+        - requiresOverrideApproval
     CurrentCashierSessionResponseDto:
       type: object
       properties:
@@ -10004,6 +9999,10 @@ components:
         pendingHandover:
           anyOf:
             - $ref: "#/components/schemas/PendingHandoverDto"
+            - type: "null"
+        openingFloatSuggestion:
+          anyOf:
+            - $ref: "#/components/schemas/OpeningFloatSuggestionDto"
             - type: "null"
     PaginatedCashierSessionsResponseDto:
       type: object
@@ -10017,20 +10016,6 @@ components:
       required:
         - data
         - meta
-    DenominationCountLineInputDto:
-      type: object
-      properties:
-        value:
-          type: string
-          example: "10000"
-        quantity:
-          type: number
-          minimum: 0
-          maximum: 100000
-          example: 5
-      required:
-        - value
-        - quantity
     OpenCashierSessionDto:
       type: object
       properties:
@@ -10040,10 +10025,18 @@ components:
         cashDrawerId:
           type: string
           format: uuid
-        denominations:
-          type: array
-          items:
-            $ref: "#/components/schemas/DenominationCountLineInputDto"
+        openingFloatAmount:
+          type: string
+          example: "50000"
+        openingNote:
+          type: string
+          maxLength: 500
+        floatOverrideReason:
+          type: string
+          maxLength: 500
+        overrideApprovalToken:
+          type: string
+          maxLength: 256
         handoverFromSessionId:
           type: string
           format: uuid
@@ -10052,7 +10045,47 @@ components:
           maxLength: 500
       required:
         - branchId
-        - denominations
+        - openingFloatAmount
+    SessionCashBreakdownDto:
+      type: object
+      properties:
+        openingFloat:
+          type: string
+        cashSales:
+          type: string
+        customerCashCollections:
+          type: string
+        otherCashIn:
+          type: string
+        cashRefunds:
+          type: string
+        cashExpenses:
+          type: string
+        supplierCashPayments:
+          type: string
+        cashDrops:
+          type: string
+        cashPaymentReversals:
+          type: string
+        totalCashIn:
+          type: string
+        totalCashOut:
+          type: string
+        expectedClosingCash:
+          type: string
+      required:
+        - openingFloat
+        - cashSales
+        - customerCashCollections
+        - otherCashIn
+        - cashRefunds
+        - cashExpenses
+        - supplierCashPayments
+        - cashDrops
+        - cashPaymentReversals
+        - totalCashIn
+        - totalCashOut
+        - expectedClosingCash
     SessionPaymentMethodSummaryDto:
       type: object
       properties:
@@ -10181,6 +10214,8 @@ components:
           $ref: "#/components/schemas/CashierSessionDto"
         expectedCash:
           type: string
+        cashBreakdown:
+          $ref: "#/components/schemas/SessionCashBreakdownDto"
         salesCount:
           type: number
         salesTotal:
@@ -10200,6 +10235,7 @@ components:
       required:
         - session
         - expectedCash
+        - cashBreakdown
         - salesCount
         - salesTotal
         - paymentsByMethod
@@ -10231,10 +10267,9 @@ components:
     CloseCashierSessionDto:
       type: object
       properties:
-        denominations:
-          type: array
-          items:
-            $ref: "#/components/schemas/DenominationCountLineInputDto"
+        actualClosingCash:
+          type: string
+          example: "728000"
         closeReason:
           enum:
             - HANDOVER
@@ -10243,29 +10278,44 @@ components:
         varianceReason:
           type: string
           maxLength: 500
+        closingNote:
+          type: string
+          maxLength: 500
+        designatedNextFloat:
+          type: string
+          example: "50000"
       required:
-        - denominations
+        - actualClosingCash
         - closeReason
     ReviewCashierSessionDto:
       type: object
       properties:
+        decision:
+          enum:
+            - APPROVED
+            - REJECTED
+          type: string
+          default: APPROVED
+        reviewNotes:
+          type: string
+          maxLength: 500
         notes:
           type: string
           maxLength: 500
+          deprecated: true
     ClosingCorrectionDto:
       type: object
       properties:
-        denominations:
-          type: array
-          items:
-            $ref: "#/components/schemas/DenominationCountLineInputDto"
+        actualClosingCash:
+          type: string
+          example: "730000"
         reason:
           type: string
           minLength: 3
           maxLength: 500
           example: Found 5000 note under drawer tray
       required:
-        - denominations
+        - actualClosingCash
         - reason
     ApproverOptionDto:
       type: object
@@ -10294,6 +10344,7 @@ components:
             - CREDIT_LIMIT_OVERRIDE
             - RECEIPT_REPRINT
             - CASH_DROP
+            - OPENING_FLOAT_OVERRIDE
           type: string
         branchId:
           type: string
@@ -10457,6 +10508,18 @@ components:
           type: number
         unreviewedSessionCount:
           type: number
+        rejectedSessionCount:
+          type: number
+        unapprovedVarianceSessionCount:
+          type: number
+        managerReviewStatus:
+          type: string
+          enum:
+            - NO_SESSIONS
+            - ALL_APPROVED
+            - PENDING_REVIEW
+            - PENDING_VARIANCE_REVIEW
+            - REJECTED
       required:
         - salesCount
         - totalSales
@@ -10496,6 +10559,9 @@ components:
         - sessionCount
         - openSessionCount
         - unreviewedSessionCount
+        - rejectedSessionCount
+        - unapprovedVarianceSessionCount
+        - managerReviewStatus
     DailyClosingCashierSummaryDto:
       type: object
       properties:
@@ -10588,6 +10654,33 @@ components:
             - OPEN
             - CLOSED
             - REVIEWED
+            - REJECTED
+        reviewDecision:
+          type:
+            - string
+            - "null"
+          enum:
+            - APPROVED
+            - REJECTED
+            - null
+        reviewedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        reviewedByName:
+          type:
+            - string
+            - "null"
+        reviewedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        reviewNotes:
+          type:
+            - string
+            - "null"
         closeReason:
           type:
             - string
@@ -10602,15 +10695,49 @@ components:
           format: date-time
         openingFloat:
           type: string
+        openingNote:
+          type:
+            - string
+            - "null"
+        closingNote:
+          type:
+            - string
+            - "null"
+        designatedNextFloat:
+          type:
+            - string
+            - "null"
+        floatOverrideReason:
+          type:
+            - string
+            - "null"
         handoverFromSessionId:
           type:
             - string
             - "null"
           format: uuid
+        handoverExpectedAmount:
+          type:
+            - string
+            - "null"
         handoverDifference:
           type:
             - string
             - "null"
+        handoverNote:
+          type:
+            - string
+            - "null"
+        handoverAcknowledgedByOutgoingAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        handoverAcknowledgedByIncomingAt:
+          type:
+            - string
+            - "null"
+          format: date-time
         expectedClosingCash:
           type:
             - string

@@ -9,19 +9,14 @@ import {
   toDecimal,
 } from "@retail-erp/shared-utils";
 
-type CashDenominationDto = components["schemas"]["CashDenominationDto"];
 type CashMovementDto = components["schemas"]["CashMovementDto"];
+type OpeningFloatSuggestionDto = components["schemas"]["OpeningFloatSuggestionDto"];
 type SessionPaymentMethodSummaryDto = components["schemas"]["SessionPaymentMethodSummaryDto"];
 
-export interface DenominationPreviewLine {
-  readonly value: string;
-  readonly quantity: number;
-  readonly lineTotal: string;
-}
-
-export interface DenominationCountPreview {
-  readonly lines: readonly DenominationPreviewLine[];
-  readonly totalAmount: string;
+export interface SimpleCashParseResult {
+  readonly valid: boolean;
+  readonly normalized: string | null;
+  readonly error: string | null;
 }
 
 export interface ClosingVariancePreview {
@@ -52,37 +47,78 @@ export function validatePosPinInput(pin: string): boolean {
   return POS_PIN_PATTERN.test(pin);
 }
 
-export function computeDenominationLinesPreview(
-  denominations: readonly Pick<CashDenominationDto, "value" | "isActive" | "sortOrder">[],
-  qtyByValue: Readonly<Record<string, number>>,
+export function parseSimpleCashInput(
+  raw: string,
   currencyScale: number,
-): DenominationCountPreview {
-  const activeSorted = [...denominations]
-    .filter((d) => d.isActive)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
-
-  const lines: DenominationPreviewLine[] = [];
-  const lineTotals: string[] = [];
-
-  for (const denom of activeSorted) {
-    const rawQty = qtyByValue[denom.value] ?? 0;
-    const qty = Number.isFinite(rawQty) && rawQty > 0 ? Math.min(100_000, Math.trunc(rawQty)) : 0;
-    const lineTotal = roundMoney(toDecimal(denom.value).mul(qty), currencyScale);
-    lines.push({
-      value: denom.value,
-      quantity: qty,
-      lineTotal,
-    });
-    if (qty > 0) {
-      lineTotals.push(lineTotal);
-    }
+  fieldLabel = "Cash amount",
+): SimpleCashParseResult {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: false, normalized: null, error: `${fieldLabel} is required.` };
   }
+  let dec;
+  try {
+    dec = toDecimal(trimmed);
+  } catch {
+    return { valid: false, normalized: null, error: `${fieldLabel} must be a valid number.` };
+  }
+  const rounded = roundMoney(dec, currencyScale);
+  if (!dec.isFinite() || dec.isNegative() || !dec.equals(toDecimal(rounded))) {
+    return {
+      valid: false,
+      normalized: null,
+      error: `${fieldLabel} must be non-negative with at most ${currencyScale} decimal places.`,
+    };
+  }
+  return { valid: true, normalized: rounded, error: null };
+}
 
-  return {
-    lines,
-    totalAmount:
-      lineTotals.length > 0 ? sumMoney(lineTotals, currencyScale) : roundMoney("0", currencyScale),
-  };
+export function computeSimpleCashVariance(
+  actualRaw: string,
+  expectedCash: string,
+  currencyScale: number,
+): string | null {
+  const parsed = parseSimpleCashInput(actualRaw, currencyScale);
+  if (!parsed.valid || parsed.normalized === null) {
+    return null;
+  }
+  return subtractMoney(parsed.normalized, roundMoney(expectedCash, currencyScale), currencyScale);
+}
+
+export function needsFloatOverrideReason(
+  openingFloatRaw: string,
+  suggestion: OpeningFloatSuggestionDto | null | undefined,
+  hasPendingHandover: boolean,
+  currencyScale: number,
+): boolean {
+  if (hasPendingHandover || !suggestion || suggestion.source === "NONE") {
+    return false;
+  }
+  const parsed = parseSimpleCashInput(openingFloatRaw, currencyScale);
+  if (!parsed.valid || parsed.normalized === null) {
+    return false;
+  }
+  return (
+    compareDecimal(
+      parsed.normalized,
+      roundMoney(suggestion.suggestedOpeningFloat, currencyScale),
+    ) !== 0
+  );
+}
+
+export function needsHandoverNote(
+  openingFloatRaw: string,
+  expectedHandover: string | null | undefined,
+  currencyScale: number,
+): boolean {
+  if (!expectedHandover) {
+    return false;
+  }
+  const parsed = parseSimpleCashInput(openingFloatRaw, currencyScale);
+  if (!parsed.valid || parsed.normalized === null) {
+    return false;
+  }
+  return compareDecimal(parsed.normalized, roundMoney(expectedHandover, currencyScale)) !== 0;
 }
 
 export function computeClosingVariancePreview(
@@ -315,11 +351,6 @@ export function getCurrentBusinessDateInTimezone(timeZone: string, now: Date = n
       day: "2-digit",
     }).format(now);
   }
-}
-
-export function stepDenominationQuantity(current: number | undefined, delta: number): number {
-  const base = Number.isFinite(current) ? Math.trunc(current ?? 0) : 0;
-  return Math.max(0, Math.min(100_000, base + delta));
 }
 
 export function sumNetCashMovements(

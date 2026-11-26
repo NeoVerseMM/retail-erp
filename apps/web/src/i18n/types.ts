@@ -488,6 +488,19 @@ export interface ErpDictionary {
     readonly noOpenSessionDesc: string;
     readonly openingFloatLabel: string;
     readonly openingFloatHelper: string;
+    readonly defaultOpeningFloatLabel: string;
+    readonly openingNoteLabel: string;
+    readonly openingNotePlaceholder: string;
+    readonly closingNoteLabel: string;
+    readonly closingNotePlaceholder: string;
+    readonly floatSuggestionTitle: string;
+    readonly carryForwardSourceLabel: string;
+    readonly drawerDefaultSourceLabel: string;
+    readonly useSuggestedFloatButton: string;
+    readonly floatOverrideReasonLabel: string;
+    readonly floatOverrideReasonHint: string;
+    readonly designatedNextFloatLabel: string;
+    readonly designatedNextFloatHint: string;
     readonly expectedCashLabel: string;
     readonly actualCashLabel: string;
     readonly varianceLabel: string;
@@ -512,6 +525,8 @@ export interface ErpDictionary {
     readonly varianceShort: string;
     readonly varianceOver: string;
     readonly reviewApproveButton: string;
+    readonly reviewRejectButton: string;
+    readonly rejectReasonRequiredHint: string;
     readonly reviewNotesLabel: string;
     readonly selfReviewBlockedHint: string;
     readonly correctionButton: string;
@@ -537,6 +552,9 @@ export interface ErpDictionary {
       readonly passwordSessionOnlyNote: string;
       readonly blockedOpenSessionsTitle: string;
       readonly blockedOpenSessionsDesc: string;
+      readonly blockedRejectedSessionsTitle: string;
+      readonly blockedRejectedSessionsDesc: string;
+      readonly managerReviewStatusLabel: string;
       readonly blockedAlreadyConfirmedDesc: string;
       readonly warningUnreviewedSessions: string;
       readonly warningVarianceNotes: string;

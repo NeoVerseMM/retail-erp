@@ -348,24 +348,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/cash/denominations": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List configured cash denominations for the shop currency */
-    get: operations["CashDenominationsController_listDenominations_v1"];
-    /** Replace active cash denominations for the shop currency */
-    put: operations["CashDenominationsController_replaceDenominations_v1"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/v1/cash/drawers": {
     parameters: {
       query?: never;
@@ -443,7 +425,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get the current staff user's OPEN cashier session and any blind pending handover on the drawer */
+    /** Get the current staff user's OPEN cashier session, pending handover, and carry-forward float suggestion */
     get: operations["CashierSessionsController_getCurrentSession_v1"];
     put?: never;
     post?: never;
@@ -479,7 +461,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Open a cashier session with denomination count and optional handover */
+    /** Open a cashier session with simple cash float and optional handover */
     post: operations["CashierSessionsController_openSession_v1"];
     delete?: never;
     options?: never;
@@ -530,7 +512,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Close a cashier session with closing denomination count and variance reason */
+    /** Close a cashier session with total actual closing cash and variance reason */
     post: operations["CashierSessionsController_closeSession_v1"];
     delete?: never;
     options?: never;
@@ -547,7 +529,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Manager review and approval of a closed cashier session */
+    /** Manager review (approve or reject) of a closed cashier session */
     post: operations["CashierSessionsController_reviewSession_v1"];
     delete?: never;
     options?: never;
@@ -3350,25 +3332,6 @@ export interface components {
       preferences?: components["schemas"]["UserPreferencesDto"] | null;
       portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
     };
-    CashDenominationDto: {
-      /** Format: uuid */
-      id: string;
-      /** @example MMK */
-      currencyCode: string;
-      /** @example 10000.00 */
-      value: string;
-      isActive: boolean;
-      sortOrder: number;
-    };
-    UpdateDenominationItemDto: {
-      /** @example 10000 */
-      value: string;
-      isActive: boolean;
-      sortOrder?: number;
-    };
-    ReplaceCashDenominationsDto: {
-      items: components["schemas"]["UpdateDenominationItemDto"][];
-    };
     CashDrawerDto: {
       /** Format: uuid */
       id: string;
@@ -3382,6 +3345,8 @@ export interface components {
       code: string;
       /** @example Main Counter Cash Drawer */
       name: string;
+      /** @example 50000 */
+      defaultOpeningFloat: string;
       isActive: boolean;
       /** Format: date-time */
       createdAt: string;
@@ -3395,9 +3360,13 @@ export interface components {
       code: string;
       /** @example Counter 1 Drawer */
       name: string;
+      /** @example 50000 */
+      defaultOpeningFloat?: string;
     };
     UpdateCashDrawerDto: {
       name?: string;
+      /** @example 50000 */
+      defaultOpeningFloat?: string;
       isActive?: boolean;
     };
     PosTerminalDto: {
@@ -3462,7 +3431,7 @@ export interface components {
       /** @example 2026-11-26 */
       businessDate: string;
       /** @enum {string} */
-      status: "OPEN" | "CLOSED" | "REVIEWED";
+      status: "OPEN" | "CLOSED" | "REVIEWED" | "REJECTED";
       /** Format: uuid */
       cashierUserId: string;
       /** Format: uuid */
@@ -3473,10 +3442,18 @@ export interface components {
       /** Format: uuid */
       openingCountId?: string | null;
       openingFloat: string;
+      openingNote?: string | null;
+      designatedNextFloat?: string | null;
+      floatOverrideReason?: string | null;
       /** Format: uuid */
       handoverFromSessionId?: string | null;
+      handoverExpectedAmount?: string | null;
       handoverDifference?: string | null;
       handoverNote?: string | null;
+      /** Format: date-time */
+      handoverAcknowledgedByOutgoingAt?: string | null;
+      /** Format: date-time */
+      handoverAcknowledgedByIncomingAt?: string | null;
       /** @enum {string|null} */
       closeReason?: "HANDOVER" | "END_OF_DAY" | null;
       /** Format: date-time */
@@ -3489,10 +3466,14 @@ export interface components {
       actualClosingCash?: string | null;
       cashVariance?: string | null;
       varianceReason?: string | null;
+      closingNote?: string | null;
       /** Format: date-time */
       reviewedAt?: string | null;
       /** Format: uuid */
       reviewedById?: string | null;
+      reviewedByName?: string | null;
+      /** @enum {string|null} */
+      reviewDecision?: "APPROVED" | "REJECTED" | null;
       reviewNotes?: string | null;
       version: number;
     };
@@ -3507,34 +3488,63 @@ export interface components {
       cashDrawerCode: string;
       /** @example Main Counter Cash Drawer */
       cashDrawerName: string;
+      /** Format: uuid */
+      cashierUserId: string;
       /** @example Senior Cashier */
       cashierName: string;
       /** Format: date-time */
       closedAt: string;
+      /** Format: date-time */
+      handoverAcknowledgedByOutgoingAt?: string | null;
+    };
+    OpeningFloatSuggestionDto: {
+      /** @enum {string} */
+      source: "PREVIOUS_DESIGNATED_FLOAT" | "DRAWER_DEFAULT" | "NONE";
+      /** @example 50000 */
+      suggestedOpeningFloat: string;
+      /** Format: uuid */
+      previousSessionId?: string | null;
+      previousSessionNumber?: string | null;
+      /** @example 50000 */
+      drawerDefaultOpeningFloat: string;
+      requiresOverrideApproval: boolean;
     };
     CurrentCashierSessionResponseDto: {
       session?: components["schemas"]["CashierSessionDto"] | null;
       pendingHandover?: components["schemas"]["PendingHandoverDto"] | null;
+      openingFloatSuggestion?: components["schemas"]["OpeningFloatSuggestionDto"] | null;
     };
     PaginatedCashierSessionsResponseDto: {
       data: components["schemas"]["CashierSessionDto"][];
       meta: components["schemas"]["PaginationMetaDto"];
-    };
-    DenominationCountLineInputDto: {
-      /** @example 10000 */
-      value: string;
-      /** @example 5 */
-      quantity: number;
     };
     OpenCashierSessionDto: {
       /** Format: uuid */
       branchId: string;
       /** Format: uuid */
       cashDrawerId?: string;
-      denominations: components["schemas"]["DenominationCountLineInputDto"][];
+      /** @example 50000 */
+      openingFloatAmount: string;
+      openingNote?: string;
+      floatOverrideReason?: string;
+      overrideApprovalToken?: string;
       /** Format: uuid */
       handoverFromSessionId?: string;
       handoverNote?: string;
+    };
+    SessionCashBreakdownDto: {
+      openingFloat: string;
+      cashSales: string;
+      customerCashCollections: string;
+      otherCashIn: string;
+      cashRefunds: string;
+      cashExpenses: string;
+      supplierCashPayments: string;
+      cashDrops: string;
+      cashPaymentReversals: string;
+      totalCashIn: string;
+      totalCashOut: string;
+      expectedClosingCash: string;
     };
     SessionPaymentMethodSummaryDto: {
       paymentMethod: string;
@@ -3592,6 +3602,7 @@ export interface components {
     CashierSessionSummaryDto: {
       session: components["schemas"]["CashierSessionDto"];
       expectedCash: string;
+      cashBreakdown: components["schemas"]["SessionCashBreakdownDto"];
       salesCount: number;
       salesTotal: string;
       paymentsByMethod: components["schemas"]["SessionPaymentMethodSummaryDto"][];
@@ -3608,16 +3619,28 @@ export interface components {
       approvalToken?: string;
     };
     CloseCashierSessionDto: {
-      denominations: components["schemas"]["DenominationCountLineInputDto"][];
+      /** @example 728000 */
+      actualClosingCash: string;
       /** @enum {string} */
       closeReason: "HANDOVER" | "END_OF_DAY";
       varianceReason?: string;
+      closingNote?: string;
+      /** @example 50000 */
+      designatedNextFloat?: string;
     };
     ReviewCashierSessionDto: {
+      /**
+       * @default APPROVED
+       * @enum {string}
+       */
+      decision: "APPROVED" | "REJECTED";
+      reviewNotes?: string;
+      /** @deprecated */
       notes?: string;
     };
     ClosingCorrectionDto: {
-      denominations: components["schemas"]["DenominationCountLineInputDto"][];
+      /** @example 730000 */
+      actualClosingCash: string;
       /** @example Found 5000 note under drawer tray */
       reason: string;
     };
@@ -3637,7 +3660,8 @@ export interface components {
         | "PAYMENT_REVERSAL"
         | "CREDIT_LIMIT_OVERRIDE"
         | "RECEIPT_REPRINT"
-        | "CASH_DROP";
+        | "CASH_DROP"
+        | "OPENING_FLOAT_OVERRIDE";
       /** Format: uuid */
       branchId: string;
       /**
@@ -3670,7 +3694,8 @@ export interface components {
         | "PAYMENT_REVERSAL"
         | "CREDIT_LIMIT_OVERRIDE"
         | "RECEIPT_REPRINT"
-        | "CASH_DROP";
+        | "CASH_DROP"
+        | "OPENING_FLOAT_OVERRIDE";
       bindingHash: string;
     };
     DailyClosingMethodTotalDto: {
@@ -3719,6 +3744,11 @@ export interface components {
       sessionCount: number;
       openSessionCount: number;
       unreviewedSessionCount: number;
+      rejectedSessionCount: number;
+      unapprovedVarianceSessionCount: number;
+      /** @enum {string} */
+      managerReviewStatus:
+        "NO_SESSIONS" | "ALL_APPROVED" | "PENDING_REVIEW" | "PENDING_VARIANCE_REVIEW" | "REJECTED";
     };
     DailyClosingCashierSummaryDto: {
       /** Format: uuid */
@@ -3754,16 +3784,34 @@ export interface components {
       cashierUserId: string;
       cashierName: string;
       /** @enum {string} */
-      status: "OPEN" | "CLOSED" | "REVIEWED";
+      status: "OPEN" | "CLOSED" | "REVIEWED" | "REJECTED";
+      /** @enum {string|null} */
+      reviewDecision?: "APPROVED" | "REJECTED" | null;
+      /** Format: uuid */
+      reviewedById?: string | null;
+      reviewedByName?: string | null;
+      /** Format: date-time */
+      reviewedAt?: string | null;
+      reviewNotes?: string | null;
       closeReason?: string | null;
       /** Format: date-time */
       openedAt: string;
       /** Format: date-time */
       closedAt?: string | null;
       openingFloat: string;
+      openingNote?: string | null;
+      closingNote?: string | null;
+      designatedNextFloat?: string | null;
+      floatOverrideReason?: string | null;
       /** Format: uuid */
       handoverFromSessionId?: string | null;
+      handoverExpectedAmount?: string | null;
       handoverDifference?: string | null;
+      handoverNote?: string | null;
+      /** Format: date-time */
+      handoverAcknowledgedByOutgoingAt?: string | null;
+      /** Format: date-time */
+      handoverAcknowledgedByIncomingAt?: string | null;
       expectedClosingCash?: string | null;
       actualClosingCash?: string | null;
       cashVariance?: string | null;
@@ -8636,64 +8684,6 @@ export interface operations {
       };
     };
   };
-  CashDenominationsController_listDenominations_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["CashDenominationDto"][];
-        };
-      };
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-    };
-  };
-  CashDenominationsController_replaceDenominations_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ReplaceCashDenominationsDto"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["CashDenominationDto"][];
-        };
-      };
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-    };
-  };
   CashDrawersController_listDrawers_v1: {
     parameters: {
       query?: {
@@ -8904,7 +8894,7 @@ export interface operations {
         sortOrder?: "asc" | "desc";
         branchId?: string;
         cashierUserId?: string;
-        status?: "OPEN" | "CLOSED" | "REVIEWED";
+        status?: "OPEN" | "CLOSED" | "REVIEWED" | "REJECTED";
         fromDate?: string;
         toDate?: string;
       };
@@ -9128,6 +9118,7 @@ export interface operations {
           | "CREDIT_LIMIT_OVERRIDE"
           | "RECEIPT_REPRINT"
           | "CASH_DROP"
+          | "OPENING_FLOAT_OVERRIDE"
           | "DISCOUNT_OVERRIDE";
       };
       header?: never;

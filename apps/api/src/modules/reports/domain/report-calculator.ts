@@ -830,7 +830,7 @@ export function computeOwnerDashboard(input: {
     if (sess.cashVariance !== null) {
       totalCashVariance = addMoney(totalCashVariance, sess.cashVariance, 2);
     }
-    if (sess.status === "CLOSED") {
+    if (sess.status === "CLOSED" || sess.status === "REJECTED") {
       unreviewedSessionCount += 1;
     }
   }

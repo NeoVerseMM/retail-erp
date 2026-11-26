@@ -161,4 +161,35 @@ describe("daily-closing-calculator", () => {
       { paymentMethod: "MMQR", count: 3, totalAmount: "60000" },
     ]);
   });
+
+  it("tracks REJECTED session counts and managerReviewStatus cleanly", () => {
+    expect(calculateDailyCashReconciliation([], 0).managerReviewStatus).toBe("NO_SESSIONS");
+
+    const reviewed = makeSession({ id: "s-rev", status: "REVIEWED" });
+    const closed = makeSession({ id: "s-cls", status: "CLOSED" });
+    const closedWithVar = makeSession({
+      id: "s-var",
+      status: "CLOSED",
+      cashVariance: "-1000.00",
+    });
+    const rejected = makeSession({ id: "s-rej", status: "REJECTED" });
+
+    const allReviewed = calculateDailyCashReconciliation([reviewed], 0);
+    expect(allReviewed.rejectedSessionCount).toBe(0);
+    expect(allReviewed.unreviewedSessionCount).toBe(0);
+    expect(allReviewed.managerReviewStatus).toBe("ALL_APPROVED");
+
+    const pending = calculateDailyCashReconciliation([reviewed, closed], 0);
+    expect(pending.rejectedSessionCount).toBe(0);
+    expect(pending.unreviewedSessionCount).toBe(1);
+    expect(pending.managerReviewStatus).toBe("PENDING_REVIEW");
+
+    const pendingVariance = calculateDailyCashReconciliation([reviewed, closedWithVar], 0);
+    expect(pendingVariance.managerReviewStatus).toBe("PENDING_VARIANCE_REVIEW");
+
+    const hasRejected = calculateDailyCashReconciliation([reviewed, closed, rejected], 0);
+    expect(hasRejected.rejectedSessionCount).toBe(1);
+    expect(hasRejected.unreviewedSessionCount).toBe(2);
+    expect(hasRejected.managerReviewStatus).toBe("REJECTED");
+  });
 });

@@ -1,11 +1,20 @@
-import { addMoney, roundMoney, subtractMoney, sumMoney } from "@retail-erp/shared-utils";
+import {
+  addMoney,
+  compareDecimal,
+  roundMoney,
+  subtractMoney,
+  sumMoney,
+} from "@retail-erp/shared-utils";
 import {
   calculateExpectedCash,
+  type CashierSessionReviewDecisionValue,
   type CashMovementTypeValue,
   MOVEMENT_DIRECTION,
 } from "./cash-calculator.js";
 
 export type DailyClosingStatusValue = "OPEN" | "CONFIRMED" | "REOPENED";
+export type DailyClosingManagerReviewStatusValue =
+  "NO_SESSIONS" | "ALL_APPROVED" | "PENDING_REVIEW" | "PENDING_VARIANCE_REVIEW" | "REJECTED";
 
 export interface DailyClosingPaymentMethodTotal {
   readonly paymentMethod: string;
@@ -21,13 +30,26 @@ export interface DailyClosingSessionInput {
   readonly cashDrawerName: string;
   readonly cashierUserId: string;
   readonly cashierName: string;
-  readonly status: "OPEN" | "CLOSED" | "REVIEWED";
+  readonly status: "OPEN" | "CLOSED" | "REVIEWED" | "REJECTED";
+  readonly reviewDecision?: CashierSessionReviewDecisionValue | null;
+  readonly reviewedById?: string | null;
+  readonly reviewedByName?: string | null;
+  readonly reviewedAt?: Date | null;
+  readonly reviewNotes?: string | null;
   readonly openedAt: Date;
   readonly closedAt: Date | null;
   readonly closeReason: "HANDOVER" | "END_OF_DAY" | null;
   readonly openingFloat: string;
+  readonly openingNote?: string | null;
+  readonly closingNote?: string | null;
+  readonly designatedNextFloat?: string | null;
+  readonly floatOverrideReason?: string | null;
   readonly handoverFromSessionId: string | null;
+  readonly handoverExpectedAmount?: string | null;
   readonly handoverDifference: string | null;
+  readonly handoverNote?: string | null;
+  readonly handoverAcknowledgedByOutgoingAt?: Date | null;
+  readonly handoverAcknowledgedByIncomingAt?: Date | null;
   readonly expectedClosingCash: string | null;
   readonly actualClosingCash: string | null;
   readonly cashVariance: string | null;
@@ -68,7 +90,10 @@ export interface DailyCashReconciliationResult {
   readonly openSessionCount: number;
   readonly closedSessionCount: number;
   readonly reviewedSessionCount: number;
+  readonly rejectedSessionCount: number;
+  readonly unapprovedVarianceSessionCount: number;
   readonly unreviewedSessionCount: number;
+  readonly managerReviewStatus: DailyClosingManagerReviewStatusValue;
   readonly openingCashTotal: string;
   readonly drawerCashInTotal: string;
   readonly drawerCashOutTotal: string;
@@ -97,7 +122,10 @@ export function calculateDailyCashReconciliation(
       openSessionCount: 0,
       closedSessionCount: 0,
       reviewedSessionCount: 0,
+      rejectedSessionCount: 0,
+      unapprovedVarianceSessionCount: 0,
       unreviewedSessionCount: 0,
+      managerReviewStatus: "NO_SESSIONS",
       openingCashTotal: zero,
       drawerCashInTotal: zero,
       drawerCashOutTotal: zero,
@@ -121,6 +149,8 @@ export function calculateDailyCashReconciliation(
   let openSessionCount = 0;
   let closedSessionCount = 0;
   let reviewedSessionCount = 0;
+  let rejectedSessionCount = 0;
+  let unapprovedVarianceSessionCount = 0;
 
   let openingCashTotal = zero;
   let drawerCashInTotal = zero;
@@ -155,12 +185,23 @@ export function calculateDailyCashReconciliation(
   >();
 
   for (const session of sessions) {
+    const isRejected = session.status === "REJECTED" || session.reviewDecision === "REJECTED";
     if (session.status === "OPEN") {
       openSessionCount += 1;
+    } else if (isRejected) {
+      rejectedSessionCount += 1;
     } else if (session.status === "CLOSED") {
       closedSessionCount += 1;
     } else {
       reviewedSessionCount += 1;
+    }
+
+    const hasVariance =
+      (session.cashVariance !== null && compareDecimal(session.cashVariance, "0") !== 0) ||
+      (session.handoverDifference !== null &&
+        compareDecimal(session.handoverDifference, "0") !== 0);
+    if (!isRejected && session.status === "CLOSED" && hasVariance) {
+      unapprovedVarianceSessionCount += 1;
     }
 
     const isInitialInChain =
@@ -316,12 +357,26 @@ export function calculateDailyCashReconciliation(
       handoverDifferenceTotal: entry.handoverDifferenceTotal,
     }));
 
+  const managerReviewStatus: DailyClosingManagerReviewStatusValue =
+    sessions.length === 0
+      ? "NO_SESSIONS"
+      : rejectedSessionCount > 0
+        ? "REJECTED"
+        : unapprovedVarianceSessionCount > 0
+          ? "PENDING_VARIANCE_REVIEW"
+          : closedSessionCount > 0 || openSessionCount > 0
+            ? "PENDING_REVIEW"
+            : "ALL_APPROVED";
+
   return {
     sessionCount: sessions.length,
     openSessionCount,
     closedSessionCount,
     reviewedSessionCount,
-    unreviewedSessionCount: closedSessionCount,
+    rejectedSessionCount,
+    unapprovedVarianceSessionCount,
+    unreviewedSessionCount: closedSessionCount + rejectedSessionCount,
+    managerReviewStatus,
     openingCashTotal,
     drawerCashInTotal,
     drawerCashOutTotal,

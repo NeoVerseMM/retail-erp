@@ -123,6 +123,11 @@ Query convention: `?page=1&limit=20&search=...&sortBy=createdAt&sortOrder=desc` 
   - `GET /invoices`, `GET /invoices/:id`, `POST /invoices/:id/finalize`, `POST /invoices/:id/void`, `POST /invoices/historical`
   - `GET/POST /payments`, `POST /payments/:id/allocate`, `POST /payments/:id/reverse`, `GET /customers/:id/credits`
   - `GET /receipts`, `GET /receipts/:id`, `GET/POST /sales-returns`, `GET /sales-returns/:id`
+- **Cash Drawers, Cashier Sessions & Daily Closing (Simple Cash Count Only)**:
+  - `GET/POST /cash/drawers`, `PATCH /cash/drawers/:id` (with `defaultOpeningFloat`); legacy `/cash/denominations` endpoints removed from active workflow
+  - `GET /cashier-sessions/current` (returns active session, blind pending handover metadata, and carry-forward `openingFloatSuggestion` from `PREVIOUS_DESIGNATED_FLOAT` or `DRAWER_DEFAULT`), `GET /cashier-sessions`, `GET /cashier-sessions/:id/summary` (includes full `cashBreakdown`)
+  - `POST /cashier-sessions/open` (`openingFloatAmount`, optional `openingNote`, `floatOverrideReason` + optional `overrideApprovalToken` for non-managers, and `handoverFromSessionId`/`handoverNote`), `POST /cashier-sessions/:id/cash-movements`, `POST /cashier-sessions/:id/close` (`actualClosingCash`, `closeReason`, optional `varianceReason`, `closingNote`, and `END_OF_DAY` `designatedNextFloat`), `POST /cashier-sessions/:id/review` (`decision: APPROVED | REJECTED`, `notes`), `POST /cashier-sessions/:id/closing-corrections` (`actualClosingCash`, `reason`)
+  - `GET /daily-closings/preview` (includes `rejectedSessionCount` & `managerReviewStatus`), `GET/POST /daily-closings/confirm`, `GET /daily-closings`, `GET /daily-closings/:id`, `POST /daily-closings/:id/reopen`
 - **Loyalty & Expenses**: `/loyalty/program`, `/loyalty/rules`, `/loyalty/accounts/:customerId`, `POST /loyalty/adjustments`, `/expense-categories` (bilingual `nameSecondary`), `/expenses`
 - **Attachments, Imports & Reports**:
   - `POST /attachments/presign`, `POST /attachments/confirm`, `GET /attachments/:id/download`

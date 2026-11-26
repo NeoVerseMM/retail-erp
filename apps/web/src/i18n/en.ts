@@ -64,7 +64,7 @@ export const enDictionary: ErpDictionary = {
     cash: {
       title: "Cash Drawer & Sessions",
       subtitle:
-        "Manage counter cashier sessions, denomination floats, handovers, cash drops, variance reviews, and registered POS terminals.",
+        "Manage counter cashier sessions, opening floats, handovers, cash drops, variance reviews, and registered POS terminals.",
     },
     invoices: {
       title: "Sales Invoices & Returns",
@@ -606,10 +606,25 @@ export const enDictionary: ErpDictionary = {
     openPosButton: "Open POS Counter",
     noOpenSessionTitle: "No Open Cashier Session",
     noOpenSessionDesc:
-      "Count the opening cash float by denomination to open your drawer session before handling cash sales or refunds.",
+      "Count the physical cash in the drawer and enter the opening float amount before handling cash sales or refunds.",
     openingFloatLabel: "Opening Float",
     openingFloatHelper:
       "Opening float is starting physical drawer cash and is not counted as sales revenue.",
+    defaultOpeningFloatLabel: "Default Opening Float",
+    openingNoteLabel: "Opening Note (optional)",
+    openingNotePlaceholder: "Optional note when opening drawer",
+    closingNoteLabel: "Closing Note (optional)",
+    closingNotePlaceholder: "Optional note on drawer closing",
+    floatSuggestionTitle: "Suggested Opening Float",
+    carryForwardSourceLabel: "Carried forward from previous closing",
+    drawerDefaultSourceLabel: "Drawer default opening float",
+    useSuggestedFloatButton: "Use Suggested Float",
+    floatOverrideReasonLabel: "Float Override Reason",
+    floatOverrideReasonHint:
+      "A reason (3+ characters) is required when opening float differs from the suggested float.",
+    designatedNextFloatLabel: "Designated Next Opening Float (optional)",
+    designatedNextFloatHint:
+      "Amount left in the drawer for the next opening shift (cannot exceed actual closing cash).",
     expectedCashLabel: "Expected Cash",
     actualCashLabel: "Actual Counted Cash",
     varianceLabel: "Cash Variance",
@@ -619,7 +634,7 @@ export const enDictionary: ErpDictionary = {
     nonCashNote:
       "MMQR, KPay, Bank Transfers, Card, and Credit are reconciled separately and excluded from physical drawer cash.",
     movementsTitle: "Cash Drawer Ledger",
-    countsHistoryTitle: "Denomination Count History",
+    countsHistoryTitle: "Cash Count Audit History",
     pendingHandoverTitle: "Pending Drawer Handover Detected",
     pendingHandoverDesc:
       "Count the drawer honestly before opening. If your count differs from the previous cashier handover, a handover note is required.",
@@ -637,7 +652,10 @@ export const enDictionary: ErpDictionary = {
     varianceShort: "Cash shortage recorded (never auto-adjusted).",
     varianceOver: "Cash overage recorded (never auto-adjusted).",
     reviewApproveButton: "Approve & Mark Reviewed",
-    reviewNotesLabel: "Manager Review Notes (optional)",
+    reviewRejectButton: "Reject Closing",
+    rejectReasonRequiredHint:
+      "A written review reason (3+ characters) is required when rejecting a closing count.",
+    reviewNotesLabel: "Manager Review Notes (optional to approve / required to reject)",
     selfReviewBlockedHint: "Another manager/owner must review a session you operated.",
     correctionButton: "Record Closing Correction",
     correctionReasonLabel: "Correction Reason (3+ characters)",
@@ -666,7 +684,11 @@ export const enDictionary: ErpDictionary = {
         "Confirming or reopening a daily closing requires a full Email & Password sign-in (blocked on Counter POS PIN sessions).",
       blockedOpenSessionsTitle: "Open Cashier Sessions Remaining",
       blockedOpenSessionsDesc:
-        "All cashier drawer sessions for this business date must be closed with a physical denomination count before confirming daily closing.",
+        "All cashier drawer sessions for this business date must be closed with a physical cash count before confirming daily closing.",
+      blockedRejectedSessionsTitle: "Rejected Cashier Closings Require Correction",
+      blockedRejectedSessionsDesc:
+        "One or more cashier sessions were rejected during manager review. Apply a closing correction and re-review before confirming daily closing.",
+      managerReviewStatusLabel: "Manager Review",
       blockedAlreadyConfirmedDesc:
         "This business date is confirmed and locked. New sales, payments, voids, reversals, expenses, and cash adjustments for this date are blocked unless reopened with a reason.",
       warningUnreviewedSessions:

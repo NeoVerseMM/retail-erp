@@ -363,29 +363,23 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
     await app.close();
   });
 
-  it("1. Configures cash denominations and cash drawers", async () => {
-    const denomsRes = await request(app.getHttpServer())
+  it("1. Configures cash drawers with simple default opening float (no denomination routes)", async () => {
+    await request(app.getHttpServer())
       .get("/api/v1/cash/denominations")
       .set("Authorization", `Bearer ${ownerAToken}`)
-      .expect(200);
-    expect(denomsRes.body.length).toBeGreaterThanOrEqual(8);
+      .expect(404);
 
-    const updatedDenoms = await request(app.getHttpServer())
-      .put("/api/v1/cash/denominations")
+    // Negative or fractional MMK defaultOpeningFloat rejected
+    await request(app.getHttpServer())
+      .post("/api/v1/cash/drawers")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .send({
-        items: [
-          { value: "100", isActive: true, sortOrder: 1 },
-          { value: "500", isActive: true, sortOrder: 2 },
-          { value: "1000", isActive: true, sortOrder: 3 },
-          { value: "5000", isActive: true, sortOrder: 4 },
-          { value: "10000", isActive: true, sortOrder: 5 },
-        ],
+        branchId: branchA1Id,
+        code: "BAD-FLOAT",
+        name: "Invalid Float Drawer",
+        defaultOpeningFloat: "50000.5",
       })
-      .expect(200);
-    expect(
-      (updatedDenoms.body as Array<{ isActive: boolean }>).filter((d) => d.isActive),
-    ).toHaveLength(5);
+      .expect(422);
 
     const drawerRes = await request(app.getHttpServer())
       .post("/api/v1/cash/drawers")
@@ -394,17 +388,20 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         branchId: branchA1Id,
         code: "COUNTER-1",
         name: "Front Counter Drawer #1",
+        defaultOpeningFloat: "50000",
       })
       .expect(201);
     drawer1Id = drawerRes.body.id as string;
     expect(drawerRes.body.code).toBe("COUNTER-1");
+    expect(drawerRes.body.defaultOpeningFloat).toBe("50000.00");
 
     const updatedDrawer = await request(app.getHttpServer())
       .patch(`/api/v1/cash/drawers/${drawer1Id}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
-      .send({ name: "Front Counter Main Drawer" })
+      .send({ name: "Front Counter Main Drawer", defaultOpeningFloat: "0" })
       .expect(200);
     expect(updatedDrawer.body.name).toBe("Front Counter Main Drawer");
+    expect(updatedDrawer.body.defaultOpeningFloat).toBe("0.00");
 
     // Cashier lacks cash.settings.manage -> 403
     await request(app.getHttpServer())
@@ -657,7 +654,19 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
     expect(currentBeforeOpen.body.session).toBeNull();
     expect(currentBeforeOpen.body.pendingHandover).toBeNull();
 
-    // Open session 1 as Cashier 1 via POS_PIN: 5 x 10,000 + 2 x 5,000 = 60,000 MMK
+    // Negative or fractional MMK openingFloatAmount rejected
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${cashier1PinToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        cashDrawerId: drawer1Id,
+        openingFloatAmount: "-5000",
+      })
+      .expect(400);
+
+    // Open session 1 as Cashier 1 via POS_PIN: 60,000 MMK simple total
     const openRes = await request(app.getHttpServer())
       .post("/api/v1/cashier-sessions/open")
       .set("Authorization", `Bearer ${cashier1PinToken}`)
@@ -665,14 +674,13 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .send({
         branchId: branchA1Id,
         cashDrawerId: drawer1Id,
-        denominations: [
-          { value: "10000", quantity: 5 },
-          { value: "5000", quantity: 2 },
-        ],
+        openingFloatAmount: "60000",
+        openingNote: "Morning shift start",
       })
       .expect(201);
     session1Id = openRes.body.id as string;
     expect(openRes.body.openingFloat).toBe("60000.00");
+    expect(openRes.body.openingNote).toBe("Morning shift start");
     expect(openRes.body.status).toBe("OPEN");
 
     const currentWhileOpen = await request(app.getHttpServer())
@@ -690,7 +698,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .send({
         branchId: branchA1Id,
         cashDrawerId: drawer1Id,
-        denominations: [{ value: "10000", quantity: 1 }],
+        openingFloatAmount: "10000",
       })
       .expect(409);
 
@@ -804,7 +812,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .send({
         branchId: branchA1Id,
         cashDrawerId: drawer2Id,
-        denominations: [{ value: "10000", quantity: 10 }],
+        openingFloatAmount: "100000",
       })
       .expect(201);
     const mgrSessionId = mgrSessionRes.body.id as string;
@@ -1047,20 +1055,39 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
     expect(methodMap.get("MMQR")).toBe("15000.00");
     expect(methodMap.get("KPAY")).toBe("10000.00");
 
-    // Verify manager's close of session 2 before moving on
+    // Verify manager's close of session 2 before moving on (expected 88,000; test designatedNextFloat > actual rejected)
     await request(app.getHttpServer())
       .post(`/api/v1/cashier-sessions/${mgrSessionId}/close`)
       .set("Authorization", `Bearer ${managerAToken}`)
       .set("Idempotency-Key", randomUUID())
       .send({
         closeReason: "END_OF_DAY",
-        denominations: [
-          { value: "10000", quantity: 8 },
-          { value: "5000", quantity: 1 },
-          { value: "1000", quantity: 3 },
-        ],
+        actualClosingCash: "88000",
+        designatedNextFloat: "90000",
+      })
+      .expect(422);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${mgrSessionId}/close`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        closeReason: "END_OF_DAY",
+        actualClosingCash: "88000",
+        designatedNextFloat: "35000",
+        closingNote: "Keep 35,000 float for tomorrow",
       })
       .expect(200);
+
+    // Carry-forward suggestion returns 35,000 designatedNextFloat (NEVER 88,000 actualClosingCash)
+    const suggestRes = await request(app.getHttpServer())
+      .get(`/api/v1/cashier-sessions/current?branchId=${branchA1Id}&cashDrawerId=${drawer2Id}`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .expect(200);
+    expect(suggestRes.body.openingFloatSuggestion).toMatchObject({
+      source: "PREVIOUS_DESIGNATED_FLOAT",
+      suggestedOpeningFloat: "35000",
+    });
 
     // unused variables silence check
     expect(mmqrKpayInvoiceId).toBeTruthy();
@@ -1068,7 +1095,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
     expect(voidTargetInvoiceId).toBeTruthy();
   }, 15_000);
 
-  it("4. Enforces variance explanation, handover difference note, blocks self-review, DB immutability & Tenant B RLS isolation", async () => {
+  it("4. Enforces variance explanation, handover difference note, manager reject/correction, blocks self-review & RLS isolation", async () => {
     // 1) Closing session1 with variance (actual 64,000 vs expected 65,000 = -1,000) without varianceReason -> 422
     await request(app.getHttpServer())
       .post(`/api/v1/cashier-sessions/${session1Id}/close`)
@@ -1076,10 +1103,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .set("Idempotency-Key", randomUUID())
       .send({
         closeReason: "HANDOVER",
-        denominations: [
-          { value: "10000", quantity: 6 },
-          { value: "1000", quantity: 4 },
-        ],
+        actualClosingCash: "64000",
       })
       .expect(422);
 
@@ -1089,26 +1113,62 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .set("Idempotency-Key", randomUUID())
       .send({
         closeReason: "HANDOVER",
-        denominations: [
-          { value: "10000", quantity: 6 },
-          { value: "1000", quantity: 4 },
-        ],
+        actualClosingCash: "64000",
         varianceReason: "Two 500 MMK notes torn and kept separately",
+        closingNote: "Handover bag sealed",
       })
       .expect(200);
     expect(closed1.body.expectedClosingCash).toBe("65000.00");
     expect(closed1.body.actualClosingCash).toBe("64000.00");
     expect(closed1.body.cashVariance).toBe("-1000.00");
+    expect(closed1.body.closingNote).toBe("Handover bag sealed");
+    expect(closed1.body.handoverAcknowledgedByOutgoingAt).toBeTruthy();
     expect(closed1.body.status).toBe("CLOSED");
 
-    // 2) Self-review blocked (Cashier1 doesn't have permission; even Manager if they operated/closed gets 403 SELF_REVIEW_NOT_ALLOWED)
-    // Review as Manager (didn't operate session1) succeeds:
+    // 2) Manager REJECTS without reason -> 422, with reason -> REJECTED preserving original expected/actual, then controlled correction -> CLOSED, then APPROVED -> REVIEWED
+    await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${session1Id}/review`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .send({ decision: "REJECTED", notes: "no" })
+      .expect(422);
+
+    const rejected1 = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${session1Id}/review`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .send({ decision: "REJECTED", notes: "Recount shelf tray for missing 1,000 note" })
+      .expect(200);
+    expect(rejected1.body.status).toBe("REJECTED");
+    expect(rejected1.body.reviewDecision).toBe("REJECTED");
+    expect(rejected1.body.expectedClosingCash).toBe("65000.00");
+    expect(rejected1.body.actualClosingCash).toBe("64000.00");
+
+    // Re-rejecting already REJECTED session blocked -> 409
+    await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${session1Id}/review`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .send({ decision: "APPROVED", notes: "Cannot approve without correction" })
+      .expect(409);
+
+    // Controlled closing correction resets status to CLOSED for re-review
+    const corrected1 = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${session1Id}/closing-corrections`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .send({
+        actualClosingCash: "64000",
+        reason: "Confirmed torn notes stay excluded",
+      })
+      .expect(200);
+    expect(corrected1.body.status).toBe("CLOSED");
+    expect(corrected1.body.reviewDecision).toBeNull();
+
+    // Approve session1 after correction
     const reviewed1 = await request(app.getHttpServer())
       .post(`/api/v1/cashier-sessions/${session1Id}/review`)
       .set("Authorization", `Bearer ${managerAToken}`)
-      .send({ notes: "Verified variance note" })
+      .send({ decision: "APPROVED", notes: "Verified variance note" })
       .expect(200);
     expect(reviewed1.body.status).toBe("REVIEWED");
+    expect(reviewed1.body.reviewDecision).toBe("APPROVED");
 
     // 3) Incoming cashier sees blind pendingHandover via /cashier-sessions/current (no actualClosingCash leaked)
     const handoverCheckRes = await request(app.getHttpServer())
@@ -1131,7 +1191,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .send({
         branchId: branchA1Id,
         cashDrawerId: drawer1Id,
-        denominations: [{ value: "10000", quantity: 6 }],
+        openingFloatAmount: "60000",
       })
       .expect(409);
 
@@ -1143,7 +1203,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         branchId: branchA1Id,
         cashDrawerId: drawer1Id,
         handoverFromSessionId: session1Id,
-        denominations: [{ value: "10000", quantity: 6 }],
+        openingFloatAmount: "60000",
       })
       .expect(422);
 
@@ -1156,12 +1216,14 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         cashDrawerId: drawer1Id,
         handoverFromSessionId: session1Id,
         handoverNote: "Owner removed 4,000 small change for petty bank deposit",
-        denominations: [{ value: "10000", quantity: 6 }],
+        openingFloatAmount: "60000",
       })
       .expect(201);
     const sessionB2Id = handoverOpen.body.id as string;
     expect(handoverOpen.body.openingFloat).toBe("60000.00");
+    expect(handoverOpen.body.handoverExpectedAmount).toBe("64000.00");
     expect(handoverOpen.body.handoverDifference).toBe("-4000.00");
+    expect(handoverOpen.body.handoverAcknowledgedByIncomingAt).toBeTruthy();
 
     // Self-review check on a manager-operated session
     const drawer3Res = await request(app.getHttpServer())
@@ -1176,14 +1238,14 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .send({
         branchId: branchA1Id,
         cashDrawerId: drawer3Res.body.id as string,
-        denominations: [{ value: "10000", quantity: 1 }],
+        openingFloatAmount: "10000",
       })
       .expect(201);
     await request(app.getHttpServer())
       .post(`/api/v1/cashier-sessions/${mgrSelfSess.body.id}/close`)
       .set("Authorization", `Bearer ${managerAToken}`)
       .set("Idempotency-Key", randomUUID())
-      .send({ closeReason: "END_OF_DAY", denominations: [{ value: "10000", quantity: 1 }] })
+      .send({ closeReason: "END_OF_DAY", actualClosingCash: "10000" })
       .expect(200);
     const selfRevRes = await request(app.getHttpServer())
       .post(`/api/v1/cashier-sessions/${mgrSelfSess.body.id}/review`)
@@ -1197,7 +1259,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .post(`/api/v1/cashier-sessions/${sessionB2Id}/close`)
       .set("Authorization", `Bearer ${cashierB2Token}`)
       .set("Idempotency-Key", randomUUID())
-      .send({ closeReason: "END_OF_DAY", denominations: [{ value: "10000", quantity: 6 }] })
+      .send({ closeReason: "END_OF_DAY", actualClosingCash: "60000" })
       .expect(200);
 
     // 4) Tenant B RLS API isolation

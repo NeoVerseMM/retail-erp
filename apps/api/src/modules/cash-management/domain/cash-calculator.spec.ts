@@ -2,73 +2,33 @@ import { describe, expect, it } from "vitest";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import {
   assertVarianceExplained,
-  calculateCountTotal,
   calculateExpectedCash,
   calculateVariance,
+  normalizeSimpleCashAmount,
+  resolveOpeningFloatSuggestion,
+  summarizeSessionCashMovements,
 } from "./cash-calculator.js";
 
-const ACTIVE_MMK = [
-  { value: "50.00" },
-  { value: "100.00" },
-  { value: "200.00" },
-  { value: "500.00" },
-  { value: "1000.00" },
-  { value: "5000.00" },
-  { value: "10000.00" },
-  { value: "20000.00" },
-];
+describe("cash-calculator (Simple Cash Count Only)", () => {
+  it("normalizes and validates non-negative simple cash totals against currency scale", () => {
+    expect(normalizeSimpleCashAmount("50000", 0, "Opening float")).toBe("50000");
+    expect(normalizeSimpleCashAmount(" 0 ", 0, "Opening float")).toBe("0");
+    expect(normalizeSimpleCashAmount("125.5", 2, "Opening float")).toBe("125.50");
 
-describe("cash-calculator", () => {
-  it("calculates opening float from mixed MMK denominations", () => {
-    const result = calculateCountTotal(
-      [
-        { value: "10000", quantity: 5 },
-        { value: "5000", quantity: 4 },
-        { value: "1000", quantity: 10 },
-        { value: "500", quantity: 3 },
-        { value: "50", quantity: 0 },
-      ],
-      ACTIVE_MMK,
-      0,
-    );
-
-    expect(result.totalAmount).toBe("81500");
-    expect(result.lines).toEqual([
-      { denominationValue: "10000.00", quantity: 5, lineTotal: "50000" },
-      { denominationValue: "5000.00", quantity: 4, lineTotal: "20000" },
-      { denominationValue: "1000.00", quantity: 10, lineTotal: "10000" },
-      { denominationValue: "500.00", quantity: 3, lineTotal: "1500" },
-      { denominationValue: "50.00", quantity: 0, lineTotal: "0" },
-    ]);
-  });
-
-  it("rejects unknown, duplicate, negative, or fractional denomination quantities", () => {
-    expect(() => calculateCountTotal([{ value: "250", quantity: 1 }], ACTIVE_MMK, 0)).toThrow(
+    expect(() => normalizeSimpleCashAmount("-100", 0, "Opening float")).toThrow(
       ValidationDomainError,
     );
-
-    expect(() =>
-      calculateCountTotal(
-        [
-          { value: "1000", quantity: 1 },
-          { value: "1000.00", quantity: 2 },
-        ],
-        ACTIVE_MMK,
-        0,
-      ),
-    ).toThrow(ValidationDomainError);
-
-    expect(() => calculateCountTotal([{ value: "1000", quantity: -1 }], ACTIVE_MMK, 0)).toThrow(
+    expect(() => normalizeSimpleCashAmount("50000.5", 0, "Opening float")).toThrow(
       ValidationDomainError,
     );
-
-    expect(() => calculateCountTotal([{ value: "1000", quantity: 1.5 }], ACTIVE_MMK, 0)).toThrow(
+    expect(() => normalizeSimpleCashAmount("", 0, "Opening float")).toThrow(ValidationDomainError);
+    expect(() => normalizeSimpleCashAmount("abc", 0, "Opening float")).toThrow(
       ValidationDomainError,
     );
   });
 
-  it("calculates expected closing cash across all IN and OUT cash movement types (excluding non-cash)", () => {
-    const expected = calculateExpectedCash(
+  it("summarizes all IN and OUT physical drawer movements into authoritative expected cash", () => {
+    const breakdown = summarizeSessionCashMovements(
       "100000",
       [
         { movementType: "CASH_SALE", amount: "250000" },
@@ -84,7 +44,63 @@ describe("cash-calculator", () => {
     );
 
     // 100000 + 250000 + 75000 + 20000 - 15000 - 12000 - 80000 - 100000 - 5000 = 233000
-    expect(expected).toBe("233000");
+    expect(breakdown.openingFloat).toBe("100000");
+    expect(breakdown.cashSales).toBe("250000");
+    expect(breakdown.customerCashCollections).toBe("75000");
+    expect(breakdown.otherCashIn).toBe("20000");
+    expect(breakdown.cashRefunds).toBe("15000");
+    expect(breakdown.cashExpenses).toBe("12000");
+    expect(breakdown.supplierCashPayments).toBe("80000");
+    expect(breakdown.cashDrops).toBe("100000");
+    expect(breakdown.cashPaymentReversals).toBe("5000");
+    expect(breakdown.totalCashIn).toBe("345000");
+    expect(breakdown.totalCashOut).toBe("212000");
+    expect(breakdown.expectedClosingCash).toBe("233000");
+    expect(
+      calculateExpectedCash("100000", [{ movementType: "CASH_SALE", amount: "50000" }], 0),
+    ).toBe("150000");
+  });
+
+  it("resolves opening float carry-forward from designated float or drawer default only", () => {
+    const fromPrev = resolveOpeningFloatSuggestion({
+      drawerDefaultOpeningFloat: "30000",
+      previousDesignatedSession: {
+        id: "sess-prev",
+        sessionNumber: "CSH-MAIN-001",
+        designatedNextFloat: "50000",
+      },
+      currencyScale: 0,
+    });
+    expect(fromPrev).toEqual({
+      source: "PREVIOUS_DESIGNATED_FLOAT",
+      suggestedOpeningFloat: "50000",
+      previousSessionId: "sess-prev",
+      previousSessionNumber: "CSH-MAIN-001",
+      drawerDefaultOpeningFloat: "30000",
+      requiresOverrideApproval: true,
+    });
+
+    const fromDrawer = resolveOpeningFloatSuggestion({
+      drawerDefaultOpeningFloat: "30000",
+      previousDesignatedSession: null,
+      currencyScale: 0,
+    });
+    expect(fromDrawer).toEqual({
+      source: "DRAWER_DEFAULT",
+      suggestedOpeningFloat: "30000",
+      previousSessionId: null,
+      previousSessionNumber: null,
+      drawerDefaultOpeningFloat: "30000",
+      requiresOverrideApproval: true,
+    });
+
+    const none = resolveOpeningFloatSuggestion({
+      drawerDefaultOpeningFloat: "0",
+      previousDesignatedSession: null,
+      currencyScale: 0,
+    });
+    expect(none.source).toBe("NONE");
+    expect(none.requiresOverrideApproval).toBe(false);
   });
 
   it("computes positive, negative, and zero variances and enforces variance explanation", () => {

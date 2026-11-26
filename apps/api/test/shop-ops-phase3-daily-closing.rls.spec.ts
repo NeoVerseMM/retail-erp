@@ -284,7 +284,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
     ).body.id as string;
 
     await request(app.getHttpServer())
-      .get("/api/v1/cash/denominations")
+      .get("/api/v1/cash/drawers")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
 
@@ -420,7 +420,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
   });
 
   it("1. Simulates a full trading day with handover & variance and verifies preview blocks while a shift is OPEN", async () => {
-    // Session 1 (Cashier 1): 200,000 opening float (20 x 10,000)
+    // Session 1 (Cashier 1): 200,000 opening float
     session1Id = (
       await request(app.getHttpServer())
         .post("/api/v1/cashier-sessions/open")
@@ -429,7 +429,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
         .send({
           branchId: branchA1Id,
           cashDrawerId: drawer1Id,
-          denominations: [{ value: "10000", quantity: 20 }],
+          openingFloatAmount: "200000",
         })
         .expect(201)
     ).body.id as string;
@@ -604,10 +604,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
       .set("Idempotency-Key", randomUUID())
       .send({
         closeReason: "HANDOVER",
-        denominations: [
-          { value: "10000", quantity: 20 },
-          { value: "1000", quantity: 3 },
-        ],
+        actualClosingCash: "203000",
         varianceReason: "Torn 2,000 notes shortfall at shift handover",
       })
       .expect(200);
@@ -623,10 +620,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
           branchId: branchA1Id,
           cashDrawerId: drawer1Id,
           handoverFromSessionId: session1Id,
-          denominations: [
-            { value: "10000", quantity: 20 },
-            { value: "1000", quantity: 3 },
-          ],
+          openingFloatAmount: "203000",
         })
         .expect(201)
     ).body.id as string;
@@ -703,14 +697,34 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
       .set("Idempotency-Key", randomUUID())
       .send({
         closeReason: "END_OF_DAY",
-        denominations: [
-          { value: "10000", quantity: 22 },
-          { value: "1000", quantity: 3 },
-        ],
+        actualClosingCash: "223000",
       })
       .expect(200);
 
-    // Preview after all shifts closed: check every financial figure
+    // Preview before manager approves Session 1's -2,000 variance: blocked by UNAPPROVED_VARIANCE_SESSIONS_EXIST
+    const previewUnapproved = await request(app.getHttpServer())
+      .get(`/api/v1/daily-closings/preview?branchId=${branchA1Id}&businessDate=${todayYangon}`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .expect(200);
+    expect(previewUnapproved.body.canConfirm).toBe(false);
+    expect(previewUnapproved.body.blockingReasons).toContain("UNAPPROVED_VARIANCE_SESSIONS_EXIST");
+
+    const confirmUnapproved = await request(app.getHttpServer())
+      .post("/api/v1/daily-closings/confirm")
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({ branchId: branchA1Id, businessDate: todayYangon, notes: "Before variance review" })
+      .expect(409);
+    expect(confirmUnapproved.body.code).toBe("UNAPPROVED_VARIANCE_SESSIONS_EXIST");
+
+    // Manager reviews Session 1 variance
+    await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${session1Id}/review`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .send({ decision: "APPROVED", notes: "Verified -2,000 MMK torn note variance" })
+      .expect(200);
+
+    // Preview after variance review: check every financial figure and canConfirm === true
     const previewClosed = await request(app.getHttpServer())
       .get(`/api/v1/daily-closings/preview?branchId=${branchA1Id}&businessDate=${todayYangon}`)
       .set("Authorization", `Bearer ${managerAToken}`)
@@ -911,7 +925,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
       .send({
         branchId: branchA1Id,
         cashDrawerId: drawer1Id,
-        denominations: [{ value: "10000", quantity: 1 }],
+        openingFloatAmount: "10000",
       })
       .expect(409);
     expect(sessionOpenLocked.body.code).toBe("BUSINESS_DATE_CLOSED");
@@ -921,10 +935,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
       .set("Authorization", `Bearer ${managerAToken}`)
       .send({
         reason: "Correction blocked while day closed",
-        denominations: [
-          { value: "10000", quantity: 20 },
-          { value: "1000", quantity: 5 },
-        ],
+        actualClosingCash: "205000",
       })
       .expect(409);
     expect(correctionLocked.body.code).toBe("BUSINESS_DATE_CLOSED");
@@ -1041,5 +1052,68 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
     } finally {
       client.release();
     }
+  });
+
+  it("4. Blocks daily closing confirmation when any session is REJECTED until corrected and re-reviewed", async () => {
+    await request(app.getHttpServer())
+      .post(`/api/v1/daily-closings/${dailyClosingId}/reopen`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({ reason: "Reopen to verify rejected cashier closing gate" })
+      .expect(200);
+
+    const rejectedRes = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${session2Id}/review`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .send({ decision: "REJECTED", notes: "Verify physical drawer slip before final close" })
+      .expect(200);
+    expect(rejectedRes.body.status).toBe("REJECTED");
+
+    const blockedPreview = await request(app.getHttpServer())
+      .get(`/api/v1/daily-closings/preview?branchId=${branchA1Id}&businessDate=${todayYangon}`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .expect(200);
+    expect(blockedPreview.body.canConfirm).toBe(false);
+    expect(blockedPreview.body.blockingReasons).toContain("REJECTED_CASHIER_SESSIONS_EXIST");
+    expect(blockedPreview.body.metrics.rejectedSessionCount).toBe(1);
+
+    const confirmRejectedBlocked = await request(app.getHttpServer())
+      .post("/api/v1/daily-closings/confirm")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        businessDate: todayYangon,
+        notes: "Should block while REJECTED session exists",
+      })
+      .expect(409);
+    expect(confirmRejectedBlocked.body.code).toBe("REJECTED_CASHIER_SESSIONS_EXIST");
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${session2Id}/closing-corrections`)
+      .set("Authorization", `Bearer ${managerAToken}`)
+      .send({
+        actualClosingCash: "223000",
+        reason: "Slip verified and count confirmed accurate",
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${session2Id}/review`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ decision: "APPROVED", notes: "Re-reviewed after correction" })
+      .expect(200);
+
+    const finalConfirm = await request(app.getHttpServer())
+      .post("/api/v1/daily-closings/confirm")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        businessDate: todayYangon,
+        notes: "Final re-confirm after resolving rejected session",
+      })
+      .expect(201);
+    expect(finalConfirm.body.status).toBe("CONFIRMED");
   });
 });

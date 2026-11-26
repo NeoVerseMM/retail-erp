@@ -16,6 +16,7 @@ import { validatePosPinInput } from "./cash-helpers";
 
 type ApprovalAction =
   | "CASH_DROP"
+  | "OPENING_FLOAT_OVERRIDE"
   | "SALE_VOID"
   | "SALES_RETURN"
   | "PAYMENT_REVERSAL"

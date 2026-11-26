@@ -1,23 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MONEY_INPUT_PATTERN } from "@retail-erp/shared-utils";
-import { Transform, Type } from "class-transformer";
+import { Transform } from "class-transformer";
 import {
-  ArrayMinSize,
-  IsArray,
   IsBoolean,
   IsIn,
-  IsInt,
   IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
-  Max,
   MaxLength,
-  Min,
   MinLength,
-  ValidateNested,
 } from "class-validator";
 import {
   PaginationMetaDto,
@@ -25,10 +19,15 @@ import {
 } from "../../../common/presentation/dto/common.dto.js";
 import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 import { APPROVAL_ACTIONS, type ApprovalActionType } from "../domain/approval-binding.js";
-import type { CashCountType, CashMovementTypeValue } from "../domain/cash-calculator.js";
+import type {
+  CashCountType,
+  CashMovementTypeValue,
+  OpeningFloatSuggestionSource,
+} from "../domain/cash-calculator.js";
 import type {
   CashierCloseReasonValue,
   CashierSessionStatusValue,
+  ReviewDecisionValue,
 } from "../domain/cash-management.repository.js";
 
 function parseOptionalBool(value: unknown): boolean | undefined {
@@ -36,51 +35,6 @@ function parseOptionalBool(value: unknown): boolean | undefined {
   if (value === "true") return true;
   if (value === "false") return false;
   return undefined;
-}
-
-export class CashDenominationDto {
-  @ApiProperty({ format: "uuid" })
-  readonly id!: string;
-
-  @ApiProperty({ example: "MMK" })
-  readonly currencyCode!: string;
-
-  @ApiProperty({ example: "10000.00" })
-  readonly value!: string;
-
-  @ApiProperty()
-  readonly isActive!: boolean;
-
-  @ApiProperty()
-  readonly sortOrder!: number;
-}
-
-export class UpdateDenominationItemDto {
-  @ApiProperty({ example: "10000" })
-  @TrimString()
-  @IsString()
-  @Matches(MONEY_INPUT_PATTERN)
-  readonly value!: string;
-
-  @ApiProperty()
-  @IsBoolean()
-  readonly isActive!: boolean;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(1000)
-  readonly sortOrder?: number;
-}
-
-export class ReplaceCashDenominationsDto {
-  @ApiProperty({ type: [UpdateDenominationItemDto] })
-  @IsArray()
-  @ArrayMinSize(1)
-  @ValidateNested({ each: true })
-  @Type(() => UpdateDenominationItemDto)
-  readonly items!: UpdateDenominationItemDto[];
 }
 
 export class CashDrawerDto {
@@ -101,6 +55,9 @@ export class CashDrawerDto {
 
   @ApiProperty({ example: "Main Counter Cash Drawer" })
   readonly name!: string;
+
+  @ApiProperty({ example: "50000" })
+  readonly defaultOpeningFloat!: string;
 
   @ApiProperty()
   readonly isActive!: boolean;
@@ -143,6 +100,13 @@ export class CreateCashDrawerDto {
   @MinLength(2)
   @MaxLength(120)
   readonly name!: string;
+
+  @ApiPropertyOptional({ example: "50000" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly defaultOpeningFloat?: string;
 }
 
 export class UpdateCashDrawerDto {
@@ -153,6 +117,13 @@ export class UpdateCashDrawerDto {
   @MinLength(2)
   @MaxLength(120)
   readonly name?: string;
+
+  @ApiPropertyOptional({ example: "50000" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly defaultOpeningFloat?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -257,20 +228,6 @@ export class RevokePosTerminalDto {
   readonly reason!: string;
 }
 
-export class DenominationCountLineInputDto {
-  @ApiProperty({ example: "10000" })
-  @TrimString()
-  @IsString()
-  @Matches(MONEY_INPUT_PATTERN)
-  readonly value!: string;
-
-  @ApiProperty({ example: 5 })
-  @IsInt()
-  @Min(0)
-  @Max(100_000)
-  readonly quantity!: number;
-}
-
 export class OpenCashierSessionDto {
   @ApiProperty({ format: "uuid" })
   @IsUUID()
@@ -281,11 +238,32 @@ export class OpenCashierSessionDto {
   @IsUUID()
   readonly cashDrawerId?: string;
 
-  @ApiProperty({ type: [DenominationCountLineInputDto] })
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => DenominationCountLineInputDto)
-  readonly denominations!: DenominationCountLineInputDto[];
+  @ApiProperty({ example: "50000" })
+  @TrimString()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly openingFloatAmount!: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  readonly openingNote?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  readonly floatOverrideReason?: string;
+
+  @ApiPropertyOptional({ maxLength: 256 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(256)
+  readonly overrideApprovalToken?: string;
 
   @ApiPropertyOptional({ format: "uuid" })
   @IsOptional()
@@ -327,11 +305,11 @@ export class RecordCashMovementDto {
 }
 
 export class CloseCashierSessionDto {
-  @ApiProperty({ type: [DenominationCountLineInputDto] })
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => DenominationCountLineInputDto)
-  readonly denominations!: DenominationCountLineInputDto[];
+  @ApiProperty({ example: "728000" })
+  @TrimString()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly actualClosingCash!: string;
 
   @ApiProperty({ enum: ["HANDOVER", "END_OF_DAY"] })
   @IsIn(["HANDOVER", "END_OF_DAY"])
@@ -343,10 +321,36 @@ export class CloseCashierSessionDto {
   @IsString()
   @MaxLength(500)
   readonly varianceReason?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  readonly closingNote?: string;
+
+  @ApiPropertyOptional({ example: "50000" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly designatedNextFloat?: string;
 }
 
 export class ReviewCashierSessionDto {
+  @ApiPropertyOptional({ enum: ["APPROVED", "REJECTED"], default: "APPROVED" })
+  @IsOptional()
+  @IsIn(["APPROVED", "REJECTED"])
+  readonly decision?: ReviewDecisionValue;
+
   @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  readonly reviewNotes?: string;
+
+  @ApiPropertyOptional({ maxLength: 500, deprecated: true })
   @IsOptional()
   @TrimString()
   @IsString()
@@ -355,11 +359,11 @@ export class ReviewCashierSessionDto {
 }
 
 export class ClosingCorrectionDto {
-  @ApiProperty({ type: [DenominationCountLineInputDto] })
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => DenominationCountLineInputDto)
-  readonly denominations!: DenominationCountLineInputDto[];
+  @ApiProperty({ example: "730000" })
+  @TrimString()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly actualClosingCash!: string;
 
   @ApiProperty({ example: "Found 5000 note under drawer tray" })
   @TrimString()
@@ -380,9 +384,9 @@ export class ListCashierSessionsQueryDto extends PaginationQueryDto {
   @IsUUID()
   readonly cashierUserId?: string;
 
-  @ApiPropertyOptional({ enum: ["OPEN", "CLOSED", "REVIEWED"] })
+  @ApiPropertyOptional({ enum: ["OPEN", "CLOSED", "REVIEWED", "REJECTED"] })
   @IsOptional()
-  @IsIn(["OPEN", "CLOSED", "REVIEWED"])
+  @IsIn(["OPEN", "CLOSED", "REVIEWED", "REJECTED"])
   readonly status?: CashierSessionStatusValue;
 
   @ApiPropertyOptional({ example: "2026-11-01" })
@@ -427,7 +431,7 @@ export class CashierSessionDto {
   @ApiProperty({ example: "2026-11-26" })
   readonly businessDate!: string;
 
-  @ApiProperty({ enum: ["OPEN", "CLOSED", "REVIEWED"] })
+  @ApiProperty({ enum: ["OPEN", "CLOSED", "REVIEWED", "REJECTED"] })
   readonly status!: CashierSessionStatusValue;
 
   @ApiProperty({ format: "uuid" })
@@ -448,14 +452,32 @@ export class CashierSessionDto {
   @ApiProperty()
   readonly openingFloat!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly openingNote!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly designatedNextFloat!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly floatOverrideReason!: string | null;
+
   @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
   readonly handoverFromSessionId!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly handoverExpectedAmount!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly handoverDifference!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly handoverNote!: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "date-time", nullable: true })
+  readonly handoverAcknowledgedByOutgoingAt!: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "date-time", nullable: true })
+  readonly handoverAcknowledgedByIncomingAt!: string | null;
 
   @ApiPropertyOptional({ enum: ["HANDOVER", "END_OF_DAY"], nullable: true })
   readonly closeReason!: CashierCloseReasonValue | null;
@@ -481,11 +503,20 @@ export class CashierSessionDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly varianceReason!: string | null;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly closingNote!: string | null;
+
   @ApiPropertyOptional({ type: String, format: "date-time", nullable: true })
   readonly reviewedAt!: string | null;
 
   @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
   readonly reviewedById!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly reviewedByName!: string | null;
+
+  @ApiPropertyOptional({ enum: ["APPROVED", "REJECTED"], nullable: true })
+  readonly reviewDecision!: ReviewDecisionValue | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly reviewNotes!: string | null;
@@ -510,11 +541,37 @@ export class PendingHandoverDto {
   @ApiProperty({ example: "Main Counter Cash Drawer" })
   readonly cashDrawerName!: string;
 
+  @ApiProperty({ format: "uuid" })
+  readonly cashierUserId!: string;
+
   @ApiProperty({ example: "Senior Cashier" })
   readonly cashierName!: string;
 
   @ApiProperty({ format: "date-time" })
   readonly closedAt!: string;
+
+  @ApiPropertyOptional({ type: String, format: "date-time", nullable: true })
+  readonly handoverAcknowledgedByOutgoingAt!: string | null;
+}
+
+export class OpeningFloatSuggestionDto {
+  @ApiProperty({ enum: ["PREVIOUS_DESIGNATED_FLOAT", "DRAWER_DEFAULT", "NONE"] })
+  readonly source!: OpeningFloatSuggestionSource;
+
+  @ApiProperty({ example: "50000" })
+  readonly suggestedOpeningFloat!: string;
+
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
+  readonly previousSessionId!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly previousSessionNumber!: string | null;
+
+  @ApiProperty({ example: "50000" })
+  readonly drawerDefaultOpeningFloat!: string;
+
+  @ApiProperty()
+  readonly requiresOverrideApproval!: boolean;
 }
 
 export class CurrentCashierSessionResponseDto {
@@ -523,6 +580,9 @@ export class CurrentCashierSessionResponseDto {
 
   @ApiPropertyOptional({ type: PendingHandoverDto, nullable: true })
   readonly pendingHandover!: PendingHandoverDto | null;
+
+  @ApiPropertyOptional({ type: OpeningFloatSuggestionDto, nullable: true })
+  readonly openingFloatSuggestion!: OpeningFloatSuggestionDto | null;
 }
 
 export class PaginatedCashierSessionsResponseDto {
@@ -616,12 +676,53 @@ export class SessionPaymentMethodSummaryDto {
   readonly totalAmount!: string;
 }
 
+export class SessionCashBreakdownDto {
+  @ApiProperty()
+  readonly openingFloat!: string;
+
+  @ApiProperty()
+  readonly cashSales!: string;
+
+  @ApiProperty()
+  readonly customerCashCollections!: string;
+
+  @ApiProperty()
+  readonly otherCashIn!: string;
+
+  @ApiProperty()
+  readonly cashRefunds!: string;
+
+  @ApiProperty()
+  readonly cashExpenses!: string;
+
+  @ApiProperty()
+  readonly supplierCashPayments!: string;
+
+  @ApiProperty()
+  readonly cashDrops!: string;
+
+  @ApiProperty()
+  readonly cashPaymentReversals!: string;
+
+  @ApiProperty()
+  readonly totalCashIn!: string;
+
+  @ApiProperty()
+  readonly totalCashOut!: string;
+
+  @ApiProperty()
+  readonly expectedClosingCash!: string;
+}
+
 export class CashierSessionSummaryDto {
   @ApiProperty({ type: CashierSessionDto })
   readonly session!: CashierSessionDto;
 
   @ApiProperty()
   readonly expectedCash!: string;
+
+  @ApiProperty({ type: SessionCashBreakdownDto })
+  readonly cashBreakdown!: SessionCashBreakdownDto;
 
   @ApiProperty()
   readonly salesCount!: number;

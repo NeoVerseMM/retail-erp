@@ -200,7 +200,10 @@ function buildMetricsAndSummaries(
     cashVariance: cashRec.cashVariance,
     sessionCount: cashRec.sessionCount,
     openSessionCount: cashRec.openSessionCount,
+    rejectedSessionCount: cashRec.rejectedSessionCount,
+    unapprovedVarianceSessionCount: cashRec.unapprovedVarianceSessionCount,
     unreviewedSessionCount: cashRec.unreviewedSessionCount,
+    managerReviewStatus: cashRec.managerReviewStatus,
   };
 
   const sessions: DailyClosingSessionSummaryItem[] = raw.sessions.map((s) => ({
@@ -212,13 +215,32 @@ function buildMetricsAndSummaries(
     cashierUserId: s.cashierUserId,
     cashierName: s.cashierName,
     status: s.status,
+    reviewDecision: s.reviewDecision ?? null,
+    reviewedById: s.reviewedById ?? null,
+    reviewedByName: s.reviewedByName ?? null,
+    reviewedAt: s.reviewedAt ?? null,
+    reviewNotes: s.reviewNotes ?? null,
     closeReason: s.closeReason,
     openedAt: s.openedAt,
     closedAt: s.closedAt,
     openingFloat: roundMoney(s.openingFloat, currencyScale),
+    openingNote: s.openingNote ?? null,
+    closingNote: s.closingNote ?? null,
+    designatedNextFloat:
+      s.designatedNextFloat !== undefined && s.designatedNextFloat !== null
+        ? roundMoney(s.designatedNextFloat, currencyScale)
+        : null,
+    floatOverrideReason: s.floatOverrideReason ?? null,
     handoverFromSessionId: s.handoverFromSessionId,
+    handoverExpectedAmount:
+      s.handoverExpectedAmount !== undefined && s.handoverExpectedAmount !== null
+        ? roundMoney(s.handoverExpectedAmount, currencyScale)
+        : null,
     handoverDifference:
       s.handoverDifference !== null ? roundMoney(s.handoverDifference, currencyScale) : null,
+    handoverNote: s.handoverNote ?? null,
+    handoverAcknowledgedByOutgoingAt: s.handoverAcknowledgedByOutgoingAt ?? null,
+    handoverAcknowledgedByIncomingAt: s.handoverAcknowledgedByIncomingAt ?? null,
     expectedClosingCash:
       s.expectedClosingCash !== null ? roundMoney(s.expectedClosingCash, currencyScale) : null,
     actualClosingCash:
@@ -292,6 +314,12 @@ export class DailyClosingsService {
       if (metrics.openSessionCount > 0) {
         blockingReasons.push("OPEN_CASHIER_SESSIONS_EXIST");
       }
+      if (metrics.rejectedSessionCount > 0) {
+        blockingReasons.push("REJECTED_CASHIER_SESSIONS_EXIST");
+      }
+      if (metrics.unapprovedVarianceSessionCount > 0) {
+        blockingReasons.push("UNAPPROVED_VARIANCE_SESSIONS_EXIST");
+      }
       if (metrics.unreviewedSessionCount > 0) {
         warnings.push("UNREVIEWED_SESSIONS_EXIST");
       }
@@ -309,7 +337,7 @@ export class DailyClosingsService {
         closingId: existing?.id ?? null,
         closingNumber: existing?.closingNumber ?? null,
         status,
-        canConfirm: status !== "CONFIRMED" && metrics.openSessionCount === 0,
+        canConfirm: blockingReasons.length === 0,
         blockingReasons,
         warnings,
         metrics,
@@ -447,10 +475,25 @@ export class DailyClosingsService {
             );
           }
 
+          const rejectedSessions = raw.sessions.filter((s) => s.status === "REJECTED");
+          if (rejectedSessions.length > 0) {
+            throw new ConflictDomainError(
+              `Cannot confirm daily closing while ${rejectedSessions.length} cashier session(s) have REJECTED closing counts (${rejectedSessions.map((s) => s.sessionNumber).join(", ")}). Correct and re-review them first.`,
+              "REJECTED_CASHIER_SESSIONS_EXIST",
+            );
+          }
+
           const { metrics, cashierSummaries, sessions } = buildMetricsAndSummaries(
             raw,
             calendar.currencyScale,
           );
+
+          if (metrics.unapprovedVarianceSessionCount > 0) {
+            throw new ConflictDomainError(
+              `Cannot confirm daily closing while ${metrics.unapprovedVarianceSessionCount} closed cashier session(s) have unreviewed cash variances. Manager review is required first.`,
+              "UNAPPROVED_VARIANCE_SESSIONS_EXIST",
+            );
+          }
 
           const actualClosingCash =
             metrics.actualClosingCash ?? roundMoney("0", calendar.currencyScale);
@@ -497,6 +540,13 @@ export class DailyClosingsService {
               ...s,
               openedAt: s.openedAt.toISOString(),
               closedAt: s.closedAt ? s.closedAt.toISOString() : null,
+              reviewedAt: s.reviewedAt ? s.reviewedAt.toISOString() : null,
+              handoverAcknowledgedByOutgoingAt: s.handoverAcknowledgedByOutgoingAt
+                ? s.handoverAcknowledgedByOutgoingAt.toISOString()
+                : null,
+              handoverAcknowledgedByIncomingAt: s.handoverAcknowledgedByIncomingAt
+                ? s.handoverAcknowledgedByIncomingAt.toISOString()
+                : null,
             })),
           };
 

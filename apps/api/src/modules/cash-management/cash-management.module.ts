@@ -9,7 +9,6 @@ import { PosAccessFacade } from "./application/pos-access.facade.js";
 import { CASH_MANAGEMENT_REPOSITORY_PORT } from "./domain/cash-management.repository.js";
 import { PrismaCashManagementRepository } from "./infrastructure/prisma-cash-management.repository.js";
 import { ApprovalsController } from "./presentation/approvals.controller.js";
-import { CashDenominationsController } from "./presentation/cash-denominations.controller.js";
 import { CashDrawersController } from "./presentation/cash-drawers.controller.js";
 import { CashierSessionsController } from "./presentation/cashier-sessions.controller.js";
 import { DailyClosingsController } from "./presentation/daily-closings.controller.js";
@@ -18,7 +17,6 @@ import { PosTerminalsController } from "./presentation/pos-terminals.controller.
 @Module({
   imports: [AuditLogsModule],
   controllers: [
-    CashDenominationsController,
     CashDrawersController,
     PosTerminalsController,
     CashierSessionsController,

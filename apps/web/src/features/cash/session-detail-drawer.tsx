@@ -3,7 +3,7 @@
 import type { components } from "@retail-erp/api-client";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ClipboardEdit } from "lucide-react";
+import { CheckCircle2, ClipboardEdit, XCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { EmptyState, StatusBadge, TableSkeleton } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -17,8 +17,7 @@ import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
-import { computeDenominationLinesPreview, sumNonCashPaymentsTotal } from "./cash-helpers";
-import { DenominationCounter } from "./denomination-counter";
+import { parseSimpleCashInput, sumNonCashPaymentsTotal } from "./cash-helpers";
 
 type CashierSessionDto = components["schemas"]["CashierSessionDto"];
 
@@ -47,7 +46,7 @@ export function SessionDetailDrawer({
   const [reviewNotes, setReviewNotes] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
-  const [correctionQuantities, setCorrectionQuantities] = useState<Record<string, number>>({});
+  const [correctedActualCashInput, setCorrectedActualCashInput] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
 
   const summaryQuery = useQuery({
@@ -64,29 +63,23 @@ export function SessionDetailDrawer({
     },
   });
 
-  const denomsQuery = useQuery({
-    queryKey: ["cash-denominations"],
-    enabled: open && correctionModalOpen,
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/cash/denominations");
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load denominations."));
-      }
-      return data;
-    },
-  });
-
   const reviewMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (decision: "APPROVED" | "REJECTED") => {
       if (!sessionId) {
         throw new Error("No session selected.");
       }
+      if (decision === "REJECTED" && reviewNotes.trim().length < 3) {
+        throw new Error(c.rejectReasonRequiredHint);
+      }
       const { data, error } = await apiClient.POST("/api/v1/cashier-sessions/{id}/review", {
         params: { path: { id: sessionId } },
-        body: { ...(reviewNotes.trim() ? { notes: reviewNotes.trim() } : {}) },
+        body: {
+          decision,
+          ...(reviewNotes.trim() ? { notes: reviewNotes.trim() } : {}),
+        },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to approve session review."));
+        throw new Error(extractApiErrorMessage(error, "Failed to submit session review."));
       }
       return data;
     },
@@ -94,8 +87,11 @@ export function SessionDetailDrawer({
       setReviewNotes("");
       setActionError(null);
       pushToast({
-        title: `Reviewed and confirmed ${updated.sessionNumber}.`,
-        variant: "success",
+        title:
+          updated.status === "REJECTED"
+            ? `Rejected closing for ${updated.sessionNumber}.`
+            : `Reviewed and confirmed ${updated.sessionNumber}.`,
+        variant: updated.status === "REJECTED" ? "info" : "success",
       });
       void summaryQuery.refetch();
       onUpdated(updated);
@@ -105,13 +101,20 @@ export function SessionDetailDrawer({
     },
   });
 
+  const parsedCorrectionCash = parseSimpleCashInput(
+    correctedActualCashInput,
+    currencyScale,
+    c.actualCashLabel,
+  );
+
   const correctionMutation = useMutation({
     mutationFn: async () => {
       if (!sessionId) {
         throw new Error("No session selected.");
       }
-      const denoms = denomsQuery.data ?? [];
-      const preview = computeDenominationLinesPreview(denoms, correctionQuantities, currencyScale);
+      if (!parsedCorrectionCash.valid || parsedCorrectionCash.normalized === null) {
+        throw new Error(parsedCorrectionCash.error ?? "Enter the corrected physical cash total.");
+      }
       if (correctionReason.trim().length < 3) {
         throw new Error("Correction reason must be at least 3 characters.");
       }
@@ -120,10 +123,7 @@ export function SessionDetailDrawer({
         {
           params: { path: { id: sessionId } },
           body: {
-            denominations: preview.lines.map((l) => ({
-              value: l.value,
-              quantity: l.quantity,
-            })),
+            actualClosingCash: parsedCorrectionCash.normalized,
             reason: correctionReason.trim(),
           },
         },
@@ -135,7 +135,7 @@ export function SessionDetailDrawer({
     },
     onSuccess: (updated) => {
       setCorrectionModalOpen(false);
-      setCorrectionQuantities({});
+      setCorrectedActualCashInput("");
       setCorrectionReason("");
       setActionError(null);
       pushToast({
@@ -152,9 +152,13 @@ export function SessionDetailDrawer({
 
   const summary = summaryQuery.data;
   const sessionRow = summary?.session;
-  const isSelfOperated = Boolean(sessionRow) && sessionRow?.cashierUserId === authSession?.user.id;
-  const canPerformManagerActions =
+  const isSelfOperated =
+    Boolean(sessionRow) &&
+    (sessionRow?.cashierUserId === authSession?.user.id ||
+      sessionRow?.closedById === authSession?.user.id);
+  const canPerformReviewDecision =
     Boolean(sessionRow) && canReview && sessionRow?.status === "CLOSED";
+  const canApplyCorrection = Boolean(sessionRow) && canReview && sessionRow?.status !== "OPEN";
 
   const nonCashTotal = summary
     ? sumNonCashPaymentsTotal(summary.paymentsByMethod, currencyScale)
@@ -247,8 +251,27 @@ export function SessionDetailDrawer({
               </div>
             </div>
 
-            {sessionRow.actualClosingCash != null || sessionRow.varianceReason ? (
+            {sessionRow.actualClosingCash != null ||
+            sessionRow.varianceReason ||
+            sessionRow.openingNote ||
+            sessionRow.closingNote ||
+            sessionRow.designatedNextFloat ||
+            sessionRow.floatOverrideReason ||
+            sessionRow.handoverDifference != null ||
+            sessionRow.reviewNotes ? (
               <div className="space-y-1 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                {sessionRow.openingNote ? (
+                  <p>
+                    <span className="font-semibold">{c.openingNoteLabel}: </span>
+                    <span>{sessionRow.openingNote}</span>
+                  </p>
+                ) : null}
+                {sessionRow.floatOverrideReason ? (
+                  <p>
+                    <span className="font-semibold">{c.floatOverrideReasonLabel}: </span>
+                    <span>{sessionRow.floatOverrideReason}</span>
+                  </p>
+                ) : null}
                 {sessionRow.actualClosingCash != null ? (
                   <p>
                     <span className="font-semibold">{c.actualCashLabel}: </span>
@@ -258,25 +281,54 @@ export function SessionDetailDrawer({
                     {sessionRow.closeReason ? ` (${localizeStatus(sessionRow.closeReason)})` : ""}
                   </p>
                 ) : null}
+                {sessionRow.designatedNextFloat != null ? (
+                  <p>
+                    <span className="font-semibold">{c.designatedNextFloatLabel}: </span>
+                    <span className="font-mono tabular-nums">
+                      {formatMoneyDisplay(sessionRow.designatedNextFloat, currencyScale, currency)}
+                    </span>
+                  </p>
+                ) : null}
                 {sessionRow.varianceReason ? (
                   <p>
                     <span className="font-semibold">{c.varianceReasonLabel}: </span>
                     <span>{sessionRow.varianceReason}</span>
                   </p>
                 ) : null}
+                {sessionRow.closingNote ? (
+                  <p>
+                    <span className="font-semibold">{c.closingNoteLabel}: </span>
+                    <span>{sessionRow.closingNote}</span>
+                  </p>
+                ) : null}
                 {sessionRow.handoverDifference != null ? (
                   <p>
                     <span className="font-semibold">Handover difference: </span>
+                    {sessionRow.handoverExpectedAmount != null ? (
+                      <span className="font-mono tabular-nums">
+                        Expected{" "}
+                        {formatMoneyDisplay(
+                          sessionRow.handoverExpectedAmount,
+                          currencyScale,
+                          currency,
+                        )}{" "}
+                        · Diff{" "}
+                      </span>
+                    ) : null}
                     <span className="font-mono tabular-nums">
                       {formatMoneyDisplay(sessionRow.handoverDifference, currencyScale, currency)}
                     </span>
                     {sessionRow.handoverNote ? ` — ${sessionRow.handoverNote}` : ""}
                   </p>
                 ) : null}
-                {sessionRow.reviewNotes ? (
+                {sessionRow.reviewDecision || sessionRow.reviewNotes ? (
                   <p>
-                    <span className="font-semibold">Review note: </span>
-                    <span>{sessionRow.reviewNotes}</span>
+                    <span className="font-semibold">
+                      Review{sessionRow.reviewDecision ? ` (${sessionRow.reviewDecision})` : ""}
+                      :{" "}
+                    </span>
+                    {sessionRow.reviewedByName ? <span>{sessionRow.reviewedByName} · </span> : null}
+                    <span>{sessionRow.reviewNotes ?? "—"}</span>
                   </p>
                 ) : null}
               </div>
@@ -383,42 +435,47 @@ export function SessionDetailDrawer({
                     {cnt.notes ? (
                       <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{cnt.notes}</p>
                     ) : null}
-                    <div className="mt-2 grid grid-cols-2 gap-1 border-t border-[var(--border-subtle)] pt-2 font-mono text-[11px] sm:grid-cols-3">
-                      {cnt.lines
-                        .filter((l) => l.quantity > 0)
-                        .map((l) => (
-                          <span key={l.id} className="tabular-nums">
-                            {formatMoneyDisplay(l.denominationValue, currencyScale, currency)} ×{" "}
-                            {l.quantity} ={" "}
-                            {formatMoneyDisplay(l.lineTotal, currencyScale, currency)}
-                          </span>
-                        ))}
-                    </div>
+                    {cnt.lines.some((l) => l.quantity > 0) ? (
+                      <div className="mt-2 grid grid-cols-2 gap-1 border-t border-[var(--border-subtle)] pt-2 font-mono text-[11px] sm:grid-cols-3">
+                        {cnt.lines
+                          .filter((l) => l.quantity > 0)
+                          .map((l) => (
+                            <span key={l.id} className="tabular-nums">
+                              {formatMoneyDisplay(l.denominationValue, currencyScale, currency)} ×{" "}
+                              {l.quantity} ={" "}
+                              {formatMoneyDisplay(l.lineTotal, currencyScale, currency)}
+                            </span>
+                          ))}
+                      </div>
+                    ) : null}
                   </details>
                 ))}
               </div>
             </div>
 
             {/* Manager Review & Closing Correction Controls */}
-            {canPerformManagerActions ? (
+            {canApplyCorrection ? (
               <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
                 <h3 className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
                   Manager Reconciliation & Approval
                 </h3>
-                {isSelfOperated ? (
+                {canPerformReviewDecision && isSelfOperated ? (
                   <Alert>
                     <AlertTitle>{c.managerApprovalTitle}</AlertTitle>
                     <AlertDescription>{c.selfReviewBlockedHint}</AlertDescription>
                   </Alert>
-                ) : (
+                ) : null}
+
+                {canPerformReviewDecision && !isSelfOperated ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="review-session-notes">{c.reviewNotesLabel}</Label>
                       <Input
                         id="review-session-notes"
+                        data-testid="review-session-notes-input"
                         value={reviewNotes}
                         onChange={(event) => setReviewNotes(event.target.value)}
-                        placeholder="Verified physical count & digital settlement slips"
+                        placeholder="Verified physical count & digital settlement slips (3+ chars required to reject)"
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -434,20 +491,49 @@ export function SessionDetailDrawer({
                         <span>{c.correctionButton}</span>
                       </Button>
 
-                      <Button
-                        type="button"
-                        size="sm"
-                        data-testid="session-review-approve-button"
-                        disabled={reviewMutation.isPending}
-                        onClick={() => reviewMutation.mutate()}
-                        className="gap-1.5"
-                      >
-                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                        <span>
-                          {reviewMutation.isPending ? "Approving..." : c.reviewApproveButton}
-                        </span>
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          data-testid="session-review-reject-button"
+                          disabled={reviewMutation.isPending}
+                          onClick={() => reviewMutation.mutate("REJECTED")}
+                          className="gap-1.5 text-[var(--status-danger-fg)]"
+                        >
+                          <XCircle className="size-3.5" aria-hidden="true" />
+                          <span>{c.reviewRejectButton}</span>
+                        </Button>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          data-testid="session-review-approve-button"
+                          disabled={reviewMutation.isPending}
+                          onClick={() => reviewMutation.mutate("APPROVED")}
+                          className="gap-1.5"
+                        >
+                          <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                          <span>
+                            {reviewMutation.isPending ? "Saving..." : c.reviewApproveButton}
+                          </span>
+                        </Button>
+                      </div>
                     </div>
+                  </div>
+                ) : (
+                  <div className="flex justify-start">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid="session-closing-correction-trigger"
+                      onClick={() => setCorrectionModalOpen(true)}
+                      className="gap-1.5"
+                    >
+                      <ClipboardEdit className="size-3.5" aria-hidden="true" />
+                      <span>{c.correctionButton}</span>
+                    </Button>
                   </div>
                 )}
               </section>
@@ -471,21 +557,34 @@ export function SessionDetailDrawer({
         testId="cash-closing-correction-modal"
       >
         <form onSubmit={handleCorrectionSubmit} className="space-y-4">
-          <DenominationCounter
-            denominations={denomsQuery.data ?? []}
-            quantities={correctionQuantities}
-            onChange={(val, qty) => setCorrectionQuantities((prev) => ({ ...prev, [val]: qty }))}
-            currency={currency}
-            currencyScale={currencyScale}
-            totalLabel={c.actualCashLabel}
-            disabled={correctionMutation.isPending}
-            testIdPrefix="corr-denom"
-          />
+          <div className="space-y-1.5">
+            <Label htmlFor="correction-actual-cash">
+              {c.actualCashLabel} ({currency}) *
+            </Label>
+            <Input
+              id="correction-actual-cash"
+              data-testid="correction-actual-cash-input"
+              inputMode="decimal"
+              value={correctedActualCashInput}
+              onChange={(event) => setCorrectedActualCashInput(event.target.value)}
+              placeholder={currencyScale === 0 ? "e.g. 730000" : "0.00"}
+              className="h-11 font-mono text-base font-semibold tabular-nums"
+              required
+            />
+            {correctedActualCashInput.trim() &&
+            !parsedCorrectionCash.valid &&
+            parsedCorrectionCash.error ? (
+              <p className="text-[11px] text-[var(--status-danger-fg)]">
+                {parsedCorrectionCash.error}
+              </p>
+            ) : null}
+          </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="correction-reason">{c.correctionReasonLabel}</Label>
             <Input
               id="correction-reason"
+              data-testid="correction-reason-input"
               value={correctionReason}
               minLength={3}
               maxLength={500}
@@ -507,7 +606,7 @@ export function SessionDetailDrawer({
             <Button
               type="submit"
               data-testid="correction-submit-button"
-              disabled={correctionMutation.isPending}
+              disabled={correctionMutation.isPending || !parsedCorrectionCash.valid}
             >
               {correctionMutation.isPending ? "Saving..." : c.correctionButton}
             </Button>

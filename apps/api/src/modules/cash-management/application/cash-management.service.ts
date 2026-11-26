@@ -35,15 +35,16 @@ import { PasswordHasherService } from "../../../common/infrastructure/security/p
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   assertVarianceExplained,
-  calculateCountTotal,
   calculateExpectedCash,
   calculateVariance,
-  type CountDenominationInput,
-  DEFAULT_MMK_DENOMINATIONS,
+  normalizeSimpleCashAmount,
+  type OpeningFloatSuggestion,
+  resolveOpeningFloatSuggestion,
+  type SessionCashBreakdown,
+  summarizeSessionCashMovements,
 } from "../domain/cash-calculator.js";
 import {
   CASH_MANAGEMENT_REPOSITORY_PORT,
-  type CashDenominationRecord,
   type CashDrawerRecord,
   type CashierCloseReasonValue,
   type CashierSessionRecord,
@@ -51,12 +52,14 @@ import {
   type CashierSessionSummaryData,
   type CashManagementRepositoryPort,
   type PosTerminalRecord,
+  type ReviewDecisionValue,
 } from "../domain/cash-management.repository.js";
 import { ApprovalsFacade } from "./approvals.facade.js";
 import { CashManagementFacade } from "./cash-management.facade.js";
 
 export interface SerializedCashierSessionSummary extends CashierSessionSummaryData {
   readonly expectedCash: string;
+  readonly cashBreakdown: SessionCashBreakdown;
 }
 
 @Injectable()
@@ -73,101 +76,6 @@ export class CashManagementService {
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogs: AuditLogsFacade,
   ) {}
-
-  // ===========================================================================
-  // Denominations
-  // ===========================================================================
-
-  async listDenominations(
-    principal: StaffTenantContext,
-  ): Promise<readonly CashDenominationRecord[]> {
-    const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      if (calendar.defaultCurrency === "MMK") {
-        return this.repo.ensureDefaultDenominations(
-          principal.tenantId,
-          calendar.defaultCurrency,
-          DEFAULT_MMK_DENOMINATIONS,
-        );
-      }
-      return this.repo.listDenominations(principal.tenantId, calendar.defaultCurrency);
-    });
-  }
-
-  async replaceDenominations(
-    principal: StaffTenantContext,
-    items: ReadonlyArray<{
-      readonly value: string;
-      readonly isActive: boolean;
-      readonly sortOrder?: number;
-    }>,
-  ): Promise<readonly CashDenominationRecord[]> {
-    if (items.length === 0) {
-      throw new ValidationDomainError(
-        "At least one denomination must be configured.",
-        "EMPTY_DENOMINATIONS",
-      );
-    }
-
-    const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
-    const seen = new Set<string>();
-    const normalized = items.map((item, idx) => {
-      let dec;
-      try {
-        dec = toDecimal(item.value);
-      } catch {
-        throw new ValidationDomainError(
-          `Invalid denomination value "${item.value}".`,
-          "INVALID_DENOMINATION",
-        );
-      }
-      if (!dec.isFinite() || dec.lte(0)) {
-        throw new ValidationDomainError(
-          `Denomination value "${item.value}" must be greater than zero.`,
-          "INVALID_DENOMINATION",
-        );
-      }
-      const key = dec.toFixed(2);
-      if (seen.has(key)) {
-        throw new ValidationDomainError(
-          `Duplicate denomination value "${key}".`,
-          "DUPLICATE_DENOMINATION",
-        );
-      }
-      seen.add(key);
-      return {
-        value: key,
-        isActive: item.isActive,
-        sortOrder: item.sortOrder ?? idx + 1,
-      };
-    });
-
-    if (!normalized.some((d) => d.isActive)) {
-      throw new ValidationDomainError(
-        "At least one denomination must remain active.",
-        "NO_ACTIVE_DENOMINATIONS",
-      );
-    }
-
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const updated = await this.repo.replaceDenominations(
-        principal.tenantId,
-        calendar.defaultCurrency,
-        normalized,
-      );
-      await this.auditLogs.recordInCurrentTx({
-        tenantId: principal.tenantId,
-        actorId: principal.actorId,
-        actorType: "STAFF",
-        action: "CASH_DENOMINATIONS_UPDATED",
-        entityType: "CASH_DENOMINATION",
-        entityId: principal.tenantId,
-        newValues: { currencyCode: calendar.defaultCurrency, items: normalized },
-        requestId: principal.requestId,
-      });
-      return updated;
-    });
-  }
 
   // ===========================================================================
   // Drawers
@@ -188,11 +96,26 @@ export class CashManagementService {
 
   async createDrawer(
     principal: StaffTenantContext,
-    input: { readonly branchId: string; readonly code: string; readonly name: string },
+    input: {
+      readonly branchId: string;
+      readonly code: string;
+      readonly name: string;
+      readonly defaultOpeningFloat?: string;
+    },
   ): Promise<CashDrawerRecord> {
     assertBranchAccess(principal, input.branchId);
     const code = input.code.trim().toUpperCase();
     const name = input.name.trim();
+    const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const defaultOpeningFloat =
+      input.defaultOpeningFloat !== undefined
+        ? normalizeSimpleCashAmount(
+            input.defaultOpeningFloat,
+            calendar.currencyScale,
+            "Default opening float",
+          )
+        : roundMoney("0", calendar.currencyScale);
+
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
       const created = await this.repo.createDrawer({
@@ -201,6 +124,7 @@ export class CashManagementService {
         branchId: input.branchId,
         code,
         name,
+        defaultOpeningFloat,
         isActive: true,
       });
       await this.auditLogs.recordInCurrentTx({
@@ -210,7 +134,12 @@ export class CashManagementService {
         action: "CASH_DRAWER_CREATED",
         entityType: "CASH_DRAWER",
         entityId: created.id,
-        newValues: { branchId: created.branchId, code: created.code, name: created.name },
+        newValues: {
+          branchId: created.branchId,
+          code: created.code,
+          name: created.name,
+          defaultOpeningFloat: created.defaultOpeningFloat,
+        },
         requestId: principal.requestId,
       });
       return created;
@@ -220,8 +149,22 @@ export class CashManagementService {
   async updateDrawer(
     principal: StaffTenantContext,
     drawerId: string,
-    patch: { readonly name?: string; readonly isActive?: boolean },
+    patch: {
+      readonly name?: string;
+      readonly defaultOpeningFloat?: string;
+      readonly isActive?: boolean;
+    },
   ): Promise<CashDrawerRecord> {
+    const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const normalizedDefaultFloat =
+      patch.defaultOpeningFloat !== undefined
+        ? normalizeSimpleCashAmount(
+            patch.defaultOpeningFloat,
+            calendar.currencyScale,
+            "Default opening float",
+          )
+        : undefined;
+
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.repo.findDrawerById(principal.tenantId, drawerId);
       if (!existing) {
@@ -233,6 +176,9 @@ export class CashManagementService {
       assertBranchAccess(principal, existing.branchId);
       const updated = await this.repo.updateDrawer(principal.tenantId, drawerId, {
         ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+        ...(normalizedDefaultFloat !== undefined
+          ? { defaultOpeningFloat: normalizedDefaultFloat }
+          : {}),
         ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
       });
       await this.auditLogs.recordInCurrentTx({
@@ -242,8 +188,16 @@ export class CashManagementService {
         action: "CASH_DRAWER_UPDATED",
         entityType: "CASH_DRAWER",
         entityId: updated.id,
-        oldValues: { name: existing.name, isActive: existing.isActive },
-        newValues: { name: updated.name, isActive: updated.isActive },
+        oldValues: {
+          name: existing.name,
+          defaultOpeningFloat: existing.defaultOpeningFloat,
+          isActive: existing.isActive,
+        },
+        newValues: {
+          name: updated.name,
+          defaultOpeningFloat: updated.defaultOpeningFloat,
+          isActive: updated.isActive,
+        },
         requestId: principal.requestId,
       });
       return updated;
@@ -410,15 +364,20 @@ export class CashManagementService {
       readonly cashDrawerId: string;
       readonly cashDrawerCode: string;
       readonly cashDrawerName: string;
+      readonly cashierUserId: string;
       readonly cashierName: string;
       readonly closedAt: Date;
+      readonly handoverAcknowledgedByOutgoingAt: Date | null;
     } | null;
+    readonly openingFloatSuggestion: OpeningFloatSuggestion | null;
   }> {
     const targetBranchId = branchId ?? principal.branchId;
     if (!targetBranchId) {
-      return { session: null, pendingHandover: null };
+      return { session: null, pendingHandover: null, openingFloatSuggestion: null };
     }
     assertBranchAccess(principal, targetBranchId);
+    const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
+
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const session = await this.repo.findOpenSessionForUserInBranch(
         principal.tenantId,
@@ -426,7 +385,7 @@ export class CashManagementService {
         principal.actorId,
       );
       if (session) {
-        return { session, pendingHandover: null };
+        return { session, pendingHandover: null, openingFloatSuggestion: null };
       }
 
       let targetDrawerId: string | undefined =
@@ -445,29 +404,51 @@ export class CashManagementService {
       }
 
       if (!targetDrawerId) {
-        return { session: null, pendingHandover: null };
+        return { session: null, pendingHandover: null, openingFloatSuggestion: null };
       }
 
       const pending = await this.repo.findLatestHandoverPendingSession(
         principal.tenantId,
         targetDrawerId,
       );
-      if (!pending || !pending.closedAt) {
-        return { session: null, pendingHandover: null };
+      if (pending && pending.closedAt) {
+        return {
+          session: null,
+          pendingHandover: {
+            sessionId: pending.id,
+            sessionNumber: pending.sessionNumber,
+            cashDrawerId: pending.cashDrawerId,
+            cashDrawerCode: pending.cashDrawerCode,
+            cashDrawerName: pending.cashDrawerName,
+            cashierUserId: pending.cashierUserId,
+            cashierName: pending.cashierName,
+            closedAt: pending.closedAt,
+            handoverAcknowledgedByOutgoingAt: pending.handoverAcknowledgedByOutgoingAt,
+          },
+          openingFloatSuggestion: null,
+        };
       }
 
-      return {
-        session: null,
-        pendingHandover: {
-          sessionId: pending.id,
-          sessionNumber: pending.sessionNumber,
-          cashDrawerId: pending.cashDrawerId,
-          cashDrawerCode: pending.cashDrawerCode,
-          cashDrawerName: pending.cashDrawerName,
-          cashierName: pending.cashierName,
-          closedAt: pending.closedAt,
-        },
-      };
+      const [drawer, designatedPrev] = await Promise.all([
+        this.repo.findDrawerById(principal.tenantId, targetDrawerId),
+        this.repo.findLatestDesignatedFloatSession(principal.tenantId, targetDrawerId),
+      ]);
+
+      const openingFloatSuggestion = drawer
+        ? resolveOpeningFloatSuggestion({
+            drawerDefaultOpeningFloat: drawer.defaultOpeningFloat,
+            previousDesignatedSession: designatedPrev
+              ? {
+                  id: designatedPrev.id,
+                  sessionNumber: designatedPrev.sessionNumber,
+                  designatedNextFloat: designatedPrev.designatedNextFloat,
+                }
+              : null,
+            currencyScale: calendar.currencyScale,
+          })
+        : null;
+
+      return { session: null, pendingHandover: null, openingFloatSuggestion };
     });
   }
 
@@ -511,7 +492,10 @@ export class CashManagementService {
     input: {
       readonly branchId: string;
       readonly cashDrawerId?: string;
-      readonly denominations: readonly CountDenominationInput[];
+      readonly openingFloatAmount: string;
+      readonly openingNote?: string;
+      readonly floatOverrideReason?: string;
+      readonly overrideApprovalToken?: string;
       readonly handoverFromSessionId?: string;
       readonly handoverNote?: string;
     },
@@ -531,6 +515,7 @@ export class CashManagementService {
         successStatusCode: 201,
         work: async () => {
           const now = new Date();
+          const sessionId = uuidv7();
           const businessDateStr = await this.cashFacade.assertBusinessDateOpenInCurrentTx(
             principal.tenantId,
             input.branchId,
@@ -565,23 +550,10 @@ export class CashManagementService {
             );
           }
 
-          const activeDenominations =
-            calendar.defaultCurrency === "MMK"
-              ? (
-                  await this.repo.ensureDefaultDenominations(
-                    principal.tenantId,
-                    calendar.defaultCurrency,
-                    DEFAULT_MMK_DENOMINATIONS,
-                  )
-                ).filter((d) => d.isActive)
-              : (
-                  await this.repo.listDenominations(principal.tenantId, calendar.defaultCurrency)
-                ).filter((d) => d.isActive);
-
-          const countResult = calculateCountTotal(
-            input.denominations,
-            activeDenominations,
+          const openingFloat = normalizeSimpleCashAmount(
+            input.openingFloatAmount,
             calendar.currencyScale,
+            "openingFloatAmount",
           );
 
           const pendingHandover = await this.repo.findLatestHandoverPendingSession(
@@ -590,8 +562,12 @@ export class CashManagementService {
           );
 
           let handoverFromSessionId: string | null = null;
+          let handoverExpectedAmount: string | null = null;
           let handoverDifference: string | null = null;
+          let handoverAcknowledgedByIncomingAt: Date | null = null;
           const handoverNote: string | null = input.handoverNote?.trim() || null;
+          const openingNote: string | null = input.openingNote?.trim() || null;
+          let floatOverrideReason: string | null = input.floatOverrideReason?.trim() || null;
 
           if (pendingHandover) {
             if (!input.handoverFromSessionId) {
@@ -613,8 +589,11 @@ export class CashManagementService {
                 "INVALID_HANDOVER_SESSION",
               );
             }
-            const prevActual = pendingHandover.actualClosingCash ?? "0";
-            const diff = subtractMoney(countResult.totalAmount, prevActual, calendar.currencyScale);
+            const prevActual = roundMoney(
+              pendingHandover.actualClosingCash ?? "0",
+              calendar.currencyScale,
+            );
+            const diff = subtractMoney(openingFloat, prevActual, calendar.currencyScale);
             if (compareDecimal(diff, "0") !== 0 && (!handoverNote || handoverNote.length < 3)) {
               throw new ValidationDomainError(
                 "A handover note (at least 3 characters) is required when opening float differs from previous handover closing cash.",
@@ -622,12 +601,61 @@ export class CashManagementService {
               );
             }
             handoverFromSessionId = pendingHandover.id;
+            handoverExpectedAmount = prevActual;
             handoverDifference = diff;
+            handoverAcknowledgedByIncomingAt = now;
+            floatOverrideReason = null;
           } else if (input.handoverFromSessionId) {
             throw new ValidationDomainError(
               "No pending handover session exists on this cash drawer.",
               "INVALID_HANDOVER_SESSION",
             );
+          } else {
+            const designatedPrev = await this.repo.findLatestDesignatedFloatSession(
+              principal.tenantId,
+              drawer.id,
+            );
+            const suggestion = resolveOpeningFloatSuggestion({
+              drawerDefaultOpeningFloat: drawer.defaultOpeningFloat,
+              previousDesignatedSession: designatedPrev
+                ? {
+                    id: designatedPrev.id,
+                    sessionNumber: designatedPrev.sessionNumber,
+                    designatedNextFloat: designatedPrev.designatedNextFloat,
+                  }
+                : null,
+              currencyScale: calendar.currencyScale,
+            });
+            if (
+              suggestion.source !== "NONE" &&
+              compareDecimal(openingFloat, suggestion.suggestedOpeningFloat) !== 0
+            ) {
+              if (!floatOverrideReason || floatOverrideReason.length < 3) {
+                throw new ValidationDomainError(
+                  "A float override reason (at least 3 characters) is required when opening float differs from the suggested carry-forward or drawer default float.",
+                  "FLOAT_OVERRIDE_REASON_REQUIRED",
+                );
+              }
+              if (
+                !principal.permissions.includes("cash.session.review") &&
+                !principal.permissions.includes("cash.settings.manage")
+              ) {
+                await this.approvalsFacade.assertPermissionOrConsumeApprovalInCurrentTx(principal, {
+                  permission: "cash.session.review",
+                  action: "OPENING_FLOAT_OVERRIDE",
+                  branchId: input.branchId,
+                  binding: {
+                    branchId: input.branchId,
+                    cashDrawerId: drawer.id,
+                    suggestedOpeningFloat: suggestion.suggestedOpeningFloat,
+                    openingFloat,
+                  },
+                  approvalToken: input.overrideApprovalToken,
+                  consumedEntityType: "CASHIER_SESSION",
+                  consumedEntityId: sessionId,
+                });
+              }
+            }
           }
 
           const businessDate = parseBusinessDateToUtcDate(businessDateStr);
@@ -638,7 +666,7 @@ export class CashManagementService {
           );
 
           const created = await this.repo.createSessionWithOpeningCount({
-            sessionId: uuidv7(),
+            sessionId,
             countId: uuidv7(),
             tenantId: principal.tenantId,
             branchId: input.branchId,
@@ -649,17 +677,15 @@ export class CashManagementService {
             cashierUserId: principal.actorId,
             cashierMembershipId: principal.membershipId,
             openedAt: now,
-            openingFloat: countResult.totalAmount,
+            openingFloat,
+            openingNote,
+            floatOverrideReason,
             currencyCode: calendar.defaultCurrency,
             handoverFromSessionId,
+            handoverExpectedAmount,
             handoverDifference,
             handoverNote,
-            countLines: countResult.lines.map((l) => ({
-              id: uuidv7(),
-              denominationValue: l.denominationValue,
-              quantity: l.quantity,
-              lineTotal: l.lineTotal,
-            })),
+            handoverAcknowledgedByIncomingAt,
           });
 
           await this.auditLogs.recordInCurrentTx({
@@ -675,7 +701,10 @@ export class CashManagementService {
               cashDrawerId: created.cashDrawerId,
               businessDate: created.businessDate,
               openingFloat: created.openingFloat,
+              openingNote: created.openingNote,
+              floatOverrideReason: created.floatOverrideReason,
               handoverFromSessionId: created.handoverFromSessionId,
+              handoverExpectedAmount: created.handoverExpectedAmount,
               handoverDifference: created.handoverDifference,
             },
             requestId: principal.requestId,
@@ -711,7 +740,7 @@ export class CashManagementService {
         );
       }
 
-      const expectedCash = calculateExpectedCash(
+      const cashBreakdown = summarizeSessionCashMovements(
         summary.session.openingFloat,
         summary.movements.map((m) => ({ movementType: m.movementType, amount: m.amount })),
         calendar.currencyScale,
@@ -719,7 +748,8 @@ export class CashManagementService {
 
       return {
         ...summary,
-        expectedCash,
+        expectedCash: cashBreakdown.expectedClosingCash,
+        cashBreakdown,
       };
     });
   }
@@ -840,12 +870,12 @@ export class CashManagementService {
           if (!summary) {
             throw new Error("Updated session summary missing.");
           }
-          const expectedCash = calculateExpectedCash(
+          const cashBreakdown = summarizeSessionCashMovements(
             summary.session.openingFloat,
             summary.movements.map((m) => ({ movementType: m.movementType, amount: m.amount })),
             calendar.currencyScale,
           );
-          return { ...summary, expectedCash };
+          return { ...summary, expectedCash: cashBreakdown.expectedClosingCash, cashBreakdown };
         },
       });
     });
@@ -856,9 +886,11 @@ export class CashManagementService {
     sessionId: string,
     idempotencyKey: string,
     input: {
-      readonly denominations: readonly CountDenominationInput[];
+      readonly actualClosingCash: string;
       readonly closeReason: CashierCloseReasonValue;
       readonly varianceReason?: string;
+      readonly closingNote?: string;
+      readonly designatedNextFloat?: string;
     },
   ): Promise<IdempotentExecutionResult<CashierSessionRecord>> {
     const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
@@ -910,24 +942,33 @@ export class CashManagementService {
             );
           }
 
-          const activeDenominations =
-            calendar.defaultCurrency === "MMK"
-              ? (
-                  await this.repo.ensureDefaultDenominations(
-                    principal.tenantId,
-                    calendar.defaultCurrency,
-                    DEFAULT_MMK_DENOMINATIONS,
-                  )
-                ).filter((d) => d.isActive)
-              : (
-                  await this.repo.listDenominations(principal.tenantId, calendar.defaultCurrency)
-                ).filter((d) => d.isActive);
-
-          const countResult = calculateCountTotal(
-            input.denominations,
-            activeDenominations,
+          const actualClosingCash = normalizeSimpleCashAmount(
+            input.actualClosingCash,
             calendar.currencyScale,
+            "Actual closing cash amount",
           );
+
+          let designatedNextFloat: string | null = null;
+          if (input.designatedNextFloat !== undefined && input.designatedNextFloat.trim() !== "") {
+            if (input.closeReason !== "END_OF_DAY") {
+              throw new ValidationDomainError(
+                "Designated next float only applies to end-of-day closings, not shift handovers.",
+                "DESIGNATED_FLOAT_END_OF_DAY_ONLY",
+              );
+            }
+            const normalizedNext = normalizeSimpleCashAmount(
+              input.designatedNextFloat,
+              calendar.currencyScale,
+              "designatedNextFloat",
+            );
+            if (compareDecimal(normalizedNext, actualClosingCash) > 0) {
+              throw new ValidationDomainError(
+                "Designated next opening float cannot exceed actual closing cash.",
+                "INVALID_DESIGNATED_FLOAT",
+              );
+            }
+            designatedNextFloat = normalizedNext;
+          }
 
           const movements = await this.repo.listMovementsForSession(principal.tenantId, locked.id);
           const expectedClosingCash = calculateExpectedCash(
@@ -936,30 +977,29 @@ export class CashManagementService {
             calendar.currencyScale,
           );
           const cashVariance = calculateVariance(
-            countResult.totalAmount,
+            actualClosingCash,
             expectedClosingCash,
             calendar.currencyScale,
           );
           const normalizedReason = assertVarianceExplained(cashVariance, input.varianceReason);
+          const closedAt = new Date();
+          const closingNote = input.closingNote?.trim() || null;
 
           const closed = await this.repo.closeSessionWithCount({
             tenantId: principal.tenantId,
             sessionId: locked.id,
             countId: uuidv7(),
             closeReason: input.closeReason,
-            closedAt: new Date(),
+            closedAt,
             closedById: principal.actorId,
             currencyCode: calendar.defaultCurrency,
             expectedClosingCash,
-            actualClosingCash: countResult.totalAmount,
+            actualClosingCash,
             cashVariance,
             varianceReason: normalizedReason,
-            countLines: countResult.lines.map((l) => ({
-              id: uuidv7(),
-              denominationValue: l.denominationValue,
-              quantity: l.quantity,
-              lineTotal: l.lineTotal,
-            })),
+            closingNote,
+            designatedNextFloat,
+            handoverAcknowledgedByOutgoingAt: input.closeReason === "HANDOVER" ? closedAt : null,
           });
 
           await this.auditLogs.recordInCurrentTx({
@@ -976,6 +1016,8 @@ export class CashManagementService {
               actualClosingCash: closed.actualClosingCash,
               cashVariance: closed.cashVariance,
               varianceReason: closed.varianceReason,
+              closingNote: closed.closingNote,
+              designatedNextFloat: closed.designatedNextFloat,
             },
             requestId: principal.requestId,
           });
@@ -989,8 +1031,17 @@ export class CashManagementService {
   async reviewSession(
     principal: StaffTenantContext,
     sessionId: string,
-    notes?: string,
+    input: { readonly decision?: ReviewDecisionValue; readonly reviewNotes?: string },
   ): Promise<CashierSessionRecord> {
+    const decision: ReviewDecisionValue = input.decision ?? "APPROVED";
+    const trimmedNotes = input.reviewNotes?.trim() ?? "";
+    if (decision === "REJECTED" && trimmedNotes.length < 3) {
+      throw new ValidationDomainError(
+        "A review reason (at least 3 characters) is required when rejecting a cashier session.",
+        "REVIEW_REASON_REQUIRED",
+      );
+    }
+
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.repo.findSessionById(principal.tenantId, sessionId);
       if (!existing) {
@@ -1025,6 +1076,12 @@ export class CashManagementService {
           "CASHIER_SESSION_ALREADY_REVIEWED",
         );
       }
+      if (locked.status === "REJECTED") {
+        throw new ConflictDomainError(
+          "Cashier session has already been rejected. Apply a closing correction before re-reviewing.",
+          "CASHIER_SESSION_ALREADY_REJECTED",
+        );
+      }
       if (locked.cashierUserId === principal.actorId || locked.closedById === principal.actorId) {
         throw new ForbiddenDomainError(
           "Self-review of a cashier session you operated or closed is not allowed.",
@@ -1035,20 +1092,25 @@ export class CashManagementService {
       const reviewed = await this.repo.reviewSession({
         tenantId: principal.tenantId,
         sessionId: locked.id,
+        decision,
         reviewedById: principal.actorId,
         reviewedAt: new Date(),
-        reviewNotes: notes?.trim() || null,
+        reviewNotes: trimmedNotes.length > 0 ? trimmedNotes : null,
       });
 
       await this.auditLogs.recordInCurrentTx({
         tenantId: principal.tenantId,
         actorId: principal.actorId,
         actorType: "STAFF",
-        action: "CASHIER_SESSION_REVIEWED",
+        action: decision === "REJECTED" ? "CASHIER_SESSION_REJECTED" : "CASHIER_SESSION_REVIEWED",
         entityType: "CASHIER_SESSION",
         entityId: reviewed.id,
         oldValues: { status: locked.status },
-        newValues: { status: reviewed.status, reviewNotes: reviewed.reviewNotes },
+        newValues: {
+          status: reviewed.status,
+          reviewDecision: reviewed.reviewDecision,
+          reviewNotes: reviewed.reviewNotes,
+        },
         requestId: principal.requestId,
       });
 
@@ -1059,7 +1121,7 @@ export class CashManagementService {
   async applyClosingCorrection(
     principal: StaffTenantContext,
     sessionId: string,
-    input: { readonly denominations: readonly CountDenominationInput[]; readonly reason: string },
+    input: { readonly actualClosingCash: string; readonly reason: string },
   ): Promise<CashierSessionRecord> {
     const trimmedReason = input.reason.trim();
     if (trimmedReason.length < 3) {
@@ -1070,6 +1132,11 @@ export class CashManagementService {
     }
 
     const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const actualClosingCash = normalizeSimpleCashAmount(
+      input.actualClosingCash,
+      calendar.currencyScale,
+      "Actual closing cash amount",
+    );
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.repo.findSessionById(principal.tenantId, sessionId);
@@ -1100,28 +1167,9 @@ export class CashManagementService {
         );
       }
 
-      const activeDenominations =
-        calendar.defaultCurrency === "MMK"
-          ? (
-              await this.repo.ensureDefaultDenominations(
-                principal.tenantId,
-                calendar.defaultCurrency,
-                DEFAULT_MMK_DENOMINATIONS,
-              )
-            ).filter((d) => d.isActive)
-          : (
-              await this.repo.listDenominations(principal.tenantId, calendar.defaultCurrency)
-            ).filter((d) => d.isActive);
-
-      const countResult = calculateCountTotal(
-        input.denominations,
-        activeDenominations,
-        calendar.currencyScale,
-      );
-
       const expectedClosingCash = locked.expectedClosingCash ?? "0";
       const cashVariance = calculateVariance(
-        countResult.totalAmount,
+        actualClosingCash,
         expectedClosingCash,
         calendar.currencyScale,
       );
@@ -1133,15 +1181,9 @@ export class CashManagementService {
         countedById: principal.actorId,
         countedAt: new Date(),
         currencyCode: calendar.defaultCurrency,
-        actualClosingCash: countResult.totalAmount,
+        actualClosingCash,
         cashVariance,
         reason: trimmedReason,
-        countLines: countResult.lines.map((l) => ({
-          id: uuidv7(),
-          denominationValue: l.denominationValue,
-          quantity: l.quantity,
-          lineTotal: l.lineTotal,
-        })),
       });
 
       await this.auditLogs.recordInCurrentTx({

@@ -51,7 +51,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type CashTab = "my-session" | "sessions" | "daily-closing" | "setup";
-type SessionStatusFilter = "" | "OPEN" | "CLOSED" | "REVIEWED";
+type SessionStatusFilter = "" | "OPEN" | "CLOSED" | "REVIEWED" | "REJECTED";
 type CashierSessionDto = components["schemas"]["CashierSessionDto"];
 
 export default function CashManagementPage() {
@@ -534,6 +534,7 @@ export default function CashManagementPage() {
                   { value: "OPEN", label: localizeStatus("OPEN") },
                   { value: "CLOSED", label: localizeStatus("CLOSED") },
                   { value: "REVIEWED", label: localizeStatus("REVIEWED") },
+                  { value: "REJECTED", label: localizeStatus("REJECTED") },
                 ] as const
               ).map((opt) => (
                 <button

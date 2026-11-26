@@ -305,7 +305,7 @@ describe("Phase 7 — Product Lookup, Thermal Invoice Print Data, Print Logs, Ow
         .send({
           branchId: branchAId,
           cashDrawerId: drawerAId,
-          denominations: [{ value: "10000", quantity: 5 }],
+          openingFloatAmount: "50000",
         })
         .expect(201)
     ).body.id as string;
@@ -681,10 +681,7 @@ describe("Phase 7 — Product Lookup, Thermal Invoice Print Data, Print Logs, Ow
       .set("Idempotency-Key", randomUUID())
       .send({
         closeReason: "END_OF_DAY",
-        denominations: [
-          { value: "10000", quantity: 5 },
-          { value: "5000", quantity: 1 },
-        ],
+        actualClosingCash: "55000",
         varianceReason: "Miscounted 1,000 MMK note during rush",
       })
       .expect(200);

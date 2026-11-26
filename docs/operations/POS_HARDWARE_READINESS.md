@@ -55,3 +55,11 @@ Most shop USB or Bluetooth barcode scanners operate in **HID Keyboard-Wedge** mo
 - POS checkout (`POST /api/v1/sales/checkout`) uses a **per-cart `Idempotency-Key`** (`nextCheckoutIdempotencyKey` in `apps/web/src/features/pos/pos-helpers.ts`).
 - If counter Wi-Fi drops mid-request and the cashier taps **Complete Sale** again without altering the cart/tenders, the exact same `Idempotency-Key` is sent so the backend replays the original finalized sale instead of charging twice or deducting stock twice.
 - Any modification to cart lines, customer, discount, or tender amounts mints a fresh `Idempotency-Key`.
+
+---
+
+## 5. Counter Cash Opening & Closing (Simple Cash Count Only)
+
+- Counter shift opening and closing use **Simple Cash Count Only** (single physical cash total in MMK without per-denomination note entry).
+- Drawers may configure a default opening float, and `END_OF_DAY` closings may record a designated next opening float; `actualClosingCash` is never auto-suggested or pre-filled as Expected Closing Cash.
+- MMQR, KPay, Bank/Card, and Customer Credit sales remain excluded from physical drawer cash and are reconciled separately in the session summary and Daily Closing report.

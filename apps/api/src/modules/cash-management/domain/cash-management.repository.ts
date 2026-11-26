@@ -1,14 +1,21 @@
-import type { CashCountType, CashMovementTypeValue } from "./cash-calculator.js";
+import type {
+  CashCountType,
+  CashMovementTypeValue,
+  OpeningFloatSuggestionSource,
+  ReviewDecisionValue,
+} from "./cash-calculator.js";
 import type { ApprovalActionType } from "./approval-binding.js";
 import type {
   DailyClosingCashierSummary,
+  DailyClosingManagerReviewStatusValue,
   DailyClosingPaymentMethodTotal,
   DailyClosingSessionInput,
   DailyClosingStatusValue,
 } from "./daily-closing-calculator.js";
 
-export type CashierSessionStatusValue = "OPEN" | "CLOSED" | "REVIEWED";
+export type CashierSessionStatusValue = "OPEN" | "CLOSED" | "REVIEWED" | "REJECTED";
 export type CashierCloseReasonValue = "HANDOVER" | "END_OF_DAY";
+export type { OpeningFloatSuggestionSource, ReviewDecisionValue };
 
 export interface CashDenominationRecord {
   readonly id: string;
@@ -27,6 +34,7 @@ export interface CashDrawerRecord {
   readonly branchName: string;
   readonly code: string;
   readonly name: string;
+  readonly defaultOpeningFloat: string;
   readonly isActive: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -100,9 +108,15 @@ export interface CashierSessionRecord {
   readonly openedAt: Date;
   readonly openingCountId: string | null;
   readonly openingFloat: string;
+  readonly openingNote: string | null;
+  readonly designatedNextFloat: string | null;
+  readonly floatOverrideReason: string | null;
   readonly handoverFromSessionId: string | null;
+  readonly handoverExpectedAmount: string | null;
   readonly handoverDifference: string | null;
   readonly handoverNote: string | null;
+  readonly handoverAcknowledgedByOutgoingAt: Date | null;
+  readonly handoverAcknowledgedByIncomingAt: Date | null;
   readonly closeReason: CashierCloseReasonValue | null;
   readonly closedAt: Date | null;
   readonly closedById: string | null;
@@ -111,8 +125,11 @@ export interface CashierSessionRecord {
   readonly actualClosingCash: string | null;
   readonly cashVariance: string | null;
   readonly varianceReason: string | null;
+  readonly closingNote: string | null;
   readonly reviewedAt: Date | null;
   readonly reviewedById: string | null;
+  readonly reviewedByName: string | null;
+  readonly reviewDecision: ReviewDecisionValue | null;
   readonly reviewNotes: string | null;
   readonly version: number;
   readonly createdAt: Date;
@@ -251,12 +268,17 @@ export interface CashManagementRepositoryPort {
     readonly branchId: string;
     readonly code: string;
     readonly name: string;
+    readonly defaultOpeningFloat: string;
     readonly isActive: boolean;
   }): Promise<CashDrawerRecord>;
   updateDrawer(
     tenantId: string,
     drawerId: string,
-    patch: { readonly name?: string; readonly isActive?: boolean },
+    patch: {
+      readonly name?: string;
+      readonly defaultOpeningFloat?: string;
+      readonly isActive?: boolean;
+    },
   ): Promise<CashDrawerRecord>;
 
   // Terminals
@@ -364,6 +386,15 @@ export interface CashManagementRepositoryPort {
     tenantId: string,
     drawerId: string,
   ): Promise<CashierSessionRecord | null>;
+  findLatestDesignatedFloatSession(
+    tenantId: string,
+    drawerId: string,
+  ): Promise<{
+    readonly id: string;
+    readonly sessionNumber: string;
+    readonly designatedNextFloat: string;
+    readonly closedAt: Date | null;
+  } | null>;
   lockSessionById(
     tenantId: string,
     sessionId: string,
@@ -386,16 +417,14 @@ export interface CashManagementRepositoryPort {
     readonly cashierMembershipId: string;
     readonly openedAt: Date;
     readonly openingFloat: string;
+    readonly openingNote: string | null;
+    readonly floatOverrideReason: string | null;
     readonly currencyCode: string;
     readonly handoverFromSessionId: string | null;
+    readonly handoverExpectedAmount: string | null;
     readonly handoverDifference: string | null;
     readonly handoverNote: string | null;
-    readonly countLines: ReadonlyArray<{
-      readonly id: string;
-      readonly denominationValue: string;
-      readonly quantity: number;
-      readonly lineTotal: string;
-    }>;
+    readonly handoverAcknowledgedByIncomingAt: Date | null;
   }): Promise<CashierSessionRecord>;
   listMovementsForSession(
     tenantId: string,
@@ -428,16 +457,14 @@ export interface CashManagementRepositoryPort {
     readonly actualClosingCash: string;
     readonly cashVariance: string;
     readonly varianceReason: string | null;
-    readonly countLines: ReadonlyArray<{
-      readonly id: string;
-      readonly denominationValue: string;
-      readonly quantity: number;
-      readonly lineTotal: string;
-    }>;
+    readonly closingNote: string | null;
+    readonly designatedNextFloat: string | null;
+    readonly handoverAcknowledgedByOutgoingAt: Date | null;
   }): Promise<CashierSessionRecord>;
   reviewSession(input: {
     readonly tenantId: string;
     readonly sessionId: string;
+    readonly decision: ReviewDecisionValue;
     readonly reviewedById: string;
     readonly reviewedAt: Date;
     readonly reviewNotes: string | null;
@@ -452,12 +479,6 @@ export interface CashManagementRepositoryPort {
     readonly actualClosingCash: string;
     readonly cashVariance: string;
     readonly reason: string;
-    readonly countLines: ReadonlyArray<{
-      readonly id: string;
-      readonly denominationValue: string;
-      readonly quantity: number;
-      readonly lineTotal: string;
-    }>;
   }): Promise<CashierSessionRecord>;
   getSessionSummaryData(
     tenantId: string,
@@ -595,12 +616,25 @@ export interface DailyClosingSessionSummaryItem {
   readonly cashierUserId: string;
   readonly cashierName: string;
   readonly status: CashierSessionStatusValue;
+  readonly reviewDecision: ReviewDecisionValue | null;
+  readonly reviewedById: string | null;
+  readonly reviewedByName: string | null;
+  readonly reviewedAt: Date | null;
+  readonly reviewNotes: string | null;
   readonly closeReason: CashierCloseReasonValue | null;
   readonly openedAt: Date;
   readonly closedAt: Date | null;
   readonly openingFloat: string;
+  readonly openingNote: string | null;
+  readonly closingNote: string | null;
+  readonly designatedNextFloat: string | null;
+  readonly floatOverrideReason: string | null;
   readonly handoverFromSessionId: string | null;
+  readonly handoverExpectedAmount: string | null;
   readonly handoverDifference: string | null;
+  readonly handoverNote: string | null;
+  readonly handoverAcknowledgedByOutgoingAt: Date | null;
+  readonly handoverAcknowledgedByIncomingAt: Date | null;
   readonly expectedClosingCash: string | null;
   readonly actualClosingCash: string | null;
   readonly cashVariance: string | null;
@@ -647,16 +681,29 @@ export interface DailyClosingMetricsSnapshot {
   readonly cashVariance: string | null;
   readonly sessionCount: number;
   readonly openSessionCount: number;
+  readonly rejectedSessionCount: number;
+  readonly unapprovedVarianceSessionCount: number;
   readonly unreviewedSessionCount: number;
+  readonly managerReviewStatus: DailyClosingManagerReviewStatusValue;
 }
 
 export interface DailyClosingSnapshotPayload {
   readonly metrics: DailyClosingMetricsSnapshot;
   readonly cashierSummaries: readonly DailyClosingCashierSummary[];
   readonly sessions: ReadonlyArray<
-    Omit<DailyClosingSessionSummaryItem, "openedAt" | "closedAt"> & {
+    Omit<
+      DailyClosingSessionSummaryItem,
+      | "openedAt"
+      | "closedAt"
+      | "reviewedAt"
+      | "handoverAcknowledgedByOutgoingAt"
+      | "handoverAcknowledgedByIncomingAt"
+    > & {
       readonly openedAt: string;
       readonly closedAt: string | null;
+      readonly reviewedAt: string | null;
+      readonly handoverAcknowledgedByOutgoingAt: string | null;
+      readonly handoverAcknowledgedByIncomingAt: string | null;
     }
   >;
 }

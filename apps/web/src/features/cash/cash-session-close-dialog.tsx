@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { generateSafeUuid } from "@retail-erp/shared-utils";
+import { compareDecimal, generateSafeUuid } from "@retail-erp/shared-utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { TableSkeleton } from "@/components/erp-ui";
@@ -14,8 +14,11 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
-import { computeClosingVariancePreview, computeDenominationLinesPreview } from "./cash-helpers";
-import { DenominationCounter } from "./denomination-counter";
+import {
+  computeClosingVariancePreview,
+  parseSimpleCashInput,
+  sumNonCashPaymentsTotal,
+} from "./cash-helpers";
 
 type CashierSessionDto = components["schemas"]["CashierSessionDto"];
 
@@ -40,8 +43,10 @@ export function CashSessionCloseDialog({
   const currencyScale = session?.tenant?.currencyScale ?? 0;
 
   const [closeReason, setCloseReason] = useState<"HANDOVER" | "END_OF_DAY">("HANDOVER");
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [actualCashInput, setActualCashInput] = useState("");
   const [varianceReason, setVarianceReason] = useState("");
+  const [closingNote, setClosingNote] = useState("");
+  const [designatedNextFloatInput, setDesignatedNextFloatInput] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const summaryQuery = useQuery({
@@ -58,32 +63,42 @@ export function CashSessionCloseDialog({
     },
   });
 
-  const denomsQuery = useQuery({
-    queryKey: ["cash-denominations"],
-    enabled: open,
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/cash/denominations");
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load cash denominations."));
-      }
-      return data;
-    },
-  });
-
   const summary = summaryQuery.data;
-  const denoms = denomsQuery.data ?? [];
-  const countPreview = computeDenominationLinesPreview(denoms, quantities, currencyScale);
-  const variancePreview = summary
-    ? computeClosingVariancePreview(countPreview.totalAmount, summary.expectedCash, currencyScale)
+  const parsedActual = parseSimpleCashInput(actualCashInput, currencyScale, c.actualCashLabel);
+  const parsedNextFloat = designatedNextFloatInput.trim()
+    ? parseSimpleCashInput(designatedNextFloatInput, currencyScale, c.designatedNextFloatLabel)
     : null;
+
+  const variancePreview =
+    summary && parsedActual.valid && parsedActual.normalized !== null
+      ? computeClosingVariancePreview(parsedActual.normalized, summary.expectedCash, currencyScale)
+      : null;
+
+  const nextFloatExceedsActual =
+    parsedActual.valid &&
+    parsedActual.normalized !== null &&
+    parsedNextFloat?.valid &&
+    parsedNextFloat.normalized !== null &&
+    compareDecimal(parsedNextFloat.normalized, parsedActual.normalized) > 0;
 
   const closeMutation = useMutation({
     mutationFn: async () => {
       if (!sessionId) {
         throw new Error("Missing cashier session ID.");
       }
+      if (!parsedActual.valid || parsedActual.normalized === null) {
+        throw new Error(parsedActual.error ?? "Enter the actual physical cash counted.");
+      }
       if (variancePreview && !variancePreview.isBalanced && varianceReason.trim().length < 3) {
         throw new Error(c.varianceReasonRequiredHint);
+      }
+      if (closeReason === "END_OF_DAY" && designatedNextFloatInput.trim()) {
+        if (!parsedNextFloat || !parsedNextFloat.valid || parsedNextFloat.normalized === null) {
+          throw new Error(parsedNextFloat?.error ?? "Invalid designated next float.");
+        }
+        if (compareDecimal(parsedNextFloat.normalized, parsedActual.normalized) > 0) {
+          throw new Error("Designated next float cannot exceed actual closing cash.");
+        }
       }
 
       const { data, error } = await apiClient.POST("/api/v1/cashier-sessions/{id}/close", {
@@ -93,11 +108,12 @@ export function CashSessionCloseDialog({
         },
         body: {
           closeReason,
-          denominations: countPreview.lines.map((l) => ({
-            value: l.value,
-            quantity: l.quantity,
-          })),
+          actualClosingCash: parsedActual.normalized,
           ...(varianceReason.trim() ? { varianceReason: varianceReason.trim() } : {}),
+          ...(closingNote.trim() ? { closingNote: closingNote.trim() } : {}),
+          ...(closeReason === "END_OF_DAY" && parsedNextFloat?.valid && parsedNextFloat.normalized
+            ? { designatedNextFloat: parsedNextFloat.normalized }
+            : {}),
         },
       });
       if (error || !data) {
@@ -106,8 +122,10 @@ export function CashSessionCloseDialog({
       return data;
     },
     onSuccess: (closed) => {
-      setQuantities({});
+      setActualCashInput("");
       setVarianceReason("");
+      setClosingNote("");
+      setDesignatedNextFloatInput("");
       setSubmitError(null);
       onClosed(closed);
     },
@@ -122,6 +140,11 @@ export function CashSessionCloseDialog({
     closeMutation.mutate();
   }
 
+  const breakdown = summary?.cashBreakdown;
+  const nonCashTotal = summary
+    ? sumNonCashPaymentsTotal(summary.paymentsByMethod, currencyScale)
+    : "0";
+
   return (
     <ModalDialog
       open={open}
@@ -133,12 +156,12 @@ export function CashSessionCloseDialog({
       closeOnBackdropClick={!closeMutation.isPending}
       maxWidthClassName="max-w-2xl"
       title={`${c.closeHandoverButton}${summary ? ` — ${summary.session.sessionNumber}` : ""}`}
-      description="Count every physical denomination in the drawer carefully. Cash variance is always preserved transparently."
+      description="Count the total physical cash in the drawer and enter it below. Cash variance is always recorded transparently."
       testId="cash-session-close-dialog"
     >
-      {summaryQuery.isLoading || denomsQuery.isLoading ? (
+      {summaryQuery.isLoading ? (
         <TableSkeleton rows={5} columns={3} label={t.actions.loading} />
-      ) : summary && variancePreview ? (
+      ) : summary ? (
         <form onSubmit={handleSubmit} className="space-y-4">
           {submitError ? (
             <Alert variant="destructive" role="alert">
@@ -189,17 +212,107 @@ export function CashSessionCloseDialog({
             </div>
           </div>
 
-          {/* Blind Closing Denomination Counter (never pre-filled from expected cash) */}
-          <DenominationCounter
-            denominations={denoms}
-            quantities={quantities}
-            onChange={(val, qty) => setQuantities((prev) => ({ ...prev, [val]: qty }))}
-            currency={currency}
-            currencyScale={currencyScale}
-            totalLabel={c.actualCashLabel}
-            disabled={closeMutation.isPending}
-            testIdPrefix="close-denom"
-          />
+          {/* Backend Authoritative Drawer Cash Breakdown */}
+          {breakdown ? (
+            <div
+              data-testid="close-cash-breakdown"
+              className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs"
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  {c.expectedCashLabel} Formula Breakdown
+                </p>
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                  Non-cash ({formatMoneyDisplay(nonCashTotal, currencyScale, currency)}) excluded
+                </span>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">{c.openingFloatLabel}</span>
+                  <span className="font-mono tabular-nums">
+                    {formatMoneyDisplay(breakdown.openingFloat, currencyScale, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">+ Cash Sales</span>
+                  <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
+                    +{formatMoneyDisplay(breakdown.cashSales, currencyScale, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">+ Customer Cash Collections</span>
+                  <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
+                    +
+                    {formatMoneyDisplay(breakdown.customerCashCollections, currencyScale, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">+ Other Cash In</span>
+                  <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
+                    +{formatMoneyDisplay(breakdown.otherCashIn, currencyScale, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">- Cash Refunds</span>
+                  <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                    -{formatMoneyDisplay(breakdown.cashRefunds, currencyScale, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">- Cash Expenses</span>
+                  <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                    -{formatMoneyDisplay(breakdown.cashExpenses, currencyScale, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">- Supplier Cash Payments</span>
+                  <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                    -{formatMoneyDisplay(breakdown.supplierCashPayments, currencyScale, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">- Cash Drops / Safe</span>
+                  <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                    -{formatMoneyDisplay(breakdown.cashDrops, currencyScale, currency)}
+                  </span>
+                </div>
+                {compareDecimal(breakdown.cashPaymentReversals, "0") > 0 ? (
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-secondary)]">- Cash Payment Reversals</span>
+                    <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                      -{formatMoneyDisplay(breakdown.cashPaymentReversals, currencyScale, currency)}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 font-semibold">
+                <span>{c.expectedCashLabel}</span>
+                <span className="font-mono text-sm tabular-nums">
+                  {formatMoneyDisplay(breakdown.expectedClosingCash, currencyScale, currency)}
+                </span>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Simple Cash Count Input (NEVER pre-filled from expected cash) */}
+          <div className="space-y-1.5">
+            <Label htmlFor="close-actual-cash">
+              {c.actualCashLabel} ({currency}) *
+            </Label>
+            <Input
+              id="close-actual-cash"
+              data-testid="close-actual-cash-input"
+              inputMode="decimal"
+              value={actualCashInput}
+              onChange={(event) => setActualCashInput(event.target.value)}
+              placeholder={currencyScale === 0 ? "Enter counted cash total (e.g. 728000)" : "0.00"}
+              className="h-11 font-mono text-base font-semibold tabular-nums"
+              required
+            />
+            {actualCashInput.trim() && !parsedActual.valid && parsedActual.error ? (
+              <p className="text-[11px] text-[var(--status-danger-fg)]">{parsedActual.error}</p>
+            ) : null}
+          </div>
 
           {/* Live Expected vs Actual vs Variance Reconciliation Strip */}
           <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3">
@@ -208,7 +321,7 @@ export function CashSessionCloseDialog({
                 {c.expectedCashLabel}
               </p>
               <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-                {formatMoneyDisplay(variancePreview.expectedCash, currencyScale, currency)}
+                {formatMoneyDisplay(summary.expectedCash, currencyScale, currency)}
               </p>
             </div>
 
@@ -217,7 +330,9 @@ export function CashSessionCloseDialog({
                 {c.actualCashLabel}
               </p>
               <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-                {formatMoneyDisplay(variancePreview.actualCash, currencyScale, currency)}
+                {variancePreview
+                  ? formatMoneyDisplay(variancePreview.actualCash, currencyScale, currency)
+                  : "—"}
               </p>
             </div>
 
@@ -226,44 +341,90 @@ export function CashSessionCloseDialog({
               <p
                 data-testid="close-variance-amount"
                 className={`font-mono text-sm font-bold tabular-nums ${
-                  variancePreview.isBalanced
-                    ? "text-[var(--status-success-fg)]"
-                    : variancePreview.isShort
-                      ? "text-[var(--status-danger-fg)]"
-                      : "text-[var(--status-warning-fg)]"
+                  !variancePreview
+                    ? "text-[var(--text-muted)]"
+                    : variancePreview.isBalanced
+                      ? "text-[var(--status-success-fg)]"
+                      : variancePreview.isShort
+                        ? "text-[var(--status-danger-fg)]"
+                        : "text-[var(--status-warning-fg)]"
                 }`}
               >
-                {variancePreview.isOver ? "+" : ""}
-                {formatMoneyDisplay(variancePreview.variance, currencyScale, currency)}
+                {!variancePreview
+                  ? "Enter actual cash"
+                  : `${variancePreview.isOver ? "+" : ""}${formatMoneyDisplay(
+                      variancePreview.variance,
+                      currencyScale,
+                      currency,
+                    )}`}
               </p>
-              <p className="text-[10px] text-[var(--text-muted)]">
-                {variancePreview.isBalanced
-                  ? c.varianceBalanced
-                  : variancePreview.isShort
-                    ? c.varianceShort
-                    : c.varianceOver}
-              </p>
+              {variancePreview ? (
+                <p className="text-[10px] text-[var(--text-muted)]">
+                  {variancePreview.isBalanced
+                    ? c.varianceBalanced
+                    : variancePreview.isShort
+                      ? c.varianceShort
+                      : c.varianceOver}
+                </p>
+              ) : null}
             </div>
           </div>
 
+          {closeReason === "END_OF_DAY" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="close-designated-next-float">
+                {c.designatedNextFloatLabel} ({currency})
+              </Label>
+              <Input
+                id="close-designated-next-float"
+                data-testid="close-designated-next-float-input"
+                inputMode="decimal"
+                value={designatedNextFloatInput}
+                onChange={(event) => setDesignatedNextFloatInput(event.target.value)}
+                placeholder="e.g. 50000 (optional)"
+                className="font-mono tabular-nums"
+              />
+              {nextFloatExceedsActual ? (
+                <p className="text-[11px] text-[var(--status-danger-fg)]">
+                  Designated next opening float cannot exceed actual closing cash.
+                </p>
+              ) : (
+                <p className="text-[11px] text-[var(--text-muted)]">{c.designatedNextFloatHint}</p>
+              )}
+            </div>
+          ) : null}
+
           <div className="space-y-1.5">
             <Label htmlFor="close-variance-reason">
-              {c.varianceReasonLabel} {!variancePreview.isBalanced ? "*" : "(optional)"}
+              {c.varianceReasonLabel}{" "}
+              {variancePreview && !variancePreview.isBalanced ? "*" : "(optional)"}
             </Label>
             <Input
               id="close-variance-reason"
+              data-testid="close-variance-reason-input"
               value={varianceReason}
-              required={!variancePreview.isBalanced}
-              minLength={!variancePreview.isBalanced ? 3 : undefined}
+              required={Boolean(variancePreview && !variancePreview.isBalanced)}
+              minLength={variancePreview && !variancePreview.isBalanced ? 3 : undefined}
               maxLength={500}
               onChange={(event) => setVarianceReason(event.target.value)}
               placeholder={c.varianceReasonRequiredHint}
             />
-            {!variancePreview.isBalanced ? (
+            {variancePreview && !variancePreview.isBalanced ? (
               <p className="text-[11px] text-[var(--status-warning-fg)]">
                 {c.varianceReasonRequiredHint}
               </p>
             ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="close-session-note">{c.closingNoteLabel}</Label>
+            <Input
+              id="close-session-note"
+              value={closingNote}
+              maxLength={500}
+              onChange={(event) => setClosingNote(event.target.value)}
+              placeholder={c.closingNotePlaceholder}
+            />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -278,7 +439,9 @@ export function CashSessionCloseDialog({
             <Button
               type="submit"
               data-testid="close-session-submit"
-              disabled={closeMutation.isPending}
+              disabled={
+                closeMutation.isPending || !parsedActual.valid || Boolean(nextFloatExceedsActual)
+              }
             >
               {closeMutation.isPending ? "Closing..." : c.closeHandoverButton}
             </Button>

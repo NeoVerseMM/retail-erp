@@ -149,6 +149,13 @@ function toPreviewDto(preview: DailyClosingPreviewResult): DailyClosingPreviewDt
       ...s,
       openedAt: s.openedAt.toISOString(),
       closedAt: s.closedAt ? s.closedAt.toISOString() : null,
+      reviewedAt: s.reviewedAt ? s.reviewedAt.toISOString() : null,
+      handoverAcknowledgedByOutgoingAt: s.handoverAcknowledgedByOutgoingAt
+        ? s.handoverAcknowledgedByOutgoingAt.toISOString()
+        : null,
+      handoverAcknowledgedByIncomingAt: s.handoverAcknowledgedByIncomingAt
+        ? s.handoverAcknowledgedByIncomingAt.toISOString()
+        : null,
     })),
   };
 }

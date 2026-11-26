@@ -280,6 +280,7 @@ enum CashierSessionStatus {
   OPEN
   CLOSED
   REVIEWED
+  REJECTED
 
   @@schema("business")
 }
@@ -1937,14 +1938,15 @@ model CashDenomination {
 }
 
 model CashDrawer {
-  id        String   @id @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
-  branchId  String   @map("branch_id") @db.Uuid
-  code      String   @db.VarChar(32)
-  name      String   @db.VarChar(120)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String   @id @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  branchId            String   @map("branch_id") @db.Uuid
+  code                String   @db.VarChar(32)
+  name                String   @db.VarChar(120)
+  defaultOpeningFloat Decimal  @default(0) @map("default_opening_float") @db.Decimal(18, 2)
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch          Branch           @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   posTerminals    PosTerminal[]
@@ -2018,23 +2020,31 @@ model CashierSession {
   status                CashierSessionStatus @default(OPEN)
   cashierUserId         String               @map("cashier_user_id") @db.Uuid
   cashierMembershipId   String               @map("cashier_membership_id") @db.Uuid
-  openedAt              DateTime             @map("opened_at") @db.Timestamptz(6)
-  openingCountId        String?              @map("opening_count_id") @db.Uuid
-  openingFloat          Decimal              @map("opening_float") @db.Decimal(18, 2)
-  handoverFromSessionId String?              @map("handover_from_session_id") @db.Uuid
-  handoverDifference    Decimal?             @map("handover_difference") @db.Decimal(18, 2)
-  handoverNote          String?              @map("handover_note") @db.Text
-  closeReason           CashierCloseReason?  @map("close_reason")
-  closedAt              DateTime?            @map("closed_at") @db.Timestamptz(6)
-  closedById            String?              @map("closed_by_id") @db.Uuid
-  closingCountId        String?              @map("closing_count_id") @db.Uuid
-  expectedClosingCash   Decimal?             @map("expected_closing_cash") @db.Decimal(18, 2)
-  actualClosingCash     Decimal?             @map("actual_closing_cash") @db.Decimal(18, 2)
-  cashVariance          Decimal?             @map("cash_variance") @db.Decimal(18, 2)
-  varianceReason        String?              @map("variance_reason") @db.Text
-  reviewedAt            DateTime?            @map("reviewed_at") @db.Timestamptz(6)
-  reviewedById          String?              @map("reviewed_by_id") @db.Uuid
-  reviewNotes           String?              @map("review_notes") @db.Text
+  openedAt                         DateTime             @map("opened_at") @db.Timestamptz(6)
+  openingCountId                   String?              @map("opening_count_id") @db.Uuid
+  openingFloat                     Decimal              @map("opening_float") @db.Decimal(18, 2)
+  openingNote                      String?              @map("opening_note") @db.Text
+  designatedNextFloat              Decimal?             @map("designated_next_float") @db.Decimal(18, 2)
+  floatOverrideReason              String?              @map("float_override_reason") @db.Text
+  handoverFromSessionId            String?              @map("handover_from_session_id") @db.Uuid
+  handoverExpectedAmount           Decimal?             @map("handover_expected_amount") @db.Decimal(18, 2)
+  handoverDifference               Decimal?             @map("handover_difference") @db.Decimal(18, 2)
+  handoverNote                     String?              @map("handover_note") @db.Text
+  handoverAcknowledgedByOutgoingAt DateTime?            @map("handover_acknowledged_by_outgoing_at") @db.Timestamptz(6)
+  handoverAcknowledgedByIncomingAt DateTime?            @map("handover_acknowledged_by_incoming_at") @db.Timestamptz(6)
+  closeReason                      CashierCloseReason?  @map("close_reason")
+  closedAt                         DateTime?            @map("closed_at") @db.Timestamptz(6)
+  closedById                       String?              @map("closed_by_id") @db.Uuid
+  closingCountId                   String?              @map("closing_count_id") @db.Uuid
+  expectedClosingCash              Decimal?             @map("expected_closing_cash") @db.Decimal(18, 2)
+  actualClosingCash                Decimal?             @map("actual_closing_cash") @db.Decimal(18, 2)
+  cashVariance                     Decimal?             @map("cash_variance") @db.Decimal(18, 2)
+  varianceReason                   String?              @map("variance_reason") @db.Text
+  closingNote                      String?              @map("closing_note") @db.Text
+  reviewedAt                       DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  reviewedById                     String?              @map("reviewed_by_id") @db.Uuid
+  reviewDecision                   String?              @map("review_decision") @db.VarChar(16)
+  reviewNotes                      String?              @map("review_notes") @db.Text
   version               Int                  @default(1)
   createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)

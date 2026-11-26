@@ -275,8 +275,12 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
               </div>
 
               {preview ? (
-                <div className="flex items-center gap-2 pb-1">
+                <div className="flex flex-wrap items-center gap-2 pb-1">
                   <StatusBadge status={preview.status} label={localizeStatus(preview.status)} />
+                  <StatusBadge
+                    status={preview.metrics.managerReviewStatus}
+                    label={`${dc.managerReviewStatusLabel}: ${localizeStatus(preview.metrics.managerReviewStatus)}`}
+                  />
                   {preview.closingNumber ? (
                     <span className="font-mono text-xs font-semibold text-[var(--text-secondary)]">
                       {preview.closingNumber}
@@ -375,6 +379,22 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
             <AlertTriangle className="size-4" aria-hidden="true" />
             <AlertTitle>{dc.blockedOpenSessionsTitle}</AlertTitle>
             <AlertDescription>{dc.blockedOpenSessionsDesc}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {preview && preview.blockingReasons.includes("REJECTED_CASHIER_SESSIONS_EXIST") ? (
+          <Alert variant="destructive" data-testid="daily-closing-rejected-sessions-alert">
+            <AlertTriangle className="size-4" aria-hidden="true" />
+            <AlertTitle>{dc.blockedRejectedSessionsTitle}</AlertTitle>
+            <AlertDescription>{dc.blockedRejectedSessionsDesc}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {preview && preview.blockingReasons.includes("UNAPPROVED_VARIANCE_SESSIONS_EXIST") ? (
+          <Alert variant="destructive" data-testid="daily-closing-variance-review-alert">
+            <AlertTriangle className="size-4" aria-hidden="true" />
+            <AlertTitle>{dc.blockedRejectedSessionsTitle}</AlertTitle>
+            <AlertDescription>{dc.warningUnreviewedSessions}</AlertDescription>
           </Alert>
         ) : null}
 

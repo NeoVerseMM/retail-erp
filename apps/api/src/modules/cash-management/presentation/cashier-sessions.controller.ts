@@ -69,9 +69,19 @@ function toSessionDto(row: CashierSessionRecord): CashierSessionDto {
     openedAt: row.openedAt.toISOString(),
     openingCountId: row.openingCountId,
     openingFloat: row.openingFloat,
+    openingNote: row.openingNote,
+    designatedNextFloat: row.designatedNextFloat,
+    floatOverrideReason: row.floatOverrideReason,
     handoverFromSessionId: row.handoverFromSessionId,
+    handoverExpectedAmount: row.handoverExpectedAmount,
     handoverDifference: row.handoverDifference,
     handoverNote: row.handoverNote,
+    handoverAcknowledgedByOutgoingAt: row.handoverAcknowledgedByOutgoingAt
+      ? row.handoverAcknowledgedByOutgoingAt.toISOString()
+      : null,
+    handoverAcknowledgedByIncomingAt: row.handoverAcknowledgedByIncomingAt
+      ? row.handoverAcknowledgedByIncomingAt.toISOString()
+      : null,
     closeReason: row.closeReason,
     closedAt: row.closedAt ? row.closedAt.toISOString() : null,
     closedById: row.closedById,
@@ -80,8 +90,11 @@ function toSessionDto(row: CashierSessionRecord): CashierSessionDto {
     actualClosingCash: row.actualClosingCash,
     cashVariance: row.cashVariance,
     varianceReason: row.varianceReason,
+    closingNote: row.closingNote,
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
     reviewedById: row.reviewedById,
+    reviewedByName: row.reviewedByName,
+    reviewDecision: row.reviewDecision,
     reviewNotes: row.reviewNotes,
     version: row.version,
   };
@@ -91,6 +104,7 @@ function toSummaryDto(summary: SerializedCashierSessionSummary): CashierSessionS
   return {
     session: toSessionDto(summary.session),
     expectedCash: summary.expectedCash,
+    cashBreakdown: { ...summary.cashBreakdown },
     salesCount: summary.salesCount,
     salesTotal: summary.salesTotal,
     paymentsByMethod: summary.paymentsByMethod.map((p) => ({ ...p })),
@@ -129,7 +143,7 @@ export class CashierSessionsController {
   @Get("current")
   @ApiOperation({
     summary:
-      "Get the current staff user's OPEN cashier session and any blind pending handover on the drawer",
+      "Get the current staff user's OPEN cashier session, pending handover, and carry-forward float suggestion",
   })
   @ApiOkResponse({ type: CurrentCashierSessionResponseDto })
   async getCurrentSession(
@@ -147,10 +161,15 @@ export class CashierSessionsController {
             cashDrawerId: res.pendingHandover.cashDrawerId,
             cashDrawerCode: res.pendingHandover.cashDrawerCode,
             cashDrawerName: res.pendingHandover.cashDrawerName,
+            cashierUserId: res.pendingHandover.cashierUserId,
             cashierName: res.pendingHandover.cashierName,
             closedAt: res.pendingHandover.closedAt.toISOString(),
+            handoverAcknowledgedByOutgoingAt: res.pendingHandover.handoverAcknowledgedByOutgoingAt
+              ? res.pendingHandover.handoverAcknowledgedByOutgoingAt.toISOString()
+              : null,
           }
         : null,
+      openingFloatSuggestion: res.openingFloatSuggestion,
     };
   }
 
@@ -170,7 +189,7 @@ export class CashierSessionsController {
 
   @Post("open")
   @RequirePermissions("cash.session.operate")
-  @ApiOperation({ summary: "Open a cashier session with denomination count and optional handover" })
+  @ApiOperation({ summary: "Open a cashier session with simple cash float and optional handover" })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
   @ApiCreatedResponse({ type: CashierSessionDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
@@ -223,7 +242,7 @@ export class CashierSessionsController {
   @Post(":id/close")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: "Close a cashier session with closing denomination count and variance reason",
+    summary: "Close a cashier session with total actual closing cash and variance reason",
   })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
   @ApiOkResponse({ type: CashierSessionDto })
@@ -243,7 +262,7 @@ export class CashierSessionsController {
   @Post(":id/review")
   @HttpCode(HttpStatus.OK)
   @RequirePermissions("cash.session.review")
-  @ApiOperation({ summary: "Manager review and approval of a closed cashier session" })
+  @ApiOperation({ summary: "Manager review (approve or reject) of a closed cashier session" })
   @ApiOkResponse({ type: CashierSessionDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   async reviewSession(
@@ -251,7 +270,10 @@ export class CashierSessionsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() body: ReviewCashierSessionDto,
   ): Promise<CashierSessionDto> {
-    const reviewed = await this.service.reviewSession(principal, id, body.notes);
+    const reviewed = await this.service.reviewSession(principal, id, {
+      decision: body.decision,
+      reviewNotes: body.reviewNotes ?? body.notes,
+    });
     return toSessionDto(reviewed);
   }
 

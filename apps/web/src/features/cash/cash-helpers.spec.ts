@@ -9,37 +9,61 @@ import { isPosPinSession } from "../../providers/auth-session-helpers";
 import {
   buildCashMovementBreakdown,
   computeClosingVariancePreview,
-  computeDenominationLinesPreview,
   computeSalesReturnItemsHashBrowser,
+  computeSimpleCashVariance,
   extractPendingHandoverFromConflictError,
   getCurrentBusinessDateInTimezone,
+  needsFloatOverrideReason,
+  needsHandoverNote,
+  parseSimpleCashInput,
   sha256HexSync,
   validatePosPinInput,
 } from "./cash-helpers";
 
 describe("cash management helpers and terminal storage", () => {
-  it("computes exact MMK denomination totals without floating-point drift", () => {
-    const denoms = [
-      { value: "10000.00", isActive: true, sortOrder: 1 },
-      { value: "5000.00", isActive: true, sortOrder: 2 },
-      { value: "1000.00", isActive: true, sortOrder: 3 },
-      { value: "50.00", isActive: false, sortOrder: 4 },
-    ];
+  it("validates simple cash count inputs strictly against currency scale", () => {
+    expect(parseSimpleCashInput("50000", 0, "Opening Float")).toEqual({
+      valid: true,
+      normalized: "50000",
+      error: null,
+    });
+    expect(parseSimpleCashInput("0", 0, "Opening Float")).toEqual({
+      valid: true,
+      normalized: "0",
+      error: null,
+    });
+    expect(parseSimpleCashInput("-100", 0, "Opening Float").valid).toBe(false);
+    expect(parseSimpleCashInput("50000.5", 0, "Opening Float").valid).toBe(false);
+    expect(parseSimpleCashInput("125.50", 2, "Opening Float")).toEqual({
+      valid: true,
+      normalized: "125.50",
+      error: null,
+    });
 
-    const preview = computeDenominationLinesPreview(
-      denoms,
-      { "10000.00": 5, "5000.00": 2, "1000.00": 0, "50.00": 10 },
-      0,
+    expect(computeSimpleCashVariance("728000", "730000", 0)).toBe("-2000");
+    expect(computeSimpleCashVariance("bad", "730000", 0)).toBeNull();
+  });
+
+  it("detects opening float override and handover variance note requirements", () => {
+    const suggestion = {
+      source: "PREVIOUS_DESIGNATED_FLOAT" as const,
+      suggestedOpeningFloat: "50000",
+      previousSessionId: "sess-prev",
+      previousSessionNumber: "CSH-MAIN-001",
+      drawerDefaultOpeningFloat: "30000",
+      requiresOverrideApproval: true,
+    };
+
+    expect(needsFloatOverrideReason("50000", suggestion, false, 0)).toBe(false);
+    expect(needsFloatOverrideReason("60000", suggestion, false, 0)).toBe(true);
+    expect(needsFloatOverrideReason("60000", suggestion, true, 0)).toBe(false);
+    expect(needsFloatOverrideReason("60000", { ...suggestion, source: "NONE" }, false, 0)).toBe(
+      false,
     );
-    expect(preview.totalAmount).toBe("60000");
-    expect(preview.lines).toEqual([
-      { value: "10000.00", quantity: 5, lineTotal: "50000" },
-      { value: "5000.00", quantity: 2, lineTotal: "10000" },
-      { value: "1000.00", quantity: 0, lineTotal: "0" },
-    ]);
 
-    const zeroPreview = computeDenominationLinesPreview(denoms, {}, 0);
-    expect(zeroPreview.totalAmount).toBe("0");
+    expect(needsHandoverNote("450000", "450000", 0)).toBe(false);
+    expect(needsHandoverNote("448000", "450000", 0)).toBe(true);
+    expect(needsHandoverNote("450000", null, 0)).toBe(false);
   });
 
   it("computes closing variance accurately and never forces discrepancy to zero", () => {
