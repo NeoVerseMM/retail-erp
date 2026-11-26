@@ -1,5 +1,11 @@
 import type { CashCountType, CashMovementTypeValue } from "./cash-calculator.js";
 import type { ApprovalActionType } from "./approval-binding.js";
+import type {
+  DailyClosingCashierSummary,
+  DailyClosingPaymentMethodTotal,
+  DailyClosingSessionInput,
+  DailyClosingStatusValue,
+} from "./daily-closing-calculator.js";
 
 export type CashierSessionStatusValue = "OPEN" | "CLOSED" | "REVIEWED";
 export type CashierCloseReasonValue = "HANDOVER" | "END_OF_DAY";
@@ -482,6 +488,257 @@ export interface CashManagementRepositoryPort {
     entityType: string,
     entityId: string,
   ): Promise<void>;
+
+  // Daily Closings & Period Lock
+  findDailyClosingForShareLock(
+    tenantId: string,
+    branchId: string,
+    businessDateStr: string,
+  ): Promise<{
+    readonly id: string;
+    readonly status: DailyClosingStatusValue;
+    readonly closingNumber: string;
+  } | null>;
+  lockDailyClosingByBranchDate(
+    tenantId: string,
+    branchId: string,
+    businessDateStr: string,
+  ): Promise<DailyClosingRecord | null>;
+  lockDailyClosingById(tenantId: string, id: string): Promise<DailyClosingRecord | null>;
+  findDailyClosingByBranchDate(
+    tenantId: string,
+    branchId: string,
+    businessDateStr: string,
+  ): Promise<DailyClosingRecord | null>;
+  findDailyClosingDetailById(
+    tenantId: string,
+    id: string,
+  ): Promise<DailyClosingDetailRecord | null>;
+  listDailyClosings(filter: ListDailyClosingsFilter): Promise<{
+    readonly items: readonly DailyClosingRecord[];
+    readonly totalItems: number;
+  }>;
+  collectDailyClosingRawData(input: {
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly businessDateStr: string;
+    readonly startUtc: Date;
+    readonly endUtc: Date;
+    readonly lockSessionsShare?: boolean;
+  }): Promise<DailyClosingRawData>;
+  createDailyClosingWithSnapshot(input: {
+    readonly id: string;
+    readonly snapshotId: string;
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly closingNumber: string;
+    readonly businessDate: Date;
+    readonly currencyCode: string;
+    readonly totals: DailyClosingMonetaryTotals;
+    readonly sessionCount: number;
+    readonly confirmedById: string;
+    readonly confirmedAt: Date;
+    readonly notes: string | null;
+    readonly snapshotData: DailyClosingSnapshotPayload;
+  }): Promise<DailyClosingDetailRecord>;
+  reconfirmDailyClosingWithSnapshot(input: {
+    readonly tenantId: string;
+    readonly dailyClosingId: string;
+    readonly snapshotId: string;
+    readonly snapshotVersion: number;
+    readonly totals: DailyClosingMonetaryTotals;
+    readonly sessionCount: number;
+    readonly confirmedById: string;
+    readonly confirmedAt: Date;
+    readonly notes: string | null;
+    readonly snapshotData: DailyClosingSnapshotPayload;
+  }): Promise<DailyClosingDetailRecord>;
+  reopenDailyClosingWithSnapshot(input: {
+    readonly tenantId: string;
+    readonly dailyClosingId: string;
+    readonly snapshotId: string;
+    readonly snapshotVersion: number;
+    readonly reopenCount: number;
+    readonly reopenedById: string;
+    readonly reopenedAt: Date;
+    readonly reason: string;
+    readonly snapshotData: DailyClosingSnapshotPayload;
+  }): Promise<DailyClosingDetailRecord>;
+}
+
+export interface DailyClosingMonetaryTotals {
+  readonly totalSales: string;
+  readonly cashSales: string;
+  readonly mmqrSales: string;
+  readonly kpaySales: string;
+  readonly bankCardSales: string;
+  readonly otherSales: string;
+  readonly creditSales: string;
+  readonly customerCollections: string;
+  readonly customerCashCollections: string;
+  readonly refundsTotal: string;
+  readonly discountsTotal: string;
+  readonly expensesTotal: string;
+  readonly supplierPaymentsTotal: string;
+  readonly openingCashTotal: string;
+  readonly expectedClosingCash: string;
+  readonly actualClosingCash: string;
+  readonly cashVariance: string;
+}
+
+export interface DailyClosingSessionSummaryItem {
+  readonly id: string;
+  readonly sessionNumber: string;
+  readonly cashDrawerId: string;
+  readonly cashDrawerCode: string;
+  readonly cashDrawerName: string;
+  readonly cashierUserId: string;
+  readonly cashierName: string;
+  readonly status: CashierSessionStatusValue;
+  readonly closeReason: CashierCloseReasonValue | null;
+  readonly openedAt: Date;
+  readonly closedAt: Date | null;
+  readonly openingFloat: string;
+  readonly handoverFromSessionId: string | null;
+  readonly handoverDifference: string | null;
+  readonly expectedClosingCash: string | null;
+  readonly actualClosingCash: string | null;
+  readonly cashVariance: string | null;
+  readonly varianceReason: string | null;
+}
+
+export interface DailyClosingMetricsSnapshot {
+  readonly salesCount: number;
+  readonly totalSales: string;
+  readonly cashSales: string;
+  readonly mmqrSales: string;
+  readonly kpaySales: string;
+  readonly bankCardSales: string;
+  readonly otherSales: string;
+  readonly creditSales: string;
+  readonly customerCollections: string;
+  readonly customerCashCollections: string;
+  readonly customerMmqrCollections: string;
+  readonly customerKpayCollections: string;
+  readonly refundsCount: number;
+  readonly refundsTotal: string;
+  readonly cashRefundsTotal: string;
+  readonly nonCashRefundsTotal: string;
+  readonly creditNoteRefundsTotal: string;
+  readonly discountsTotal: string;
+  readonly expensesCount: number;
+  readonly expensesTotal: string;
+  readonly cashExpensesDrawer: string;
+  readonly cashExpensesOffDrawer: string;
+  readonly expensesByMethod: readonly DailyClosingPaymentMethodTotal[];
+  readonly supplierPaymentsCount: number;
+  readonly supplierPaymentsTotal: string;
+  readonly cashSupplierPaymentsDrawer: string;
+  readonly cashSupplierPaymentsOffDrawer: string;
+  readonly supplierPaymentsByMethod: readonly DailyClosingPaymentMethodTotal[];
+  readonly nonCashReconciliation: readonly DailyClosingPaymentMethodTotal[];
+  readonly openingCashTotal: string;
+  readonly drawerCashInTotal: string;
+  readonly drawerCashOutTotal: string;
+  readonly cashDropsTotal: string;
+  readonly otherCashInTotal: string;
+  readonly expectedClosingCash: string;
+  readonly actualClosingCash: string | null;
+  readonly cashVariance: string | null;
+  readonly sessionCount: number;
+  readonly openSessionCount: number;
+  readonly unreviewedSessionCount: number;
+}
+
+export interface DailyClosingSnapshotPayload {
+  readonly metrics: DailyClosingMetricsSnapshot;
+  readonly cashierSummaries: readonly DailyClosingCashierSummary[];
+  readonly sessions: ReadonlyArray<
+    Omit<DailyClosingSessionSummaryItem, "openedAt" | "closedAt"> & {
+      readonly openedAt: string;
+      readonly closedAt: string | null;
+    }
+  >;
+}
+
+export interface DailyClosingSnapshotRecord {
+  readonly id: string;
+  readonly dailyClosingId: string;
+  readonly snapshotVersion: number;
+  readonly action: "CONFIRMED" | "REOPENED";
+  readonly reason: string | null;
+  readonly actorId: string;
+  readonly actorName: string;
+  readonly createdAt: Date;
+  readonly snapshotData: DailyClosingSnapshotPayload;
+}
+
+export interface DailyClosingRecord extends DailyClosingMonetaryTotals {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly closingNumber: string;
+  readonly businessDate: string;
+  readonly status: DailyClosingStatusValue;
+  readonly currencyCode: string;
+  readonly sessionCount: number;
+  readonly confirmedById: string;
+  readonly confirmedByName: string;
+  readonly confirmedAt: Date;
+  readonly notes: string | null;
+  readonly reopenCount: number;
+  readonly lastReopenedAt: Date | null;
+  readonly lastReopenedById: string | null;
+  readonly lastReopenedByName: string | null;
+  readonly lastReopenReason: string | null;
+  readonly version: number;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface DailyClosingDetailRecord extends DailyClosingRecord {
+  readonly snapshots: readonly DailyClosingSnapshotRecord[];
+}
+
+export interface ListDailyClosingsFilter {
+  readonly tenantId: string;
+  readonly branchId?: string;
+  readonly allowedBranchIds?: readonly string[];
+  readonly status?: DailyClosingStatusValue;
+  readonly fromDate?: string;
+  readonly toDate?: string;
+  readonly page: number;
+  readonly limit: number;
+}
+
+export interface DailyClosingRawData {
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly salesCount: number;
+  readonly totalSales: string;
+  readonly discountsTotal: string;
+  readonly creditSales: string;
+  readonly checkoutPayments: readonly DailyClosingPaymentMethodTotal[];
+  readonly collectionPayments: readonly DailyClosingPaymentMethodTotal[];
+  readonly refundsCount: number;
+  readonly refundsTotal: string;
+  readonly cashRefundsTotal: string;
+  readonly nonCashRefundsTotal: string;
+  readonly creditNoteRefundsTotal: string;
+  readonly expensesCount: number;
+  readonly expensesTotal: string;
+  readonly cashExpensesDrawer: string;
+  readonly cashExpensesOffDrawer: string;
+  readonly expensesByMethod: readonly DailyClosingPaymentMethodTotal[];
+  readonly supplierPaymentsCount: number;
+  readonly supplierPaymentsTotal: string;
+  readonly cashSupplierPaymentsDrawer: string;
+  readonly cashSupplierPaymentsOffDrawer: string;
+  readonly supplierPaymentsByMethod: readonly DailyClosingPaymentMethodTotal[];
+  readonly sessions: readonly DailyClosingSessionInput[];
 }
 
 export const CASH_MANAGEMENT_REPOSITORY_PORT = Symbol("CASH_MANAGEMENT_REPOSITORY_PORT");

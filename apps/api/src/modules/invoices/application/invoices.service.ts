@@ -511,6 +511,12 @@ export class InvoicesService {
         },
         successStatusCode: 200,
         work: async () => {
+          const now = new Date();
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            now,
+          );
           // Lock customer first to maintain global acyclic lock order (customers -> invoices -> payments -> inventory).
           const customerSnapshot = await this.invoiceRepo.lockCustomerCreditSnapshot(
             principal.tenantId,
@@ -668,7 +674,6 @@ export class InvoicesService {
                 : null,
           });
 
-          const now = new Date();
           const invoiceNumber = await this.numberSequencePort.nextSequenceNumber(
             principal.tenantId,
             "INVOICE",
@@ -749,11 +754,11 @@ export class InvoicesService {
     approvalToken?: string | null,
   ): Promise<IdempotentExecutionResult<SerializedInvoiceDetail>> {
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const targetBranchId = await this.invoiceRepo.findBranchIdById(invoiceId);
-      if (!targetBranchId) {
+      const preCheck = await this.invoiceRepo.findPreCheckById(invoiceId);
+      if (!preCheck) {
         throw new NotFoundDomainError(`Invoice "${invoiceId}" not found.`, "INVOICE_NOT_FOUND");
       }
-      assertBranchAccess(principal, targetBranchId);
+      assertBranchAccess(principal, preCheck.branchId);
 
       return this.idempotencyPort.executeIdempotent({
         tenantId: principal.tenantId,
@@ -763,6 +768,16 @@ export class InvoicesService {
         payload: { invoiceId, reason: reason.trim() },
         successStatusCode: 200,
         work: async () => {
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            preCheck.issuedAt,
+          );
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            new Date(),
+          );
           const locked = await this.invoiceRepo.lockInvoiceForVoid(principal.tenantId, invoiceId);
           if (!locked) {
             throw new NotFoundDomainError(`Invoice "${invoiceId}" not found.`, "INVOICE_NOT_FOUND");
@@ -961,6 +976,11 @@ export class InvoicesService {
         payload: input,
         successStatusCode: 201,
         work: async () => {
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            targetBranchId,
+            new Date(),
+          );
           const snapshot = await this.invoiceRepo.lockInvoiceForReturn(
             principal.tenantId,
             input.invoiceId,

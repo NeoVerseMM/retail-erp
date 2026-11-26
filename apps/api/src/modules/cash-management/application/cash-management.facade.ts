@@ -1,5 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
+import {
+  TENANT_CALENDAR_PORT,
+  type TenantCalendarPort,
+} from "../../../common/application/tenant-calendar.port.js";
+import { toBusinessDate } from "../../../common/domain/business-date.js";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
@@ -14,6 +19,8 @@ export class CashManagementFacade {
   constructor(
     @Inject(CASH_MANAGEMENT_REPOSITORY_PORT)
     private readonly repo: CashManagementRepositoryPort,
+    @Inject(TENANT_CALENDAR_PORT)
+    private readonly calendarPort: TenantCalendarPort,
     private readonly auditLogsFacade: AuditLogsFacade,
   ) {}
 
@@ -129,5 +136,39 @@ export class CashManagementFacade {
   async isSessionOpenInCurrentTx(tenantId: string, cashierSessionId: string): Promise<boolean> {
     const session = await this.repo.lockSessionById(tenantId, cashierSessionId, true);
     return session !== null && session.status === "OPEN";
+  }
+
+  /**
+   * Acquires a FOR SHARE lock on the matching `daily_closings` row (if any) and rejects
+   * financial mutations or session changes for business dates whose closing is CONFIRMED.
+   * Must be called before locking downstream domain tables to preserve acyclic lock ordering.
+   */
+  async assertBusinessDateOpenInCurrentTx(
+    tenantId: string,
+    branchId: string,
+    occurredAt: Date,
+  ): Promise<string> {
+    const calendar = await this.calendarPort.getTenantCalendar(tenantId);
+    const businessDateStr = toBusinessDate(occurredAt, calendar.timezone);
+    await this.assertBusinessDateStringOpenInCurrentTx(tenantId, branchId, businessDateStr);
+    return businessDateStr;
+  }
+
+  async assertBusinessDateStringOpenInCurrentTx(
+    tenantId: string,
+    branchId: string,
+    businessDateStr: string,
+  ): Promise<void> {
+    const closing = await this.repo.findDailyClosingForShareLock(
+      tenantId,
+      branchId,
+      businessDateStr,
+    );
+    if (closing && closing.status === "CONFIRMED") {
+      throw new ConflictDomainError(
+        `Business date ${businessDateStr} is closed (${closing.closingNumber}). Reopen the daily closing with a reason before posting or modifying transactions for this date.`,
+        "BUSINESS_DATE_CLOSED",
+      );
+    }
   }
 }

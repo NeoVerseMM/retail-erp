@@ -270,9 +270,11 @@ export interface InvoiceRepositoryPort {
   }>;
   findDetailById(id: string): Promise<InvoiceDetailRecord | null>;
   findBranchIdById(invoiceId: string): Promise<string | null>;
-  findPreCheckById(
-    invoiceId: string,
-  ): Promise<{ readonly branchId: string; readonly customerId: string } | null>;
+  findPreCheckById(invoiceId: string): Promise<{
+    readonly branchId: string;
+    readonly customerId: string;
+    readonly issuedAt: Date;
+  } | null>;
   findDraftSaleBranchAndStatus(
     saleId: string,
   ): Promise<{ readonly branchId: string; readonly status: string } | null>;

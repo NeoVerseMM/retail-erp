@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   Banknote,
+  CalendarCheck2,
   ClipboardCheck,
   Clock,
   CreditCard,
@@ -35,6 +36,7 @@ import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
 import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
 import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
 import { CashSetupTab } from "@/features/cash/cash-setup-tab";
+import { DailyClosingTab } from "@/features/cash/daily-closing-tab";
 import {
   buildCashMovementBreakdown,
   sumNetCashMovements,
@@ -48,7 +50,7 @@ import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
-type CashTab = "my-session" | "sessions" | "setup";
+type CashTab = "my-session" | "sessions" | "daily-closing" | "setup";
 type SessionStatusFilter = "" | "OPEN" | "CLOSED" | "REVIEWED";
 type CashierSessionDto = components["schemas"]["CashierSessionDto"];
 
@@ -62,8 +64,13 @@ export default function CashManagementPage() {
   const canOperate = hasPermission("cash.session.operate");
   const canViewAll = hasPermission("cash.session.view_all");
   const canReview = hasPermission("cash.session.review");
+  const canDailyClosingRead =
+    hasPermission("cash.closing.confirm") ||
+    hasPermission("cash.closing.reopen") ||
+    canViewAll ||
+    hasPermission("reports.read");
   const canSetup = hasPermission("cash.settings.manage") || hasPermission("pos.terminals.manage");
-  const hasAnyCashAccess = canOperate || canViewAll || canReview || canSetup;
+  const hasAnyCashAccess = canOperate || canViewAll || canReview || canDailyClosingRead || canSetup;
 
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
@@ -73,7 +80,9 @@ export default function CashManagementPage() {
     ? "my-session"
     : canViewAll || canReview
       ? "sessions"
-      : "setup";
+      : canDailyClosingRead
+        ? "daily-closing"
+        : "setup";
   const activeTab = tabOverride ?? defaultTab;
 
   const [selectedBranchId, setSelectedBranchId] = useState("");
@@ -257,6 +266,20 @@ export default function CashManagementPage() {
           >
             <ClipboardCheck className="size-3.5" aria-hidden="true" />
             <span>{c.tabSessionsReview}</span>
+          </button>
+        ) : null}
+
+        {canDailyClosingRead ? (
+          <button
+            type="button"
+            role="tab"
+            data-testid="cash-tab-daily-closing"
+            aria-selected={activeTab === "daily-closing"}
+            onClick={() => setTabOverride("daily-closing")}
+            className="erp-tab inline-flex items-center gap-1.5"
+          >
+            <CalendarCheck2 className="size-3.5" aria-hidden="true" />
+            <span>{c.tabDailyClosing}</span>
           </button>
         ) : null}
 
@@ -716,7 +739,12 @@ export default function CashManagementPage() {
         </Card>
       ) : null}
 
-      {/* Tab 3: Counter Setup */}
+      {/* Tab 3: Daily Closing */}
+      {activeTab === "daily-closing" ? (
+        <DailyClosingTab branches={branches} onInspectSession={setInspectSessionId} />
+      ) : null}
+
+      {/* Tab 4: Counter Setup */}
       {activeTab === "setup" ? <CashSetupTab /> : null}
 
       {/* Dialogs */}

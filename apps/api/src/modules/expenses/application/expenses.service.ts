@@ -389,6 +389,11 @@ export class ExpensesService {
         },
         successStatusCode: 201,
         work: async () => {
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            input.branchId,
+            incurredAt,
+          );
           const currencyScale = await this.expenseRepo.getTenantCurrencyScale(principal.tenantId);
           const normalizedAmount = normalizeExpenseAmount(input.amount, currencyScale);
 
@@ -506,6 +511,16 @@ export class ExpensesService {
         payload: { id, reason },
         successStatusCode: 200,
         work: async () => {
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            preCheck.incurredAt,
+          );
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            new Date(),
+          );
           const locked = await this.expenseRepo.lockExpenseById(principal.tenantId, id);
           if (!locked) {
             throw new NotFoundDomainError(`Expense "${id}" not found.`, "EXPENSE_NOT_FOUND");

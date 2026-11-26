@@ -133,6 +133,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
       select: {
         id: true,
         branchId: true,
+        paidAt: true,
         allocations: {
           where: { reversedAt: null },
           select: { invoice: { select: { branchId: true } } },
@@ -146,6 +147,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
     return {
       id: row.id,
       branchId: row.branchId,
+      paidAt: row.paidAt,
       allocationBranchIds,
     };
   }

@@ -227,6 +227,12 @@ export class PaymentsService {
     },
   ): Promise<SerializedPaymentRecord> {
     const source: PaymentSourceValue = input.source ?? "COLLECTION";
+    const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
+    await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+      principal.tenantId,
+      input.branchId,
+      paidAt,
+    );
     const resolvedCashierSessionId =
       input.cashierSessionId !== undefined
         ? input.cashierSessionId
@@ -279,7 +285,6 @@ export class PaymentsService {
 
     const paymentId = uuidv7();
     const receiptId = uuidv7();
-    const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
     const overpaymentCreditId = compareDecimal(plan.unallocatedAmount, "0") > 0 ? uuidv7() : null;
 
     if (input.paymentMethod === "LOYALTY") {
@@ -408,6 +413,11 @@ export class PaymentsService {
         payload: { paymentId, allocations },
         successStatusCode: 200,
         work: async () => {
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            new Date(),
+          );
           const locked = await this.paymentRepo.lockPaymentForAllocation(
             principal.tenantId,
             paymentId,
@@ -508,6 +518,16 @@ export class PaymentsService {
         payload: { paymentId, reason: reason.trim() },
         successStatusCode: 200,
         work: async () => {
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            preCheck.paidAt,
+          );
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            new Date(),
+          );
           const locked = await this.paymentRepo.lockPaymentForReversal(
             principal.tenantId,
             paymentId,

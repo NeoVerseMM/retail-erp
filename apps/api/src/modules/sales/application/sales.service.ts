@@ -513,6 +513,11 @@ export class SalesService {
         successStatusCode: 201,
         work: async () => {
           const now = new Date();
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            input.branchId,
+            now,
+          );
           const { cashierSessionId } = await this.cashFacade.resolveCashContextInCurrentTx(
             principal,
             input.branchId,

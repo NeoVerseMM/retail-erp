@@ -630,6 +630,13 @@ export class PurchasesService {
         payload: { purchaseId, ...input },
         successStatusCode: 201,
         work: async () => {
+          const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            targetBranchId,
+            paidAt,
+          );
+
           const locked = await this.purchaseRepo.lockPurchaseForMutation(
             principal.tenantId,
             purchaseId,
@@ -681,7 +688,6 @@ export class PurchasesService {
           }
 
           const paymentUpdate = calculatePaymentUpdate(locked, input.amount);
-          const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
           const paymentId = uuidv7();
           const cashierSessionId =
             input.paymentMethod === "CASH"

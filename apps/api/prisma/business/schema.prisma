@@ -326,8 +326,16 @@ enum PaymentSource {
   @@schema("business")
 }
 
+enum DailyClosingStatus {
+  OPEN
+  CONFIRMED
+  REOPENED
+
+  @@schema("business")
+}
+
 // =============================================================================
-// Business Tables (46 tables — all tenant-scoped with FORCE ROW LEVEL SECURITY)
+// Business Tables (48 tables — all tenant-scoped with FORCE ROW LEVEL SECURITY)
 // =============================================================================
 
 model Branch {
@@ -364,6 +372,7 @@ model Branch {
   cashierSessions           CashierSession[]
   cashMovements             CashMovement[]
   managerApprovals          ManagerApproval[]
+  dailyClosings             DailyClosing[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1929,5 +1938,78 @@ model ManagerApproval {
   @@index([tenantId, expiresAt])
   @@index([tenantId, branchId, createdAt(sort: Desc)])
   @@map("manager_approvals")
+  @@schema("business")
+}
+
+// =============================================================================
+// Phase 3: Daily Closings & Immutable Snapshots
+// =============================================================================
+
+model DailyClosing {
+  id                      String             @id @db.Uuid
+  tenantId                String             @map("tenant_id") @db.Uuid
+  branchId                String             @map("branch_id") @db.Uuid
+  closingNumber           String             @map("closing_number") @db.VarChar(64)
+  businessDate            DateTime           @map("business_date") @db.Date
+  status                  DailyClosingStatus @default(CONFIRMED)
+  currencyCode            String             @map("currency_code") @db.VarChar(8)
+  totalSales              Decimal            @map("total_sales") @db.Decimal(18, 2)
+  cashSales               Decimal            @map("cash_sales") @db.Decimal(18, 2)
+  mmqrSales               Decimal            @map("mmqr_sales") @db.Decimal(18, 2)
+  kpaySales               Decimal            @map("kpay_sales") @db.Decimal(18, 2)
+  bankCardSales           Decimal            @map("bank_card_sales") @db.Decimal(18, 2)
+  otherSales              Decimal            @map("other_sales") @db.Decimal(18, 2)
+  creditSales             Decimal            @map("credit_sales") @db.Decimal(18, 2)
+  customerCollections     Decimal            @map("customer_collections") @db.Decimal(18, 2)
+  customerCashCollections Decimal            @map("customer_cash_collections") @db.Decimal(18, 2)
+  refundsTotal            Decimal            @map("refunds_total") @db.Decimal(18, 2)
+  discountsTotal          Decimal            @map("discounts_total") @db.Decimal(18, 2)
+  expensesTotal           Decimal            @map("expenses_total") @db.Decimal(18, 2)
+  supplierPaymentsTotal   Decimal            @map("supplier_payments_total") @db.Decimal(18, 2)
+  openingCashTotal        Decimal            @map("opening_cash_total") @db.Decimal(18, 2)
+  expectedClosingCash     Decimal            @map("expected_closing_cash") @db.Decimal(18, 2)
+  actualClosingCash       Decimal            @map("actual_closing_cash") @db.Decimal(18, 2)
+  cashVariance            Decimal            @map("cash_variance") @db.Decimal(18, 2)
+  sessionCount            Int                @default(0) @map("session_count")
+  confirmedById           String             @map("confirmed_by_id") @db.Uuid
+  confirmedAt             DateTime           @map("confirmed_at") @db.Timestamptz(6)
+  notes                   String?            @db.Text
+  reopenCount             Int                @default(0) @map("reopen_count")
+  lastReopenedAt          DateTime?          @map("last_reopened_at") @db.Timestamptz(6)
+  lastReopenedById        String?            @map("last_reopened_by_id") @db.Uuid
+  lastReopenReason        String?            @map("last_reopen_reason") @db.Text
+  version                 Int                @default(1)
+  createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch    Branch                 @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  snapshots DailyClosingSnapshot[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, closingNumber])
+  @@unique([tenantId, branchId, businessDate])
+  @@index([tenantId, branchId, businessDate(sort: Desc)])
+  @@index([tenantId, status, businessDate(sort: Desc)])
+  @@map("daily_closings")
+  @@schema("business")
+}
+
+model DailyClosingSnapshot {
+  id              String   @id @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  dailyClosingId  String   @map("daily_closing_id") @db.Uuid
+  snapshotVersion Int      @map("snapshot_version")
+  action          String   @db.VarChar(24)
+  reason          String?  @db.Text
+  snapshotData    Json     @map("snapshot_data")
+  actorId         String   @map("actor_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  dailyClosing DailyClosing @relation(fields: [tenantId, dailyClosingId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, dailyClosingId, snapshotVersion])
+  @@index([tenantId, dailyClosingId, createdAt(sort: Desc)])
+  @@map("daily_closing_snapshots")
   @@schema("business")
 }

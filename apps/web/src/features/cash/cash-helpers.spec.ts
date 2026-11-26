@@ -12,6 +12,7 @@ import {
   computeDenominationLinesPreview,
   computeSalesReturnItemsHashBrowser,
   extractPendingHandoverFromConflictError,
+  getCurrentBusinessDateInTimezone,
   sha256HexSync,
   validatePosPinInput,
 } from "./cash-helpers";
@@ -185,5 +186,13 @@ describe("cash management helpers and terminal storage", () => {
 
     clearBoundTerminal();
     expect(readBoundTerminal()).toBeNull();
+  });
+
+  it("formats current business date in tenant timezone", () => {
+    // 2026-11-26T18:00:00.000Z is 2026-11-27 00:30:00 in Asia/Yangon (UTC+6:30)
+    const utcEvening = new Date("2026-11-26T18:00:00.000Z");
+    expect(getCurrentBusinessDateInTimezone("Asia/Yangon", utcEvening)).toBe("2026-11-27");
+    expect(getCurrentBusinessDateInTimezone("UTC", utcEvening)).toBe("2026-11-26");
+    expect(getCurrentBusinessDateInTimezone("Invalid/Zone", utcEvening)).toBe("2026-11-27");
   });
 });

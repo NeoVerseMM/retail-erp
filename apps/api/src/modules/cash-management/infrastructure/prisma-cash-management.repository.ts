@@ -1,8 +1,15 @@
 import { Injectable } from "@nestjs/common";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
-import { formatUtcDateColumn } from "../../../common/domain/business-date.js";
-import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import {
+  formatUtcDateColumn,
+  parseBusinessDateToUtcDate,
+} from "../../../common/domain/business-date.js";
+import {
+  ConflictDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import { PlatformPrismaService } from "../../../common/infrastructure/database/platform-prisma.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
@@ -18,7 +25,14 @@ import type {
   CashierSessionSummaryData,
   CashManagementRepositoryPort,
   CashMovementRecord,
+  DailyClosingDetailRecord,
+  DailyClosingMonetaryTotals,
+  DailyClosingRawData,
+  DailyClosingRecord,
+  DailyClosingSnapshotPayload,
+  DailyClosingSnapshotRecord,
   ListCashierSessionsFilter,
+  ListDailyClosingsFilter,
   ManagerApprovalRecord,
   PaymentMethodSummaryRow,
   PlatformUserSnapshot,
@@ -27,6 +41,11 @@ import type {
   StaffBranchAuthzSnapshot,
   StaffPosCredentialRecord,
 } from "../domain/cash-management.repository.js";
+import type {
+  DailyClosingPaymentMethodTotal,
+  DailyClosingSessionInput,
+  DailyClosingStatusValue,
+} from "../domain/daily-closing-calculator.js";
 
 function mapDenomination(row: {
   id: string;
@@ -1502,5 +1521,822 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         consumedEntityId: entityId,
       },
     });
+  }
+
+  // ===========================================================================
+  // Daily Closings & Period Lock
+  // ===========================================================================
+
+  private mapDailyClosing(
+    row: {
+      id: string;
+      tenantId: string;
+      branchId: string;
+      closingNumber: string;
+      businessDate: Date;
+      status: string;
+      currencyCode: string;
+      totalSales: BusinessPrisma.Decimal;
+      cashSales: BusinessPrisma.Decimal;
+      mmqrSales: BusinessPrisma.Decimal;
+      kpaySales: BusinessPrisma.Decimal;
+      bankCardSales: BusinessPrisma.Decimal;
+      otherSales: BusinessPrisma.Decimal;
+      creditSales: BusinessPrisma.Decimal;
+      customerCollections: BusinessPrisma.Decimal;
+      customerCashCollections: BusinessPrisma.Decimal;
+      refundsTotal: BusinessPrisma.Decimal;
+      discountsTotal: BusinessPrisma.Decimal;
+      expensesTotal: BusinessPrisma.Decimal;
+      supplierPaymentsTotal: BusinessPrisma.Decimal;
+      openingCashTotal: BusinessPrisma.Decimal;
+      expectedClosingCash: BusinessPrisma.Decimal;
+      actualClosingCash: BusinessPrisma.Decimal;
+      cashVariance: BusinessPrisma.Decimal;
+      sessionCount: number;
+      confirmedById: string;
+      confirmedAt: Date;
+      notes: string | null;
+      reopenCount: number;
+      lastReopenedAt: Date | null;
+      lastReopenedById: string | null;
+      lastReopenReason: string | null;
+      version: number;
+      createdAt: Date;
+      updatedAt: Date;
+      branch: { code: string; name: string };
+    },
+    userNames: ReadonlyMap<string, string>,
+  ): DailyClosingRecord {
+    return {
+      id: row.id,
+      tenantId: row.tenantId,
+      branchId: row.branchId,
+      branchCode: row.branch.code,
+      branchName: row.branch.name,
+      closingNumber: row.closingNumber,
+      businessDate: formatUtcDateColumn(row.businessDate),
+      status: row.status as DailyClosingStatusValue,
+      currencyCode: row.currencyCode,
+      totalSales: row.totalSales.toFixed(2),
+      cashSales: row.cashSales.toFixed(2),
+      mmqrSales: row.mmqrSales.toFixed(2),
+      kpaySales: row.kpaySales.toFixed(2),
+      bankCardSales: row.bankCardSales.toFixed(2),
+      otherSales: row.otherSales.toFixed(2),
+      creditSales: row.creditSales.toFixed(2),
+      customerCollections: row.customerCollections.toFixed(2),
+      customerCashCollections: row.customerCashCollections.toFixed(2),
+      refundsTotal: row.refundsTotal.toFixed(2),
+      discountsTotal: row.discountsTotal.toFixed(2),
+      expensesTotal: row.expensesTotal.toFixed(2),
+      supplierPaymentsTotal: row.supplierPaymentsTotal.toFixed(2),
+      openingCashTotal: row.openingCashTotal.toFixed(2),
+      expectedClosingCash: row.expectedClosingCash.toFixed(2),
+      actualClosingCash: row.actualClosingCash.toFixed(2),
+      cashVariance: row.cashVariance.toFixed(2),
+      sessionCount: row.sessionCount,
+      confirmedById: row.confirmedById,
+      confirmedByName: userNames.get(row.confirmedById) ?? "Staff",
+      confirmedAt: row.confirmedAt,
+      notes: row.notes,
+      reopenCount: row.reopenCount,
+      lastReopenedAt: row.lastReopenedAt,
+      lastReopenedById: row.lastReopenedById,
+      lastReopenedByName: row.lastReopenedById
+        ? (userNames.get(row.lastReopenedById) ?? "Staff")
+        : null,
+      lastReopenReason: row.lastReopenReason,
+      version: row.version,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  async findDailyClosingForShareLock(
+    tenantId: string,
+    branchId: string,
+    businessDateStr: string,
+  ): Promise<{
+    readonly id: string;
+    readonly status: DailyClosingStatusValue;
+    readonly closingNumber: string;
+  } | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.$queryRaw<Array<{ id: string; status: string; closing_number: string }>>`
+      SELECT "id", "status"::text AS "status", "closing_number"
+      FROM "business"."daily_closings"
+      WHERE "tenant_id" = ${tenantId}::uuid
+        AND "branch_id" = ${branchId}::uuid
+        AND "business_date" = ${businessDateStr}::date
+      FOR SHARE
+    `;
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      status: row.status as DailyClosingStatusValue,
+      closingNumber: row.closing_number,
+    };
+  }
+
+  async lockDailyClosingByBranchDate(
+    tenantId: string,
+    branchId: string,
+    businessDateStr: string,
+  ): Promise<DailyClosingRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "business"."daily_closings"
+      WHERE "tenant_id" = ${tenantId}::uuid
+        AND "branch_id" = ${branchId}::uuid
+        AND "business_date" = ${businessDateStr}::date
+      FOR UPDATE
+    `;
+    const row = locked[0];
+    if (!row) return null;
+    return this.findDailyClosingById(tenantId, row.id);
+  }
+
+  async lockDailyClosingById(tenantId: string, id: string): Promise<DailyClosingRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "business"."daily_closings"
+      WHERE "tenant_id" = ${tenantId}::uuid
+        AND "id" = ${id}::uuid
+      FOR UPDATE
+    `;
+    const row = locked[0];
+    if (!row) return null;
+    return this.findDailyClosingById(tenantId, row.id);
+  }
+
+  async findDailyClosingByBranchDate(
+    tenantId: string,
+    branchId: string,
+    businessDateStr: string,
+  ): Promise<DailyClosingRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.dailyClosing.findUnique({
+      where: {
+        tenantId_branchId_businessDate: {
+          tenantId,
+          branchId,
+          businessDate: parseBusinessDateToUtcDate(businessDateStr),
+        },
+      },
+      include: { branch: { select: { code: true, name: true } } },
+    });
+    if (!row) return null;
+    const names = await this.findPlatformUserNamesByIds([
+      row.confirmedById,
+      row.lastReopenedById ?? "",
+    ]);
+    return this.mapDailyClosing(row, names);
+  }
+
+  private async findDailyClosingById(
+    tenantId: string,
+    id: string,
+  ): Promise<DailyClosingRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.dailyClosing.findUnique({
+      where: { tenantId_id: { tenantId, id } },
+      include: { branch: { select: { code: true, name: true } } },
+    });
+    if (!row) return null;
+    const names = await this.findPlatformUserNamesByIds([
+      row.confirmedById,
+      row.lastReopenedById ?? "",
+    ]);
+    return this.mapDailyClosing(row, names);
+  }
+
+  async findDailyClosingDetailById(
+    tenantId: string,
+    id: string,
+  ): Promise<DailyClosingDetailRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.dailyClosing.findUnique({
+      where: { tenantId_id: { tenantId, id } },
+      include: {
+        branch: { select: { code: true, name: true } },
+        snapshots: { orderBy: [{ snapshotVersion: "desc" }] },
+      },
+    });
+    if (!row) return null;
+    const userIds = [
+      row.confirmedById,
+      row.lastReopenedById ?? "",
+      ...row.snapshots.map((s) => s.actorId),
+    ];
+    const names = await this.findPlatformUserNamesByIds(userIds);
+    const base = this.mapDailyClosing(row, names);
+    const snapshots: DailyClosingSnapshotRecord[] = row.snapshots.map((s) => ({
+      id: s.id,
+      dailyClosingId: s.dailyClosingId,
+      snapshotVersion: s.snapshotVersion,
+      action: s.action as "CONFIRMED" | "REOPENED",
+      reason: s.reason,
+      actorId: s.actorId,
+      actorName: names.get(s.actorId) ?? "Staff",
+      createdAt: s.createdAt,
+      snapshotData: s.snapshotData as unknown as DailyClosingSnapshotPayload,
+    }));
+    return { ...base, snapshots };
+  }
+
+  async listDailyClosings(filter: ListDailyClosingsFilter): Promise<{
+    readonly items: readonly DailyClosingRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchScope: BusinessPrisma.DailyClosingWhereInput = filter.branchId
+      ? { branchId: filter.branchId }
+      : filter.allowedBranchIds
+        ? { branchId: { in: [...filter.allowedBranchIds] } }
+        : {};
+
+    const businessDateFilter: BusinessPrisma.DateTimeFilter<"DailyClosing"> = {
+      ...(filter.fromDate ? { gte: parseBusinessDateToUtcDate(filter.fromDate) } : {}),
+      ...(filter.toDate ? { lte: parseBusinessDateToUtcDate(filter.toDate) } : {}),
+    };
+
+    const where: BusinessPrisma.DailyClosingWhereInput = {
+      tenantId: filter.tenantId,
+      ...branchScope,
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.fromDate || filter.toDate ? { businessDate: businessDateFilter } : {}),
+    };
+
+    const [totalItems, rows] = await Promise.all([
+      tx.dailyClosing.count({ where }),
+      tx.dailyClosing.findMany({
+        where,
+        include: { branch: { select: { code: true, name: true } } },
+        orderBy: [{ businessDate: "desc" }, { createdAt: "desc" }],
+        skip: (filter.page - 1) * filter.limit,
+        take: filter.limit,
+      }),
+    ]);
+
+    const userIds = rows.flatMap((r) => [r.confirmedById, r.lastReopenedById ?? ""]);
+    const names = await this.findPlatformUserNamesByIds(userIds);
+    return {
+      items: rows.map((r) => this.mapDailyClosing(r, names)),
+      totalItems,
+    };
+  }
+
+  async collectDailyClosingRawData(input: {
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly businessDateStr: string;
+    readonly startUtc: Date;
+    readonly endUtc: Date;
+    readonly lockSessionsShare?: boolean;
+  }): Promise<DailyClosingRawData> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branch = await tx.branch.findFirst({
+      where: { tenantId: input.tenantId, id: input.branchId },
+      select: { id: true, code: true, name: true },
+    });
+    if (!branch) {
+      throw new NotFoundDomainError(`Branch "${input.branchId}" not found.`, "BRANCH_NOT_FOUND");
+    }
+
+    if (input.lockSessionsShare) {
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "business"."cashier_sessions"
+        WHERE "tenant_id" = ${input.tenantId}::uuid
+          AND "branch_id" = ${input.branchId}::uuid
+          AND "business_date" = ${input.businessDateStr}::date
+        ORDER BY "id" ASC
+        FOR SHARE
+      `;
+    }
+
+    const startIso = input.startUtc.toISOString();
+    const endIso = input.endUtc.toISOString();
+    const businessDate = parseBusinessDateToUtcDate(input.businessDateStr);
+
+    const [salesRows, paymentRows, returnRows, expenseRows, supplierPaymentRows, sessionRows] =
+      await Promise.all([
+        tx.$queryRaw<
+          Array<{
+            sales_count: number;
+            total_sales: string;
+            discounts_total: string;
+            credit_sales: string;
+          }>
+        >`
+        SELECT
+          COUNT(*)::int AS "sales_count",
+          COALESCE(SUM("i"."grand_total"), 0)::text AS "total_sales",
+          COALESCE(SUM("i"."discount_total"), 0)::text AS "discounts_total",
+          COALESCE(SUM(
+            GREATEST(
+              "i"."grand_total" - COALESCE((
+                SELECT SUM("pa"."allocated_amount")
+                FROM "business"."payment_allocations" "pa"
+                JOIN "business"."payments" "p"
+                  ON "p"."tenant_id" = "pa"."tenant_id"
+                 AND "p"."id" = "pa"."payment_id"
+                WHERE "pa"."tenant_id" = "i"."tenant_id"
+                  AND "pa"."invoice_id" = "i"."id"
+                  AND "pa"."reversed_at" IS NULL
+                  AND "p"."status" = 'POSTED'::"business"."PaymentStatus"
+                  AND "p"."source" = 'CHECKOUT'::"business"."PaymentSource"
+              ), 0),
+              0
+            )
+          ), 0)::text AS "credit_sales"
+        FROM "business"."invoices" "i"
+        WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+          AND "i"."branch_id" = ${input.branchId}::uuid
+          AND "i"."source_type" = 'LIVE_SALE'::"business"."InvoiceSourceType"
+          AND "i"."status" = 'FINALIZED'::"business"."InvoiceStatus"
+          AND "i"."issued_at" >= ${startIso}::timestamptz
+          AND "i"."issued_at" <= ${endIso}::timestamptz
+      `,
+        tx.$queryRaw<
+          Array<{ source: string; payment_method: string; tx_count: number; total_amount: string }>
+        >`
+        SELECT
+          "p"."source"::text AS "source",
+          "p"."payment_method"::text AS "payment_method",
+          COUNT(*)::int AS "tx_count",
+          COALESCE(SUM("p"."amount"), 0)::text AS "total_amount"
+        FROM "business"."payments" "p"
+        WHERE "p"."tenant_id" = ${input.tenantId}::uuid
+          AND "p"."branch_id" = ${input.branchId}::uuid
+          AND "p"."status" = 'POSTED'::"business"."PaymentStatus"
+          AND "p"."paid_at" >= ${startIso}::timestamptz
+          AND "p"."paid_at" <= ${endIso}::timestamptz
+        GROUP BY "p"."source", "p"."payment_method"
+        ORDER BY "p"."source" ASC, "p"."payment_method" ASC
+      `,
+        tx.$queryRaw<
+          Array<{
+            refunds_count: number;
+            refunds_total: string;
+            cash_refunds_total: string;
+            non_cash_refunds_total: string;
+            credit_note_refunds_total: string;
+          }>
+        >`
+        SELECT
+          COUNT(*)::int AS "refunds_count",
+          COALESCE(SUM("sr"."total_refund_amount"), 0)::text AS "refunds_total",
+          COALESCE(SUM(
+            CASE
+              WHEN "sr"."settlement_type" = 'CASH_REFUND'::"business"."ReturnSettlementType"
+               AND COALESCE("sr"."refund_payment_method"::text, 'CASH') = 'CASH'
+              THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
+              ELSE 0
+            END
+          ), 0)::text AS "cash_refunds_total",
+          COALESCE(SUM(
+            CASE
+              WHEN "sr"."settlement_type" = 'CASH_REFUND'::"business"."ReturnSettlementType"
+               AND COALESCE("sr"."refund_payment_method"::text, 'CASH') <> 'CASH'
+              THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
+              ELSE 0
+            END
+          ), 0)::text AS "non_cash_refunds_total",
+          COALESCE(SUM(
+            CASE
+              WHEN "sr"."settlement_type" = 'CREDIT_NOTE'::"business"."ReturnSettlementType"
+              THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
+              ELSE 0
+            END
+          ), 0)::text AS "credit_note_refunds_total"
+        FROM "business"."sales_returns" "sr"
+        WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
+          AND "sr"."branch_id" = ${input.branchId}::uuid
+          AND "sr"."created_at" >= ${startIso}::timestamptz
+          AND "sr"."created_at" <= ${endIso}::timestamptz
+      `,
+        tx.$queryRaw<
+          Array<{
+            payment_method: string;
+            tx_count: number;
+            total_amount: string;
+            cash_drawer_amount: string;
+            cash_off_drawer_amount: string;
+          }>
+        >`
+        SELECT
+          COALESCE("e"."payment_method"::text, 'UNSPECIFIED') AS "payment_method",
+          COUNT(*)::int AS "tx_count",
+          COALESCE(SUM("e"."amount"), 0)::text AS "total_amount",
+          COALESCE(SUM(
+            CASE
+              WHEN "e"."payment_method" = 'CASH'::"business"."ExpensePaymentMethod"
+               AND "e"."cashier_session_id" IS NOT NULL
+              THEN "e"."amount"
+              ELSE 0
+            END
+          ), 0)::text AS "cash_drawer_amount",
+          COALESCE(SUM(
+            CASE
+              WHEN "e"."payment_method" = 'CASH'::"business"."ExpensePaymentMethod"
+               AND "e"."cashier_session_id" IS NULL
+              THEN "e"."amount"
+              ELSE 0
+            END
+          ), 0)::text AS "cash_off_drawer_amount"
+        FROM "business"."expenses" "e"
+        WHERE "e"."tenant_id" = ${input.tenantId}::uuid
+          AND "e"."branch_id" = ${input.branchId}::uuid
+          AND "e"."status" = 'POSTED'::"business"."ExpenseStatus"
+          AND "e"."incurred_at" >= ${startIso}::timestamptz
+          AND "e"."incurred_at" <= ${endIso}::timestamptz
+        GROUP BY 1
+        ORDER BY 1 ASC
+      `,
+        tx.$queryRaw<
+          Array<{
+            payment_method: string;
+            tx_count: number;
+            total_amount: string;
+            cash_drawer_amount: string;
+            cash_off_drawer_amount: string;
+          }>
+        >`
+        SELECT
+          "pp"."payment_method"::text AS "payment_method",
+          COUNT(*)::int AS "tx_count",
+          COALESCE(SUM("pp"."amount"), 0)::text AS "total_amount",
+          COALESCE(SUM(
+            CASE
+              WHEN "pp"."payment_method" = 'CASH'::"business"."SupplierPaymentMethod"
+               AND "pp"."cashier_session_id" IS NOT NULL
+              THEN "pp"."amount"
+              ELSE 0
+            END
+          ), 0)::text AS "cash_drawer_amount",
+          COALESCE(SUM(
+            CASE
+              WHEN "pp"."payment_method" = 'CASH'::"business"."SupplierPaymentMethod"
+               AND "pp"."cashier_session_id" IS NULL
+              THEN "pp"."amount"
+              ELSE 0
+            END
+          ), 0)::text AS "cash_off_drawer_amount"
+        FROM "business"."purchase_payments" "pp"
+        JOIN "business"."purchases" "pu"
+          ON "pu"."tenant_id" = "pp"."tenant_id"
+         AND "pu"."id" = "pp"."purchase_id"
+        WHERE "pp"."tenant_id" = ${input.tenantId}::uuid
+          AND "pu"."branch_id" = ${input.branchId}::uuid
+          AND "pp"."paid_at" >= ${startIso}::timestamptz
+          AND "pp"."paid_at" <= ${endIso}::timestamptz
+        GROUP BY 1
+        ORDER BY 1 ASC
+      `,
+        tx.cashierSession.findMany({
+          where: {
+            tenantId: input.tenantId,
+            branchId: input.branchId,
+            businessDate,
+          },
+          include: {
+            cashDrawer: { select: { code: true, name: true } },
+            movements: { orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }] },
+          },
+          orderBy: [{ openedAt: "asc" }, { id: "asc" }],
+        }),
+      ]);
+
+    const sessionIds = sessionRows.map((s) => s.id);
+    const [sessionSalesRows, sessionPaymentRows, cashierNames] = await Promise.all([
+      sessionIds.length > 0
+        ? tx.$queryRaw<
+            Array<{ cashier_session_id: string; sales_count: number; sales_total: string }>
+          >`
+            SELECT
+              "cashier_session_id"::text AS "cashier_session_id",
+              COUNT(*)::int AS "sales_count",
+              COALESCE(SUM("grand_total"), 0)::text AS "sales_total"
+            FROM "business"."invoices"
+            WHERE "tenant_id" = ${input.tenantId}::uuid
+              AND "cashier_session_id" = ANY(${sessionIds}::uuid[])
+              AND "source_type" = 'LIVE_SALE'::"business"."InvoiceSourceType"
+              AND "status" = 'FINALIZED'::"business"."InvoiceStatus"
+            GROUP BY "cashier_session_id"
+          `
+        : Promise.resolve([]),
+      sessionIds.length > 0
+        ? tx.$queryRaw<
+            Array<{
+              cashier_session_id: string;
+              payment_method: string;
+              tx_count: number;
+              total_amount: string;
+            }>
+          >`
+            SELECT
+              "cashier_session_id"::text AS "cashier_session_id",
+              "payment_method"::text AS "payment_method",
+              COUNT(*)::int AS "tx_count",
+              COALESCE(SUM("amount"), 0)::text AS "total_amount"
+            FROM "business"."payments"
+            WHERE "tenant_id" = ${input.tenantId}::uuid
+              AND "cashier_session_id" = ANY(${sessionIds}::uuid[])
+              AND "status" = 'POSTED'::"business"."PaymentStatus"
+            GROUP BY "cashier_session_id", "payment_method"
+            ORDER BY "payment_method" ASC
+          `
+        : Promise.resolve([]),
+      this.findPlatformUserNamesByIds(sessionRows.map((s) => s.cashierUserId)),
+    ]);
+
+    const salesBySession = new Map<string, { salesCount: number; salesTotal: string }>();
+    for (const r of sessionSalesRows) {
+      salesBySession.set(r.cashier_session_id, {
+        salesCount: Number(r.sales_count),
+        salesTotal: r.sales_total,
+      });
+    }
+
+    const paymentsBySession = new Map<string, DailyClosingPaymentMethodTotal[]>();
+    for (const r of sessionPaymentRows) {
+      const list = paymentsBySession.get(r.cashier_session_id) ?? [];
+      list.push({
+        paymentMethod: r.payment_method,
+        count: Number(r.tx_count),
+        totalAmount: r.total_amount,
+      });
+      paymentsBySession.set(r.cashier_session_id, list);
+    }
+
+    const sessions: DailyClosingSessionInput[] = sessionRows.map((s) => {
+      const salesStat = salesBySession.get(s.id) ?? { salesCount: 0, salesTotal: "0.00" };
+      return {
+        id: s.id,
+        sessionNumber: s.sessionNumber,
+        cashDrawerId: s.cashDrawerId,
+        cashDrawerCode: s.cashDrawer.code,
+        cashDrawerName: s.cashDrawer.name,
+        cashierUserId: s.cashierUserId,
+        cashierName: cashierNames.get(s.cashierUserId) ?? "Staff",
+        status: s.status as CashierSessionStatusValue,
+        openedAt: s.openedAt,
+        closedAt: s.closedAt,
+        closeReason: (s.closeReason as CashierCloseReasonValue | null) ?? null,
+        openingFloat: s.openingFloat.toFixed(2),
+        handoverFromSessionId: s.handoverFromSessionId,
+        handoverDifference: s.handoverDifference ? s.handoverDifference.toFixed(2) : null,
+        expectedClosingCash: s.expectedClosingCash ? s.expectedClosingCash.toFixed(2) : null,
+        actualClosingCash: s.actualClosingCash ? s.actualClosingCash.toFixed(2) : null,
+        cashVariance: s.cashVariance ? s.cashVariance.toFixed(2) : null,
+        varianceReason: s.varianceReason,
+        salesCount: salesStat.salesCount,
+        salesTotal: salesStat.salesTotal,
+        paymentsByMethod: paymentsBySession.get(s.id) ?? [],
+        movements: s.movements.map((m) => ({
+          movementType: m.movementType as CashMovementTypeValue,
+          amount: m.amount.toFixed(2),
+        })),
+      };
+    });
+
+    const checkoutPayments: DailyClosingPaymentMethodTotal[] = [];
+    const collectionPayments: DailyClosingPaymentMethodTotal[] = [];
+    for (const p of paymentRows) {
+      const item: DailyClosingPaymentMethodTotal = {
+        paymentMethod: p.payment_method,
+        count: Number(p.tx_count),
+        totalAmount: p.total_amount,
+      };
+      if (p.source === "CHECKOUT") {
+        checkoutPayments.push(item);
+      } else {
+        collectionPayments.push(item);
+      }
+    }
+
+    let expensesCount = 0;
+    let expensesTotalDec = toDecimal("0");
+    let cashExpDrawerDec = toDecimal("0");
+    let cashExpOffDrawerDec = toDecimal("0");
+    const expensesByMethod: DailyClosingPaymentMethodTotal[] = expenseRows.map((row) => {
+      expensesCount += Number(row.tx_count);
+      expensesTotalDec = expensesTotalDec.plus(toDecimal(row.total_amount));
+      cashExpDrawerDec = cashExpDrawerDec.plus(toDecimal(row.cash_drawer_amount));
+      cashExpOffDrawerDec = cashExpOffDrawerDec.plus(toDecimal(row.cash_off_drawer_amount));
+      return {
+        paymentMethod: row.payment_method,
+        count: Number(row.tx_count),
+        totalAmount: row.total_amount,
+      };
+    });
+
+    let supplierPaymentsCount = 0;
+    let supplierPaymentsTotalDec = toDecimal("0");
+    let cashSupDrawerDec = toDecimal("0");
+    let cashSupOffDrawerDec = toDecimal("0");
+    const supplierPaymentsByMethod: DailyClosingPaymentMethodTotal[] = supplierPaymentRows.map(
+      (row) => {
+        supplierPaymentsCount += Number(row.tx_count);
+        supplierPaymentsTotalDec = supplierPaymentsTotalDec.plus(toDecimal(row.total_amount));
+        cashSupDrawerDec = cashSupDrawerDec.plus(toDecimal(row.cash_drawer_amount));
+        cashSupOffDrawerDec = cashSupOffDrawerDec.plus(toDecimal(row.cash_off_drawer_amount));
+        return {
+          paymentMethod: row.payment_method,
+          count: Number(row.tx_count),
+          totalAmount: row.total_amount,
+        };
+      },
+    );
+
+    const salesStat = salesRows[0] ?? {
+      sales_count: 0,
+      total_sales: "0.00",
+      discounts_total: "0.00",
+      credit_sales: "0.00",
+    };
+    const returnStat = returnRows[0] ?? {
+      refunds_count: 0,
+      refunds_total: "0.00",
+      cash_refunds_total: "0.00",
+      non_cash_refunds_total: "0.00",
+      credit_note_refunds_total: "0.00",
+    };
+
+    return {
+      branchId: branch.id,
+      branchCode: branch.code,
+      branchName: branch.name,
+      salesCount: Number(salesStat.sales_count),
+      totalSales: salesStat.total_sales,
+      discountsTotal: salesStat.discounts_total,
+      creditSales: salesStat.credit_sales,
+      checkoutPayments,
+      collectionPayments,
+      refundsCount: Number(returnStat.refunds_count),
+      refundsTotal: returnStat.refunds_total,
+      cashRefundsTotal: returnStat.cash_refunds_total,
+      nonCashRefundsTotal: returnStat.non_cash_refunds_total,
+      creditNoteRefundsTotal: returnStat.credit_note_refunds_total,
+      expensesCount,
+      expensesTotal: expensesTotalDec.toFixed(2),
+      cashExpensesDrawer: cashExpDrawerDec.toFixed(2),
+      cashExpensesOffDrawer: cashExpOffDrawerDec.toFixed(2),
+      expensesByMethod,
+      supplierPaymentsCount,
+      supplierPaymentsTotal: supplierPaymentsTotalDec.toFixed(2),
+      cashSupplierPaymentsDrawer: cashSupDrawerDec.toFixed(2),
+      cashSupplierPaymentsOffDrawer: cashSupOffDrawerDec.toFixed(2),
+      supplierPaymentsByMethod,
+      sessions,
+    };
+  }
+
+  async createDailyClosingWithSnapshot(input: {
+    readonly id: string;
+    readonly snapshotId: string;
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly closingNumber: string;
+    readonly businessDate: Date;
+    readonly currencyCode: string;
+    readonly totals: DailyClosingMonetaryTotals;
+    readonly sessionCount: number;
+    readonly confirmedById: string;
+    readonly confirmedAt: Date;
+    readonly notes: string | null;
+    readonly snapshotData: DailyClosingSnapshotPayload;
+  }): Promise<DailyClosingDetailRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.dailyClosing.create({
+      data: {
+        id: input.id,
+        tenantId: input.tenantId,
+        branchId: input.branchId,
+        closingNumber: input.closingNumber,
+        businessDate: input.businessDate,
+        status: "CONFIRMED",
+        currencyCode: input.currencyCode,
+        ...input.totals,
+        sessionCount: input.sessionCount,
+        confirmedById: input.confirmedById,
+        confirmedAt: input.confirmedAt,
+        notes: input.notes,
+      },
+    });
+
+    await tx.dailyClosingSnapshot.create({
+      data: {
+        id: input.snapshotId,
+        tenantId: input.tenantId,
+        dailyClosingId: input.id,
+        snapshotVersion: 1,
+        action: "CONFIRMED",
+        reason: input.notes,
+        snapshotData: input.snapshotData as unknown as BusinessPrisma.InputJsonValue,
+        actorId: input.confirmedById,
+      },
+    });
+
+    const created = await this.findDailyClosingDetailById(input.tenantId, input.id);
+    if (!created) {
+      throw new Error("Created daily closing could not be loaded.");
+    }
+    return created;
+  }
+
+  async reconfirmDailyClosingWithSnapshot(input: {
+    readonly tenantId: string;
+    readonly dailyClosingId: string;
+    readonly snapshotId: string;
+    readonly snapshotVersion: number;
+    readonly totals: DailyClosingMonetaryTotals;
+    readonly sessionCount: number;
+    readonly confirmedById: string;
+    readonly confirmedAt: Date;
+    readonly notes: string | null;
+    readonly snapshotData: DailyClosingSnapshotPayload;
+  }): Promise<DailyClosingDetailRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.dailyClosing.update({
+      where: { tenantId_id: { tenantId: input.tenantId, id: input.dailyClosingId } },
+      data: {
+        status: "CONFIRMED",
+        ...input.totals,
+        sessionCount: input.sessionCount,
+        confirmedById: input.confirmedById,
+        confirmedAt: input.confirmedAt,
+        notes: input.notes,
+        version: { increment: 1 },
+      },
+    });
+
+    await tx.dailyClosingSnapshot.create({
+      data: {
+        id: input.snapshotId,
+        tenantId: input.tenantId,
+        dailyClosingId: input.dailyClosingId,
+        snapshotVersion: input.snapshotVersion,
+        action: "CONFIRMED",
+        reason: input.notes,
+        snapshotData: input.snapshotData as unknown as BusinessPrisma.InputJsonValue,
+        actorId: input.confirmedById,
+      },
+    });
+
+    const updated = await this.findDailyClosingDetailById(input.tenantId, input.dailyClosingId);
+    if (!updated) {
+      throw new Error("Re-confirmed daily closing could not be loaded.");
+    }
+    return updated;
+  }
+
+  async reopenDailyClosingWithSnapshot(input: {
+    readonly tenantId: string;
+    readonly dailyClosingId: string;
+    readonly snapshotId: string;
+    readonly snapshotVersion: number;
+    readonly reopenCount: number;
+    readonly reopenedById: string;
+    readonly reopenedAt: Date;
+    readonly reason: string;
+    readonly snapshotData: DailyClosingSnapshotPayload;
+  }): Promise<DailyClosingDetailRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.dailyClosing.update({
+      where: { tenantId_id: { tenantId: input.tenantId, id: input.dailyClosingId } },
+      data: {
+        status: "REOPENED",
+        reopenCount: input.reopenCount,
+        lastReopenedAt: input.reopenedAt,
+        lastReopenedById: input.reopenedById,
+        lastReopenReason: input.reason,
+        version: { increment: 1 },
+      },
+    });
+
+    await tx.dailyClosingSnapshot.create({
+      data: {
+        id: input.snapshotId,
+        tenantId: input.tenantId,
+        dailyClosingId: input.dailyClosingId,
+        snapshotVersion: input.snapshotVersion,
+        action: "REOPENED",
+        reason: input.reason,
+        snapshotData: input.snapshotData as unknown as BusinessPrisma.InputJsonValue,
+        actorId: input.reopenedById,
+      },
+    });
+
+    const updated = await this.findDailyClosingDetailById(input.tenantId, input.dailyClosingId);
+    if (!updated) {
+      throw new Error("Reopened daily closing could not be loaded.");
+    }
+    return updated;
   }
 }

@@ -23,10 +23,7 @@ import {
   assertBranchAccess,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
-import {
-  parseBusinessDateToUtcDate,
-  toBusinessDate,
-} from "../../../common/domain/business-date.js";
+import { parseBusinessDateToUtcDate } from "../../../common/domain/business-date.js";
 import {
   ConflictDomainError,
   ForbiddenDomainError,
@@ -533,6 +530,13 @@ export class CashManagementService {
         payload: input,
         successStatusCode: 201,
         work: async () => {
+          const now = new Date();
+          const businessDateStr = await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            input.branchId,
+            now,
+          );
+
           let targetDrawerId: string | undefined =
             principal.sessionKind === "POS_PIN" && principal.cashDrawerId
               ? principal.cashDrawerId
@@ -626,8 +630,6 @@ export class CashManagementService {
             );
           }
 
-          const now = new Date();
-          const businessDateStr = toBusinessDate(now, calendar.timezone);
           const businessDate = parseBusinessDateToUtcDate(businessDateStr);
           const sessionNumber = await this.numberSequences.nextSequenceNumber(
             principal.tenantId,
@@ -771,6 +773,18 @@ export class CashManagementService {
         payload: { sessionId, type: input.type, amount: amountStr, reason: trimmedReason },
         successStatusCode: 201,
         work: async () => {
+          const now = new Date();
+          await this.cashFacade.assertBusinessDateStringOpenInCurrentTx(
+            principal.tenantId,
+            preSession.branchId,
+            preSession.businessDate,
+          );
+          await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+            principal.tenantId,
+            preSession.branchId,
+            now,
+          );
+
           const locked = await this.repo.lockSessionById(principal.tenantId, sessionId);
           if (!locked) {
             throw new NotFoundDomainError(
@@ -876,6 +890,12 @@ export class CashManagementService {
         payload: { sessionId, ...input },
         successStatusCode: 200,
         work: async () => {
+          await this.cashFacade.assertBusinessDateStringOpenInCurrentTx(
+            principal.tenantId,
+            preCheck.branchId,
+            preCheck.businessDate,
+          );
+
           const locked = await this.repo.lockSessionById(principal.tenantId, sessionId);
           if (!locked) {
             throw new NotFoundDomainError(
@@ -972,6 +992,20 @@ export class CashManagementService {
     notes?: string,
   ): Promise<CashierSessionRecord> {
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.repo.findSessionById(principal.tenantId, sessionId);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Cashier session "${sessionId}" not found.`,
+          "CASHIER_SESSION_NOT_FOUND",
+        );
+      }
+      assertBranchAccess(principal, existing.branchId);
+      await this.cashFacade.assertBusinessDateStringOpenInCurrentTx(
+        principal.tenantId,
+        existing.branchId,
+        existing.businessDate,
+      );
+
       const locked = await this.repo.lockSessionById(principal.tenantId, sessionId);
       if (!locked) {
         throw new NotFoundDomainError(
@@ -979,7 +1013,6 @@ export class CashManagementService {
           "CASHIER_SESSION_NOT_FOUND",
         );
       }
-      assertBranchAccess(principal, locked.branchId);
       if (locked.status === "OPEN") {
         throw new ConflictDomainError(
           "An open cashier session must be closed before review.",
@@ -1039,6 +1072,20 @@ export class CashManagementService {
     const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.repo.findSessionById(principal.tenantId, sessionId);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Cashier session "${sessionId}" not found.`,
+          "CASHIER_SESSION_NOT_FOUND",
+        );
+      }
+      assertBranchAccess(principal, existing.branchId);
+      await this.cashFacade.assertBusinessDateStringOpenInCurrentTx(
+        principal.tenantId,
+        existing.branchId,
+        existing.businessDate,
+      );
+
       const locked = await this.repo.lockSessionById(principal.tenantId, sessionId);
       if (!locked) {
         throw new NotFoundDomainError(
@@ -1046,7 +1093,6 @@ export class CashManagementService {
           "CASHIER_SESSION_NOT_FOUND",
         );
       }
-      assertBranchAccess(principal, locked.branchId);
       if (locked.status === "OPEN") {
         throw new ConflictDomainError(
           "Closing corrections only apply to closed sessions.",

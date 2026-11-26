@@ -606,6 +606,91 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/daily-closings/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Compute live daily closing report & cash reconciliation for a branch and business date */
+    get: operations["DailyClosingsController_previewDailyClosing_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/daily-closings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List daily closing records */
+    get: operations["DailyClosingsController_listDailyClosings_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/daily-closings/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get daily closing snapshot and audit timeline by ID */
+    get: operations["DailyClosingsController_getDailyClosing_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/daily-closings/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Confirm daily closing reconciliation and lock the business date against edits */
+    post: operations["DailyClosingsController_confirmDailyClosing_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/daily-closings/{id}/reopen": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reopen a confirmed daily closing with mandatory reason for controlled adjustments */
+    post: operations["DailyClosingsController_reopenDailyClosing_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/branches": {
     parameters: {
       query?: never;
@@ -3227,6 +3312,260 @@ export interface components {
         | "RECEIPT_REPRINT"
         | "CASH_DROP";
       bindingHash: string;
+    };
+    DailyClosingMethodTotalDto: {
+      paymentMethod: string;
+      count: number;
+      totalAmount: string;
+    };
+    DailyClosingMetricsDto: {
+      salesCount: number;
+      totalSales: string;
+      cashSales: string;
+      mmqrSales: string;
+      kpaySales: string;
+      bankCardSales: string;
+      otherSales: string;
+      creditSales: string;
+      customerCollections: string;
+      customerCashCollections: string;
+      customerMmqrCollections: string;
+      customerKpayCollections: string;
+      refundsCount: number;
+      refundsTotal: string;
+      cashRefundsTotal: string;
+      nonCashRefundsTotal: string;
+      creditNoteRefundsTotal: string;
+      discountsTotal: string;
+      expensesCount: number;
+      expensesTotal: string;
+      cashExpensesDrawer: string;
+      cashExpensesOffDrawer: string;
+      expensesByMethod: components["schemas"]["DailyClosingMethodTotalDto"][];
+      supplierPaymentsCount: number;
+      supplierPaymentsTotal: string;
+      cashSupplierPaymentsDrawer: string;
+      cashSupplierPaymentsOffDrawer: string;
+      supplierPaymentsByMethod: components["schemas"]["DailyClosingMethodTotalDto"][];
+      nonCashReconciliation: components["schemas"]["DailyClosingMethodTotalDto"][];
+      openingCashTotal: string;
+      drawerCashInTotal: string;
+      drawerCashOutTotal: string;
+      cashDropsTotal: string;
+      otherCashInTotal: string;
+      expectedClosingCash: string;
+      actualClosingCash?: string | null;
+      cashVariance?: string | null;
+      sessionCount: number;
+      openSessionCount: number;
+      unreviewedSessionCount: number;
+    };
+    DailyClosingCashierSummaryDto: {
+      /** Format: uuid */
+      cashierUserId: string;
+      cashierName: string;
+      sessionCount: number;
+      openSessionCount: number;
+      sessionNumbers: string[];
+      salesCount: number;
+      salesTotal: string;
+      cashSales: string;
+      mmqrSales: string;
+      kpaySales: string;
+      otherPayments: string;
+      openingFloatTotal: string;
+      cashInTotal: string;
+      cashOutTotal: string;
+      cashDropsTotal: string;
+      expectedClosingCash: string;
+      actualClosingCash?: string | null;
+      cashVariance?: string | null;
+      handoverDifferenceTotal: string;
+    };
+    DailyClosingSessionItemDto: {
+      /** Format: uuid */
+      id: string;
+      sessionNumber: string;
+      /** Format: uuid */
+      cashDrawerId: string;
+      cashDrawerCode: string;
+      cashDrawerName: string;
+      /** Format: uuid */
+      cashierUserId: string;
+      cashierName: string;
+      /** @enum {string} */
+      status: "OPEN" | "CLOSED" | "REVIEWED";
+      closeReason?: string | null;
+      /** Format: date-time */
+      openedAt: string;
+      /** Format: date-time */
+      closedAt?: string | null;
+      openingFloat: string;
+      /** Format: uuid */
+      handoverFromSessionId?: string | null;
+      handoverDifference?: string | null;
+      expectedClosingCash?: string | null;
+      actualClosingCash?: string | null;
+      cashVariance?: string | null;
+      varianceReason?: string | null;
+    };
+    DailyClosingPreviewDto: {
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      /** @example 2026-11-26 */
+      businessDate: string;
+      /** @example MMK */
+      currencyCode: string;
+      /** @example Asia/Yangon */
+      timezone: string;
+      /** Format: uuid */
+      closingId?: string | null;
+      closingNumber?: string | null;
+      /** @enum {string} */
+      status: "OPEN" | "CONFIRMED" | "REOPENED";
+      canConfirm: boolean;
+      blockingReasons: string[];
+      warnings: string[];
+      metrics: components["schemas"]["DailyClosingMetricsDto"];
+      cashierSummaries: components["schemas"]["DailyClosingCashierSummaryDto"][];
+      sessions: components["schemas"]["DailyClosingSessionItemDto"][];
+    };
+    DailyClosingSummaryDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      closingNumber: string;
+      /** @example 2026-11-26 */
+      businessDate: string;
+      /** @enum {string} */
+      status: "OPEN" | "CONFIRMED" | "REOPENED";
+      currencyCode: string;
+      totalSales: string;
+      cashSales: string;
+      mmqrSales: string;
+      kpaySales: string;
+      bankCardSales: string;
+      otherSales: string;
+      creditSales: string;
+      customerCollections: string;
+      customerCashCollections: string;
+      refundsTotal: string;
+      discountsTotal: string;
+      expensesTotal: string;
+      supplierPaymentsTotal: string;
+      openingCashTotal: string;
+      expectedClosingCash: string;
+      actualClosingCash: string;
+      cashVariance: string;
+      sessionCount: number;
+      /** Format: uuid */
+      confirmedById: string;
+      confirmedByName: string;
+      /** Format: date-time */
+      confirmedAt: string;
+      notes?: string | null;
+      reopenCount: number;
+      /** Format: date-time */
+      lastReopenedAt?: string | null;
+      /** Format: uuid */
+      lastReopenedById?: string | null;
+      lastReopenedByName?: string | null;
+      lastReopenReason?: string | null;
+      version: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    PaginatedDailyClosingsResponseDto: {
+      data: components["schemas"]["DailyClosingSummaryDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    DailyClosingSnapshotDataDto: {
+      metrics: components["schemas"]["DailyClosingMetricsDto"];
+      cashierSummaries: components["schemas"]["DailyClosingCashierSummaryDto"][];
+      sessions: components["schemas"]["DailyClosingSessionItemDto"][];
+    };
+    DailyClosingSnapshotDto: {
+      /** Format: uuid */
+      id: string;
+      snapshotVersion: number;
+      /** @enum {string} */
+      action: "CONFIRMED" | "REOPENED";
+      reason?: string | null;
+      /** Format: uuid */
+      actorId: string;
+      actorName: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    DailyClosingDetailDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      closingNumber: string;
+      /** @example 2026-11-26 */
+      businessDate: string;
+      /** @enum {string} */
+      status: "OPEN" | "CONFIRMED" | "REOPENED";
+      currencyCode: string;
+      totalSales: string;
+      cashSales: string;
+      mmqrSales: string;
+      kpaySales: string;
+      bankCardSales: string;
+      otherSales: string;
+      creditSales: string;
+      customerCollections: string;
+      customerCashCollections: string;
+      refundsTotal: string;
+      discountsTotal: string;
+      expensesTotal: string;
+      supplierPaymentsTotal: string;
+      openingCashTotal: string;
+      expectedClosingCash: string;
+      actualClosingCash: string;
+      cashVariance: string;
+      sessionCount: number;
+      /** Format: uuid */
+      confirmedById: string;
+      confirmedByName: string;
+      /** Format: date-time */
+      confirmedAt: string;
+      notes?: string | null;
+      reopenCount: number;
+      /** Format: date-time */
+      lastReopenedAt?: string | null;
+      /** Format: uuid */
+      lastReopenedById?: string | null;
+      lastReopenedByName?: string | null;
+      lastReopenReason?: string | null;
+      version: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      snapshot?: components["schemas"]["DailyClosingSnapshotDataDto"] | null;
+      snapshots: components["schemas"]["DailyClosingSnapshotDto"][];
+    };
+    ConfirmDailyClosingDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** @example 2026-11-26 */
+      businessDate: string;
+      notes?: string;
+    };
+    ReopenDailyClosingDto: {
+      /** @example Need to record forgotten supplier cash payment */
+      reason: string;
     };
     BranchItemDto: {
       /** Format: uuid */
@@ -7709,6 +8048,154 @@ export interface operations {
         };
       };
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  DailyClosingsController_previewDailyClosing_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        businessDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DailyClosingPreviewDto"];
+        };
+      };
+    };
+  };
+  DailyClosingsController_listDailyClosings_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        status?: "OPEN" | "CONFIRMED" | "REOPENED";
+        fromDate?: string;
+        toDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedDailyClosingsResponseDto"];
+        };
+      };
+    };
+  };
+  DailyClosingsController_getDailyClosing_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DailyClosingDetailDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  DailyClosingsController_confirmDailyClosing_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmDailyClosingDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DailyClosingDetailDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  DailyClosingsController_reopenDailyClosing_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReopenDailyClosingDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DailyClosingDetailDto"];
+        };
+      };
+      409: {
         headers: {
           [name: string]: unknown;
         };

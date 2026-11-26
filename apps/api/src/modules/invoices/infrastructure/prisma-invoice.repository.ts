@@ -187,13 +187,15 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     return row?.branchId ?? null;
   }
 
-  async findPreCheckById(
-    invoiceId: string,
-  ): Promise<{ readonly branchId: string; readonly customerId: string } | null> {
+  async findPreCheckById(invoiceId: string): Promise<{
+    readonly branchId: string;
+    readonly customerId: string;
+    readonly issuedAt: Date;
+  } | null> {
     const tx = this.unitOfWork.getActiveTransaction();
     const row = await tx.invoice.findUnique({
       where: { id: invoiceId },
-      select: { branchId: true, customerId: true },
+      select: { branchId: true, customerId: true, issuedAt: true },
     });
     return row;
   }

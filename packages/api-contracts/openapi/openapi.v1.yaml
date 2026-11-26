@@ -1376,6 +1376,204 @@ paths:
         manager POS PIN
       tags:
         - Manager Approvals
+  /api/v1/daily-closings/preview:
+    get:
+      operationId: DailyClosingsController_previewDailyClosing_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: businessDate
+          required: false
+          in: query
+          schema:
+            example: 2026-11-26
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyClosingPreviewDto"
+      security:
+        - bearer: []
+      summary: Compute live daily closing report & cash reconciliation for a branch
+        and business date
+      tags:
+        - Daily Closings
+  /api/v1/daily-closings:
+    get:
+      operationId: DailyClosingsController_listDailyClosings_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - OPEN
+              - CONFIRMED
+              - REOPENED
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            example: 2026-11-30
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedDailyClosingsResponseDto"
+      security:
+        - bearer: []
+      summary: List daily closing records
+      tags:
+        - Daily Closings
+  /api/v1/daily-closings/{id}:
+    get:
+      operationId: DailyClosingsController_getDailyClosing_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyClosingDetailDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get daily closing snapshot and audit timeline by ID
+      tags:
+        - Daily Closings
+  /api/v1/daily-closings/confirm:
+    post:
+      operationId: DailyClosingsController_confirmDailyClosing_v1
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmDailyClosingDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyClosingDetailDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Confirm daily closing reconciliation and lock the business date against
+        edits
+      tags:
+        - Daily Closings
+  /api/v1/daily-closings/{id}/reopen:
+    post:
+      operationId: DailyClosingsController_reopenDailyClosing_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReopenDailyClosingDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyClosingDetailDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Reopen a confirmed daily closing with mandatory reason for controlled
+        adjustments
+      tags:
+        - Daily Closings
   /api/v1/branches:
     get:
       operationId: BranchesController_listBranches_v1
@@ -7945,27 +8143,27 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: &a5
+          enum: &a6
             - DRAWER
             - TOP_MENU
             - TILES
           type: string
           example: DRAWER
         themeMode:
-          enum: &a6
+          enum: &a7
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a7
+          enum: &a8
             - EN
             - MY
           type: string
           example: EN
         tableDensity:
-          enum: &a8
+          enum: &a9
             - COMFORTABLE
             - COMPACT
           type: string
@@ -7987,14 +8185,14 @@ components:
       type: object
       properties:
         themeMode:
-          enum: &a9
+          enum: &a10
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a10
+          enum: &a11
             - EN
             - MY
           type: string
@@ -9006,6 +9204,725 @@ components:
         - approvedByName
         - action
         - bindingHash
+    DailyClosingMethodTotalDto:
+      type: object
+      properties:
+        paymentMethod:
+          type: string
+        count:
+          type: number
+        totalAmount:
+          type: string
+      required:
+        - paymentMethod
+        - count
+        - totalAmount
+    DailyClosingMetricsDto:
+      type: object
+      properties:
+        salesCount:
+          type: number
+        totalSales:
+          type: string
+        cashSales:
+          type: string
+        mmqrSales:
+          type: string
+        kpaySales:
+          type: string
+        bankCardSales:
+          type: string
+        otherSales:
+          type: string
+        creditSales:
+          type: string
+        customerCollections:
+          type: string
+        customerCashCollections:
+          type: string
+        customerMmqrCollections:
+          type: string
+        customerKpayCollections:
+          type: string
+        refundsCount:
+          type: number
+        refundsTotal:
+          type: string
+        cashRefundsTotal:
+          type: string
+        nonCashRefundsTotal:
+          type: string
+        creditNoteRefundsTotal:
+          type: string
+        discountsTotal:
+          type: string
+        expensesCount:
+          type: number
+        expensesTotal:
+          type: string
+        cashExpensesDrawer:
+          type: string
+        cashExpensesOffDrawer:
+          type: string
+        expensesByMethod:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingMethodTotalDto"
+        supplierPaymentsCount:
+          type: number
+        supplierPaymentsTotal:
+          type: string
+        cashSupplierPaymentsDrawer:
+          type: string
+        cashSupplierPaymentsOffDrawer:
+          type: string
+        supplierPaymentsByMethod:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingMethodTotalDto"
+        nonCashReconciliation:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingMethodTotalDto"
+        openingCashTotal:
+          type: string
+        drawerCashInTotal:
+          type: string
+        drawerCashOutTotal:
+          type: string
+        cashDropsTotal:
+          type: string
+        otherCashInTotal:
+          type: string
+        expectedClosingCash:
+          type: string
+        actualClosingCash:
+          type:
+            - string
+            - "null"
+        cashVariance:
+          type:
+            - string
+            - "null"
+        sessionCount:
+          type: number
+        openSessionCount:
+          type: number
+        unreviewedSessionCount:
+          type: number
+      required:
+        - salesCount
+        - totalSales
+        - cashSales
+        - mmqrSales
+        - kpaySales
+        - bankCardSales
+        - otherSales
+        - creditSales
+        - customerCollections
+        - customerCashCollections
+        - customerMmqrCollections
+        - customerKpayCollections
+        - refundsCount
+        - refundsTotal
+        - cashRefundsTotal
+        - nonCashRefundsTotal
+        - creditNoteRefundsTotal
+        - discountsTotal
+        - expensesCount
+        - expensesTotal
+        - cashExpensesDrawer
+        - cashExpensesOffDrawer
+        - expensesByMethod
+        - supplierPaymentsCount
+        - supplierPaymentsTotal
+        - cashSupplierPaymentsDrawer
+        - cashSupplierPaymentsOffDrawer
+        - supplierPaymentsByMethod
+        - nonCashReconciliation
+        - openingCashTotal
+        - drawerCashInTotal
+        - drawerCashOutTotal
+        - cashDropsTotal
+        - otherCashInTotal
+        - expectedClosingCash
+        - sessionCount
+        - openSessionCount
+        - unreviewedSessionCount
+    DailyClosingCashierSummaryDto:
+      type: object
+      properties:
+        cashierUserId:
+          type: string
+          format: uuid
+        cashierName:
+          type: string
+        sessionCount:
+          type: number
+        openSessionCount:
+          type: number
+        sessionNumbers:
+          type: array
+          items:
+            type: string
+        salesCount:
+          type: number
+        salesTotal:
+          type: string
+        cashSales:
+          type: string
+        mmqrSales:
+          type: string
+        kpaySales:
+          type: string
+        otherPayments:
+          type: string
+        openingFloatTotal:
+          type: string
+        cashInTotal:
+          type: string
+        cashOutTotal:
+          type: string
+        cashDropsTotal:
+          type: string
+        expectedClosingCash:
+          type: string
+        actualClosingCash:
+          type:
+            - string
+            - "null"
+        cashVariance:
+          type:
+            - string
+            - "null"
+        handoverDifferenceTotal:
+          type: string
+      required:
+        - cashierUserId
+        - cashierName
+        - sessionCount
+        - openSessionCount
+        - sessionNumbers
+        - salesCount
+        - salesTotal
+        - cashSales
+        - mmqrSales
+        - kpaySales
+        - otherPayments
+        - openingFloatTotal
+        - cashInTotal
+        - cashOutTotal
+        - cashDropsTotal
+        - expectedClosingCash
+        - handoverDifferenceTotal
+    DailyClosingSessionItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sessionNumber:
+          type: string
+        cashDrawerId:
+          type: string
+          format: uuid
+        cashDrawerCode:
+          type: string
+        cashDrawerName:
+          type: string
+        cashierUserId:
+          type: string
+          format: uuid
+        cashierName:
+          type: string
+        status:
+          type: string
+          enum:
+            - OPEN
+            - CLOSED
+            - REVIEWED
+        closeReason:
+          type:
+            - string
+            - "null"
+        openedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        openingFloat:
+          type: string
+        handoverFromSessionId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        handoverDifference:
+          type:
+            - string
+            - "null"
+        expectedClosingCash:
+          type:
+            - string
+            - "null"
+        actualClosingCash:
+          type:
+            - string
+            - "null"
+        cashVariance:
+          type:
+            - string
+            - "null"
+        varianceReason:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - sessionNumber
+        - cashDrawerId
+        - cashDrawerCode
+        - cashDrawerName
+        - cashierUserId
+        - cashierName
+        - status
+        - openedAt
+        - openingFloat
+    DailyClosingPreviewDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+        branchName:
+          type: string
+        businessDate:
+          type: string
+          example: 2026-11-26
+        currencyCode:
+          type: string
+          example: MMK
+        timezone:
+          type: string
+          example: Asia/Yangon
+        closingId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        closingNumber:
+          type:
+            - string
+            - "null"
+        status:
+          enum:
+            - OPEN
+            - CONFIRMED
+            - REOPENED
+          type: string
+        canConfirm:
+          type: boolean
+        blockingReasons:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        metrics:
+          $ref: "#/components/schemas/DailyClosingMetricsDto"
+        cashierSummaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingCashierSummaryDto"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingSessionItemDto"
+      required:
+        - branchId
+        - branchCode
+        - branchName
+        - businessDate
+        - currencyCode
+        - timezone
+        - status
+        - canConfirm
+        - blockingReasons
+        - warnings
+        - metrics
+        - cashierSummaries
+        - sessions
+    DailyClosingSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+        branchName:
+          type: string
+        closingNumber:
+          type: string
+        businessDate:
+          type: string
+          example: 2026-11-26
+        status:
+          enum: &a5
+            - OPEN
+            - CONFIRMED
+            - REOPENED
+          type: string
+        currencyCode:
+          type: string
+        totalSales:
+          type: string
+        cashSales:
+          type: string
+        mmqrSales:
+          type: string
+        kpaySales:
+          type: string
+        bankCardSales:
+          type: string
+        otherSales:
+          type: string
+        creditSales:
+          type: string
+        customerCollections:
+          type: string
+        customerCashCollections:
+          type: string
+        refundsTotal:
+          type: string
+        discountsTotal:
+          type: string
+        expensesTotal:
+          type: string
+        supplierPaymentsTotal:
+          type: string
+        openingCashTotal:
+          type: string
+        expectedClosingCash:
+          type: string
+        actualClosingCash:
+          type: string
+        cashVariance:
+          type: string
+        sessionCount:
+          type: number
+        confirmedById:
+          type: string
+          format: uuid
+        confirmedByName:
+          type: string
+        confirmedAt:
+          type: string
+          format: date-time
+        notes:
+          type:
+            - string
+            - "null"
+        reopenCount:
+          type: number
+        lastReopenedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        lastReopenedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        lastReopenedByName:
+          type:
+            - string
+            - "null"
+        lastReopenReason:
+          type:
+            - string
+            - "null"
+        version:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - branchId
+        - branchCode
+        - branchName
+        - closingNumber
+        - businessDate
+        - status
+        - currencyCode
+        - totalSales
+        - cashSales
+        - mmqrSales
+        - kpaySales
+        - bankCardSales
+        - otherSales
+        - creditSales
+        - customerCollections
+        - customerCashCollections
+        - refundsTotal
+        - discountsTotal
+        - expensesTotal
+        - supplierPaymentsTotal
+        - openingCashTotal
+        - expectedClosingCash
+        - actualClosingCash
+        - cashVariance
+        - sessionCount
+        - confirmedById
+        - confirmedByName
+        - confirmedAt
+        - reopenCount
+        - version
+        - createdAt
+        - updatedAt
+    PaginatedDailyClosingsResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingSummaryDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
+    DailyClosingSnapshotDataDto:
+      type: object
+      properties:
+        metrics:
+          $ref: "#/components/schemas/DailyClosingMetricsDto"
+        cashierSummaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingCashierSummaryDto"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingSessionItemDto"
+      required:
+        - metrics
+        - cashierSummaries
+        - sessions
+    DailyClosingSnapshotDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        snapshotVersion:
+          type: number
+        action:
+          enum:
+            - CONFIRMED
+            - REOPENED
+          type: string
+        reason:
+          type:
+            - string
+            - "null"
+        actorId:
+          type: string
+          format: uuid
+        actorName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - snapshotVersion
+        - action
+        - actorId
+        - actorName
+        - createdAt
+    DailyClosingDetailDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+        branchName:
+          type: string
+        closingNumber:
+          type: string
+        businessDate:
+          type: string
+          example: 2026-11-26
+        status:
+          enum: *a5
+          type: string
+        currencyCode:
+          type: string
+        totalSales:
+          type: string
+        cashSales:
+          type: string
+        mmqrSales:
+          type: string
+        kpaySales:
+          type: string
+        bankCardSales:
+          type: string
+        otherSales:
+          type: string
+        creditSales:
+          type: string
+        customerCollections:
+          type: string
+        customerCashCollections:
+          type: string
+        refundsTotal:
+          type: string
+        discountsTotal:
+          type: string
+        expensesTotal:
+          type: string
+        supplierPaymentsTotal:
+          type: string
+        openingCashTotal:
+          type: string
+        expectedClosingCash:
+          type: string
+        actualClosingCash:
+          type: string
+        cashVariance:
+          type: string
+        sessionCount:
+          type: number
+        confirmedById:
+          type: string
+          format: uuid
+        confirmedByName:
+          type: string
+        confirmedAt:
+          type: string
+          format: date-time
+        notes:
+          type:
+            - string
+            - "null"
+        reopenCount:
+          type: number
+        lastReopenedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        lastReopenedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        lastReopenedByName:
+          type:
+            - string
+            - "null"
+        lastReopenReason:
+          type:
+            - string
+            - "null"
+        version:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        snapshot:
+          anyOf:
+            - $ref: "#/components/schemas/DailyClosingSnapshotDataDto"
+            - type: "null"
+        snapshots:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyClosingSnapshotDto"
+      required:
+        - id
+        - branchId
+        - branchCode
+        - branchName
+        - closingNumber
+        - businessDate
+        - status
+        - currencyCode
+        - totalSales
+        - cashSales
+        - mmqrSales
+        - kpaySales
+        - bankCardSales
+        - otherSales
+        - creditSales
+        - customerCollections
+        - customerCashCollections
+        - refundsTotal
+        - discountsTotal
+        - expensesTotal
+        - supplierPaymentsTotal
+        - openingCashTotal
+        - expectedClosingCash
+        - actualClosingCash
+        - cashVariance
+        - sessionCount
+        - confirmedById
+        - confirmedByName
+        - confirmedAt
+        - reopenCount
+        - version
+        - createdAt
+        - updatedAt
+        - snapshots
+    ConfirmDailyClosingDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        businessDate:
+          type: string
+          example: 2026-11-26
+        notes:
+          type: string
+          maxLength: 1000
+      required:
+        - branchId
+        - businessDate
+    ReopenDailyClosingDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          example: Need to record forgotten supplier cash payment
+      required:
+        - reason
     BranchItemDto:
       type: object
       properties:
@@ -9261,16 +10178,16 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: *a5
-          type: string
-        themeMode:
           enum: *a6
           type: string
-        locale:
+        themeMode:
           enum: *a7
           type: string
-        tableDensity:
+        locale:
           enum: *a8
+          type: string
+        tableDensity:
+          enum: *a9
           type: string
         sidebarCollapsed:
           type: boolean
@@ -10194,10 +11111,10 @@ components:
       type: object
       properties:
         themeMode:
-          enum: *a9
+          enum: *a10
           type: string
         locale:
-          enum: *a10
+          enum: *a11
           type: string
     PortalInvoiceSummaryDto:
       type: object
@@ -10217,7 +11134,7 @@ components:
           type: string
         status:
           type: string
-          enum: &a11
+          enum: &a12
             - FINALIZED
             - MIGRATED
             - VOIDED
@@ -10363,7 +11280,7 @@ components:
           type: string
         status:
           type: string
-          enum: *a11
+          enum: *a12
         issuedAt:
           type: string
           format: date-time
@@ -11357,7 +12274,7 @@ components:
       type: object
       properties:
         purpose:
-          enum: &a12
+          enum: &a13
             - IMPORT
             - EXPENSE
             - RECEIPT
@@ -11392,7 +12309,7 @@ components:
         byteSize:
           type: number
         purpose:
-          enum: *a12
+          enum: *a13
           type: string
         status:
           type: string
@@ -11688,7 +12605,7 @@ components:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a13
+          enum: &a14
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -11757,7 +12674,7 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a13
+          enum: *a14
           type: string
         quantityDelta:
           type: string
@@ -12102,7 +13019,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a14
+          enum: &a15
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -12525,7 +13442,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: &a15
+          enum: &a16
             - CASH
             - MMQR
             - KPAY
@@ -12725,7 +13642,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a14
+          enum: *a15
           type: string
         purchasedAt:
           type: string
@@ -12929,7 +13846,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
         amount:
           type: string
@@ -13113,7 +14030,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a16
+          enum: &a17
             - CASH
             - MMQR
             - KPAY
@@ -13235,7 +14152,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a16
+          enum: *a17
           type: string
           example: CASH
         amount:
@@ -13321,7 +14238,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a17
+          enum: &a18
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -13390,7 +14307,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a17
+          enum: *a18
           type: string
         minEligibleAmount:
           type: string
@@ -13535,10 +14452,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a16
+          enum: *a17
           type: string
         paymentStatus:
-          enum: &a18
+          enum: &a19
             - POSTED
             - REVERSED
           type: string
@@ -13651,10 +14568,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a16
+          enum: *a17
           type: string
         paymentStatus:
-          enum: *a18
+          enum: *a19
           type: string
         branchId:
           type: string
@@ -13834,13 +14751,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a20
+          enum: &a21
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a21
+          enum: &a22
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -13936,7 +14853,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a19
+          enum: &a20
             - FIXED
             - PERCENTAGE
           type: string
@@ -14103,7 +15020,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a19
+          enum: *a20
           type: string
         discountValue:
           type: string
@@ -14179,7 +15096,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a22
+          enum: &a23
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -14234,10 +15151,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a20
+          enum: *a21
           type: string
         status:
-          enum: *a21
+          enum: *a22
           type: string
         issuedAt:
           type: string
@@ -14428,7 +15345,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a16
+          enum: *a17
           type: string
           example: CASH
         amount:
@@ -14574,7 +15491,7 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a22
+          enum: *a23
           type: string
         refundPaymentMethod:
           type:
@@ -14661,7 +15578,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a22
+          enum: *a23
           type: string
           example: CREDIT_NOTE
         refundPaymentMethod:
@@ -15020,7 +15937,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a23
+          enum: &a24
             - POS
             - BACKOFFICE
           type: string
@@ -15115,7 +16032,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a23
+          enum: *a24
           type: string
         invoiceDiscount:
           anyOf:
@@ -15170,7 +16087,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a23
+          enum: *a24
           type: string
         dueAt:
           type:
@@ -15222,7 +16139,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a24
+          enum: &a25
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -15253,7 +16170,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a24
+          enum: *a25
           type: string
         attachmentId:
           type:

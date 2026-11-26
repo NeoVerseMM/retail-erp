@@ -298,6 +298,25 @@ export async function computeSalesReturnItemsHashBrowser(
   return sha256HexUtf8(JSON.stringify(canonical));
 }
 
+export function getCurrentBusinessDateInTimezone(timeZone: string, now: Date = new Date()): string {
+  const safeTz = timeZone.trim() || "Asia/Yangon";
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: safeTz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  } catch {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Yangon",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  }
+}
+
 export function stepDenominationQuantity(current: number | undefined, delta: number): number {
   const base = Number.isFinite(current) ? Math.trunc(current ?? 0) : 0;
   return Math.max(0, Math.min(100_000, base + delta));

@@ -39,6 +39,8 @@ const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }
   OPEN: { EN: "Open", MY: "ဖွင့်ထားသည်" },
   CLOSED: { EN: "Closed (Pending Review)", MY: "ပိတ်ပြီး (စစ်ဆေးရန်)" },
   REVIEWED: { EN: "Reviewed", MY: "စစ်ဆေးအတည်ပြုပြီး" },
+  CONFIRMED: { EN: "Confirmed & Locked", MY: "အတည်ပြုပိတ်သိမ်းပြီး" },
+  REOPENED: { EN: "Reopened", MY: "ပြန်လည်ဖွင့်လှစ်ထားသည်" },
   HANDOVER: { EN: "Shift Handover", MY: "အဆိုင်းလွှဲပြောင်းခြင်း" },
   END_OF_DAY: { EN: "End of Day", MY: "တစ်နေ့တာ ပိတ်သိမ်းခြင်း" },
   CASH_SALE: { EN: "Cash Sale", MY: "ငွေသားအရောင်း" },

@@ -89,6 +89,7 @@ export interface LockedPaymentContext {
 export interface PaymentPreCheckInfo {
   readonly id: string;
   readonly branchId: string;
+  readonly paidAt: Date;
   readonly allocationBranchIds: readonly string[];
 }
 

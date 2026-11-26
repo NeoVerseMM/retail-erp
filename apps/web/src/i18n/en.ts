@@ -593,6 +593,7 @@ export const enDictionary: ErpDictionary = {
   cash: {
     tabMySession: "My Session",
     tabSessionsReview: "Sessions & Review",
+    tabDailyClosing: "Daily Closing",
     tabCounterSetup: "Counter Setup",
     openSessionButton: "Open Cashier Session",
     closeHandoverButton: "Close / Handover",
@@ -644,6 +645,78 @@ export const enDictionary: ErpDictionary = {
       "No manager or owner on this branch has an active Counter POS PIN configured yet.",
     passwordSessionRequiredBanner:
       "Terminal registration and revocation require a full Email & Password session (blocked in POS PIN mode).",
+    dailyClosing: {
+      title: "Daily Shop Closing & Cash Reconciliation",
+      subtitle:
+        "Review branch sales, MMQR/KPay/Credit split, cashier shifts, physical cash variance, and lock the business date against unauthorized changes.",
+      businessDateLabel: "Business Date",
+      refreshButton: "Refresh Report",
+      printButton: "Print Closing Sheet",
+      confirmButton: "Confirm & Lock Day",
+      reconfirmButton: "Re-Confirm & Lock Day",
+      reopenButton: "Reopen Closed Day",
+      confirming: "Confirming...",
+      reopening: "Reopening...",
+      passwordSessionOnlyNote:
+        "Confirming or reopening a daily closing requires a full Email & Password sign-in (blocked on Counter POS PIN sessions).",
+      blockedOpenSessionsTitle: "Open Cashier Sessions Remaining",
+      blockedOpenSessionsDesc:
+        "All cashier drawer sessions for this business date must be closed with a physical denomination count before confirming daily closing.",
+      blockedAlreadyConfirmedDesc:
+        "This business date is confirmed and locked. New sales, payments, voids, reversals, expenses, and cash adjustments for this date are blocked unless reopened with a reason.",
+      warningUnreviewedSessions:
+        "One or more closed cashier sessions have not been marked Reviewed yet.",
+      warningVarianceNotes:
+        "Non-zero daily cash variance detected. Closing notes explaining the discrepancy are required to confirm.",
+      salesSectionTitle: "Sales, Discounts, Refunds & Credit Collections",
+      totalSalesLabel: "Total Sales (Gross)",
+      cashSalesLabel: "Cash Sales",
+      mmqrSalesLabel: "MMQR Sales",
+      kpaySalesLabel: "KPay Sales",
+      bankCardSalesLabel: "Bank Transfer / Card Sales",
+      otherSalesLabel: "Credit Note / Loyalty / Other",
+      creditSalesLabel: "Credit Sales (AR Created)",
+      discountsLabel: "Discounts Granted",
+      refundsLabel: "Sales Returns / Refunds",
+      customerCollectionsLabel: "Total Customer Collections",
+      customerCashCollectionsLabel: "Cash Debt Collections",
+      nonCashSectionTitle: "Digital & Non-Cash Reconciliation",
+      nonCashSectionDesc:
+        "Combined checkout + collection receipts for MMQR, KPay, and Bank/Card (reconciled separately from drawer cash).",
+      noNonCashTenders: "No digital or bank/card tenders posted on this business date.",
+      expensesAndSupplierTitle: "Expenses & Supplier Payments",
+      expensesLabel: "Total Shop Expenses",
+      supplierPaymentsLabel: "Total Supplier Payments",
+      drawerCashExpensesNote: "Cash from drawer:",
+      offDrawerCashNote: "Off-drawer / non-drawer cash:",
+      cashEquationTitle: "Physical Cash Drawer Reconciliation",
+      openingCashLabel: "Opening Float (Initial Shifts)",
+      drawerCashInLabel: "Drawer Cash In (+)",
+      drawerCashOutLabel: "Drawer Cash Out (-)",
+      cashDropsLabel: "Cash Drops to Safe",
+      otherCashInLabel: "Other Cash In",
+      cashierSummaryTitle: "Cashier-Wise Summary",
+      sessionsListTitle: "Branch Cashier Sessions on This Date",
+      historyTitle: "Confirmed & Reopened Closing History",
+      closingNumberLabel: "Closing #",
+      confirmedByLabel: "Confirmed By",
+      reopenCountLabel: "Reopens",
+      confirmModalTitle: "Confirm Daily Closing & Lock Period",
+      confirmModalDesc:
+        "Confirming freezes an immutable daily closing snapshot and prevents edits, voids, or backdated postings on this business date.",
+      closingNotesLabel: "Manager Review & Variance Notes",
+      closingNotesRequiredHint:
+        "At least 3 characters required because physical cash variance is non-zero.",
+      reopenModalTitle: "Reopen Confirmed Daily Closing",
+      reopenModalDesc:
+        "Reopening unlocks this business date for controlled corrections. A written audit reason is permanently recorded in the closing timeline.",
+      reopenReasonLabel: "Reason for Reopening (5+ characters)",
+      reopenReasonPlaceholder:
+        "e.g. Missed supplier cash receipt or miscounted handover correction",
+      auditTimelineTitle: "Confirmation & Reopen Audit Timeline",
+      viewSnapshotButton: "Inspect Snapshot",
+      detailTitle: "Daily Closing Snapshot",
+    },
   },
   staffPermissions: {
     tablistLabel: "Staff and permissions sections",
