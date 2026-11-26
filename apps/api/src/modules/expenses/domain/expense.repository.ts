@@ -1,4 +1,5 @@
 export type ExpenseStatusValue = "POSTED" | "VOIDED";
+export type ExpensePaymentMethodValue = "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "OTHER";
 
 export interface ExpenseCategoryRecord {
   readonly id: string;
@@ -21,6 +22,8 @@ export interface ExpenseRecord {
   readonly categoryName: string;
   readonly expenseNumber: string;
   readonly status: ExpenseStatusValue;
+  readonly paymentMethod: ExpensePaymentMethodValue | null;
+  readonly cashierSessionId: string | null;
   readonly amount: string;
   readonly incurredAt: Date;
   readonly description: string | null;
@@ -117,6 +120,8 @@ export interface ExpenseRepositoryPort {
     readonly branchId: string;
     readonly categoryId: string;
     readonly expenseNumber: string;
+    readonly paymentMethod: ExpensePaymentMethodValue;
+    readonly cashierSessionId: string | null;
     readonly amount: string;
     readonly incurredAt: Date;
     readonly description: string | null;

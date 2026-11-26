@@ -50,7 +50,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type PurchasesTab = "orders" | "suppliers";
-type SupplierPayMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
+type SupplierPayMethod = "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
 type PoStatusFilter = "" | "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
 
 const PO_STATUS_CHIPS: readonly { readonly value: PoStatusFilter; readonly label: string }[] = [
@@ -1913,6 +1913,8 @@ export default function PurchasesPage() {
                       onChange={(event) => setPayMethod(event.target.value as SupplierPayMethod)}
                     >
                       <option value="CASH">{localizeStatus("CASH")}</option>
+                      <option value="MMQR">{localizeStatus("MMQR")}</option>
+                      <option value="KPAY">{localizeStatus("KPAY")}</option>
                       <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
                       <option value="CARD">{localizeStatus("CARD")}</option>
                       <option value="OTHER">{localizeStatus("OTHER")}</option>

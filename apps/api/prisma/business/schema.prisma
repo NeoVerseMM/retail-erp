@@ -52,6 +52,10 @@ enum SequenceEntityType {
   RETURN
   ADJUSTMENT
   EXPENSE
+  CASHIER_SESSION
+  DAILY_CLOSING
+  STOCK_COUNT
+  SUPPLIER_PAYMENT
 
   @@schema("business")
 }
@@ -138,6 +142,8 @@ enum PurchaseStatus {
 
 enum SupplierPaymentMethod {
   CASH
+  MMQR
+  KPAY
   BANK_TRANSFER
   CARD
   OTHER
@@ -186,6 +192,8 @@ enum DiscountType {
 
 enum CustomerPaymentMethod {
   CASH
+  MMQR
+  KPAY
   BANK_TRANSFER
   CARD
   CREDIT_NOTE
@@ -258,6 +266,66 @@ enum ExpenseStatus {
   @@schema("business")
 }
 
+enum ExpensePaymentMethod {
+  CASH
+  MMQR
+  KPAY
+  BANK_TRANSFER
+  OTHER
+
+  @@schema("business")
+}
+
+enum CashierSessionStatus {
+  OPEN
+  CLOSED
+  REVIEWED
+
+  @@schema("business")
+}
+
+enum CashierCloseReason {
+  HANDOVER
+  END_OF_DAY
+
+  @@schema("business")
+}
+
+enum CashCountType {
+  OPENING
+  CLOSING
+  CLOSING_CORRECTION
+
+  @@schema("business")
+}
+
+enum CashMovementType {
+  CASH_SALE
+  CUSTOMER_COLLECTION
+  OTHER_CASH_IN
+  CASH_REFUND
+  CASH_EXPENSE
+  SUPPLIER_PAYMENT
+  CASH_DROP
+  CASH_PAYMENT_REVERSAL
+
+  @@schema("business")
+}
+
+enum CashDirection {
+  IN
+  OUT
+
+  @@schema("business")
+}
+
+enum PaymentSource {
+  CHECKOUT
+  COLLECTION
+
+  @@schema("business")
+}
+
 // =============================================================================
 // Business Tables (46 tables — all tenant-scoped with FORCE ROW LEVEL SECURITY)
 // =============================================================================
@@ -291,6 +359,11 @@ model Branch {
   payments                  Payment[]
   salesReturns              SalesReturn[]
   expenses                  Expense[]
+  cashDrawers               CashDrawer[]
+  posTerminals              PosTerminal[]
+  cashierSessions           CashierSession[]
+  cashMovements             CashMovement[]
+  managerApprovals          ManagerApproval[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -993,6 +1066,7 @@ model PurchasePayment {
   purchaseId        String                @map("purchase_id") @db.Uuid
   supplierId        String                @map("supplier_id") @db.Uuid
   supplierInvoiceId String?               @map("supplier_invoice_id") @db.Uuid
+  cashierSessionId  String?               @map("cashier_session_id") @db.Uuid
   paymentMethod     SupplierPaymentMethod @map("payment_method")
   amount            Decimal               @db.Decimal(18, 2)
   paidAt            DateTime              @map("paid_at") @db.Timestamptz(6)
@@ -1005,10 +1079,12 @@ model PurchasePayment {
   purchase        Purchase         @relation(fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Restrict)
   supplier        Supplier         @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
   supplierInvoice SupplierInvoice? @relation(fields: [tenantId, supplierInvoiceId], references: [tenantId, id], onDelete: Restrict)
+  cashierSession  CashierSession?  @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([tenantId, purchaseId, paidAt(sort: Desc)])
   @@index([tenantId, supplierId])
   @@index([tenantId, supplierInvoiceId])
+  @@index([tenantId, cashierSessionId])
   @@map("purchase_payments")
   @@schema("business")
 }
@@ -1080,18 +1156,20 @@ model Sale {
   saleNumber     String        @map("sale_number") @db.VarChar(64)
   channel        SaleChannel   @default(POS)
   status         SaleStatus    @default(DRAFT)
-  soldAt         DateTime      @map("sold_at") @db.Timestamptz(6)
-  cashierId      String        @map("cashier_id") @db.Uuid
-  discountType   DiscountType? @map("discount_type")
-  discountValue  Decimal?      @map("discount_value") @db.Decimal(18, 2)
-  discountReason String?       @map("discount_reason") @db.Text
-  notes          String?       @db.Text
-  idempotencyKey String?       @map("idempotency_key") @db.VarChar(128)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  soldAt           DateTime      @map("sold_at") @db.Timestamptz(6)
+  cashierId        String        @map("cashier_id") @db.Uuid
+  cashierSessionId String?       @map("cashier_session_id") @db.Uuid
+  discountType     DiscountType? @map("discount_type")
+  discountValue    Decimal?      @map("discount_value") @db.Decimal(18, 2)
+  discountReason   String?       @map("discount_reason") @db.Text
+  notes            String?       @db.Text
+  idempotencyKey   String?       @map("idempotency_key") @db.VarChar(128)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch            Branch                     @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   customer          Customer                   @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  cashierSession    CashierSession?            @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
   items             SaleItem[]
   invoices          Invoice[]
   discountOverrides DiscountOverrideApproval[]
@@ -1100,6 +1178,7 @@ model Sale {
   @@unique([tenantId, saleNumber])
   @@index([tenantId, branchId, status, createdAt(sort: Desc)])
   @@index([tenantId, customerId])
+  @@index([tenantId, cashierSessionId])
   @@map("sales")
   @@schema("business")
 }
@@ -1134,6 +1213,7 @@ model Invoice {
   branchId              String            @map("branch_id") @db.Uuid
   customerId            String            @map("customer_id") @db.Uuid
   saleId                String?           @map("sale_id") @db.Uuid
+  cashierSessionId      String?           @map("cashier_session_id") @db.Uuid
   invoiceNumber         String?           @map("invoice_number") @db.VarChar(64)
   originalInvoiceNumber String?           @map("original_invoice_number") @db.VarChar(64)
   sourceType            InvoiceSourceType @default(LIVE_SALE) @map("source_type")
@@ -1165,6 +1245,7 @@ model Invoice {
   branch            Branch                     @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
   customer          Customer                   @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
   sale              Sale?                      @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+  cashierSession    CashierSession?            @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
   importBatch       ImportBatch?               @relation(fields: [tenantId, importBatchId], references: [tenantId, id], onDelete: Restrict)
   attachment        FileAttachment?            @relation(fields: [tenantId, attachmentId], references: [tenantId, id], onDelete: Restrict)
   items             InvoiceItem[]
@@ -1177,6 +1258,7 @@ model Invoice {
   @@unique([tenantId, id, customerId])
   @@index([tenantId, branchId, status, issuedAt(sort: Desc)])
   @@index([tenantId, customerId, status])
+  @@index([tenantId, cashierSessionId])
   @@map("invoices")
   @@schema("business")
 }
@@ -1263,8 +1345,10 @@ model Payment {
   tenantId          String                @map("tenant_id") @db.Uuid
   branchId          String                @map("branch_id") @db.Uuid
   customerId        String                @map("customer_id") @db.Uuid
+  cashierSessionId  String?               @map("cashier_session_id") @db.Uuid
   paymentNumber     String                @map("payment_number") @db.VarChar(64)
   paymentMethod     CustomerPaymentMethod @map("payment_method")
+  source            PaymentSource         @default(COLLECTION)
   amount            Decimal               @db.Decimal(18, 2)
   unallocatedAmount Decimal               @map("unallocated_amount") @db.Decimal(18, 2)
   status            PaymentStatus         @default(POSTED)
@@ -1280,16 +1364,18 @@ model Payment {
   createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch      Branch              @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  customer    Customer            @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  allocations PaymentAllocation[]
-  receipts    Receipt[]
+  branch         Branch              @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  customer       Customer            @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  cashierSession CashierSession?     @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
+  allocations    PaymentAllocation[]
+  receipts       Receipt[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, customerId])
   @@unique([tenantId, paymentNumber])
   @@index([tenantId, branchId, paidAt(sort: Desc)])
   @@index([tenantId, customerId, status])
+  @@index([tenantId, cashierSessionId])
   @@map("payments")
   @@schema("business")
 }
@@ -1340,30 +1426,34 @@ model Receipt {
 model SalesReturn {
   id                     String               @id @db.Uuid
   tenantId               String               @map("tenant_id") @db.Uuid
-  branchId               String               @map("branch_id") @db.Uuid
-  invoiceId              String               @map("invoice_id") @db.Uuid
-  customerId             String               @map("customer_id") @db.Uuid
-  returnNumber           String               @map("return_number") @db.VarChar(64)
-  reason                 String               @db.Text
-  totalRefundAmount      Decimal              @map("total_refund_amount") @db.Decimal(18, 2)
-  arCreditApplied        Decimal              @default(0) @map("ar_credit_applied") @db.Decimal(18, 2)
-  netSettlementAmount    Decimal              @default(0) @map("net_settlement_amount") @db.Decimal(18, 2)
-  loyaltyRefundDeduction Decimal              @default(0) @map("loyalty_refund_deduction") @db.Decimal(18, 2)
-  settlementType         ReturnSettlementType @map("settlement_type")
-  idempotencyKey         String?              @map("idempotency_key") @db.VarChar(128)
-  createdById            String               @map("created_by_id") @db.Uuid
-  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  branchId               String                 @map("branch_id") @db.Uuid
+  invoiceId              String                 @map("invoice_id") @db.Uuid
+  customerId             String                 @map("customer_id") @db.Uuid
+  cashierSessionId       String?                @map("cashier_session_id") @db.Uuid
+  returnNumber           String                 @map("return_number") @db.VarChar(64)
+  reason                 String                 @db.Text
+  totalRefundAmount      Decimal                @map("total_refund_amount") @db.Decimal(18, 2)
+  arCreditApplied        Decimal                @default(0) @map("ar_credit_applied") @db.Decimal(18, 2)
+  netSettlementAmount    Decimal                @default(0) @map("net_settlement_amount") @db.Decimal(18, 2)
+  loyaltyRefundDeduction Decimal                @default(0) @map("loyalty_refund_deduction") @db.Decimal(18, 2)
+  settlementType         ReturnSettlementType   @map("settlement_type")
+  refundPaymentMethod    CustomerPaymentMethod? @map("refund_payment_method")
+  idempotencyKey         String?                @map("idempotency_key") @db.VarChar(128)
+  createdById            String                 @map("created_by_id") @db.Uuid
+  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  branch   Branch            @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  customer Customer          @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  invoice  Invoice           @relation(fields: [tenantId, invoiceId, customerId], references: [tenantId, id, customerId], onDelete: Restrict)
-  items    SalesReturnItem[]
+  branch         Branch            @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  customer       Customer          @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  invoice        Invoice           @relation(fields: [tenantId, invoiceId, customerId], references: [tenantId, id, customerId], onDelete: Restrict)
+  cashierSession CashierSession?   @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
+  items          SalesReturnItem[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, returnNumber])
   @@index([tenantId, branchId, createdAt(sort: Desc)])
   @@index([tenantId, invoiceId])
   @@index([tenantId, customerId])
+  @@index([tenantId, cashierSessionId])
   @@map("sales_returns")
   @@schema("business")
 }
@@ -1571,33 +1661,273 @@ model ExpenseCategory {
 }
 
 model Expense {
-  id             String        @id @db.Uuid
-  tenantId       String        @map("tenant_id") @db.Uuid
-  branchId       String        @map("branch_id") @db.Uuid
-  categoryId     String        @map("category_id") @db.Uuid
-  expenseNumber  String        @map("expense_number") @db.VarChar(64)
-  status         ExpenseStatus @default(POSTED)
-  amount         Decimal       @db.Decimal(18, 2)
-  incurredAt     DateTime      @map("incurred_at") @db.Timestamptz(6)
-  description    String?       @db.Text
-  attachmentId   String?       @map("attachment_id") @db.Uuid
-  idempotencyKey String?       @map("idempotency_key") @db.VarChar(128)
-  voidedAt       DateTime?     @map("voided_at") @db.Timestamptz(6)
-  voidedById     String?       @map("voided_by_id") @db.Uuid
-  voidReason     String?       @map("void_reason") @db.Text
-  createdById    String        @map("created_by_id") @db.Uuid
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id               String                @id @db.Uuid
+  tenantId         String                @map("tenant_id") @db.Uuid
+  branchId         String                @map("branch_id") @db.Uuid
+  categoryId       String                @map("category_id") @db.Uuid
+  cashierSessionId String?               @map("cashier_session_id") @db.Uuid
+  expenseNumber    String                @map("expense_number") @db.VarChar(64)
+  status           ExpenseStatus         @default(POSTED)
+  paymentMethod    ExpensePaymentMethod? @map("payment_method")
+  amount           Decimal               @db.Decimal(18, 2)
+  incurredAt       DateTime              @map("incurred_at") @db.Timestamptz(6)
+  description      String?               @db.Text
+  attachmentId     String?               @map("attachment_id") @db.Uuid
+  idempotencyKey   String?               @map("idempotency_key") @db.VarChar(128)
+  voidedAt         DateTime?             @map("voided_at") @db.Timestamptz(6)
+  voidedById       String?               @map("voided_by_id") @db.Uuid
+  voidReason       String?               @map("void_reason") @db.Text
+  createdById      String                @map("created_by_id") @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch     Branch          @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  category   ExpenseCategory @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
-  attachment FileAttachment? @relation(fields: [tenantId, attachmentId], references: [tenantId, id], onDelete: Restrict)
+  branch         Branch          @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  category       ExpenseCategory @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  attachment     FileAttachment? @relation(fields: [tenantId, attachmentId], references: [tenantId, id], onDelete: Restrict)
+  cashierSession CashierSession? @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, expenseNumber])
   @@index([tenantId, branchId, incurredAt(sort: Desc)])
   @@index([tenantId, categoryId, incurredAt(sort: Desc)])
   @@index([tenantId, status, incurredAt(sort: Desc)])
+  @@index([tenantId, cashierSessionId])
   @@map("expenses")
+  @@schema("business")
+}
+
+// =============================================================================
+// Phase 2A: POS Terminals, Staff PINs, Cash Float, Cashier Sessions & Approvals
+// =============================================================================
+
+model CashDenomination {
+  id           String   @id @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  currencyCode String   @map("currency_code") @db.VarChar(8)
+  value        Decimal  @db.Decimal(18, 2)
+  isActive     Boolean  @default(true) @map("is_active")
+  sortOrder    Int      @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, currencyCode, value])
+  @@index([tenantId, currencyCode, isActive])
+  @@map("cash_denominations")
+  @@schema("business")
+}
+
+model CashDrawer {
+  id        String   @id @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  code      String   @db.VarChar(32)
+  name      String   @db.VarChar(120)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch          Branch           @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  posTerminals    PosTerminal[]
+  cashierSessions CashierSession[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, branchId, code])
+  @@index([tenantId, branchId, isActive])
+  @@map("cash_drawers")
+  @@schema("business")
+}
+
+model PosTerminal {
+  id              String    @id @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  cashDrawerId    String    @map("cash_drawer_id") @db.Uuid
+  name            String    @db.VarChar(120)
+  deviceTokenHash String    @unique @map("device_token_hash") @db.VarChar(64)
+  isActive        Boolean   @default(true) @map("is_active")
+  registeredById  String    @map("registered_by_id") @db.Uuid
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedById     String?   @map("revoked_by_id") @db.Uuid
+  lastSeenAt      DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch          Branch           @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  cashDrawer      CashDrawer       @relation(fields: [tenantId, cashDrawerId], references: [tenantId, id], onDelete: Restrict)
+  cashierSessions CashierSession[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, branchId, isActive])
+  @@map("pos_terminals")
+  @@schema("business")
+}
+
+model StaffPosCredential {
+  id             String    @id @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  membershipId   String    @map("membership_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  pinHash        String    @map("pin_hash") @db.Text
+  pinSetAt       DateTime  @map("pin_set_at") @db.Timestamptz(6)
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedUntil    DateTime? @map("locked_until") @db.Timestamptz(6)
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, membershipId])
+  @@index([tenantId, userId])
+  @@index([tenantId, isActive])
+  @@map("staff_pos_credentials")
+  @@schema("business")
+}
+
+/// Note: Partial unique indexes enforcing one OPEN session per drawer
+/// (`cashier_sessions_one_open_per_drawer_idx`) and one OPEN session per
+/// cashier+branch (`cashier_sessions_one_open_per_cashier_branch_idx`) are
+/// maintained via raw SQL in migration `0004_pos_terminals_pins_cash_sessions`.
+model CashierSession {
+  id                    String               @id @db.Uuid
+  tenantId              String               @map("tenant_id") @db.Uuid
+  branchId              String               @map("branch_id") @db.Uuid
+  cashDrawerId          String               @map("cash_drawer_id") @db.Uuid
+  posTerminalId         String?              @map("pos_terminal_id") @db.Uuid
+  sessionNumber         String               @map("session_number") @db.VarChar(64)
+  businessDate          DateTime             @map("business_date") @db.Date
+  status                CashierSessionStatus @default(OPEN)
+  cashierUserId         String               @map("cashier_user_id") @db.Uuid
+  cashierMembershipId   String               @map("cashier_membership_id") @db.Uuid
+  openedAt              DateTime             @map("opened_at") @db.Timestamptz(6)
+  openingCountId        String?              @map("opening_count_id") @db.Uuid
+  openingFloat          Decimal              @map("opening_float") @db.Decimal(18, 2)
+  handoverFromSessionId String?              @map("handover_from_session_id") @db.Uuid
+  handoverDifference    Decimal?             @map("handover_difference") @db.Decimal(18, 2)
+  handoverNote          String?              @map("handover_note") @db.Text
+  closeReason           CashierCloseReason?  @map("close_reason")
+  closedAt              DateTime?            @map("closed_at") @db.Timestamptz(6)
+  closedById            String?              @map("closed_by_id") @db.Uuid
+  closingCountId        String?              @map("closing_count_id") @db.Uuid
+  expectedClosingCash   Decimal?             @map("expected_closing_cash") @db.Decimal(18, 2)
+  actualClosingCash     Decimal?             @map("actual_closing_cash") @db.Decimal(18, 2)
+  cashVariance          Decimal?             @map("cash_variance") @db.Decimal(18, 2)
+  varianceReason        String?              @map("variance_reason") @db.Text
+  reviewedAt            DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  reviewedById          String?              @map("reviewed_by_id") @db.Uuid
+  reviewNotes           String?              @map("review_notes") @db.Text
+  version               Int                  @default(1)
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch              Branch            @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  cashDrawer          CashDrawer        @relation(fields: [tenantId, cashDrawerId], references: [tenantId, id], onDelete: Restrict)
+  posTerminal         PosTerminal?      @relation(fields: [tenantId, posTerminalId], references: [tenantId, id], onDelete: Restrict)
+  handoverFromSession CashierSession?   @relation("CashierSessionHandover", fields: [tenantId, handoverFromSessionId], references: [tenantId, id], onDelete: Restrict)
+  handoverToSessions  CashierSession[]  @relation("CashierSessionHandover")
+  counts              CashCount[]
+  movements           CashMovement[]
+  sales               Sale[]
+  invoices            Invoice[]
+  payments            Payment[]
+  salesReturns        SalesReturn[]
+  expenses            Expense[]
+  purchasePayments    PurchasePayment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, sessionNumber])
+  @@index([tenantId, branchId, businessDate, status])
+  @@index([tenantId, cashDrawerId, status])
+  @@index([tenantId, cashierUserId, status])
+  @@map("cashier_sessions")
+  @@schema("business")
+}
+
+model CashCount {
+  id               String        @id @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  cashierSessionId String        @map("cashier_session_id") @db.Uuid
+  countType        CashCountType @map("count_type")
+  currencyCode     String        @map("currency_code") @db.VarChar(8)
+  totalAmount      Decimal       @map("total_amount") @db.Decimal(18, 2)
+  countedById      String        @map("counted_by_id") @db.Uuid
+  countedAt        DateTime      @map("counted_at") @db.Timestamptz(6)
+  notes            String?       @db.Text
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  cashierSession CashierSession  @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
+  lines          CashCountLine[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, cashierSessionId, countType])
+  @@map("cash_counts")
+  @@schema("business")
+}
+
+model CashCountLine {
+  id                String  @id @db.Uuid
+  tenantId          String  @map("tenant_id") @db.Uuid
+  cashCountId       String  @map("cash_count_id") @db.Uuid
+  denominationValue Decimal @map("denomination_value") @db.Decimal(18, 2)
+  quantity          Int
+  lineTotal         Decimal @map("line_total") @db.Decimal(18, 2)
+
+  cashCount CashCount @relation(fields: [tenantId, cashCountId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, cashCountId])
+  @@map("cash_count_lines")
+  @@schema("business")
+}
+
+model CashMovement {
+  id               String           @id @db.Uuid
+  tenantId         String           @map("tenant_id") @db.Uuid
+  branchId         String           @map("branch_id") @db.Uuid
+  cashierSessionId String           @map("cashier_session_id") @db.Uuid
+  movementType     CashMovementType @map("movement_type")
+  direction        CashDirection
+  amount           Decimal          @db.Decimal(18, 2)
+  sourceType       String           @map("source_type") @db.VarChar(48)
+  sourceId         String           @map("source_id") @db.Uuid
+  reason           String?          @db.Text
+  actorId          String           @map("actor_id") @db.Uuid
+  approvedById     String?          @map("approved_by_id") @db.Uuid
+  occurredAt       DateTime         @map("occurred_at") @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch         Branch         @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  cashierSession CashierSession @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, sourceType, sourceId, movementType])
+  @@index([tenantId, cashierSessionId, occurredAt(sort: Desc)])
+  @@index([tenantId, branchId, occurredAt(sort: Desc)])
+  @@map("cash_movements")
+  @@schema("business")
+}
+
+model ManagerApproval {
+  id                 String    @id @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  branchId           String    @map("branch_id") @db.Uuid
+  action             String    @db.VarChar(48)
+  bindingHash        String    @map("binding_hash") @db.VarChar(64)
+  tokenHash          String    @unique @map("token_hash") @db.VarChar(64)
+  reason             String    @db.Text
+  requestedById      String    @map("requested_by_id") @db.Uuid
+  approvedById       String    @map("approved_by_id") @db.Uuid
+  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt         DateTime? @map("consumed_at") @db.Timestamptz(6)
+  consumedEntityType String?   @map("consumed_entity_type") @db.VarChar(48)
+  consumedEntityId   String?   @map("consumed_entity_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, expiresAt])
+  @@index([tenantId, branchId, createdAt(sort: Desc)])
+  @@map("manager_approvals")
   @@schema("business")
 }

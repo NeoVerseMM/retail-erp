@@ -4,6 +4,7 @@ import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-o
 import type { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   ExpenseCategoryRecord,
+  ExpensePaymentMethodValue,
   ExpenseRecord,
   ExpenseRepositoryPort,
   ExpenseSortField,
@@ -41,6 +42,8 @@ interface JoinedExpenseRow {
   categoryId: string;
   expenseNumber: string;
   status: ExpenseStatusValue;
+  paymentMethod: ExpensePaymentMethodValue | null;
+  cashierSessionId: string | null;
   amount: { toFixed(digits?: number): string };
   incurredAt: Date;
   description: string | null;
@@ -74,6 +77,8 @@ function mapExpense(row: JoinedExpenseRow): ExpenseRecord {
     categoryName: row.category.name,
     expenseNumber: row.expenseNumber,
     status: row.status,
+    paymentMethod: row.paymentMethod,
+    cashierSessionId: row.cashierSessionId,
     amount: roundMoney(row.amount.toFixed(2), 2),
     incurredAt: row.incurredAt,
     description: row.description,
@@ -310,6 +315,8 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
     readonly branchId: string;
     readonly categoryId: string;
     readonly expenseNumber: string;
+    readonly paymentMethod: ExpensePaymentMethodValue;
+    readonly cashierSessionId: string | null;
     readonly amount: string;
     readonly incurredAt: Date;
     readonly description: string | null;
@@ -326,6 +333,8 @@ export class PrismaExpenseRepository implements ExpenseRepositoryPort {
         categoryId: input.categoryId,
         expenseNumber: input.expenseNumber,
         status: "POSTED",
+        paymentMethod: input.paymentMethod,
+        cashierSessionId: input.cashierSessionId,
         amount: input.amount,
         incurredAt: input.incurredAt,
         description: input.description,

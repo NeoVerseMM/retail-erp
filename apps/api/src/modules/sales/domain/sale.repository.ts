@@ -88,6 +88,7 @@ export interface SaleRepositoryPort {
     readonly status: SaleStatusValue;
     readonly soldAt: Date;
     readonly cashierId: string;
+    readonly cashierSessionId?: string | null;
     readonly discountType: DiscountTypeValue | null;
     readonly discountValue: string | null;
     readonly discountReason: string | null;
@@ -112,6 +113,7 @@ export interface SaleRepositoryPort {
     readonly channel?: SaleChannelValue;
     readonly status: SaleStatusValue;
     readonly soldAt?: Date;
+    readonly cashierSessionId?: string | null;
     readonly discountType: DiscountTypeValue | null;
     readonly discountValue: string | null;
     readonly discountReason: string | null;

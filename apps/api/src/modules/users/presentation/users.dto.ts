@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -353,4 +354,32 @@ export class ChangePasswordResponseDto {
 
   @ApiProperty({ example: 1 })
   readonly revokedOtherSessionsCount!: number;
+}
+
+export class SetMyPosPinDto {
+  @ApiProperty({ minLength: 1, maxLength: 128 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  readonly currentPassword!: string;
+
+  @ApiProperty({ minLength: 4, maxLength: 8, example: "4829" })
+  @IsString()
+  @Matches(/^\d{4,8}$/, { message: "pin must be 4 to 8 digits." })
+  readonly pin!: string;
+}
+
+export class AdminSetPosPinDto {
+  @ApiProperty({ minLength: 4, maxLength: 8, example: "4829" })
+  @IsString()
+  @Matches(/^\d{4,8}$/, { message: "pin must be 4 to 8 digits." })
+  readonly pin!: string;
+}
+
+export class PosPinStatusResponseDto {
+  @ApiProperty({ format: "uuid" })
+  readonly membershipId!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly pinSetAt!: string;
 }

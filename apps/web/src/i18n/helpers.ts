@@ -23,6 +23,8 @@ const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }
   UAT: { EN: "UAT Sandbox", MY: "UAT စမ်းသပ်ခန်း" },
   DEMO: { EN: "Demo Data", MY: "နမူနာဒေတာ (Demo)" },
   CASH: { EN: "Cash", MY: "ငွေသား" },
+  MMQR: { EN: "MMQR", MY: "MMQR" },
+  KPAY: { EN: "KBZPay (KPay)", MY: "KBZPay (KPay)" },
   BANK_TRANSFER: { EN: "KBZPay / WavePay / Bank Transfer", MY: "KBZPay / WavePay / ဘဏ်လွှဲ" },
   CARD: { EN: "Card", MY: "ဘဏ်ကတ်" },
   CREDIT_NOTE: { EN: "Shop Credit / Store Credit", MY: "ဆိုင်ခရက်ဒစ် (စာရင်းမှတ်)" },

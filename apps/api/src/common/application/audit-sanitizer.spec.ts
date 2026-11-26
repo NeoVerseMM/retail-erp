@@ -16,6 +16,11 @@ describe("sanitizeAuditObject", () => {
       api_key: "key",
       private_key: "priv",
       overridePin: "1234",
+      pin: "4829",
+      pin_hash: "argon2hash",
+      approverPin: "9173",
+      deviceToken: "devtok",
+      shippingAddress: "Yangon",
       nested: {
         authorizationHeader: "Bearer xyz",
         slug: "pilot-electronics",
@@ -35,6 +40,11 @@ describe("sanitizeAuditObject", () => {
       api_key: "[REDACTED]",
       private_key: "[REDACTED]",
       overridePin: "[REDACTED]",
+      pin: "[REDACTED]",
+      pin_hash: "[REDACTED]",
+      approverPin: "[REDACTED]",
+      deviceToken: "[REDACTED]",
+      shippingAddress: "Yangon",
       nested: {
         authorizationHeader: "[REDACTED]",
         slug: "pilot-electronics",

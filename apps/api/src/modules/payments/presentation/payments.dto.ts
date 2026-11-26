@@ -28,6 +28,8 @@ const DECIMAL_PATTERN = MONEY_INPUT_PATTERN;
 
 export const CUSTOMER_PAYMENT_METHODS: readonly CustomerPaymentMethodValue[] = [
   "CASH",
+  "MMQR",
+  "KPAY",
   "BANK_TRANSFER",
   "CARD",
   "CREDIT_NOTE",

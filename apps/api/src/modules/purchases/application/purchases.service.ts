@@ -26,6 +26,7 @@ import {
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
 import {
   calculatePaymentUpdate,
@@ -168,6 +169,7 @@ export interface SerializedPurchaseDetail {
     readonly supplierId: string;
     readonly supplierInvoiceId: string | null;
     readonly paymentMethod: SupplierPaymentMethodValue;
+    readonly cashierSessionId: string | null;
     readonly amount: string;
     readonly paidAt: string;
     readonly referenceNo: string | null;
@@ -244,6 +246,7 @@ export function serializePurchaseDetail(detail: PurchaseDetailRecord): Serialize
       supplierId: payment.supplierId,
       supplierInvoiceId: payment.supplierInvoiceId,
       paymentMethod: payment.paymentMethod,
+      cashierSessionId: payment.cashierSessionId,
       amount: payment.amount,
       paidAt: payment.paidAt.toISOString(),
       referenceNo: payment.referenceNo,
@@ -264,6 +267,7 @@ export class PurchasesService {
     @Inject(IDEMPOTENCY_PORT) private readonly idempotencyPort: IdempotencyPort,
     private readonly inventoryFacade: InventoryFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
+    private readonly cashFacade: CashManagementFacade,
   ) {}
 
   async listPurchases(
@@ -679,6 +683,14 @@ export class PurchasesService {
           const paymentUpdate = calculatePaymentUpdate(locked, input.amount);
           const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
           const paymentId = uuidv7();
+          const cashierSessionId =
+            input.paymentMethod === "CASH"
+              ? (
+                  await this.cashFacade.resolveCashContextInCurrentTx(principal, locked.branchId, {
+                    mustBeInDrawer: false,
+                  })
+                ).cashierSessionId
+              : null;
 
           const updated = await this.purchaseRepo.createPaymentAndUpdateBalance({
             paymentId,
@@ -687,6 +699,7 @@ export class PurchasesService {
             supplierId: locked.supplierId,
             supplierInvoiceId: cleanInvoiceId,
             paymentMethod: input.paymentMethod,
+            cashierSessionId,
             amount: paymentUpdate.normalizedAmount,
             paidAt,
             referenceNo: input.referenceNo?.trim() ? input.referenceNo.trim() : null,
@@ -697,6 +710,19 @@ export class PurchasesService {
             nextOutstandingAmount: paymentUpdate.nextOutstandingAmount,
             supplierInvoiceUpdate,
           });
+
+          if (cashierSessionId) {
+            await this.cashFacade.postCashMovementInCurrentTx(principal, {
+              cashierSessionId,
+              branchId: locked.branchId,
+              movementType: "SUPPLIER_PAYMENT",
+              amount: paymentUpdate.normalizedAmount,
+              sourceType: "PURCHASE_PAYMENT",
+              sourceId: paymentId,
+              occurredAt: paidAt,
+              reason: input.notes?.trim() || null,
+            });
+          }
 
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,

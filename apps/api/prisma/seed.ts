@@ -14,11 +14,10 @@ import {
   PrismaClient as BusinessPrismaClient,
 } from "../src/generated/prisma-business/client.js";
 import {
-  CORE_PERMISSION_CATALOG,
   DEFAULT_SEQUENCE_TEMPLATES,
   DEFAULT_UNIT_TEMPLATES,
-  SYSTEM_ROLE_TEMPLATES,
 } from "../src/common/domain/rbac-catalog.js";
+import { syncTenantRbacOnTx } from "../src/modules/roles/application/rbac-catalog-sync.service.js";
 import {
   isLocalEnvAutoLoadAllowed,
   resolveSeedRuntimeConfig,
@@ -430,63 +429,35 @@ async function seedDuwunStarWorkspaceBase(
         },
       });
 
-      const permissionMap = new Map<string, string>();
-      for (const perm of CORE_PERMISSION_CATALOG) {
-        const row = await tx.permission.upsert({
-          where: { tenantId_code: { tenantId: tenant.id, code: perm.code } },
-          update: { module: perm.module, description: perm.description },
-          create: {
-            id: uuidv7(),
+      await tx.cashDrawer.upsert({
+        where: {
+          tenantId_branchId_code: {
             tenantId: tenant.id,
-            code: perm.code,
-            module: perm.module,
-            description: perm.description,
+            branchId: mainBranch.id,
+            code: "MAIN-DRAWER",
           },
-        });
-        permissionMap.set(perm.code, row.id);
-      }
+        },
+        update: {
+          name: "Main Counter Cash Drawer",
+          isActive: true,
+        },
+        create: {
+          id: uuidv7(),
+          tenantId: tenant.id,
+          branchId: mainBranch.id,
+          code: "MAIN-DRAWER",
+          name: "Main Counter Cash Drawer",
+          isActive: true,
+        },
+      });
 
-      const roleIdMap = new Map<string, string>();
-      for (const roleTpl of SYSTEM_ROLE_TEMPLATES) {
-        const role = await tx.role.upsert({
-          where: { tenantId_name: { tenantId: tenant.id, name: roleTpl.name } },
-          update: {
-            description: roleTpl.description,
-            maxDiscountPercent: roleTpl.maxDiscountPercent,
-            isSystem: true,
-          },
-          create: {
-            id: uuidv7(),
-            tenantId: tenant.id,
-            name: roleTpl.name,
-            description: roleTpl.description,
-            maxDiscountPercent: roleTpl.maxDiscountPercent,
-            isSystem: true,
-          },
-        });
-        roleIdMap.set(roleTpl.name, role.id);
+      await syncTenantRbacOnTx(tx, tenant.id);
 
-        for (const permCode of roleTpl.permissionCodes) {
-          const permId = permissionMap.get(permCode);
-          if (!permId) continue;
-          await tx.rolePermission.upsert({
-            where: {
-              tenantId_roleId_permissionId: {
-                tenantId: tenant.id,
-                roleId: role.id,
-                permissionId: permId,
-              },
-            },
-            update: {},
-            create: {
-              id: uuidv7(),
-              tenantId: tenant.id,
-              roleId: role.id,
-              permissionId: permId,
-            },
-          });
-        }
-      }
+      const syncedRoles = await tx.role.findMany({
+        where: { tenantId: tenant.id, isSystem: true },
+        select: { id: true, name: true },
+      });
+      const roleIdMap = new Map<string, string>(syncedRoles.map((r) => [r.name, r.id]));
 
       const roleAssignments: Array<{ membershipId: string; roleName: string }> = [
         { membershipId: adminMembership.id, roleName: "Owner" },
@@ -2067,66 +2038,8 @@ async function main(): Promise<void> {
             },
           });
 
-          const permissionMap = new Map<string, string>();
-          for (const perm of CORE_PERMISSION_CATALOG) {
-            const row = await tx.permission.upsert({
-              where: { tenantId_code: { tenantId: pilotTenant.id, code: perm.code } },
-              update: { module: perm.module, description: perm.description },
-              create: {
-                id: uuidv7(),
-                tenantId: pilotTenant.id,
-                code: perm.code,
-                module: perm.module,
-                description: perm.description,
-              },
-            });
-            permissionMap.set(perm.code, row.id);
-          }
-
-          let ownerRoleId: string | undefined;
-          for (const roleTpl of SYSTEM_ROLE_TEMPLATES) {
-            const role = await tx.role.upsert({
-              where: { tenantId_name: { tenantId: pilotTenant.id, name: roleTpl.name } },
-              update: {
-                description: roleTpl.description,
-                maxDiscountPercent: roleTpl.maxDiscountPercent,
-                isSystem: true,
-              },
-              create: {
-                id: uuidv7(),
-                tenantId: pilotTenant.id,
-                name: roleTpl.name,
-                description: roleTpl.description,
-                maxDiscountPercent: roleTpl.maxDiscountPercent,
-                isSystem: true,
-              },
-            });
-
-            if (roleTpl.name === "Owner") {
-              ownerRoleId = role.id;
-            }
-
-            for (const permCode of roleTpl.permissionCodes) {
-              const permId = permissionMap.get(permCode);
-              if (!permId) continue;
-              await tx.rolePermission.upsert({
-                where: {
-                  tenantId_roleId_permissionId: {
-                    tenantId: pilotTenant.id,
-                    roleId: role.id,
-                    permissionId: permId,
-                  },
-                },
-                update: {},
-                create: {
-                  id: uuidv7(),
-                  tenantId: pilotTenant.id,
-                  roleId: role.id,
-                  permissionId: permId,
-                },
-              });
-            }
-          }
+          const syncResult = await syncTenantRbacOnTx(tx, pilotTenant.id);
+          const ownerRoleId = syncResult.ownerRoleId ?? undefined;
 
           if (ownerRoleId) {
             const existingAssignment = await tx.membershipRoleAssignment.findFirst({

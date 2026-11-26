@@ -4,15 +4,14 @@ import { v7 as uuidv7 } from "uuid";
 import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
 import { ConflictDomainError, NotFoundDomainError } from "../../../common/domain/domain-error.js";
 import {
-  CORE_PERMISSION_CATALOG,
   DEFAULT_SEQUENCE_TEMPLATES,
   DEFAULT_UNIT_TEMPLATES,
-  SYSTEM_ROLE_TEMPLATES,
 } from "../../../common/domain/rbac-catalog.js";
 import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
 import { Prisma as PlatformPrisma } from "../../../generated/prisma-platform/client.js";
+import { RbacCatalogSyncService } from "../../roles/application/rbac-catalog-sync.service.js";
 import type {
   AssignSubscriptionInput,
   CreatePlanInput,
@@ -101,6 +100,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
     private readonly unitOfWork: PrismaUnitOfWork,
     private readonly tenantConnectionManager: TenantConnectionManager,
     private readonly configService: ConfigService,
+    private readonly rbacCatalogSync: RbacCatalogSyncService,
   ) {}
 
   async listTenants(filter: ListPlatformTenantsFilter): Promise<{
@@ -338,48 +338,10 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
             },
           });
 
-          const permissionIdByCode = new Map<string, string>();
-          for (const perm of CORE_PERMISSION_CATALOG) {
-            const permRow = await tx.permission.create({
-              data: {
-                id: uuidv7(),
-                tenantId: provisionedPlatform.tenantId,
-                code: perm.code,
-                module: perm.module,
-                description: perm.description,
-              },
-            });
-            permissionIdByCode.set(perm.code, permRow.id);
-          }
-
-          let ownerRoleId: string | undefined;
-          for (const roleTpl of SYSTEM_ROLE_TEMPLATES) {
-            const roleRow = await tx.role.create({
-              data: {
-                id: uuidv7(),
-                tenantId: provisionedPlatform.tenantId,
-                name: roleTpl.name,
-                description: roleTpl.description,
-                maxDiscountPercent: roleTpl.maxDiscountPercent,
-                isSystem: true,
-              },
-            });
-            if (roleTpl.name === "Owner") {
-              ownerRoleId = roleRow.id;
-            }
-            for (const code of roleTpl.permissionCodes) {
-              const permissionId = permissionIdByCode.get(code);
-              if (!permissionId) continue;
-              await tx.rolePermission.create({
-                data: {
-                  id: uuidv7(),
-                  tenantId: provisionedPlatform.tenantId,
-                  roleId: roleRow.id,
-                  permissionId,
-                },
-              });
-            }
-          }
+          const syncResult = await this.rbacCatalogSync.syncTenantRbacInCurrentTx(
+            provisionedPlatform.tenantId,
+          );
+          const ownerRoleId = syncResult.ownerRoleId;
 
           if (ownerRoleId) {
             await tx.membershipRoleAssignment.create({

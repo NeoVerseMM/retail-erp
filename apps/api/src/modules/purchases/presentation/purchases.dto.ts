@@ -43,6 +43,8 @@ const SUPPLIER_INVOICE_STATUSES: readonly SupplierInvoiceStatusValue[] = [
 
 const PAYMENT_METHODS: readonly SupplierPaymentMethodValue[] = [
   "CASH",
+  "MMQR",
+  "KPAY",
   "BANK_TRANSFER",
   "CARD",
   "OTHER",
@@ -284,6 +286,9 @@ export class PurchasePaymentDto {
 
   @ApiProperty({ enum: PAYMENT_METHODS })
   readonly paymentMethod!: SupplierPaymentMethodValue;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly cashierSessionId!: string | null;
 
   @ApiProperty({ example: "50000.00" })
   readonly amount!: string;

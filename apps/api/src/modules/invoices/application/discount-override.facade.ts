@@ -13,6 +13,7 @@ import {
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
 import {
   type ComputedCartResult,
   type InvoiceDiscountInput,
@@ -43,6 +44,7 @@ export class DiscountOverrideFacade {
     @Inject(INVOICE_REPOSITORY_PORT) private readonly invoiceRepo: InvoiceRepositoryPort,
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogsFacade: AuditLogsFacade,
+    private readonly posAccessFacade: PosAccessFacade,
   ) {}
 
   async issueOverrideTokenInCurrentTx(
@@ -61,6 +63,8 @@ export class DiscountOverrideFacade {
       readonly reason: string;
       readonly approverEmail?: string;
       readonly approverPassword?: string;
+      readonly approverMembershipId?: string;
+      readonly approverPin?: string;
     },
   ): Promise<IssuedDiscountOverrideResult> {
     if (input.saleId) {
@@ -130,59 +134,89 @@ export class DiscountOverrideFacade {
       callerAuthz.permissions.includes("sales.discount.override") &&
       compareDecimal(callerAuthz.maxDiscountPercent, computed.effectiveDiscountPercent) >= 0;
 
-    if (input.approverEmail || input.approverPassword || !callerCanSelfIssue) {
-      if (!input.approverEmail || !input.approverPassword) {
-        throw new ForbiddenDomainError(
-          "Manager credentials (approverEmail and approverPassword) are required to authorize this discount override.",
-          "APPROVER_CREDENTIALS_REQUIRED",
+    if (
+      input.approverEmail ||
+      input.approverPassword ||
+      input.approverMembershipId ||
+      input.approverPin ||
+      !callerCanSelfIssue
+    ) {
+      let approverUserId: string;
+      let approverMembershipId: string;
+      let approverFullName: string;
+
+      if (input.approverMembershipId || input.approverPin) {
+        if (!input.approverMembershipId || !input.approverPin) {
+          throw new ForbiddenDomainError(
+            "Manager PIN credentials (approverMembershipId and approverPin) are required to authorize this discount override.",
+            "APPROVER_CREDENTIALS_REQUIRED",
+          );
+        }
+        const verified = await this.posAccessFacade.verifyPinForMembershipInCurrentTx(
+          principal.tenantId,
+          input.approverMembershipId,
+          input.approverPin,
         );
+        approverUserId = verified.userId;
+        approverMembershipId = verified.membershipId;
+        approverFullName = verified.fullName;
+      } else {
+        if (!input.approverEmail || !input.approverPassword) {
+          throw new ForbiddenDomainError(
+            "Manager credentials (approverEmail and approverPassword, or approverMembershipId and approverPin) are required to authorize this discount override.",
+            "APPROVER_CREDENTIALS_REQUIRED",
+          );
+        }
+
+        const approverEmail = input.approverEmail.trim().toLowerCase();
+        const candidate = await this.invoiceRepo.findApproverCandidateByEmail(
+          approverEmail,
+          principal.tenantId,
+        );
+
+        if (
+          !candidate ||
+          !candidate.isUserActive ||
+          !candidate.membershipId ||
+          candidate.membershipStatus !== "ACTIVE"
+        ) {
+          throw new UnauthorizedDomainError(
+            "Invalid manager approver credentials.",
+            "INVALID_APPROVER_CREDENTIALS",
+          );
+        }
+
+        if (candidate.lockedUntil && candidate.lockedUntil.getTime() > Date.now()) {
+          throw new AccountLockedDomainError(
+            "Approver account is temporarily locked due to repeated failed attempts.",
+          );
+        }
+
+        const validSecret = await this.passwordHasher.verifySecret(
+          candidate.passwordHash,
+          input.approverPassword,
+        );
+        if (!validSecret) {
+          await this.invoiceRepo.recordApproverFailedLogin(
+            candidate.userId,
+            MAX_APPROVER_FAILED_ATTEMPTS,
+            APPROVER_LOCKOUT_MINUTES,
+          );
+          throw new UnauthorizedDomainError(
+            "Invalid manager approver credentials.",
+            "INVALID_APPROVER_CREDENTIALS",
+          );
+        }
+
+        await this.invoiceRepo.resetApproverFailedLogin(candidate.userId);
+        approverUserId = candidate.userId;
+        approverMembershipId = candidate.membershipId;
+        approverFullName = candidate.fullName;
       }
-
-      const approverEmail = input.approverEmail.trim().toLowerCase();
-      const candidate = await this.invoiceRepo.findApproverCandidateByEmail(
-        approverEmail,
-        principal.tenantId,
-      );
-
-      if (
-        !candidate ||
-        !candidate.isUserActive ||
-        !candidate.membershipId ||
-        candidate.membershipStatus !== "ACTIVE"
-      ) {
-        throw new UnauthorizedDomainError(
-          "Invalid manager approver credentials.",
-          "INVALID_APPROVER_CREDENTIALS",
-        );
-      }
-
-      if (candidate.lockedUntil && candidate.lockedUntil.getTime() > Date.now()) {
-        throw new AccountLockedDomainError(
-          "Approver account is temporarily locked due to repeated failed attempts.",
-        );
-      }
-
-      const validSecret = await this.passwordHasher.verifySecret(
-        candidate.passwordHash,
-        input.approverPassword,
-      );
-      if (!validSecret) {
-        await this.invoiceRepo.recordApproverFailedLogin(
-          candidate.userId,
-          MAX_APPROVER_FAILED_ATTEMPTS,
-          APPROVER_LOCKOUT_MINUTES,
-        );
-        throw new UnauthorizedDomainError(
-          "Invalid manager approver credentials.",
-          "INVALID_APPROVER_CREDENTIALS",
-        );
-      }
-
-      await this.invoiceRepo.resetApproverFailedLogin(candidate.userId);
 
       const approverAuthz = await this.invoiceRepo.getStaffBranchAuthz(
         principal.tenantId,
-        candidate.membershipId,
+        approverMembershipId,
         input.branchId,
       );
       if (!approverAuthz.hasBranchAccess) {
@@ -204,8 +238,8 @@ export class DiscountOverrideFacade {
         );
       }
 
-      approvedById = candidate.userId;
-      approvedByName = candidate.fullName;
+      approvedById = approverUserId;
+      approvedByName = approverFullName;
     } else {
       approvedById = principal.actorId;
       approvedByName = "Self-Authorized Manager";

@@ -1,7 +1,8 @@
 import type { LockedPurchaseState, LockedSupplierInvoiceState } from "./purchase-calculator.js";
 
 export type PurchaseStatusValue = "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
-export type SupplierPaymentMethodValue = "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
+export type SupplierPaymentMethodValue =
+  "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
 export type SupplierInvoiceStatusValue = "OPEN" | "PARTIALLY_PAID" | "PAID" | "VOIDED";
 
 export interface PurchaseItemDetailRecord {
@@ -29,6 +30,7 @@ export interface PurchasePaymentRecord {
   readonly supplierId: string;
   readonly supplierInvoiceId: string | null;
   readonly paymentMethod: SupplierPaymentMethodValue;
+  readonly cashierSessionId: string | null;
   readonly amount: string;
   readonly paidAt: Date;
   readonly referenceNo: string | null;
@@ -301,6 +303,7 @@ export interface PurchaseRepositoryPort {
     readonly supplierId: string;
     readonly supplierInvoiceId: string | null;
     readonly paymentMethod: SupplierPaymentMethodValue;
+    readonly cashierSessionId: string | null;
     readonly amount: string;
     readonly paidAt: Date;
     readonly referenceNo: string | null;

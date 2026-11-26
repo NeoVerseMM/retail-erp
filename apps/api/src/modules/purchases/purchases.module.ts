@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
+import { CashManagementModule } from "../cash-management/cash-management.module.js";
 import { InventoryModule } from "../inventory/inventory.module.js";
 import { PurchasesService } from "./application/purchases.service.js";
 import { PURCHASE_REPOSITORY_PORT } from "./domain/purchase.repository.js";
@@ -9,7 +10,7 @@ import { PurchasesController } from "./presentation/purchases.controller.js";
 import { SupplierInvoicesController } from "./presentation/supplier-invoices.controller.js";
 
 @Module({
-  imports: [AuditLogsModule, InventoryModule],
+  imports: [AuditLogsModule, InventoryModule, CashManagementModule],
   controllers: [PurchasesController, GoodsReceiptsController, SupplierInvoicesController],
   providers: [
     PrismaPurchaseRepository,

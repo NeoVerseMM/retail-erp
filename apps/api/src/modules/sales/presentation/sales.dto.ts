@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -80,6 +81,17 @@ export class RequestDiscountOverrideDto extends CalculateSalesCartDto {
   @MinLength(8)
   @MaxLength(128)
   readonly approverPassword?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly approverMembershipId?: string;
+
+  @ApiPropertyOptional({ example: "2580" })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4,8}$/, { message: "approverPin must be 4 to 8 digits." })
+  readonly approverPin?: string;
 }
 
 export class CreateDraftSaleDto {

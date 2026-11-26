@@ -9,7 +9,11 @@ export type NumberSequenceEntityType =
   | "PURCHASE_RETURN"
   | "RETURN"
   | "ADJUSTMENT"
-  | "EXPENSE";
+  | "EXPENSE"
+  | "CASHIER_SESSION"
+  | "DAILY_CLOSING"
+  | "STOCK_COUNT"
+  | "SUPPLIER_PAYMENT";
 
 export interface NumberSequencePort {
   nextSequenceNumber(

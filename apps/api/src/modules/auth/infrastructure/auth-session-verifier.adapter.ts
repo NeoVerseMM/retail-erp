@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import type {
   AuthSessionVerifierPort,
   JwtClaimsPayload,
@@ -7,12 +7,17 @@ import {
   ForbiddenDomainError,
   UnauthorizedDomainError,
 } from "../../../common/domain/domain-error.js";
+import { POS_PIN_ALLOWED_PERMISSION_SET } from "../../../common/domain/rbac-catalog.js";
 import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
+import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
 import { AUTH_REPOSITORY_PORT, type AuthRepositoryPort } from "../domain/auth.repository.js";
 
 @Injectable()
 export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
-  constructor(@Inject(AUTH_REPOSITORY_PORT) private readonly authRepo: AuthRepositoryPort) {}
+  constructor(
+    @Inject(AUTH_REPOSITORY_PORT) private readonly authRepo: AuthRepositoryPort,
+    @Optional() private readonly posAccessFacade?: PosAccessFacade,
+  ) {}
 
   async resolveLivePrincipal(
     claims: JwtClaimsPayload,
@@ -111,12 +116,48 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       requestId,
     );
 
+    if (claims.sessionKind === "POS_PIN") {
+      if (!claims.terminalId || !this.posAccessFacade) {
+        throw new UnauthorizedDomainError(
+          "Malformed POS PIN access token.",
+          "INVALID_ACCESS_TOKEN",
+        );
+      }
+      const terminal = await this.posAccessFacade.findActiveTerminalForSession(
+        claims.tenantId,
+        claims.terminalId,
+        requestId,
+      );
+      if (authz.allowedBranchIds && !authz.allowedBranchIds.includes(terminal.branchId)) {
+        throw new ForbiddenDomainError(
+          "Staff member does not have access to this POS terminal's branch.",
+          "TERMINAL_BRANCH_ACCESS_DENIED",
+        );
+      }
+      return {
+        actorType: "STAFF",
+        audience: "retail-erp:staff",
+        tenantId: claims.tenantId,
+        actorId: user.id,
+        membershipId: membership.membershipId,
+        sessionKind: "POS_PIN",
+        posTerminalId: terminal.id,
+        cashDrawerId: terminal.cashDrawerId,
+        branchId: terminal.branchId,
+        allowedBranchIds: [terminal.branchId],
+        permissions: authz.permissions.filter((p) => POS_PIN_ALLOWED_PERMISSION_SET.has(p)),
+        maxDiscountPercent: authz.maxDiscountPercent,
+        requestId,
+      };
+    }
+
     return {
       actorType: "STAFF",
       audience: "retail-erp:staff",
       tenantId: claims.tenantId,
       actorId: user.id,
       membershipId: membership.membershipId,
+      sessionKind: "PASSWORD",
       branchId: authz.branchId,
       allowedBranchIds: authz.allowedBranchIds,
       permissions: authz.permissions,

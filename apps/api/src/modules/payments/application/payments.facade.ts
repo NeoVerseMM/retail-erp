@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { compareDecimal, subtractMoney, sumMoney, toDecimal } from "@retail-erp/shared-utils";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import {
   type CustomerPaymentMethodValue,
   parsePositiveMoney,
@@ -22,7 +23,10 @@ export interface SplitTenderInput {
  */
 @Injectable()
 export class PaymentsFacade {
-  constructor(private readonly paymentsService: PaymentsService) {}
+  constructor(
+    private readonly paymentsService: PaymentsService,
+    private readonly cashFacade: CashManagementFacade,
+  ) {}
 
   async recordSplitPaymentsForInvoiceInCurrentTx(input: {
     readonly principal: StaffTenantContext;
@@ -32,6 +36,7 @@ export class PaymentsFacade {
     readonly invoiceId: string;
     readonly invoiceGrandTotal: string;
     readonly paidAt: Date;
+    readonly cashierSessionId?: string | null;
     readonly tenders: readonly SplitTenderInput[];
   }): Promise<readonly SerializedPaymentRecord[]> {
     if (input.tenders.length === 0) {
@@ -69,6 +74,15 @@ export class PaymentsFacade {
       );
     }
 
+    const resolvedCashierSessionId =
+      input.cashierSessionId !== undefined
+        ? input.cashierSessionId
+        : (
+            await this.cashFacade.resolveCashContextInCurrentTx(input.principal, input.branchId, {
+              mustBeInDrawer: false,
+            })
+          ).cashierSessionId;
+
     let remainingOutstanding = toDecimal(input.invoiceGrandTotal);
     const createdPayments: SerializedPaymentRecord[] = [];
 
@@ -98,7 +112,20 @@ export class PaymentsFacade {
         referenceNo: tender.referenceNo ?? null,
         notes: tender.notes ?? null,
         allocations,
+        source: "CHECKOUT",
+        cashierSessionId: resolvedCashierSessionId,
       });
+      if (tender.paymentMethod === "CASH" && resolvedCashierSessionId) {
+        await this.cashFacade.postCashMovementInCurrentTx(input.principal, {
+          cashierSessionId: resolvedCashierSessionId,
+          branchId: input.branchId,
+          movementType: "CASH_SALE",
+          amount: tender.amount,
+          sourceType: "PAYMENT",
+          sourceId: recorded.id,
+          occurredAt: input.paidAt,
+        });
+      }
       createdPayments.push(recorded);
     }
 

@@ -116,6 +116,7 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
     readonly status: SaleStatusValue;
     readonly soldAt: Date;
     readonly cashierId: string;
+    readonly cashierSessionId?: string | null;
     readonly discountType: DiscountTypeValue | null;
     readonly discountValue: string | null;
     readonly discountReason: string | null;
@@ -144,6 +145,7 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
         status: input.status,
         soldAt: input.soldAt,
         cashierId: input.cashierId,
+        cashierSessionId: input.cashierSessionId ?? null,
         discountType: input.discountType,
         discountValue: input.discountValue,
         discountReason: input.discountReason,
@@ -242,6 +244,7 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
     readonly channel?: SaleChannelValue;
     readonly status: SaleStatusValue;
     readonly soldAt?: Date;
+    readonly cashierSessionId?: string | null;
     readonly discountType: DiscountTypeValue | null;
     readonly discountValue: string | null;
     readonly discountReason: string | null;
@@ -268,6 +271,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
         ...(input.channel ? { channel: input.channel } : {}),
         status: input.status,
         ...(input.soldAt ? { soldAt: input.soldAt } : {}),
+        ...(input.cashierSessionId !== undefined
+          ? { cashierSessionId: input.cashierSessionId }
+          : {}),
         discountType: input.discountType,
         discountValue: input.discountValue,
         discountReason: input.discountReason,

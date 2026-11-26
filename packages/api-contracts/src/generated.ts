@@ -176,6 +176,42 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/roles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List tenant roles with discount ceilings and permissions */
+    get: operations["RolesController_listRoles_v1"];
+    put?: never;
+    /** Create a custom tenant role */
+    post: operations["RolesController_createRole_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/roles/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete an unused custom tenant role */
+    delete: operations["RolesController_deleteRole_v1"];
+    options?: never;
+    head?: never;
+    /** Update role metadata, discount ceiling, or permissions */
+    patch: operations["RolesController_updateRole_v1"];
+    trace?: never;
+  };
   "/api/v1/auth/staff/login": {
     parameters: {
       query?: never;
@@ -187,6 +223,40 @@ export interface paths {
     put?: never;
     /** Staff Admin ERP (Domain Code + Email + Password) or Platform Super-Admin login */
     post: operations["AuthController_staffLogin_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/staff/pin-roster": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Fetch staff display names eligible for PIN login on a registered POS terminal */
+    post: operations["AuthController_getPinRoster_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/staff/pin-login": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** POS counter quick staff switch / PIN login bound to a registered terminal */
+    post: operations["AuthController_staffPinLogin_v1"];
     delete?: never;
     options?: never;
     head?: never;
@@ -278,6 +348,247 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/cash/denominations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List configured cash denominations for the shop currency */
+    get: operations["CashDenominationsController_listDenominations_v1"];
+    /** Replace active cash denominations for the shop currency */
+    put: operations["CashDenominationsController_replaceDenominations_v1"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cash/drawers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List cash drawers for accessible branches */
+    get: operations["CashDrawersController_listDrawers_v1"];
+    put?: never;
+    /** Create a cash drawer for a shop branch */
+    post: operations["CashDrawersController_createDrawer_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cash/drawers/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update a cash drawer name or active state */
+    patch: operations["CashDrawersController_updateDrawer_v1"];
+    trace?: never;
+  };
+  "/api/v1/pos/terminals": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List registered counter POS terminals (password session required) */
+    get: operations["PosTerminalsController_listTerminals_v1"];
+    put?: never;
+    /** Register a counter POS terminal and issue a one-time device token (password session required) */
+    post: operations["PosTerminalsController_registerTerminal_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/pos/terminals/{id}/revoke": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Revoke a counter POS terminal (password session required) */
+    post: operations["PosTerminalsController_revokeTerminal_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cashier-sessions/current": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get the current staff user's OPEN cashier session, or null */
+    get: operations["CashierSessionsController_getCurrentSession_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cashier-sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List cashier sessions (own sessions unless cash.session.view_all) */
+    get: operations["CashierSessionsController_listSessions_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cashier-sessions/open": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Open a cashier session with denomination count and optional handover */
+    post: operations["CashierSessionsController_openSession_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cashier-sessions/{id}/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get cashier session summary: opening float, cash movements, expected cash, and non-cash methods */
+    get: operations["CashierSessionsController_getSessionSummary_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cashier-sessions/{id}/cash-movements": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record a CASH_DROP or OTHER_CASH_IN movement in an open session */
+    post: operations["CashierSessionsController_recordCashMovement_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cashier-sessions/{id}/close": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Close a cashier session with closing denomination count and variance reason */
+    post: operations["CashierSessionsController_closeSession_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cashier-sessions/{id}/review": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Manager review and approval of a closed cashier session */
+    post: operations["CashierSessionsController_reviewSession_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/cashier-sessions/{id}/closing-corrections": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record a controlled closing count correction on an unconfirmed closed session */
+    post: operations["CashierSessionsController_applyClosingCorrection_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/approvals": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Issue a single-use, payload-bound manager approval token verified via manager POS PIN */
+    post: operations["ApprovalsController_createApproval_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/branches": {
     parameters: {
       query?: never;
@@ -332,42 +643,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/roles": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List tenant roles with discount ceilings and permissions */
-    get: operations["RolesController_listRoles_v1"];
-    put?: never;
-    /** Create a custom tenant role */
-    post: operations["RolesController_createRole_v1"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/roles/{id}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Delete an unused custom tenant role */
-    delete: operations["RolesController_deleteRole_v1"];
-    options?: never;
-    head?: never;
-    /** Update role metadata, discount ceiling, or permissions */
-    patch: operations["RolesController_updateRole_v1"];
-    trace?: never;
-  };
   "/api/v1/users/me/profile": {
     parameters: {
       query?: never;
@@ -397,6 +672,23 @@ export interface paths {
     put?: never;
     /** Change current user's password and revoke all other active refresh token families */
     post: operations["UserProfileController_changePassword_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/me/pos-pin": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set or update the authenticated staff member's POS PIN (password session required) */
+    put: operations["UserProfileController_setMyPosPin_v1"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -472,6 +764,24 @@ export interface paths {
     head?: never;
     /** Update staff membership status, owner flag, or role assignments */
     patch: operations["UsersController_updateUser_v1"];
+    trace?: never;
+  };
+  "/api/v1/users/{membershipId}/pos-pin": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set or reset a staff member's POS PIN and clear PIN lockout */
+    put: operations["UsersController_adminSetStaffPosPin_v1"];
+    post?: never;
+    /** Disable a staff member's POS PIN credential */
+    delete: operations["UsersController_adminDisableStaffPosPin_v1"];
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/api/v1/auth/staff/accept-invitation": {
@@ -2306,6 +2616,45 @@ export interface components {
       posCheckoutAvgMs: number;
       dbPool: components["schemas"]["DbPoolMetricsDto"];
     };
+    RoleItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example Owner */
+      name: string;
+      description?: string | null;
+      /** @example 100.00 */
+      maxDiscountPercent: string;
+      isSystem: boolean;
+      permissionCodes: string[];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    CreateRoleDto: {
+      /** @example Senior Cashier */
+      name: string;
+      description?: string | null;
+      /** @example 10.00 */
+      maxDiscountPercent: string;
+      /**
+       * @example [
+       *       "sales.create",
+       *       "invoices.read"
+       *     ]
+       */
+      permissionCodes: string[];
+    };
+    UpdateRoleDto: {
+      /** @example Shift Lead */
+      name?: string;
+      description?: string | null;
+      /** @example 15.00 */
+      maxDiscountPercent?: string;
+      permissionCodes?: string[];
+    };
     StaffLoginDto: {
       /**
        * @description Required for staff ERP login; omitted for platform super-admin login.
@@ -2466,10 +2815,42 @@ export interface components {
       allowedBranchIds?: string[];
       /** @example 5.00 */
       maxDiscountPercent?: string;
+      /** @enum {string} */
+      sessionKind?: "PASSWORD" | "POS_PIN";
+      /** Format: uuid */
+      terminalId?: string | null;
+      /** Format: uuid */
+      cashDrawerId?: string | null;
       memberships: components["schemas"]["StaffMembershipDto"][];
       permissions: string[];
       preferences?: components["schemas"]["UserPreferencesDto"] | null;
       portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
+    };
+    StaffPinRosterRequestDto: {
+      /** @example DUWUNSTAR */
+      domainCode: string;
+      /** Format: uuid */
+      terminalId: string;
+      deviceToken: string;
+    };
+    PinRosterMemberDto: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      userId: string;
+      /** @example Senior Cashier */
+      displayName: string;
+    };
+    StaffPinLoginDto: {
+      /** @example DUWUNSTAR */
+      domainCode: string;
+      /** Format: uuid */
+      terminalId: string;
+      deviceToken: string;
+      /** Format: uuid */
+      membershipId: string;
+      /** @example 4829 */
+      pin: string;
     };
     PortalLoginDto: {
       /** @example DUWUNSTAR */
@@ -2496,10 +2877,311 @@ export interface components {
       allowedBranchIds?: string[];
       /** @example 5.00 */
       maxDiscountPercent?: string;
+      /** @enum {string} */
+      sessionKind?: "PASSWORD" | "POS_PIN";
+      /** Format: uuid */
+      terminalId?: string | null;
+      /** Format: uuid */
+      cashDrawerId?: string | null;
       memberships: components["schemas"]["StaffMembershipDto"][];
       permissions: string[];
       preferences?: components["schemas"]["UserPreferencesDto"] | null;
       portalPreferences?: components["schemas"]["PortalPreferencesDto"] | null;
+    };
+    CashDenominationDto: {
+      /** Format: uuid */
+      id: string;
+      /** @example MMK */
+      currencyCode: string;
+      /** @example 10000.00 */
+      value: string;
+      isActive: boolean;
+      sortOrder: number;
+    };
+    UpdateDenominationItemDto: {
+      /** @example 10000 */
+      value: string;
+      isActive: boolean;
+      sortOrder?: number;
+    };
+    ReplaceCashDenominationsDto: {
+      items: components["schemas"]["UpdateDenominationItemDto"][];
+    };
+    CashDrawerDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Duwun Star Main Showroom */
+      branchName: string;
+      /** @example MAIN-DRAWER */
+      code: string;
+      /** @example Main Counter Cash Drawer */
+      name: string;
+      isActive: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    CreateCashDrawerDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** @example COUNTER-1 */
+      code: string;
+      /** @example Counter 1 Drawer */
+      name: string;
+    };
+    UpdateCashDrawerDto: {
+      name?: string;
+      isActive?: boolean;
+    };
+    PosTerminalDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      /** Format: uuid */
+      cashDrawerId: string;
+      cashDrawerCode: string;
+      cashDrawerName: string;
+      name: string;
+      isActive: boolean;
+      /** Format: uuid */
+      registeredById: string;
+      /** Format: date-time */
+      revokedAt?: string | null;
+      /** Format: uuid */
+      revokedById?: string | null;
+      /** Format: date-time */
+      lastSeenAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    RegisterPosTerminalDto: {
+      /** @example Counter Android Tablet #1 */
+      name: string;
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      cashDrawerId: string;
+    };
+    RegisterPosTerminalResponseDto: {
+      terminal: components["schemas"]["PosTerminalDto"];
+      /** @description Plaintext device token returned exactly once upon registration. */
+      deviceToken: string;
+      /** @example DUWUNSTAR */
+      domainCode: string;
+    };
+    RevokePosTerminalDto: {
+      /** @example Tablet replaced */
+      reason: string;
+    };
+    CashierSessionDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      /** Format: uuid */
+      cashDrawerId: string;
+      cashDrawerCode: string;
+      cashDrawerName: string;
+      /** Format: uuid */
+      posTerminalId?: string | null;
+      sessionNumber: string;
+      /** @example 2026-11-26 */
+      businessDate: string;
+      /** @enum {string} */
+      status: "OPEN" | "CLOSED" | "REVIEWED";
+      /** Format: uuid */
+      cashierUserId: string;
+      /** Format: uuid */
+      cashierMembershipId: string;
+      cashierName: string;
+      /** Format: date-time */
+      openedAt: string;
+      /** Format: uuid */
+      openingCountId?: string | null;
+      openingFloat: string;
+      /** Format: uuid */
+      handoverFromSessionId?: string | null;
+      handoverDifference?: string | null;
+      handoverNote?: string | null;
+      /** @enum {string|null} */
+      closeReason?: "HANDOVER" | "END_OF_DAY" | null;
+      /** Format: date-time */
+      closedAt?: string | null;
+      /** Format: uuid */
+      closedById?: string | null;
+      /** Format: uuid */
+      closingCountId?: string | null;
+      expectedClosingCash?: string | null;
+      actualClosingCash?: string | null;
+      cashVariance?: string | null;
+      varianceReason?: string | null;
+      /** Format: date-time */
+      reviewedAt?: string | null;
+      /** Format: uuid */
+      reviewedById?: string | null;
+      reviewNotes?: string | null;
+      version: number;
+    };
+    PaginatedCashierSessionsResponseDto: {
+      data: components["schemas"]["CashierSessionDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
+    DenominationCountLineInputDto: {
+      /** @example 10000 */
+      value: string;
+      /** @example 5 */
+      quantity: number;
+    };
+    OpenCashierSessionDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** Format: uuid */
+      cashDrawerId?: string;
+      denominations: components["schemas"]["DenominationCountLineInputDto"][];
+      /** Format: uuid */
+      handoverFromSessionId?: string;
+      handoverNote?: string;
+    };
+    SessionPaymentMethodSummaryDto: {
+      paymentMethod: string;
+      count: number;
+      totalAmount: string;
+    };
+    CashMovementDto: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      movementType:
+        | "SUPPLIER_PAYMENT"
+        | "CASH_REFUND"
+        | "CASH_SALE"
+        | "CUSTOMER_COLLECTION"
+        | "OTHER_CASH_IN"
+        | "CASH_EXPENSE"
+        | "CASH_DROP"
+        | "CASH_PAYMENT_REVERSAL";
+      /** @enum {string} */
+      direction: "IN" | "OUT";
+      amount: string;
+      sourceType: string;
+      /** Format: uuid */
+      sourceId: string;
+      reason?: string | null;
+      /** Format: uuid */
+      actorId: string;
+      /** Format: uuid */
+      approvedById?: string | null;
+      /** Format: date-time */
+      occurredAt: string;
+    };
+    CashCountLineDto: {
+      /** Format: uuid */
+      id: string;
+      denominationValue: string;
+      quantity: number;
+      lineTotal: string;
+    };
+    CashCountDto: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      countType: "OPENING" | "CLOSING" | "CLOSING_CORRECTION";
+      currencyCode: string;
+      totalAmount: string;
+      /** Format: uuid */
+      countedById: string;
+      /** Format: date-time */
+      countedAt: string;
+      notes?: string | null;
+      lines: components["schemas"]["CashCountLineDto"][];
+    };
+    CashierSessionSummaryDto: {
+      session: components["schemas"]["CashierSessionDto"];
+      expectedCash: string;
+      salesCount: number;
+      salesTotal: string;
+      paymentsByMethod: components["schemas"]["SessionPaymentMethodSummaryDto"][];
+      movements: components["schemas"]["CashMovementDto"][];
+      counts: components["schemas"]["CashCountDto"][];
+    };
+    RecordCashMovementDto: {
+      /** @enum {string} */
+      type: "CASH_DROP" | "OTHER_CASH_IN";
+      /** @example 200000 */
+      amount: string;
+      /** @example Safe drop mid-day cash */
+      reason: string;
+      approvalToken?: string;
+    };
+    CloseCashierSessionDto: {
+      denominations: components["schemas"]["DenominationCountLineInputDto"][];
+      /** @enum {string} */
+      closeReason: "HANDOVER" | "END_OF_DAY";
+      varianceReason?: string;
+    };
+    ReviewCashierSessionDto: {
+      notes?: string;
+    };
+    ClosingCorrectionDto: {
+      denominations: components["schemas"]["DenominationCountLineInputDto"][];
+      /** @example Found 5000 note under drawer tray */
+      reason: string;
+    };
+    CreateManagerApprovalDto: {
+      /** @enum {string} */
+      action:
+        | "SALE_VOID"
+        | "SALES_RETURN"
+        | "PAYMENT_REVERSAL"
+        | "CREDIT_LIMIT_OVERRIDE"
+        | "RECEIPT_REPRINT"
+        | "CASH_DROP";
+      /** Format: uuid */
+      branchId: string;
+      /**
+       * @example {
+       *       "cashierSessionId": "0193...",
+       *       "amount": "100000"
+       *     }
+       */
+      binding: {
+        [key: string]: string;
+      };
+      /** Format: uuid */
+      approverMembershipId: string;
+      /** @example 4829 */
+      approverPin: string;
+      /** @example Mid-day cash drop to safe */
+      reason: string;
+    };
+    ManagerApprovalResponseDto: {
+      approvalToken: string;
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: uuid */
+      approvedById: string;
+      approvedByName: string;
+      /** @enum {string} */
+      action:
+        | "SALE_VOID"
+        | "SALES_RETURN"
+        | "PAYMENT_REVERSAL"
+        | "CREDIT_LIMIT_OVERRIDE"
+        | "RECEIPT_REPRINT"
+        | "CASH_DROP";
+      bindingHash: string;
     };
     BranchItemDto: {
       /** Format: uuid */
@@ -2556,45 +3238,6 @@ export interface components {
       /** @example View shop branches */
       description: string;
     };
-    RoleItemDto: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      tenantId: string;
-      /** @example Owner */
-      name: string;
-      description?: string | null;
-      /** @example 100.00 */
-      maxDiscountPercent: string;
-      isSystem: boolean;
-      permissionCodes: string[];
-      /** Format: date-time */
-      createdAt: string;
-      /** Format: date-time */
-      updatedAt: string;
-    };
-    CreateRoleDto: {
-      /** @example Senior Cashier */
-      name: string;
-      description?: string | null;
-      /** @example 10.00 */
-      maxDiscountPercent: string;
-      /**
-       * @example [
-       *       "sales.create",
-       *       "invoices.read"
-       *     ]
-       */
-      permissionCodes: string[];
-    };
-    UpdateRoleDto: {
-      /** @example Shift Lead */
-      name?: string;
-      description?: string | null;
-      /** @example 15.00 */
-      maxDiscountPercent?: string;
-      permissionCodes?: string[];
-    };
     UserProfileResponseDto: {
       /** Format: uuid */
       id: string;
@@ -2631,6 +3274,17 @@ export interface components {
       success: boolean;
       /** @example 1 */
       revokedOtherSessionsCount: number;
+    };
+    SetMyPosPinDto: {
+      currentPassword: string;
+      /** @example 4829 */
+      pin: string;
+    };
+    PosPinStatusResponseDto: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: date-time */
+      pinSetAt: string;
     };
     UpdateUserPreferencesDto: {
       /** @enum {string} */
@@ -2733,6 +3387,10 @@ export interface components {
       /** @enum {string} */
       status?: "ACTIVE" | "SUSPENDED";
       roleAssignments?: components["schemas"]["StaffRoleAssignmentInputDto"][];
+    };
+    AdminSetPosPinDto: {
+      /** @example 4829 */
+      pin: string;
     };
     AcceptStaffInvitationDto: {
       /** @description Single-use invitation token delivered out of band */
@@ -4057,7 +4715,9 @@ export interface components {
       /** Format: uuid */
       supplierInvoiceId?: string | null;
       /** @enum {string} */
-      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
+      paymentMethod: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
+      /** Format: uuid */
+      cashierSessionId?: string | null;
       /** @example 50000.00 */
       amount: string;
       /** Format: date-time */
@@ -4242,7 +4902,7 @@ export interface components {
       /** Format: uuid */
       supplierInvoiceId?: string | null;
       /** @enum {string} */
-      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "OTHER";
+      paymentMethod: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "OTHER";
       /** @example 50000.00 */
       amount: string;
       /** Format: date-time */
@@ -4332,7 +4992,8 @@ export interface components {
       /** @example PAY-2026-00001 */
       paymentNumber: string;
       /** @enum {string} */
-      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      paymentMethod:
+        "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
       /** @example 50000.00 */
       amount: string;
       /** @example 0.00 */
@@ -4379,7 +5040,8 @@ export interface components {
        * @example CASH
        * @enum {string}
        */
-      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      paymentMethod:
+        "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
       /** @example 50000.00 */
       amount: string;
       /** Format: date-time */
@@ -4495,7 +5157,8 @@ export interface components {
       /** @example PAY-2026-00001 */
       paymentNumber: string;
       /** @enum {string} */
-      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      paymentMethod:
+        "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
       /** @enum {string} */
       paymentStatus: "POSTED" | "REVERSED";
       /** Format: uuid */
@@ -4547,7 +5210,8 @@ export interface components {
       /** @example PAY-2026-00001 */
       paymentNumber: string;
       /** @enum {string} */
-      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      paymentMethod:
+        "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
       /** @enum {string} */
       paymentStatus: "POSTED" | "REVERSED";
       /** Format: uuid */
@@ -4882,7 +5546,8 @@ export interface components {
        * @example CASH
        * @enum {string}
        */
-      paymentMethod: "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+      paymentMethod:
+        "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
       /** @example 50000.00 */
       amount: string;
       referenceNo?: string | null;
@@ -4957,6 +5622,19 @@ export interface components {
       loyaltyRefundDeduction: string;
       /** @enum {string} */
       settlementType: "CASH_REFUND" | "CREDIT_NOTE";
+      /** @enum {string|null} */
+      refundPaymentMethod?:
+        | "CASH"
+        | "MMQR"
+        | "KPAY"
+        | "BANK_TRANSFER"
+        | "CARD"
+        | "CREDIT_NOTE"
+        | "LOYALTY"
+        | "OTHER"
+        | null;
+      /** Format: uuid */
+      cashierSessionId?: string | null;
       /** Format: uuid */
       createdById: string;
       /** Format: date-time */
@@ -4983,6 +5661,20 @@ export interface components {
        * @enum {string}
        */
       settlementType: "CASH_REFUND" | "CREDIT_NOTE";
+      /**
+       * @example CASH
+       * @enum {string|null}
+       */
+      refundPaymentMethod?:
+        | "CASH"
+        | "MMQR"
+        | "KPAY"
+        | "BANK_TRANSFER"
+        | "CARD"
+        | "CREDIT_NOTE"
+        | "LOYALTY"
+        | "OTHER"
+        | null;
       items: components["schemas"]["CreateSalesReturnLineDto"][];
     };
     CalculateSalesCartDto: {
@@ -5079,6 +5771,10 @@ export interface components {
        */
       approverEmail?: string;
       approverPassword?: string;
+      /** Format: uuid */
+      approverMembershipId?: string;
+      /** @example 2580 */
+      approverPin?: string;
     };
     DiscountOverrideResponseDto: {
       overrideToken: string;
@@ -5296,6 +5992,10 @@ export interface components {
       expenseNumber: string;
       /** @enum {string} */
       status: "POSTED" | "VOIDED";
+      /** @enum {string|null} */
+      paymentMethod?: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "OTHER" | null;
+      /** Format: uuid */
+      cashierSessionId?: string | null;
       /** @example 150000.00 */
       amount: string;
       /** Format: date-time */
@@ -5325,6 +6025,11 @@ export interface components {
       branchId: string;
       /** Format: uuid */
       categoryId: string;
+      /**
+       * @example CASH
+       * @enum {string}
+       */
+      paymentMethod: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "OTHER";
       /** @example 150000.00 */
       amount: string;
       /**
@@ -5981,6 +6686,189 @@ export interface operations {
       };
     };
   };
+  RolesController_listRoles_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RoleItemDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  RolesController_createRole_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateRoleDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RoleItemDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  RolesController_deleteRole_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Custom role deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  RolesController_updateRole_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateRoleDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RoleItemDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
   AuthController_staffLogin_v1: {
     parameters: {
       query?: never;
@@ -5991,6 +6879,76 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["StaffLoginDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuthSessionResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AuthController_getPinRoster_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StaffPinRosterRequestDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PinRosterMemberDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  AuthController_staffPinLogin_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StaffPinLoginDto"];
       };
     };
     responses: {
@@ -6146,6 +7104,525 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AuthMeResponseDto"];
+        };
+      };
+    };
+  };
+  CashDenominationsController_listDenominations_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashDenominationDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CashDenominationsController_replaceDenominations_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReplaceCashDenominationsDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashDenominationDto"][];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CashDrawersController_listDrawers_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        includeInactive?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashDrawerDto"][];
+        };
+      };
+    };
+  };
+  CashDrawersController_createDrawer_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateCashDrawerDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashDrawerDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CashDrawersController_updateDrawer_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateCashDrawerDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashDrawerDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PosTerminalsController_listTerminals_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        includeRevoked?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PosTerminalDto"][];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PosTerminalsController_registerTerminal_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RegisterPosTerminalDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RegisterPosTerminalResponseDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PosTerminalsController_revokeTerminal_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RevokePosTerminalDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PosTerminalDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CashierSessionsController_getCurrentSession_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashierSessionDto"];
+        };
+      };
+    };
+  };
+  CashierSessionsController_listSessions_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        branchId?: string;
+        cashierUserId?: string;
+        status?: "OPEN" | "CLOSED" | "REVIEWED";
+        fromDate?: string;
+        toDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedCashierSessionsResponseDto"];
+        };
+      };
+    };
+  };
+  CashierSessionsController_openSession_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OpenCashierSessionDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashierSessionDto"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CashierSessionsController_getSessionSummary_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashierSessionSummaryDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CashierSessionsController_recordCashMovement_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordCashMovementDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashierSessionSummaryDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CashierSessionsController_closeSession_v1: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Unique request key */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CloseCashierSessionDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashierSessionDto"];
+        };
+      };
+    };
+  };
+  CashierSessionsController_reviewSession_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewCashierSessionDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashierSessionDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  CashierSessionsController_applyClosingCorrection_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ClosingCorrectionDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashierSessionDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ApprovalsController_createApproval_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateManagerApprovalDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ManagerApprovalResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
         };
       };
     };
@@ -6395,189 +7872,6 @@ export interface operations {
       };
     };
   };
-  RolesController_listRoles_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["RoleItemDto"][];
-        };
-      };
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-    };
-  };
-  RolesController_createRole_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CreateRoleDto"];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["RoleItemDto"];
-        };
-      };
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-    };
-  };
-  RolesController_deleteRole_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Custom role deleted */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-    };
-  };
-  RolesController_updateRole_v1: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateRoleDto"];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["RoleItemDto"];
-        };
-      };
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiErrorEnvelope"];
-        };
-      };
-    };
-  };
   UserProfileController_getProfile_v1: {
     parameters: {
       query?: never;
@@ -6687,6 +7981,45 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_setMyPosPin_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetMyPosPinDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PosPinStatusResponseDto"];
         };
       };
       401: {
@@ -6941,6 +8274,83 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["StaffMemberItemDto"];
         };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UsersController_adminSetStaffPosPin_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminSetPosPinDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PosPinStatusResponseDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UsersController_adminDisableStaffPosPin_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description POS PIN disabled */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       403: {
         headers: {
@@ -9628,6 +11038,8 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
+        /** @description One-time manager approval token if caller lacks payments.reverse */
+        "x-approval-token"?: string;
         /** @description Unique request key */
         "Idempotency-Key": string;
       };
@@ -10216,6 +11628,8 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
+        /** @description One-time manager approval token if caller lacks invoices.void */
+        "x-approval-token"?: string;
         /** @description Unique request key */
         "Idempotency-Key": string;
       };
@@ -10294,6 +11708,8 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
+        /** @description One-time manager approval token if caller lacks invoices.void */
+        "x-approval-token"?: string;
         /** @description Unique request key */
         "Idempotency-Key": string;
       };

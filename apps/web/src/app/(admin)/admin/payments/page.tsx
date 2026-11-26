@@ -35,7 +35,8 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type PaymentItem = components["schemas"]["PaymentItemDto"];
-type PayMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+type PayMethod =
+  "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
 type TabMode = "payments" | "receipts";
 
 function isPositiveAmount(raw: string): boolean {
@@ -557,6 +558,8 @@ export default function PaymentsPage() {
                         onChange={(event) => setPayMethod(event.target.value as PayMethod)}
                       >
                         <option value="CASH">{localizeStatus("CASH")}</option>
+                        <option value="MMQR">{localizeStatus("MMQR")}</option>
+                        <option value="KPAY">{localizeStatus("KPAY")}</option>
                         <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
                         <option value="CARD">{localizeStatus("CARD")}</option>
                         <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>

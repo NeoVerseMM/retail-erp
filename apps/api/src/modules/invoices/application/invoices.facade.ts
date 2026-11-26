@@ -128,6 +128,7 @@ export class InvoicesFacade {
     }>;
     readonly invoiceDiscount?: InvoiceDiscountInput | null;
     readonly discountOverrideToken?: string;
+    readonly cashierSessionId?: string | null;
     readonly payments: readonly SplitTenderInput[];
   }): Promise<{
     readonly invoice: InvoiceDetailRecord;
@@ -246,6 +247,7 @@ export class InvoicesFacade {
       notes: input.notes,
       createdById: input.principal.actorId,
       overrideApprovedById: override?.approvedById ?? null,
+      cashierSessionId: input.cashierSessionId ?? null,
       items: computed.lines.map((line) => ({
         id: uuidv7(),
         productId: line.productId,
@@ -282,6 +284,7 @@ export class InvoicesFacade {
       invoiceId,
       invoiceGrandTotal: computed.grandTotal,
       paidAt: now,
+      cashierSessionId: input.cashierSessionId,
       tenders: input.payments,
     });
 

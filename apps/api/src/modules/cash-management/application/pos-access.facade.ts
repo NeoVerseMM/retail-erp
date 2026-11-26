@@ -1,0 +1,331 @@
+import { timingSafeEqual } from "node:crypto";
+import { Inject, Injectable } from "@nestjs/common";
+import { v7 as uuidv7 } from "uuid";
+import {
+  UNIT_OF_WORK_PORT,
+  type UnitOfWorkPort,
+} from "../../../common/application/unit-of-work.port.js";
+import {
+  AccountLockedDomainError,
+  ForbiddenDomainError,
+  NotFoundDomainError,
+  UnauthorizedDomainError,
+} from "../../../common/domain/domain-error.js";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  CASH_MANAGEMENT_REPOSITORY_PORT,
+  type CashManagementRepositoryPort,
+  type PinRosterMember,
+  type PosTerminalAuthRecord,
+} from "../domain/cash-management.repository.js";
+
+const MAX_PIN_FAILED_ATTEMPTS = 5;
+const PIN_LOCKOUT_MINUTES = 15;
+
+export interface VerifiedPinStaffResult {
+  readonly userId: string;
+  readonly membershipId: string;
+  readonly email: string;
+  readonly fullName: string;
+}
+
+@Injectable()
+export class PosAccessFacade {
+  constructor(
+    @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
+    @Inject(CASH_MANAGEMENT_REPOSITORY_PORT)
+    private readonly repo: CashManagementRepositoryPort,
+    private readonly passwordHasher: PasswordHasherService,
+    private readonly auditLogsFacade: AuditLogsFacade,
+  ) {}
+
+  async verifyTerminalInCurrentTx(
+    tenantId: string,
+    terminalId: string,
+    deviceToken: string,
+  ): Promise<PosTerminalAuthRecord> {
+    const terminal = await this.repo.findTerminalForAuth(tenantId, terminalId);
+    if (!terminal || !terminal.isActive || !terminal.branchActive || !terminal.drawerActive) {
+      throw new UnauthorizedDomainError(
+        "POS terminal is inactive or revoked.",
+        "POS_TERMINAL_REVOKED",
+      );
+    }
+
+    const candidateHash = Buffer.from(this.passwordHasher.sha256Hex(deviceToken.trim()), "hex");
+    const storedHash = Buffer.from(terminal.deviceTokenHash, "hex");
+    if (candidateHash.length !== storedHash.length || !timingSafeEqual(candidateHash, storedHash)) {
+      throw new UnauthorizedDomainError(
+        "Invalid POS terminal credentials.",
+        "INVALID_TERMINAL_TOKEN",
+      );
+    }
+
+    await this.repo.touchTerminalLastSeen(tenantId, terminal.id, new Date());
+    return terminal;
+  }
+
+  async findActiveTerminalForSession(
+    tenantId: string,
+    terminalId: string,
+    requestId: string,
+  ): Promise<PosTerminalAuthRecord> {
+    return this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId,
+        actorId: terminalId,
+        requestId,
+      },
+      async () => {
+        const terminal = await this.repo.findTerminalForAuth(tenantId, terminalId);
+        if (!terminal || !terminal.isActive || !terminal.branchActive || !terminal.drawerActive) {
+          throw new UnauthorizedDomainError(
+            "POS terminal is inactive or revoked.",
+            "POS_TERMINAL_REVOKED",
+          );
+        }
+        return terminal;
+      },
+    );
+  }
+
+  async getPinRoster(
+    tenantId: string,
+    terminalId: string,
+    deviceToken: string,
+    requestId: string,
+  ): Promise<readonly PinRosterMember[]> {
+    return this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId,
+        actorId: terminalId,
+        requestId,
+      },
+      async () => {
+        await this.verifyTerminalInCurrentTx(tenantId, terminalId, deviceToken);
+        const creds = await this.repo.listActiveCredentialMemberships(tenantId);
+        const memberships = await this.repo.findPlatformMembershipsByIds(
+          tenantId,
+          creds.map((c) => c.membershipId),
+        );
+
+        const roster: PinRosterMember[] = [];
+        for (const cred of creds) {
+          const member = memberships.get(cred.membershipId);
+          if (!member || !member.isActive || member.status !== "ACTIVE") {
+            continue;
+          }
+          roster.push({
+            membershipId: cred.membershipId,
+            userId: member.userId,
+            displayName: member.fullName,
+          });
+        }
+        return roster.sort((a, b) => a.displayName.localeCompare(b.displayName));
+      },
+    );
+  }
+
+  async verifyPinForMembershipInCurrentTx(
+    tenantId: string,
+    membershipId: string,
+    rawPin: string,
+  ): Promise<VerifiedPinStaffResult> {
+    const cred = await this.repo.findCredentialByMembershipId(tenantId, membershipId);
+    if (!cred || !cred.isActive) {
+      throw new UnauthorizedDomainError("Invalid staff POS PIN.", "INVALID_PIN");
+    }
+
+    if (cred.lockedUntil && cred.lockedUntil.getTime() > Date.now()) {
+      throw new AccountLockedDomainError(
+        "POS PIN is temporarily locked due to repeated failed attempts.",
+      );
+    }
+
+    const valid = await this.passwordHasher.verifySecret(cred.pinHash, rawPin);
+    if (!valid) {
+      await this.repo.recordPinFailedAttempt(
+        tenantId,
+        membershipId,
+        MAX_PIN_FAILED_ATTEMPTS,
+        PIN_LOCKOUT_MINUTES,
+      );
+      throw new UnauthorizedDomainError("Invalid staff POS PIN.", "INVALID_PIN");
+    }
+
+    const member = await this.repo.findPlatformMembershipSnapshot(tenantId, membershipId);
+    if (!member || !member.isUserActive || member.membershipStatus !== "ACTIVE") {
+      throw new ForbiddenDomainError("Staff membership is inactive.", "MEMBERSHIP_INACTIVE");
+    }
+
+    await this.repo.resetPinFailedAttempts(tenantId, membershipId);
+    return {
+      userId: member.userId,
+      membershipId,
+      email: member.email,
+      fullName: member.fullName,
+    };
+  }
+
+  async setMyPosPin(
+    principal: StaffTenantContext,
+    input: { readonly currentPassword: string; readonly pin: string },
+  ): Promise<{ readonly membershipId: string; readonly pinSetAt: string }> {
+    if (principal.sessionKind === "POS_PIN") {
+      throw new ForbiddenDomainError(
+        "Setting your own POS PIN requires a password-authenticated session.",
+        "PASSWORD_SESSION_REQUIRED",
+      );
+    }
+
+    this.passwordHasher.validatePosPinFormat(input.pin);
+
+    const user = await this.repo.findPlatformUserById(principal.actorId);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedDomainError("User account is inactive.", "INVALID_SESSION");
+    }
+
+    const validPassword = await this.passwordHasher.verifySecret(
+      user.passwordHash,
+      input.currentPassword,
+    );
+    if (!validPassword) {
+      throw new UnauthorizedDomainError("Current password is incorrect.", "INVALID_PASSWORD");
+    }
+
+    const pinHash = await this.passwordHasher.hashSecret(input.pin);
+    const now = new Date();
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const saved = await this.repo.upsertCredential({
+        id: uuidv7(),
+        tenantId: principal.tenantId,
+        membershipId: principal.membershipId,
+        userId: principal.actorId,
+        pinHash,
+        now,
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "STAFF_POS_PIN_SET",
+        entityType: "STAFF_POS_CREDENTIAL",
+        entityId: saved.id,
+        newValues: {
+          membershipId: saved.membershipId,
+          userId: saved.userId,
+          pinSetAt: saved.pinSetAt.toISOString(),
+        },
+        requestId: principal.requestId,
+      });
+
+      return {
+        membershipId: saved.membershipId,
+        pinSetAt: saved.pinSetAt.toISOString(),
+      };
+    });
+  }
+
+  async adminSetStaffPosPin(
+    principal: StaffTenantContext,
+    targetMembershipId: string,
+    pin: string,
+  ): Promise<{ readonly membershipId: string; readonly pinSetAt: string }> {
+    this.passwordHasher.validatePosPinFormat(pin);
+
+    const member = await this.repo.findPlatformMembershipSnapshot(
+      principal.tenantId,
+      targetMembershipId,
+    );
+    if (!member) {
+      throw new NotFoundDomainError(
+        `Staff membership "${targetMembershipId}" not found.`,
+        "MEMBERSHIP_NOT_FOUND",
+      );
+    }
+
+    const pinHash = await this.passwordHasher.hashSecret(pin);
+    const now = new Date();
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const saved = await this.repo.upsertCredential({
+        id: uuidv7(),
+        tenantId: principal.tenantId,
+        membershipId: targetMembershipId,
+        userId: member.userId,
+        pinHash,
+        now,
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "STAFF_POS_PIN_SET",
+        entityType: "STAFF_POS_CREDENTIAL",
+        entityId: saved.id,
+        newValues: {
+          membershipId: saved.membershipId,
+          targetUserId: saved.userId,
+          resetById: principal.actorId,
+          pinSetAt: saved.pinSetAt.toISOString(),
+        },
+        requestId: principal.requestId,
+      });
+
+      return {
+        membershipId: saved.membershipId,
+        pinSetAt: saved.pinSetAt.toISOString(),
+      };
+    });
+  }
+
+  async adminDisableStaffPosPin(
+    principal: StaffTenantContext,
+    targetMembershipId: string,
+  ): Promise<void> {
+    const member = await this.repo.findPlatformMembershipSnapshot(
+      principal.tenantId,
+      targetMembershipId,
+    );
+    if (!member) {
+      throw new NotFoundDomainError(
+        `Staff membership "${targetMembershipId}" not found.`,
+        "MEMBERSHIP_NOT_FOUND",
+      );
+    }
+
+    await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.repo.lockCredentialByMembershipId(
+        principal.tenantId,
+        targetMembershipId,
+      );
+      if (!existing) {
+        return;
+      }
+
+      await this.repo.deactivateCredential(principal.tenantId, targetMembershipId);
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "STAFF_POS_PIN_DISABLED",
+        entityType: "STAFF_POS_CREDENTIAL",
+        entityId: existing.id,
+        newValues: {
+          membershipId: targetMembershipId,
+          targetUserId: member.userId,
+          disabledById: principal.actorId,
+        },
+        requestId: principal.requestId,
+      });
+    });
+  }
+}

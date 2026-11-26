@@ -32,9 +32,11 @@ import {
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import {
   EXPENSE_REPOSITORY_PORT,
   type ExpenseCategoryRecord,
+  type ExpensePaymentMethodValue,
   type ExpenseRecord,
   type ExpenseRepositoryPort,
   type ExpenseSortField,
@@ -66,6 +68,8 @@ export interface SerializedExpense {
   readonly categoryName: string;
   readonly expenseNumber: string;
   readonly status: ExpenseStatusValue;
+  readonly paymentMethod: ExpensePaymentMethodValue | null;
+  readonly cashierSessionId: string | null;
   readonly amount: string;
   readonly incurredAt: string;
   readonly description: string | null;
@@ -101,6 +105,8 @@ function serializeExpense(exp: ExpenseRecord): SerializedExpense {
     categoryName: exp.categoryName,
     expenseNumber: exp.expenseNumber,
     status: exp.status,
+    paymentMethod: exp.paymentMethod,
+    cashierSessionId: exp.cashierSessionId,
     amount: exp.amount,
     incurredAt: exp.incurredAt.toISOString(),
     description: exp.description,
@@ -136,6 +142,7 @@ export class ExpensesService {
     @Inject(NUMBER_SEQUENCE_PORT) private readonly numberSequences: NumberSequencePort,
     private readonly attachmentsFacade: AttachmentsFacade,
     private readonly auditLogs: AuditLogsFacade,
+    private readonly cashFacade: CashManagementFacade,
   ) {}
 
   async listCategories(
@@ -354,6 +361,7 @@ export class ExpensesService {
     input: {
       readonly branchId: string;
       readonly categoryId: string;
+      readonly paymentMethod: ExpensePaymentMethodValue;
       readonly amount: string;
       readonly incurredAt: string;
       readonly description?: string;
@@ -373,6 +381,7 @@ export class ExpensesService {
         payload: {
           branchId: input.branchId,
           categoryId: input.categoryId,
+          paymentMethod: input.paymentMethod,
           amount: input.amount.trim(),
           incurredAt: incurredAt.toISOString(),
           description,
@@ -413,6 +422,15 @@ export class ExpensesService {
             );
           }
 
+          const cashierSessionId =
+            input.paymentMethod === "CASH"
+              ? (
+                  await this.cashFacade.resolveCashContextInCurrentTx(principal, input.branchId, {
+                    mustBeInDrawer: false,
+                  })
+                ).cashierSessionId
+              : null;
+
           const expenseNumber = await this.numberSequences.nextSequenceNumber(
             principal.tenantId,
             "EXPENSE",
@@ -425,6 +443,8 @@ export class ExpensesService {
             branchId: input.branchId,
             categoryId: input.categoryId,
             expenseNumber,
+            paymentMethod: input.paymentMethod,
+            cashierSessionId,
             amount: normalizedAmount,
             incurredAt,
             description,
@@ -432,6 +452,19 @@ export class ExpensesService {
             idempotencyKey,
             createdById: principal.actorId,
           });
+
+          if (cashierSessionId) {
+            await this.cashFacade.postCashMovementInCurrentTx(principal, {
+              cashierSessionId,
+              branchId: input.branchId,
+              movementType: "CASH_EXPENSE",
+              amount: created.amount,
+              sourceType: "EXPENSE",
+              sourceId: created.id,
+              occurredAt: incurredAt,
+              reason: description,
+            });
+          }
 
           await this.auditLogs.recordInCurrentTx({
             tenantId: principal.tenantId,

@@ -1,8 +1,13 @@
 import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { ForbiddenDomainError } from "../../domain/domain-error.js";
-import { REQUIRED_PERMISSIONS_KEY } from "../decorators/auth.decorators.js";
+import {
+  REQUIRED_PERMISSIONS_KEY,
+  REQUIRED_PERMISSION_OR_APPROVAL_KEY,
+} from "../decorators/auth.decorators.js";
 import type { RequestWithContext } from "../http-request.types.js";
+
+export const APPROVAL_TOKEN_HEADER = "x-approval-token";
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
@@ -13,8 +18,12 @@ export class PermissionGuard implements CanActivate {
       REQUIRED_PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
     );
+    const permissionOrApproval = this.reflector.getAllAndOverride<string | undefined>(
+      REQUIRED_PERMISSION_OR_APPROVAL_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
-    if (!requiredPermissions || requiredPermissions.length === 0) {
+    if ((!requiredPermissions || requiredPermissions.length === 0) && !permissionOrApproval) {
       return true;
     }
 
@@ -29,13 +38,26 @@ export class PermissionGuard implements CanActivate {
     }
 
     const granted = new Set(principal.permissions);
-    const missing = requiredPermissions.filter((perm) => !granted.has(perm));
 
-    if (missing.length > 0) {
-      throw new ForbiddenDomainError(
-        `Missing required permission(s): ${missing.join(", ")}`,
-        "INSUFFICIENT_PERMISSIONS",
-      );
+    if (requiredPermissions && requiredPermissions.length > 0) {
+      const missing = requiredPermissions.filter((perm) => !granted.has(perm));
+      if (missing.length > 0) {
+        throw new ForbiddenDomainError(
+          `Missing required permission(s): ${missing.join(", ")}`,
+          "INSUFFICIENT_PERMISSIONS",
+        );
+      }
+    }
+
+    if (permissionOrApproval && !granted.has(permissionOrApproval)) {
+      const rawApprovalHeader = request.headers[APPROVAL_TOKEN_HEADER];
+      const approvalToken = typeof rawApprovalHeader === "string" ? rawApprovalHeader.trim() : "";
+      if (approvalToken.length === 0) {
+        throw new ForbiddenDomainError(
+          `Missing required permission "${permissionOrApproval}" or manager approval token.`,
+          "MANAGER_APPROVAL_REQUIRED",
+        );
+      }
     }
 
     return true;

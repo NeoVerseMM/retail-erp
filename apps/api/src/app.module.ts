@@ -14,6 +14,7 @@ import { AuditLogsModule } from "./modules/audit-logs/audit-logs.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { BranchesModule } from "./modules/branches/branches.module.js";
 import { BrandsModule } from "./modules/brands/brands.module.js";
+import { CashManagementModule } from "./modules/cash-management/cash-management.module.js";
 import { CategoriesModule } from "./modules/categories/categories.module.js";
 import { CustomersModule } from "./modules/customers/customers.module.js";
 import { ExpensesModule } from "./modules/expenses/expenses.module.js";
@@ -96,6 +97,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     LoyaltyModule,
     ImportsModule,
     ExpensesModule,
+    CashManagementModule,
     ReportsModule,
   ],
   providers: [

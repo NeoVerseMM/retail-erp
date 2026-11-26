@@ -69,7 +69,8 @@ import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type CalculatePreview = components["schemas"]["CalculateSalesCartResponseDto"];
-type PayMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+type PayMethod =
+  "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
 
 interface PosCartRow {
   readonly key: string;
@@ -951,7 +952,12 @@ export default function PosPage() {
     typeof shopProfile.quantityScale === "number"
       ? shopProfile.quantityScale
       : DEFAULT_QUANTITY_DISPLAY_SCALE;
-  const hasWalletTender = tenders.some((row) => row.paymentMethod === "BANK_TRANSFER");
+  const hasWalletTender = tenders.some(
+    (row) =>
+      row.paymentMethod === "BANK_TRANSFER" ||
+      row.paymentMethod === "MMQR" ||
+      row.paymentMethod === "KPAY",
+  );
   const activeTargetTenderKey =
     tenders.find((row) => row.key === activeTenderKey)?.key ??
     tenders[tenders.length - 1]?.key ??
@@ -1793,6 +1799,8 @@ export default function PosPage() {
                           }}
                         >
                           <option value="CASH">{localizeStatus("CASH")}</option>
+                          <option value="MMQR">{localizeStatus("MMQR")}</option>
+                          <option value="KPAY">{localizeStatus("KPAY")}</option>
                           <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
                           <option value="CARD">{localizeStatus("CARD")}</option>
                           <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>

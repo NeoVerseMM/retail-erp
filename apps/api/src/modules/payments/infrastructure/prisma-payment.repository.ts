@@ -20,6 +20,7 @@ import type {
   PaymentPreCheckInfo,
   PaymentRecord,
   PaymentRepositoryPort,
+  PaymentSourceValue,
 } from "../domain/payment.repository.js";
 
 function parseCreditUsagesJson(raw: Prisma.JsonValue | null): PlannedCreditUsage[] {
@@ -319,6 +320,8 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
     readonly customerId: string;
     readonly paymentNumber: string;
     readonly paymentMethod: CustomerPaymentMethodValue;
+    readonly source: PaymentSourceValue;
+    readonly cashierSessionId: string | null;
     readonly amount: string;
     readonly unallocatedAmount: string;
     readonly paidAt: Date;
@@ -384,6 +387,8 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         customerId: input.customerId,
         paymentNumber: input.paymentNumber,
         paymentMethod: input.paymentMethod,
+        source: input.source,
+        cashierSessionId: input.cashierSessionId,
         amount: input.amount,
         unallocatedAmount: input.unallocatedAmount,
         status: "POSTED",
@@ -484,6 +489,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         branch_id: string;
         customer_id: string;
         payment_method: CustomerPaymentMethodValue;
+        cashier_session_id: string | null;
         paid_at: Date;
         amount: Prisma.Decimal;
         unallocated_amount: Prisma.Decimal;
@@ -497,6 +503,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         branch_id,
         customer_id,
         payment_method,
+        cashier_session_id,
         paid_at,
         amount,
         unallocated_amount,
@@ -536,6 +543,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         customerId: payment.customer_id,
         customerIsWalkIn: lockedCustomer.isWalkIn,
         paymentMethod: payment.payment_method,
+        cashierSessionId: payment.cashier_session_id,
         paidAt: payment.paid_at,
         amount: new Prisma.Decimal(payment.amount).toFixed(2),
         unallocatedAmount: new Prisma.Decimal(payment.unallocated_amount).toFixed(2),
@@ -648,6 +656,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         branch_id: string;
         customer_id: string;
         payment_method: CustomerPaymentMethodValue;
+        cashier_session_id: string | null;
         paid_at: Date;
         amount: Prisma.Decimal;
         unallocated_amount: Prisma.Decimal;
@@ -661,6 +670,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         branch_id,
         customer_id,
         payment_method,
+        cashier_session_id,
         paid_at,
         amount,
         unallocated_amount,
@@ -700,6 +710,7 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
         customerId: payment.customer_id,
         customerIsWalkIn: lockedCustomer.isWalkIn,
         paymentMethod: payment.payment_method,
+        cashierSessionId: payment.cashier_session_id,
         paidAt: payment.paid_at,
         amount: new Prisma.Decimal(payment.amount).toFixed(2),
         unallocatedAmount: new Prisma.Decimal(payment.unallocated_amount).toFixed(2),
@@ -838,6 +849,8 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
     customer: { code: string; name: string };
     paymentNumber: string;
     paymentMethod: CustomerPaymentMethodValue;
+    source: PaymentSourceValue;
+    cashierSessionId: string | null;
     amount: Prisma.Decimal;
     unallocatedAmount: Prisma.Decimal;
     status: "POSTED" | "REVERSED";
@@ -872,6 +885,8 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
       customerName: row.customer.name,
       paymentNumber: row.paymentNumber,
       paymentMethod: row.paymentMethod,
+      source: row.source,
+      cashierSessionId: row.cashierSessionId,
       amount: row.amount.toFixed(2),
       unallocatedAmount: row.unallocatedAmount.toFixed(2),
       status: row.status,

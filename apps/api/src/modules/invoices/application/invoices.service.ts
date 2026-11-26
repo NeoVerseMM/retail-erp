@@ -1,5 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { addMoney, compareDecimal, subtractMoney, sumMoney } from "@retail-erp/shared-utils";
+import {
+  addMoney,
+  compareDecimal,
+  roundMoney,
+  subtractMoney,
+  sumMoney,
+} from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   IDEMPOTENCY_PORT,
@@ -27,8 +33,11 @@ import {
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
+import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
 import { LoyaltyFacade } from "../../loyalty/application/loyalty.facade.js";
+import type { CustomerPaymentMethodValue } from "../../payments/domain/payment-allocator.js";
 import {
   PaymentsFacade,
   type SplitTenderInput,
@@ -50,6 +59,7 @@ import {
 } from "../domain/invoice.repository.js";
 import {
   calculateSalesReturn,
+  computeSalesReturnItemsHash,
   type ReturnSettlementTypeValue,
 } from "../domain/sales-return-calculator.js";
 import { DiscountOverrideFacade } from "./discount-override.facade.js";
@@ -138,6 +148,8 @@ export interface SerializedSalesReturn {
   readonly netSettlementAmount: string;
   readonly loyaltyRefundDeduction: string;
   readonly settlementType: ReturnSettlementTypeValue;
+  readonly refundPaymentMethod: CustomerPaymentMethodValue | null;
+  readonly cashierSessionId: string | null;
   readonly createdById: string;
   readonly createdAt: string;
   readonly items: readonly SalesReturnItemRecord[];
@@ -200,6 +212,8 @@ export class InvoicesService {
     private readonly invoicesFacade: InvoicesFacade,
     private readonly loyaltyFacade: LoyaltyFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
+    private readonly cashFacade: CashManagementFacade,
+    private readonly approvalsFacade: ApprovalsFacade,
   ) {}
 
   async listInvoices(
@@ -668,6 +682,15 @@ export class InvoicesService {
             finalizedAt: now,
           });
 
+          const cashierSessionId =
+            tenders.length > 0
+              ? (
+                  await this.cashFacade.resolveCashContextInCurrentTx(principal, draft.branchId, {
+                    mustBeInDrawer: false,
+                  })
+                ).cashierSessionId
+              : null;
+
           await this.paymentsFacade.recordSplitPaymentsForInvoiceInCurrentTx({
             principal,
             branchId: draft.branchId,
@@ -676,6 +699,7 @@ export class InvoicesService {
             invoiceId: draft.id,
             invoiceGrandTotal: computed.grandTotal,
             paidAt: now,
+            cashierSessionId,
             tenders,
           });
 
@@ -722,6 +746,7 @@ export class InvoicesService {
     invoiceId: string,
     idempotencyKey: string,
     reason: string,
+    approvalToken?: string | null,
   ): Promise<IdempotentExecutionResult<SerializedInvoiceDetail>> {
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const targetBranchId = await this.invoiceRepo.findBranchIdById(invoiceId);
@@ -773,6 +798,19 @@ export class InvoicesService {
             }
           }
 
+          const approval = await this.approvalsFacade.assertPermissionOrConsumeApprovalInCurrentTx(
+            principal,
+            {
+              permission: "invoices.void",
+              action: "SALE_VOID",
+              branchId: locked.branchId,
+              binding: { invoiceId: locked.id },
+              approvalToken,
+              consumedEntityType: "INVOICE",
+              consumedEntityId: locked.id,
+            },
+          );
+
           for (const restock of locked.restockItems) {
             await this.inventoryFacade.applyStockMovementInCurrentTx({
               tenantId: principal.tenantId,
@@ -805,7 +843,12 @@ export class InvoicesService {
             entityType: "INVOICE",
             entityId: voided.id,
             oldValues: { status: locked.status },
-            newValues: { status: voided.status, voidReason: voided.voidReason },
+            newValues: {
+              status: voided.status,
+              voidReason: voided.voidReason,
+              approvedById: approval.approvedById,
+              consumedApprovalId: approval.consumedApprovalId,
+            },
             requestId: principal.requestId,
           });
 
@@ -867,12 +910,39 @@ export class InvoicesService {
       readonly invoiceId: string;
       readonly reason: string;
       readonly settlementType: ReturnSettlementTypeValue;
+      readonly refundPaymentMethod?: CustomerPaymentMethodValue | null;
       readonly items: ReadonlyArray<{
         readonly invoiceItemId: string;
         readonly quantity: string;
       }>;
     },
+    approvalToken?: string | null,
   ): Promise<IdempotentExecutionResult<SerializedSalesReturn>> {
+    if (
+      input.settlementType === "CREDIT_NOTE" &&
+      input.refundPaymentMethod !== undefined &&
+      input.refundPaymentMethod !== null
+    ) {
+      throw new ValidationDomainError(
+        "refundPaymentMethod is only supported when settlementType is CASH_REFUND.",
+        "INVALID_REFUND_PAYMENT_METHOD",
+      );
+    }
+
+    const effectiveRefundMethod: CustomerPaymentMethodValue | null =
+      input.settlementType === "CASH_REFUND" ? (input.refundPaymentMethod ?? "CASH") : null;
+    if (
+      effectiveRefundMethod !== null &&
+      (effectiveRefundMethod === "CREDIT_NOTE" || effectiveRefundMethod === "LOYALTY")
+    ) {
+      throw new ValidationDomainError(
+        `Refund payment method "${effectiveRefundMethod}" cannot be used for CASH_REFUND returns.`,
+        "INVALID_REFUND_PAYMENT_METHOD",
+      );
+    }
+
+    const itemsHash = computeSalesReturnItemsHash(input.items);
+
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const targetBranchId = await this.invoiceRepo.findBranchIdById(input.invoiceId);
       if (!targetBranchId) {
@@ -911,6 +981,18 @@ export class InvoicesService {
           });
 
           const returnId = uuidv7();
+          const approval = await this.approvalsFacade.assertPermissionOrConsumeApprovalInCurrentTx(
+            principal,
+            {
+              permission: "invoices.void",
+              action: "SALES_RETURN",
+              branchId: snapshot.branchId,
+              binding: { invoiceId: snapshot.id, itemsHash },
+              approvalToken,
+              consumedEntityType: "SALES_RETURN",
+              consumedEntityId: returnId,
+            },
+          );
 
           // Maintain strict lock order: invoices -> loyalty_accounts -> loyalty_point_lots -> inventory
           const loyaltyClawback = await this.loyaltyFacade.clawbackForSalesReturnInCurrentTx({
@@ -958,6 +1040,19 @@ export class InvoicesService {
               ? uuidv7()
               : null;
 
+          const cashierSessionId =
+            input.settlementType === "CASH_REFUND" &&
+            effectiveRefundMethod === "CASH" &&
+            compareDecimal(netPayoutAfterDeduction, "0") > 0
+              ? (
+                  await this.cashFacade.resolveCashContextInCurrentTx(
+                    principal,
+                    snapshot.branchId,
+                    { mustBeInDrawer: true },
+                  )
+                ).cashierSessionId
+              : null;
+
           const created = await this.invoiceRepo.createSalesReturn({
             id: returnId,
             tenantId: principal.tenantId,
@@ -971,6 +1066,8 @@ export class InvoicesService {
             netSettlementAmount: plan.netSettlementAmount,
             loyaltyRefundDeduction: loyaltyClawback.refundDeductionAmount,
             settlementType: input.settlementType,
+            refundPaymentMethod: effectiveRefundMethod,
+            cashierSessionId,
             idempotencyKey,
             createdById: principal.actorId,
             items: plan.lines.map((line) => ({
@@ -992,6 +1089,20 @@ export class InvoicesService {
             customerCreditId,
           });
 
+          if (cashierSessionId && compareDecimal(netPayoutAfterDeduction, "0") > 0) {
+            await this.cashFacade.postCashMovementInCurrentTx(principal, {
+              cashierSessionId,
+              branchId: snapshot.branchId,
+              movementType: "CASH_REFUND",
+              amount: roundMoney(netPayoutAfterDeduction, 2),
+              sourceType: "SALES_RETURN",
+              sourceId: created.id,
+              occurredAt: created.createdAt,
+              reason: input.reason.trim(),
+              approvedById: approval.approvedById,
+            });
+          }
+
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,
             actorId: principal.actorId,
@@ -1007,6 +1118,10 @@ export class InvoicesService {
               netSettlementAmount: created.netSettlementAmount,
               loyaltyRefundDeduction: created.loyaltyRefundDeduction,
               settlementType: created.settlementType,
+              refundPaymentMethod: created.refundPaymentMethod,
+              cashierSessionId: created.cashierSessionId,
+              approvedById: approval.approvedById,
+              consumedApprovalId: approval.consumedApprovalId,
             },
             requestId: principal.requestId,
           });

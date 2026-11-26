@@ -1,0 +1,36 @@
+import { Module } from "@nestjs/common";
+import { PasswordHasherService } from "../../common/infrastructure/security/password-hasher.service.js";
+import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
+import { ApprovalsFacade } from "./application/approvals.facade.js";
+import { CashManagementFacade } from "./application/cash-management.facade.js";
+import { CashManagementService } from "./application/cash-management.service.js";
+import { PosAccessFacade } from "./application/pos-access.facade.js";
+import { CASH_MANAGEMENT_REPOSITORY_PORT } from "./domain/cash-management.repository.js";
+import { PrismaCashManagementRepository } from "./infrastructure/prisma-cash-management.repository.js";
+import { ApprovalsController } from "./presentation/approvals.controller.js";
+import { CashDenominationsController } from "./presentation/cash-denominations.controller.js";
+import { CashDrawersController } from "./presentation/cash-drawers.controller.js";
+import { CashierSessionsController } from "./presentation/cashier-sessions.controller.js";
+import { PosTerminalsController } from "./presentation/pos-terminals.controller.js";
+
+@Module({
+  imports: [AuditLogsModule],
+  controllers: [
+    CashDenominationsController,
+    CashDrawersController,
+    PosTerminalsController,
+    CashierSessionsController,
+    ApprovalsController,
+  ],
+  providers: [
+    PasswordHasherService,
+    PrismaCashManagementRepository,
+    { provide: CASH_MANAGEMENT_REPOSITORY_PORT, useExisting: PrismaCashManagementRepository },
+    PosAccessFacade,
+    ApprovalsFacade,
+    CashManagementFacade,
+    CashManagementService,
+  ],
+  exports: [PosAccessFacade, ApprovalsFacade, CashManagementFacade],
+})
+export class CashManagementModule {}

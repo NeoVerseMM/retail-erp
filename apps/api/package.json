@@ -17,6 +17,7 @@
     "prisma:migrate:business": "prisma migrate deploy --config prisma/business.config.ts",
     "prisma:migrate:deploy": "prisma migrate deploy --config prisma/platform.config.ts && prisma migrate deploy --config prisma/business.config.ts",
     "prisma:seed": "node --import tsx prisma/seed.ts",
+    "rbac:sync": "node --import tsx scripts/sync-rbac-catalog.ts",
     "dev:import:duwunstar": "node --import tsx scripts/import-duwunstar-products.ts",
     "dev:seed:duwunstar": "node --import tsx scripts/seed-duwunstar-dev-demo.ts",
     "openapi:export": "nest build && node dist/openapi-export.js",

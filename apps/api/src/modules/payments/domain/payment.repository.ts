@@ -6,6 +6,8 @@ import type {
   PlannedInvoiceAllocation,
 } from "./payment-allocator.js";
 
+export type PaymentSourceValue = "CHECKOUT" | "COLLECTION";
+
 export interface PaymentAllocationItemRecord {
   readonly id: string;
   readonly invoiceId: string;
@@ -26,6 +28,8 @@ export interface PaymentRecord {
   readonly customerName: string;
   readonly paymentNumber: string;
   readonly paymentMethod: CustomerPaymentMethodValue;
+  readonly source: PaymentSourceValue;
+  readonly cashierSessionId: string | null;
   readonly amount: string;
   readonly unallocatedAmount: string;
   readonly status: PaymentStatusValue;
@@ -62,6 +66,7 @@ export interface LockedPaymentContext {
     readonly customerId: string;
     readonly customerIsWalkIn: boolean;
     readonly paymentMethod: CustomerPaymentMethodValue;
+    readonly cashierSessionId: string | null;
     readonly paidAt: Date;
     readonly amount: string;
     readonly unallocatedAmount: string;
@@ -129,6 +134,8 @@ export interface PaymentRepositoryPort {
     readonly customerId: string;
     readonly paymentNumber: string;
     readonly paymentMethod: CustomerPaymentMethodValue;
+    readonly source: PaymentSourceValue;
+    readonly cashierSessionId: string | null;
     readonly amount: string;
     readonly unallocatedAmount: string;
     readonly paidAt: Date;

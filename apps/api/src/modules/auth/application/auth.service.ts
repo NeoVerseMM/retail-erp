@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { v7 as uuidv7 } from "uuid";
@@ -15,10 +15,13 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import { normalizePhone } from "../../../common/domain/phone.util.js";
+import { POS_PIN_ALLOWED_PERMISSION_SET } from "../../../common/domain/rbac-catalog.js";
 import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { TotpMfaService } from "../../../common/infrastructure/security/totp-mfa.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
+import type { PinRosterMember } from "../../cash-management/domain/cash-management.repository.js";
 import {
   AUTH_REPOSITORY_PORT,
   type AuthPortalPreferencesRecord,
@@ -34,6 +37,7 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
 const DEFAULT_ACCESS_TTL_SECONDS = 900;
 const DEFAULT_REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60;
+const DEFAULT_POS_REFRESH_TTL_SECONDS = 12 * 60 * 60;
 const PORTAL_TOKEN_PREFIX = "pt_";
 const PORTAL_TOKEN_PATTERN =
   /^pt_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_([A-Za-z0-9_-]{20,})$/i;
@@ -100,6 +104,9 @@ export interface AuthSessionResult {
   readonly branchId?: string;
   readonly allowedBranchIds?: readonly string[];
   readonly maxDiscountPercent?: string;
+  readonly sessionKind?: "PASSWORD" | "POS_PIN";
+  readonly terminalId?: string | null;
+  readonly cashDrawerId?: string | null;
   readonly memberships: readonly StaffMembershipSummary[];
   readonly permissions: readonly string[];
   readonly preferences?: SerializedUserPreferences | null;
@@ -125,6 +132,9 @@ export interface MeResponseResult {
   readonly branchId?: string;
   readonly allowedBranchIds?: readonly string[];
   readonly maxDiscountPercent?: string;
+  readonly sessionKind?: "PASSWORD" | "POS_PIN";
+  readonly terminalId?: string | null;
+  readonly cashDrawerId?: string | null;
   readonly memberships: readonly StaffMembershipSummary[];
   readonly permissions: readonly string[];
   readonly preferences?: SerializedUserPreferences | null;
@@ -135,6 +145,7 @@ export interface MeResponseResult {
 export class AuthService {
   private readonly accessTtlSeconds: number;
   private readonly refreshTtlMs: number;
+  private readonly posRefreshTtlMs: number;
 
   constructor(
     @Inject(AUTH_REPOSITORY_PORT) private readonly authRepo: AuthRepositoryPort,
@@ -144,6 +155,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly posAccessFacade?: PosAccessFacade,
   ) {
     this.accessTtlSeconds = parseDurationToSeconds(
       this.configService.get<string>("JWT_ACCESS_TTL"),
@@ -153,6 +165,11 @@ export class AuthService {
       parseDurationToSeconds(
         this.configService.get<string>("JWT_REFRESH_TTL"),
         DEFAULT_REFRESH_TTL_SECONDS,
+      ) * 1000;
+    this.posRefreshTtlMs =
+      parseDurationToSeconds(
+        this.configService.get<string>("JWT_POS_REFRESH_TTL"),
+        DEFAULT_POS_REFRESH_TTL_SECONDS,
       ) * 1000;
   }
 
@@ -344,6 +361,137 @@ export class AuthService {
       requestId,
       auditAction: "STAFF_LOGIN_SUCCEEDED",
     });
+  }
+
+  async getPinRoster(input: {
+    readonly domainCode: string;
+    readonly terminalId: string;
+    readonly deviceToken: string;
+  }): Promise<readonly PinRosterMember[]> {
+    if (!this.posAccessFacade) {
+      throw new Error("PosAccessFacade is required for PIN roster.");
+    }
+    const requestId = this.getRequestId();
+    const tenant = await this.resolveActiveTenantForPosAuth(input.domainCode);
+    return this.posAccessFacade.getPinRoster(
+      tenant.id,
+      input.terminalId,
+      input.deviceToken,
+      requestId,
+    );
+  }
+
+  async staffPinLogin(input: {
+    readonly domainCode: string;
+    readonly terminalId: string;
+    readonly deviceToken: string;
+    readonly membershipId: string;
+    readonly pin: string;
+  }): Promise<AuthSessionResult> {
+    if (!this.posAccessFacade) {
+      throw new Error("PosAccessFacade is required for PIN login.");
+    }
+    const requestId = this.getRequestId();
+    const tenant = await this.resolveActiveTenantForPosAuth(input.domainCode);
+
+    const terminalAndVerified = await this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: tenant.id,
+        actorId: input.membershipId,
+        requestId,
+      },
+      async () => {
+        const terminal = await this.posAccessFacade!.verifyTerminalInCurrentTx(
+          tenant.id,
+          input.terminalId,
+          input.deviceToken,
+        );
+        try {
+          const verified = await this.posAccessFacade!.verifyPinForMembershipInCurrentTx(
+            tenant.id,
+            input.membershipId,
+            input.pin,
+          );
+          return { terminal, verified };
+        } catch (error) {
+          if (
+            error instanceof UnauthorizedDomainError ||
+            error instanceof AccountLockedDomainError
+          ) {
+            await this.auditLogsFacade.recordInCurrentTx({
+              tenantId: tenant.id,
+              actorId: input.membershipId,
+              actorType: "SYSTEM",
+              action: "STAFF_PIN_LOGIN_FAILED",
+              entityType: "STAFF_POS_CREDENTIAL",
+              entityId: input.membershipId,
+              newValues: {
+                terminalId: terminal.id,
+                reason: error.code,
+              },
+              requestId,
+            });
+          }
+          throw error;
+        }
+      },
+    );
+
+    const user = await this.authRepo.findStaffUserById(terminalAndVerified.verified.userId);
+    const selectedMembership = user
+      ? user.memberships.find(
+          (m) =>
+            m.tenantId === tenant.id &&
+            m.membershipId === input.membershipId &&
+            m.status === "ACTIVE",
+        )
+      : undefined;
+
+    if (!user || !user.isActive || !selectedMembership) {
+      throw new ForbiddenDomainError("Active staff membership is required.", "MEMBERSHIP_INACTIVE");
+    }
+
+    const preferences = await this.resolveStaffPreferences(user);
+
+    return this.buildStaffTenantSession({
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        platformRole: user.platformRole,
+      },
+      membership: selectedMembership,
+      memberships: [selectedMembership],
+      preferences,
+      requestId,
+      auditAction: "STAFF_PIN_LOGIN_SUCCEEDED",
+      sessionKind: "POS_PIN",
+      posTerminalId: terminalAndVerified.terminal.id,
+      terminalBranchId: terminalAndVerified.terminal.branchId,
+      cashDrawerId: terminalAndVerified.terminal.cashDrawerId,
+    });
+  }
+
+  private async resolveActiveTenantForPosAuth(domainCode: string): Promise<TenantSummaryRecord> {
+    const normalized = domainCode.trim().toUpperCase();
+    const tenant = await this.authRepo.findTenantByDomainCode(normalized);
+    if (!tenant) {
+      throw new UnauthorizedDomainError(
+        "Invalid domain code or terminal.",
+        "INVALID_TERMINAL_TOKEN",
+      );
+    }
+    if (tenant.isArchivedWorkspace) {
+      throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
+    }
+    if (tenant.status === "SUSPENDED") {
+      throw new ForbiddenDomainError(
+        "This tenant account is currently suspended.",
+        "TENANT_SUSPENDED",
+      );
+    }
+    return tenant;
   }
 
   async listStaffMemberships(
@@ -638,6 +786,9 @@ export class AuthService {
       branchId: principal.branchId,
       allowedBranchIds: principal.allowedBranchIds,
       maxDiscountPercent: principal.maxDiscountPercent,
+      sessionKind: principal.sessionKind ?? "PASSWORD",
+      terminalId: principal.posTerminalId ?? null,
+      cashDrawerId: principal.cashDrawerId ?? null,
       memberships: activeTenant ? [activeTenant] : [],
       permissions: principal.permissions,
       preferences,
@@ -654,6 +805,7 @@ export class AuthService {
       nextId: uuidv7(),
       nextTokenHash: this.passwordHasher.sha256Hex(nextRawRefresh),
       expiresAt: new Date(Date.now() + this.refreshTtlMs),
+      posExpiresAt: new Date(Date.now() + this.posRefreshTtlMs),
     });
 
     switch (result.status) {
@@ -733,12 +885,74 @@ export class AuthService {
       requestId,
     );
 
+    if (result.sessionKind === "POS_PIN") {
+      if (!result.posTerminalId || !this.posAccessFacade) {
+        throw new UnauthorizedDomainError(
+          "Invalid POS PIN refresh session.",
+          "INVALID_REFRESH_TOKEN",
+        );
+      }
+      const terminal = await this.posAccessFacade.findActiveTerminalForSession(
+        membership.tenantId,
+        result.posTerminalId,
+        requestId,
+      );
+      if (authz.allowedBranchIds && !authz.allowedBranchIds.includes(terminal.branchId)) {
+        throw new ForbiddenDomainError(
+          "Staff member does not have access to this POS terminal's branch.",
+          "TERMINAL_BRANCH_ACCESS_DENIED",
+        );
+      }
+      const intersectedPermissions = authz.permissions.filter((p) =>
+        POS_PIN_ALLOWED_PERMISSION_SET.has(p),
+      );
+
+      const accessToken = await this.signAccessToken({
+        sub: user.id,
+        aud: "retail-erp:staff",
+        actorType: "STAFF",
+        tenantId: membership.tenantId,
+        membershipId: membership.membershipId,
+        sessionKind: "POS_PIN",
+        terminalId: terminal.id,
+        jti: uuidv7(),
+      });
+
+      return {
+        accessToken,
+        refreshToken: nextRawRefresh,
+        csrfToken: this.passwordHasher.generateOpaqueToken(32),
+        refreshCookieMaxAgeMs: this.posRefreshTtlMs,
+        expiresInSeconds: this.accessTtlSeconds,
+        audience: "retail-erp:staff",
+        actorType: "STAFF",
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+        },
+        tenant: toTenantSummary(membership),
+        customer: null,
+        branchId: terminal.branchId,
+        allowedBranchIds: [terminal.branchId],
+        maxDiscountPercent: authz.maxDiscountPercent,
+        sessionKind: "POS_PIN",
+        terminalId: terminal.id,
+        cashDrawerId: terminal.cashDrawerId,
+        memberships: [membership],
+        permissions: intersectedPermissions,
+        preferences,
+      };
+    }
+
     const accessToken = await this.signAccessToken({
       sub: user.id,
       aud: "retail-erp:staff",
       actorType: "STAFF",
       tenantId: membership.tenantId,
       membershipId: membership.membershipId,
+      sessionKind: "PASSWORD",
       jti: uuidv7(),
     });
 
@@ -761,6 +975,9 @@ export class AuthService {
       branchId: authz.branchId,
       allowedBranchIds: authz.allowedBranchIds,
       maxDiscountPercent: authz.maxDiscountPercent,
+      sessionKind: "PASSWORD",
+      terminalId: null,
+      cashDrawerId: null,
       memberships: [membership],
       permissions: authz.permissions,
       preferences,
@@ -859,6 +1076,10 @@ export class AuthService {
     readonly preferences: SerializedUserPreferences;
     readonly requestId: string;
     readonly auditAction: string;
+    readonly sessionKind?: "PASSWORD" | "POS_PIN";
+    readonly posTerminalId?: string;
+    readonly terminalBranchId?: string;
+    readonly cashDrawerId?: string;
   }): Promise<AuthSessionResult> {
     const authz: StaffAuthorizationRecord = await this.authRepo.resolveStaffAuthorization(
       input.membership.tenantId,
@@ -867,15 +1088,35 @@ export class AuthService {
       input.requestId,
     );
 
+    const isPinSession = input.sessionKind === "POS_PIN";
+    if (isPinSession && input.terminalBranchId) {
+      if (authz.allowedBranchIds && !authz.allowedBranchIds.includes(input.terminalBranchId)) {
+        throw new ForbiddenDomainError(
+          "Staff member does not have access to this POS terminal's branch.",
+          "TERMINAL_BRANCH_ACCESS_DENIED",
+        );
+      }
+    }
+
+    const effectivePermissions = isPinSession
+      ? authz.permissions.filter((p) => POS_PIN_ALLOWED_PERMISSION_SET.has(p))
+      : authz.permissions;
+    const effectiveBranchId = isPinSession ? input.terminalBranchId : authz.branchId;
+    const effectiveAllowedBranches =
+      isPinSession && input.terminalBranchId ? [input.terminalBranchId] : authz.allowedBranchIds;
+    const effectiveRefreshTtlMs = isPinSession ? this.posRefreshTtlMs : this.refreshTtlMs;
+
     const rawRefresh = this.passwordHasher.generateOpaqueToken(48);
     await this.authRepo.createStaffRefreshToken({
       id: uuidv7(),
       userId: input.user.id,
       tenantId: input.membership.tenantId,
       actorAudience: "STAFF",
+      sessionKind: isPinSession ? "POS_PIN" : "PASSWORD",
+      posTerminalId: input.posTerminalId ?? null,
       tokenFamilyId: uuidv7(),
       tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
-      expiresAt: new Date(Date.now() + this.refreshTtlMs),
+      expiresAt: new Date(Date.now() + effectiveRefreshTtlMs),
     });
 
     await this.recordSystemTenantAudit({
@@ -884,7 +1125,11 @@ export class AuthService {
       action: input.auditAction,
       entityType: "USER",
       entityId: input.user.id,
-      newValues: { membershipId: input.membership.membershipId },
+      newValues: {
+        membershipId: input.membership.membershipId,
+        sessionKind: isPinSession ? "POS_PIN" : "PASSWORD",
+        ...(input.posTerminalId ? { terminalId: input.posTerminalId } : {}),
+      },
       requestId: input.requestId,
     });
 
@@ -894,6 +1139,8 @@ export class AuthService {
       actorType: "STAFF",
       tenantId: input.membership.tenantId,
       membershipId: input.membership.membershipId,
+      sessionKind: isPinSession ? "POS_PIN" : "PASSWORD",
+      ...(input.posTerminalId ? { terminalId: input.posTerminalId } : {}),
       jti: uuidv7(),
     });
 
@@ -901,18 +1148,21 @@ export class AuthService {
       accessToken,
       refreshToken: rawRefresh,
       csrfToken: this.passwordHasher.generateOpaqueToken(32),
-      refreshCookieMaxAgeMs: this.refreshTtlMs,
+      refreshCookieMaxAgeMs: effectiveRefreshTtlMs,
       expiresInSeconds: this.accessTtlSeconds,
       audience: "retail-erp:staff",
       actorType: "STAFF",
       user: input.user,
       tenant: toTenantSummary(input.membership),
       customer: null,
-      branchId: authz.branchId,
-      allowedBranchIds: authz.allowedBranchIds,
+      branchId: effectiveBranchId,
+      allowedBranchIds: effectiveAllowedBranches,
       maxDiscountPercent: authz.maxDiscountPercent,
+      sessionKind: isPinSession ? "POS_PIN" : "PASSWORD",
+      terminalId: input.posTerminalId ?? null,
+      cashDrawerId: input.cashDrawerId ?? null,
       memberships: input.memberships,
-      permissions: authz.permissions,
+      permissions: effectivePermissions,
       preferences: input.preferences,
     };
   }

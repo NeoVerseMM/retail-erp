@@ -12,6 +12,7 @@ export type RequiredAudience = AuthenticatedPrincipal["actorType"];
 export const IS_PUBLIC_KEY = "auth:isPublic";
 export const REQUIRED_AUDIENCE_KEY = "auth:requiredAudience";
 export const REQUIRED_PERMISSIONS_KEY = "auth:requiredPermissions";
+export const REQUIRED_PERMISSION_OR_APPROVAL_KEY = "auth:requiredPermissionOrApproval";
 export const REQUIRE_CSRF_COOKIE_CHECK_KEY = "auth:requireCsrfCookieCheck";
 
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
@@ -21,6 +22,14 @@ export const RequireAudience = (...audiences: readonly RequiredAudience[]) =>
 
 export const RequirePermissions = (...permissions: readonly string[]) =>
   SetMetadata(REQUIRED_PERMISSIONS_KEY, permissions);
+
+/**
+ * Allows the request through `PermissionGuard` if the caller holds `permission` OR
+ * supplies an `x-approval-token` header. The service layer MUST still verify and
+ * consume the bound approval token inside `UnitOfWork` (fail-closed defense-in-depth).
+ */
+export const RequirePermissionOrApproval = (permission: string) =>
+  SetMetadata(REQUIRED_PERMISSION_OR_APPROVAL_KEY, permission);
 
 /**
  * Marks state-changing cookie-supported auth endpoints (`/auth/refresh`, `/auth/logout`)

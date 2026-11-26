@@ -16,6 +16,7 @@ import {
 } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
+import type { CustomerPaymentMethodValue } from "../../payments/domain/payment-allocator.js";
 import type {
   CartResolutionContext,
   CartResolvedLineMeta,
@@ -945,6 +946,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly notes: string | null;
     readonly createdById: string;
     readonly overrideApprovedById: string | null;
+    readonly cashierSessionId?: string | null;
     readonly items: ReadonlyArray<{
       readonly id: string;
       readonly productId: string;
@@ -978,6 +980,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         branchId: input.branchId,
         customerId: input.customerId,
         saleId: input.saleId,
+        cashierSessionId: input.cashierSessionId ?? null,
         invoiceNumber: null,
         sourceType: "LIVE_SALE",
         status: "DRAFT",
@@ -1360,6 +1363,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly netSettlementAmount: string;
     readonly loyaltyRefundDeduction: string;
     readonly settlementType: ReturnSettlementTypeValue;
+    readonly refundPaymentMethod: CustomerPaymentMethodValue | null;
+    readonly cashierSessionId: string | null;
     readonly idempotencyKey: string | null;
     readonly createdById: string;
     readonly items: ReadonlyArray<{
@@ -1396,6 +1401,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         netSettlementAmount: input.netSettlementAmount,
         loyaltyRefundDeduction: input.loyaltyRefundDeduction,
         settlementType: input.settlementType,
+        refundPaymentMethod: input.refundPaymentMethod,
+        cashierSessionId: input.cashierSessionId,
         idempotencyKey: input.idempotencyKey,
         createdById: input.createdById,
       },
@@ -1817,6 +1824,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     netSettlementAmount: Prisma.Decimal;
     loyaltyRefundDeduction: Prisma.Decimal;
     settlementType: ReturnSettlementTypeValue;
+    refundPaymentMethod: CustomerPaymentMethodValue | null;
+    cashierSessionId: string | null;
     createdById: string;
     createdAt: Date;
     items: Array<{
@@ -1852,6 +1861,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       netSettlementAmount: row.netSettlementAmount.toFixed(2),
       loyaltyRefundDeduction: row.loyaltyRefundDeduction.toFixed(2),
       settlementType: row.settlementType,
+      refundPaymentMethod: row.refundPaymentMethod,
+      cashierSessionId: row.cashierSessionId,
       createdById: row.createdById,
       createdAt: row.createdAt,
       items: row.items.map((item) => ({

@@ -139,6 +139,8 @@ interface RawStaffRefreshRow {
   readonly user_id: string;
   readonly tenant_id: string | null;
   readonly actor_audience: "STAFF" | "PLATFORM";
+  readonly session_kind: "PASSWORD" | "POS_PIN";
+  readonly pos_terminal_id: string | null;
   readonly token_family_id: string;
   readonly expires_at: Date;
   readonly revoked_at: Date | null;
@@ -321,6 +323,8 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     readonly userId: string;
     readonly tenantId: string | null;
     readonly actorAudience: "STAFF" | "PLATFORM";
+    readonly sessionKind?: "PASSWORD" | "POS_PIN";
+    readonly posTerminalId?: string | null;
     readonly tokenFamilyId: string;
     readonly tokenHash: string;
     readonly expiresAt: Date;
@@ -333,6 +337,8 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           userId: input.userId,
           tenantId: input.tenantId,
           actorAudience: input.actorAudience,
+          sessionKind: input.sessionKind ?? "PASSWORD",
+          posTerminalId: input.posTerminalId ?? null,
           tokenFamilyId: input.tokenFamilyId,
           tokenHash: input.tokenHash,
           expiresAt: input.expiresAt,
@@ -346,6 +352,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     readonly nextId: string;
     readonly nextTokenHash: string;
     readonly expiresAt: Date;
+    readonly posExpiresAt?: Date;
   }): Promise<ConsumeStaffRefreshResult> {
     return this.unitOfWork.runInPlatformTransaction(async () => {
       const tx = this.unitOfWork.getActivePlatformTransaction();
@@ -355,6 +362,8 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           "user_id",
           "tenant_id",
           "actor_audience",
+          "session_kind",
+          "pos_terminal_id",
           "token_family_id",
           "expires_at",
           "revoked_at",
@@ -463,21 +472,28 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         return { status: "REUSED" };
       }
 
+      const nextExpiresAt =
+        row.session_kind === "POS_PIN" && input.posExpiresAt ? input.posExpiresAt : input.expiresAt;
+
       await tx.authRefreshToken.create({
         data: {
           id: input.nextId,
           userId: user.id,
           tenantId: row.tenant_id,
           actorAudience: row.actor_audience,
+          sessionKind: row.session_kind,
+          posTerminalId: row.pos_terminal_id,
           tokenFamilyId: row.token_family_id,
           tokenHash: input.nextTokenHash,
-          expiresAt: input.expiresAt,
+          expiresAt: nextExpiresAt,
         },
       });
 
       return {
         status: "ROTATED",
         actorAudience: row.actor_audience,
+        sessionKind: row.session_kind,
+        posTerminalId: row.pos_terminal_id,
         tenantId: row.tenant_id,
         user,
         membership,
@@ -497,6 +513,9 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         userId: row.userId,
         tenantId: row.tenantId,
         actorAudience: row.actorAudience as "STAFF" | "PLATFORM",
+        sessionKind: (row.sessionKind === "POS_PIN" ? "POS_PIN" : "PASSWORD") as
+          "PASSWORD" | "POS_PIN",
+        posTerminalId: row.posTerminalId,
         tokenFamilyId: row.tokenFamilyId,
         tokenHash: row.tokenHash,
         expiresAt: row.expiresAt,

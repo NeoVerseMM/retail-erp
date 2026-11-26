@@ -5,11 +5,13 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   MinLength,
   ValidateIf,
 } from "class-validator";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 import { PortalPreferencesDto } from "../../customers/presentation/portal-customers.dto.js";
 import { UserPreferencesDto } from "../../users/presentation/users.dto.js";
 
@@ -228,6 +230,15 @@ export class AuthSessionResponseDto {
   @ApiPropertyOptional({ example: "5.00" })
   readonly maxDiscountPercent?: string;
 
+  @ApiPropertyOptional({ enum: ["PASSWORD", "POS_PIN"] })
+  readonly sessionKind?: "PASSWORD" | "POS_PIN";
+
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
+  readonly terminalId?: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
+  readonly cashDrawerId?: string | null;
+
   @ApiProperty({ type: [StaffMembershipDto] })
   readonly memberships!: StaffMembershipDto[];
 
@@ -266,6 +277,15 @@ export class AuthMeResponseDto {
   @ApiPropertyOptional({ example: "5.00" })
   readonly maxDiscountPercent?: string;
 
+  @ApiPropertyOptional({ enum: ["PASSWORD", "POS_PIN"] })
+  readonly sessionKind?: "PASSWORD" | "POS_PIN";
+
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
+  readonly terminalId?: string | null;
+
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
+  readonly cashDrawerId?: string | null;
+
   @ApiProperty({ type: [StaffMembershipDto] })
   readonly memberships!: StaffMembershipDto[];
 
@@ -277,4 +297,46 @@ export class AuthMeResponseDto {
 
   @ApiPropertyOptional({ type: () => PortalPreferencesDto, nullable: true })
   readonly portalPreferences?: PortalPreferencesDto | null;
+}
+
+export class StaffPinRosterRequestDto {
+  @ApiProperty({ example: "DUWUNSTAR" })
+  @TrimString()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  readonly domainCode!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly terminalId!: string;
+
+  @ApiProperty({ minLength: 16, maxLength: 512 })
+  @TrimString()
+  @IsString()
+  @MinLength(16)
+  @MaxLength(512)
+  readonly deviceToken!: string;
+}
+
+export class PinRosterMemberDto {
+  @ApiProperty({ format: "uuid" })
+  readonly membershipId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly userId!: string;
+
+  @ApiProperty({ example: "Senior Cashier" })
+  readonly displayName!: string;
+}
+
+export class StaffPinLoginDto extends StaffPinRosterRequestDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly membershipId!: string;
+
+  @ApiProperty({ minLength: 4, maxLength: 8, example: "4829" })
+  @IsString()
+  @Matches(/^\d{4,8}$/, { message: "pin must be 4 to 8 digits." })
+  readonly pin!: string;
 }

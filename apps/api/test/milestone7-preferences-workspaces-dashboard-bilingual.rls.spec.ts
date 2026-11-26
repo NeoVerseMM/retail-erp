@@ -1139,6 +1139,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       .send({
         branchId: branchA1Id,
         categoryId: expCatId,
+        paymentMethod: "CASH",
         amount: "1500",
         incurredAt: `${todayUtc}T08:00:00.000Z`,
         description: "Daily meter bill",

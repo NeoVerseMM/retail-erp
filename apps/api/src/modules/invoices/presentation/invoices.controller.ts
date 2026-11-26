@@ -28,9 +28,11 @@ import type { StaffTenantContext } from "../../../common/domain/tenant-context.j
 import {
   CurrentPrincipal,
   RequireAudience,
+  RequirePermissionOrApproval,
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { APPROVAL_TOKEN_HEADER } from "../../../common/presentation/guards/permission.guard.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import { extractRequiredIdempotencyKey } from "../../../common/presentation/idempotency.helper.js";
 import {
@@ -179,12 +181,17 @@ export class InvoicesController {
   }
 
   @Post(":id/void")
-  @RequirePermissions("invoices.void")
+  @RequirePermissionOrApproval("invoices.void")
   @ApiOperation({
     summary:
       "Idempotently void an unpaid finalized invoice within the void window and restock inventory (OBD-06)",
   })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiHeader({
+    name: APPROVAL_TOKEN_HEADER,
+    required: false,
+    description: "One-time manager approval token if caller lacks invoices.void",
+  })
   @ApiOkResponse({ type: InvoiceDetailDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
   async voidInvoice(
@@ -195,11 +202,14 @@ export class InvoicesController {
     @Body() body: VoidInvoiceDto,
   ): Promise<InvoiceDetailDto> {
     const idempotencyKey = extractRequiredIdempotencyKey(req);
+    const rawApproval = req.headers[APPROVAL_TOKEN_HEADER];
+    const approvalToken = Array.isArray(rawApproval) ? rawApproval[0] : rawApproval;
     const result = await this.invoicesService.voidInvoice(
       principal,
       id,
       idempotencyKey,
       body.reason,
+      approvalToken,
     );
     res.status(result.statusCode);
     return toInvoiceDetailDto(result.data);

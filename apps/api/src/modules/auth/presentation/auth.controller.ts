@@ -28,10 +28,13 @@ import { AuthService } from "../application/auth.service.js";
 import {
   AuthMeResponseDto,
   AuthSessionResponseDto,
+  PinRosterMemberDto,
   PortalLoginDto,
   RefreshTokenRequestDto,
   StaffLoginDto,
   StaffMembershipDto,
+  StaffPinLoginDto,
+  StaffPinRosterRequestDto,
 } from "./auth.dto.js";
 import {
   isNativeMobileRequest,
@@ -68,6 +71,39 @@ export class AuthController {
     if (isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
       return toAuthSessionResponse(session, true);
     }
+    setWebAuthCookies(this.configService, res, session);
+    return toAuthSessionResponse(session, false);
+  }
+
+  @Public()
+  @Post("staff/pin-roster")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60_000 }, identity: { limit: 15, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Fetch staff display names eligible for PIN login on a registered POS terminal",
+  })
+  @ApiOkResponse({ type: [PinRosterMemberDto] })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  async getPinRoster(@Body() body: StaffPinRosterRequestDto): Promise<PinRosterMemberDto[]> {
+    const members = await this.authService.getPinRoster(body);
+    return members.map((m) => ({ ...m }));
+  }
+
+  @Public()
+  @Post("staff/pin-login")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60_000 }, identity: { limit: 15, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "POS counter quick staff switch / PIN login bound to a registered terminal",
+  })
+  @ApiOkResponse({ type: AuthSessionResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async staffPinLogin(
+    @Body() body: StaffPinLoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthSessionResponseDto> {
+    const session = await this.authService.staffPinLogin(body);
     setWebAuthCookies(this.configService, res, session);
     return toAuthSessionResponse(session, false);
   }

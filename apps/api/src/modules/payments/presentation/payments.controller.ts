@@ -17,9 +17,11 @@ import type { StaffTenantContext } from "../../../common/domain/tenant-context.j
 import {
   CurrentPrincipal,
   RequireAudience,
+  RequirePermissionOrApproval,
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { APPROVAL_TOKEN_HEADER } from "../../../common/presentation/guards/permission.guard.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import { extractRequiredIdempotencyKey } from "../../../common/presentation/idempotency.helper.js";
 import { PaymentsService, type SerializedPaymentRecord } from "../application/payments.service.js";
@@ -125,11 +127,16 @@ export class PaymentsController {
   }
 
   @Post(":id/reverse")
-  @RequirePermissions("invoices.void")
+  @RequirePermissionOrApproval("payments.reverse")
   @ApiOperation({
     summary: "Idempotently reverse a posted customer payment and restore invoice balances",
   })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiHeader({
+    name: APPROVAL_TOKEN_HEADER,
+    required: false,
+    description: "One-time manager approval token if caller lacks payments.reverse",
+  })
   @ApiOkResponse({ type: PaymentItemDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
   async reversePayment(
@@ -140,11 +147,14 @@ export class PaymentsController {
     @Body() body: ReversePaymentDto,
   ): Promise<PaymentItemDto> {
     const idempotencyKey = extractRequiredIdempotencyKey(req);
+    const rawApproval = req.headers[APPROVAL_TOKEN_HEADER];
+    const approvalToken = Array.isArray(rawApproval) ? rawApproval[0] : rawApproval;
     const result = await this.paymentsService.reversePayment(
       principal,
       id,
       idempotencyKey,
       body.reason,
+      approvalToken,
     );
     res.status(result.statusCode);
     return toPaymentDto(result.data);

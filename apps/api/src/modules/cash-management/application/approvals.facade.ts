@@ -1,0 +1,248 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { v7 as uuidv7 } from "uuid";
+import {
+  UNIT_OF_WORK_PORT,
+  type UnitOfWorkPort,
+} from "../../../common/application/unit-of-work.port.js";
+import { assertBranchAccess } from "../../../common/domain/branch-scope.js";
+import { ConflictDomainError, ForbiddenDomainError } from "../../../common/domain/domain-error.js";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import {
+  APPROVAL_ACTION_PERMISSION_MAP,
+  type ApprovalActionType,
+  computeApprovalBindingHash,
+} from "../domain/approval-binding.js";
+import {
+  CASH_MANAGEMENT_REPOSITORY_PORT,
+  type CashManagementRepositoryPort,
+} from "../domain/cash-management.repository.js";
+import { PosAccessFacade } from "./pos-access.facade.js";
+
+const APPROVAL_TTL_MS = 10 * 60 * 1000;
+
+export interface IssuedManagerApprovalResult {
+  readonly approvalToken: string;
+  readonly expiresAt: string;
+  readonly approvedById: string;
+  readonly approvedByName: string;
+  readonly action: ApprovalActionType;
+  readonly bindingHash: string;
+}
+
+@Injectable()
+export class ApprovalsFacade {
+  constructor(
+    @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
+    @Inject(CASH_MANAGEMENT_REPOSITORY_PORT)
+    private readonly repo: CashManagementRepositoryPort,
+    private readonly posAccessFacade: PosAccessFacade,
+    private readonly passwordHasher: PasswordHasherService,
+    private readonly auditLogsFacade: AuditLogsFacade,
+  ) {}
+
+  async createApproval(
+    principal: StaffTenantContext,
+    input: {
+      readonly action: ApprovalActionType;
+      readonly branchId: string;
+      readonly binding: Readonly<Record<string, string>>;
+      readonly approverMembershipId: string;
+      readonly approverPin: string;
+      readonly reason: string;
+    },
+  ): Promise<IssuedManagerApprovalResult> {
+    assertBranchAccess(principal, input.branchId);
+    const requiredPermission = APPROVAL_ACTION_PERMISSION_MAP[input.action];
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
+
+      const approver = await this.posAccessFacade.verifyPinForMembershipInCurrentTx(
+        principal.tenantId,
+        input.approverMembershipId,
+        input.approverPin,
+      );
+
+      // Resolve full approver permissions (NOT intersected with POS_PIN_ALLOWED_PERMISSIONS)
+      const approverAuthz = await this.repo.getStaffBranchAuthz(
+        principal.tenantId,
+        approver.membershipId,
+        input.branchId,
+      );
+
+      if (!approverAuthz.hasBranchAccess) {
+        throw new ForbiddenDomainError(
+          "Approver does not have branch access for this shop branch.",
+          "APPROVER_BRANCH_SCOPE_DENIED",
+        );
+      }
+
+      if (!approverAuthz.permissions.includes(requiredPermission)) {
+        throw new ForbiddenDomainError(
+          `Approver does not hold required permission "${requiredPermission}".`,
+          "INSUFFICIENT_APPROVER_PERMISSION",
+        );
+      }
+
+      if (
+        approver.userId === principal.actorId &&
+        !principal.permissions.includes(requiredPermission)
+      ) {
+        throw new ForbiddenDomainError(
+          "Self-approval is not allowed unless the requester already holds the required permission.",
+          "SELF_APPROVAL_NOT_ALLOWED",
+        );
+      }
+
+      const bindingHash = computeApprovalBindingHash({
+        action: input.action,
+        branchId: input.branchId,
+        binding: input.binding,
+      });
+
+      const rawToken = this.passwordHasher.generateOpaqueToken(32);
+      const tokenHash = this.passwordHasher.sha256Hex(rawToken);
+      const expiresAt = new Date(Date.now() + APPROVAL_TTL_MS);
+      const approvalId = uuidv7();
+      const trimmedReason = input.reason.trim();
+
+      await this.repo.createApproval({
+        id: approvalId,
+        tenantId: principal.tenantId,
+        branchId: input.branchId,
+        action: input.action,
+        bindingHash,
+        tokenHash,
+        reason: trimmedReason,
+        requestedById: principal.actorId,
+        approvedById: approver.userId,
+        expiresAt,
+      });
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: approver.userId,
+        actorType: "STAFF",
+        action: "MANAGER_APPROVAL_GRANTED",
+        entityType: "MANAGER_APPROVAL",
+        entityId: approvalId,
+        newValues: {
+          action: input.action,
+          branchId: input.branchId,
+          bindingHash,
+          requestedById: principal.actorId,
+          reason: trimmedReason,
+          expiresAt: expiresAt.toISOString(),
+        },
+        requestId: principal.requestId,
+      });
+
+      return {
+        approvalToken: rawToken,
+        expiresAt: expiresAt.toISOString(),
+        approvedById: approver.userId,
+        approvedByName: approver.fullName,
+        action: input.action,
+        bindingHash,
+      };
+    });
+  }
+
+  async assertPermissionOrConsumeApprovalInCurrentTx(
+    principal: StaffTenantContext,
+    input: {
+      readonly permission: string;
+      readonly action: ApprovalActionType;
+      readonly branchId: string;
+      readonly binding: Readonly<Record<string, string>>;
+      readonly approvalToken?: string | null;
+      readonly consumedEntityType: string;
+      readonly consumedEntityId: string;
+    },
+  ): Promise<{ readonly approvedById: string; readonly consumedApprovalId: string | null }> {
+    if (principal.permissions.includes(input.permission)) {
+      return {
+        approvedById: principal.actorId,
+        consumedApprovalId: null,
+      };
+    }
+
+    const token = input.approvalToken?.trim() ?? "";
+    if (token.length === 0) {
+      throw new ForbiddenDomainError(
+        `Missing required permission "${input.permission}" or manager approval token.`,
+        "MANAGER_APPROVAL_REQUIRED",
+      );
+    }
+
+    const tokenHash = this.passwordHasher.sha256Hex(token);
+    const locked = await this.repo.lockApprovalByTokenHash(principal.tenantId, tokenHash);
+    if (!locked) {
+      throw new ForbiddenDomainError("Invalid manager approval token.", "INVALID_MANAGER_APPROVAL");
+    }
+
+    if (locked.consumedAt !== null) {
+      throw new ConflictDomainError(
+        "Manager approval token has already been used.",
+        "MANAGER_APPROVAL_ALREADY_CONSUMED",
+      );
+    }
+
+    if (locked.expiresAt.getTime() <= Date.now()) {
+      throw new ForbiddenDomainError(
+        "Manager approval token has expired.",
+        "MANAGER_APPROVAL_EXPIRED",
+      );
+    }
+
+    const expectedHash = computeApprovalBindingHash({
+      action: input.action,
+      branchId: input.branchId,
+      binding: input.binding,
+    });
+
+    if (
+      locked.action !== input.action ||
+      locked.branchId !== input.branchId ||
+      locked.requestedById !== principal.actorId ||
+      locked.bindingHash !== expectedHash
+    ) {
+      throw new ForbiddenDomainError(
+        "Manager approval token does not match the requested operation or cashier.",
+        "MANAGER_APPROVAL_MISMATCH",
+      );
+    }
+
+    const now = new Date();
+    await this.repo.consumeApproval(
+      principal.tenantId,
+      locked.id,
+      now,
+      input.consumedEntityType,
+      input.consumedEntityId,
+    );
+
+    await this.auditLogsFacade.recordInCurrentTx({
+      tenantId: principal.tenantId,
+      actorId: principal.actorId,
+      actorType: "STAFF",
+      action: "MANAGER_APPROVAL_CONSUMED",
+      entityType: "MANAGER_APPROVAL",
+      entityId: locked.id,
+      newValues: {
+        action: locked.action,
+        approvedById: locked.approvedById,
+        consumedEntityType: input.consumedEntityType,
+        consumedEntityId: input.consumedEntityId,
+      },
+      requestId: principal.requestId,
+    });
+
+    return {
+      approvedById: locked.approvedById,
+      consumedApprovalId: locked.id,
+    };
+  }
+}

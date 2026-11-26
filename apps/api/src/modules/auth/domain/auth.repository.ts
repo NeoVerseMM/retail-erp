@@ -74,6 +74,8 @@ export interface StaffRefreshTokenRecord {
   readonly userId: string;
   readonly tenantId: string | null;
   readonly actorAudience: "STAFF" | "PLATFORM";
+  readonly sessionKind: "PASSWORD" | "POS_PIN";
+  readonly posTerminalId: string | null;
   readonly tokenFamilyId: string;
   readonly tokenHash: string;
   readonly expiresAt: Date;
@@ -96,6 +98,8 @@ export type ConsumeStaffRefreshResult =
   | {
       readonly status: "ROTATED";
       readonly actorAudience: "STAFF" | "PLATFORM";
+      readonly sessionKind: "PASSWORD" | "POS_PIN";
+      readonly posTerminalId: string | null;
       readonly tenantId: string | null;
       readonly user: StaffUserRecord;
       readonly membership: StaffMembershipSummary | null;
@@ -172,6 +176,8 @@ export interface AuthRepositoryPort {
     readonly userId: string;
     readonly tenantId: string | null;
     readonly actorAudience: "STAFF" | "PLATFORM";
+    readonly sessionKind?: "PASSWORD" | "POS_PIN";
+    readonly posTerminalId?: string | null;
     readonly tokenFamilyId: string;
     readonly tokenHash: string;
     readonly expiresAt: Date;
@@ -181,6 +187,7 @@ export interface AuthRepositoryPort {
     readonly nextId: string;
     readonly nextTokenHash: string;
     readonly expiresAt: Date;
+    readonly posExpiresAt?: Date;
   }): Promise<ConsumeStaffRefreshResult>;
   findStaffRefreshTokenByHash(tokenHash: string): Promise<StaffRefreshTokenRecord | null>;
   revokeStaffTokenFamily(tokenFamilyId: string): Promise<void>;

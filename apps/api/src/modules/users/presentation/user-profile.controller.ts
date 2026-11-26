@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Put, Req } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   ApiBadRequestResponse,
@@ -10,6 +10,7 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
+import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { getAuthCookieNames } from "../../../common/presentation/cookie.config.js";
 import {
   CurrentPrincipal,
@@ -17,11 +18,14 @@ import {
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
+import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
 import { type UserSelfPrincipal, UsersService } from "../application/users.service.js";
 import type { UserProfileRecord } from "../domain/users.repository.js";
 import {
   ChangePasswordDto,
   ChangePasswordResponseDto,
+  PosPinStatusResponseDto,
+  SetMyPosPinDto,
   UpdateUserProfileDto,
   UserProfileResponseDto,
 } from "./users.dto.js";
@@ -47,6 +51,7 @@ export class UserProfileController {
   constructor(
     private readonly usersService: UsersService,
     private readonly configService: ConfigService,
+    private readonly posAccessFacade: PosAccessFacade,
   ) {}
 
   @Get("profile")
@@ -102,5 +107,21 @@ export class UserProfileController {
       newPassword: body.newPassword,
       currentRefreshToken,
     });
+  }
+
+  @Put("pos-pin")
+  @RequireAudience("STAFF")
+  @Throttle({ default: { limit: 10, ttl: 60_000 }, identity: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Set or update the authenticated staff member's POS PIN (password session required)",
+  })
+  @ApiOkResponse({ type: PosPinStatusResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async setMyPosPin(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Body() body: SetMyPosPinDto,
+  ): Promise<PosPinStatusResponseDto> {
+    return this.posAccessFacade.setMyPosPin(principal, body);
   }
 }

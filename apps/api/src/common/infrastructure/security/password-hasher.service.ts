@@ -4,6 +4,7 @@ import { hash, verify } from "@node-rs/argon2";
 import { ValidationDomainError } from "../../domain/domain-error.js";
 
 const PASSCODE_REGEX = /^\d{6,12}$/;
+const POS_PIN_REGEX = /^\d{4,8}$/;
 
 function isWeakNumericPasscode(passcode: string): boolean {
   if (/^(\d)\1+$/.test(passcode)) {
@@ -51,6 +52,21 @@ export class PasswordHasherService {
       throw new ValidationDomainError(
         "Passcode cannot use repeated or sequential digits.",
         "WEAK_PASSCODE",
+      );
+    }
+  }
+
+  validatePosPinFormat(pin: string): void {
+    if (!POS_PIN_REGEX.test(pin)) {
+      throw new ValidationDomainError(
+        "Staff POS PIN must be between 4 and 8 digits.",
+        "INVALID_PIN_FORMAT",
+      );
+    }
+    if (isWeakNumericPasscode(pin)) {
+      throw new ValidationDomainError(
+        "Staff POS PIN cannot use repeated or sequential digits.",
+        "WEAK_PIN",
       );
     }
   }

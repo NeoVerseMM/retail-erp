@@ -261,6 +261,7 @@ export default function AdminExpensesPage() {
         body: {
           branchId: effectiveBranchId,
           categoryId: effectiveCategoryId,
+          paymentMethod: "CASH",
           amount: amount.trim(),
           incurredAt: parsedDate.toISOString(),
           description: description.trim() || undefined,

@@ -27,6 +27,7 @@ import {
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import { DiscountOverrideFacade } from "../../invoices/application/discount-override.facade.js";
 import { InvoicesFacade } from "../../invoices/application/invoices.facade.js";
 import {
@@ -96,6 +97,7 @@ export class SalesService {
     private readonly invoicesFacade: InvoicesFacade,
     private readonly discountOverrideFacade: DiscountOverrideFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
+    private readonly cashFacade: CashManagementFacade,
   ) {}
 
   async calculatePreview(
@@ -511,6 +513,11 @@ export class SalesService {
         successStatusCode: 201,
         work: async () => {
           const now = new Date();
+          const { cashierSessionId } = await this.cashFacade.resolveCashContextInCurrentTx(
+            principal,
+            input.branchId,
+            { mustBeInDrawer: false },
+          );
           const { computed } = await this.invoicesFacade.calculateCartPreviewInCurrentTx(
             principal,
             {
@@ -555,6 +562,7 @@ export class SalesService {
               channel: input.channel ?? "POS",
               status: "COMPLETED",
               soldAt: now,
+              cashierSessionId,
               discountType: computed.invoiceDiscountType,
               discountValue: computed.invoiceDiscountValue,
               discountReason: input.invoiceDiscount?.reason?.trim() || null,
@@ -578,6 +586,7 @@ export class SalesService {
               status: "COMPLETED",
               soldAt: now,
               cashierId: principal.actorId,
+              cashierSessionId,
               discountType: computed.invoiceDiscountType,
               discountValue: computed.invoiceDiscountValue,
               discountReason: input.invoiceDiscount?.reason?.trim() || null,
@@ -599,6 +608,7 @@ export class SalesService {
               items: input.items,
               invoiceDiscount: input.invoiceDiscount,
               discountOverrideToken: input.discountOverrideToken,
+              cashierSessionId,
               payments: tenders,
             });
 

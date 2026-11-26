@@ -24,6 +24,20 @@ describe("PasswordHasherService", () => {
     expect(() => hasher.validatePasscodeFormat("890123")).toThrow(ValidationDomainError);
   });
 
+  it("accepts strong 4-8 digit staff POS PINs and rejects weak or malformed ones", () => {
+    expect(() => hasher.validatePosPinFormat("4829")).not.toThrow();
+    expect(() => hasher.validatePosPinFormat("90481725")).not.toThrow();
+
+    expect(() => hasher.validatePosPinFormat("123")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePosPinFormat("123456789")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePosPinFormat("12a4")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePosPinFormat("0000")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePosPinFormat("777777")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePosPinFormat("1234")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePosPinFormat("4321")).toThrow(ValidationDomainError);
+    expect(() => hasher.validatePosPinFormat("8901")).toThrow(ValidationDomainError);
+  });
+
   it("generates opaque tokens and deterministic SHA-256 digests", () => {
     const token = hasher.generateOpaqueToken(32);
     expect(token.length).toBeGreaterThanOrEqual(40);

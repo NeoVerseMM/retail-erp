@@ -10,7 +10,7 @@ import {
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 
 export type CustomerPaymentMethodValue =
-  "CASH" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
+  "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
 
 export type PaymentStatusValue = "POSTED" | "REVERSED";
 

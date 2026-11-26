@@ -1,5 +1,7 @@
 import type { AuthenticatedPrincipal } from "../domain/tenant-context.js";
 
+export type StaffSessionKind = "PASSWORD" | "POS_PIN";
+
 export interface JwtClaimsPayload {
   readonly sub: string;
   readonly aud: "retail-erp:staff" | "retail-erp:portal" | "retail-erp:platform";
@@ -7,6 +9,8 @@ export interface JwtClaimsPayload {
   readonly tenantId?: string;
   readonly membershipId?: string;
   readonly customerId?: string;
+  readonly sessionKind?: StaffSessionKind;
+  readonly terminalId?: string;
   readonly jti: string;
   readonly iss?: string;
   readonly iat?: number;

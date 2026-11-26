@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -8,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from "@nestjs/common";
 import {
@@ -16,6 +18,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -29,16 +32,19 @@ import {
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
 import { UsersService } from "../application/users.service.js";
 import type {
   StaffInvitationSummaryRecord,
   TenantStaffMemberRecord,
 } from "../domain/users.repository.js";
 import {
+  AdminSetPosPinDto,
   CreateStaffInvitationDto,
   CreateStaffUserDto,
   ListUsersQueryDto,
   PaginatedUsersResponseDto,
+  PosPinStatusResponseDto,
   StaffInvitationResponseDto,
   StaffMemberItemDto,
   UpdateStaffUserDto,
@@ -88,7 +94,10 @@ function toInvitationDto(inv: StaffInvitationSummaryRecord): StaffInvitationResp
 @RequireAudience("STAFF")
 @Controller("users")
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly posAccessFacade: PosAccessFacade,
+  ) {}
 
   @Get()
   @RequirePermissions("users.read")
@@ -168,5 +177,33 @@ export class UsersController {
   ): Promise<StaffMemberItemDto> {
     const updated = await this.usersService.updateUser(principal, membershipId, body);
     return toMemberDto(updated);
+  }
+
+  @Put(":membershipId/pos-pin")
+  @RequirePermissions("users.write")
+  @ApiOperation({ summary: "Set or reset a staff member's POS PIN and clear PIN lockout" })
+  @ApiOkResponse({ type: PosPinStatusResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async adminSetStaffPosPin(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("membershipId", ParseUUIDPipe) membershipId: string,
+    @Body() body: AdminSetPosPinDto,
+  ): Promise<PosPinStatusResponseDto> {
+    return this.posAccessFacade.adminSetStaffPosPin(principal, membershipId, body.pin);
+  }
+
+  @Delete(":membershipId/pos-pin")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions("users.write")
+  @ApiOperation({ summary: "Disable a staff member's POS PIN credential" })
+  @ApiNoContentResponse({ description: "POS PIN disabled" })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async adminDisableStaffPosPin(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("membershipId", ParseUUIDPipe) membershipId: string,
+  ): Promise<void> {
+    await this.posAccessFacade.adminDisableStaffPosPin(principal, membershipId);
   }
 }

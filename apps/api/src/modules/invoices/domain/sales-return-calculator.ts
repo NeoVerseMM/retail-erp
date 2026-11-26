@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   type DecimalInput,
   addMoney,
@@ -11,6 +12,18 @@ import {
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 
 export type ReturnSettlementTypeValue = "CASH_REFUND" | "CREDIT_NOTE";
+
+export function computeSalesReturnItemsHash(
+  items: ReadonlyArray<{ readonly invoiceItemId: string; readonly quantity: string }>,
+): string {
+  const canonical = [...items]
+    .map((item) => ({
+      invoiceItemId: item.invoiceItemId,
+      quantity: toDecimal(item.quantity).toFixed(1),
+    }))
+    .sort((a, b) => a.invoiceItemId.localeCompare(b.invoiceItemId));
+  return createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
+}
 
 type ExactDecimal = ReturnType<typeof toDecimal>;
 

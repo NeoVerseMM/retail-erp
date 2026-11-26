@@ -18,7 +18,19 @@ import {
   PaginationQueryDto,
 } from "../../../common/presentation/dto/common.dto.js";
 import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
-import type { ExpenseSortField, ExpenseStatusValue } from "../domain/expense.repository.js";
+import type {
+  ExpensePaymentMethodValue,
+  ExpenseSortField,
+  ExpenseStatusValue,
+} from "../domain/expense.repository.js";
+
+export const EXPENSE_PAYMENT_METHODS: readonly ExpensePaymentMethodValue[] = [
+  "CASH",
+  "MMQR",
+  "KPAY",
+  "BANK_TRANSFER",
+  "OTHER",
+];
 
 const EXPENSE_SORT_FIELDS: readonly ExpenseSortField[] = [
   "incurredAt",
@@ -164,6 +176,12 @@ export class ExpenseDto {
   @ApiProperty({ enum: ["POSTED", "VOIDED"] })
   readonly status!: ExpenseStatusValue;
 
+  @ApiPropertyOptional({ enum: EXPENSE_PAYMENT_METHODS, nullable: true })
+  readonly paymentMethod!: ExpensePaymentMethodValue | null;
+
+  @ApiPropertyOptional({ type: String, format: "uuid", nullable: true })
+  readonly cashierSessionId!: string | null;
+
   @ApiProperty({ example: "150000.00" })
   readonly amount!: string;
 
@@ -253,6 +271,10 @@ export class CreateExpenseDto {
   @ApiProperty({ format: "uuid" })
   @IsUUID()
   readonly categoryId!: string;
+
+  @ApiProperty({ enum: EXPENSE_PAYMENT_METHODS, example: "CASH" })
+  @IsIn(EXPENSE_PAYMENT_METHODS)
+  readonly paymentMethod!: ExpensePaymentMethodValue;
 
   @ApiProperty({ example: "150000.00" })
   @TrimString()

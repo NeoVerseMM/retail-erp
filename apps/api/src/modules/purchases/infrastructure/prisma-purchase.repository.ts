@@ -417,6 +417,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         supplierId: payment.supplierId,
         supplierInvoiceId: payment.supplierInvoiceId,
         paymentMethod: payment.paymentMethod,
+        cashierSessionId: payment.cashierSessionId,
         amount: payment.amount.toFixed(2),
         paidAt: payment.paidAt,
         referenceNo: payment.referenceNo,
@@ -811,6 +812,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     readonly supplierId: string;
     readonly supplierInvoiceId: string | null;
     readonly paymentMethod: SupplierPaymentMethodValue;
+    readonly cashierSessionId: string | null;
     readonly amount: string;
     readonly paidAt: Date;
     readonly referenceNo: string | null;
@@ -836,6 +838,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
           supplierId: input.supplierId,
           supplierInvoiceId: input.supplierInvoiceId,
           paymentMethod: input.paymentMethod,
+          cashierSessionId: input.cashierSessionId,
           amount: input.amount,
           paidAt: input.paidAt,
           referenceNo: input.referenceNo,

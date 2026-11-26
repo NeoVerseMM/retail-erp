@@ -1,3 +1,4 @@
+import type { CustomerPaymentMethodValue } from "../../payments/domain/payment-allocator.js";
 import type { InvoiceDiscountInput } from "../../sales/domain/sales-calculator.js";
 import type {
   ReturnSettlementTypeValue,
@@ -155,6 +156,8 @@ export interface SalesReturnRecord {
   readonly netSettlementAmount: string;
   readonly loyaltyRefundDeduction: string;
   readonly settlementType: ReturnSettlementTypeValue;
+  readonly refundPaymentMethod: CustomerPaymentMethodValue | null;
+  readonly cashierSessionId: string | null;
   readonly createdById: string;
   readonly createdAt: Date;
   readonly items: readonly SalesReturnItemRecord[];
@@ -420,6 +423,7 @@ export interface InvoiceRepositoryPort {
     readonly notes: string | null;
     readonly createdById: string;
     readonly overrideApprovedById: string | null;
+    readonly cashierSessionId?: string | null;
     readonly items: ReadonlyArray<{
       readonly id: string;
       readonly productId: string;
@@ -480,6 +484,8 @@ export interface InvoiceRepositoryPort {
     readonly netSettlementAmount: string;
     readonly loyaltyRefundDeduction: string;
     readonly settlementType: ReturnSettlementTypeValue;
+    readonly refundPaymentMethod: CustomerPaymentMethodValue | null;
+    readonly cashierSessionId: string | null;
     readonly idempotencyKey: string | null;
     readonly createdById: string;
     readonly items: ReadonlyArray<{

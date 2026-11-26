@@ -1,5 +1,5 @@
 const NORMALIZED_SENSITIVE_KEY_PATTERN =
-  /(password|passcode|token|secret|authorization|apikey|privatekey|overridepin|cookie)/;
+  /(^pin$|pinhash|approverpin|pospin|overridepin|devicetoken|password|passcode|token|secret|authorization|apikey|privatekey|cookie)/;
 
 function isSensitiveAuditKey(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, "");

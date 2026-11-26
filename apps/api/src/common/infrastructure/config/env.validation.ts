@@ -90,6 +90,12 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     throw new Error("REDIS_URL must be a valid redis:// or rediss:// connection URL.");
   }
 
+  const posRefreshTtl =
+    typeof config["JWT_POS_REFRESH_TTL"] === "string" ? config["JWT_POS_REFRESH_TTL"].trim() : "";
+  if (posRefreshTtl.length > 0 && !/^\d+[smhd]?$/i.test(posRefreshTtl)) {
+    throw new Error("JWT_POS_REFRESH_TTL must be a valid duration string (e.g. '12h').");
+  }
+
   if (nodeEnv === "production" || nodeEnv === "staging") {
     const storageDriver = String(config["STORAGE_DRIVER"] ?? "s3");
     if (storageDriver !== "s3") {

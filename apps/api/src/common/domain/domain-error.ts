@@ -100,8 +100,16 @@ export class ConflictDomainError extends DomainError {
   readonly code: string;
   readonly statusCode = 409;
 
-  constructor(message = "Resource conflict.", code = "CONFLICT") {
-    super(message);
+  constructor(
+    message = "Resource conflict.",
+    code = "CONFLICT",
+    details?: ReadonlyArray<{
+      readonly field?: string;
+      readonly message: string;
+      readonly code?: string;
+    }>,
+  ) {
+    super(message, details);
     this.code = code;
   }
 }

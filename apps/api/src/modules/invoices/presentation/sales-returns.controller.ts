@@ -17,9 +17,11 @@ import type { StaffTenantContext } from "../../../common/domain/tenant-context.j
 import {
   CurrentPrincipal,
   RequireAudience,
+  RequirePermissionOrApproval,
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { APPROVAL_TOKEN_HEADER } from "../../../common/presentation/guards/permission.guard.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import { extractRequiredIdempotencyKey } from "../../../common/presentation/idempotency.helper.js";
 import { InvoicesService, type SerializedSalesReturn } from "../application/invoices.service.js";
@@ -75,12 +77,17 @@ export class SalesReturnsController {
   }
 
   @Post()
-  @RequirePermissions("invoices.void")
+  @RequirePermissionOrApproval("invoices.void")
   @ApiOperation({
     summary:
       "Idempotently record a partial or full sales return, restock inventory, and issue cash refund or customer credit note",
   })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiHeader({
+    name: APPROVAL_TOKEN_HEADER,
+    required: false,
+    description: "One-time manager approval token if caller lacks invoices.void",
+  })
   @ApiCreatedResponse({ type: SalesReturnDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
   @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
@@ -91,7 +98,14 @@ export class SalesReturnsController {
     @Body() body: CreateSalesReturnDto,
   ): Promise<SalesReturnDto> {
     const idempotencyKey = extractRequiredIdempotencyKey(req);
-    const result = await this.invoicesService.createSalesReturn(principal, idempotencyKey, body);
+    const rawApproval = req.headers[APPROVAL_TOKEN_HEADER];
+    const approvalToken = Array.isArray(rawApproval) ? rawApproval[0] : rawApproval;
+    const result = await this.invoicesService.createSalesReturn(
+      principal,
+      idempotencyKey,
+      body,
+      approvalToken,
+    );
     res.status(result.statusCode);
     return toSalesReturnDto(result.data);
   }

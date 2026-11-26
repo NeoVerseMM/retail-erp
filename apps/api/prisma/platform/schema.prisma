@@ -277,6 +277,8 @@ model AuthRefreshToken {
   userId        String       @map("user_id") @db.Uuid
   tenantId      String?      @map("tenant_id") @db.Uuid
   actorAudience AuthAudience @map("actor_audience")
+  sessionKind   String       @default("PASSWORD") @map("session_kind") @db.VarChar(16)
+  posTerminalId String?      @map("pos_terminal_id") @db.Uuid
   tokenFamilyId String       @map("token_family_id") @db.Uuid
   tokenHash     String       @unique @map("token_hash") @db.VarChar(128)
   expiresAt     DateTime     @map("expires_at") @db.Timestamptz(6)

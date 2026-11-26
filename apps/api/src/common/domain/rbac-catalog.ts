@@ -27,6 +27,21 @@ export const CORE_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   { code: "inventory.read", module: "inventory", description: "View stock levels and movements" },
   { code: "inventory.adjust", module: "inventory", description: "Submit manual stock adjustments" },
   {
+    code: "inventory.adjust.approve",
+    module: "inventory",
+    description: "Approve or reject stock adjustments and stock counts",
+  },
+  {
+    code: "inventory.count",
+    module: "inventory",
+    description: "Enter physical stock count quantities",
+  },
+  {
+    code: "inventory.count.manage",
+    module: "inventory",
+    description: "Create, manage, and request recounts on stock count sessions",
+  },
+  {
     code: "purchases.read",
     module: "purchases",
     description: "View suppliers and purchase orders",
@@ -36,17 +51,67 @@ export const CORE_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     module: "purchases",
     description: "Create and receive purchase orders",
   },
+  {
+    code: "purchases.approve",
+    module: "purchases",
+    description: "Approve purchase orders prior to receiving",
+  },
+  {
+    code: "suppliers.payments.write",
+    module: "purchases",
+    description: "Record and allocate supplier payments",
+  },
   { code: "customers.read", module: "customers", description: "View customers and balances" },
   {
     code: "customers.write",
     module: "customers",
     description: "Create and manage customers and portal access",
   },
+  {
+    code: "customers.credit.override",
+    module: "customers",
+    description: "Authorize sales exceeding customer credit limit",
+  },
   { code: "sales.create", module: "sales", description: "Create POS and backoffice sales" },
   {
     code: "sales.discount.override",
     module: "sales",
     description: "Authorize discounts exceeding cashier ceiling",
+  },
+  {
+    code: "pos.terminals.manage",
+    module: "pos",
+    description: "Register and revoke counter POS terminals",
+  },
+  {
+    code: "cash.session.operate",
+    module: "cash",
+    description: "Open and close own cashier session, record cash drops and other cash-in",
+  },
+  {
+    code: "cash.session.view_all",
+    module: "cash",
+    description: "View all branch cashier sessions and counts",
+  },
+  {
+    code: "cash.session.review",
+    module: "cash",
+    description: "Review closed cashier sessions and submit closing corrections",
+  },
+  {
+    code: "cash.settings.manage",
+    module: "cash",
+    description: "Configure cash denominations and cash drawers",
+  },
+  {
+    code: "cash.closing.confirm",
+    module: "cash",
+    description: "Confirm daily shop closing reconciliation",
+  },
+  {
+    code: "cash.closing.reopen",
+    module: "cash",
+    description: "Reopen a confirmed daily shop closing",
   },
   {
     code: "invoices.read",
@@ -58,9 +123,23 @@ export const CORE_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     module: "invoices",
     description: "Finalize draft invoices and migrate historical records",
   },
-  { code: "invoices.void", module: "invoices", description: "Void eligible unpaid invoices" },
+  {
+    code: "invoices.void",
+    module: "invoices",
+    description: "Void invoices and approve sales returns/refunds",
+  },
   { code: "payments.write", module: "payments", description: "Record and allocate payments" },
+  {
+    code: "payments.reverse",
+    module: "payments",
+    description: "Reverse posted customer payments",
+  },
   { code: "receipts.read", module: "receipts", description: "View and print payment receipts" },
+  {
+    code: "receipts.reprint",
+    module: "receipts",
+    description: "Reprint finalized receipts and invoices",
+  },
   {
     code: "loyalty.manage",
     module: "loyalty",
@@ -89,12 +168,16 @@ export const SYSTEM_ROLE_TEMPLATES: readonly SystemRoleTemplate[] = [
     description: "Store operations, inventory, purchases, reports, and discount overrides",
     maxDiscountPercent: "25.00",
     permissionCodes: CORE_PERMISSION_CATALOG.filter(
-      (item) => item.code !== "roles.write" && item.code !== "settings.write",
+      (item) =>
+        item.code !== "roles.write" &&
+        item.code !== "settings.write" &&
+        item.code !== "pos.terminals.manage",
     ).map((item) => item.code),
   },
   {
     name: "Cashier",
-    description: "POS checkout, customer lookup, payments, and receipts within discount ceiling",
+    description:
+      "Senior staff / cashier: POS checkout, customer lookup, payments, cash session, counts, and expenses",
     maxDiscountPercent: "5.00",
     permissionCodes: [
       "branches.read",
@@ -107,7 +190,133 @@ export const SYSTEM_ROLE_TEMPLATES: readonly SystemRoleTemplate[] = [
       "invoices.finalize",
       "payments.write",
       "receipts.read",
+      "cash.session.operate",
+      "inventory.count",
+      "expenses.write",
     ],
+  },
+  {
+    name: "Sales Staff",
+    description:
+      "Junior sales staff: product lookup, cart preparation, and physical stock counting",
+    maxDiscountPercent: "0.00",
+    permissionCodes: [
+      "branches.read",
+      "products.read",
+      "inventory.read",
+      "customers.read",
+      "sales.create",
+      "inventory.count",
+    ],
+  },
+  {
+    name: "System Administrator",
+    description:
+      "Technical administration: users, roles, branches, settings, terminals, and cash setup",
+    maxDiscountPercent: "0.00",
+    permissionCodes: [
+      "branches.read",
+      "branches.write",
+      "users.read",
+      "users.write",
+      "roles.read",
+      "roles.write",
+      "settings.read",
+      "settings.write",
+      "audit_logs.read",
+      "pos.terminals.manage",
+      "cash.settings.manage",
+      "products.read",
+    ],
+  },
+] as const;
+
+export const POS_PIN_ALLOWED_PERMISSIONS: readonly string[] = [
+  "branches.read",
+  "products.read",
+  "inventory.read",
+  "customers.read",
+  "customers.write",
+  "sales.create",
+  "invoices.read",
+  "invoices.finalize",
+  "payments.write",
+  "receipts.read",
+  "cash.session.operate",
+  "inventory.count",
+  "expenses.write",
+] as const;
+
+export const POS_PIN_ALLOWED_PERMISSION_SET = new Set<string>(POS_PIN_ALLOWED_PERMISSIONS);
+
+export interface RbacBackfillRule {
+  readonly id: string;
+  readonly grant: string;
+  readonly toRolesHaving?: string;
+  readonly systemRoleNameOnly?: string;
+}
+
+export const RBAC_BACKFILL_RULES: readonly RbacBackfillRule[] = [
+  {
+    id: "20261126_payments_reverse_from_invoices_void",
+    grant: "payments.reverse",
+    toRolesHaving: "invoices.void",
+  },
+  {
+    id: "20261126_suppliers_payments_write_from_purchases_write",
+    grant: "suppliers.payments.write",
+    toRolesHaving: "purchases.write",
+  },
+  {
+    id: "20261126_cash_session_operate_from_payments_write",
+    grant: "cash.session.operate",
+    toRolesHaving: "payments.write",
+  },
+  {
+    id: "20261126_inventory_count_from_inventory_adjust",
+    grant: "inventory.count",
+    toRolesHaving: "inventory.adjust",
+  },
+  {
+    id: "20261126_inventory_count_manage_from_inventory_adjust",
+    grant: "inventory.count.manage",
+    toRolesHaving: "inventory.adjust",
+  },
+  {
+    id: "20261126_inventory_adjust_approve_for_manager",
+    grant: "inventory.adjust.approve",
+    toRolesHaving: "inventory.adjust",
+    systemRoleNameOnly: "Manager",
+  },
+  {
+    id: "20261126_receipts_reprint_for_manager",
+    grant: "receipts.reprint",
+    systemRoleNameOnly: "Manager",
+  },
+  {
+    id: "20261126_cash_session_review_for_manager",
+    grant: "cash.session.review",
+    systemRoleNameOnly: "Manager",
+  },
+  {
+    id: "20261126_cash_session_view_all_for_manager",
+    grant: "cash.session.view_all",
+    systemRoleNameOnly: "Manager",
+  },
+  {
+    id: "20261126_cash_closing_confirm_for_manager",
+    grant: "cash.closing.confirm",
+    systemRoleNameOnly: "Manager",
+  },
+  {
+    id: "20261126_customers_credit_override_for_manager",
+    grant: "customers.credit.override",
+    systemRoleNameOnly: "Manager",
+  },
+  {
+    id: "20261126_purchases_approve_for_manager",
+    grant: "purchases.approve",
+    systemRoleNameOnly: "Manager",
   },
 ] as const;
 
@@ -123,6 +332,10 @@ export const DEFAULT_SEQUENCE_TEMPLATES = [
   { entityType: "RETURN", prefix: "RET-" },
   { entityType: "ADJUSTMENT", prefix: "ADJ-" },
   { entityType: "EXPENSE", prefix: "EXP-" },
+  { entityType: "CASHIER_SESSION", prefix: "CS-" },
+  { entityType: "DAILY_CLOSING", prefix: "DC-" },
+  { entityType: "STOCK_COUNT", prefix: "SC-" },
+  { entityType: "SUPPLIER_PAYMENT", prefix: "SPAY-" },
 ] as const;
 
 export interface DefaultUnitTemplate {

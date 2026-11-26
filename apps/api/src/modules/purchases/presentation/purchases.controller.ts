@@ -186,7 +186,7 @@ export class PurchasesController {
   }
 
   @Post(":id/payments")
-  @RequirePermissions("purchases.write")
+  @RequirePermissions("suppliers.payments.write")
   @ApiOperation({ summary: "Idempotently record a supplier AP payment against a purchase order" })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
   @ApiCreatedResponse({ type: PurchaseDetailDto })

@@ -375,6 +375,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .send({
         branchId: branchA1Id,
         categoryId: archivedCategoryId,
+        paymentMethod: "CASH",
         amount: "1000",
         incurredAt: "2026-11-10T10:00:00.000Z",
       })
@@ -388,6 +389,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .send({
         branchId: branchA1Id,
         categoryId: utilitiesCategoryId,
+        paymentMethod: "CASH",
         amount: "1000",
         incurredAt: "2026-11-10T10:00:00.000Z",
         attachmentId: wrongPurposeAttId,
@@ -399,6 +401,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     const exp1Payload = {
       branchId: branchA1Id,
       categoryId: utilitiesCategoryId,
+      paymentMethod: "CASH",
       amount: "15000",
       incurredAt: "2026-11-10T10:00:00.000Z",
       description: "Main shop electricity",
@@ -450,6 +453,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .send({
         branchId: branchA1Id,
         categoryId: utilitiesCategoryId,
+        paymentMethod: "CASH",
         amount: "5000",
         incurredAt: "2026-11-12T10:00:00.000Z",
         description: "Duplicate power meter fee",
@@ -497,6 +501,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .send({
         branchId: branchA1Id,
         categoryId: courierCategoryId,
+        paymentMethod: "CASH",
         amount: "2000",
         incurredAt: "2026-11-13T10:00:00.000Z",
       })
@@ -509,6 +514,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .send({
         branchId: branchA2Id,
         categoryId: courierCategoryId,
+        paymentMethod: "CASH",
         amount: "3000",
         incurredAt: "2026-11-13T10:00:00.000Z",
         description: "North branch van fuel",
@@ -562,6 +568,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
         tenantId: tenantBId,
         branchId: branchA1Id,
         categoryId: utilitiesCategoryId,
+        paymentMethod: "CASH",
         amount: "500",
         incurredAt: "2026-11-10T10:00:00.000Z",
       })
@@ -714,6 +721,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .send({
         branchId: branchCId,
         categoryId: catCId,
+        paymentMethod: "CASH",
         amount: "10000",
         incurredAt: "2026-11-15T09:00:00.000Z",
       })
@@ -1103,6 +1111,7 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .send({
         branchId: branchA1Id,
         categoryId: utilitiesCategoryId,
+        paymentMethod: "CASH",
         amount: "1000",
         incurredAt: "2026-11-18T10:00:00.000Z",
       })

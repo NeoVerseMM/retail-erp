@@ -22,6 +22,8 @@ import {
 import { ConflictDomainError, NotFoundDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
+import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import { LoyaltyFacade } from "../../loyalty/application/loyalty.facade.js";
 import {
   type CustomerPaymentMethodValue,
@@ -36,6 +38,7 @@ import {
   PAYMENT_REPOSITORY_PORT,
   type PaymentRecord,
   type PaymentRepositoryPort,
+  type PaymentSourceValue,
 } from "../domain/payment.repository.js";
 
 export interface SerializedPaymentRecord {
@@ -119,6 +122,8 @@ export class PaymentsService {
     @Inject(IDEMPOTENCY_PORT) private readonly idempotencyPort: IdempotencyPort,
     private readonly auditLogsFacade: AuditLogsFacade,
     private readonly loyaltyFacade: LoyaltyFacade,
+    private readonly cashFacade: CashManagementFacade,
+    private readonly approvalsFacade: ApprovalsFacade,
   ) {}
 
   async listPayments(
@@ -217,8 +222,22 @@ export class PaymentsService {
       readonly referenceNo?: string | null;
       readonly notes?: string | null;
       readonly allocations?: readonly RequestedAllocationInput[];
+      readonly source?: PaymentSourceValue;
+      readonly cashierSessionId?: string | null;
     },
   ): Promise<SerializedPaymentRecord> {
+    const source: PaymentSourceValue = input.source ?? "COLLECTION";
+    const resolvedCashierSessionId =
+      input.cashierSessionId !== undefined
+        ? input.cashierSessionId
+        : source === "COLLECTION" && input.paymentMethod === "CASH"
+          ? (
+              await this.cashFacade.resolveCashContextInCurrentTx(principal, input.branchId, {
+                mustBeInDrawer: false,
+              })
+            ).cashierSessionId
+          : null;
+
     const allocations = input.allocations ?? [];
     const customer = await this.paymentRepo.lockCustomerForPayment(
       principal.tenantId,
@@ -290,6 +309,8 @@ export class PaymentsService {
       customerId: input.customerId,
       paymentNumber,
       paymentMethod: input.paymentMethod,
+      source,
+      cashierSessionId: resolvedCashierSessionId,
       amount: plan.normalizedAmount,
       unallocatedAmount: plan.unallocatedAmount,
       paidAt,
@@ -343,6 +364,18 @@ export class PaymentsService {
       },
       requestId: principal.requestId,
     });
+
+    if (source === "COLLECTION" && input.paymentMethod === "CASH" && resolvedCashierSessionId) {
+      await this.cashFacade.postCashMovementInCurrentTx(principal, {
+        cashierSessionId: resolvedCashierSessionId,
+        branchId: input.branchId,
+        movementType: "CUSTOMER_COLLECTION",
+        amount: created.amount,
+        sourceType: "PAYMENT",
+        sourceId: created.id,
+        occurredAt: paidAt,
+      });
+    }
 
     return serializePayment(created);
   }
@@ -455,6 +488,7 @@ export class PaymentsService {
     paymentId: string,
     idempotencyKey: string,
     reason: string,
+    approvalToken?: string | null,
   ): Promise<IdempotentExecutionResult<SerializedPaymentRecord>> {
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const preCheck = await this.paymentRepo.findPreCheckById(paymentId);
@@ -548,12 +582,26 @@ export class PaymentsService {
             });
           }
 
+          const approval = await this.approvalsFacade.assertPermissionOrConsumeApprovalInCurrentTx(
+            principal,
+            {
+              permission: "payments.reverse",
+              action: "PAYMENT_REVERSAL",
+              branchId: locked.payment.branchId,
+              binding: { paymentId: locked.payment.id },
+              approvalToken,
+              consumedEntityType: "PAYMENT",
+              consumedEntityId: locked.payment.id,
+            },
+          );
+
+          const reversedAt = new Date();
           const updated = await this.paymentRepo.applyPaymentReversal({
             tenantId: principal.tenantId,
             paymentId: locked.payment.id,
             reversedById: principal.actorId,
             reversalReason: reason.trim(),
-            reversedAt: new Date(),
+            reversedAt,
             linkedOverpaymentCreditId: locked.linkedOverpaymentCredit?.id ?? null,
             creditUsagesToRestore: locked.payment.creditUsages,
             invoiceUpdates,
@@ -567,6 +615,27 @@ export class PaymentsService {
             paymentMethod: locked.payment.paymentMethod,
             allocationIds: locked.payment.allocations.map((a) => a.id),
           });
+
+          if (
+            locked.payment.paymentMethod === "CASH" &&
+            locked.payment.cashierSessionId &&
+            (await this.cashFacade.isSessionOpenInCurrentTx(
+              principal.tenantId,
+              locked.payment.cashierSessionId,
+            ))
+          ) {
+            await this.cashFacade.postCashMovementInCurrentTx(principal, {
+              cashierSessionId: locked.payment.cashierSessionId,
+              branchId: locked.payment.branchId,
+              movementType: "CASH_PAYMENT_REVERSAL",
+              amount: locked.payment.amount,
+              sourceType: "PAYMENT_REVERSAL",
+              sourceId: updated.id,
+              occurredAt: reversedAt,
+              reason: reason.trim(),
+              approvedById: approval.approvedById,
+            });
+          }
 
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,
@@ -583,6 +652,8 @@ export class PaymentsService {
               status: updated.status,
               reversalReason: updated.reversalReason,
               reversedAllocationCount: invoiceUpdates.length,
+              approvedById: approval.approvedById,
+              consumedApprovalId: approval.consumedApprovalId,
             },
             requestId: principal.requestId,
           });

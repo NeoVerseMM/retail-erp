@@ -389,6 +389,11 @@ export class CreateSalesReturnDto {
   @IsIn(RETURN_SETTLEMENT_TYPES)
   readonly settlementType!: ReturnSettlementTypeValue;
 
+  @ApiPropertyOptional({ enum: CUSTOMER_PAYMENT_METHODS, example: "CASH", nullable: true })
+  @IsOptional()
+  @IsIn(CUSTOMER_PAYMENT_METHODS)
+  readonly refundPaymentMethod?: CustomerPaymentMethodValue | null;
+
   @ApiProperty({ type: [CreateSalesReturnLineDto] })
   @IsArray()
   @ArrayMinSize(1)
@@ -719,6 +724,12 @@ export class SalesReturnDto {
 
   @ApiProperty({ enum: RETURN_SETTLEMENT_TYPES })
   readonly settlementType!: ReturnSettlementTypeValue;
+
+  @ApiPropertyOptional({ enum: CUSTOMER_PAYMENT_METHODS, nullable: true })
+  readonly refundPaymentMethod!: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly cashierSessionId!: string | null;
 
   @ApiProperty({ format: "uuid" })
   readonly createdById!: string;

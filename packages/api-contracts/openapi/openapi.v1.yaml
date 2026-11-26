@@ -391,6 +391,160 @@ paths:
       summary: Runtime latency, error, and DB pool metrics (Platform Super-Admin)
       tags:
         - Platform Control Plane
+  /api/v1/roles:
+    get:
+      operationId: RolesController_listRoles_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleItemDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List tenant roles with discount ceilings and permissions
+      tags:
+        - Roles & Permissions
+    post:
+      operationId: RolesController_createRole_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoleDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleItemDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Create a custom tenant role
+      tags:
+        - Roles & Permissions
+  /api/v1/roles/{id}:
+    patch:
+      operationId: RolesController_updateRole_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoleDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleItemDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update role metadata, discount ceiling, or permissions
+      tags:
+        - Roles & Permissions
+    delete:
+      operationId: RolesController_deleteRole_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Custom role deleted
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Delete an unused custom tenant role
+      tags:
+        - Roles & Permissions
   /api/v1/auth/staff/login:
     post:
       operationId: AuthController_staffLogin_v1
@@ -422,6 +576,67 @@ paths:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
       summary: Staff Admin ERP (Domain Code + Email + Password) or Platform
         Super-Admin login
+      tags:
+        - Authentication & Sessions
+  /api/v1/auth/staff/pin-roster:
+    post:
+      operationId: AuthController_getPinRoster_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffPinRosterRequestDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PinRosterMemberDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      summary: Fetch staff display names eligible for PIN login on a registered POS
+        terminal
+      tags:
+        - Authentication & Sessions
+  /api/v1/auth/staff/pin-login:
+    post:
+      operationId: AuthController_staffPinLogin_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffPinLoginDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      summary: POS counter quick staff switch / PIN login bound to a registered terminal
       tags:
         - Authentication & Sessions
   /api/v1/auth/staff/memberships:
@@ -532,6 +747,579 @@ paths:
       summary: Get live authenticated principal and tenant context
       tags:
         - Authentication & Sessions
+  /api/v1/cash/denominations:
+    get:
+      operationId: CashDenominationsController_listDenominations_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CashDenominationDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List configured cash denominations for the shop currency
+      tags:
+        - Cash Denominations
+    put:
+      operationId: CashDenominationsController_replaceDenominations_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceCashDenominationsDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CashDenominationDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Replace active cash denominations for the shop currency
+      tags:
+        - Cash Denominations
+  /api/v1/cash/drawers:
+    get:
+      operationId: CashDrawersController_listDrawers_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: includeInactive
+          required: false
+          in: query
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CashDrawerDto"
+      security:
+        - bearer: []
+      summary: List cash drawers for accessible branches
+      tags:
+        - Cash Drawers
+    post:
+      operationId: CashDrawersController_createDrawer_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCashDrawerDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDrawerDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Create a cash drawer for a shop branch
+      tags:
+        - Cash Drawers
+  /api/v1/cash/drawers/{id}:
+    patch:
+      operationId: CashDrawersController_updateDrawer_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCashDrawerDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashDrawerDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update a cash drawer name or active state
+      tags:
+        - Cash Drawers
+  /api/v1/pos/terminals:
+    get:
+      operationId: PosTerminalsController_listTerminals_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: includeRevoked
+          required: false
+          in: query
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PosTerminalDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List registered counter POS terminals (password session required)
+      tags:
+        - POS Terminals
+    post:
+      operationId: PosTerminalsController_registerTerminal_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterPosTerminalDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPosTerminalResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Register a counter POS terminal and issue a one-time device token
+        (password session required)
+      tags:
+        - POS Terminals
+  /api/v1/pos/terminals/{id}/revoke:
+    post:
+      operationId: PosTerminalsController_revokeTerminal_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevokePosTerminalDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosTerminalDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Revoke a counter POS terminal (password session required)
+      tags:
+        - POS Terminals
+  /api/v1/cashier-sessions/current:
+    get:
+      operationId: CashierSessionsController_getCurrentSession_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierSessionDto"
+      security:
+        - bearer: []
+      summary: Get the current staff user's OPEN cashier session, or null
+      tags:
+        - Cashier Sessions
+  /api/v1/cashier-sessions:
+    get:
+      operationId: CashierSessionsController_listSessions_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: cashierUserId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - OPEN
+              - CLOSED
+              - REVIEWED
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-30
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedCashierSessionsResponseDto"
+      security:
+        - bearer: []
+      summary: List cashier sessions (own sessions unless cash.session.view_all)
+      tags:
+        - Cashier Sessions
+  /api/v1/cashier-sessions/open:
+    post:
+      operationId: CashierSessionsController_openSession_v1
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenCashierSessionDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierSessionDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Open a cashier session with denomination count and optional handover
+      tags:
+        - Cashier Sessions
+  /api/v1/cashier-sessions/{id}/summary:
+    get:
+      operationId: CashierSessionsController_getSessionSummary_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierSessionSummaryDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: "Get cashier session summary: opening float, cash movements, expected
+        cash, and non-cash methods"
+      tags:
+        - Cashier Sessions
+  /api/v1/cashier-sessions/{id}/cash-movements:
+    post:
+      operationId: CashierSessionsController_recordCashMovement_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordCashMovementDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierSessionSummaryDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Record a CASH_DROP or OTHER_CASH_IN movement in an open session
+      tags:
+        - Cashier Sessions
+  /api/v1/cashier-sessions/{id}/close:
+    post:
+      operationId: CashierSessionsController_closeSession_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloseCashierSessionDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierSessionDto"
+      security:
+        - bearer: []
+      summary: Close a cashier session with closing denomination count and variance
+        reason
+      tags:
+        - Cashier Sessions
+  /api/v1/cashier-sessions/{id}/review:
+    post:
+      operationId: CashierSessionsController_reviewSession_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewCashierSessionDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierSessionDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Manager review and approval of a closed cashier session
+      tags:
+        - Cashier Sessions
+  /api/v1/cashier-sessions/{id}/closing-corrections:
+    post:
+      operationId: CashierSessionsController_applyClosingCorrection_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClosingCorrectionDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierSessionDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Record a controlled closing count correction on an unconfirmed closed
+        session
+      tags:
+        - Cashier Sessions
+  /api/v1/approvals:
+    post:
+      operationId: ApprovalsController_createApproval_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateManagerApprovalDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagerApprovalResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Issue a single-use, payload-bound manager approval token verified via
+        manager POS PIN
+      tags:
+        - Manager Approvals
   /api/v1/branches:
     get:
       operationId: BranchesController_listBranches_v1
@@ -769,160 +1557,6 @@ paths:
       summary: List tenant RBAC permission catalog
       tags:
         - Roles & Permissions
-  /api/v1/roles:
-    get:
-      operationId: RolesController_listRoles_v1
-      parameters: []
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/RoleItemDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: List tenant roles with discount ceilings and permissions
-      tags:
-        - Roles & Permissions
-    post:
-      operationId: RolesController_createRole_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateRoleDto"
-      responses:
-        "201":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RoleItemDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "409":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Create a custom tenant role
-      tags:
-        - Roles & Permissions
-  /api/v1/roles/{id}:
-    patch:
-      operationId: RolesController_updateRole_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateRoleDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RoleItemDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "404":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Update role metadata, discount ceiling, or permissions
-      tags:
-        - Roles & Permissions
-    delete:
-      operationId: RolesController_deleteRole_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            type: string
-      responses:
-        "204":
-          description: Custom role deleted
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "404":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "409":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Delete an unused custom tenant role
-      tags:
-        - Roles & Permissions
   /api/v1/users/me/profile:
     get:
       operationId: UserProfileController_getProfile_v1
@@ -1029,6 +1663,41 @@ paths:
         - bearer: []
       summary: Change current user's password and revoke all other active refresh
         token families
+      tags:
+        - User Profile
+  /api/v1/users/me/pos-pin:
+    put:
+      operationId: UserProfileController_setMyPosPin_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMyPosPinDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosPinStatusResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Set or update the authenticated staff member's POS PIN (password
+        session required)
       tags:
         - User Profile
   /api/v1/users/me/preferences:
@@ -1282,6 +1951,73 @@ paths:
       security:
         - bearer: []
       summary: Update staff membership status, owner flag, or role assignments
+      tags:
+        - Staff Users
+  /api/v1/users/{membershipId}/pos-pin:
+    put:
+      operationId: UsersController_adminSetStaffPosPin_v1
+      parameters:
+        - name: membershipId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminSetPosPinDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosPinStatusResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Set or reset a staff member's POS PIN and clear PIN lockout
+      tags:
+        - Staff Users
+    delete:
+      operationId: UsersController_adminDisableStaffPosPin_v1
+      parameters:
+        - name: membershipId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "204":
+          description: POS PIN disabled
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Disable a staff member's POS PIN credential
       tags:
         - Staff Users
   /api/v1/auth/staff/accept-invitation:
@@ -4188,6 +4924,12 @@ paths:
           in: path
           schema:
             type: string
+        - name: x-approval-token
+          in: header
+          description: One-time manager approval token if caller lacks payments.reverse
+          required: false
+          schema:
+            type: string
         - name: Idempotency-Key
           in: header
           description: Unique request key
@@ -4837,6 +5579,12 @@ paths:
           in: path
           schema:
             type: string
+        - name: x-approval-token
+          in: header
+          description: One-time manager approval token if caller lacks invoices.void
+          required: false
+          schema:
+            type: string
         - name: Idempotency-Key
           in: header
           description: Unique request key
@@ -4941,6 +5689,12 @@ paths:
     post:
       operationId: SalesReturnsController_createSalesReturn_v1
       parameters:
+        - name: x-approval-token
+          in: header
+          description: One-time manager approval token if caller lacks invoices.void
+          required: false
+          schema:
+            type: string
         - name: Idempotency-Key
           in: header
           description: Unique request key
@@ -6837,6 +7591,97 @@ components:
         - posCheckoutP95Ms
         - posCheckoutAvgMs
         - dbPool
+    RoleItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Owner
+        description:
+          type:
+            - string
+            - "null"
+        maxDiscountPercent:
+          type: string
+          example: "100.00"
+        isSystem:
+          type: boolean
+        permissionCodes:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - name
+        - maxDiscountPercent
+        - isSystem
+        - permissionCodes
+        - createdAt
+        - updatedAt
+    CreateRoleDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+          example: Senior Cashier
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        maxDiscountPercent:
+          type: string
+          pattern: ^\d+(\.\d{1,2})?$
+          example: "10.00"
+        permissionCodes:
+          uniqueItems: true
+          example:
+            - sales.create
+            - invoices.read
+          type: array
+          items:
+            type: string
+      required:
+        - name
+        - maxDiscountPercent
+        - permissionCodes
+    UpdateRoleDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+          example: Shift Lead
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        maxDiscountPercent:
+          type: string
+          pattern: ^\d+(\.\d{1,2})?$
+          example: "15.00"
+        permissionCodes:
+          uniqueItems: true
+          type: array
+          items:
+            type: string
     StaffLoginDto:
       type: object
       properties:
@@ -7044,27 +7889,27 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: &a4
+          enum: &a5
             - DRAWER
             - TOP_MENU
             - TILES
           type: string
           example: DRAWER
         themeMode:
-          enum: &a5
+          enum: &a6
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a6
+          enum: &a7
             - EN
             - MY
           type: string
           example: EN
         tableDensity:
-          enum: &a7
+          enum: &a8
             - COMFORTABLE
             - COMPACT
           type: string
@@ -7086,14 +7931,14 @@ components:
       type: object
       properties:
         themeMode:
-          enum: &a8
+          enum: &a9
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a9
+          enum: &a10
             - EN
             - MY
           type: string
@@ -7151,6 +7996,21 @@ components:
         maxDiscountPercent:
           type: string
           example: "5.00"
+        sessionKind:
+          enum:
+            - PASSWORD
+            - POS_PIN
+          type: string
+        terminalId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        cashDrawerId:
+          type:
+            - string
+            - "null"
+          format: uuid
         memberships:
           type: array
           items:
@@ -7175,6 +8035,69 @@ components:
         - user
         - memberships
         - permissions
+    StaffPinRosterRequestDto:
+      type: object
+      properties:
+        domainCode:
+          type: string
+          maxLength: 64
+          example: DUWUNSTAR
+        terminalId:
+          type: string
+          format: uuid
+        deviceToken:
+          type: string
+          minLength: 16
+          maxLength: 512
+      required:
+        - domainCode
+        - terminalId
+        - deviceToken
+    PinRosterMemberDto:
+      type: object
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+          example: Senior Cashier
+      required:
+        - membershipId
+        - userId
+        - displayName
+    StaffPinLoginDto:
+      type: object
+      properties:
+        domainCode:
+          type: string
+          maxLength: 64
+          example: DUWUNSTAR
+        terminalId:
+          type: string
+          format: uuid
+        deviceToken:
+          type: string
+          minLength: 16
+          maxLength: 512
+        membershipId:
+          type: string
+          format: uuid
+        pin:
+          type: string
+          pattern: ^\d{4,8}$
+          minLength: 4
+          maxLength: 8
+          example: "4829"
+      required:
+        - domainCode
+        - terminalId
+        - deviceToken
+        - membershipId
+        - pin
     PortalLoginDto:
       type: object
       properties:
@@ -7243,6 +8166,21 @@ components:
         maxDiscountPercent:
           type: string
           example: "5.00"
+        sessionKind:
+          enum:
+            - PASSWORD
+            - POS_PIN
+          type: string
+        terminalId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        cashDrawerId:
+          type:
+            - string
+            - "null"
+          format: uuid
         memberships:
           type: array
           items:
@@ -7265,6 +8203,694 @@ components:
         - user
         - memberships
         - permissions
+    CashDenominationDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        currencyCode:
+          type: string
+          example: MMK
+        value:
+          type: string
+          example: "10000.00"
+        isActive:
+          type: boolean
+        sortOrder:
+          type: number
+      required:
+        - id
+        - currencyCode
+        - value
+        - isActive
+        - sortOrder
+    UpdateDenominationItemDto:
+      type: object
+      properties:
+        value:
+          type: string
+          example: "10000"
+        isActive:
+          type: boolean
+        sortOrder:
+          type: number
+          minimum: 1
+          maximum: 1000
+      required:
+        - value
+        - isActive
+    ReplaceCashDenominationsDto:
+      type: object
+      properties:
+        items:
+          minItems: 1
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdateDenominationItemDto"
+      required:
+        - items
+    CashDrawerDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          example: MAIN
+        branchName:
+          type: string
+          example: Duwun Star Main Showroom
+        code:
+          type: string
+          example: MAIN-DRAWER
+        name:
+          type: string
+          example: Main Counter Cash Drawer
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - branchId
+        - branchCode
+        - branchName
+        - code
+        - name
+        - isActive
+        - createdAt
+        - updatedAt
+    CreateCashDrawerDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 2
+          maxLength: 32
+          example: COUNTER-1
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          example: Counter 1 Drawer
+      required:
+        - branchId
+        - code
+        - name
+    UpdateCashDrawerDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        isActive:
+          type: boolean
+    PosTerminalDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+        branchName:
+          type: string
+        cashDrawerId:
+          type: string
+          format: uuid
+        cashDrawerCode:
+          type: string
+        cashDrawerName:
+          type: string
+        name:
+          type: string
+        isActive:
+          type: boolean
+        registeredById:
+          type: string
+          format: uuid
+        revokedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        revokedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        lastSeenAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - branchId
+        - branchCode
+        - branchName
+        - cashDrawerId
+        - cashDrawerCode
+        - cashDrawerName
+        - name
+        - isActive
+        - registeredById
+        - createdAt
+        - updatedAt
+    RegisterPosTerminalDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          example: "Counter Android Tablet #1"
+        branchId:
+          type: string
+          format: uuid
+        cashDrawerId:
+          type: string
+          format: uuid
+      required:
+        - name
+        - branchId
+        - cashDrawerId
+    RegisterPosTerminalResponseDto:
+      type: object
+      properties:
+        terminal:
+          $ref: "#/components/schemas/PosTerminalDto"
+        deviceToken:
+          type: string
+          description: Plaintext device token returned exactly once upon registration.
+        domainCode:
+          type: string
+          example: DUWUNSTAR
+      required:
+        - terminal
+        - deviceToken
+        - domainCode
+    RevokePosTerminalDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          example: Tablet replaced
+      required:
+        - reason
+    CashierSessionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+        branchName:
+          type: string
+        cashDrawerId:
+          type: string
+          format: uuid
+        cashDrawerCode:
+          type: string
+        cashDrawerName:
+          type: string
+        posTerminalId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sessionNumber:
+          type: string
+        businessDate:
+          type: string
+          example: 2026-11-26
+        status:
+          enum:
+            - OPEN
+            - CLOSED
+            - REVIEWED
+          type: string
+        cashierUserId:
+          type: string
+          format: uuid
+        cashierMembershipId:
+          type: string
+          format: uuid
+        cashierName:
+          type: string
+        openedAt:
+          type: string
+          format: date-time
+        openingCountId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        openingFloat:
+          type: string
+        handoverFromSessionId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        handoverDifference:
+          type:
+            - string
+            - "null"
+        handoverNote:
+          type:
+            - string
+            - "null"
+        closeReason:
+          enum:
+            - HANDOVER
+            - END_OF_DAY
+            - null
+          type:
+            - string
+            - "null"
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        closedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        closingCountId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        expectedClosingCash:
+          type:
+            - string
+            - "null"
+        actualClosingCash:
+          type:
+            - string
+            - "null"
+        cashVariance:
+          type:
+            - string
+            - "null"
+        varianceReason:
+          type:
+            - string
+            - "null"
+        reviewedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        reviewedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        reviewNotes:
+          type:
+            - string
+            - "null"
+        version:
+          type: number
+      required:
+        - id
+        - branchId
+        - branchCode
+        - branchName
+        - cashDrawerId
+        - cashDrawerCode
+        - cashDrawerName
+        - sessionNumber
+        - businessDate
+        - status
+        - cashierUserId
+        - cashierMembershipId
+        - cashierName
+        - openedAt
+        - openingFloat
+        - version
+    PaginatedCashierSessionsResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashierSessionDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
+    DenominationCountLineInputDto:
+      type: object
+      properties:
+        value:
+          type: string
+          example: "10000"
+        quantity:
+          type: number
+          minimum: 0
+          maximum: 100000
+          example: 5
+      required:
+        - value
+        - quantity
+    OpenCashierSessionDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        cashDrawerId:
+          type: string
+          format: uuid
+        denominations:
+          type: array
+          items:
+            $ref: "#/components/schemas/DenominationCountLineInputDto"
+        handoverFromSessionId:
+          type: string
+          format: uuid
+        handoverNote:
+          type: string
+          maxLength: 500
+      required:
+        - branchId
+        - denominations
+    SessionPaymentMethodSummaryDto:
+      type: object
+      properties:
+        paymentMethod:
+          type: string
+        count:
+          type: number
+        totalAmount:
+          type: string
+      required:
+        - paymentMethod
+        - count
+        - totalAmount
+    CashMovementDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        movementType:
+          enum:
+            - SUPPLIER_PAYMENT
+            - CASH_REFUND
+            - CASH_SALE
+            - CUSTOMER_COLLECTION
+            - OTHER_CASH_IN
+            - CASH_EXPENSE
+            - CASH_DROP
+            - CASH_PAYMENT_REVERSAL
+          type: string
+        direction:
+          enum:
+            - IN
+            - OUT
+          type: string
+        amount:
+          type: string
+        sourceType:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        reason:
+          type:
+            - string
+            - "null"
+        actorId:
+          type: string
+          format: uuid
+        approvedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - movementType
+        - direction
+        - amount
+        - sourceType
+        - sourceId
+        - actorId
+        - occurredAt
+    CashCountLineDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        denominationValue:
+          type: string
+        quantity:
+          type: number
+        lineTotal:
+          type: string
+      required:
+        - id
+        - denominationValue
+        - quantity
+        - lineTotal
+    CashCountDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        countType:
+          enum:
+            - OPENING
+            - CLOSING
+            - CLOSING_CORRECTION
+          type: string
+        currencyCode:
+          type: string
+        totalAmount:
+          type: string
+        countedById:
+          type: string
+          format: uuid
+        countedAt:
+          type: string
+          format: date-time
+        notes:
+          type:
+            - string
+            - "null"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashCountLineDto"
+      required:
+        - id
+        - countType
+        - currencyCode
+        - totalAmount
+        - countedById
+        - countedAt
+        - lines
+    CashierSessionSummaryDto:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/CashierSessionDto"
+        expectedCash:
+          type: string
+        salesCount:
+          type: number
+        salesTotal:
+          type: string
+        paymentsByMethod:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionPaymentMethodSummaryDto"
+        movements:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementDto"
+        counts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashCountDto"
+      required:
+        - session
+        - expectedCash
+        - salesCount
+        - salesTotal
+        - paymentsByMethod
+        - movements
+        - counts
+    RecordCashMovementDto:
+      type: object
+      properties:
+        type:
+          enum:
+            - CASH_DROP
+            - OTHER_CASH_IN
+          type: string
+        amount:
+          type: string
+          example: "200000"
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          example: Safe drop mid-day cash
+        approvalToken:
+          type: string
+          maxLength: 256
+      required:
+        - type
+        - amount
+        - reason
+    CloseCashierSessionDto:
+      type: object
+      properties:
+        denominations:
+          type: array
+          items:
+            $ref: "#/components/schemas/DenominationCountLineInputDto"
+        closeReason:
+          enum:
+            - HANDOVER
+            - END_OF_DAY
+          type: string
+        varianceReason:
+          type: string
+          maxLength: 500
+      required:
+        - denominations
+        - closeReason
+    ReviewCashierSessionDto:
+      type: object
+      properties:
+        notes:
+          type: string
+          maxLength: 500
+    ClosingCorrectionDto:
+      type: object
+      properties:
+        denominations:
+          type: array
+          items:
+            $ref: "#/components/schemas/DenominationCountLineInputDto"
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          example: Found 5000 note under drawer tray
+      required:
+        - denominations
+        - reason
+    CreateManagerApprovalDto:
+      type: object
+      properties:
+        action:
+          enum: &a4
+            - SALE_VOID
+            - SALES_RETURN
+            - PAYMENT_REVERSAL
+            - CREDIT_LIMIT_OVERRIDE
+            - RECEIPT_REPRINT
+            - CASH_DROP
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        binding:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            cashierSessionId: 0193...
+            amount: "100000"
+        approverMembershipId:
+          type: string
+          format: uuid
+        approverPin:
+          type: string
+          pattern: ^\d{4,8}$
+          minLength: 4
+          maxLength: 8
+          example: "4829"
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          example: Mid-day cash drop to safe
+      required:
+        - action
+        - branchId
+        - binding
+        - approverMembershipId
+        - approverPin
+        - reason
+    ManagerApprovalResponseDto:
+      type: object
+      properties:
+        approvalToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        approvedById:
+          type: string
+          format: uuid
+        approvedByName:
+          type: string
+        action:
+          enum: *a4
+          type: string
+        bindingHash:
+          type: string
+      required:
+        - approvalToken
+        - expiresAt
+        - approvedById
+        - approvedByName
+        - action
+        - bindingHash
     BranchItemDto:
       type: object
       properties:
@@ -7408,97 +9034,6 @@ components:
         - code
         - module
         - description
-    RoleItemDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        tenantId:
-          type: string
-          format: uuid
-        name:
-          type: string
-          example: Owner
-        description:
-          type:
-            - string
-            - "null"
-        maxDiscountPercent:
-          type: string
-          example: "100.00"
-        isSystem:
-          type: boolean
-        permissionCodes:
-          type: array
-          items:
-            type: string
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-      required:
-        - id
-        - tenantId
-        - name
-        - maxDiscountPercent
-        - isSystem
-        - permissionCodes
-        - createdAt
-        - updatedAt
-    CreateRoleDto:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 2
-          maxLength: 80
-          example: Senior Cashier
-        description:
-          type:
-            - string
-            - "null"
-          maxLength: 255
-        maxDiscountPercent:
-          type: string
-          pattern: ^\d+(\.\d{1,2})?$
-          example: "10.00"
-        permissionCodes:
-          uniqueItems: true
-          example:
-            - sales.create
-            - invoices.read
-          type: array
-          items:
-            type: string
-      required:
-        - name
-        - maxDiscountPercent
-        - permissionCodes
-    UpdateRoleDto:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 2
-          maxLength: 80
-          example: Shift Lead
-        description:
-          type:
-            - string
-            - "null"
-          maxLength: 255
-        maxDiscountPercent:
-          type: string
-          pattern: ^\d+(\.\d{1,2})?$
-          example: "15.00"
-        permissionCodes:
-          uniqueItems: true
-          type: array
-          items:
-            type: string
     UserProfileResponseDto:
       type: object
       properties:
@@ -7579,20 +9114,48 @@ components:
       required:
         - success
         - revokedOtherSessionsCount
+    SetMyPosPinDto:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+        pin:
+          type: string
+          pattern: ^\d{4,8}$
+          minLength: 4
+          maxLength: 8
+          example: "4829"
+      required:
+        - currentPassword
+        - pin
+    PosPinStatusResponseDto:
+      type: object
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        pinSetAt:
+          type: string
+          format: date-time
+      required:
+        - membershipId
+        - pinSetAt
     UpdateUserPreferencesDto:
       type: object
       properties:
         navigationLayout:
-          enum: *a4
-          type: string
-        themeMode:
           enum: *a5
           type: string
-        locale:
+        themeMode:
           enum: *a6
           type: string
-        tableDensity:
+        locale:
           enum: *a7
+          type: string
+        tableDensity:
+          enum: *a8
           type: string
         sidebarCollapsed:
           type: boolean
@@ -7803,6 +9366,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StaffRoleAssignmentInputDto"
+    AdminSetPosPinDto:
+      type: object
+      properties:
+        pin:
+          type: string
+          pattern: ^\d{4,8}$
+          minLength: 4
+          maxLength: 8
+          example: "4829"
+      required:
+        - pin
     AcceptStaffInvitationDto:
       type: object
       properties:
@@ -8505,10 +10079,10 @@ components:
       type: object
       properties:
         themeMode:
-          enum: *a8
+          enum: *a9
           type: string
         locale:
-          enum: *a9
+          enum: *a10
           type: string
     PortalInvoiceSummaryDto:
       type: object
@@ -8528,7 +10102,7 @@ components:
           type: string
         status:
           type: string
-          enum: &a10
+          enum: &a11
             - FINALIZED
             - MIGRATED
             - VOIDED
@@ -8674,7 +10248,7 @@ components:
           type: string
         status:
           type: string
-          enum: *a10
+          enum: *a11
         issuedAt:
           type: string
           format: date-time
@@ -9668,7 +11242,7 @@ components:
       type: object
       properties:
         purpose:
-          enum: &a11
+          enum: &a12
             - IMPORT
             - EXPENSE
             - RECEIPT
@@ -9703,7 +11277,7 @@ components:
         byteSize:
           type: number
         purpose:
-          enum: *a11
+          enum: *a12
           type: string
         status:
           type: string
@@ -9999,7 +11573,7 @@ components:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a12
+          enum: &a13
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -10068,7 +11642,7 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a12
+          enum: *a13
           type: string
         quantityDelta:
           type: string
@@ -10413,7 +11987,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a13
+          enum: &a14
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -10836,12 +12410,19 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: &a14
+          enum: &a15
             - CASH
+            - MMQR
+            - KPAY
             - BANK_TRANSFER
             - CARD
             - OTHER
           type: string
+        cashierSessionId:
+          type:
+            - string
+            - "null"
+          format: uuid
         amount:
           type: string
           example: "50000.00"
@@ -11029,7 +12610,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a13
+          enum: *a14
           type: string
         purchasedAt:
           type: string
@@ -11233,7 +12814,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: *a14
+          enum: *a15
           type: string
         amount:
           type: string
@@ -11417,8 +12998,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a15
+          enum: &a16
             - CASH
+            - MMQR
+            - KPAY
             - BANK_TRANSFER
             - CARD
             - CREDIT_NOTE
@@ -11537,7 +13120,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
           example: CASH
         amount:
@@ -11623,7 +13206,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a16
+          enum: &a17
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -11692,7 +13275,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a16
+          enum: *a17
           type: string
         minEligibleAmount:
           type: string
@@ -11837,10 +13420,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
         paymentStatus:
-          enum: &a17
+          enum: &a18
             - POSTED
             - REVERSED
           type: string
@@ -11953,10 +13536,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
         paymentStatus:
-          enum: *a17
+          enum: *a18
           type: string
         branchId:
           type: string
@@ -12136,13 +13719,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a19
+          enum: &a20
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a20
+          enum: &a21
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -12238,7 +13821,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a18
+          enum: &a19
             - FIXED
             - PERCENTAGE
           type: string
@@ -12405,7 +13988,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a18
+          enum: *a19
           type: string
         discountValue:
           type: string
@@ -12481,7 +14064,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a21
+          enum: &a22
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -12536,10 +14119,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a19
+          enum: *a20
           type: string
         status:
-          enum: *a20
+          enum: *a21
           type: string
         issuedAt:
           type: string
@@ -12730,7 +14313,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a15
+          enum: *a16
           type: string
           example: CASH
         amount:
@@ -12876,8 +14459,27 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a21
+          enum: *a22
           type: string
+        refundPaymentMethod:
+          type:
+            - string
+            - "null"
+          enum:
+            - CASH
+            - MMQR
+            - KPAY
+            - BANK_TRANSFER
+            - CARD
+            - CREDIT_NOTE
+            - LOYALTY
+            - OTHER
+            - null
+        cashierSessionId:
+          type:
+            - string
+            - "null"
+          format: uuid
         createdById:
           type: string
           format: uuid
@@ -12944,9 +14546,24 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a21
+          enum: *a22
           type: string
           example: CREDIT_NOTE
+        refundPaymentMethod:
+          enum:
+            - CASH
+            - MMQR
+            - KPAY
+            - BANK_TRANSFER
+            - CARD
+            - CREDIT_NOTE
+            - LOYALTY
+            - OTHER
+            - null
+          type:
+            - string
+            - "null"
+          example: CASH
         items:
           minItems: 1
           type: array
@@ -13167,6 +14784,13 @@ components:
           type: string
           minLength: 8
           maxLength: 128
+        approverMembershipId:
+          type: string
+          format: uuid
+        approverPin:
+          type: string
+          pattern: ^\d{4,8}$
+          example: "2580"
       required:
         - branchId
         - customerId
@@ -13281,7 +14905,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a22
+          enum: &a23
             - POS
             - BACKOFFICE
           type: string
@@ -13376,7 +15000,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a22
+          enum: *a23
           type: string
         invoiceDiscount:
           anyOf:
@@ -13431,7 +15055,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a22
+          enum: *a23
           type: string
         dueAt:
           type:
@@ -13483,7 +15107,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a23
+          enum: &a24
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -13514,7 +15138,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a23
+          enum: *a24
           type: string
         attachmentId:
           type:
@@ -13696,6 +15320,22 @@ components:
             - POSTED
             - VOIDED
           type: string
+        paymentMethod:
+          enum:
+            - CASH
+            - MMQR
+            - KPAY
+            - BANK_TRANSFER
+            - OTHER
+            - null
+          type:
+            - string
+            - "null"
+        cashierSessionId:
+          type:
+            - string
+            - "null"
+          format: uuid
         amount:
           type: string
           example: "150000.00"
@@ -13773,6 +15413,15 @@ components:
         categoryId:
           type: string
           format: uuid
+        paymentMethod:
+          enum:
+            - CASH
+            - MMQR
+            - KPAY
+            - BANK_TRANSFER
+            - OTHER
+          type: string
+          example: CASH
         amount:
           type: string
           example: "150000.00"
@@ -13789,6 +15438,7 @@ components:
       required:
         - branchId
         - categoryId
+        - paymentMethod
         - amount
         - incurredAt
     VoidExpenseDto:
