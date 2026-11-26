@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildQuickCashTenderAmounts,
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
   formatCartItemCountLabel,
+  nextCheckoutIdempotencyKey,
   resolveDefaultSaleUnit,
   resolveProductUnitPrice,
   stepQuantity,
@@ -251,6 +253,36 @@ describe("pos-helpers", () => {
         unitCode: "",
         unitPrice: "",
       });
+    });
+  });
+
+  describe("nextCheckoutIdempotencyKey", () => {
+    it("reuses key for identical cart signature and mints new key when signature changes", () => {
+      let seq = 0;
+      const mint = () => `key-${++seq}`;
+      const first = nextCheckoutIdempotencyKey(null, "sig-a", null, mint);
+      expect(first).toEqual({ key: "key-1", signature: "sig-a" });
+
+      const retry = nextCheckoutIdempotencyKey(first.signature, "sig-a", first.key, mint);
+      expect(retry).toEqual({ key: "key-1", signature: "sig-a" });
+
+      const edited = nextCheckoutIdempotencyKey(retry.signature, "sig-b", retry.key, mint);
+      expect(edited).toEqual({ key: "key-2", signature: "sig-b" });
+    });
+  });
+
+  describe("buildQuickCashTenderAmounts", () => {
+    it("generates deduplicated exact and rounded-up MMK banknote chips", () => {
+      expect(buildQuickCashTenderAmounts("13500", 0)).toEqual([
+        "13500",
+        "14000",
+        "15000",
+        "20000",
+        "50000",
+      ]);
+      expect(buildQuickCashTenderAmounts("50000", 0)).toEqual(["50000", "60000", "100000"]);
+      expect(buildQuickCashTenderAmounts("100000", 0)).toEqual(["100000"]);
+      expect(buildQuickCashTenderAmounts("0", 0)).toEqual([]);
     });
   });
 });

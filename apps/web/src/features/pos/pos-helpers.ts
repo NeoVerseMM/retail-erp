@@ -2,6 +2,7 @@ import {
   addMoney,
   MONEY_SCALE,
   QUANTITY_SCALE,
+  roundMoney,
   roundMoneyForCurrency,
   subtractMoney,
   toDecimal,
@@ -156,4 +157,69 @@ export function resolveDefaultSaleUnit(
   const unitCode = defaultConversion?.unitCode ?? product.baseUnitCode;
   const unitPrice = resolveProductUnitPrice(product, unitId, currencyScale);
   return { unitId, unitCode, unitPrice };
+}
+
+/**
+ * Reuses `prevKey` while the checkout cart/tender signature is unchanged so retries on
+ * network timeouts remain idempotent, and mints a fresh key only when payload changes.
+ */
+export function nextCheckoutIdempotencyKey(
+  prevSignature: string | null,
+  nextSignature: string,
+  prevKey: string | null,
+  createKey: () => string,
+): { readonly key: string; readonly signature: string } {
+  if (prevKey && prevSignature === nextSignature) {
+    return { key: prevKey, signature: nextSignature };
+  }
+  return { key: createKey(), signature: nextSignature };
+}
+
+const MMK_QUICK_TENDER_STEPS = [1000, 5000, 10000, 20000, 50000, 100000] as const;
+
+/**
+ * Builds deduplicated quick-cash tender suggestions starting with exact grand total
+ * followed by practical rounded-up MMK banknote denominations.
+ */
+export function buildQuickCashTenderAmounts(
+  grandTotal: string,
+  currencyScale = MONEY_SCALE,
+): readonly string[] {
+  const trimmed = grandTotal.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  let totalDec;
+  try {
+    totalDec = toDecimal(roundMoneyForCurrency(trimmed, currencyScale));
+  } catch {
+    return [];
+  }
+
+  if (!totalDec.isFinite() || totalDec.lte(0)) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const results: string[] = [];
+
+  const exactStr = roundMoney(totalDec, currencyScale);
+  seen.add(exactStr);
+  results.push(exactStr);
+
+  for (const step of MMK_QUICK_TENDER_STEPS) {
+    const stepDec = toDecimal(String(step));
+    const roundedUp = totalDec.div(stepDec).ceil().mul(stepDec);
+    const formatted = roundMoney(roundedUp, currencyScale);
+    if (!seen.has(formatted)) {
+      seen.add(formatted);
+      results.push(formatted);
+    }
+    if (results.length >= 5) {
+      break;
+    }
+  }
+
+  return results;
 }

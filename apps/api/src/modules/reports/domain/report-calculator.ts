@@ -1,5 +1,6 @@
 import {
   addMoney,
+  compareDecimal,
   formatBaseQuantity,
   multiplyMoney,
   roundMoney,
@@ -17,6 +18,7 @@ import type {
   OpenApPurchaseRow,
   OpenArInvoiceRow,
   OpenSupplierDueRow,
+  OwnerDashboardQueryData,
   SalesSummaryQueryData,
 } from "./report.repository.js";
 
@@ -794,5 +796,209 @@ export function computeDashboardSummary(
       outstandingAmount: roundMoney(inv.outstandingAmount, 2),
       status: inv.status,
     })),
+  };
+}
+
+export type OwnerAlertSeverity = "CRITICAL" | "WARNING" | "INFO";
+export type OwnerAlertCategory =
+  | "CASH_VARIANCE"
+  | "DAILY_CLOSING"
+  | "PENDING_APPROVAL"
+  | "LOW_STOCK"
+  | "OVERDUE_AR"
+  | "OVERDUE_AP";
+
+export interface OwnerAlertItem {
+  readonly id: string;
+  readonly severity: OwnerAlertSeverity;
+  readonly category: OwnerAlertCategory;
+  readonly title: string;
+  readonly detail: string;
+  readonly route: string;
+}
+
+export function computeOwnerDashboard(input: {
+  readonly queryData: OwnerDashboardQueryData;
+  readonly supplierDues: ReturnType<typeof computeSupplierDuesReport>;
+  readonly branchId?: string;
+}) {
+  const { queryData: data, supplierDues } = input;
+  let totalCashVariance = "0.00";
+  let unreviewedSessionCount = 0;
+
+  for (const sess of data.sessions) {
+    if (sess.cashVariance !== null) {
+      totalCashVariance = addMoney(totalCashVariance, sess.cashVariance, 2);
+    }
+    if (sess.status === "CLOSED") {
+      unreviewedSessionCount += 1;
+    }
+  }
+
+  const netSales = subtractMoney(data.salesSummary.totalSales, data.salesSummary.refundsTotal, 2);
+  const digitalSales = addMoney(data.salesSummary.mmqrSales, data.salesSummary.kpaySales, 2);
+  const openSessionsCount = data.sessions.filter((s) => s.status === "OPEN").length;
+
+  let closingStatus: "CONFIRMED" | "REOPENED" | "NOT_CLOSED" | "PARTIAL" = "NOT_CLOSED";
+  if (data.dailyClosings.length > 0) {
+    if (data.dailyClosings.every((c) => c.status === "CONFIRMED")) {
+      closingStatus = "CONFIRMED";
+    } else if (data.dailyClosings.some((c) => c.status === "REOPENED")) {
+      closingStatus = "REOPENED";
+    } else {
+      closingStatus = "PARTIAL";
+    }
+  }
+
+  const alerts: OwnerAlertItem[] = [];
+
+  if (compareDecimal(totalCashVariance, "0") !== 0) {
+    alerts.push({
+      id: "alert-cash-variance",
+      severity: "CRITICAL",
+      category: "CASH_VARIANCE",
+      title: `Cash drawer variance: ${roundMoney(totalCashVariance, 2)} ${data.currency}`,
+      detail: `${data.sessions.length} session(s) recorded on ${data.businessDate}; review variances in Cash Management.`,
+      route: "/admin/cash",
+    });
+  }
+
+  if (unreviewedSessionCount > 0 || closingStatus === "REOPENED") {
+    alerts.push({
+      id: "alert-daily-closing",
+      severity: "WARNING",
+      category: "DAILY_CLOSING",
+      title:
+        closingStatus === "REOPENED"
+          ? "Daily shop closing was reopened"
+          : `${unreviewedSessionCount} closed cashier session(s) await manager review`,
+      detail: "Verify drawer counts and confirm daily closing.",
+      route: "/admin/cash",
+    });
+  }
+
+  if (
+    data.inventory.pendingAdjustmentCount > 0 ||
+    data.pendingPurchaseApprovalsCount > 0 ||
+    data.inventory.openStockCountCount > 0
+  ) {
+    alerts.push({
+      id: "alert-pending-approvals",
+      severity: "WARNING",
+      category: "PENDING_APPROVAL",
+      title: "Pending operational approvals",
+      detail: `${data.pendingPurchaseApprovalsCount} PO approval(s), ${data.inventory.pendingAdjustmentCount} stock adjustment(s), ${data.inventory.openStockCountCount} open stock count(s).`,
+      route: data.pendingPurchaseApprovalsCount > 0 ? "/admin/purchases" : "/admin/inventory",
+    });
+  }
+
+  if (data.inventory.outOfStockCount > 0 || data.inventory.lowStockCount > 0) {
+    alerts.push({
+      id: "alert-low-stock",
+      severity: data.inventory.outOfStockCount > 0 ? "CRITICAL" : "WARNING",
+      category: "LOW_STOCK",
+      title: `${data.inventory.outOfStockCount} out-of-stock · ${data.inventory.lowStockCount} low-stock SKUs`,
+      detail: "Replenish fast-moving wire and electrical accessories.",
+      route: "/admin/inventory",
+    });
+  }
+
+  if (data.receivables.overdueInvoiceCount > 0) {
+    alerts.push({
+      id: "alert-overdue-ar",
+      severity: "WARNING",
+      category: "OVERDUE_AR",
+      title: `${data.receivables.overdueInvoiceCount} overdue customer invoice(s)`,
+      detail: `Overdue AR balance: ${roundMoney(data.receivables.overdueArTotal, 2)} ${data.currency}.`,
+      route: "/admin/payments",
+    });
+  }
+
+  if (
+    supplierDues.summary.overdueCount > 0 ||
+    compareDecimal(supplierDues.summary.dueIn7DaysTotal, "0") > 0
+  ) {
+    alerts.push({
+      id: "alert-overdue-ap",
+      severity: supplierDues.summary.overdueCount > 0 ? "CRITICAL" : "INFO",
+      category: "OVERDUE_AP",
+      title: `Supplier AP: ${supplierDues.summary.overdueCount} overdue (${supplierDues.summary.overdueTotal} ${data.currency})`,
+      detail: `Due within 7 days: ${supplierDues.summary.dueIn7DaysTotal} ${data.currency}.`,
+      route: "/admin/purchases",
+    });
+  }
+
+  return {
+    currency: data.currency,
+    currencyScale: data.currencyScale,
+    timezone: data.timezone,
+    businessDate: data.businessDate,
+    ...(input.branchId ? { branchId: input.branchId } : {}),
+    sales: {
+      invoiceCount: data.salesSummary.invoiceCount,
+      grossSales: roundMoney(data.salesSummary.totalSales, 2),
+      refundsTotal: roundMoney(data.salesSummary.refundsTotal, 2),
+      netSales,
+      cashSales: roundMoney(data.salesSummary.cashSales, 2),
+      mmqrSales: roundMoney(data.salesSummary.mmqrSales, 2),
+      kpaySales: roundMoney(data.salesSummary.kpaySales, 2),
+      digitalSales,
+      otherSales: roundMoney(data.salesSummary.otherSales, 2),
+      creditSales: roundMoney(data.salesSummary.creditSales, 2),
+      customerCollections: roundMoney(data.salesSummary.customerCollectionsTotal, 2),
+      expensesTotal: roundMoney(data.salesSummary.expensesTotal, 2),
+      cashExpensesTotal: roundMoney(data.salesSummary.cashExpensesTotal, 2),
+    },
+    cashControl: {
+      openSessionsCount,
+      closedSessionsCount: data.sessions.length - openSessionsCount,
+      unreviewedSessionCount,
+      totalCashVariance: roundMoney(totalCashVariance, 2),
+      closingStatus,
+      closings: data.dailyClosings.map((c) => ({
+        id: c.id,
+        branchId: c.branchId,
+        branchName: c.branchName,
+        closingNumber: c.closingNumber,
+        status: c.status,
+        cashVariance: roundMoney(c.cashVariance, 2),
+      })),
+    },
+    inventory: {
+      totalSkus: data.inventory.totalSkus,
+      totalWacValue: roundMoney(data.inventory.totalWacValue, 2),
+      lowStockCount: data.inventory.lowStockCount,
+      outOfStockCount: data.inventory.outOfStockCount,
+      pendingAdjustmentCount: data.inventory.pendingAdjustmentCount,
+      openStockCountCount: data.inventory.openStockCountCount,
+    },
+    credit: {
+      totalOpenAr: roundMoney(data.receivables.totalOpenAr, 2),
+      overdueArTotal: roundMoney(data.receivables.overdueArTotal, 2),
+      overdueInvoiceCount: data.receivables.overdueInvoiceCount,
+      totalOpenAp: supplierDues.summary.totalOutstanding,
+      overdueApTotal: supplierDues.summary.overdueTotal,
+      dueIn7DaysApTotal: supplierDues.summary.dueIn7DaysTotal,
+      overdueSupplierCount: supplierDues.summary.overdueCount,
+      pendingPurchaseApprovalsCount: data.pendingPurchaseApprovalsCount,
+    },
+    sessions: data.sessions.map((s) => ({
+      sessionId: s.sessionId,
+      sessionNumber: s.sessionNumber,
+      branchName: s.branchName,
+      drawerCode: s.drawerCode,
+      drawerName: s.drawerName,
+      cashierName: s.cashierName ?? "Staff",
+      status: s.status,
+      openingFloat: roundMoney(s.openingFloat, 2),
+      expectedClosingCash:
+        s.expectedClosingCash !== null ? roundMoney(s.expectedClosingCash, 2) : null,
+      actualClosingCash: s.actualClosingCash !== null ? roundMoney(s.actualClosingCash, 2) : null,
+      cashVariance: s.cashVariance !== null ? roundMoney(s.cashVariance, 2) : null,
+      varianceReason: s.varianceReason,
+      openedAt: s.openedAt.toISOString(),
+      closedAt: s.closedAt?.toISOString() ?? null,
+    })),
+    alerts,
   };
 }

@@ -1,9 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
+  TENANT_CALENDAR_PORT,
+  type TenantCalendarPort,
+} from "../../../common/application/tenant-calendar.port.js";
+import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
+import { businessDateBounds, toBusinessDate } from "../../../common/domain/business-date.js";
 import { resolveScopedBranchFilter } from "../../../common/domain/branch-scope.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { REPORT_REPOSITORY_PORT, type ReportRepositoryPort } from "../domain/report.repository.js";
@@ -14,6 +19,7 @@ import {
   computeExpensesReport,
   computeInventoryValuationItems,
   computeLoyaltyReport,
+  computeOwnerDashboard,
   computeSalesSummaryReport,
   computeSupplierDuesReport,
   parseReportAsOfDate,
@@ -25,6 +31,7 @@ export class ReportsService {
   constructor(
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(REPORT_REPOSITORY_PORT) private readonly reportRepo: ReportRepositoryPort,
+    @Inject(TENANT_CALENDAR_PORT) private readonly calendarPort: TenantCalendarPort,
   ) {}
 
   async getDashboard(
@@ -221,6 +228,49 @@ export class ReportsService {
         asOf: new Date(),
       });
       return computeLoyaltyReport(data, range.fromDateStr, range.toDateStr);
+    });
+  }
+
+  async getOwnerDashboard(
+    principal: StaffTenantContext,
+    input: { readonly branchId?: string; readonly businessDate?: string },
+  ) {
+    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+      const effectiveBusinessDate = input.businessDate ?? toBusinessDate(new Date(), timezone);
+      const bounds = businessDateBounds(effectiveBusinessDate, timezone);
+      const { asOfDateStr, asOf } = parseReportAsOfDate(effectiveBusinessDate);
+
+      const [queryData, supplierDueRows] = await Promise.all([
+        this.reportRepo.getOwnerDashboardData({
+          tenantId: principal.tenantId,
+          branchFilter,
+          businessDate: effectiveBusinessDate,
+          startUtc: bounds.startUtc,
+          endUtc: bounds.endUtc,
+        }),
+        this.reportRepo.getOpenSupplierDues({
+          tenantId: principal.tenantId,
+          branchFilter,
+        }),
+      ]);
+
+      const supplierDues = computeSupplierDuesReport({
+        currency: queryData.currency,
+        currencyScale: queryData.currencyScale,
+        asOfDateStr,
+        asOf,
+        horizonDays: 30,
+        rows: supplierDueRows,
+      });
+
+      return computeOwnerDashboard({
+        queryData: { ...queryData, timezone },
+        supplierDues,
+        branchId: branchFilter.branchId,
+      });
     });
   }
 }

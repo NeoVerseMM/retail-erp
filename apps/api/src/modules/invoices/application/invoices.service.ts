@@ -267,6 +267,34 @@ export class InvoicesService {
     });
   }
 
+  async getInvoicePrintData(principal: StaffTenantContext, invoiceId: string) {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const data = await this.invoiceRepo.findPrintDataById(principal.tenantId, invoiceId);
+      if (!data) {
+        throw new NotFoundDomainError(`Invoice "${invoiceId}" not found.`, "INVOICE_NOT_FOUND");
+      }
+      assertBranchAccess(principal, data.branchId);
+      if (data.status === "DRAFT") {
+        throw new ConflictDomainError(
+          "Draft invoices must be finalized before printing.",
+          "INVOICE_NOT_PRINTABLE",
+        );
+      }
+      return {
+        ...data,
+        issuedAt: data.issuedAt.toISOString(),
+        dueAt: data.dueAt?.toISOString() ?? null,
+        finalizedAt: data.finalizedAt?.toISOString() ?? null,
+        lastPrintedAt: data.lastPrintedAt?.toISOString() ?? null,
+        items: data.items.map((item) => ({ ...item })),
+        payments: data.payments.map((payment) => ({
+          ...payment,
+          paidAt: payment.paidAt.toISOString(),
+        })),
+      };
+    });
+  }
+
   async createDraftInvoice(
     principal: StaffTenantContext,
     input: {

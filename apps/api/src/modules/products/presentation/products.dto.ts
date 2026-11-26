@@ -454,3 +454,33 @@ export class PaginatedProductsResponseDto {
   @ApiProperty({ type: PaginationMetaDto })
   readonly meta!: PaginationMetaDto;
 }
+
+export class LookupProductsQueryDto {
+  @ApiProperty({ example: "8851234567890" })
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  readonly code!: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+}
+
+export class ProductLookupItemDto extends ProductSummaryDto {
+  @ApiProperty({ type: [ProductConversionItemDto] })
+  declare readonly unitConversions: ProductConversionItemDto[];
+
+  @ApiPropertyOptional({ example: "45.0000", nullable: true })
+  readonly branchQuantityOnHand!: string | null;
+}
+
+export class ProductLookupResponseDto {
+  @ApiProperty({ enum: ["EXACT", "SEARCH"] })
+  readonly matchType!: "EXACT" | "SEARCH";
+
+  @ApiProperty({ type: [ProductLookupItemDto] })
+  readonly matches!: ProductLookupItemDto[];
+}

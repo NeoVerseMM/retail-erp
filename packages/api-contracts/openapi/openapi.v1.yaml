@@ -3568,6 +3568,49 @@ paths:
       summary: Create a catalog product
       tags:
         - Catalog — Products
+  /api/v1/products/lookup:
+    get:
+      operationId: ProductsController_lookupProducts_v1
+      parameters:
+        - name: code
+          required: true
+          in: query
+          schema:
+            minLength: 1
+            maxLength: 120
+            example: "8851234567890"
+            type: string
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductLookupResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Fast barcode or SKU lookup with search fallback and optional branch
+        stock hydration
+      tags:
+        - Catalog — Products
   /api/v1/products/{id}:
     get:
       operationId: ProductsController_getProduct_v1
@@ -6428,6 +6471,96 @@ paths:
       summary: Get full printable receipt detail with allocated invoices
       tags:
         - Receipts
+  /api/v1/print-logs:
+    get:
+      operationId: PrintLogsController_listPrintLogs_v1
+      parameters:
+        - name: documentType
+          required: true
+          in: query
+          schema:
+            type: string
+            enum:
+              - INVOICE
+              - RECEIPT
+              - DAILY_CLOSING
+              - STATEMENT
+        - name: documentId
+          required: true
+          in: query
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintLogListResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List print/reprint audit trail for a printable document
+      tags:
+        - Receipts — Print Logs
+    post:
+      operationId: PrintLogsController_recordPrintLog_v1
+      parameters:
+        - name: x-approval-token
+          in: header
+          description: One-time manager PIN approval token for RECEIPT_REPRINT
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePrintLogDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrintLogItemDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Log a document print or authorized reprint (requires receipts.reprint
+        or RECEIPT_REPRINT PIN approval token on reprints)
+      tags:
+        - Receipts — Print Logs
   /api/v1/invoices:
     get:
       operationId: InvoicesController_listInvoices_v1
@@ -6581,6 +6714,40 @@ paths:
         - bearer: []
       summary: Idempotently migrate a historical paper invoice without deducting stock
         or awarding loyalty points (FR-22)
+      tags:
+        - Invoices
+  /api/v1/invoices/{id}/print-data:
+    get:
+      operationId: InvoicesController_getInvoicePrintData_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoicePrintDataDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get thermal/A4 print payload for a finalized or migrated invoice
+        including shop branding and print count
       tags:
         - Invoices
   /api/v1/invoices/{id}:
@@ -7793,6 +7960,54 @@ paths:
       summary: Attach a verified EXPENSE receipt upload to a posted expense
       tags:
         - Expenses
+  /api/v1/reports/owner-dashboard:
+    get:
+      operationId: ReportsController_getOwnerDashboard_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: businessDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-26
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerDashboardResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: "Owner remote-management snapshot: today Cash/MMQR/KPay/Credit sales,
+        cash variances, closing status, stock alerts & dues"
+      tags:
+        - Business Reports
   /api/v1/reports/dashboard:
     get:
       operationId: ReportsController_getDashboard_v1
@@ -12978,6 +13193,137 @@ components:
       required:
         - data
         - meta
+    ProductLookupItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          example: WIRE-2.5MM
+        barcode:
+          type:
+            - string
+            - "null"
+          example: "8851234567890"
+        name:
+          type: string
+          example: THW Electrical Wire 2.5mm
+        nameSecondary:
+          type:
+            - string
+            - "null"
+        categoryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        categoryName:
+          type:
+            - string
+            - "null"
+        brandId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        brandName:
+          type:
+            - string
+            - "null"
+        baseUnitId:
+          type: string
+          format: uuid
+        baseUnitCode:
+          type: string
+          example: MTR
+        baseUnitName:
+          type: string
+          example: Meter
+        baseUnitAllowsDecimal:
+          type: boolean
+        attachmentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        attachment:
+          anyOf:
+            - $ref: "#/components/schemas/ProductAttachmentDto"
+            - type: "null"
+        defaultSellingPrice:
+          type: string
+          example: "650.00"
+        averageCost:
+          type: string
+          example: "500.0000"
+        taxRate:
+          type: string
+          example: "0.00"
+        isTaxExempt:
+          type: boolean
+        reorderLevel:
+          type: string
+          example: "100.0"
+        isActive:
+          type: boolean
+        archivedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        unitConversions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductConversionItemDto"
+        branchQuantityOnHand:
+          type:
+            - string
+            - "null"
+          example: "45.0000"
+      required:
+        - id
+        - tenantId
+        - sku
+        - name
+        - baseUnitId
+        - baseUnitCode
+        - baseUnitName
+        - baseUnitAllowsDecimal
+        - defaultSellingPrice
+        - averageCost
+        - taxRate
+        - isTaxExempt
+        - reorderLevel
+        - isActive
+        - createdAt
+        - updatedAt
+        - unitConversions
+    ProductLookupResponseDto:
+      type: object
+      properties:
+        matchType:
+          enum:
+            - EXACT
+            - SEARCH
+          type: string
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductLookupItemDto"
+      required:
+        - matchType
+        - matches
     ProductBranchBalanceDto:
       type: object
       properties:
@@ -16735,6 +17081,117 @@ components:
         - defaultCurrency
         - currencyScale
         - allocatedInvoices
+    PrintLogItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        documentType:
+          enum: &a21
+            - INVOICE
+            - RECEIPT
+            - DAILY_CLOSING
+            - STATEMENT
+          type: string
+        documentId:
+          type: string
+          format: uuid
+        printNumber:
+          type: number
+          example: 1
+        isReprint:
+          type: boolean
+        printedById:
+          type: string
+          format: uuid
+        printedByName:
+          type:
+            - string
+            - "null"
+        approvedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        approvedByName:
+          type:
+            - string
+            - "null"
+        paperWidthMm:
+          type: number
+          example: 80
+        reason:
+          type:
+            - string
+            - "null"
+        printedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - branchId
+        - documentType
+        - documentId
+        - printNumber
+        - isReprint
+        - printedById
+        - paperWidthMm
+        - printedAt
+    PrintLogListResponseDto:
+      type: object
+      properties:
+        printCount:
+          type: number
+          example: 1
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrintLogItemDto"
+      required:
+        - printCount
+        - logs
+    CreatePrintLogDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        documentType:
+          enum: *a21
+          type: string
+        documentId:
+          type: string
+          format: uuid
+        paperWidthMm:
+          type: number
+          enum:
+            - 58
+            - 80
+            - 210
+          default: 80
+        reason:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        approvalToken:
+          type:
+            - string
+            - "null"
+          description: Optional one-time manager PIN approval token for RECEIPT_REPRINT
+            (can also be passed via X-Approval-Token header).
+      required:
+        - branchId
+        - documentType
+        - documentId
     InvoiceSummaryDto:
       type: object
       properties:
@@ -16777,13 +17234,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a22
+          enum: &a23
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a23
+          enum: &a24
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -16879,7 +17336,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a21
+          enum: &a22
             - FIXED
             - PERCENTAGE
           type: string
@@ -17046,7 +17503,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a21
+          enum: *a22
           type: string
         discountValue:
           type: string
@@ -17122,7 +17579,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a24
+          enum: &a25
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -17177,10 +17634,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a22
+          enum: *a23
           type: string
         status:
-          enum: *a23
+          enum: *a24
           type: string
         issuedAt:
           type: string
@@ -17292,6 +17749,290 @@ components:
         - discounts
         - paymentAllocations
         - returns
+    InvoicePrintLineDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        sku:
+          type:
+            - string
+            - "null"
+        descriptionSnapshot:
+          type: string
+        unitCode:
+          type: string
+        quantity:
+          type: string
+        catalogUnitPrice:
+          type: string
+        actualUnitPrice:
+          type: string
+        discountAmount:
+          type: string
+        taxAmount:
+          type: string
+        lineTotal:
+          type: string
+      required:
+        - id
+        - descriptionSnapshot
+        - unitCode
+        - quantity
+        - catalogUnitPrice
+        - actualUnitPrice
+        - discountAmount
+        - taxAmount
+        - lineTotal
+    InvoicePrintPaymentDto:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        paymentNumber:
+          type: string
+        receiptId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        receiptNumber:
+          type:
+            - string
+            - "null"
+        paymentMethod:
+          type: string
+        allocatedAmount:
+          type: string
+        referenceNo:
+          type:
+            - string
+            - "null"
+        paidAt:
+          type: string
+          format: date-time
+        receivedByName:
+          type:
+            - string
+            - "null"
+      required:
+        - paymentId
+        - paymentNumber
+        - paymentMethod
+        - allocatedAmount
+        - paidAt
+    InvoicePrintDataDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        tenantNameSecondary:
+          type:
+            - string
+            - "null"
+        defaultCurrency:
+          type: string
+        currencyScale:
+          type: number
+        quantityScale:
+          type: number
+        shopTagline:
+          type:
+            - string
+            - "null"
+        shopPhone:
+          type:
+            - string
+            - "null"
+        shopAddress:
+          type:
+            - string
+            - "null"
+        shopTaxId:
+          type:
+            - string
+            - "null"
+        shopFacebookPage:
+          type:
+            - string
+            - "null"
+        kbzPayPhone:
+          type:
+            - string
+            - "null"
+        kbzPayName:
+          type:
+            - string
+            - "null"
+        wavePayPhone:
+          type:
+            - string
+            - "null"
+        wavePayName:
+          type:
+            - string
+            - "null"
+        receiptHeaderNote:
+          type:
+            - string
+            - "null"
+        footerNote:
+          type:
+            - string
+            - "null"
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type:
+            - string
+            - "null"
+        originalInvoiceNumber:
+          type:
+            - string
+            - "null"
+        sourceType:
+          enum: *a23
+          type: string
+        status:
+          enum: *a24
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+        branchName:
+          type: string
+        branchAddress:
+          type:
+            - string
+            - "null"
+        branchPhone:
+          type:
+            - string
+            - "null"
+        customerId:
+          type: string
+          format: uuid
+        customerCode:
+          type: string
+        customerName:
+          type: string
+        customerNameSecondary:
+          type:
+            - string
+            - "null"
+        customerPhone:
+          type:
+            - string
+            - "null"
+        customerAddress:
+          type:
+            - string
+            - "null"
+        customerIsWalkIn:
+          type: boolean
+        customerCreditDays:
+          type: number
+        customerOpenArBalance:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+        dueAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        finalizedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        cashierId:
+          type: string
+          format: uuid
+        cashierName:
+          type:
+            - string
+            - "null"
+        notes:
+          type:
+            - string
+            - "null"
+        subtotal:
+          type: string
+        discountTotal:
+          type: string
+        taxTotal:
+          type: string
+        grandTotal:
+          type: string
+        paidTotal:
+          type: string
+        creditedTotal:
+          type: string
+        returnedTotal:
+          type: string
+        outstandingAmount:
+          type: string
+        printCount:
+          type: number
+        lastPrintedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoicePrintLineDto"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoicePrintPaymentDto"
+      required:
+        - tenantId
+        - tenantName
+        - defaultCurrency
+        - currencyScale
+        - quantityScale
+        - invoiceId
+        - sourceType
+        - status
+        - branchId
+        - branchCode
+        - branchName
+        - customerId
+        - customerCode
+        - customerName
+        - customerIsWalkIn
+        - customerCreditDays
+        - customerOpenArBalance
+        - issuedAt
+        - cashierId
+        - subtotal
+        - discountTotal
+        - taxTotal
+        - grandTotal
+        - paidTotal
+        - creditedTotal
+        - returnedTotal
+        - outstandingAmount
+        - printCount
+        - items
+        - payments
     CommercialCartLineDto:
       type: object
       properties:
@@ -17521,7 +18262,7 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a24
+          enum: *a25
           type: string
         refundPaymentMethod:
           type:
@@ -17608,7 +18349,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a24
+          enum: *a25
           type: string
           example: CREDIT_NOTE
         refundPaymentMethod:
@@ -17971,7 +18712,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a25
+          enum: &a26
             - POS
             - BACKOFFICE
           type: string
@@ -18066,7 +18807,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a25
+          enum: *a26
           type: string
         invoiceDiscount:
           anyOf:
@@ -18121,7 +18862,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a25
+          enum: *a26
           type: string
         dueAt:
           type:
@@ -18177,7 +18918,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a26
+          enum: &a27
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -18208,7 +18949,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a26
+          enum: *a27
           type: string
         attachmentId:
           type:
@@ -18529,6 +19270,281 @@ components:
           format: uuid
       required:
         - attachmentId
+    OwnerDashboardSalesDto:
+      type: object
+      properties:
+        invoiceCount:
+          type: number
+        grossSales:
+          type: string
+        refundsTotal:
+          type: string
+        netSales:
+          type: string
+        cashSales:
+          type: string
+        mmqrSales:
+          type: string
+        kpaySales:
+          type: string
+        digitalSales:
+          type: string
+        otherSales:
+          type: string
+        creditSales:
+          type: string
+        customerCollections:
+          type: string
+        expensesTotal:
+          type: string
+        cashExpensesTotal:
+          type: string
+      required:
+        - invoiceCount
+        - grossSales
+        - refundsTotal
+        - netSales
+        - cashSales
+        - mmqrSales
+        - kpaySales
+        - digitalSales
+        - otherSales
+        - creditSales
+        - customerCollections
+        - expensesTotal
+        - cashExpensesTotal
+    OwnerDashboardClosingItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        closingNumber:
+          type: string
+        status:
+          type: string
+        cashVariance:
+          type: string
+      required:
+        - id
+        - branchId
+        - branchName
+        - closingNumber
+        - status
+        - cashVariance
+    OwnerDashboardCashControlDto:
+      type: object
+      properties:
+        openSessionsCount:
+          type: number
+        closedSessionsCount:
+          type: number
+        unreviewedSessionCount:
+          type: number
+        totalCashVariance:
+          type: string
+        closingStatus:
+          enum:
+            - CONFIRMED
+            - REOPENED
+            - NOT_CLOSED
+            - PARTIAL
+          type: string
+        closings:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDashboardClosingItemDto"
+      required:
+        - openSessionsCount
+        - closedSessionsCount
+        - unreviewedSessionCount
+        - totalCashVariance
+        - closingStatus
+        - closings
+    OwnerDashboardInventoryDto:
+      type: object
+      properties:
+        totalSkus:
+          type: number
+        totalWacValue:
+          type: string
+        lowStockCount:
+          type: number
+        outOfStockCount:
+          type: number
+        pendingAdjustmentCount:
+          type: number
+        openStockCountCount:
+          type: number
+      required:
+        - totalSkus
+        - totalWacValue
+        - lowStockCount
+        - outOfStockCount
+        - pendingAdjustmentCount
+        - openStockCountCount
+    OwnerDashboardCreditDto:
+      type: object
+      properties:
+        totalOpenAr:
+          type: string
+        overdueArTotal:
+          type: string
+        overdueInvoiceCount:
+          type: number
+        totalOpenAp:
+          type: string
+        overdueApTotal:
+          type: string
+        dueIn7DaysApTotal:
+          type: string
+        overdueSupplierCount:
+          type: number
+        pendingPurchaseApprovalsCount:
+          type: number
+      required:
+        - totalOpenAr
+        - overdueArTotal
+        - overdueInvoiceCount
+        - totalOpenAp
+        - overdueApTotal
+        - dueIn7DaysApTotal
+        - overdueSupplierCount
+        - pendingPurchaseApprovalsCount
+    OwnerDashboardSessionItemDto:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        sessionNumber:
+          type: string
+        branchName:
+          type: string
+        drawerCode:
+          type: string
+        drawerName:
+          type: string
+        cashierName:
+          type: string
+        status:
+          type: string
+        openingFloat:
+          type: string
+        expectedClosingCash:
+          type:
+            - string
+            - "null"
+        actualClosingCash:
+          type:
+            - string
+            - "null"
+        cashVariance:
+          type:
+            - string
+            - "null"
+        varianceReason:
+          type:
+            - string
+            - "null"
+        openedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - sessionId
+        - sessionNumber
+        - branchName
+        - drawerCode
+        - drawerName
+        - cashierName
+        - status
+        - openingFloat
+        - openedAt
+    OwnerDashboardAlertItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+        severity:
+          enum:
+            - CRITICAL
+            - WARNING
+            - INFO
+          type: string
+        category:
+          enum:
+            - CASH_VARIANCE
+            - DAILY_CLOSING
+            - PENDING_APPROVAL
+            - LOW_STOCK
+            - OVERDUE_AR
+            - OVERDUE_AP
+          type: string
+        title:
+          type: string
+        detail:
+          type: string
+        route:
+          type: string
+      required:
+        - id
+        - severity
+        - category
+        - title
+        - detail
+        - route
+    OwnerDashboardResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        timezone:
+          type: string
+        businessDate:
+          type: string
+          example: 2026-11-26
+        branchId:
+          type: string
+          format: uuid
+        sales:
+          $ref: "#/components/schemas/OwnerDashboardSalesDto"
+        cashControl:
+          $ref: "#/components/schemas/OwnerDashboardCashControlDto"
+        inventory:
+          $ref: "#/components/schemas/OwnerDashboardInventoryDto"
+        credit:
+          $ref: "#/components/schemas/OwnerDashboardCreditDto"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDashboardSessionItemDto"
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerDashboardAlertItemDto"
+      required:
+        - currency
+        - currencyScale
+        - timezone
+        - businessDate
+        - sales
+        - cashControl
+        - inventory
+        - credit
+        - sessions
+        - alerts
     DashboardKpisDto:
       type: object
       properties:

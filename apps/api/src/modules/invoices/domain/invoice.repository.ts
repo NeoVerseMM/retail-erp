@@ -125,6 +125,85 @@ export interface InvoiceDetailRecord extends InvoiceSummaryRecord {
   }>;
 }
 
+export interface InvoicePrintDataRecord {
+  readonly tenantId: string;
+  readonly tenantName: string;
+  readonly tenantNameSecondary: string | null;
+  readonly defaultCurrency: string;
+  readonly currencyScale: number;
+  readonly quantityScale: number;
+  readonly shopTagline: string | null;
+  readonly shopPhone: string | null;
+  readonly shopAddress: string | null;
+  readonly shopTaxId: string | null;
+  readonly shopFacebookPage: string | null;
+  readonly kbzPayPhone: string | null;
+  readonly kbzPayName: string | null;
+  readonly wavePayPhone: string | null;
+  readonly wavePayName: string | null;
+  readonly receiptHeaderNote: string | null;
+  readonly footerNote: string | null;
+  readonly invoiceId: string;
+  readonly invoiceNumber: string | null;
+  readonly originalInvoiceNumber: string | null;
+  readonly sourceType: InvoiceSourceTypeValue;
+  readonly status: InvoiceStatusValue;
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly branchAddress: string | null;
+  readonly branchPhone: string | null;
+  readonly customerId: string;
+  readonly customerCode: string;
+  readonly customerName: string;
+  readonly customerNameSecondary: string | null;
+  readonly customerPhone: string | null;
+  readonly customerAddress: string | null;
+  readonly customerIsWalkIn: boolean;
+  readonly customerCreditDays: number;
+  readonly customerOpenArBalance: string;
+  readonly issuedAt: Date;
+  readonly dueAt: Date | null;
+  readonly finalizedAt: Date | null;
+  readonly cashierId: string;
+  readonly cashierName: string | null;
+  readonly notes: string | null;
+  readonly subtotal: string;
+  readonly discountTotal: string;
+  readonly taxTotal: string;
+  readonly grandTotal: string;
+  readonly paidTotal: string;
+  readonly creditedTotal: string;
+  readonly returnedTotal: string;
+  readonly outstandingAmount: string;
+  readonly printCount: number;
+  readonly lastPrintedAt: Date | null;
+  readonly items: ReadonlyArray<{
+    readonly id: string;
+    readonly productId: string | null;
+    readonly sku: string | null;
+    readonly descriptionSnapshot: string;
+    readonly unitCode: string;
+    readonly quantity: string;
+    readonly catalogUnitPrice: string;
+    readonly actualUnitPrice: string;
+    readonly discountAmount: string;
+    readonly taxAmount: string;
+    readonly lineTotal: string;
+  }>;
+  readonly payments: ReadonlyArray<{
+    readonly paymentId: string;
+    readonly paymentNumber: string;
+    readonly receiptId: string | null;
+    readonly receiptNumber: string | null;
+    readonly paymentMethod: string;
+    readonly allocatedAmount: string;
+    readonly referenceNo: string | null;
+    readonly paidAt: Date;
+    readonly receivedByName: string | null;
+  }>;
+}
+
 export interface SalesReturnItemRecord {
   readonly id: string;
   readonly invoiceItemId: string;
@@ -271,6 +350,7 @@ export interface InvoiceRepositoryPort {
     readonly totalItems: number;
   }>;
   findDetailById(id: string): Promise<InvoiceDetailRecord | null>;
+  findPrintDataById(tenantId: string, invoiceId: string): Promise<InvoicePrintDataRecord | null>;
   findBranchIdById(invoiceId: string): Promise<string | null>;
   findPreCheckById(invoiceId: string): Promise<{
     readonly branchId: string;

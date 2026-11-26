@@ -1304,6 +1304,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/products/lookup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Fast barcode or SKU lookup with search fallback and optional branch stock hydration */
+    get: operations["ProductsController_lookupProducts_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/products/{id}": {
     parameters: {
       query?: never;
@@ -2218,6 +2235,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/print-logs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List print/reprint audit trail for a printable document */
+    get: operations["PrintLogsController_listPrintLogs_v1"];
+    put?: never;
+    /** Log a document print or authorized reprint (requires receipts.reprint or RECEIPT_REPRINT PIN approval token on reprints) */
+    post: operations["PrintLogsController_recordPrintLog_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/invoices": {
     parameters: {
       query?: never;
@@ -2247,6 +2282,23 @@ export interface paths {
     put?: never;
     /** Idempotently migrate a historical paper invoice without deducting stock or awarding loyalty points (FR-22) */
     post: operations["InvoicesController_createHistoricalInvoice_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invoices/{id}/print-data": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get thermal/A4 print payload for a finalized or migrated invoice including shop branding and print count */
+    get: operations["InvoicesController_getInvoicePrintData_v1"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2610,6 +2662,23 @@ export interface paths {
     put?: never;
     /** Attach a verified EXPENSE receipt upload to a posted expense */
     post: operations["ExpensesController_attachReceipt_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/reports/owner-dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner remote-management snapshot: today Cash/MMQR/KPay/Credit sales, cash variances, closing status, stock alerts & dues */
+    get: operations["ReportsController_getOwnerDashboard_v1"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4751,6 +4820,59 @@ export interface components {
       data: components["schemas"]["ProductSummaryDto"][];
       meta: components["schemas"]["PaginationMetaDto"];
     };
+    ProductLookupItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example WIRE-2.5MM */
+      sku: string;
+      /** @example 8851234567890 */
+      barcode?: string | null;
+      /** @example THW Electrical Wire 2.5mm */
+      name: string;
+      nameSecondary?: string | null;
+      /** Format: uuid */
+      categoryId?: string | null;
+      categoryName?: string | null;
+      /** Format: uuid */
+      brandId?: string | null;
+      brandName?: string | null;
+      /** Format: uuid */
+      baseUnitId: string;
+      /** @example MTR */
+      baseUnitCode: string;
+      /** @example Meter */
+      baseUnitName: string;
+      baseUnitAllowsDecimal: boolean;
+      /** Format: uuid */
+      attachmentId?: string | null;
+      attachment?: components["schemas"]["ProductAttachmentDto"] | null;
+      /** @example 650.00 */
+      defaultSellingPrice: string;
+      /** @example 500.0000 */
+      averageCost: string;
+      /** @example 0.00 */
+      taxRate: string;
+      isTaxExempt: boolean;
+      /** @example 100.0 */
+      reorderLevel: string;
+      isActive: boolean;
+      /** Format: date-time */
+      archivedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+      unitConversions: components["schemas"]["ProductConversionItemDto"][];
+      /** @example 45.0000 */
+      branchQuantityOnHand?: string | null;
+    };
+    ProductLookupResponseDto: {
+      /** @enum {string} */
+      matchType: "EXACT" | "SEARCH";
+      matches: components["schemas"]["ProductLookupItemDto"][];
+    };
     ProductBranchBalanceDto: {
       /** Format: uuid */
       branchId: string;
@@ -6369,6 +6491,53 @@ export interface components {
       receiptHeaderNote?: string | null;
       allocatedInvoices: components["schemas"]["ReceiptAllocatedInvoiceDto"][];
     };
+    PrintLogItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @enum {string} */
+      documentType: "INVOICE" | "RECEIPT" | "DAILY_CLOSING" | "STATEMENT";
+      /** Format: uuid */
+      documentId: string;
+      /** @example 1 */
+      printNumber: number;
+      isReprint: boolean;
+      /** Format: uuid */
+      printedById: string;
+      printedByName?: string | null;
+      /** Format: uuid */
+      approvedById?: string | null;
+      approvedByName?: string | null;
+      /** @example 80 */
+      paperWidthMm: number;
+      reason?: string | null;
+      /** Format: date-time */
+      printedAt: string;
+    };
+    PrintLogListResponseDto: {
+      /** @example 1 */
+      printCount: number;
+      logs: components["schemas"]["PrintLogItemDto"][];
+    };
+    CreatePrintLogDto: {
+      /** Format: uuid */
+      branchId: string;
+      /** @enum {string} */
+      documentType: "INVOICE" | "RECEIPT" | "DAILY_CLOSING" | "STATEMENT";
+      /** Format: uuid */
+      documentId: string;
+      /**
+       * @default 80
+       * @enum {number}
+       */
+      paperWidthMm: 58 | 80 | 210;
+      reason?: string | null;
+      /** @description Optional one-time manager PIN approval token for RECEIPT_REPRINT (can also be passed via X-Approval-Token header). */
+      approvalToken?: string | null;
+    };
     InvoiceSummaryDto: {
       /** Format: uuid */
       id: string;
@@ -6618,6 +6787,102 @@ export interface components {
       discounts: components["schemas"]["InvoiceDiscountDto"][];
       paymentAllocations: components["schemas"]["InvoiceAllocationSummaryDto"][];
       returns: components["schemas"]["InvoiceReturnSummaryDto"][];
+    };
+    InvoicePrintLineDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      productId?: string | null;
+      sku?: string | null;
+      descriptionSnapshot: string;
+      unitCode: string;
+      quantity: string;
+      catalogUnitPrice: string;
+      actualUnitPrice: string;
+      discountAmount: string;
+      taxAmount: string;
+      lineTotal: string;
+    };
+    InvoicePrintPaymentDto: {
+      /** Format: uuid */
+      paymentId: string;
+      paymentNumber: string;
+      /** Format: uuid */
+      receiptId?: string | null;
+      receiptNumber?: string | null;
+      paymentMethod: string;
+      allocatedAmount: string;
+      referenceNo?: string | null;
+      /** Format: date-time */
+      paidAt: string;
+      receivedByName?: string | null;
+    };
+    InvoicePrintDataDto: {
+      /** Format: uuid */
+      tenantId: string;
+      tenantName: string;
+      tenantNameSecondary?: string | null;
+      defaultCurrency: string;
+      currencyScale: number;
+      quantityScale: number;
+      shopTagline?: string | null;
+      shopPhone?: string | null;
+      shopAddress?: string | null;
+      shopTaxId?: string | null;
+      shopFacebookPage?: string | null;
+      kbzPayPhone?: string | null;
+      kbzPayName?: string | null;
+      wavePayPhone?: string | null;
+      wavePayName?: string | null;
+      receiptHeaderNote?: string | null;
+      footerNote?: string | null;
+      /** Format: uuid */
+      invoiceId: string;
+      invoiceNumber?: string | null;
+      originalInvoiceNumber?: string | null;
+      /** @enum {string} */
+      sourceType: "LIVE_SALE" | "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
+      /** @enum {string} */
+      status: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
+      /** Format: uuid */
+      branchId: string;
+      branchCode: string;
+      branchName: string;
+      branchAddress?: string | null;
+      branchPhone?: string | null;
+      /** Format: uuid */
+      customerId: string;
+      customerCode: string;
+      customerName: string;
+      customerNameSecondary?: string | null;
+      customerPhone?: string | null;
+      customerAddress?: string | null;
+      customerIsWalkIn: boolean;
+      customerCreditDays: number;
+      customerOpenArBalance: string;
+      /** Format: date-time */
+      issuedAt: string;
+      /** Format: date-time */
+      dueAt?: string | null;
+      /** Format: date-time */
+      finalizedAt?: string | null;
+      /** Format: uuid */
+      cashierId: string;
+      cashierName?: string | null;
+      notes?: string | null;
+      subtotal: string;
+      discountTotal: string;
+      taxTotal: string;
+      grandTotal: string;
+      paidTotal: string;
+      creditedTotal: string;
+      returnedTotal: string;
+      outstandingAmount: string;
+      printCount: number;
+      /** Format: date-time */
+      lastPrintedAt?: string | null;
+      items: components["schemas"]["InvoicePrintLineDto"][];
+      payments: components["schemas"]["InvoicePrintPaymentDto"][];
     };
     CommercialCartLineDto: {
       /** Format: uuid */
@@ -7162,6 +7427,108 @@ export interface components {
     AttachExpenseReceiptDto: {
       /** Format: uuid */
       attachmentId: string;
+    };
+    OwnerDashboardSalesDto: {
+      invoiceCount: number;
+      grossSales: string;
+      refundsTotal: string;
+      netSales: string;
+      cashSales: string;
+      mmqrSales: string;
+      kpaySales: string;
+      digitalSales: string;
+      otherSales: string;
+      creditSales: string;
+      customerCollections: string;
+      expensesTotal: string;
+      cashExpensesTotal: string;
+    };
+    OwnerDashboardClosingItemDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      branchId: string;
+      branchName: string;
+      closingNumber: string;
+      status: string;
+      cashVariance: string;
+    };
+    OwnerDashboardCashControlDto: {
+      openSessionsCount: number;
+      closedSessionsCount: number;
+      unreviewedSessionCount: number;
+      totalCashVariance: string;
+      /** @enum {string} */
+      closingStatus: "CONFIRMED" | "REOPENED" | "NOT_CLOSED" | "PARTIAL";
+      closings: components["schemas"]["OwnerDashboardClosingItemDto"][];
+    };
+    OwnerDashboardInventoryDto: {
+      totalSkus: number;
+      totalWacValue: string;
+      lowStockCount: number;
+      outOfStockCount: number;
+      pendingAdjustmentCount: number;
+      openStockCountCount: number;
+    };
+    OwnerDashboardCreditDto: {
+      totalOpenAr: string;
+      overdueArTotal: string;
+      overdueInvoiceCount: number;
+      totalOpenAp: string;
+      overdueApTotal: string;
+      dueIn7DaysApTotal: string;
+      overdueSupplierCount: number;
+      pendingPurchaseApprovalsCount: number;
+    };
+    OwnerDashboardSessionItemDto: {
+      /** Format: uuid */
+      sessionId: string;
+      sessionNumber: string;
+      branchName: string;
+      drawerCode: string;
+      drawerName: string;
+      cashierName: string;
+      status: string;
+      openingFloat: string;
+      expectedClosingCash?: string | null;
+      actualClosingCash?: string | null;
+      cashVariance?: string | null;
+      varianceReason?: string | null;
+      /** Format: date-time */
+      openedAt: string;
+      /** Format: date-time */
+      closedAt?: string | null;
+    };
+    OwnerDashboardAlertItemDto: {
+      id: string;
+      /** @enum {string} */
+      severity: "CRITICAL" | "WARNING" | "INFO";
+      /** @enum {string} */
+      category:
+        | "CASH_VARIANCE"
+        | "DAILY_CLOSING"
+        | "PENDING_APPROVAL"
+        | "LOW_STOCK"
+        | "OVERDUE_AR"
+        | "OVERDUE_AP";
+      title: string;
+      detail: string;
+      route: string;
+    };
+    OwnerDashboardResponseDto: {
+      currency: string;
+      currencyScale: number;
+      timezone: string;
+      /** @example 2026-11-26 */
+      businessDate: string;
+      /** Format: uuid */
+      branchId?: string;
+      sales: components["schemas"]["OwnerDashboardSalesDto"];
+      cashControl: components["schemas"]["OwnerDashboardCashControlDto"];
+      inventory: components["schemas"]["OwnerDashboardInventoryDto"];
+      credit: components["schemas"]["OwnerDashboardCreditDto"];
+      sessions: components["schemas"]["OwnerDashboardSessionItemDto"][];
+      alerts: components["schemas"]["OwnerDashboardAlertItemDto"][];
     };
     DashboardKpisDto: {
       netSales: string;
@@ -10994,6 +11361,44 @@ export interface operations {
       };
     };
   };
+  ProductsController_lookupProducts_v1: {
+    parameters: {
+      query: {
+        code: string;
+        branchId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductLookupResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
   ProductsController_getProduct_v1: {
     parameters: {
       query?: never;
@@ -13484,6 +13889,94 @@ export interface operations {
       };
     };
   };
+  PrintLogsController_listPrintLogs_v1: {
+    parameters: {
+      query: {
+        documentType: "INVOICE" | "RECEIPT" | "DAILY_CLOSING" | "STATEMENT";
+        documentId: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PrintLogListResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PrintLogsController_recordPrintLog_v1: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description One-time manager PIN approval token for RECEIPT_REPRINT */
+        "x-approval-token"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreatePrintLogDto"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PrintLogItemDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
   InvoicesController_listInvoices_v1: {
     parameters: {
       query?: {
@@ -13592,6 +14085,43 @@ export interface operations {
         };
       };
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_getInvoicePrintData_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvoicePrintDataDto"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -14659,6 +15189,52 @@ export interface operations {
         };
       };
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ReportsController_getOwnerDashboard_v1: {
+    parameters: {
+      query?: {
+        branchId?: string;
+        businessDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OwnerDashboardResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
         headers: {
           [name: string]: unknown;
         };

@@ -370,8 +370,17 @@ enum StockCountLineStatus {
   @@schema("business")
 }
 
+enum PrintDocumentType {
+  INVOICE
+  RECEIPT
+  DAILY_CLOSING
+  STATEMENT
+
+  @@schema("business")
+}
+
 // =============================================================================
-// Business Tables (48 tables — all tenant-scoped with FORCE ROW LEVEL SECURITY)
+// Business Tables (49 tables — all tenant-scoped with FORCE ROW LEVEL SECURITY)
 // =============================================================================
 
 model Branch {
@@ -411,6 +420,7 @@ model Branch {
   managerApprovals          ManagerApproval[]
   dailyClosings             DailyClosing[]
   stockCounts               StockCount[]
+  documentPrintLogs         DocumentPrintLog[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -2212,5 +2222,29 @@ model DailyClosingSnapshot {
   @@unique([tenantId, dailyClosingId, snapshotVersion])
   @@index([tenantId, dailyClosingId, createdAt(sort: Desc)])
   @@map("daily_closing_snapshots")
+  @@schema("business")
+}
+
+model DocumentPrintLog {
+  id           String            @id @db.Uuid
+  tenantId     String            @map("tenant_id") @db.Uuid
+  branchId     String            @map("branch_id") @db.Uuid
+  documentType PrintDocumentType @map("document_type")
+  documentId   String            @map("document_id") @db.Uuid
+  printNumber  Int               @map("print_number")
+  isReprint    Boolean           @default(false) @map("is_reprint")
+  printedById  String            @map("printed_by_id") @db.Uuid
+  approvedById String?           @map("approved_by_id") @db.Uuid
+  paperWidthMm Int               @default(80) @map("paper_width_mm")
+  reason       String?           @db.Text
+  printedAt    DateTime          @default(now()) @map("printed_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, documentType, documentId, printNumber])
+  @@index([tenantId, documentType, documentId, printedAt(sort: Desc)])
+  @@index([tenantId, branchId, printedAt(sort: Desc)])
+  @@map("document_print_logs")
   @@schema("business")
 }

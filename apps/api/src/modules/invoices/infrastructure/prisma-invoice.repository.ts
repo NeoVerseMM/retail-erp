@@ -22,6 +22,7 @@ import type {
   CartResolvedLineMeta,
   HistoricalInvoiceContext,
   InvoiceDetailRecord,
+  InvoicePrintDataRecord,
   InvoiceRepositoryPort,
   InvoiceSummaryRecord,
   ListInvoicesFilter,
@@ -36,6 +37,22 @@ import type {
   ReturnSettlementTypeValue,
   ReturnableInvoiceSnapshot,
 } from "../domain/sales-return-calculator.js";
+
+function asJsonObject(value: Prisma.JsonValue | null | undefined): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
+function readOptionalTrimmedString(obj: Record<string, unknown>, key: string): string | null {
+  const val = obj[key];
+  if (typeof val !== "string") {
+    return null;
+  }
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 function buildBranchWhere(
   branchId?: string,
@@ -174,6 +191,199 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         totalRefundAmount: ret.totalRefundAmount.toFixed(2),
         settlementType: ret.settlementType,
         createdAt: ret.createdAt,
+      })),
+    };
+  }
+
+  async findPrintDataById(
+    tenantId: string,
+    invoiceId: string,
+  ): Promise<InvoicePrintDataRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.invoice.findUnique({
+      where: { id: invoiceId },
+      include: {
+        branch: { select: { code: true, name: true, address: true, phone: true } },
+        customer: {
+          select: {
+            code: true,
+            name: true,
+            nameSecondary: true,
+            phone: true,
+            address: true,
+            isWalkIn: true,
+            creditDays: true,
+          },
+        },
+        items: {
+          include: {
+            product: { select: { sku: true } },
+            unit: { select: { code: true } },
+          },
+          orderBy: { id: "asc" },
+        },
+        allocations: {
+          where: { reversedAt: null },
+          include: {
+            payment: {
+              select: {
+                id: true,
+                paymentNumber: true,
+                paymentMethod: true,
+                referenceNo: true,
+                paidAt: true,
+                createdById: true,
+                receipts: {
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: { id: true, receiptNumber: true },
+                },
+              },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+    if (!row) {
+      return null;
+    }
+
+    const platform = this.unitOfWork.getPlatformClient();
+    const staffIds = [
+      ...new Set([row.createdById, ...row.allocations.map((alloc) => alloc.payment.createdById)]),
+    ];
+
+    const [tenant, settings, openArAgg, printAgg, users] = await Promise.all([
+      platform.tenant.findUnique({
+        where: { id: tenantId },
+        select: {
+          name: true,
+          nameSecondary: true,
+          defaultCurrency: true,
+          currencyScale: true,
+        },
+      }),
+      tx.setting.findMany({
+        where: { key: { in: ["receipt.footer_note", "shop.profile", "display.quantity_scale"] } },
+        select: { key: true, value: true },
+      }),
+      tx.invoice.aggregate({
+        where: {
+          customerId: row.customerId,
+          status: { in: ["FINALIZED", "MIGRATED"] },
+        },
+        _sum: { outstandingAmount: true },
+      }),
+      tx.documentPrintLog.aggregate({
+        where: {
+          tenantId,
+          documentType: "INVOICE",
+          documentId: row.id,
+        },
+        _count: { _all: true },
+        _max: { printedAt: true },
+      }),
+      staffIds.length > 0
+        ? platform.user.findMany({
+            where: { id: { in: staffIds } },
+            select: { id: true, fullName: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    if (!tenant) {
+      return null;
+    }
+
+    const userMap = new Map(users.map((u) => [u.id, u.fullName]));
+    const footerObj = asJsonObject(settings.find((s) => s.key === "receipt.footer_note")?.value);
+    const shopProfileObj = asJsonObject(settings.find((s) => s.key === "shop.profile")?.value);
+    const qtyScaleObj = asJsonObject(
+      settings.find((s) => s.key === "display.quantity_scale")?.value,
+    );
+    const rawQtyScale = qtyScaleObj["scale"];
+    const quantityScale =
+      typeof rawQtyScale === "number" && Number.isInteger(rawQtyScale) && rawQtyScale >= 0
+        ? Math.min(rawQtyScale, 4)
+        : 2;
+
+    return {
+      tenantId: row.tenantId,
+      tenantName: tenant.name,
+      tenantNameSecondary: tenant.nameSecondary ?? null,
+      defaultCurrency: tenant.defaultCurrency,
+      currencyScale: tenant.currencyScale,
+      quantityScale,
+      shopTagline: readOptionalTrimmedString(shopProfileObj, "tagline"),
+      shopPhone: readOptionalTrimmedString(shopProfileObj, "phone"),
+      shopAddress: readOptionalTrimmedString(shopProfileObj, "address"),
+      shopTaxId: readOptionalTrimmedString(shopProfileObj, "taxId"),
+      shopFacebookPage: readOptionalTrimmedString(shopProfileObj, "facebookPage"),
+      kbzPayPhone: readOptionalTrimmedString(shopProfileObj, "kbzPayPhone"),
+      kbzPayName: readOptionalTrimmedString(shopProfileObj, "kbzPayName"),
+      wavePayPhone: readOptionalTrimmedString(shopProfileObj, "wavePayPhone"),
+      wavePayName: readOptionalTrimmedString(shopProfileObj, "wavePayName"),
+      receiptHeaderNote: readOptionalTrimmedString(shopProfileObj, "receiptHeaderNote"),
+      footerNote: readOptionalTrimmedString(footerObj, "text"),
+      invoiceId: row.id,
+      invoiceNumber: row.invoiceNumber,
+      originalInvoiceNumber: row.originalInvoiceNumber,
+      sourceType: row.sourceType,
+      status: row.status,
+      branchId: row.branchId,
+      branchCode: row.branch.code,
+      branchName: row.branch.name,
+      branchAddress: row.branch.address,
+      branchPhone: row.branch.phone,
+      customerId: row.customerId,
+      customerCode: row.customer.code,
+      customerName: row.customer.name,
+      customerNameSecondary: row.customer.nameSecondary,
+      customerPhone: row.customer.phone,
+      customerAddress: row.customer.address,
+      customerIsWalkIn: row.customer.isWalkIn,
+      customerCreditDays: row.customer.creditDays,
+      customerOpenArBalance: (openArAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
+      issuedAt: row.issuedAt,
+      dueAt: row.dueAt,
+      finalizedAt: row.finalizedAt,
+      cashierId: row.createdById,
+      cashierName: userMap.get(row.createdById) ?? null,
+      notes: row.notes,
+      subtotal: row.subtotal.toFixed(2),
+      discountTotal: row.discountTotal.toFixed(2),
+      taxTotal: row.taxTotal.toFixed(2),
+      grandTotal: row.grandTotal.toFixed(2),
+      paidTotal: row.paidTotal.toFixed(2),
+      creditedTotal: row.creditedTotal.toFixed(2),
+      returnedTotal: row.returnedTotal.toFixed(2),
+      outstandingAmount: row.outstandingAmount.toFixed(2),
+      printCount: printAgg._count._all,
+      lastPrintedAt: printAgg._max.printedAt ?? null,
+      items: row.items.map((item) => ({
+        id: item.id,
+        productId: item.productId,
+        sku: item.product?.sku ?? null,
+        descriptionSnapshot: item.descriptionSnapshot,
+        unitCode: item.unit.code,
+        quantity: item.quantity.toFixed(4),
+        catalogUnitPrice: item.catalogUnitPrice.toFixed(2),
+        actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        discountAmount: item.discountAmount.toFixed(2),
+        taxAmount: item.taxAmount.toFixed(2),
+        lineTotal: item.lineTotal.toFixed(2),
+      })),
+      payments: row.allocations.map((alloc) => ({
+        paymentId: alloc.payment.id,
+        paymentNumber: alloc.payment.paymentNumber,
+        receiptId: alloc.payment.receipts[0]?.id ?? null,
+        receiptNumber: alloc.payment.receipts[0]?.receiptNumber ?? null,
+        paymentMethod: alloc.payment.paymentMethod,
+        allocatedAmount: alloc.allocatedAmount.toFixed(2),
+        referenceNo: alloc.payment.referenceNo,
+        paidAt: alloc.payment.paidAt,
+        receivedByName: userMap.get(alloc.payment.createdById) ?? null,
       })),
     };
   }

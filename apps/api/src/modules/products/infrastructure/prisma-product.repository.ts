@@ -7,6 +7,8 @@ import type {
   ListProductsFilter,
   ProductConversionRecord,
   ProductDetailRecord,
+  ProductLookupItemRecord,
+  ProductLookupResult,
   ProductRepositoryPort,
   ProductSummaryRecord,
   ProductSupplierLinkRecord,
@@ -146,6 +148,106 @@ export class PrismaProductRepository implements ProductRepositoryPort {
     return {
       items: rows.map(mapSummary),
       totalItems,
+    };
+  }
+
+  async lookupByCode(input: {
+    readonly code: string;
+    readonly branchId?: string;
+    readonly limit?: number;
+  }): Promise<ProductLookupResult> {
+    const trimmed = input.code.trim();
+    const take = input.limit ?? 10;
+    if (!trimmed) {
+      return { matchType: "EXACT", matches: [] };
+    }
+
+    const tx = this.unitOfWork.getActiveTransaction();
+    const include = {
+      category: { select: { name: true } },
+      brand: { select: { name: true } },
+      baseUnit: { select: { code: true, name: true, allowsDecimal: true } },
+      attachment: {
+        select: { id: true, originalFilename: true, mimeType: true, byteSize: true },
+      },
+      unitConversions: {
+        include: { unit: { select: { code: true, name: true, allowsDecimal: true } } },
+        orderBy: [{ factorToBase: "asc" as const }],
+      },
+      ...(input.branchId
+        ? {
+            inventoryBalances: {
+              where: { branchId: input.branchId },
+              select: { quantityOnHand: true, reservedQuantity: true },
+            },
+          }
+        : {}),
+    };
+
+    const mapMatch = (
+      row: Parameters<typeof mapSummary>[0] & {
+        inventoryBalances?: Array<{
+          quantityOnHand: Prisma.Decimal;
+          reservedQuantity: Prisma.Decimal;
+        }>;
+      },
+    ): ProductLookupItemRecord => {
+      const summary = mapSummary(row);
+      let branchQuantityOnHand: string | null = null;
+      if (input.branchId) {
+        const bal = row.inventoryBalances?.[0];
+        branchQuantityOnHand = bal
+          ? formatBaseQuantity(bal.quantityOnHand.minus(bal.reservedQuantity).toString())
+          : "0.0000";
+      }
+      return {
+        ...summary,
+        unitConversions: summary.unitConversions ?? [],
+        branchQuantityOnHand,
+      };
+    };
+
+    const exactRows = await tx.product.findMany({
+      where: {
+        archivedAt: null,
+        isActive: true,
+        OR: [
+          { barcode: { equals: trimmed, mode: "insensitive" } },
+          { sku: { equals: trimmed, mode: "insensitive" } },
+        ],
+      },
+      include,
+      orderBy: [{ sku: "asc" }],
+      take,
+    });
+
+    if (exactRows.length > 0) {
+      return {
+        matchType: "EXACT",
+        matches: exactRows.map(mapMatch),
+      };
+    }
+
+    const variants = buildMyanmarSearchVariants(trimmed);
+    const searchRows = await tx.product.findMany({
+      where: {
+        archivedAt: null,
+        isActive: true,
+        OR: variants.flatMap((variant) => [
+          { barcode: { contains: variant, mode: "insensitive" } },
+          { sku: { contains: variant, mode: "insensitive" } },
+          { name: { contains: variant, mode: "insensitive" } },
+          { nameSecondary: { contains: variant, mode: "insensitive" } },
+        ]),
+      },
+      include,
+      orderBy: [{ name: "asc" }],
+      take,
+    });
+
+    return {
+      matchType: "SEARCH",
+      matches: searchRows.map(mapMatch),
     };
   }
 

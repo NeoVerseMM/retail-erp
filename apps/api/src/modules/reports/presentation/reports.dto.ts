@@ -503,3 +503,134 @@ export class SupplierDuesReportResponseDto {
   @ApiProperty({ type: SupplierDueSummaryDto }) readonly summary!: SupplierDueSummaryDto;
   @ApiProperty({ type: [SupplierDueItemDto] }) readonly items!: SupplierDueItemDto[];
 }
+
+export class OwnerDashboardQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ example: "2026-11-26" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  readonly businessDate?: string;
+}
+
+export class OwnerDashboardSalesDto {
+  @ApiProperty() readonly invoiceCount!: number;
+  @ApiProperty() readonly grossSales!: string;
+  @ApiProperty() readonly refundsTotal!: string;
+  @ApiProperty() readonly netSales!: string;
+  @ApiProperty() readonly cashSales!: string;
+  @ApiProperty() readonly mmqrSales!: string;
+  @ApiProperty() readonly kpaySales!: string;
+  @ApiProperty() readonly digitalSales!: string;
+  @ApiProperty() readonly otherSales!: string;
+  @ApiProperty() readonly creditSales!: string;
+  @ApiProperty() readonly customerCollections!: string;
+  @ApiProperty() readonly expensesTotal!: string;
+  @ApiProperty() readonly cashExpensesTotal!: string;
+}
+
+export class OwnerDashboardClosingItemDto {
+  @ApiProperty({ format: "uuid" }) readonly id!: string;
+  @ApiProperty({ format: "uuid" }) readonly branchId!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty() readonly closingNumber!: string;
+  @ApiProperty() readonly status!: string;
+  @ApiProperty() readonly cashVariance!: string;
+}
+
+export class OwnerDashboardCashControlDto {
+  @ApiProperty() readonly openSessionsCount!: number;
+  @ApiProperty() readonly closedSessionsCount!: number;
+  @ApiProperty() readonly unreviewedSessionCount!: number;
+  @ApiProperty() readonly totalCashVariance!: string;
+  @ApiProperty({ enum: ["CONFIRMED", "REOPENED", "NOT_CLOSED", "PARTIAL"] })
+  readonly closingStatus!: "CONFIRMED" | "REOPENED" | "NOT_CLOSED" | "PARTIAL";
+  @ApiProperty({ type: [OwnerDashboardClosingItemDto] })
+  readonly closings!: OwnerDashboardClosingItemDto[];
+}
+
+export class OwnerDashboardInventoryDto {
+  @ApiProperty() readonly totalSkus!: number;
+  @ApiProperty() readonly totalWacValue!: string;
+  @ApiProperty() readonly lowStockCount!: number;
+  @ApiProperty() readonly outOfStockCount!: number;
+  @ApiProperty() readonly pendingAdjustmentCount!: number;
+  @ApiProperty() readonly openStockCountCount!: number;
+}
+
+export class OwnerDashboardCreditDto {
+  @ApiProperty() readonly totalOpenAr!: string;
+  @ApiProperty() readonly overdueArTotal!: string;
+  @ApiProperty() readonly overdueInvoiceCount!: number;
+  @ApiProperty() readonly totalOpenAp!: string;
+  @ApiProperty() readonly overdueApTotal!: string;
+  @ApiProperty() readonly dueIn7DaysApTotal!: string;
+  @ApiProperty() readonly overdueSupplierCount!: number;
+  @ApiProperty() readonly pendingPurchaseApprovalsCount!: number;
+}
+
+export class OwnerDashboardSessionItemDto {
+  @ApiProperty({ format: "uuid" }) readonly sessionId!: string;
+  @ApiProperty() readonly sessionNumber!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty() readonly drawerCode!: string;
+  @ApiProperty() readonly drawerName!: string;
+  @ApiProperty() readonly cashierName!: string;
+  @ApiProperty() readonly status!: string;
+  @ApiProperty() readonly openingFloat!: string;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly expectedClosingCash!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly actualClosingCash!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly cashVariance!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly varianceReason!: string | null;
+  @ApiProperty({ format: "date-time" }) readonly openedAt!: string;
+  @ApiPropertyOptional({ format: "date-time", nullable: true }) readonly closedAt!: string | null;
+}
+
+export class OwnerDashboardAlertItemDto {
+  @ApiProperty() readonly id!: string;
+  @ApiProperty({ enum: ["CRITICAL", "WARNING", "INFO"] })
+  readonly severity!: "CRITICAL" | "WARNING" | "INFO";
+  @ApiProperty({
+    enum: [
+      "CASH_VARIANCE",
+      "DAILY_CLOSING",
+      "PENDING_APPROVAL",
+      "LOW_STOCK",
+      "OVERDUE_AR",
+      "OVERDUE_AP",
+    ],
+  })
+  readonly category!:
+    | "CASH_VARIANCE"
+    | "DAILY_CLOSING"
+    | "PENDING_APPROVAL"
+    | "LOW_STOCK"
+    | "OVERDUE_AR"
+    | "OVERDUE_AP";
+  @ApiProperty() readonly title!: string;
+  @ApiProperty() readonly detail!: string;
+  @ApiProperty() readonly route!: string;
+}
+
+export class OwnerDashboardResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly timezone!: string;
+  @ApiProperty({ example: "2026-11-26" }) readonly businessDate!: string;
+  @ApiPropertyOptional({ format: "uuid" }) readonly branchId?: string;
+  @ApiProperty({ type: OwnerDashboardSalesDto }) readonly sales!: OwnerDashboardSalesDto;
+  @ApiProperty({ type: OwnerDashboardCashControlDto })
+  readonly cashControl!: OwnerDashboardCashControlDto;
+  @ApiProperty({ type: OwnerDashboardInventoryDto })
+  readonly inventory!: OwnerDashboardInventoryDto;
+  @ApiProperty({ type: OwnerDashboardCreditDto }) readonly credit!: OwnerDashboardCreditDto;
+  @ApiProperty({ type: [OwnerDashboardSessionItemDto] })
+  readonly sessions!: OwnerDashboardSessionItemDto[];
+  @ApiProperty({ type: [OwnerDashboardAlertItemDto] })
+  readonly alerts!: OwnerDashboardAlertItemDto[];
+}

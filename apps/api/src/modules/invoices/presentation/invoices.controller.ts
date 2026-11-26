@@ -45,6 +45,7 @@ import {
   CreateHistoricalInvoiceDto,
   FinalizeInvoiceDto,
   InvoiceDetailDto,
+  InvoicePrintDataDto,
   InvoiceSummaryDto,
   ListInvoicesQueryDto,
   PaginatedInvoicesResponseDto,
@@ -114,6 +115,22 @@ export class InvoicesController {
     );
     res.status(result.statusCode);
     return toInvoiceDetailDto(result.data);
+  }
+
+  @Get(":id/print-data")
+  @RequirePermissions("invoices.read")
+  @ApiOperation({
+    summary:
+      "Get thermal/A4 print payload for a finalized or migrated invoice including shop branding and print count",
+  })
+  @ApiOkResponse({ type: InvoicePrintDataDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  async getInvoicePrintData(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<InvoicePrintDataDto> {
+    return this.invoicesService.getInvoicePrintData(principal, id);
   }
 
   @Get(":id")

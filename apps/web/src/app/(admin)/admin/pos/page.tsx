@@ -41,7 +41,7 @@ import {
   type FormEvent,
 } from "react";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/erp-ui";
-import { ReceiptPrintDialog } from "@/components/receipt-print-dialog";
+import { InvoicePrintDialog } from "@/components/invoice-print-dialog";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -59,13 +59,21 @@ import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog"
 import { validatePosPinInput } from "@/features/cash/cash-helpers";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import {
+  PosBarcodePickerModal,
+  type ProductLookupItem,
+} from "@/features/pos/pos-barcode-picker-modal";
+import { PosChangePad } from "@/features/pos/pos-change-pad";
+import { PosCustomerPicker, type PosCustomerItem } from "@/features/pos/pos-customer-picker";
+import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
   formatCartItemCountLabel,
+  nextCheckoutIdempotencyKey,
   resolveDefaultSaleUnit,
   resolveProductUnitPrice,
   stepQuantity,
 } from "@/features/pos/pos-helpers";
+import { useBarcodeScanner } from "@/features/pos/use-barcode-scanner";
 import {
   extractCreditLimitExceededDetails,
   type CreditLimitExceededDetails,
@@ -178,6 +186,10 @@ export default function PosPage() {
   const lineCounterRef = useRef(1);
   const tenderCounterRef = useRef(1);
   const autoCalcSeqRef = useRef(0);
+  const checkoutIdempotencyRef = useRef<{
+    readonly key: string;
+    readonly signature: string;
+  } | null>(null);
   const cartScrollContainerRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const backToCartRef = useRef<HTMLButtonElement>(null);
@@ -185,9 +197,15 @@ export default function PosPage() {
 
   const [branchId, setBranchId] = useState("");
   const [customerId, setCustomerId] = useState("");
+  const [pickedCustomer, setPickedCustomer] = useState<PosCustomerItem | null>(null);
   const [activeSaleId, setActiveSaleId] = useState<string | null>(null);
   const [catalogSearch, setCatalogSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
+  const [extraProductsById, setExtraProductsById] = useState<Record<string, ProductLookupItem>>({});
+  const [barcodePickerState, setBarcodePickerState] = useState<{
+    readonly code: string;
+    readonly matches: readonly ProductLookupItem[];
+  } | null>(null);
   const [parkedDrawerOpen, setParkedDrawerOpen] = useState(false);
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [mobileSheetTab, setMobileSheetTab] = useState<"cart" | "pay">("cart");
@@ -228,7 +246,7 @@ export default function PosPage() {
   const [movementCashDialog, setMovementCashDialog] = useState(false);
   const [isSwitchingStaff, setIsSwitchingStaff] = useState(false);
 
-  const [printReceiptId, setPrintReceiptId] = useState<string | null>(null);
+  const [printInvoiceId, setPrintInvoiceId] = useState<string | null>(null);
   const [creditLimitModal, setCreditLimitModal] = useState<
     | (CreditLimitExceededDetails & {
         readonly customerId: string;
@@ -388,7 +406,17 @@ export default function PosPage() {
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
   const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
 
-  const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const productMap = useMemo(() => {
+    const map = new Map<string, (typeof products)[number] | ProductLookupItem>(
+      products.map((p) => [p.id, p]),
+    );
+    for (const [id, extra] of Object.entries(extraProductsById)) {
+      if (!map.has(id)) {
+        map.set(id, extra);
+      }
+    }
+    return map;
+  }, [extraProductsById, products]);
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
 
   const categories = useMemo(() => {
@@ -415,12 +443,14 @@ export default function PosPage() {
         return true;
       }
       const sku = prod.sku.toLowerCase();
+      const barcode = prod.barcode?.toLowerCase() ?? "";
       const name = prod.name.toLowerCase();
       const nameSecondary = prod.nameSecondary?.toLowerCase() ?? "";
       const categoryName = prod.categoryName?.toLowerCase() ?? "";
       return variants.some(
         (variant) =>
           sku.includes(variant) ||
+          barcode.includes(variant) ||
           name.includes(variant) ||
           nameSecondary.includes(variant) ||
           categoryName.includes(variant),
@@ -430,9 +460,12 @@ export default function PosPage() {
 
   const showBranchSelector = hasMultipleBranches(branches);
 
-  const walkInCustomer = customers.find((c) => c.isWalkIn);
+  const walkInCustomer = customers.find((c) => c.isWalkIn) ?? null;
   const effectiveCustomerId = customerId || walkInCustomer?.id || customers[0]?.id || "";
-  const selectedCustomer = customers.find((c) => c.id === effectiveCustomerId);
+  const selectedCustomer =
+    (pickedCustomer && pickedCustomer.id === effectiveCustomerId
+      ? pickedCustomer
+      : customers.find((c) => c.id === effectiveCustomerId)) ?? null;
 
   const posLoyaltyQuery = useQuery({
     queryKey: ["loyalty-account", effectiveCustomerId],
@@ -879,8 +912,27 @@ export default function PosPage() {
           referenceNo: item.referenceNo.trim() || null,
         }));
 
+      const checkoutSignature = JSON.stringify({
+        branchId: effectiveBranchId,
+        customerId: effectiveCustomerId,
+        saleId: activeSaleId,
+        invoiceDiscount: normalizedDiscount,
+        notes: saleNotes.trim() || null,
+        discountOverrideToken: overrideToken,
+        creditLimitApprovalToken: creditLimitApprovalToken ?? null,
+        items: normalizedLines,
+        payments: activeTenders,
+      });
+      const idempotency = nextCheckoutIdempotencyKey(
+        checkoutIdempotencyRef.current?.signature ?? null,
+        checkoutSignature,
+        checkoutIdempotencyRef.current?.key ?? null,
+        generateSafeUuid,
+      );
+      checkoutIdempotencyRef.current = idempotency;
+
       const { data, error } = await apiClient.POST("/api/v1/sales/checkout", {
-        params: { header: { "Idempotency-Key": generateSafeUuid() } },
+        params: { header: { "Idempotency-Key": idempotency.key } },
         body: {
           branchId: effectiveBranchId,
           customerId: effectiveCustomerId,
@@ -917,10 +969,7 @@ export default function PosPage() {
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
 
-      const firstReceiptId = res.payments[0]?.receiptId ?? null;
-      if (firstReceiptId) {
-        setPrintReceiptId(firstReceiptId);
-      }
+      setPrintInvoiceId(res.invoice.id);
 
       void queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
@@ -932,13 +981,16 @@ export default function PosPage() {
       void queryClient.invalidateQueries({ queryKey: ["pos-branch-stock"] });
       void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
       void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["owner-dashboard"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
       const candidate = err as Error & { creditLimitExceeded?: CreditLimitExceededDetails };
       if (candidate.creditLimitExceeded && effectiveCustomerId) {
         const custName =
-          (customersQuery.data ?? []).find((c) => c.id === effectiveCustomerId)?.name ?? "Customer";
+          selectedCustomer?.name ??
+          (customersQuery.data ?? []).find((c) => c.id === effectiveCustomerId)?.name ??
+          "Customer";
         setCreditLimitModal({
           customerId: effectiveCustomerId,
           customerName: custName,
@@ -950,6 +1002,7 @@ export default function PosPage() {
   });
 
   function resetCartState(): void {
+    checkoutIdempotencyRef.current = null;
     setActiveSaleId(null);
     setOverrideToken(null);
     setOverrideHash(null);
@@ -992,7 +1045,7 @@ export default function PosPage() {
     setCartLines((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
-  function handleQuickPickProduct(product: (typeof products)[number]): void {
+  function handleQuickPickProduct(product: (typeof products)[number] | ProductLookupItem): void {
     const { unitId: defaultUnitId, unitPrice: defaultPrice } = resolveDefaultSaleUnit(
       product,
       currencyScale,
@@ -1038,7 +1091,67 @@ export default function PosPage() {
     });
   }
 
+  function rememberLookupProduct(match: ProductLookupItem): void {
+    setExtraProductsById((prev) => ({ ...prev, [match.id]: match }));
+  }
+
+  async function handleBarcodeLookup(rawCode: string): Promise<void> {
+    const code = rawCode.trim();
+    if (!code || !canReadProducts) {
+      return;
+    }
+
+    const { data, error } = await apiClient.GET("/api/v1/products/lookup", {
+      params: {
+        query: {
+          code,
+          ...(effectiveBranchId ? { branchId: effectiveBranchId } : {}),
+        },
+      },
+    });
+    if (error || !data) {
+      pushToast({
+        title: extractApiErrorMessage(error, `Barcode lookup failed for "${code}".`),
+        variant: "warning",
+      });
+      return;
+    }
+
+    if (data.matches.length === 0) {
+      pushToast({ title: `No product matched "${code}".`, variant: "warning" });
+      return;
+    }
+
+    if (data.matches.length === 1) {
+      const onlyMatch = data.matches[0]!;
+      rememberLookupProduct(onlyMatch);
+      handleQuickPickProduct(onlyMatch);
+      setCatalogSearch("");
+      pushToast({ title: `Added ${onlyMatch.sku} — ${onlyMatch.name}`, variant: "info" });
+      return;
+    }
+
+    setBarcodePickerState({ code, matches: data.matches });
+  }
+
+  useBarcodeScanner({
+    enabled:
+      canCreateSale &&
+      canReadProducts &&
+      !overrideModalOpen &&
+      !openCashDialog &&
+      !closeCashDialog &&
+      !movementCashDialog &&
+      !printInvoiceId &&
+      !creditLimitModal &&
+      !barcodePickerState,
+    onScan: (code) => {
+      void handleBarcodeLookup(code);
+    },
+  });
+
   function handleLoadParkedSale(sale: NonNullable<typeof parkedSalesQuery.data>[number]): void {
+    checkoutIdempotencyRef.current = null;
     setActiveSaleId(sale.id);
     setBranchId(sale.branchId);
     setCustomerId(sale.customerId);
@@ -2040,6 +2153,25 @@ export default function PosPage() {
               })}
             </div>
 
+            {activeTargetMethod === "CASH" && isTotalsFresh && effectivePreview ? (
+              <PosChangePad
+                grandTotal={effectivePreview.grandTotal}
+                currentCashAmount={
+                  tenders.find((row) => row.key === activeTargetTenderKey)?.amount ?? ""
+                }
+                changeDue={settlementSummary.changeDue}
+                currency={currency}
+                currencyScale={currencyScale}
+                onSelectTenderAmount={(amount: string) =>
+                  setTenders((prev) =>
+                    prev.map((row) =>
+                      row.key === activeTargetTenderKey ? { ...row, amount } : row,
+                    ),
+                  )
+                }
+              />
+            ) : null}
+
             <div
               data-testid="pos-tender-settlement-summary"
               className={`space-y-0.5 rounded-[var(--radius-control)] border px-2.5 py-1 text-xs ${
@@ -2313,24 +2445,19 @@ export default function PosPage() {
             >
               {t.pos.customerSelector}
             </Label>
-            <Select
-              id="pos-customer"
-              value={effectiveCustomerId}
-              containerClassName="min-w-0 flex-1"
-              className="h-8 text-xs sm:h-8"
-              onChange={(event) => setCustomerId(event.target.value)}
-            >
-              {customers.map((c) => {
-                const displayName = formatBilingualName(c.name, c.nameSecondary).primary;
-                const walkInSuffix = c.isWalkIn && !c.name.includes("Walk-In") ? " (Walk-In)" : "";
-                return (
-                  <option key={c.id} value={c.id}>
-                    {c.code} — {displayName}
-                    {walkInSuffix}
-                  </option>
-                );
-              })}
-            </Select>
+            <div className="min-w-0 flex-1">
+              <PosCustomerPicker
+                selectedCustomerId={effectiveCustomerId}
+                selectedCustomer={selectedCustomer}
+                initialCustomers={customers}
+                currency={currency}
+                currencyScale={currencyScale}
+                onSelect={(cust) => {
+                  setCustomerId(cust.id);
+                  setPickedCustomer(cust);
+                }}
+              />
+            </div>
           </div>
         </div>
 
@@ -2388,15 +2515,21 @@ export default function PosPage() {
                     onClear={() => setCatalogSearch("")}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" && catalogSearch.trim().length > 0) {
+                        event.preventDefault();
+                        event.stopPropagation();
                         const normalized = catalogSearch.trim().toLowerCase();
                         const exactMatch =
-                          filteredCatalog.find((p) => p.sku.toLowerCase() === normalized) ??
-                          (filteredCatalog.length === 1 ? filteredCatalog[0] : undefined);
+                          filteredCatalog.find(
+                            (p) =>
+                              p.sku.toLowerCase() === normalized ||
+                              (p.barcode?.toLowerCase() ?? "") === normalized,
+                          ) ?? (filteredCatalog.length === 1 ? filteredCatalog[0] : undefined);
                         if (exactMatch) {
-                          event.preventDefault();
                           handleQuickPickProduct(exactMatch);
                           setCatalogSearch("");
+                          return;
                         }
+                        void handleBarcodeLookup(catalogSearch.trim());
                       }
                     }}
                     placeholder={t.pos.searchProductsPlaceholder}
@@ -2875,10 +3008,27 @@ export default function PosPage() {
         }}
       />
 
-      <ReceiptPrintDialog
-        receiptId={printReceiptId}
-        open={Boolean(printReceiptId)}
-        onClose={() => setPrintReceiptId(null)}
+      <InvoicePrintDialog
+        invoiceId={printInvoiceId}
+        open={Boolean(printInvoiceId)}
+        onClose={() => setPrintInvoiceId(null)}
+      />
+
+      <PosBarcodePickerModal
+        open={Boolean(barcodePickerState)}
+        queryCode={barcodePickerState?.code ?? ""}
+        matches={barcodePickerState?.matches ?? []}
+        currency={currency}
+        currencyScale={currencyScale}
+        quantityScale={quantityScale}
+        onSelect={(match) => {
+          rememberLookupProduct(match);
+          handleQuickPickProduct(match);
+          setBarcodePickerState(null);
+          setCatalogSearch("");
+          pushToast({ title: `Added ${match.sku} — ${match.name}`, variant: "info" });
+        }}
+        onClose={() => setBarcodePickerState(null)}
       />
 
       <ManagerApprovalModal

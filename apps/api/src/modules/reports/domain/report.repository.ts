@@ -314,6 +314,73 @@ export interface ReportRepositoryPort {
     readonly to: Date;
     readonly asOf: Date;
   }): Promise<LoyaltyReportQueryData>;
+
+  getOwnerDashboardData(input: {
+    readonly tenantId: string;
+    readonly branchFilter: BranchScopeFilter;
+    readonly businessDate: string;
+    readonly startUtc: Date;
+    readonly endUtc: Date;
+  }): Promise<OwnerDashboardQueryData>;
+}
+
+export interface OwnerDashboardQueryData {
+  readonly currency: string;
+  readonly currencyScale: number;
+  readonly timezone: string;
+  readonly businessDate: string;
+  readonly salesSummary: {
+    readonly invoiceCount: number;
+    readonly totalSales: string;
+    readonly creditSales: string;
+    readonly cashSales: string;
+    readonly mmqrSales: string;
+    readonly kpaySales: string;
+    readonly otherSales: string;
+    readonly refundsTotal: string;
+    readonly customerCollectionsTotal: string;
+    readonly expensesTotal: string;
+    readonly cashExpensesTotal: string;
+  };
+  readonly sessions: ReadonlyArray<{
+    readonly sessionId: string;
+    readonly sessionNumber: string;
+    readonly branchName: string;
+    readonly drawerCode: string;
+    readonly drawerName: string;
+    readonly cashierUserId: string;
+    readonly cashierName: string | null;
+    readonly status: string;
+    readonly openingFloat: string;
+    readonly expectedClosingCash: string | null;
+    readonly actualClosingCash: string | null;
+    readonly cashVariance: string | null;
+    readonly varianceReason: string | null;
+    readonly openedAt: Date;
+    readonly closedAt: Date | null;
+  }>;
+  readonly dailyClosings: ReadonlyArray<{
+    readonly id: string;
+    readonly branchId: string;
+    readonly branchName: string;
+    readonly closingNumber: string;
+    readonly status: string;
+    readonly cashVariance: string;
+  }>;
+  readonly inventory: {
+    readonly totalSkus: number;
+    readonly totalWacValue: string;
+    readonly lowStockCount: number;
+    readonly outOfStockCount: number;
+    readonly pendingAdjustmentCount: number;
+    readonly openStockCountCount: number;
+  };
+  readonly receivables: {
+    readonly totalOpenAr: string;
+    readonly overdueArTotal: string;
+    readonly overdueInvoiceCount: number;
+  };
+  readonly pendingPurchaseApprovalsCount: number;
 }
 
 export const REPORT_REPOSITORY_PORT = Symbol("REPORT_REPOSITORY_PORT");

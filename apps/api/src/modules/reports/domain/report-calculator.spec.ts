@@ -8,6 +8,7 @@ import {
   computeExpensesReport,
   computeInventoryValuationSummary,
   computeLoyaltyReport,
+  computeOwnerDashboard,
   computeSalesSummaryReport,
   computeSupplierDuesReport,
   resolveReportDateRange,
@@ -392,5 +393,108 @@ describe("report-calculator", () => {
     expect(report.summary.overdueCount).toBe(1);
     expect(report.summary.upcomingWithinHorizonCount).toBe(1);
     expect(report.items.map((item) => item.documentId)).toEqual(["sinv-1", "sinv-2", "po-3"]);
+  });
+
+  it("computes owner dashboard sales breakdown, variance alerts, and dues via Decimal arithmetic", () => {
+    const ownerDash = computeOwnerDashboard({
+      branchId: "b1",
+      queryData: {
+        currency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        businessDate: "2026-11-26",
+        salesSummary: {
+          invoiceCount: 5,
+          totalSales: "250000.00",
+          creditSales: "40000.00",
+          cashSales: "120000.00",
+          mmqrSales: "50000.00",
+          kpaySales: "40000.00",
+          otherSales: "0.00",
+          refundsTotal: "10000.00",
+          customerCollectionsTotal: "35000.00",
+          expensesTotal: "15000.00",
+          cashExpensesTotal: "10000.00",
+        },
+        sessions: [
+          {
+            sessionId: "sess-1",
+            sessionNumber: "SESS-001",
+            branchName: "Main Shop",
+            drawerCode: "CTR-1",
+            drawerName: "Counter 1",
+            cashierUserId: "u1",
+            cashierName: "Daw Mya",
+            status: "CLOSED",
+            openingFloat: "50000.00",
+            expectedClosingCash: "160000.00",
+            actualClosingCash: "158000.00",
+            cashVariance: "-2000.00",
+            varianceReason: "Change miscount",
+            openedAt: new Date("2026-11-26T02:00:00Z"),
+            closedAt: new Date("2026-11-26T11:30:00Z"),
+          },
+        ],
+        dailyClosings: [],
+        inventory: {
+          totalSkus: 120,
+          totalWacValue: "4500000.00",
+          lowStockCount: 3,
+          outOfStockCount: 1,
+          pendingAdjustmentCount: 2,
+          openStockCountCount: 1,
+        },
+        receivables: {
+          totalOpenAr: "95000.00",
+          overdueArTotal: "25000.00",
+          overdueInvoiceCount: 2,
+        },
+        pendingPurchaseApprovalsCount: 1,
+      },
+      supplierDues: computeSupplierDuesReport({
+        currency: "MMK",
+        currencyScale: 0,
+        asOfDateStr: "2026-11-26",
+        asOf: new Date("2026-11-26T23:59:59.999Z"),
+        horizonDays: 30,
+        rows: [
+          {
+            documentType: "SUPPLIER_INVOICE",
+            documentId: "sinv-overdue",
+            documentNumber: "SINV-1",
+            supplierReferenceNo: "REF-1",
+            purchaseId: "po-1",
+            purchaseNumber: "PO-1",
+            branchId: "b1",
+            branchCode: "MAIN",
+            branchName: "Main Shop",
+            supplierId: "sup-1",
+            supplierCode: "SUP-1",
+            supplierName: "Cable Supply",
+            paymentTermsDays: 30,
+            creditTermDays: 30,
+            documentDate: new Date("2026-10-10T00:00:00Z"),
+            dueDate: new Date("2026-11-09T00:00:00Z"),
+            totalAmount: "60000.00",
+            outstandingAmount: "60000.00",
+          },
+        ],
+      }),
+    });
+
+    expect(ownerDash.sales.netSales).toBe("240000.00");
+    expect(ownerDash.sales.digitalSales).toBe("90000.00");
+    expect(ownerDash.cashControl.totalCashVariance).toBe("-2000.00");
+    expect(ownerDash.cashControl.unreviewedSessionCount).toBe(1);
+    expect(ownerDash.cashControl.closingStatus).toBe("NOT_CLOSED");
+    expect(ownerDash.credit.totalOpenAp).toBe("60000.00");
+    expect(ownerDash.alerts.map((a) => a.category)).toEqual([
+      "CASH_VARIANCE",
+      "DAILY_CLOSING",
+      "PENDING_APPROVAL",
+      "LOW_STOCK",
+      "OVERDUE_AR",
+      "OVERDUE_AP",
+    ]);
   });
 });

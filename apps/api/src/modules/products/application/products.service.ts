@@ -16,6 +16,7 @@ import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
+import { assertBranchAccess } from "../../../common/domain/branch-scope.js";
 import {
   ConflictDomainError,
   NotFoundDomainError,
@@ -29,6 +30,7 @@ import {
   type ListProductsFilter,
   type ProductConversionRecord,
   type ProductDetailRecord,
+  type ProductLookupResult,
   type ProductRepositoryPort,
   type ProductSummaryRecord,
   type ProductSupplierLinkRecord,
@@ -113,6 +115,22 @@ export class ProductsService {
         data: result.items as readonly ProductSummaryRecord[],
         meta: buildPaginationMeta(filter.page, filter.limit, result.totalItems),
       };
+    });
+  }
+
+  async lookupProducts(
+    principal: StaffTenantContext,
+    input: { readonly code: string; readonly branchId?: string; readonly limit?: number },
+  ): Promise<ProductLookupResult> {
+    if (input.branchId) {
+      assertBranchAccess(principal, input.branchId);
+    }
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      return this.productRepo.lookupByCode({
+        code: input.code,
+        branchId: input.branchId,
+        limit: input.limit,
+      });
     });
   }
 

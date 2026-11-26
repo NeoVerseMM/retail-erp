@@ -30,6 +30,8 @@ import {
   InventoryValuationQueryDto,
   InventoryValuationReportResponseDto,
   LoyaltyReportResponseDto,
+  OwnerDashboardQueryDto,
+  OwnerDashboardResponseDto,
   SalesSummaryReportResponseDto,
   SupplierDuesQueryDto,
   SupplierDuesReportResponseDto,
@@ -42,6 +44,22 @@ import {
 @Controller("reports")
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
+
+  @Get("owner-dashboard")
+  @ApiOperation({
+    summary:
+      "Owner remote-management snapshot: today Cash/MMQR/KPay/Credit sales, cash variances, closing status, stock alerts & dues",
+  })
+  @ApiOkResponse({ type: OwnerDashboardResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async getOwnerDashboard(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: OwnerDashboardQueryDto,
+  ): Promise<OwnerDashboardResponseDto> {
+    return this.reportsService.getOwnerDashboard(principal, query);
+  }
 
   @Get("dashboard")
   @ApiOperation({

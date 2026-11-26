@@ -757,3 +757,88 @@ export class PaginatedSalesReturnsResponseDto {
   @ApiProperty({ type: PaginationMetaDto })
   readonly meta!: PaginationMetaDto;
 }
+
+export class InvoicePrintLineDto {
+  @ApiProperty({ format: "uuid" }) readonly id!: string;
+  @ApiPropertyOptional({ format: "uuid", nullable: true }) readonly productId!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly sku!: string | null;
+  @ApiProperty() readonly descriptionSnapshot!: string;
+  @ApiProperty() readonly unitCode!: string;
+  @ApiProperty() readonly quantity!: string;
+  @ApiProperty() readonly catalogUnitPrice!: string;
+  @ApiProperty() readonly actualUnitPrice!: string;
+  @ApiProperty() readonly discountAmount!: string;
+  @ApiProperty() readonly taxAmount!: string;
+  @ApiProperty() readonly lineTotal!: string;
+}
+
+export class InvoicePrintPaymentDto {
+  @ApiProperty({ format: "uuid" }) readonly paymentId!: string;
+  @ApiProperty() readonly paymentNumber!: string;
+  @ApiPropertyOptional({ format: "uuid", nullable: true }) readonly receiptId!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly receiptNumber!: string | null;
+  @ApiProperty() readonly paymentMethod!: string;
+  @ApiProperty() readonly allocatedAmount!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly referenceNo!: string | null;
+  @ApiProperty({ format: "date-time" }) readonly paidAt!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly receivedByName!: string | null;
+}
+
+export class InvoicePrintDataDto {
+  @ApiProperty({ format: "uuid" }) readonly tenantId!: string;
+  @ApiProperty() readonly tenantName!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly tenantNameSecondary!: string | null;
+  @ApiProperty() readonly defaultCurrency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly quantityScale!: number;
+  @ApiPropertyOptional({ nullable: true }) readonly shopTagline!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly shopPhone!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly shopAddress!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly shopTaxId!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly shopFacebookPage!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly kbzPayPhone!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly kbzPayName!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly wavePayPhone!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly wavePayName!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly receiptHeaderNote!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly footerNote!: string | null;
+  @ApiProperty({ format: "uuid" }) readonly invoiceId!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly invoiceNumber!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly originalInvoiceNumber!: string | null;
+  @ApiProperty({ enum: INVOICE_SOURCE_TYPES }) readonly sourceType!: InvoiceSourceTypeValue;
+  @ApiProperty({ enum: INVOICE_STATUSES }) readonly status!: InvoiceStatusValue;
+  @ApiProperty({ format: "uuid" }) readonly branchId!: string;
+  @ApiProperty() readonly branchCode!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly branchAddress!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly branchPhone!: string | null;
+  @ApiProperty({ format: "uuid" }) readonly customerId!: string;
+  @ApiProperty() readonly customerCode!: string;
+  @ApiProperty() readonly customerName!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly customerNameSecondary!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly customerPhone!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly customerAddress!: string | null;
+  @ApiProperty() readonly customerIsWalkIn!: boolean;
+  @ApiProperty() readonly customerCreditDays!: number;
+  @ApiProperty() readonly customerOpenArBalance!: string;
+  @ApiProperty({ format: "date-time" }) readonly issuedAt!: string;
+  @ApiPropertyOptional({ format: "date-time", nullable: true }) readonly dueAt!: string | null;
+  @ApiPropertyOptional({ format: "date-time", nullable: true }) readonly finalizedAt!:
+    string | null;
+  @ApiProperty({ format: "uuid" }) readonly cashierId!: string;
+  @ApiPropertyOptional({ nullable: true }) readonly cashierName!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly notes!: string | null;
+  @ApiProperty() readonly subtotal!: string;
+  @ApiProperty() readonly discountTotal!: string;
+  @ApiProperty() readonly taxTotal!: string;
+  @ApiProperty() readonly grandTotal!: string;
+  @ApiProperty() readonly paidTotal!: string;
+  @ApiProperty() readonly creditedTotal!: string;
+  @ApiProperty() readonly returnedTotal!: string;
+  @ApiProperty() readonly outstandingAmount!: string;
+  @ApiProperty() readonly printCount!: number;
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly lastPrintedAt!: string | null;
+  @ApiProperty({ type: [InvoicePrintLineDto] }) readonly items!: InvoicePrintLineDto[];
+  @ApiProperty({ type: [InvoicePrintPaymentDto] }) readonly payments!: InvoicePrintPaymentDto[];
+}

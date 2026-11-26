@@ -39,6 +39,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
+import { OwnerOverviewSection } from "@/features/dashboard/owner-overview-section";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -530,6 +531,8 @@ export default function AdminDashboardPage() {
               ) : null}
             </div>
           ) : null}
+
+          <OwnerOverviewSection branchId={branchId} />
 
           {dashboardQuery.error ? (
             <Alert variant="destructive">

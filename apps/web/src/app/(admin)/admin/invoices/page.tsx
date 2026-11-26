@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { compareDecimal, generateSafeUuid, sumMoney } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
-import { CheckCircle2, Clock, FilePlus2, FileText, Receipt, Trash2 } from "lucide-react";
+import { CheckCircle2, Clock, FilePlus2, FileText, Printer, Receipt, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
@@ -14,6 +14,7 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
+import { InvoicePrintDialog } from "@/components/invoice-print-dialog";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -79,6 +80,7 @@ export default function InvoicesPage() {
   const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
+  const [printInvoiceId, setPrintInvoiceId] = useState<string | null>(null);
 
   // Draft creation drawer
   const [showDraftDrawer, setShowDraftDrawer] = useState(false);
@@ -977,6 +979,19 @@ export default function InvoicesPage() {
                 {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
               </strong>
               <div className="flex flex-wrap items-center gap-2">
+                {selectedDetail.status !== "DRAFT" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="invoice-inspector-print-button"
+                    onClick={() => setPrintInvoiceId(selectedDetail.id)}
+                    className="gap-1.5"
+                  >
+                    <Printer className="size-3.5" aria-hidden="true" />
+                    <span>Print / Reprint</span>
+                  </Button>
+                ) : null}
                 {selectedDetail.status === "DRAFT" && canFinalize ? (
                   <Button
                     type="button"
@@ -1315,6 +1330,12 @@ export default function InvoicesPage() {
           }}
         />
       ) : null}
+
+      <InvoicePrintDialog
+        invoiceId={printInvoiceId}
+        open={Boolean(printInvoiceId)}
+        onClose={() => setPrintInvoiceId(null)}
+      />
     </div>
   );
 }

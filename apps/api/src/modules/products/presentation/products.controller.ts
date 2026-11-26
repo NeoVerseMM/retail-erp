@@ -33,9 +33,11 @@ import type { ProductDetailRecord, ProductSummaryRecord } from "../domain/produc
 import {
   CreateProductDto,
   ListProductsQueryDto,
+  LookupProductsQueryDto,
   PaginatedProductsResponseDto,
   ProductConversionItemDto,
   ProductDetailDto,
+  ProductLookupResponseDto,
   ProductSummaryDto,
   ProductSupplierLinkDto,
   ReplaceProductConversionsDto,
@@ -105,6 +107,29 @@ export class ProductsController {
     return {
       data: result.data.map(toProductSummaryDto),
       meta: result.meta,
+    };
+  }
+
+  @Get("lookup")
+  @RequirePermissions("products.read")
+  @ApiOperation({
+    summary: "Fast barcode or SKU lookup with search fallback and optional branch stock hydration",
+  })
+  @ApiOkResponse({ type: ProductLookupResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async lookupProducts(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: LookupProductsQueryDto,
+  ): Promise<ProductLookupResponseDto> {
+    const result = await this.productsService.lookupProducts(principal, query);
+    return {
+      matchType: result.matchType,
+      matches: result.matches.map((match) => ({
+        ...toProductSummaryDto(match),
+        unitConversions: match.unitConversions.map((conv) => ({ ...conv })),
+        branchQuantityOnHand: match.branchQuantityOnHand,
+      })),
     };
   }
 

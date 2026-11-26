@@ -77,6 +77,16 @@ export interface ProductDetailRecord extends ProductSummaryRecord {
   readonly branchBalances: readonly ProductBranchBalanceRecord[];
 }
 
+export interface ProductLookupItemRecord extends ProductSummaryRecord {
+  readonly unitConversions: readonly ProductConversionRecord[];
+  readonly branchQuantityOnHand: string | null;
+}
+
+export interface ProductLookupResult {
+  readonly matchType: "EXACT" | "SEARCH";
+  readonly matches: readonly ProductLookupItemRecord[];
+}
+
 export interface ListProductsFilter {
   readonly page: number;
   readonly limit: number;
@@ -101,6 +111,11 @@ export interface ProductRepositoryPort {
     readonly items: readonly ProductSummaryRecord[];
     readonly totalItems: number;
   }>;
+  lookupByCode(input: {
+    readonly code: string;
+    readonly branchId?: string;
+    readonly limit?: number;
+  }): Promise<ProductLookupResult>;
   findDetailById(
     id: string,
     allowedBranchIds?: readonly string[],

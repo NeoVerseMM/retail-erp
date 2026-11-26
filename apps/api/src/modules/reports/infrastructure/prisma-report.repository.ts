@@ -18,6 +18,7 @@ import type {
   OpenApPurchaseRow,
   OpenArInvoiceRow,
   OpenSupplierDueRow,
+  OwnerDashboardQueryData,
   ReportRepositoryPort,
   SalesSummaryQueryData,
 } from "../domain/report.repository.js";
@@ -1501,6 +1502,350 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         lifetimeEarned: roundQuantity(row.lifetimeEarned.toFixed(4), 4),
         lifetimeRedeemed: roundQuantity(row.lifetimeRedeemed.toFixed(4), 4),
       })),
+    };
+  }
+
+  async getOwnerDashboardData(input: {
+    readonly tenantId: string;
+    readonly branchFilter: BranchScopeFilter;
+    readonly businessDate: string;
+    readonly startUtc: Date;
+    readonly endUtc: Date;
+  }): Promise<OwnerDashboardQueryData> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const currencyInfo = await this.getTenantCurrencyInfo(input.tenantId);
+
+    const startIso = input.startUtc.toISOString();
+    const endIso = input.endUtc.toISOString();
+    const invBranch = buildBranchSql("i", input.branchFilter);
+    const payBranch = buildBranchSql("p", input.branchFilter);
+    const srBranch = buildBranchSql("sr", input.branchFilter);
+    const expBranch = buildBranchSql("e", input.branchFilter);
+    const csBranch = buildBranchSql("cs", input.branchFilter);
+    const dcBranch = buildBranchSql("dc", input.branchFilter);
+    const invStockBranch = buildBranchSql("inv", input.branchFilter);
+    const adjBranch = buildBranchSql("sa", input.branchFilter);
+    const scBranch = buildBranchSql("sc", input.branchFilter);
+    const puBranch = buildBranchSql("pu", input.branchFilter);
+
+    const [
+      invAgg,
+      checkoutPayRows,
+      collectionRows,
+      refundRows,
+      expenseRows,
+      sessionRows,
+      closingRows,
+      inventoryAgg,
+      adjAgg,
+      stockCountAgg,
+      arAgg,
+      pendingPoAgg,
+    ] = await Promise.all([
+      tx.$queryRaw<
+        Array<{
+          cnt: bigint;
+          sales_total: { toString(): string };
+          credit_total: { toString(): string };
+        }>
+      >`
+        SELECT
+          COUNT(*)::bigint AS "cnt",
+          COALESCE(SUM("i"."grand_total"), 0) AS "sales_total",
+          COALESCE(SUM("i"."outstanding_amount"), 0) AS "credit_total"
+        FROM "business"."invoices" "i"
+        WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+          AND "i"."source_type" = 'LIVE_SALE'
+          AND "i"."status" = 'FINALIZED'
+          AND "i"."issued_at" >= ${startIso}::timestamptz
+          AND "i"."issued_at" <= ${endIso}::timestamptz
+          ${invBranch}
+      `,
+      tx.$queryRaw<Array<{ payment_method: string; total_amount: { toString(): string } }>>`
+        SELECT
+          "p"."payment_method"::text AS "payment_method",
+          COALESCE(SUM("pa"."allocated_amount"), 0) AS "total_amount"
+        FROM "business"."payment_allocations" "pa"
+        JOIN "business"."payments" "p"
+          ON "p"."tenant_id" = "pa"."tenant_id" AND "p"."id" = "pa"."payment_id"
+        JOIN "business"."invoices" "i"
+          ON "i"."tenant_id" = "pa"."tenant_id" AND "i"."id" = "pa"."invoice_id"
+        WHERE "pa"."tenant_id" = ${input.tenantId}::uuid
+          AND "pa"."reversed_at" IS NULL
+          AND "p"."status" = 'POSTED'
+          AND "p"."source" = 'CHECKOUT'
+          AND "i"."source_type" = 'LIVE_SALE'
+          AND "i"."status" = 'FINALIZED'
+          AND "i"."issued_at" >= ${startIso}::timestamptz
+          AND "i"."issued_at" <= ${endIso}::timestamptz
+          ${invBranch}
+        GROUP BY "p"."payment_method"
+      `,
+      tx.$queryRaw<Array<{ collections_total: { toString(): string } }>>`
+        SELECT COALESCE(SUM("p"."amount"), 0) AS "collections_total"
+        FROM "business"."payments" "p"
+        WHERE "p"."tenant_id" = ${input.tenantId}::uuid
+          AND "p"."status" = 'POSTED'
+          AND "p"."source" = 'COLLECTION'
+          AND "p"."paid_at" >= ${startIso}::timestamptz
+          AND "p"."paid_at" <= ${endIso}::timestamptz
+          ${payBranch}
+      `,
+      tx.$queryRaw<Array<{ refunds_total: { toString(): string } }>>`
+        SELECT COALESCE(SUM("sr"."total_refund_amount"), 0) AS "refunds_total"
+        FROM "business"."sales_returns" "sr"
+        WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
+          AND "sr"."created_at" >= ${startIso}::timestamptz
+          AND "sr"."created_at" <= ${endIso}::timestamptz
+          ${srBranch}
+      `,
+      tx.$queryRaw<
+        Array<{ total_expenses: { toString(): string }; cash_expenses: { toString(): string } }>
+      >`
+        SELECT
+          COALESCE(SUM("e"."amount"), 0) AS "total_expenses",
+          COALESCE(SUM(CASE WHEN "e"."payment_method" = 'CASH' THEN "e"."amount" ELSE 0 END), 0) AS "cash_expenses"
+        FROM "business"."expenses" "e"
+        WHERE "e"."tenant_id" = ${input.tenantId}::uuid
+          AND "e"."status" = 'POSTED'
+          AND "e"."incurred_at" >= ${startIso}::timestamptz
+          AND "e"."incurred_at" <= ${endIso}::timestamptz
+          ${expBranch}
+      `,
+      tx.$queryRaw<
+        Array<{
+          id: string;
+          session_number: string;
+          branch_name: string;
+          drawer_code: string;
+          drawer_name: string;
+          cashier_user_id: string;
+          status: string;
+          opening_float: { toString(): string };
+          expected_closing_cash: { toString(): string } | null;
+          actual_closing_cash: { toString(): string } | null;
+          cash_variance: { toString(): string } | null;
+          variance_reason: string | null;
+          opened_at: Date;
+          closed_at: Date | null;
+        }>
+      >`
+        SELECT
+          "cs"."id",
+          "cs"."session_number",
+          "br"."name" AS "branch_name",
+          "cd"."code" AS "drawer_code",
+          "cd"."name" AS "drawer_name",
+          "cs"."cashier_user_id",
+          "cs"."status"::text AS "status",
+          "cs"."opening_float",
+          "cs"."expected_closing_cash",
+          "cs"."actual_closing_cash",
+          "cs"."cash_variance",
+          "cs"."variance_reason",
+          "cs"."opened_at",
+          "cs"."closed_at"
+        FROM "business"."cashier_sessions" "cs"
+        JOIN "business"."branches" "br"
+          ON "br"."tenant_id" = "cs"."tenant_id" AND "br"."id" = "cs"."branch_id"
+        JOIN "business"."cash_drawers" "cd"
+          ON "cd"."tenant_id" = "cs"."tenant_id" AND "cd"."id" = "cs"."cash_drawer_id"
+        WHERE "cs"."tenant_id" = ${input.tenantId}::uuid
+          AND "cs"."business_date" = ${input.businessDate}::date
+          ${csBranch}
+        ORDER BY "cs"."opened_at" ASC
+      `,
+      tx.$queryRaw<
+        Array<{
+          id: string;
+          branch_id: string;
+          branch_name: string;
+          closing_number: string;
+          status: string;
+          cash_variance: { toString(): string };
+        }>
+      >`
+        SELECT
+          "dc"."id",
+          "dc"."branch_id",
+          "br"."name" AS "branch_name",
+          "dc"."closing_number",
+          "dc"."status"::text AS "status",
+          "dc"."cash_variance"
+        FROM "business"."daily_closings" "dc"
+        JOIN "business"."branches" "br"
+          ON "br"."tenant_id" = "dc"."tenant_id" AND "br"."id" = "dc"."branch_id"
+        WHERE "dc"."tenant_id" = ${input.tenantId}::uuid
+          AND "dc"."business_date" = ${input.businessDate}::date
+          ${dcBranch}
+        ORDER BY "br"."name" ASC
+      `,
+      tx.$queryRaw<
+        Array<{
+          total_skus: bigint;
+          total_value: { toString(): string };
+          low_stock_cnt: bigint;
+          out_of_stock_cnt: bigint;
+        }>
+      >`
+        SELECT
+          COUNT(*)::bigint AS "total_skus",
+          COALESCE(SUM("inv"."quantity_on_hand" * "pr"."average_cost"), 0) AS "total_value",
+          COUNT(*) FILTER (
+            WHERE ("pr"."reorder_level" > 0 AND "inv"."quantity_on_hand" > 0 AND "inv"."quantity_on_hand" <= "pr"."reorder_level")
+              OR ("pr"."reorder_level" <= 0 AND "inv"."quantity_on_hand" <= 0)
+          )::bigint AS "low_stock_cnt",
+          COUNT(*) FILTER (WHERE "inv"."quantity_on_hand" <= 0)::bigint AS "out_of_stock_cnt"
+        FROM "business"."inventory" "inv"
+        JOIN "business"."products" "pr"
+          ON "pr"."tenant_id" = "inv"."tenant_id" AND "pr"."id" = "inv"."product_id"
+        WHERE "inv"."tenant_id" = ${input.tenantId}::uuid
+          AND "pr"."archived_at" IS NULL
+          AND "pr"."is_active" = true
+          ${invStockBranch}
+      `,
+      tx.$queryRaw<Array<{ cnt: bigint }>>`
+        SELECT COUNT(*)::bigint AS "cnt"
+        FROM "business"."stock_adjustments" "sa"
+        WHERE "sa"."tenant_id" = ${input.tenantId}::uuid
+          AND "sa"."status" = 'PENDING_APPROVAL'
+          ${adjBranch}
+      `,
+      tx.$queryRaw<Array<{ cnt: bigint }>>`
+        SELECT COUNT(*)::bigint AS "cnt"
+        FROM "business"."stock_counts" "sc"
+        WHERE "sc"."tenant_id" = ${input.tenantId}::uuid
+          AND "sc"."status" IN ('IN_PROGRESS', 'SUBMITTED')
+          ${scBranch}
+      `,
+      tx.$queryRaw<
+        Array<{
+          total_ar: { toString(): string };
+          overdue_ar: { toString(): string };
+          overdue_cnt: bigint;
+        }>
+      >`
+        SELECT
+          COALESCE(SUM("i"."outstanding_amount"), 0) AS "total_ar",
+          COALESCE(SUM(CASE WHEN "i"."due_at" IS NOT NULL AND "i"."due_at" < ${startIso}::timestamptz THEN "i"."outstanding_amount" ELSE 0 END), 0) AS "overdue_ar",
+          COUNT(*) FILTER (
+            WHERE "i"."due_at" IS NOT NULL
+              AND "i"."due_at" < ${startIso}::timestamptz
+              AND "i"."outstanding_amount" > 0
+          )::bigint AS "overdue_cnt"
+        FROM "business"."invoices" "i"
+        WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+          AND "i"."status" IN ('FINALIZED', 'MIGRATED')
+          AND "i"."outstanding_amount" > 0
+          ${invBranch}
+      `,
+      tx.$queryRaw<Array<{ cnt: bigint }>>`
+        SELECT COUNT(*)::bigint AS "cnt"
+        FROM "business"."purchases" "pu"
+        WHERE "pu"."tenant_id" = ${input.tenantId}::uuid
+          AND "pu"."status" = 'DRAFT'
+          AND "pu"."approved_at" IS NULL
+          ${puBranch}
+      `,
+    ]);
+
+    const cashierUserIds = [...new Set(sessionRows.map((s) => s.cashier_user_id))];
+    const userMap = new Map<string, string>();
+    if (cashierUserIds.length > 0) {
+      const users = await this.unitOfWork.getPlatformClient().user.findMany({
+        where: { id: { in: cashierUserIds } },
+        select: { id: true, fullName: true },
+      });
+      for (const user of users) {
+        userMap.set(user.id, user.fullName);
+      }
+    }
+
+    let cashSales = "0.00";
+    let mmqrSales = "0.00";
+    let kpaySales = "0.00";
+    let otherSales = "0.00";
+    for (const row of checkoutPayRows) {
+      const amt = roundMoney(row.total_amount.toString(), 2);
+      if (row.payment_method === "CASH") {
+        cashSales = addMoney(cashSales, amt, 2);
+      } else if (row.payment_method === "MMQR") {
+        mmqrSales = addMoney(mmqrSales, amt, 2);
+      } else if (row.payment_method === "KPAY") {
+        kpaySales = addMoney(kpaySales, amt, 2);
+      } else {
+        otherSales = addMoney(otherSales, amt, 2);
+      }
+    }
+
+    const invRow = invAgg[0];
+    const colRow = collectionRows[0];
+    const refRow = refundRows[0];
+    const expRow = expenseRows[0];
+    const stockRow = inventoryAgg[0];
+    const arRow = arAgg[0];
+
+    return {
+      currency: currencyInfo.defaultCurrency,
+      currencyScale: currencyInfo.currencyScale,
+      timezone: "Asia/Yangon",
+      businessDate: input.businessDate,
+      salesSummary: {
+        invoiceCount: Number(invRow?.cnt ?? 0n),
+        totalSales: roundMoney(invRow?.sales_total.toString() ?? "0", 2),
+        creditSales: roundMoney(invRow?.credit_total.toString() ?? "0", 2),
+        cashSales,
+        mmqrSales,
+        kpaySales,
+        otherSales,
+        refundsTotal: roundMoney(refRow?.refunds_total.toString() ?? "0", 2),
+        customerCollectionsTotal: roundMoney(colRow?.collections_total.toString() ?? "0", 2),
+        expensesTotal: roundMoney(expRow?.total_expenses.toString() ?? "0", 2),
+        cashExpensesTotal: roundMoney(expRow?.cash_expenses.toString() ?? "0", 2),
+      },
+      sessions: sessionRows.map((s) => ({
+        sessionId: s.id,
+        sessionNumber: s.session_number,
+        branchName: s.branch_name,
+        drawerCode: s.drawer_code,
+        drawerName: s.drawer_name,
+        cashierUserId: s.cashier_user_id,
+        cashierName: userMap.get(s.cashier_user_id) ?? null,
+        status: s.status,
+        openingFloat: roundMoney(s.opening_float.toString(), 2),
+        expectedClosingCash:
+          s.expected_closing_cash !== null
+            ? roundMoney(s.expected_closing_cash.toString(), 2)
+            : null,
+        actualClosingCash:
+          s.actual_closing_cash !== null ? roundMoney(s.actual_closing_cash.toString(), 2) : null,
+        cashVariance: s.cash_variance !== null ? roundMoney(s.cash_variance.toString(), 2) : null,
+        varianceReason: s.variance_reason,
+        openedAt: s.opened_at,
+        closedAt: s.closed_at,
+      })),
+      dailyClosings: closingRows.map((c) => ({
+        id: c.id,
+        branchId: c.branch_id,
+        branchName: c.branch_name,
+        closingNumber: c.closing_number,
+        status: c.status,
+        cashVariance: roundMoney(c.cash_variance.toString(), 2),
+      })),
+      inventory: {
+        totalSkus: Number(stockRow?.total_skus ?? 0n),
+        totalWacValue: roundMoney(stockRow?.total_value.toString() ?? "0", 2),
+        lowStockCount: Number(stockRow?.low_stock_cnt ?? 0n),
+        outOfStockCount: Number(stockRow?.out_of_stock_cnt ?? 0n),
+        pendingAdjustmentCount: Number(adjAgg[0]?.cnt ?? 0n),
+        openStockCountCount: Number(stockCountAgg[0]?.cnt ?? 0n),
+      },
+      receivables: {
+        totalOpenAr: roundMoney(arRow?.total_ar.toString() ?? "0", 2),
+        overdueArTotal: roundMoney(arRow?.overdue_ar.toString() ?? "0", 2),
+        overdueInvoiceCount: Number(arRow?.overdue_cnt ?? 0n),
+      },
+      pendingPurchaseApprovalsCount: Number(pendingPoAgg[0]?.cnt ?? 0n),
     };
   }
 }
