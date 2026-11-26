@@ -28,6 +28,24 @@ const SAMPLE_PERMISSIONS: readonly PermissionItemDto[] = [
   { id: "p7", code: "roles.write", module: "roles", description: "Modify tenant roles" },
   {
     id: "p8",
+    code: "cash.session.operate",
+    module: "cash",
+    description: "Operate cash drawer sessions",
+  },
+  {
+    id: "p9",
+    code: "pos.terminals.manage",
+    module: "pos",
+    description: "Register and revoke POS counter terminals",
+  },
+  {
+    id: "p10",
+    code: "suppliers.payments.write",
+    module: "suppliers",
+    description: "Post supplier payments",
+  },
+  {
+    id: "p11",
     code: "future.feature",
     module: "custom-future",
     description: "Future module permission",
@@ -89,7 +107,16 @@ describe("staff & role permission helpers", () => {
       "admin",
       "other",
     ]);
-    expect(allGroups[0]?.permissions.map((p) => p.code)).toEqual(["sales.create", "invoices.read"]);
+    expect(allGroups[0]?.permissions.map((p) => p.code)).toEqual([
+      "sales.create",
+      "invoices.read",
+      "cash.session.operate",
+      "pos.terminals.manage",
+    ]);
+    expect(allGroups[2]?.permissions.map((p) => p.code)).toEqual([
+      "purchases.write",
+      "suppliers.payments.write",
+    ]);
     expect(allGroups.at(-1)?.permissions.map((p) => p.code)).toEqual(["future.feature"]);
 
     const filtered = groupPermissionsByDomain(SAMPLE_PERMISSIONS, "reports");

@@ -1,0 +1,195 @@
+"use client";
+
+import { Delete, Eraser, KeyRound, Unlock } from "lucide-react";
+import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
+
+interface CounterPinPadProps {
+  readonly selectedStaffName: string | null;
+  readonly pin: string;
+  readonly onChangePin: (next: string) => void;
+  readonly onSubmit: () => void;
+  readonly isSubmitting: boolean;
+  readonly disabled?: boolean;
+  readonly selectedStaffLabel: string;
+  readonly selectStaffHint: string;
+  readonly clearLabel: string;
+  readonly backspaceLabel: string;
+  readonly unlockLabel: string;
+  readonly unlockingLabel: string;
+  readonly pinPlaceholder: string;
+}
+
+const KEYPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+const MAX_PIN_LENGTH = 8;
+const MIN_PIN_LENGTH = 4;
+
+export function CounterPinPad({
+  selectedStaffName,
+  pin,
+  onChangePin,
+  onSubmit,
+  isSubmitting,
+  disabled = false,
+  selectedStaffLabel,
+  selectStaffHint,
+  clearLabel,
+  backspaceLabel,
+  unlockLabel,
+  unlockingLabel,
+  pinPlaceholder,
+}: CounterPinPadProps) {
+  const canInteract = Boolean(selectedStaffName) && !disabled && !isSubmitting;
+  const canSubmit = canInteract && pin.length >= MIN_PIN_LENGTH && pin.length <= MAX_PIN_LENGTH;
+
+  useEffect(() => {
+    if (!canInteract) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent): void {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+
+      if (/^\d$/.test(event.key)) {
+        event.preventDefault();
+        if (pin.length < MAX_PIN_LENGTH) {
+          onChangePin(`${pin}${event.key}`);
+        }
+        return;
+      }
+
+      if (event.key === "Backspace") {
+        event.preventDefault();
+        onChangePin(pin.slice(0, -1));
+        return;
+      }
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onChangePin("");
+        return;
+      }
+
+      if (event.key === "Enter" && canSubmit) {
+        event.preventDefault();
+        onSubmit();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canInteract, canSubmit, onChangePin, onSubmit, pin]);
+
+  function handleDigitPress(digit: string): void {
+    if (!canInteract || pin.length >= MAX_PIN_LENGTH) {
+      return;
+    }
+    onChangePin(`${pin}${digit}`);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="erp-surface-subtle rounded-[var(--radius-lg)] px-4 py-3">
+        {selectedStaffName ? (
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                {selectedStaffLabel}
+              </p>
+              <p className="font-myanmar text-base font-semibold text-[var(--text-primary)]">
+                {selectedStaffName}
+              </p>
+            </div>
+            <KeyRound className="size-5 text-[var(--accent-interactive)]" aria-hidden="true" />
+          </div>
+        ) : (
+          <p className="text-xs font-medium text-[var(--text-muted)]">{selectStaffHint}</p>
+        )}
+      </div>
+
+      {/* Masked PIN dots indicator */}
+      <div
+        data-testid="counter-pin-display"
+        aria-label={`Entered ${pin.length} PIN digits`}
+        className="flex min-h-[56px] items-center justify-center gap-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4"
+      >
+        {pin.length === 0 ? (
+          <span className="text-xs font-medium tracking-wide text-[var(--text-muted)]">
+            {pinPlaceholder}
+          </span>
+        ) : (
+          Array.from({ length: pin.length }, (_, idx) => (
+            <span
+              key={idx}
+              className="size-3.5 rounded-[var(--radius-circle)] bg-[var(--accent-primary)] transition-transform"
+            />
+          ))
+        )}
+      </div>
+
+      {/* 3x4 Tactile Tablet Keypad */}
+      <div className="grid grid-cols-3 gap-2">
+        {KEYPAD_DIGITS.map((digit) => (
+          <button
+            key={digit}
+            type="button"
+            disabled={!canInteract}
+            data-testid={`counter-pin-key-${digit}`}
+            onClick={() => handleDigitPress(digit)}
+            className="flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono text-xl font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {digit}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          disabled={!canInteract || pin.length === 0}
+          data-testid="counter-pin-clear"
+          aria-label={clearLabel}
+          onClick={() => onChangePin("")}
+          className="flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <Eraser className="size-4 shrink-0" aria-hidden="true" />
+          <span>{clearLabel}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!canInteract}
+          data-testid="counter-pin-key-0"
+          onClick={() => handleDigitPress("0")}
+          className="flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono text-xl font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          0
+        </button>
+
+        <button
+          type="button"
+          disabled={!canInteract || pin.length === 0}
+          data-testid="counter-pin-backspace"
+          aria-label={backspaceLabel}
+          onClick={() => onChangePin(pin.slice(0, -1))}
+          className="flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <Delete className="size-4 shrink-0" aria-hidden="true" />
+          <span>{backspaceLabel}</span>
+        </button>
+      </div>
+
+      <Button
+        type="button"
+        data-testid="counter-unlock-button"
+        disabled={!canSubmit}
+        onClick={onSubmit}
+        className="min-h-[48px] w-full gap-2 rounded-[var(--radius-pill)] text-sm font-semibold"
+      >
+        <Unlock className="size-4 shrink-0" aria-hidden="true" />
+        <span>{isSubmitting ? unlockingLabel : unlockLabel}</span>
+      </Button>
+    </div>
+  );
+}

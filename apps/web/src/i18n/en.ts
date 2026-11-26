@@ -29,6 +29,7 @@ export const enDictionary: ErpDictionary = {
   nav: {
     dashboard: "Dashboard",
     pos: "POS Counter",
+    cash: "Cash Drawer & Sessions",
     invoices: "Sales Invoices",
     payments: "Customer Receipts",
     catalog: "Products & Prices",
@@ -55,6 +56,11 @@ export const enDictionary: ErpDictionary = {
       title: "POS Counter",
       subtitle:
         "Fast counter checkout with flexible unit prices, role discount controls, KBZPay/WavePay tenders, and real-time stock updates.",
+    },
+    cash: {
+      title: "Cash Drawer & Sessions",
+      subtitle:
+        "Manage counter cashier sessions, denomination floats, handovers, cash drops, variance reviews, and registered POS terminals.",
     },
     invoices: {
       title: "Sales Invoices & Returns",
@@ -243,6 +249,19 @@ export const enDictionary: ErpDictionary = {
     quickPreferencesTitle: "Quick Display & Language Preferences",
     quickPreferencesDesc:
       "Adjust how the shop workspace looks and reads for your account on any device.",
+    posPinCardTitle: "Counter POS PIN",
+    posPinCardDesc:
+      "Set a personal 4–8 digit PIN to unlock and switch cashier accounts quickly on bound counter tablets.",
+    posPinRequiresPasswordNotice:
+      "Setting or changing your POS PIN requires signing in with your email and password.",
+    posPinLabel: "New Counter POS PIN (4–8 digits)",
+    posPinConfirmLabel: "Confirm Counter POS PIN",
+    posPinHint: "Use 4 to 8 numeric digits. Never share your counter PIN with other staff.",
+    posPinSaveButton: "Save Counter PIN",
+    posPinSaving: "Saving PIN...",
+    posPinSavedNotice: "Counter POS PIN updated.",
+    posPinInvalidError: "Enter a numeric PIN of 4 to 8 digits.",
+    posPinMismatchError: "PIN confirmation does not match.",
   },
   shopProfile: {
     cardTitle: "Shop Profile & Receipt Branding",
@@ -473,6 +492,8 @@ export const enDictionary: ErpDictionary = {
     quickPayLabel: "Quick Payment Method",
     quickPayChips: {
       CASH: "Cash",
+      MMQR: "MMQR",
+      KPAY: "KPay",
       BANK_TRANSFER: "KBZPay / WavePay",
       CARD: "Card",
       CREDIT_NOTE: "Shop Credit",
@@ -531,6 +552,98 @@ export const enDictionary: ErpDictionary = {
   emptyStates: {
     noRecords: "No records match the current filters.",
     tryDifferentFilter: "Try clearing search filters or creating a new record.",
+  },
+  counter: {
+    badgeLabel: "Counter Tablet",
+    title: "Counter Staff Switch & PIN Unlock",
+    subtitle: "Select your name and enter your personal POS PIN to operate the counter.",
+    switchStaffButton: "Switch Staff",
+    lockScreenLink: "Open Counter Lock Screen",
+    notBoundTitle: "Counter Terminal Not Bound",
+    notBoundDesc:
+      "This browser is not bound to a counter tablet registration yet. Sign in as Owner or Manager to register and bind this device.",
+    goAdminBindButton: "Sign in as Owner / Manager to Bind Tablet",
+    manualBindTitle: "Manual Terminal Binding",
+    manualBindToggle: "Enter Terminal ID & Device Token manually",
+    verifyBindButton: "Verify & Bind Tablet",
+    verifyingTerminal: "Verifying terminal...",
+    unbindButton: "Unbind Tablet",
+    unbindConfirmTitle: "Unbind this counter tablet?",
+    unbindConfirmDesc:
+      "Staff on this browser will no longer be able to unlock via PIN until an Owner or Manager binds a terminal again.",
+    unbindConfirmAction: "Unbind Tablet",
+    staleTerminalErrorTitle: "Counter Terminal Unavailable",
+    clearStaleBinding: "Clear Stale Binding",
+    refreshRoster: "Refresh Roster",
+    staffRosterTitle: "1. Select Staff Member",
+    staffRosterEmpty:
+      "No active staff have a Counter POS PIN yet. Set staff PINs in Staff & Permissions.",
+    pinPadTitle: "2. Enter Personal PIN",
+    selectedStaffLabel: "Unlocking as",
+    selectStaffHint: "Select your name from the staff list first.",
+    pinDigitsPlaceholder: "4 to 8 digits",
+    clearPin: "Clear",
+    backspacePin: "Delete",
+    unlockCounterButton: "Unlock Counter",
+    unlockingCounter: "Unlocking...",
+    ownerPasswordSignIn: "Owner / Manager Password Sign-In",
+    terminalRevokedBanner: "Counter session locked cleanly.",
+    posPinBadge: "POS PIN",
+  },
+  cash: {
+    tabMySession: "My Session",
+    tabSessionsReview: "Sessions & Review",
+    tabCounterSetup: "Counter Setup",
+    openSessionButton: "Open Cashier Session",
+    closeHandoverButton: "Close / Handover",
+    cashMovementButton: "Cash Drop / Cash In",
+    openPosButton: "Open POS Counter",
+    noOpenSessionTitle: "No Open Cashier Session",
+    noOpenSessionDesc:
+      "Count the opening cash float by denomination to open your drawer session before handling cash sales or refunds.",
+    openingFloatLabel: "Opening Float",
+    openingFloatHelper:
+      "Opening float is starting physical drawer cash and is not counted as sales revenue.",
+    expectedCashLabel: "Expected Cash",
+    actualCashLabel: "Actual Counted Cash",
+    varianceLabel: "Cash Variance",
+    cashInOutLabel: "Net Cash Movements",
+    nonCashTotalLabel: "Digital & Non-Cash Tenders",
+    nonCashBreakdownTitle: "Non-Cash & Digital Payment Breakdown",
+    nonCashNote:
+      "MMQR, KPay, Bank Transfers, Card, and Credit are reconciled separately and excluded from physical drawer cash.",
+    movementsTitle: "Cash Drawer Ledger",
+    countsHistoryTitle: "Denomination Count History",
+    pendingHandoverTitle: "Pending Drawer Handover Detected",
+    pendingHandoverDesc:
+      "Count the drawer honestly before opening. If your count differs from the previous cashier handover, a handover note is required.",
+    handoverNoteLabel: "Handover Note",
+    handoverNoteHint: "Required (3+ characters) if counted float differs from previous handover.",
+    closeReasonLabel: "Closing Purpose",
+    handoverOptionTitle: "Handover to Next Staff",
+    handoverOptionDesc: "Leaves counted cash in the drawer for the incoming cashier.",
+    endOfDayOptionTitle: "End of Day",
+    endOfDayOptionDesc: "Final shift close on this cash drawer for the day.",
+    varianceReasonLabel: "Variance Explanation",
+    varianceReasonRequiredHint:
+      "A written explanation (3+ characters) is required whenever Actual Cash differs from Expected Cash.",
+    varianceBalanced: "Drawer balanced cleanly (0 variance).",
+    varianceShort: "Cash shortage recorded (never auto-adjusted).",
+    varianceOver: "Cash overage recorded (never auto-adjusted).",
+    reviewApproveButton: "Approve & Mark Reviewed",
+    reviewNotesLabel: "Manager Review Notes (optional)",
+    selfReviewBlockedHint: "Another manager/owner must review a session you operated.",
+    correctionButton: "Record Closing Correction",
+    correctionReasonLabel: "Correction Reason (3+ characters)",
+    managerApprovalTitle: "Manager PIN Authorization",
+    managerSelectLabel: "Approving Manager / Owner",
+    managerPinLabel: "Manager POS PIN",
+    approvalReasonLabel: "Authorization Reason",
+    authorizeButton: "Authorize with PIN",
+    noEligibleApproversWarning:
+      "No manager or owner on this branch has an active Counter POS PIN configured yet.",
+    passwordSessionRequiredBanner:
+      "Terminal registration and revocation require a full Email & Password session (blocked in POS PIN mode).",
   },
   staffPermissions: {
     tablistLabel: "Staff and permissions sections",

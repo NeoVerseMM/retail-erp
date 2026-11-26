@@ -443,7 +443,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get the current staff user's OPEN cashier session, or null */
+    /** Get the current staff user's OPEN cashier session and any blind pending handover on the drawer */
     get: operations["CashierSessionsController_getCurrentSession_v1"];
     put?: never;
     post?: never;
@@ -566,6 +566,23 @@ export interface paths {
     put?: never;
     /** Record a controlled closing count correction on an unconfirmed closed session */
     post: operations["CashierSessionsController_applyClosingCorrection_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/approvals/approvers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List active staff members with POS PINs who are authorized to approve the given action on a branch */
+    get: operations["ApprovalsController_listEligibleApprovers_v1"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3034,6 +3051,26 @@ export interface components {
       reviewNotes?: string | null;
       version: number;
     };
+    PendingHandoverDto: {
+      /** Format: uuid */
+      sessionId: string;
+      /** @example CSH-MAIN-20261126-0001 */
+      sessionNumber: string;
+      /** Format: uuid */
+      cashDrawerId: string;
+      /** @example MAIN-DRAWER */
+      cashDrawerCode: string;
+      /** @example Main Counter Cash Drawer */
+      cashDrawerName: string;
+      /** @example Senior Cashier */
+      cashierName: string;
+      /** Format: date-time */
+      closedAt: string;
+    };
+    CurrentCashierSessionResponseDto: {
+      session?: components["schemas"]["CashierSessionDto"] | null;
+      pendingHandover?: components["schemas"]["PendingHandoverDto"] | null;
+    };
     PaginatedCashierSessionsResponseDto: {
       data: components["schemas"]["CashierSessionDto"][];
       meta: components["schemas"]["PaginationMetaDto"];
@@ -3138,6 +3175,14 @@ export interface components {
       denominations: components["schemas"]["DenominationCountLineInputDto"][];
       /** @example Found 5000 note under drawer tray */
       reason: string;
+    };
+    ApproverOptionDto: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      userId: string;
+      /** @example Shop Manager */
+      displayName: string;
     };
     CreateManagerApprovalDto: {
       /** @enum {string} */
@@ -7350,6 +7395,7 @@ export interface operations {
     parameters: {
       query?: {
         branchId?: string;
+        cashDrawerId?: string;
       };
       header?: never;
       path?: never;
@@ -7362,7 +7408,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["CashierSessionDto"];
+          "application/json": components["schemas"]["CurrentCashierSessionResponseDto"];
         };
       };
     };
@@ -7576,6 +7622,51 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CashierSessionDto"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  ApprovalsController_listEligibleApprovers_v1: {
+    parameters: {
+      query: {
+        branchId: string;
+        action?:
+          | "SALE_VOID"
+          | "SALES_RETURN"
+          | "PAYMENT_REVERSAL"
+          | "CREDIT_LIMIT_OVERRIDE"
+          | "RECEIPT_REPRINT"
+          | "CASH_DROP"
+          | "DISCOUNT_OVERRIDE";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApproverOptionDto"][];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
         };
       };
       403: {

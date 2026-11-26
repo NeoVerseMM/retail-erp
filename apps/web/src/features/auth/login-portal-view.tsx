@@ -1,9 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Check, Eye, EyeOff, ShieldCheck, ShoppingCart } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, ShieldCheck, ShoppingCart, Tablet } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getDictionary } from "@/i18n/helpers";
+import {
+  getBoundTerminalServerSnapshot,
+  readBoundTerminal,
+  subscribeBoundTerminal,
+} from "@/lib/pos-terminal-storage";
 import { useAuth } from "@/providers/auth-provider";
 import {
   hasAdminManagementAccess,
@@ -50,6 +56,12 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
     readonly email: string;
   } | null>(null);
   const [isEnforcingRole, setIsEnforcingRole] = useState(false);
+
+  const boundTerminal = useSyncExternalStore(
+    subscribeBoundTerminal,
+    readBoundTerminal,
+    getBoundTerminalServerSnapshot,
+  );
 
   const dict = useMemo(() => getDictionary(loginLocale), [loginLocale]);
   const a = dict.auth;
@@ -527,6 +539,24 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                       ? a.signInAdminButton
                       : a.signInStaffButton}
                 </Button>
+
+                {boundTerminal ? (
+                  <div className="border-t border-[var(--border-subtle)] pt-3">
+                    <Link
+                      href="/counter"
+                      data-testid="login-counter-lock-link"
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)]"
+                    >
+                      <Tablet
+                        className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {dict.counter.lockScreenLink} — {boundTerminal.terminalName}
+                      </span>
+                    </Link>
+                  </div>
+                ) : null}
               </form>
             </CardContent>
           </Card>

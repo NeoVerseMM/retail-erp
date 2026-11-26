@@ -22,10 +22,19 @@ export type ThemePreference = UserPreferences["themeMode"];
 export type AppLocale = UserPreferences["locale"];
 export type TableDensity = UserPreferences["tableDensity"];
 
+export interface PinLoginInput {
+  readonly domainCode: string;
+  readonly terminalId: string;
+  readonly deviceToken: string;
+  readonly membershipId: string;
+  readonly pin: string;
+}
+
 interface AuthContextValue {
   readonly session: AuthSession | null;
   readonly isLoading: boolean;
   readonly login: (domainCode: string, email: string, password: string) => Promise<AuthSession>;
+  readonly loginWithPin: (input: PinLoginInput) => Promise<AuthSession>;
   readonly applyRotatedSession: (nextSession: AuthSession) => void;
   readonly applySessionPreferences: (preferences: UserPreferences) => void;
   readonly applyTenantProfile: (profile: TenantProfilePatch) => void;
@@ -129,6 +138,28 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     [applyRotatedSession],
   );
 
+  const loginWithPin = useCallback(
+    async (input: PinLoginInput): Promise<AuthSession> => {
+      const { data, error } = await apiClient.POST("/api/v1/auth/staff/pin-login", {
+        body: {
+          domainCode: input.domainCode.trim().toUpperCase(),
+          terminalId: input.terminalId.trim(),
+          deviceToken: input.deviceToken.trim(),
+          membershipId: input.membershipId,
+          pin: input.pin,
+        },
+      });
+
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Invalid counter PIN."));
+      }
+
+      applyRotatedSession(data);
+      return data;
+    },
+    [applyRotatedSession],
+  );
+
   const logout = useCallback(async (): Promise<void> => {
     invalidateBootstrapSession();
     try {
@@ -158,6 +189,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         session,
         isLoading,
         login,
+        loginWithPin,
         applyRotatedSession,
         applySessionPreferences,
         applyTenantProfile,

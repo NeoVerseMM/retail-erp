@@ -13,11 +13,15 @@ import {
 import type { components } from "@retail-erp/api-client";
 import {
   ArchiveRestore,
+  ArrowLeftRight,
+  Banknote,
   Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
+  Clock,
   CreditCard,
+  KeyRound,
   Minus,
   PauseCircle,
   Plus,
@@ -25,6 +29,7 @@ import {
   Smartphone,
   Trash2,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   useEffect,
   useLayoutEffect,
@@ -47,6 +52,10 @@ import { PosCartSheet } from "@/components/ui/pos-cart-sheet";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
+import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
+import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
+import { validatePosPinInput } from "@/features/cash/cash-helpers";
 import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
@@ -64,8 +73,14 @@ import {
   formatMoneyDisplay,
   formatQuantityDisplay,
 } from "@/lib/money";
+import {
+  getBoundTerminalServerSnapshot,
+  readBoundTerminal,
+  subscribeBoundTerminal,
+} from "@/lib/pos-terminal-storage";
 import { BRANCH_QUERY_KEYS } from "@/lib/query-keys";
 import { useAuth } from "@/providers/auth-provider";
+import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
 
 type CalculatePreview = components["schemas"]["CalculateSalesCartResponseDto"];
@@ -125,17 +140,26 @@ function getTwoPaneServerSnapshot(): boolean {
 }
 
 export default function PosPage() {
-  const { session, hasPermission } = useAuth();
+  const router = useRouter();
+  const { session, hasPermission, logout } = useAuth();
   const { t, localizeStatus, formatBilingualName } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
   const canCreateSale = hasPermission("sales.create");
+  const canOperateCashSession = hasPermission("cash.session.operate");
   const canReadBranches = hasPermission("branches.read");
   const canReadCustomers = hasPermission("customers.read");
   const canReadProducts = hasPermission("products.read");
   const canReadInventory = hasPermission("inventory.read");
   const canReadSales = hasPermission("sales.read");
+
+  const posPinActive = isPosPinSession(session);
+  const boundTerminal = useSyncExternalStore(
+    subscribeBoundTerminal,
+    readBoundTerminal,
+    getBoundTerminalServerSnapshot,
+  );
 
   const isTwoPane = useSyncExternalStore(
     subscribeTwoPaneMedia,
@@ -179,12 +203,22 @@ export default function PosPage() {
   const [calculatedInputKey, setCalculatedInputKey] = useState<string | null>(null);
   const [isAutoCalculating, setIsAutoCalculating] = useState(false);
   const [overrideModalOpen, setOverrideModalOpen] = useState(false);
+  const [overrideAuthMode, setOverrideAuthMode] = useState<"PIN" | "PASSWORD">(() =>
+    posPinActive ? "PIN" : "PASSWORD",
+  );
   const [overrideReason, setOverrideReason] = useState("");
   const [approverEmail, setApproverEmail] = useState("");
   const [approverPassword, setApproverPassword] = useState("");
+  const [approverMembershipId, setApproverMembershipId] = useState("");
+  const [approverPin, setApproverPin] = useState("");
   const [overrideToken, setOverrideToken] = useState<string | null>(null);
   const [overrideHash, setOverrideHash] = useState<string | null>(null);
   const [overrideApprovedBy, setOverrideApprovedBy] = useState<string | null>(null);
+
+  const [openCashDialog, setOpenCashDialog] = useState(false);
+  const [closeCashDialog, setCloseCashDialog] = useState(false);
+  const [movementCashDialog, setMovementCashDialog] = useState(false);
+  const [isSwitchingStaff, setIsSwitchingStaff] = useState(false);
 
   const [printReceiptId, setPrintReceiptId] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -299,6 +333,42 @@ export default function PosPage() {
     () => (branchesQuery.data ?? []).filter((b) => b.isActive),
     [branchesQuery.data],
   );
+  const defaultBranchId =
+    session?.branchId ?? branches.find((b) => b.isDefault)?.id ?? branches[0]?.id ?? "";
+  const effectiveBranchId = branchId || defaultBranchId;
+
+  const currentCashSessionQuery = useQuery({
+    queryKey: ["cashier-session-current", effectiveBranchId, session?.cashDrawerId ?? null],
+    enabled: canCreateSale && Boolean(effectiveBranchId),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/cashier-sessions/current", {
+        params: {
+          query: {
+            branchId: effectiveBranchId,
+            ...(session?.cashDrawerId ? { cashDrawerId: session.cashDrawerId } : {}),
+          },
+        },
+      });
+      if (error || !data) {
+        return null;
+      }
+      return data;
+    },
+  });
+
+  const discountApproversQuery = useQuery({
+    queryKey: ["approval-approvers", effectiveBranchId, "DISCOUNT_OVERRIDE"],
+    enabled: overrideModalOpen && Boolean(effectiveBranchId),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/approvals/approvers", {
+        params: { query: { branchId: effectiveBranchId, action: "DISCOUNT_OVERRIDE" } },
+      });
+      if (error || !data) {
+        return [];
+      }
+      return data;
+    },
+  });
   const customers = useMemo(() => customersQuery.data ?? [], [customersQuery.data]);
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
   const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
@@ -343,9 +413,6 @@ export default function PosPage() {
     });
   }, [catalogSearch, products, selectedCategoryId]);
 
-  const defaultBranchId =
-    session?.branchId ?? branches.find((b) => b.isDefault)?.id ?? branches[0]?.id ?? "";
-  const effectiveBranchId = branchId || defaultBranchId;
   const showBranchSelector = hasMultipleBranches(branches);
 
   const walkInCustomer = customers.find((c) => c.isWalkIn);
@@ -635,6 +702,16 @@ export default function PosPage() {
       if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
         throw new Error("Complete cart lines before requesting override.");
       }
+      const chosenApproverId =
+        approverMembershipId || discountApproversQuery.data?.[0]?.membershipId || "";
+      if (overrideAuthMode === "PIN") {
+        if (!chosenApproverId) {
+          throw new Error("Select a manager with a Counter POS PIN.");
+        }
+        if (!validatePosPinInput(approverPin)) {
+          throw new Error("Enter a 4 to 8 digit Manager POS PIN.");
+        }
+      }
       const { data, error } = await apiClient.POST("/api/v1/sales/discount-overrides", {
         body: {
           branchId: effectiveBranchId,
@@ -643,8 +720,15 @@ export default function PosPage() {
           invoiceDiscount: normalizedDiscount,
           items: normalizedLines,
           reason: overrideReason.trim(),
-          ...(approverEmail.trim() ? { approverEmail: approverEmail.trim() } : {}),
-          ...(approverPassword ? { approverPassword } : {}),
+          ...(overrideAuthMode === "PIN"
+            ? {
+                approverMembershipId: chosenApproverId,
+                approverPin,
+              }
+            : {
+                ...(approverEmail.trim() ? { approverEmail: approverEmail.trim() } : {}),
+                ...(approverPassword ? { approverPassword } : {}),
+              }),
         },
       });
       if (error || !data) {
@@ -658,12 +742,14 @@ export default function PosPage() {
       setOverrideApprovedBy(data.approvedByName);
       setOverrideModalOpen(false);
       setApproverPassword("");
+      setApproverPin("");
       setFeedbackError(null);
       const message = `Discount override authorized by ${data.approvedByName}.`;
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
     },
     onError: (err) => {
+      setApproverPin("");
       setFeedbackError(err instanceof Error ? err.message : "Override failed.");
     },
   });
@@ -810,6 +896,8 @@ export default function PosPage() {
       void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory-movements"] });
       void queryClient.invalidateQueries({ queryKey: ["pos-branch-stock"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -1693,25 +1781,27 @@ export default function PosPage() {
                 data-testid="pos-payment-method-chips"
                 className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:gap-1"
               >
-                {(["CASH", "BANK_TRANSFER", "CARD", "CREDIT_NOTE"] as const).map((method) => {
-                  const active = activeTargetMethod === method;
-                  return (
-                    <button
-                      key={method}
-                      type="button"
-                      data-testid={`pos-chip-${method}`}
-                      aria-pressed={active}
-                      onClick={() => handleSelectQuickPayChip(method)}
-                      className={`min-h-[38px] rounded-[var(--radius-pill)] border px-2.5 py-1 text-xs leading-snug font-semibold transition-colors sm:min-h-[28px] sm:px-2 sm:py-0.5 sm:text-[11px] ${
-                        active
-                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {t.pos.quickPayChips[method]}
-                    </button>
-                  );
-                })}
+                {(["CASH", "MMQR", "KPAY", "BANK_TRANSFER", "CARD", "CREDIT_NOTE"] as const).map(
+                  (method) => {
+                    const active = activeTargetMethod === method;
+                    return (
+                      <button
+                        key={method}
+                        type="button"
+                        data-testid={`pos-chip-${method}`}
+                        aria-pressed={active}
+                        onClick={() => handleSelectQuickPayChip(method)}
+                        className={`min-h-[38px] rounded-[var(--radius-pill)] border px-2.5 py-1 text-xs leading-snug font-semibold transition-colors sm:min-h-[28px] sm:px-2 sm:py-0.5 sm:text-[11px] ${
+                          active
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {t.pos.quickPayChips[method]}
+                      </button>
+                    );
+                  },
+                )}
               </div>
 
               <Button
@@ -2038,6 +2128,102 @@ export default function PosPage() {
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
+
+      {/* Compact Counter Session & Cashier Switch Bar */}
+      {(() => {
+        const activeCashSession = currentCashSessionQuery.data?.session ?? null;
+        const pendingHandover = currentCashSessionQuery.data?.pendingHandover ?? null;
+        return (
+          <section
+            aria-label="Counter Cashier Session"
+            data-testid="pos-cash-session-banner"
+            className="erp-surface-card flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] px-3 py-2 text-xs sm:px-3.5"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <Banknote
+                className="size-4 shrink-0 text-[var(--accent-interactive)]"
+                aria-hidden="true"
+              />
+              <span className="font-semibold text-[var(--text-primary)]">
+                {session?.user.fullName ?? "Cashier"}
+              </span>
+              {posPinActive ? <StatusBadge status="POS_PIN" label={t.counter.posPinBadge} /> : null}
+
+              {activeCashSession ? (
+                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--status-success-fg)]">
+                  {activeCashSession.sessionNumber} · {activeCashSession.cashDrawerName}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)]">
+                  {pendingHandover
+                    ? `${t.cash.pendingHandoverTitle} (${pendingHandover.sessionNumber})`
+                    : "Cash drawer closed — open session before cash sales or refunds"}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeCashSession && canOperateCashSession ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="pos-cash-movement-trigger"
+                    onClick={() => setMovementCashDialog(true)}
+                    className="h-8 gap-1 px-2.5 text-xs"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    <span>{t.cash.cashMovementButton}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="pos-cash-close-trigger"
+                    onClick={() => setCloseCashDialog(true)}
+                    className="h-8 gap-1 px-2.5 text-xs"
+                  >
+                    <Clock className="size-3.5" aria-hidden="true" />
+                    <span>{t.cash.closeHandoverButton}</span>
+                  </Button>
+                </>
+              ) : canOperateCashSession ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  data-testid="pos-cash-open-trigger"
+                  onClick={() => setOpenCashDialog(true)}
+                  className="h-8 gap-1 px-2.5 text-xs"
+                >
+                  <Banknote className="size-3.5" aria-hidden="true" />
+                  <span>{t.cash.openSessionButton}</span>
+                </Button>
+              ) : null}
+
+              {posPinActive || boundTerminal ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isSwitchingStaff}
+                  data-testid="pos-switch-staff-button"
+                  onClick={() => {
+                    setIsSwitchingStaff(true);
+                    void logout().finally(() => {
+                      router.replace("/counter");
+                    });
+                  }}
+                  className="h-8 gap-1 px-2.5 text-xs font-semibold text-[var(--accent-interactive)]"
+                >
+                  <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+                  <span>{t.counter.switchStaffButton}</span>
+                </Button>
+              ) : null}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Unified Top Terminal Context Strip: compact 2-col on mobile when branch selector shown */}
       <section
@@ -2464,7 +2650,7 @@ export default function PosPage() {
         open={overrideModalOpen}
         onClose={() => setOverrideModalOpen(false)}
         title="Manager Discount Override"
-        description="Provide a business reason and manager/owner authorization to permit this discount."
+        description="Provide a business reason and authorize with a Manager POS PIN or Email & Password."
       >
         <form
           className="space-y-3"
@@ -2473,6 +2659,38 @@ export default function PosPage() {
             overrideMutation.mutate();
           }}
         >
+          <div
+            role="group"
+            aria-label="Authorization method"
+            className="erp-segmented grid grid-cols-2 gap-1"
+          >
+            <button
+              type="button"
+              aria-pressed={overrideAuthMode === "PIN"}
+              onClick={() => setOverrideAuthMode("PIN")}
+              className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
+                overrideAuthMode === "PIN"
+                  ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <KeyRound className="size-3.5" aria-hidden="true" />
+              <span>Manager PIN</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={overrideAuthMode === "PASSWORD"}
+              onClick={() => setOverrideAuthMode("PASSWORD")}
+              className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
+                overrideAuthMode === "PASSWORD"
+                  ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <span>Email &amp; Password</span>
+            </button>
+          </div>
+
           <div className="space-y-1">
             <Label htmlFor="override-reason">Override reason</Label>
             <Input
@@ -2483,26 +2701,76 @@ export default function PosPage() {
               required
             />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="approver-email">Manager email</Label>
-            <Input
-              id="approver-email"
-              type="email"
-              value={approverEmail}
-              onChange={(event) => setApproverEmail(event.target.value)}
-              placeholder="owner@duwun-star.local (leave blank for self-override if permitted)"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="approver-password">Manager password</Label>
-            <Input
-              id="approver-password"
-              type="password"
-              value={approverPassword}
-              onChange={(event) => setApproverPassword(event.target.value)}
-              placeholder="Manager password"
-            />
-          </div>
+
+          {overrideAuthMode === "PIN" ? (
+            <>
+              {(discountApproversQuery.data ?? []).length === 0 &&
+              !discountApproversQuery.isLoading ? (
+                <Alert variant="destructive">
+                  <AlertTitle>{t.cash.managerApprovalTitle}</AlertTitle>
+                  <AlertDescription>{t.cash.noEligibleApproversWarning}</AlertDescription>
+                </Alert>
+              ) : null}
+              <div className="space-y-1">
+                <Label htmlFor="override-approver-select">{t.cash.managerSelectLabel}</Label>
+                <Select
+                  id="override-approver-select"
+                  value={
+                    approverMembershipId || discountApproversQuery.data?.[0]?.membershipId || ""
+                  }
+                  onChange={(event) => setApproverMembershipId(event.target.value)}
+                >
+                  {(discountApproversQuery.data ?? []).map((approver) => (
+                    <option key={approver.membershipId} value={approver.membershipId}>
+                      {approver.displayName}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="override-approver-pin">{t.cash.managerPinLabel}</Label>
+                <Input
+                  id="override-approver-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  minLength={4}
+                  maxLength={8}
+                  value={approverPin}
+                  onChange={(event) =>
+                    setApproverPin(event.target.value.replace(/\D/g, "").slice(0, 8))
+                  }
+                  placeholder="4–8 digits"
+                  className="font-mono"
+                  required
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="approver-email">Manager email</Label>
+                <Input
+                  id="approver-email"
+                  type="email"
+                  value={approverEmail}
+                  onChange={(event) => setApproverEmail(event.target.value)}
+                  placeholder="owner@duwun-star.local (leave blank for self-override if permitted)"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="approver-password">Manager password</Label>
+                <Input
+                  id="approver-password"
+                  type="password"
+                  value={approverPassword}
+                  onChange={(event) => setApproverPassword(event.target.value)}
+                  placeholder="Manager password"
+                />
+              </div>
+            </>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setOverrideModalOpen(false)}>
               {t.common.cancel}
@@ -2513,6 +2781,51 @@ export default function PosPage() {
           </div>
         </form>
       </ModalDialog>
+
+      <CashSessionOpenDialog
+        open={openCashDialog}
+        branchId={effectiveBranchId}
+        fixedDrawerId={session?.cashDrawerId ?? null}
+        initialPendingHandover={currentCashSessionQuery.data?.pendingHandover ?? null}
+        onClose={() => setOpenCashDialog(false)}
+        onOpened={(opened) => {
+          setOpenCashDialog(false);
+          pushToast({
+            title: `Opened cash session ${opened.sessionNumber}.`,
+            variant: "success",
+          });
+          void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+          void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
+        }}
+      />
+
+      <CashSessionCloseDialog
+        open={closeCashDialog}
+        sessionId={currentCashSessionQuery.data?.session?.id ?? null}
+        onClose={() => setCloseCashDialog(false)}
+        onClosed={(closed) => {
+          setCloseCashDialog(false);
+          pushToast({
+            title: `Closed cash session ${closed.sessionNumber}.`,
+            variant: "success",
+          });
+          void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+          void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
+        }}
+      />
+
+      <CashMovementDialog
+        open={movementCashDialog}
+        sessionId={currentCashSessionQuery.data?.session?.id ?? null}
+        branchId={effectiveBranchId}
+        onClose={() => setMovementCashDialog(false)}
+        onRecorded={() => {
+          setMovementCashDialog(false);
+          pushToast({ title: "Cash drawer movement recorded.", variant: "success" });
+          void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+          void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
+        }}
+      />
 
       <ReceiptPrintDialog
         receiptId={printReceiptId}

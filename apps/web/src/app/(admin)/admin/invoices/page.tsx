@@ -22,6 +22,8 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { computeSalesReturnItemsHashBrowser } from "@/features/cash/cash-helpers";
+import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -36,6 +38,7 @@ import { useToast } from "@/providers/toast-provider";
 
 type InvoiceDetail = components["schemas"]["InvoiceDetailDto"];
 type InvoiceStatusFilter = "" | "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
+type RefundPayMethod = "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "OTHER";
 
 const STATUS_CHIP_OPTIONS: readonly {
   readonly value: InvoiceStatusFilter;
@@ -66,6 +69,7 @@ export default function InvoicesPage() {
   const canCreateSale = hasPermission("sales.create");
   const canFinalize = hasPermission("invoices.finalize");
   const canVoid = hasPermission("invoices.void");
+  const canRequestVoidOrReturn = canVoid || canCreateSale || hasPermission("cash.session.operate");
   const canReadBranches = hasPermission("branches.read");
   const canReadCustomers = hasPermission("customers.read");
   const canReadProducts = hasPermission("products.read");
@@ -91,6 +95,7 @@ export default function InvoicesPage() {
   // Void dialog
   const [voidTarget, setVoidTarget] = useState<InvoiceDetail | null>(null);
   const [voidReason, setVoidReason] = useState("");
+  const [voidApprovalOpen, setVoidApprovalOpen] = useState(false);
 
   // Sales return dialog
   const [returnTarget, setReturnTarget] = useState<InvoiceDetail | null>(null);
@@ -98,7 +103,14 @@ export default function InvoicesPage() {
   const [returnSettlementType, setReturnSettlementType] = useState<"CREDIT_NOTE" | "CASH_REFUND">(
     "CREDIT_NOTE",
   );
+  const [refundPaymentMethod, setRefundPaymentMethod] = useState<RefundPayMethod>("CASH");
   const [returnQtyByItem, setReturnQtyByItem] = useState<Record<string, string>>({});
+  const [returnApprovalState, setReturnApprovalState] = useState<{
+    readonly invoiceId: string;
+    readonly branchId: string;
+    readonly itemsHash: string;
+    readonly items: ReadonlyArray<{ readonly invoiceItemId: string; readonly quantity: string }>;
+  } | null>(null);
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
@@ -282,14 +294,17 @@ export default function InvoicesPage() {
   });
 
   const voidMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (approvalToken?: string) => {
       if (!voidTarget) {
         throw new Error("No invoice selected to void.");
       }
       const { data, error } = await apiClient.POST("/api/v1/invoices/{id}/void", {
         params: {
           path: { id: voidTarget.id },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: {
+            "Idempotency-Key": generateSafeUuid(),
+            ...(approvalToken ? { "x-approval-token": approvalToken } : {}),
+          },
         },
         body: { reason: voidReason.trim() },
       });
@@ -301,6 +316,7 @@ export default function InvoicesPage() {
     onSuccess: (voided) => {
       setVoidTarget(null);
       setVoidReason("");
+      setVoidApprovalOpen(false);
       setFeedbackError(null);
       const message = `Voided invoice ${voided.invoiceNumber ?? voided.id} and restocked items.`;
       setFeedbackSuccess(message);
@@ -316,31 +332,42 @@ export default function InvoicesPage() {
   });
 
   const createReturnMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (input?: {
+      readonly approvalToken?: string;
+      readonly items?: ReadonlyArray<{ readonly invoiceItemId: string; readonly quantity: string }>;
+    }) => {
       if (!returnTarget) {
         throw new Error("Select an invoice for sales return.");
       }
-      const items = returnTarget.items
-        .map((item) => {
-          const qty = returnQtyByItem[item.id]?.trim();
-          if (!qty || compareDecimal(qty, "0") <= 0) {
-            return null;
-          }
-          return { invoiceItemId: item.id, quantity: qty };
-        })
-        .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+      const items =
+        input?.items ??
+        returnTarget.items
+          .map((item) => {
+            const qty = returnQtyByItem[item.id]?.trim();
+            if (!qty || compareDecimal(qty, "0") <= 0) {
+              return null;
+            }
+            return { invoiceItemId: item.id, quantity: qty };
+          })
+          .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
       if (items.length === 0) {
         throw new Error("Specify return quantity for at least one line item.");
       }
 
       const { data, error } = await apiClient.POST("/api/v1/sales-returns", {
-        params: { header: { "Idempotency-Key": generateSafeUuid() } },
+        params: {
+          header: {
+            "Idempotency-Key": generateSafeUuid(),
+            ...(input?.approvalToken ? { "x-approval-token": input.approvalToken } : {}),
+          },
+        },
         body: {
           invoiceId: returnTarget.id,
           reason: returnReason.trim(),
           settlementType: returnSettlementType,
-          items,
+          ...(returnSettlementType === "CASH_REFUND" ? { refundPaymentMethod } : {}),
+          items: [...items],
         },
       });
       if (error || !data) {
@@ -352,6 +379,8 @@ export default function InvoicesPage() {
       setReturnTarget(null);
       setReturnReason("");
       setReturnQtyByItem({});
+      setRefundPaymentMethod("CASH");
+      setReturnApprovalState(null);
       setFeedbackError(null);
       const message = `Issued sales return ${ret.returnNumber} (${formatMoneyDisplay(
         ret.totalRefundAmount,
@@ -365,11 +394,67 @@ export default function InvoicesPage() {
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
       void queryClient.invalidateQueries({ queryKey: ["inventory-movements"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
       setFeedbackError(err instanceof Error ? err.message : "Return failed.");
     },
   });
+
+  async function handleVoidSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (!voidTarget) {
+      return;
+    }
+    if (!canVoid) {
+      if (voidReason.trim().length < 3) {
+        setFeedbackError("Void reason must be at least 3 characters.");
+        return;
+      }
+      setVoidApprovalOpen(true);
+      return;
+    }
+    voidMutation.mutate(undefined);
+  }
+
+  async function handleReturnSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (!returnTarget) {
+      return;
+    }
+    const items = returnTarget.items
+      .map((item) => {
+        const qty = returnQtyByItem[item.id]?.trim();
+        if (!qty || compareDecimal(qty, "0") <= 0) {
+          return null;
+        }
+        return { invoiceItemId: item.id, quantity: qty };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+    if (items.length === 0) {
+      setFeedbackError("Specify return quantity for at least one line item.");
+      return;
+    }
+
+    if (!canVoid) {
+      if (returnReason.trim().length < 3) {
+        setFeedbackError("Return reason must be at least 3 characters.");
+        return;
+      }
+      const itemsHash = await computeSalesReturnItemsHashBrowser(items);
+      setReturnApprovalState({
+        invoiceId: returnTarget.id,
+        branchId: returnTarget.branchId,
+        itemsHash,
+        items,
+      });
+      return;
+    }
+
+    createReturnMutation.mutate({ items });
+  }
 
   if (!canRead) {
     return <PermissionDeniedAlert permission="invoices.read" />;
@@ -901,7 +986,7 @@ export default function InvoicesPage() {
                 {selectedDetail.status === "FINALIZED" &&
                 compareDecimal(selectedDetail.paidTotal, "0") === 0 &&
                 compareDecimal(selectedDetail.returnedTotal, "0") === 0 &&
-                canVoid ? (
+                canRequestVoidOrReturn ? (
                   <Button
                     type="button"
                     size="sm"
@@ -912,7 +997,7 @@ export default function InvoicesPage() {
                   </Button>
                 ) : null}
 
-                {selectedDetail.status === "FINALIZED" && canVoid ? (
+                {selectedDetail.status === "FINALIZED" && canRequestVoidOrReturn ? (
                   <Button
                     type="button"
                     size="sm"
@@ -920,6 +1005,7 @@ export default function InvoicesPage() {
                     onClick={() => {
                       setReturnTarget(selectedDetail);
                       setReturnQtyByItem({});
+                      setRefundPaymentMethod("CASH");
                     }}
                   >
                     Issue Sales Return
@@ -1034,15 +1120,13 @@ export default function InvoicesPage() {
         open={Boolean(voidTarget)}
         onClose={() => setVoidTarget(null)}
         title={`Void Invoice ${voidTarget?.invoiceNumber ?? ""}`}
-        description="Voiding reverses immutable inventory movements and requires a reason."
+        description={
+          canVoid
+            ? "Voiding reverses immutable inventory movements and requires a reason."
+            : "Voiding requires a reason and Manager POS PIN authorization."
+        }
       >
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            voidMutation.mutate();
-          }}
-        >
+        <form className="space-y-4" onSubmit={(event) => void handleVoidSubmit(event)}>
           <div className="space-y-1.5">
             <Label htmlFor="void-inv-reason">Void reason</Label>
             <Input
@@ -1051,6 +1135,7 @@ export default function InvoicesPage() {
               onChange={(event) => setVoidReason(event.target.value)}
               placeholder="Customer cancelled order before dispatch"
               required
+              minLength={3}
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -1058,7 +1143,11 @@ export default function InvoicesPage() {
               {t.common.cancel}
             </Button>
             <Button type="submit" variant="destructive" disabled={voidMutation.isPending}>
-              {voidMutation.isPending ? "Voiding..." : "Confirm Void"}
+              {voidMutation.isPending
+                ? "Voiding..."
+                : canVoid
+                  ? "Confirm Void"
+                  : "Authorize & Void"}
             </Button>
           </div>
         </form>
@@ -1072,13 +1161,7 @@ export default function InvoicesPage() {
         description="Restock returned quantities and apply CREDIT_NOTE or CASH_REFUND settlement."
       >
         {returnTarget ? (
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              createReturnMutation.mutate();
-            }}
-          >
+          <form className="space-y-4" onSubmit={(event) => void handleReturnSubmit(event)}>
             <div className="space-y-2">
               {returnTarget.items.map((item) => (
                 <div
@@ -1124,9 +1207,33 @@ export default function InvoicesPage() {
                 }
               >
                 <option value="CREDIT_NOTE">Issue Store Credit Note (CREDIT_NOTE)</option>
-                <option value="CASH_REFUND">Cash Refund (CASH_REFUND)</option>
+                <option value="CASH_REFUND">Cash / Wallet Refund (CASH_REFUND)</option>
               </Select>
             </div>
+
+            {returnSettlementType === "CASH_REFUND" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="ret-refund-method">Refund payment method</Label>
+                <Select
+                  id="ret-refund-method"
+                  value={refundPaymentMethod}
+                  onChange={(event) =>
+                    setRefundPaymentMethod(event.target.value as RefundPayMethod)
+                  }
+                >
+                  <option value="CASH">{localizeStatus("CASH")}</option>
+                  <option value="MMQR">{localizeStatus("MMQR")}</option>
+                  <option value="KPAY">{localizeStatus("KPAY")}</option>
+                  <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
+                  <option value="OTHER">{localizeStatus("OTHER")}</option>
+                </Select>
+                {refundPaymentMethod === "CASH" ? (
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Cash refund requires an open cashier session and is deducted from your drawer.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="space-y-1.5">
               <Label htmlFor="ret-reason">Return reason</Label>
@@ -1136,6 +1243,7 @@ export default function InvoicesPage() {
                 onChange={(event) => setReturnReason(event.target.value)}
                 placeholder="Damaged in transit"
                 required
+                minLength={3}
               />
             </div>
 
@@ -1144,12 +1252,55 @@ export default function InvoicesPage() {
                 {t.common.cancel}
               </Button>
               <Button type="submit" disabled={createReturnMutation.isPending}>
-                {createReturnMutation.isPending ? "Recording Return..." : "Submit Sales Return"}
+                {createReturnMutation.isPending
+                  ? "Recording Return..."
+                  : canVoid
+                    ? "Submit Sales Return"
+                    : "Authorize & Submit Return"}
               </Button>
             </div>
           </form>
         ) : null}
       </ModalDialog>
+
+      {/* Sibling Manager Approval Modals */}
+      {voidTarget ? (
+        <ManagerApprovalModal
+          open={voidApprovalOpen}
+          onClose={() => setVoidApprovalOpen(false)}
+          action="SALE_VOID"
+          branchId={voidTarget.branchId}
+          binding={{ invoiceId: voidTarget.id }}
+          description={`Authorize voiding invoice ${voidTarget.invoiceNumber ?? voidTarget.id}.`}
+          defaultReason={voidReason}
+          onApproved={(approval) => {
+            voidMutation.mutate(approval.approvalToken);
+          }}
+        />
+      ) : null}
+
+      {returnApprovalState ? (
+        <ManagerApprovalModal
+          open={Boolean(returnApprovalState)}
+          onClose={() => setReturnApprovalState(null)}
+          action="SALES_RETURN"
+          branchId={returnApprovalState.branchId}
+          binding={{
+            invoiceId: returnApprovalState.invoiceId,
+            itemsHash: returnApprovalState.itemsHash,
+          }}
+          description={`Authorize sales return for invoice ${returnTarget?.invoiceNumber ?? returnApprovalState.invoiceId}.`}
+          defaultReason={returnReason}
+          onApproved={(approval) => {
+            const approvedItems = returnApprovalState.items;
+            setReturnApprovalState(null);
+            createReturnMutation.mutate({
+              approvalToken: approval.approvalToken,
+              items: approvedItems,
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

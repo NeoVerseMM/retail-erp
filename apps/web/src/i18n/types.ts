@@ -1,6 +1,7 @@
 export type ModuleKey =
   | "dashboard"
   | "pos"
+  | "cash"
   | "invoices"
   | "payments"
   | "catalog"
@@ -145,6 +146,17 @@ export interface ErpDictionary {
     readonly passwordChangedBase: string;
     readonly quickPreferencesTitle: string;
     readonly quickPreferencesDesc: string;
+    readonly posPinCardTitle: string;
+    readonly posPinCardDesc: string;
+    readonly posPinRequiresPasswordNotice: string;
+    readonly posPinLabel: string;
+    readonly posPinConfirmLabel: string;
+    readonly posPinHint: string;
+    readonly posPinSaveButton: string;
+    readonly posPinSaving: string;
+    readonly posPinSavedNotice: string;
+    readonly posPinInvalidError: string;
+    readonly posPinMismatchError: string;
   };
   readonly shopProfile: {
     readonly cardTitle: string;
@@ -366,6 +378,8 @@ export interface ErpDictionary {
     readonly quickPayLabel: string;
     readonly quickPayChips: {
       readonly CASH: string;
+      readonly MMQR: string;
+      readonly KPAY: string;
       readonly BANK_TRANSFER: string;
       readonly CARD: string;
       readonly CREDIT_NOTE: string;
@@ -422,6 +436,88 @@ export interface ErpDictionary {
   readonly emptyStates: {
     readonly noRecords: string;
     readonly tryDifferentFilter: string;
+  };
+  readonly counter: {
+    readonly badgeLabel: string;
+    readonly title: string;
+    readonly subtitle: string;
+    readonly switchStaffButton: string;
+    readonly lockScreenLink: string;
+    readonly notBoundTitle: string;
+    readonly notBoundDesc: string;
+    readonly goAdminBindButton: string;
+    readonly manualBindTitle: string;
+    readonly manualBindToggle: string;
+    readonly verifyBindButton: string;
+    readonly verifyingTerminal: string;
+    readonly unbindButton: string;
+    readonly unbindConfirmTitle: string;
+    readonly unbindConfirmDesc: string;
+    readonly unbindConfirmAction: string;
+    readonly staleTerminalErrorTitle: string;
+    readonly clearStaleBinding: string;
+    readonly refreshRoster: string;
+    readonly staffRosterTitle: string;
+    readonly staffRosterEmpty: string;
+    readonly pinPadTitle: string;
+    readonly selectedStaffLabel: string;
+    readonly selectStaffHint: string;
+    readonly pinDigitsPlaceholder: string;
+    readonly clearPin: string;
+    readonly backspacePin: string;
+    readonly unlockCounterButton: string;
+    readonly unlockingCounter: string;
+    readonly ownerPasswordSignIn: string;
+    readonly terminalRevokedBanner: string;
+    readonly posPinBadge: string;
+  };
+  readonly cash: {
+    readonly tabMySession: string;
+    readonly tabSessionsReview: string;
+    readonly tabCounterSetup: string;
+    readonly openSessionButton: string;
+    readonly closeHandoverButton: string;
+    readonly cashMovementButton: string;
+    readonly openPosButton: string;
+    readonly noOpenSessionTitle: string;
+    readonly noOpenSessionDesc: string;
+    readonly openingFloatLabel: string;
+    readonly openingFloatHelper: string;
+    readonly expectedCashLabel: string;
+    readonly actualCashLabel: string;
+    readonly varianceLabel: string;
+    readonly cashInOutLabel: string;
+    readonly nonCashTotalLabel: string;
+    readonly nonCashBreakdownTitle: string;
+    readonly nonCashNote: string;
+    readonly movementsTitle: string;
+    readonly countsHistoryTitle: string;
+    readonly pendingHandoverTitle: string;
+    readonly pendingHandoverDesc: string;
+    readonly handoverNoteLabel: string;
+    readonly handoverNoteHint: string;
+    readonly closeReasonLabel: string;
+    readonly handoverOptionTitle: string;
+    readonly handoverOptionDesc: string;
+    readonly endOfDayOptionTitle: string;
+    readonly endOfDayOptionDesc: string;
+    readonly varianceReasonLabel: string;
+    readonly varianceReasonRequiredHint: string;
+    readonly varianceBalanced: string;
+    readonly varianceShort: string;
+    readonly varianceOver: string;
+    readonly reviewApproveButton: string;
+    readonly reviewNotesLabel: string;
+    readonly selfReviewBlockedHint: string;
+    readonly correctionButton: string;
+    readonly correctionReasonLabel: string;
+    readonly managerApprovalTitle: string;
+    readonly managerSelectLabel: string;
+    readonly managerPinLabel: string;
+    readonly approvalReasonLabel: string;
+    readonly authorizeButton: string;
+    readonly noEligibleApproversWarning: string;
+    readonly passwordSessionRequiredBanner: string;
   };
   readonly staffPermissions: {
     readonly tablistLabel: string;

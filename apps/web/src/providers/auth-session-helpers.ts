@@ -25,6 +25,12 @@ const ADMIN_MANAGEMENT_PERMISSIONS: readonly string[] = [
   "audit_logs.read",
 ];
 
+export function isPosPinSession(
+  session: Pick<AuthSession, "sessionKind"> | null | undefined,
+): boolean {
+  return session?.sessionKind === "POS_PIN";
+}
+
 export function hasAdminManagementAccess(permissions: readonly string[]): boolean {
   return ADMIN_MANAGEMENT_PERMISSIONS.some((code) => permissions.includes(code));
 }

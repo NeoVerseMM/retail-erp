@@ -494,6 +494,37 @@ export class CashierSessionDto {
   readonly version!: number;
 }
 
+export class PendingHandoverDto {
+  @ApiProperty({ format: "uuid" })
+  readonly sessionId!: string;
+
+  @ApiProperty({ example: "CSH-MAIN-20261126-0001" })
+  readonly sessionNumber!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly cashDrawerId!: string;
+
+  @ApiProperty({ example: "MAIN-DRAWER" })
+  readonly cashDrawerCode!: string;
+
+  @ApiProperty({ example: "Main Counter Cash Drawer" })
+  readonly cashDrawerName!: string;
+
+  @ApiProperty({ example: "Senior Cashier" })
+  readonly cashierName!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly closedAt!: string;
+}
+
+export class CurrentCashierSessionResponseDto {
+  @ApiPropertyOptional({ type: CashierSessionDto, nullable: true })
+  readonly session!: CashierSessionDto | null;
+
+  @ApiPropertyOptional({ type: PendingHandoverDto, nullable: true })
+  readonly pendingHandover!: PendingHandoverDto | null;
+}
+
 export class PaginatedCashierSessionsResponseDto {
   @ApiProperty({ type: [CashierSessionDto] })
   readonly data!: CashierSessionDto[];
@@ -641,6 +672,31 @@ export class CreateManagerApprovalDto {
   @MinLength(3)
   @MaxLength(500)
   readonly reason!: string;
+}
+
+export const APPROVER_FILTER_ACTIONS = [...APPROVAL_ACTIONS, "DISCOUNT_OVERRIDE"] as const;
+export type ApproverFilterAction = (typeof APPROVER_FILTER_ACTIONS)[number];
+
+export class ListApproversQueryDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly branchId!: string;
+
+  @ApiPropertyOptional({ enum: APPROVER_FILTER_ACTIONS })
+  @IsOptional()
+  @IsIn(APPROVER_FILTER_ACTIONS)
+  readonly action?: ApproverFilterAction;
+}
+
+export class ApproverOptionDto {
+  @ApiProperty({ format: "uuid" })
+  readonly membershipId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly userId!: string;
+
+  @ApiProperty({ example: "Shop Manager" })
+  readonly displayName!: string;
 }
 
 export class ManagerApprovalResponseDto {

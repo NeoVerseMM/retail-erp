@@ -1,0 +1,242 @@
+"use client";
+
+import type { components } from "@retail-erp/api-client";
+import { compareDecimal, generateSafeUuid, roundMoney, toDecimal } from "@retail-erp/shared-utils";
+import { useMutation } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ModalDialog } from "@/components/ui/modal-dialog";
+import { Select } from "@/components/ui/select";
+import { useI18n } from "@/i18n/i18n-provider";
+import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { ManagerApprovalModal } from "./manager-approval-modal";
+
+type CashierSessionSummaryDto = components["schemas"]["CashierSessionSummaryDto"];
+
+interface CashMovementDialogProps {
+  readonly open: boolean;
+  readonly sessionId: string | null;
+  readonly branchId: string;
+  readonly onClose: () => void;
+  readonly onRecorded: (summary: CashierSessionSummaryDto) => void;
+}
+
+export function CashMovementDialog({
+  open,
+  sessionId,
+  branchId,
+  onClose,
+  onRecorded,
+}: CashMovementDialogProps) {
+  const { session, hasPermission } = useAuth();
+  const { t, localizeStatus } = useI18n();
+  const c = t.cash;
+
+  const canDirectCashDrop = hasPermission("cash.session.review");
+  const currency = session?.tenant?.defaultCurrency ?? "MMK";
+  const currencyScale = session?.tenant?.currencyScale ?? 0;
+
+  const [movementType, setMovementType] = useState<"CASH_DROP" | "OTHER_CASH_IN">("CASH_DROP");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [pendingNormalizedAmount, setPendingNormalizedAmount] = useState("");
+
+  const recordMutation = useMutation({
+    mutationFn: async (input: {
+      readonly normalizedAmount: string;
+      readonly approvalToken?: string;
+    }) => {
+      if (!sessionId) {
+        throw new Error("No open cashier session.");
+      }
+      const { data, error } = await apiClient.POST("/api/v1/cashier-sessions/{id}/cash-movements", {
+        params: {
+          path: { id: sessionId },
+          header: { "Idempotency-Key": generateSafeUuid() },
+        },
+        body: {
+          type: movementType,
+          amount: input.normalizedAmount,
+          reason: reason.trim(),
+          ...(input.approvalToken ? { approvalToken: input.approvalToken } : {}),
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Unable to record cash movement."));
+      }
+      return data;
+    },
+    onSuccess: (updatedSummary) => {
+      setAmount("");
+      setReason("");
+      setSubmitError(null);
+      setApprovalOpen(false);
+      onRecorded(updatedSummary);
+    },
+    onError: (err) => {
+      setSubmitError(err instanceof Error ? err.message : "Unable to record cash movement.");
+    },
+  });
+
+  function validateAndNormalize(): string | null {
+    try {
+      const dec = toDecimal(amount.trim());
+      const rounded = roundMoney(dec, currencyScale);
+      if (!dec.isFinite() || compareDecimal(dec, "0") <= 0 || !dec.equals(rounded)) {
+        setSubmitError(`Enter a positive amount with at most ${currencyScale} decimal places.`);
+        return null;
+      }
+      if (reason.trim().length < 3) {
+        setSubmitError("Reason must be at least 3 characters.");
+        return null;
+      }
+      return rounded;
+    } catch {
+      setSubmitError("Enter a valid numeric amount.");
+      return null;
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setSubmitError(null);
+    const normalized = validateAndNormalize();
+    if (!normalized || !sessionId) {
+      return;
+    }
+
+    if (movementType === "CASH_DROP" && !canDirectCashDrop) {
+      setPendingNormalizedAmount(normalized);
+      setApprovalOpen(true);
+      return;
+    }
+
+    recordMutation.mutate({ normalizedAmount: normalized });
+  }
+
+  return (
+    <>
+      <ModalDialog
+        open={open}
+        onClose={() => {
+          if (!recordMutation.isPending) {
+            onClose();
+          }
+        }}
+        closeOnBackdropClick={!recordMutation.isPending}
+        maxWidthClassName="max-w-md"
+        title={c.cashMovementButton}
+        description="Record safe deposits (Cash Drop) or non-sale cash additions into the active drawer."
+        testId="cash-movement-dialog"
+      >
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {submitError ? (
+            <Alert variant="destructive" role="alert">
+              <AlertTitle>Movement failed</AlertTitle>
+              <AlertDescription>{submitError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cash-mov-type">Movement Type</Label>
+            <Select
+              id="cash-mov-type"
+              value={movementType}
+              onChange={(event) =>
+                setMovementType(event.target.value as "CASH_DROP" | "OTHER_CASH_IN")
+              }
+            >
+              <option value="CASH_DROP">{localizeStatus("CASH_DROP")}</option>
+              <option value="OTHER_CASH_IN">{localizeStatus("OTHER_CASH_IN")}</option>
+            </Select>
+          </div>
+
+          {movementType === "CASH_DROP" && !canDirectCashDrop ? (
+            <Alert>
+              <AlertTitle>{c.managerApprovalTitle}</AlertTitle>
+              <AlertDescription>
+                A Manager or Owner POS PIN will be requested to authorize this cash drop.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cash-mov-amount">
+              {t.table.amount} ({currency})
+            </Label>
+            <Input
+              id="cash-mov-amount"
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              placeholder="100000"
+              className="font-mono tabular-nums"
+              required
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cash-mov-reason">{c.approvalReasonLabel}</Label>
+            <Input
+              id="cash-mov-reason"
+              minLength={3}
+              maxLength={500}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder={
+                movementType === "CASH_DROP"
+                  ? "Mid-day cash drop to owner safe"
+                  : "Owner added small-change bills"
+              }
+              required
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={recordMutation.isPending}
+              onClick={onClose}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="submit"
+              data-testid="cash-movement-submit"
+              disabled={recordMutation.isPending || !sessionId}
+            >
+              {recordMutation.isPending ? "Recording..." : t.actions.submit}
+            </Button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Rendered outside the movement form so approval submit never bubbles into parent form */}
+      {sessionId && branchId ? (
+        <ManagerApprovalModal
+          open={approvalOpen}
+          onClose={() => setApprovalOpen(false)}
+          action="CASH_DROP"
+          branchId={branchId}
+          binding={{ cashierSessionId: sessionId, amount: pendingNormalizedAmount }}
+          description={`Authorize Cash Drop of ${pendingNormalizedAmount} ${currency} to safe.`}
+          defaultReason={reason}
+          onApproved={(approval) => {
+            setApprovalOpen(false);
+            recordMutation.mutate({
+              normalizedAmount: pendingNormalizedAmount,
+              approvalToken: approval.approvalToken,
+            });
+          }}
+        />
+      ) : null}
+    </>
+  );
+}

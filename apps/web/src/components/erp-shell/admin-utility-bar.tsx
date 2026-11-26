@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
+  ArrowLeftRight,
   Check,
   Columns2,
   LayoutGrid,
@@ -22,7 +24,13 @@ import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
+import {
+  getBoundTerminalServerSnapshot,
+  readBoundTerminal,
+  subscribeBoundTerminal,
+} from "@/lib/pos-terminal-storage";
 import { useAuth } from "@/providers/auth-provider";
+import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { usePreferences } from "@/providers/preferences-provider";
 import type { NavigationLayout, ThemePreference } from "@/providers/preferences-helpers";
 
@@ -40,9 +48,17 @@ export function AdminUtilityBar({
   onOpenCommandPalette,
   onOpenMobileDrawer,
 }: AdminUtilityBarProps) {
+  const router = useRouter();
   const { session, logout } = useAuth();
   const { preferences, updatePreferences, isSaving } = usePreferences();
   const { t } = useI18n();
+
+  const boundTerminal = useSyncExternalStore(
+    subscribeBoundTerminal,
+    readBoundTerminal,
+    getBoundTerminalServerSnapshot,
+  );
+  const posPinActive = isPosPinSession(session);
 
   const userPopoverId = useId();
   const userTriggerRef = useRef<HTMLButtonElement>(null);
@@ -50,6 +66,19 @@ export function AdminUtilityBar({
 
   const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+
+  async function handleSwitchStaff(): Promise<void> {
+    if (isSigningOut) {
+      return;
+    }
+    setIsSigningOut(true);
+    try {
+      await logout();
+      router.replace("/counter");
+    } finally {
+      setIsSigningOut(false);
+    }
+  }
 
   if (!session?.tenant) {
     return null;
@@ -227,14 +256,36 @@ export function AdminUtilityBar({
               <span className="erp-surface-subtle hidden rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] 2xl:inline">
                 {tenant.defaultCurrency}
               </span>
+              {posPinActive ? (
+                <span
+                  data-testid="header-pos-pin-badge"
+                  className="rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-info-fg)]"
+                >
+                  {t.counter.posPinBadge}
+                </span>
+              ) : null}
             </div>
           </div>
 
-          {/* Right cluster: Quick Search + Unified User Profile Avatar Menu */}
+          {/* Right cluster: Quick Search + Switch Staff + Unified User Profile Avatar Menu */}
           <div
             data-testid="header-right-cluster"
             className="flex shrink-0 items-center gap-1.5 sm:gap-2"
           >
+            {posPinActive || boundTerminal ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="header-switch-staff-button"
+                disabled={isSigningOut}
+                onClick={() => void handleSwitchStaff()}
+                className="min-h-7 gap-1.5 px-2.5 text-xs"
+              >
+                <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{t.counter.switchStaffButton}</span>
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -459,8 +510,23 @@ export function AdminUtilityBar({
                   </div>
                 </div>
 
-                {/* 4. Sign Out Trigger -> opens confirmation modal */}
-                <div className="border-t border-[var(--border-subtle)] pt-2">
+                {/* 4. Switch Staff (if bound/PIN) & Sign Out Trigger */}
+                <div className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
+                  {posPinActive || boundTerminal ? (
+                    <button
+                      type="button"
+                      data-testid="popover-switch-staff-button"
+                      disabled={isSigningOut}
+                      onClick={() => {
+                        hideUserPopover();
+                        void handleSwitchStaff();
+                      }}
+                      className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-start text-xs font-semibold text-[var(--accent-interactive)] transition-colors hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                    >
+                      <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t.counter.switchStaffButton}</span>
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     data-testid="sign-out-button"

@@ -193,6 +193,8 @@ export default function AdminDashboardPage() {
   const paymentMixBreakdown = buildPaymentMixSlices(paymentMix, (method) => {
     if (
       method === "CASH" ||
+      method === "MMQR" ||
+      method === "KPAY" ||
       method === "BANK_TRANSFER" ||
       method === "CARD" ||
       method === "CREDIT_NOTE"

@@ -33,6 +33,13 @@ describe("ERP I18n dictionaries and bilingual helpers", () => {
         h1My: "အရောင်းကောင်တာ (POS)",
       },
       {
+        key: "cash",
+        navEn: "Cash Drawer & Sessions",
+        navMy: "ငွေသေတ္တာနှင့် အဆိုင်းစာရင်း",
+        h1En: "Cash Drawer & Sessions",
+        h1My: "ငွေသေတ္တာနှင့် အဆိုင်းစာရင်း",
+      },
+      {
         key: "invoices",
         navEn: "Sales Invoices",
         navMy: "အရောင်းဘောင်ချာများ",
@@ -173,6 +180,10 @@ describe("ERP I18n dictionaries and bilingual helpers", () => {
     expect(localizeStatus("PAID", "EN")).toBe("Paid");
     expect(localizeStatus("OVERDUE", "MY")).toBe("ရက်လွန်");
     expect(localizeStatus("PARKED", "EN")).toBe("Parked");
+    expect(localizeStatus("MMQR", "EN")).toBe("MMQR");
+    expect(localizeStatus("KPAY", "MY")).toBe("KBZPay (KPay)");
+    expect(localizeStatus("CLOSED", "EN")).toBe("Closed (Pending Review)");
+    expect(localizeStatus("REVIEWED", "MY")).toBe("စစ်ဆေးအတည်ပြုပြီး");
     expect(localizeStatus("UNKNOWN_CODE", "MY")).toBe("UNKNOWN_CODE");
 
     expect(getDictionary("EN").shell.viewDisplayButton).toBe("View & Display");

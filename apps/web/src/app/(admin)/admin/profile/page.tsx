@@ -24,9 +24,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { validatePosPinInput } from "@/features/cash/cash-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
+import { isPosPinSession } from "@/providers/auth-session-helpers";
 import type { NavigationLayout, ThemePreference } from "@/providers/preferences-helpers";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -67,6 +69,13 @@ export default function MyProfilePage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+
+  const [pinCurrentPassword, setPinCurrentPassword] = useState("");
+  const [posPin, setPosPin] = useState("");
+  const [confirmPosPin, setConfirmPosPin] = useState("");
+  const [showPosPin, setShowPosPin] = useState(false);
+  const [posPinError, setPosPinError] = useState<string | null>(null);
+  const [posPinSuccess, setPosPinSuccess] = useState<string | null>(null);
 
   const fullNameRef = useRef<HTMLInputElement>(null);
   const currentPwdRef = useRef<HTMLInputElement>(null);
@@ -147,6 +156,50 @@ export default function MyProfilePage() {
       setPasswordError(err instanceof Error ? err.message : "Unable to update password.");
     },
   });
+
+  const savePosPinMutation = useMutation({
+    mutationFn: async (input: { readonly currentPassword: string; readonly pin: string }) => {
+      const { data, error } = await apiClient.PUT("/api/v1/users/me/pos-pin", {
+        body: input,
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Failed to update Counter POS PIN."));
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      setPinCurrentPassword("");
+      setPosPin("");
+      setConfirmPosPin("");
+      setPosPinError(null);
+      const msg = `${p.posPinSavedNotice} (${new Date(res.pinSetAt).toLocaleString()})`;
+      setPosPinSuccess(msg);
+      pushToast({ title: p.posPinSavedNotice, variant: "success" });
+    },
+    onError: (err) => {
+      setPosPinSuccess(null);
+      setPosPinError(err instanceof Error ? err.message : "Unable to update Counter POS PIN.");
+    },
+  });
+
+  function handlePosPinSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setPosPinError(null);
+    setPosPinSuccess(null);
+    if (!pinCurrentPassword) {
+      setPosPinError(p.currentPasswordRequiredError);
+      return;
+    }
+    if (!validatePosPinInput(posPin)) {
+      setPosPinError(p.posPinInvalidError);
+      return;
+    }
+    if (posPin !== confirmPosPin) {
+      setPosPinError(p.posPinMismatchError);
+      return;
+    }
+    savePosPinMutation.mutate({ currentPassword: pinCurrentPassword, pin: posPin });
+  }
 
   function handleProfileSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -554,7 +607,128 @@ export default function MyProfilePage() {
         </Card>
       </div>
 
-      {/* Card 3: Quick Display & Language Preferences */}
+      {/* Card 3: Counter POS PIN */}
+      <Card data-testid="profile-pos-pin-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+            <span>{p.posPinCardTitle}</span>
+          </CardTitle>
+          <CardDescription>{p.posPinCardDesc}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {isPosPinSession(session) ? (
+            <Alert>
+              <AlertTitle>{t.counter.posPinBadge}</AlertTitle>
+              <AlertDescription>{p.posPinRequiresPasswordNotice}</AlertDescription>
+            </Alert>
+          ) : (
+            <>
+              {posPinError ? (
+                <Alert variant="destructive" role="alert">
+                  <AlertTitle>Error</AlertTitle>
+                  <AlertDescription>{posPinError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {posPinSuccess ? (
+                <Alert role="status" aria-live="polite" data-testid="pos-pin-saved-status">
+                  <AlertTitle>{p.posPinSavedNotice}</AlertTitle>
+                  <AlertDescription>{posPinSuccess}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              <form onSubmit={handlePosPinSubmit} noValidate className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pos-pin-current-password">{p.currentPasswordLabel}</Label>
+                  <Input
+                    id="pos-pin-current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={pinCurrentPassword}
+                    onChange={(event) => {
+                      setPosPinError(null);
+                      setPinCurrentPassword(event.target.value);
+                    }}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pos-pin-new">{p.posPinLabel}</Label>
+                  <div className="relative">
+                    <Input
+                      id="pos-pin-new"
+                      type={showPosPin ? "text" : "password"}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      minLength={4}
+                      maxLength={8}
+                      placeholder="4–8 digits"
+                      value={posPin}
+                      onChange={(event) => {
+                        setPosPinError(null);
+                        setPosPin(event.target.value.replace(/\D/g, "").slice(0, 8));
+                      }}
+                      className="pr-11 font-mono"
+                      required
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
+                      aria-pressed={showPosPin}
+                      aria-label={showPosPin ? t.auth.hidePassword : t.auth.showPassword}
+                      onClick={() => setShowPosPin((prev) => !prev)}
+                    >
+                      {showPosPin ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pos-pin-confirm">{p.posPinConfirmLabel}</Label>
+                  <Input
+                    id="pos-pin-confirm"
+                    type={showPosPin ? "text" : "password"}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    minLength={4}
+                    maxLength={8}
+                    placeholder="Repeat PIN"
+                    value={confirmPosPin}
+                    onChange={(event) => {
+                      setPosPinError(null);
+                      setConfirmPosPin(event.target.value.replace(/\D/g, "").slice(0, 8));
+                    }}
+                    className="font-mono"
+                    required
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
+                  <p className="text-xs text-[var(--text-muted)]">{p.posPinHint}</p>
+                  <Button
+                    type="submit"
+                    data-testid="save-pos-pin-button"
+                    className="min-h-[44px]"
+                    disabled={savePosPinMutation.isPending}
+                  >
+                    {savePosPinMutation.isPending ? p.posPinSaving : p.posPinSaveButton}
+                  </Button>
+                </div>
+              </form>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Card 4: Quick Display & Language Preferences */}
       <Card data-testid="profile-quick-preferences">
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>

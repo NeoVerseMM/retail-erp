@@ -1,4 +1,5 @@
 import {
+  Banknote,
   BarChart3,
   Boxes,
   Building2,
@@ -52,6 +53,18 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
     domain: "sales",
     icon: ShoppingCart,
     isAllowed: (hasPermission) => hasPermission("sales.create"),
+  },
+  {
+    key: "cash",
+    href: "/admin/cash",
+    domain: "sales",
+    icon: Banknote,
+    isAllowed: (hasPermission) =>
+      hasPermission("cash.session.operate") ||
+      hasPermission("cash.session.view_all") ||
+      hasPermission("cash.session.review") ||
+      hasPermission("cash.settings.manage") ||
+      hasPermission("pos.terminals.manage"),
   },
   {
     key: "invoices",

@@ -2,17 +2,20 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { KeyRound, Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { validatePosPinInput } from "@/features/cash/cash-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { hasMultipleBranches } from "@/lib/branch-helpers";
+import { useToast } from "@/providers/toast-provider";
 import {
   computeEffectiveStaffAccess,
   groupPermissionCodesByDomain,
@@ -480,21 +483,171 @@ export function StaffAccessDrawer({
       }
     >
       {open && member ? (
-        <StaffAccessForm
-          key={`${member.membershipId}:${member.updatedAt}`}
-          formId={formId}
-          member={member}
-          roles={roles}
-          branches={branches}
-          callerIsOwner={callerIsOwner}
-          isSelf={isSelf}
-          canWriteUsers={canWriteUsers}
-          canWriteRoles={canWriteRoles}
-          onPendingChange={setIsSaving}
-          onCustomizeRole={onCustomizeRole}
-          onSaved={onSaved}
-        />
+        <div className="space-y-4">
+          <StaffAccessForm
+            key={`${member.membershipId}:${member.updatedAt}`}
+            formId={formId}
+            member={member}
+            roles={roles}
+            branches={branches}
+            callerIsOwner={callerIsOwner}
+            isSelf={isSelf}
+            canWriteUsers={canWriteUsers}
+            canWriteRoles={canWriteRoles}
+            onPendingChange={setIsSaving}
+            onCustomizeRole={onCustomizeRole}
+            onSaved={onSaved}
+          />
+          {canWriteUsers && member.status === "ACTIVE" && !isTargetOwnerBlocked ? (
+            <StaffPosPinAdminSection member={member} isSelf={isSelf} />
+          ) : null}
+        </div>
       ) : null}
     </SlideOverDrawer>
+  );
+}
+
+function StaffPosPinAdminSection({
+  member,
+  isSelf,
+}: {
+  readonly member: StaffMemberItemDto;
+  readonly isSelf: boolean;
+}) {
+  const { pushToast } = useToast();
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinNotice, setPinNotice] = useState<string | null>(null);
+
+  const setPinMutation = useMutation({
+    mutationFn: async (pin: string) => {
+      const { data, error } = await apiClient.PUT("/api/v1/users/{membershipId}/pos-pin", {
+        params: { path: { membershipId: member.membershipId } },
+        body: { pin },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, "Unable to set Counter POS PIN."));
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      setPinInput("");
+      setPinError(null);
+      const msg = `POS PIN updated (${new Date(res.pinSetAt).toLocaleString()}).`;
+      setPinNotice(msg);
+      pushToast({ title: `Updated Counter PIN for ${member.fullName}.`, variant: "success" });
+    },
+    onError: (err) => {
+      setPinNotice(null);
+      setPinError(err instanceof Error ? err.message : "Unable to update Counter POS PIN.");
+    },
+  });
+
+  const disablePinMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await apiClient.DELETE("/api/v1/users/{membershipId}/pos-pin", {
+        params: { path: { membershipId: member.membershipId } },
+      });
+      if (error) {
+        throw new Error(extractApiErrorMessage(error, "Unable to disable Counter POS PIN."));
+      }
+    },
+    onSuccess: () => {
+      setPinInput("");
+      setPinError(null);
+      setPinNotice("Counter POS PIN disabled.");
+      pushToast({ title: `Disabled Counter PIN for ${member.fullName}.`, variant: "info" });
+    },
+    onError: (err) => {
+      setPinNotice(null);
+      setPinError(err instanceof Error ? err.message : "Unable to disable Counter POS PIN.");
+    },
+  });
+
+  return (
+    <section
+      data-testid="staff-pos-pin-admin-section"
+      className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] border-t border-[var(--border-subtle)] p-3.5"
+    >
+      <div className="flex items-center gap-2">
+        <KeyRound className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+        <h4 className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
+          Counter POS PIN Management
+        </h4>
+      </div>
+
+      {isSelf ? (
+        <p className="text-xs text-[var(--text-muted)]">
+          Manage your own Counter POS PIN from My Profile &amp; Security.
+        </p>
+      ) : (
+        <>
+          {pinError ? (
+            <Alert variant="destructive" role="alert">
+              <AlertTitle>PIN error</AlertTitle>
+              <AlertDescription>{pinError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {pinNotice ? (
+            <Alert role="status">
+              <AlertTitle>Updated</AlertTitle>
+              <AlertDescription>{pinNotice}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[160px] flex-1 space-y-1">
+              <Label htmlFor={`staff-pin-${member.membershipId}`} className="text-xs">
+                New PIN (4–8 digits)
+              </Label>
+              <Input
+                id={`staff-pin-${member.membershipId}`}
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                minLength={4}
+                maxLength={8}
+                placeholder="4–8 numeric digits"
+                value={pinInput}
+                onChange={(event) => {
+                  setPinError(null);
+                  setPinInput(event.target.value.replace(/\D/g, "").slice(0, 8));
+                }}
+                className="font-mono"
+              />
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              data-testid="staff-set-pin-button"
+              disabled={setPinMutation.isPending || disablePinMutation.isPending}
+              onClick={() => {
+                if (!validatePosPinInput(pinInput)) {
+                  setPinError("Enter a 4 to 8 digit numeric PIN.");
+                  return;
+                }
+                setPinMutation.mutate(pinInput);
+              }}
+            >
+              {setPinMutation.isPending ? "Saving..." : "Set / Reset PIN"}
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              data-testid="staff-disable-pin-button"
+              disabled={setPinMutation.isPending || disablePinMutation.isPending}
+              onClick={() => disablePinMutation.mutate()}
+              className="text-[var(--status-danger-fg)]"
+            >
+              {disablePinMutation.isPending ? "Disabling..." : "Disable PIN"}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

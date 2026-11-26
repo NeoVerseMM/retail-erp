@@ -33,6 +33,7 @@ import { useToast } from "@/providers/toast-provider";
 
 type ExpenseDto = components["schemas"]["ExpenseDto"];
 type ExpenseCategoryDto = components["schemas"]["ExpenseCategoryDto"];
+type ExpensePayMethod = "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "OTHER";
 type TabId = "expenses" | "categories";
 
 function currentLocalDateTimeInputValue(): string {
@@ -123,6 +124,7 @@ export default function AdminExpensesPage() {
   // Create expense form state
   const [branchId, setBranchId] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<ExpensePayMethod>("CASH");
   const [amount, setAmount] = useState("");
   const [incurredAt, setIncurredAt] = useState<string>(() => currentLocalDateTimeInputValue());
   const [description, setDescription] = useState("");
@@ -261,7 +263,7 @@ export default function AdminExpensesPage() {
         body: {
           branchId: effectiveBranchId,
           categoryId: effectiveCategoryId,
-          paymentMethod: "CASH",
+          paymentMethod,
           amount: amount.trim(),
           incurredAt: parsedDate.toISOString(),
           description: description.trim() || undefined,
@@ -289,6 +291,8 @@ export default function AdminExpensesPage() {
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["expenses-list"] });
       void queryClient.invalidateQueries({ queryKey: ["executive-dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -318,6 +322,8 @@ export default function AdminExpensesPage() {
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["expenses-list"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -750,6 +756,7 @@ export default function AdminExpensesPage() {
                         <th className="min-w-[200px]">Expense #</th>
                         <th>{t.table.branch}</th>
                         <th className="min-w-[180px]">{t.table.category}</th>
+                        <th>{t.table.method}</th>
                         <th>Incurred At</th>
                         <th className="text-end">{t.table.amount}</th>
                         <th>{t.table.status}</th>
@@ -781,6 +788,9 @@ export default function AdminExpensesPage() {
                             className="font-myanmar min-w-[180px] leading-relaxed"
                           >
                             {exp.categoryName}
+                          </td>
+                          <td data-label={t.table.method} className="text-xs whitespace-nowrap">
+                            {localizeStatus(exp.paymentMethod ?? "CASH")}
                           </td>
                           <td
                             data-label="Incurred At"
@@ -1135,6 +1145,27 @@ export default function AdminExpensesPage() {
                 </option>
               ))}
             </Select>
+          </div>
+
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="exp-payment-method">{t.table.method}</Label>
+            <Select
+              id="exp-payment-method"
+              name="paymentMethod"
+              value={paymentMethod}
+              onChange={(event) => setPaymentMethod(event.target.value as ExpensePayMethod)}
+            >
+              <option value="CASH">{localizeStatus("CASH")}</option>
+              <option value="MMQR">{localizeStatus("MMQR")}</option>
+              <option value="KPAY">{localizeStatus("KPAY")}</option>
+              <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
+              <option value="OTHER">{localizeStatus("OTHER")}</option>
+            </Select>
+            {paymentMethod === "CASH" ? (
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Deducted from your active open cashier drawer session.
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">

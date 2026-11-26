@@ -42,6 +42,71 @@ export class ApprovalsFacade {
     private readonly auditLogsFacade: AuditLogsFacade,
   ) {}
 
+  async listEligibleApprovers(
+    principal: StaffTenantContext,
+    input: {
+      readonly branchId: string;
+      readonly action?: ApprovalActionType | "DISCOUNT_OVERRIDE";
+    },
+  ): Promise<
+    ReadonlyArray<{
+      readonly membershipId: string;
+      readonly userId: string;
+      readonly displayName: string;
+    }>
+  > {
+    assertBranchAccess(principal, input.branchId);
+    const requiredPermission =
+      input.action === "DISCOUNT_OVERRIDE"
+        ? "sales.discount.override"
+        : input.action
+          ? APPROVAL_ACTION_PERMISSION_MAP[input.action]
+          : null;
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
+      const creds = await this.repo.listActiveCredentialMemberships(principal.tenantId);
+      if (creds.length === 0) {
+        return [];
+      }
+      const memberships = await this.repo.findPlatformMembershipsByIds(
+        principal.tenantId,
+        creds.map((c) => c.membershipId),
+      );
+
+      const eligible: Array<{
+        readonly membershipId: string;
+        readonly userId: string;
+        readonly displayName: string;
+      }> = [];
+
+      for (const cred of creds) {
+        const member = memberships.get(cred.membershipId);
+        if (!member || !member.isActive || member.status !== "ACTIVE") {
+          continue;
+        }
+        const authz = await this.repo.getStaffBranchAuthz(
+          principal.tenantId,
+          cred.membershipId,
+          input.branchId,
+        );
+        if (!authz.hasBranchAccess) {
+          continue;
+        }
+        if (requiredPermission && !authz.permissions.includes(requiredPermission)) {
+          continue;
+        }
+        eligible.push({
+          membershipId: cred.membershipId,
+          userId: member.userId,
+          displayName: member.fullName,
+        });
+      }
+
+      return eligible.sort((a, b) => a.displayName.localeCompare(b.displayName));
+    });
+  }
+
   async createApproval(
     principal: StaffTenantContext,
     input: {

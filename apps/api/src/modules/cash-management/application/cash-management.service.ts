@@ -404,19 +404,74 @@ export class CashManagementService {
   async getCurrentSession(
     principal: StaffTenantContext,
     branchId?: string,
-  ): Promise<CashierSessionRecord | null> {
+    cashDrawerId?: string,
+  ): Promise<{
+    readonly session: CashierSessionRecord | null;
+    readonly pendingHandover: {
+      readonly sessionId: string;
+      readonly sessionNumber: string;
+      readonly cashDrawerId: string;
+      readonly cashDrawerCode: string;
+      readonly cashDrawerName: string;
+      readonly cashierName: string;
+      readonly closedAt: Date;
+    } | null;
+  }> {
     const targetBranchId = branchId ?? principal.branchId;
     if (!targetBranchId) {
-      return null;
+      return { session: null, pendingHandover: null };
     }
     assertBranchAccess(principal, targetBranchId);
-    return this.unitOfWork.runInTenantTransaction(principal, () =>
-      this.repo.findOpenSessionForUserInBranch(
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const session = await this.repo.findOpenSessionForUserInBranch(
         principal.tenantId,
         targetBranchId,
         principal.actorId,
-      ),
-    );
+      );
+      if (session) {
+        return { session, pendingHandover: null };
+      }
+
+      let targetDrawerId: string | undefined =
+        principal.sessionKind === "POS_PIN" && principal.cashDrawerId
+          ? principal.cashDrawerId
+          : cashDrawerId;
+
+      if (!targetDrawerId) {
+        const drawers = await this.repo.listDrawers(principal.tenantId, {
+          branchId: targetBranchId,
+          includeInactive: false,
+        });
+        if (drawers.length === 1 && drawers[0]) {
+          targetDrawerId = drawers[0].id;
+        }
+      }
+
+      if (!targetDrawerId) {
+        return { session: null, pendingHandover: null };
+      }
+
+      const pending = await this.repo.findLatestHandoverPendingSession(
+        principal.tenantId,
+        targetDrawerId,
+      );
+      if (!pending || !pending.closedAt) {
+        return { session: null, pendingHandover: null };
+      }
+
+      return {
+        session: null,
+        pendingHandover: {
+          sessionId: pending.id,
+          sessionNumber: pending.sessionNumber,
+          cashDrawerId: pending.cashDrawerId,
+          cashDrawerCode: pending.cashDrawerCode,
+          cashDrawerName: pending.cashDrawerName,
+          cashierName: pending.cashierName,
+          closedAt: pending.closedAt,
+        },
+      };
+    });
   }
 
   async listSessions(

@@ -637,6 +637,26 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
   }, 15_000);
 
   it("3. Opens session, enforces single drawer, posts Cash/MMQR/KPAY sales, collections, expenses, supplier cash payments, drop & approvals", async () => {
+    // Verify GET /api/v1/approvals/approvers returns Manager + Owner (with PIN & permission) and excludes Cashier + Tenant B staff
+    const cashDropApproversRes = await request(app.getHttpServer())
+      .get(`/api/v1/approvals/approvers?branchId=${branchA1Id}&action=CASH_DROP`)
+      .set("Authorization", `Bearer ${cashier1PinToken}`)
+      .expect(200);
+    const cashDropApproverIds = (cashDropApproversRes.body as Array<{ membershipId: string }>).map(
+      (a) => a.membershipId,
+    );
+    expect(cashDropApproverIds).toContain(managerAMembershipId);
+    expect(cashDropApproverIds).toContain(ownerAMembershipId);
+    expect(cashDropApproverIds).not.toContain(cashierAMembershipId);
+
+    // Before session open, /cashier-sessions/current returns null session and null pendingHandover
+    const currentBeforeOpen = await request(app.getHttpServer())
+      .get(`/api/v1/cashier-sessions/current?branchId=${branchA1Id}&cashDrawerId=${drawer1Id}`)
+      .set("Authorization", `Bearer ${cashier1PinToken}`)
+      .expect(200);
+    expect(currentBeforeOpen.body.session).toBeNull();
+    expect(currentBeforeOpen.body.pendingHandover).toBeNull();
+
     // Open session 1 as Cashier 1 via POS_PIN: 5 x 10,000 + 2 x 5,000 = 60,000 MMK
     const openRes = await request(app.getHttpServer())
       .post("/api/v1/cashier-sessions/open")
@@ -654,6 +674,13 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
     session1Id = openRes.body.id as string;
     expect(openRes.body.openingFloat).toBe("60000.00");
     expect(openRes.body.status).toBe("OPEN");
+
+    const currentWhileOpen = await request(app.getHttpServer())
+      .get(`/api/v1/cashier-sessions/current?branchId=${branchA1Id}&cashDrawerId=${drawer1Id}`)
+      .set("Authorization", `Bearer ${cashier1PinToken}`)
+      .expect(200);
+    expect(currentWhileOpen.body.session.id).toBe(session1Id);
+    expect(currentWhileOpen.body.pendingHandover).toBeNull();
 
     // Duplicate open session on same drawer rejected (409)
     await request(app.getHttpServer())
@@ -1083,7 +1110,20 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .expect(200);
     expect(reviewed1.body.status).toBe("REVIEWED");
 
-    // 3) Next cashier opens drawer1 after HANDOVER: without handoverFromSessionId -> 409; different amount without note -> 422
+    // 3) Incoming cashier sees blind pendingHandover via /cashier-sessions/current (no actualClosingCash leaked)
+    const handoverCheckRes = await request(app.getHttpServer())
+      .get(`/api/v1/cashier-sessions/current?branchId=${branchA1Id}&cashDrawerId=${drawer1Id}`)
+      .set("Authorization", `Bearer ${cashierB2Token}`)
+      .expect(200);
+    expect(handoverCheckRes.body.session).toBeNull();
+    expect(handoverCheckRes.body.pendingHandover).toMatchObject({
+      sessionId: session1Id,
+      cashDrawerId: drawer1Id,
+      cashierName: "Senior Cashier",
+    });
+    expect(handoverCheckRes.body.pendingHandover.actualClosingCash).toBeUndefined();
+
+    // Next cashier opens drawer1 after HANDOVER: without handoverFromSessionId -> 409; different amount without note -> 422
     await request(app.getHttpServer())
       .post("/api/v1/cashier-sessions/open")
       .set("Authorization", `Bearer ${cashierB2Token}`)

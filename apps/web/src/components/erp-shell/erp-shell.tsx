@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { AdminUtilityBar } from "@/components/erp-shell/admin-utility-bar";
@@ -16,15 +16,53 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
+import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { usePreferences } from "@/providers/preferences-provider";
+
+const POS_PIN_IDLE_LOCK_MS = 15 * 60 * 1000;
 
 export function ErpShell({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
-  const { session, hasPermission } = useAuth();
+  const router = useRouter();
+  const { session, hasPermission, logout } = useAuth();
   const { preferences, errorMessage, clearError } = usePreferences();
   const { t } = useI18n();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const posPinActive = isPosPinSession(session);
+
+  useEffect(() => {
+    if (!posPinActive) {
+      return;
+    }
+
+    let timeoutId: number | null = null;
+    const resetTimer = () => {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+      timeoutId = window.setTimeout(() => {
+        void logout().finally(() => {
+          router.replace("/counter");
+        });
+      }, POS_PIN_IDLE_LOCK_MS);
+    };
+
+    resetTimer();
+    const events: ReadonlyArray<keyof WindowEventMap> = ["pointerdown", "keydown", "touchstart"];
+    for (const evt of events) {
+      window.addEventListener(evt, resetTimer, { passive: true });
+    }
+
+    return () => {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+      for (const evt of events) {
+        window.removeEventListener(evt, resetTimer);
+      }
+    };
+  }, [logout, posPinActive, router]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {

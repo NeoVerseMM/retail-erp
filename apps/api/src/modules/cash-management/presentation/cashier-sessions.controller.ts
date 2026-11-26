@@ -42,6 +42,7 @@ import {
   CashierSessionSummaryDto,
   CloseCashierSessionDto,
   ClosingCorrectionDto,
+  CurrentCashierSessionResponseDto,
   ListCashierSessionsQueryDto,
   OpenCashierSessionDto,
   PaginatedCashierSessionsResponseDto,
@@ -126,14 +127,31 @@ export class CashierSessionsController {
   constructor(private readonly service: CashManagementService) {}
 
   @Get("current")
-  @ApiOperation({ summary: "Get the current staff user's OPEN cashier session, or null" })
-  @ApiOkResponse({ type: CashierSessionDto })
+  @ApiOperation({
+    summary:
+      "Get the current staff user's OPEN cashier session and any blind pending handover on the drawer",
+  })
+  @ApiOkResponse({ type: CurrentCashierSessionResponseDto })
   async getCurrentSession(
     @CurrentPrincipal() principal: StaffTenantContext,
     @Query("branchId") branchId?: string,
-  ): Promise<CashierSessionDto | null> {
-    const row = await this.service.getCurrentSession(principal, branchId);
-    return row ? toSessionDto(row) : null;
+    @Query("cashDrawerId") cashDrawerId?: string,
+  ): Promise<CurrentCashierSessionResponseDto> {
+    const res = await this.service.getCurrentSession(principal, branchId, cashDrawerId);
+    return {
+      session: res.session ? toSessionDto(res.session) : null,
+      pendingHandover: res.pendingHandover
+        ? {
+            sessionId: res.pendingHandover.sessionId,
+            sessionNumber: res.pendingHandover.sessionNumber,
+            cashDrawerId: res.pendingHandover.cashDrawerId,
+            cashDrawerCode: res.pendingHandover.cashDrawerCode,
+            cashDrawerName: res.pendingHandover.cashDrawerName,
+            cashierName: res.pendingHandover.cashierName,
+            closedAt: res.pendingHandover.closedAt.toISOString(),
+          }
+        : null,
+    };
   }
 
   @Get()

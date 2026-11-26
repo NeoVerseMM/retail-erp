@@ -996,16 +996,22 @@ paths:
           in: query
           schema:
             type: string
+        - name: cashDrawerId
+          required: false
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: ""
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CashierSessionDto"
+                $ref: "#/components/schemas/CurrentCashierSessionResponseDto"
       security:
         - bearer: []
-      summary: Get the current staff user's OPEN cashier session, or null
+      summary: Get the current staff user's OPEN cashier session and any blind pending
+        handover on the drawer
       tags:
         - Cashier Sessions
   /api/v1/cashier-sessions:
@@ -1285,6 +1291,56 @@ paths:
         session
       tags:
         - Cashier Sessions
+  /api/v1/approvals/approvers:
+    get:
+      operationId: ApprovalsController_listEligibleApprovers_v1
+      parameters:
+        - name: branchId
+          required: true
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: action
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - SALE_VOID
+              - SALES_RETURN
+              - PAYMENT_REVERSAL
+              - CREDIT_LIMIT_OVERRIDE
+              - RECEIPT_REPRINT
+              - CASH_DROP
+              - DISCOUNT_OVERRIDE
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApproverOptionDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List active staff members with POS PINs who are authorized to approve
+        the given action on a branch
+      tags:
+        - Manager Approvals
   /api/v1/approvals:
     post:
       operationId: ApprovalsController_createApproval_v1
@@ -8561,6 +8617,49 @@ components:
         - openedAt
         - openingFloat
         - version
+    PendingHandoverDto:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        sessionNumber:
+          type: string
+          example: CSH-MAIN-20261126-0001
+        cashDrawerId:
+          type: string
+          format: uuid
+        cashDrawerCode:
+          type: string
+          example: MAIN-DRAWER
+        cashDrawerName:
+          type: string
+          example: Main Counter Cash Drawer
+        cashierName:
+          type: string
+          example: Senior Cashier
+        closedAt:
+          type: string
+          format: date-time
+      required:
+        - sessionId
+        - sessionNumber
+        - cashDrawerId
+        - cashDrawerCode
+        - cashDrawerName
+        - cashierName
+        - closedAt
+    CurrentCashierSessionResponseDto:
+      type: object
+      properties:
+        session:
+          anyOf:
+            - $ref: "#/components/schemas/CashierSessionDto"
+            - type: "null"
+        pendingHandover:
+          anyOf:
+            - $ref: "#/components/schemas/PendingHandoverDto"
+            - type: "null"
     PaginatedCashierSessionsResponseDto:
       type: object
       properties:
@@ -8823,6 +8922,22 @@ components:
       required:
         - denominations
         - reason
+    ApproverOptionDto:
+      type: object
+      properties:
+        membershipId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+          example: Shop Manager
+      required:
+        - membershipId
+        - userId
+        - displayName
     CreateManagerApprovalDto:
       type: object
       properties:

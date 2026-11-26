@@ -14,9 +14,9 @@ export interface PermissionDomainDefinition {
 }
 
 export const PERMISSION_DOMAIN_GROUPS: readonly PermissionDomainDefinition[] = [
-  { key: "sales", modules: ["sales", "invoices", "payments", "receipts"] },
+  { key: "sales", modules: ["sales", "invoices", "payments", "receipts", "cash", "pos"] },
   { key: "catalog", modules: ["products", "inventory"] },
-  { key: "procurement", modules: ["purchases"] },
+  { key: "procurement", modules: ["purchases", "suppliers"] },
   { key: "customers", modules: ["customers", "loyalty"] },
   { key: "finance", modules: ["expenses", "reports"] },
   { key: "admin", modules: ["branches", "users", "roles", "settings", "audit-logs"] },

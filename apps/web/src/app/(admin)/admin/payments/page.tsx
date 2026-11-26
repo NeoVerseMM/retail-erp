@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
+import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -59,7 +60,7 @@ export default function PaymentsPage() {
 
   const canReadReceipts = hasPermission("receipts.read");
   const canWritePayment = hasPermission("payments.write");
-  const canVoid = hasPermission("invoices.void");
+  const canReversePayment = hasPermission("payments.reverse");
   const canReadBranches = hasPermission("branches.read");
   const canReadCustomers = hasPermission("customers.read");
   const canReadInvoices = hasPermission("invoices.read");
@@ -85,6 +86,7 @@ export default function PaymentsPage() {
   // Reverse confirmation dialog
   const [reverseTarget, setReverseTarget] = useState<PaymentItem | null>(null);
   const [reverseReason, setReverseReason] = useState("");
+  const [reverseApprovalOpen, setReverseApprovalOpen] = useState(false);
 
   // Printable Receipt dialog
   const [printReceiptId, setPrintReceiptId] = useState<string | null>(null);
@@ -277,6 +279,8 @@ export default function PaymentsPage() {
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
       void queryClient.invalidateQueries({ queryKey: ["customer-open-invoices"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
@@ -324,6 +328,8 @@ export default function PaymentsPage() {
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
       void queryClient.invalidateQueries({ queryKey: ["customer-open-invoices"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
       setFeedbackError(err instanceof Error ? err.message : "Allocation failed.");
@@ -331,14 +337,17 @@ export default function PaymentsPage() {
   });
 
   const reverseMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (approvalToken?: string) => {
       if (!reverseTarget) {
         throw new Error("No payment selected.");
       }
       const { data, error } = await apiClient.POST("/api/v1/payments/{id}/reverse", {
         params: {
           path: { id: reverseTarget.id },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: {
+            "Idempotency-Key": generateSafeUuid(),
+            ...(approvalToken ? { "x-approval-token": approvalToken } : {}),
+          },
         },
         body: { reason: reverseReason.trim() },
       });
@@ -350,6 +359,7 @@ export default function PaymentsPage() {
     onSuccess: (reversed) => {
       setReverseTarget(null);
       setReverseReason("");
+      setReverseApprovalOpen(false);
       setFeedbackError(null);
       const message = `Reversed ${reversed.paymentNumber} and reopened allocated invoices.`;
       setFeedbackSuccess(message);
@@ -359,11 +369,29 @@ export default function PaymentsPage() {
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
       void queryClient.invalidateQueries({ queryKey: ["customer-open-invoices"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
       setFeedbackError(err instanceof Error ? err.message : "Reversal failed.");
     },
   });
+
+  function handleReverseSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (!reverseTarget) {
+      return;
+    }
+    if (!canReversePayment) {
+      if (reverseReason.trim().length < 3) {
+        setFeedbackError("Reversal reason must be at least 3 characters.");
+        return;
+      }
+      setReverseApprovalOpen(true);
+      return;
+    }
+    reverseMutation.mutate(undefined);
+  }
 
   function handleRecordPaymentSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -796,7 +824,7 @@ export default function PaymentsPage() {
                                     Allocate
                                   </Button>
                                 ) : null}
-                                {p.status === "POSTED" && canVoid ? (
+                                {p.status === "POSTED" && (canReversePayment || canWritePayment) ? (
                                   <Button
                                     type="button"
                                     size="sm"
@@ -995,15 +1023,13 @@ export default function PaymentsPage() {
         open={Boolean(reverseTarget)}
         onClose={() => setReverseTarget(null)}
         title={`Reverse Payment ${reverseTarget?.paymentNumber ?? ""}`}
-        description="Reversing creates a compensating ledger reversal and reopens allocated invoices."
+        description={
+          canReversePayment
+            ? "Reversing creates a compensating ledger reversal and reopens allocated invoices."
+            : "Reversing creates a compensating ledger reversal and requires Manager POS PIN authorization."
+        }
       >
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            reverseMutation.mutate();
-          }}
-        >
+        <form className="space-y-4" onSubmit={handleReverseSubmit}>
           <div className="space-y-1.5">
             <Label htmlFor="reverse-payment-reason">Reversal reason</Label>
             <Input
@@ -1012,6 +1038,7 @@ export default function PaymentsPage() {
               value={reverseReason}
               onChange={(event) => setReverseReason(event.target.value)}
               required
+              minLength={3}
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -1019,11 +1046,30 @@ export default function PaymentsPage() {
               {t.common.cancel}
             </Button>
             <Button type="submit" variant="destructive" disabled={reverseMutation.isPending}>
-              {reverseMutation.isPending ? "Reversing..." : "Confirm Reverse"}
+              {reverseMutation.isPending
+                ? "Reversing..."
+                : canReversePayment
+                  ? "Confirm Reverse"
+                  : "Authorize & Reverse"}
             </Button>
           </div>
         </form>
       </ModalDialog>
+
+      {reverseTarget ? (
+        <ManagerApprovalModal
+          open={reverseApprovalOpen}
+          onClose={() => setReverseApprovalOpen(false)}
+          action="PAYMENT_REVERSAL"
+          branchId={reverseTarget.branchId}
+          binding={{ paymentId: reverseTarget.id }}
+          description={`Authorize reversing payment ${reverseTarget.paymentNumber}.`}
+          defaultReason={reverseReason}
+          onApproved={(approval) => {
+            reverseMutation.mutate(approval.approvalToken);
+          }}
+        />
+      ) : null}
 
       <ReceiptPrintDialog
         receiptId={printReceiptId}
