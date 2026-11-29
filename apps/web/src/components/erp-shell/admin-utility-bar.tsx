@@ -43,6 +43,7 @@ type AnchorButtonStyle = CSSProperties & { anchorName?: string };
 type AnchorPopoverStyle = CSSProperties & { positionAnchor?: string };
 
 export function AdminUtilityBar({
+  activeModuleKey,
   onOpenCommandPalette,
   onOpenMobileDrawer,
 }: AdminUtilityBarProps) {
@@ -164,7 +165,7 @@ export function AdminUtilityBar({
   return (
     <>
       <header className="erp-mist-bar sticky top-0 z-30 border-b px-3 sm:px-4 print-hidden">
-        <div className="flex min-h-12 items-center justify-between gap-2">
+        <div className="flex min-h-11 items-center justify-between gap-2">
           {/* Left cluster: menu trigger / collapse + tenant identity */}
           <div
             data-testid="header-left-cluster"
@@ -210,26 +211,16 @@ export function AdminUtilityBar({
             ) : null}
 
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
-              <span
-                className={`min-w-0 truncate text-xs font-semibold text-[var(--text-primary)] sm:max-w-[220px] sm:text-[13px] ${
-                  isDrawer && !preferences.sidebarCollapsed ? "lg:hidden" : ""
-                }`}
+              <h1
+                data-testid="header-page-title"
+                className="min-w-0 truncate text-sm font-semibold tracking-[-0.2px] text-[var(--text-primary)] sm:text-base"
               >
-                {tenant.name}
-              </span>
-              <span
-                data-testid="header-domain-code"
-                className="erp-surface-subtle hidden rounded-[var(--radius-pill)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)] sm:inline"
-              >
-                {tenant.domainCode}
-              </span>
-              <span className="erp-surface-subtle hidden rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] 2xl:inline">
-                {tenant.defaultCurrency}
-              </span>
+                {t.pages[activeModuleKey].title}
+              </h1>
               {posPinActive ? (
                 <span
                   data-testid="header-pos-pin-badge"
-                  className="rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-info-fg)]"
+                  className="shrink-0 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-info-fg)]"
                 >
                   {t.counter.posPinBadge}
                 </span>

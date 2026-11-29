@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
 import { AdminUtilityBar } from "@/components/erp-shell/admin-utility-bar";
 import { CommandPalette } from "@/components/erp-shell/command-palette";
 import {
@@ -88,18 +87,6 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   );
   const roleLabel = activeMembership?.isOwner ? t.profile.ownerRoleLabel : t.profile.staffRoleLabel;
 
-  const breadcrumbs =
-    currentModule.key === "dashboard" ? null : (
-      <nav
-        aria-label={t.shell.breadcrumbsLabel}
-        className="mb-2 flex flex-wrap items-center gap-1 text-[11px] text-[var(--text-muted)]"
-      >
-        <span>{t.domains[currentModule.domain]}</span>
-        <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
-        <span className="font-semibold text-[var(--text-primary)]">{t.nav[currentModule.key]}</span>
-      </nav>
-    );
-
   const prefErrorAlert = errorMessage ? (
     <Alert variant="destructive" className="mb-2.5 flex items-center justify-between gap-3">
       <div>
@@ -126,8 +113,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
         />
         <TopMenuBar domainGroups={domainGroups} activeModuleKey={currentModule.key} />
 
-        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
-          {breadcrumbs}
+        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-2 sm:px-4 lg:px-5">
           {prefErrorAlert}
           {children}
         </main>
@@ -250,8 +236,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             onOpenCommandPalette={() => setPaletteOpen(true)}
             onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
           />
-          <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
-            {breadcrumbs}
+          <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-2 sm:px-4 lg:px-5">
             {prefErrorAlert}
             {children}
           </main>

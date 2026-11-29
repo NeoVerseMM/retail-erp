@@ -42,7 +42,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import { EmptyState, PageHeader, StatusBadge } from "@/components/erp-ui";
+import { EmptyState, StatusBadge } from "@/components/erp-ui";
 import { BarcodeScannerModal } from "@/components/barcode-scanner-modal";
 import { InvoicePrintDialog } from "@/components/invoice-print-dialog";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
@@ -1359,96 +1359,102 @@ export default function PosPage() {
             : "@container/cart flex min-h-0 min-w-0 flex-1 flex-col rounded-none border-0 shadow-none sm:rounded-[var(--radius-card)]"
         }
       >
-        {/* Zone A — Register Header: full title & count in 2-pane mode; step controls inside PosCartSheet */}
-        {isTwoPane ? (
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="truncate text-sm font-semibold whitespace-nowrap text-[var(--text-primary)]">
-                {t.pos.activeCart}
-              </h2>
-              <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
-                {cartItemCountLabel}
-              </span>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label={t.actions.addLine}
-              title={t.actions.addLine}
-              className="h-7 max-w-full shrink-0 gap-1 px-2 text-xs @[420px]/cart:px-2.5"
-              onClick={() => {
-                lineCounterRef.current += 1;
-                const addedKey = `pos-line-${lineCounterRef.current}`;
-                setCartLines((prev) => [
-                  ...prev,
-                  {
-                    key: addedKey,
-                    productId: "",
-                    unitId: "",
-                    quantity: "1",
-                    actualUnitPrice: "",
-                  },
-                ]);
-              }}
-            >
-              <Plus className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden @[420px]/cart:inline">{t.actions.addLine}</span>
-            </Button>
-          </div>
-        ) : (
-          <div
-            className={`flex shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5 ${
-              mobileSheetTab === "cart" ? "justify-end" : "justify-between"
-            }`}
-          >
-            {mobileSheetTab === "cart" ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={t.actions.addLine}
-                title={t.actions.addLine}
-                className="h-8 max-w-full shrink-0 gap-1 px-2.5 text-xs"
-                onClick={() => {
-                  lineCounterRef.current += 1;
-                  const addedKey = `pos-line-${lineCounterRef.current}`;
-                  setCartLines((prev) => [
-                    ...prev,
-                    {
-                      key: addedKey,
-                      productId: "",
-                      unitId: "",
-                      quantity: "1",
-                      actualUnitPrice: "",
-                    },
-                  ]);
-                }}
-              >
-                <Plus className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{t.actions.addLine}</span>
-              </Button>
-            ) : (
-              <>
+        {/* Zone A — Register Header: step controls in 2-step desktop/tablet/mobile flow */}
+        <div
+          className={`flex shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5 ${
+            mobileSheetTab === "cart" && !isTwoPane && !activeSaleId
+              ? "justify-end"
+              : "justify-between"
+          }`}
+        >
+          {mobileSheetTab === "cart" ? (
+            <>
+              {isTwoPane || activeSaleId ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  {isTwoPane ? (
+                    <>
+                      <h2 className="truncate text-sm font-semibold whitespace-nowrap text-[var(--text-primary)]">
+                        {t.pos.activeCart}
+                      </h2>
+                      <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+                        {cartItemCountLabel}
+                      </span>
+                    </>
+                  ) : null}
+                  {activeSaleId ? (
+                    <StatusBadge status="PARKED" label={localizeStatus("PARKED")} />
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="flex shrink-0 items-center gap-1.5">
                 <Button
                   type="button"
-                  ref={backToCartRef}
                   variant="ghost"
                   size="sm"
-                  data-testid="pos-back-to-cart"
-                  onClick={goToCartStep}
-                  className="h-8 gap-1 px-2 text-xs font-semibold"
+                  aria-label={t.actions.clearCart}
+                  title={t.actions.clearCart}
+                  className="h-8 shrink-0 gap-1 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--status-danger-fg)]"
+                  onClick={() => {
+                    resetCartState();
+                    setDiscountOpen(false);
+                    setFeedbackError(null);
+                    setFeedbackSuccess(null);
+                  }}
                 >
-                  <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
-                  <span>{t.pos.backToCart}</span>
+                  <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className={isTwoPane ? "hidden @[420px]/cart:inline" : undefined}>
+                    {t.actions.clearCart}
+                  </span>
                 </Button>
-                <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
-                  {cartItemCountLabel}
-                </span>
-              </>
-            )}
-          </div>
-        )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={t.actions.addLine}
+                  title={t.actions.addLine}
+                  className="h-8 max-w-full shrink-0 gap-1 px-2.5 text-xs"
+                  onClick={() => {
+                    lineCounterRef.current += 1;
+                    const addedKey = `pos-line-${lineCounterRef.current}`;
+                    setCartLines((prev) => [
+                      ...prev,
+                      {
+                        key: addedKey,
+                        productId: "",
+                        unitId: "",
+                        quantity: "1",
+                        actualUnitPrice: "",
+                      },
+                    ]);
+                  }}
+                >
+                  <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className={isTwoPane ? "hidden @[420px]/cart:inline" : undefined}>
+                    {t.actions.addLine}
+                  </span>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                ref={backToCartRef}
+                variant="ghost"
+                size="sm"
+                data-testid="pos-back-to-cart"
+                onClick={goToCartStep}
+                className="h-8 gap-1 px-2 text-xs font-semibold"
+              >
+                <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
+                <span>{t.pos.backToCart}</span>
+              </Button>
+              <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+                {cartItemCountLabel}
+              </span>
+            </>
+          )}
+        </div>
 
         {/* Zone B — Dedicated Scrollable Cart Items Region (preserved with hidden on Pay step) */}
         <div
@@ -1456,7 +1462,7 @@ export default function PosPage() {
           data-testid="pos-cart-scroll-body"
           role="region"
           aria-label={t.pos.activeCart}
-          hidden={!isTwoPane && mobileSheetTab !== "cart"}
+          hidden={mobileSheetTab !== "cart"}
           className="@container/cart-body min-h-[160px] min-w-0 flex-1 divide-y divide-[var(--border-subtle)] overflow-x-hidden overflow-y-auto overscroll-contain"
         >
           {cartLines.map((row, index) => {
@@ -1741,8 +1747,8 @@ export default function PosPage() {
           })}
         </div>
 
-        {/* Sheet-Only Cart Step Footer: Grand Total + Continue to Checkout */}
-        {!isTwoPane && mobileSheetTab === "cart" ? (
+        {/* Two-Step Cart Step Footer: Grand Total + Continue to Checkout */}
+        {mobileSheetTab === "cart" ? (
           <div
             data-testid="pos-cart-step-footer"
             className="pos-register-footer space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
@@ -1766,16 +1772,12 @@ export default function PosPage() {
         ) : null}
 
         {/* Zone C — Checkout Region: Payment Chips, Payment Lines, Discount/Notes Disclosure, Actions */}
-        {isTwoPane || mobileSheetTab === "pay" ? (
+        {mobileSheetTab === "pay" ? (
           <div
             data-testid="pos-checkout-region"
             role="region"
             aria-label={t.pos.inspectorTitle}
-            className={
-              isTwoPane
-                ? "pos-register-checkout max-h-[45%] min-w-0 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
-                : "pos-register-checkout pos-register-checkout--fill min-w-0 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
-            }
+            className="pos-register-checkout pos-register-checkout--fill min-w-0 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
           >
             {/* 1. Quick Payment Chips + Add Tender */}
             <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -2285,8 +2287,8 @@ export default function PosPage() {
           </div>
         ) : null}
 
-        {/* Zone D — Pinned Grand Total & Complete Sale Footer (only rendered in 2-pane or Sheet Pay step) */}
-        {isTwoPane || mobileSheetTab === "pay" ? (
+        {/* Zone D — Pinned Grand Total & Complete Sale Footer (rendered in 2-step Pay step) */}
+        {mobileSheetTab === "pay" ? (
           <div
             data-testid="pos-complete-footer"
             className="pos-register-footer space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]"
@@ -2316,52 +2318,9 @@ export default function PosPage() {
   return (
     <div
       className={
-        isTwoPane ? "min-w-0 space-y-2.5" : "pos-portrait-pad min-w-0 space-y-2.5 overflow-x-hidden"
+        isTwoPane ? "min-w-0 space-y-2" : "pos-portrait-pad min-w-0 space-y-2 overflow-x-hidden"
       }
     >
-      <PageHeader
-        compact
-        title={t.pages.pos.title}
-        subtitle={<span className="hidden lg:inline">{t.pos.activeCartDesc}</span>}
-        badge={
-          activeSaleId ? (
-            <StatusBadge status="PARKED" label={localizeStatus("PARKED")} />
-          ) : undefined
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {canReadSales ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid="pos-parked-carts-trigger"
-                onClick={() => setParkedDrawerOpen(true)}
-                className="gap-1.5"
-              >
-                <ArchiveRestore className="size-4" aria-hidden="true" />
-                <span>
-                  {t.pos.parkedCarts} ({parkedSales.length})
-                </span>
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                resetCartState();
-                setDiscountOpen(false);
-                setFeedbackError(null);
-                setFeedbackSuccess(null);
-              }}
-            >
-              {t.actions.clearCart}
-            </Button>
-          </div>
-        }
-      />
-
       {feedbackError ? (
         <Alert variant="destructive">
           <AlertTitle>{t.modules.pos.posErrorTitle}</AlertTitle>
@@ -2392,7 +2351,7 @@ export default function PosPage() {
           <section
             aria-label={t.modules.pos.counterSessionLabel}
             data-testid="pos-cash-session-banner"
-            className="erp-surface-card flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius-card)] px-3 py-2 text-xs sm:px-3.5"
+            className="erp-surface-card flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-[var(--radius-card)] px-3 py-1.5 text-xs sm:px-3.5"
           >
             {/* Left: Staff / Drawer Status + Badges */}
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -2520,8 +2479,23 @@ export default function PosPage() {
               ) : null}
             </div>
 
-            {/* Right: Session & Staff Switch Actions */}
+            {/* Right: Parked Carts + Session & Staff Switch Actions */}
             <div className="flex flex-wrap items-center gap-1.5">
+              {canReadSales ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="pos-parked-carts-trigger"
+                  onClick={() => setParkedDrawerOpen(true)}
+                  className="h-8 gap-1 px-2.5 text-xs"
+                >
+                  <ArchiveRestore className="size-3.5" aria-hidden="true" />
+                  <span>
+                    {t.pos.parkedCarts} ({parkedSales.length})
+                  </span>
+                </Button>
+              ) : null}
               {activeCashSession && canOperateCashSession ? (
                 <>
                   <Button
