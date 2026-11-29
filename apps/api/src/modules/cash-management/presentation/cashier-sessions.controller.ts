@@ -36,13 +36,18 @@ import {
   CashManagementService,
   type SerializedCashierSessionSummary,
 } from "../application/cash-management.service.js";
-import type { CashierSessionRecord } from "../domain/cash-management.repository.js";
+import type {
+  ActiveDrawerSessionSummary,
+  CashierSessionRecord,
+} from "../domain/cash-management.repository.js";
 import {
+  ActiveDrawerSessionSummaryDto,
   CashierSessionDto,
   CashierSessionSummaryDto,
   CloseCashierSessionDto,
   ClosingCorrectionDto,
   CurrentCashierSessionResponseDto,
+  GetCurrentCashierSessionQueryDto,
   ListCashierSessionsQueryDto,
   OpenCashierSessionDto,
   PaginatedCashierSessionsResponseDto,
@@ -133,6 +138,24 @@ function toSummaryDto(summary: SerializedCashierSessionSummary): CashierSessionS
   };
 }
 
+function toActiveDrawerSessionDto(row: ActiveDrawerSessionSummary): ActiveDrawerSessionSummaryDto {
+  return {
+    sessionId: row.sessionId,
+    sessionNumber: row.sessionNumber,
+    branchId: row.branchId,
+    branchCode: row.branchCode,
+    branchName: row.branchName,
+    cashDrawerId: row.cashDrawerId,
+    cashDrawerCode: row.cashDrawerCode,
+    cashDrawerName: row.cashDrawerName,
+    cashierUserId: row.cashierUserId,
+    cashierName: row.cashierName,
+    businessDate: row.businessDate,
+    openedAt: row.openedAt.toISOString(),
+    isCurrentUser: row.isCurrentUser,
+  };
+}
+
 @ApiTags("Cashier Sessions")
 @ApiBearerAuth()
 @RequireAudience("STAFF")
@@ -143,17 +166,21 @@ export class CashierSessionsController {
   @Get("current")
   @ApiOperation({
     summary:
-      "Get the current staff user's OPEN cashier session, pending handover, and carry-forward float suggestion",
+      "Get the current staff user's OPEN cashier session, active branch drawer occupancy, pending handover, and carry-forward float suggestion",
   })
   @ApiOkResponse({ type: CurrentCashierSessionResponseDto })
   async getCurrentSession(
     @CurrentPrincipal() principal: StaffTenantContext,
-    @Query("branchId") branchId?: string,
-    @Query("cashDrawerId") cashDrawerId?: string,
+    @Query() query: GetCurrentCashierSessionQueryDto,
   ): Promise<CurrentCashierSessionResponseDto> {
-    const res = await this.service.getCurrentSession(principal, branchId, cashDrawerId);
+    const res = await this.service.getCurrentSession(principal, query.branchId, query.cashDrawerId);
     return {
       session: res.session ? toSessionDto(res.session) : null,
+      activeDrawerSession: res.activeDrawerSession
+        ? toActiveDrawerSessionDto(res.activeDrawerSession)
+        : null,
+      openDrawerSessions: res.openDrawerSessions.map(toActiveDrawerSessionDto),
+      activeDrawerCount: res.activeDrawerCount,
       pendingHandover: res.pendingHandover
         ? {
             sessionId: res.pendingHandover.sessionId,

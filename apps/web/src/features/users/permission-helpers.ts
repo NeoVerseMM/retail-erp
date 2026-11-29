@@ -45,6 +45,14 @@ export interface RoleEditorFieldErrors {
   readonly maxDiscountPercent?: string;
 }
 
+export interface RoleEditorValidationMessages {
+  readonly nameTooShort?: string;
+  readonly nameTooLong?: string;
+  readonly descriptionTooLong?: string;
+  readonly invalidDiscountFormat?: string;
+  readonly discountOutOfRange?: string;
+}
+
 const DISCOUNT_DECIMAL_REGEX = /^\d+(\.\d{1,2})?$/;
 
 /**
@@ -195,12 +203,15 @@ export function computeEffectiveStaffAccess(
 /**
  * Client-side field validation matching backend `CreateRoleDto` / `UpdateRoleDto` / `RolesService`.
  */
-export function validateRoleEditorForm(input: {
-  readonly name: string;
-  readonly description: string;
-  readonly maxDiscountPercent: string;
-  readonly isSystem: boolean;
-}): RoleEditorFieldErrors {
+export function validateRoleEditorForm(
+  input: {
+    readonly name: string;
+    readonly description: string;
+    readonly maxDiscountPercent: string;
+    readonly isSystem: boolean;
+  },
+  messages?: RoleEditorValidationMessages,
+): RoleEditorFieldErrors {
   const errors: {
     name?: string;
     description?: string;
@@ -210,29 +221,33 @@ export function validateRoleEditorForm(input: {
   if (!input.isSystem) {
     const trimmedName = input.name.trim();
     if (trimmedName.length < 2) {
-      errors.name = "Role name must be at least 2 characters.";
+      errors.name = messages?.nameTooShort ?? "Role name must be at least 2 characters.";
     } else if (trimmedName.length > 80) {
-      errors.name = "Role name must be 80 characters or fewer.";
+      errors.name = messages?.nameTooLong ?? "Role name must be 80 characters or fewer.";
     }
   }
 
   const trimmedDescription = input.description.trim();
   if (trimmedDescription.length > 255) {
-    errors.description = "Description must be 255 characters or fewer.";
+    errors.description =
+      messages?.descriptionTooLong ?? "Description must be 255 characters or fewer.";
   }
 
   const trimmedDiscount = input.maxDiscountPercent.trim();
   if (!DISCOUNT_DECIMAL_REGEX.test(trimmedDiscount)) {
     errors.maxDiscountPercent =
+      messages?.invalidDiscountFormat ??
       "Enter a non-negative percentage with up to 2 decimal places (e.g. 12.50).";
   } else {
     try {
       const parsed = toDecimal(trimmedDiscount);
       if (parsed.isNegative() || parsed.greaterThan(toDecimal("100"))) {
-        errors.maxDiscountPercent = "Max POS discount must be between 0.00 and 100.00.";
+        errors.maxDiscountPercent =
+          messages?.discountOutOfRange ?? "Max POS discount must be between 0.00 and 100.00.";
       }
     } catch {
-      errors.maxDiscountPercent = "Max POS discount must be between 0.00 and 100.00.";
+      errors.maxDiscountPercent =
+        messages?.discountOutOfRange ?? "Max POS discount must be between 0.00 and 100.00.";
     }
   }
 

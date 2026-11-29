@@ -54,6 +54,7 @@ function RoleEditorForm({
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const sp = t.staffPermissions;
+  const u = t.modules.users;
   const formTitleId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const discountRef = useRef<HTMLInputElement>(null);
@@ -99,7 +100,7 @@ function RoleEditorForm({
           },
         });
         if (error || !data) {
-          throw new Error(extractApiErrorMessage(error, "Unable to create role."));
+          throw new Error(extractApiErrorMessage(error, u.unableCreateRoleError));
         }
         return { saved: data, action: "created" };
       }
@@ -114,7 +115,7 @@ function RoleEditorForm({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to update role."));
+        throw new Error(extractApiErrorMessage(error, u.unableUpdateRoleError));
       }
       return { saved: data, action: "updated" };
     },
@@ -125,7 +126,7 @@ function RoleEditorForm({
       onSaved(saved, action);
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : "Failed to save role.");
+      setSubmitError(err instanceof Error ? err.message : u.saveRoleFailedError);
     },
   });
 
@@ -156,16 +157,30 @@ function RoleEditorForm({
     });
   }
 
+  const validationMessages = useMemo(
+    () => ({
+      nameTooShort: u.roleNameTooShort,
+      nameTooLong: u.roleNameTooLong,
+      descriptionTooLong: u.roleDescTooLong,
+      invalidDiscountFormat: u.invalidDiscountFormat,
+      discountOutOfRange: u.discountOutOfRange,
+    }),
+    [u],
+  );
+
   function handleBlurField(field: keyof RoleEditorFieldErrors): void {
     if (isReadOnly) {
       return;
     }
-    const nextErrors = validateRoleEditorForm({
-      name,
-      description,
-      maxDiscountPercent,
-      isSystem: isSystemRole,
-    });
+    const nextErrors = validateRoleEditorForm(
+      {
+        name,
+        description,
+        maxDiscountPercent,
+        isSystem: isSystemRole,
+      },
+      validationMessages,
+    );
     setFieldErrors((prev) => ({ ...prev, [field]: nextErrors[field] }));
   }
 
@@ -175,12 +190,15 @@ function RoleEditorForm({
       return;
     }
     setSubmitError(null);
-    const errors = validateRoleEditorForm({
-      name,
-      description,
-      maxDiscountPercent,
-      isSystem: isSystemRole,
-    });
+    const errors = validateRoleEditorForm(
+      {
+        name,
+        description,
+        maxDiscountPercent,
+        isSystem: isSystemRole,
+      },
+      validationMessages,
+    );
     setFieldErrors(errors);
 
     if (errors.name) {
@@ -236,7 +254,7 @@ function RoleEditorForm({
 
       {submitError ? (
         <Alert variant="destructive" role="alert">
-          <AlertTitle>Unable to save role</AlertTitle>
+          <AlertTitle>{u.unableSaveRoleTitle}</AlertTitle>
           <AlertDescription>{submitError}</AlertDescription>
         </Alert>
       ) : null}
@@ -383,7 +401,7 @@ function RoleEditorForm({
               value={permSearch}
               onChange={(event) => setPermSearch(event.target.value)}
               onClear={() => setPermSearch("")}
-              clearLabel="Clear permission search"
+              clearLabel={u.clearPermSearchLabel}
             />
           </div>
         </div>
@@ -391,7 +409,7 @@ function RoleEditorForm({
         {permissionsLoading ? (
           <p className="py-4 text-sm text-[var(--text-muted)]">{t.actions.loading}</p>
         ) : groupedDomains.length === 0 ? (
-          <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] p-4 text-center text-sm text-[var(--text-muted)]">
+          <p className="erp-surface-subtle rounded-[var(--radius-md)] p-4 text-center text-sm text-[var(--text-muted)]">
             {sp.noMatchingPermissions}
           </p>
         ) : (
@@ -410,7 +428,7 @@ function RoleEditorForm({
                   data-testid={`perm-group-${group.key}`}
                   className="erp-surface-subtle rounded-[var(--radius-md)] p-2.5"
                 >
-                  <legend className="px-1 text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
+                  <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">
                     {groupLabel}
                   </legend>
 

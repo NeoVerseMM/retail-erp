@@ -153,6 +153,7 @@ export class ApprovalsFacade {
 
       if (
         approver.userId === principal.actorId &&
+        principal.sessionKind !== "POS_PIN" &&
         !principal.permissions.includes(requiredPermission)
       ) {
         throw new ForbiddenDomainError(

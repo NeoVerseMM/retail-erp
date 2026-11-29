@@ -7,17 +7,14 @@ import { useState } from "react";
 import { EmptyState, QuantityDisplay, StatusBadge, TableSkeleton } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatMoneyDisplay } from "@/lib/money";
 import { CreateStockCountDialog } from "./create-stock-count-dialog";
 import { StockCountDetailDrawer } from "./stock-count-detail-drawer";
-import {
-  computeSessionProgressPercent,
-  formatPriorityReasonLabel,
-  type PriorityReason,
-} from "./stock-count-helpers";
+import { computeSessionProgressPercent, type PriorityReason } from "./stock-count-helpers";
 
 type BranchRow = components["schemas"]["BranchItemDto"];
 
@@ -45,6 +42,8 @@ export function StockCountsTab({
   currency,
 }: StockCountsTabProps) {
   const { t, localizeStatus } = useI18n();
+  const inv = t.modules.inventory;
+  const tab = inv.countsTab;
 
   const [page, setPage] = useState(1);
   const [selectedSuggestionIds, setSelectedSuggestionIds] = useState<ReadonlySet<string>>(
@@ -66,7 +65,7 @@ export function StockCountsTab({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load cycle count suggestions."));
+        throw new Error(extractApiErrorMessage(error, tab.loadSuggestionsError));
       }
       return data;
     },
@@ -86,7 +85,7 @@ export function StockCountsTab({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load stock count sessions."));
+        throw new Error(extractApiErrorMessage(error, tab.loadSessionsError));
       }
       return data;
     },
@@ -114,16 +113,27 @@ export function StockCountsTab({
   const meta = countsQuery.data?.meta;
 
   return (
-    <div className="space-y-4 p-4">
+    <div>
       {canManage ? (
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-            <div>
-              <CardTitle className="flex items-center gap-1.5 text-sm">
-                <Sparkles className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+        <section
+          aria-labelledby="cycle-suggestions-title"
+          className="border-b border-[var(--border-subtle)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[var(--bg-surface)] px-4 py-3">
+            <div className="min-w-0">
+              <h3
+                id="cycle-suggestions-title"
+                className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]"
+              >
+                <Sparkles
+                  className="size-4 shrink-0 text-[var(--accent-interactive)]"
+                  aria-hidden="true"
+                />
                 <span>{t.inventoryOps.cycleSuggestionsTitle}</span>
-              </CardTitle>
-              <CardDescription>{t.inventoryOps.cycleSuggestionsDesc}</CardDescription>
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t.inventoryOps.cycleSuggestionsDesc}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selectedSuggestionIds.size > 0 ? (
@@ -133,7 +143,7 @@ export function StockCountsTab({
                   variant="outline"
                   onClick={() => openCreateDialog([...selectedSuggestionIds])}
                 >
-                  Count Selected ({selectedSuggestionIds.size})
+                  {formatMessage(tab.countSelected, { count: selectedSuggestionIds.size })}
                 </Button>
               ) : null}
               <Button
@@ -147,102 +157,99 @@ export function StockCountsTab({
                 <span>{t.inventoryOps.startStockCount}</span>
               </Button>
             </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            {suggestionsQuery.isLoading ? (
-              <div className="p-4">
-                <TableSkeleton rows={3} columns={5} label={t.actions.loading} />
-              </div>
-            ) : suggestions.length === 0 ? (
-              <p className="px-4 py-3 text-xs text-[var(--text-secondary)]">
-                No active SKUs ranked yet.
-              </p>
-            ) : (
-              <>
-                <h3 id="cycle-suggestions-heading" className="sr-only">
-                  {t.inventoryOps.cycleSuggestionsTitle}
-                </h3>
-                <ResponsiveTableWrapper headingId="cycle-suggestions-heading" mode="stack" flush>
-                  <table className="responsive-table">
-                    <thead>
-                      <tr>
-                        <th className="w-8" />
-                        <th>SKU / Item</th>
-                        <th className="text-end">On Hand</th>
-                        <th className="text-end">Stock Value</th>
-                        <th>Priority Drivers</th>
-                        <th className="text-end">Score</th>
+          </div>
+          {suggestionsQuery.isLoading ? (
+            <div className="p-4">
+              <TableSkeleton rows={3} columns={5} label={t.actions.loading} />
+            </div>
+          ) : suggestions.length === 0 ? (
+            <p className="px-4 py-3 text-xs text-[var(--text-secondary)]">{tab.noSuggestions}</p>
+          ) : (
+            <>
+              <h4 id="cycle-suggestions-heading" className="sr-only">
+                {t.inventoryOps.cycleSuggestionsTitle}
+              </h4>
+              <ResponsiveTableWrapper headingId="cycle-suggestions-heading" mode="stack" flush>
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      <th className="w-8" />
+                      <th>{tab.skuItemHeader}</th>
+                      <th className="text-end">{inv.balances.onHandHeader}</th>
+                      <th className="text-end">{inv.balances.stockValueHeader}</th>
+                      <th>{tab.priorityDriversHeader}</th>
+                      <th className="text-end">{tab.scoreHeader}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {suggestions.slice(0, 8).map((item) => (
+                      <tr key={item.productId}>
+                        <td data-label={tab.selectHeader}>
+                          <Checkbox
+                            aria-label={formatMessage(tab.selectPrioritySkuAria, { sku: item.sku })}
+                            checked={selectedSuggestionIds.has(item.productId)}
+                            onChange={() => toggleSuggestion(item.productId)}
+                          />
+                        </td>
+                        <td data-label={tab.skuItemHeader} data-stack-primary>
+                          <span className="font-mono text-xs">{item.sku}</span> —{" "}
+                          <span className="font-medium">{item.name}</span>
+                        </td>
+                        <td
+                          data-label={inv.balances.onHandHeader}
+                          className="text-end font-mono text-xs tabular-nums"
+                        >
+                          <QuantityDisplay
+                            value={item.quantityOnHand}
+                            scale={quantityScale}
+                            unitCode={item.baseUnitCode}
+                          />
+                        </td>
+                        <td
+                          data-label={inv.balances.stockValueHeader}
+                          className="text-end font-mono text-xs tabular-nums"
+                        >
+                          {formatMoneyDisplay(item.stockValue, currencyScale, currency)}
+                        </td>
+                        <td data-label={tab.priorityDriversHeader}>
+                          <div className="flex flex-wrap justify-end gap-1 sm:justify-start">
+                            {item.priorityReasons.map((reason) => (
+                              <span
+                                key={reason}
+                                className="rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                              >
+                                {inv.priorityReasons[reason as PriorityReason] ?? reason}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td
+                          data-label={tab.scoreHeader}
+                          className="text-end font-mono text-xs font-semibold tabular-nums"
+                        >
+                          {item.priorityScore.toFixed(0)}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {suggestions.slice(0, 8).map((item) => (
-                        <tr key={item.productId}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              aria-label={`Select priority SKU ${item.sku}`}
-                              checked={selectedSuggestionIds.has(item.productId)}
-                              onChange={() => toggleSuggestion(item.productId)}
-                              className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--accent-interactive)]"
-                            />
-                          </td>
-                          <td data-label="SKU / Item" data-stack-primary>
-                            <span className="font-mono text-xs">{item.sku}</span> —{" "}
-                            <span className="font-medium">{item.name}</span>
-                          </td>
-                          <td
-                            data-label="On Hand"
-                            className="text-end font-mono text-xs tabular-nums"
-                          >
-                            <QuantityDisplay
-                              value={item.quantityOnHand}
-                              scale={quantityScale}
-                              unitCode={item.baseUnitCode}
-                            />
-                          </td>
-                          <td
-                            data-label="Stock Value"
-                            className="text-end font-mono text-xs tabular-nums"
-                          >
-                            {formatMoneyDisplay(item.stockValue, currencyScale, currency)}
-                          </td>
-                          <td data-label="Priority Drivers">
-                            <div className="flex flex-wrap gap-1">
-                              {item.priorityReasons.map((reason) => (
-                                <span
-                                  key={reason}
-                                  className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
-                                >
-                                  {formatPriorityReasonLabel(reason as PriorityReason)}
-                                </span>
-                              ))}
-                            </div>
-                          </td>
-                          <td
-                            data-label="Score"
-                            className="text-end font-mono text-xs font-semibold tabular-nums"
-                          >
-                            {item.priorityScore.toFixed(0)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </ResponsiveTableWrapper>
-              </>
-            )}
-          </CardContent>
-        </Card>
+                    ))}
+                  </tbody>
+                </table>
+              </ResponsiveTableWrapper>
+            </>
+          )}
+        </section>
       ) : null}
 
-      <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+      <section aria-labelledby="stock-count-sessions-title">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
+          <div
+            id="stock-count-sessions-title"
+            className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]"
+          >
             <ClipboardCheck className="size-4" aria-hidden="true" />
             <span>{t.inventoryOps.tabStockCounts}</span>
           </div>
           <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-            {meta?.totalItems ?? sessions.length} session(s)
+            {formatMessage(tab.sessionsCount, { count: meta?.totalItems ?? sessions.length })}
           </span>
         </div>
 
@@ -253,8 +260,8 @@ export function StockCountsTab({
         ) : sessions.length === 0 ? (
           <div className="p-4">
             <EmptyState
-              title="No physical stock counts yet"
-              description="Start a prioritized cycle count, category audit, or spot check to verify shelf quantities."
+              title={tab.emptyTitle}
+              description={tab.emptyDesc}
               actionLabel={canManage ? t.inventoryOps.startStockCount : undefined}
               onAction={canManage ? () => openCreateDialog([]) : undefined}
             />
@@ -268,12 +275,12 @@ export function StockCountsTab({
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th>Count #</th>
+                    <th>{tab.countNumberHeader}</th>
                     <th>{t.table.branch}</th>
-                    <th>Method</th>
+                    <th>{tab.methodHeader}</th>
                     <th>{t.table.status}</th>
-                    <th>Progress</th>
-                    <th>Variances</th>
+                    <th>{tab.progressHeader}</th>
+                    <th>{tab.variancesHeader}</th>
                     <th className="text-end">{t.table.actions}</th>
                   </tr>
                 </thead>
@@ -282,7 +289,11 @@ export function StockCountsTab({
                     const pct = computeSessionProgressPercent(session);
                     return (
                       <tr key={session.id}>
-                        <td data-label="Count #" data-stack-primary className="font-mono text-xs">
+                        <td
+                          data-label={tab.countNumberHeader}
+                          data-stack-primary
+                          className="font-mono text-xs"
+                        >
                           <div className="font-semibold text-[var(--text-primary)]">
                             {session.countNumber}
                           </div>
@@ -295,8 +306,8 @@ export function StockCountsTab({
                         <td data-label={t.table.branch} className="font-mono text-xs">
                           {session.branchCode}
                         </td>
-                        <td data-label="Method">
-                          <div className="flex flex-wrap items-center gap-1">
+                        <td data-label={tab.methodHeader}>
+                          <div className="flex flex-wrap items-center justify-end gap-1 sm:justify-start">
                             <StatusBadge
                               status={session.countType}
                               label={localizeStatus(session.countType)}
@@ -304,7 +315,7 @@ export function StockCountsTab({
                             {session.isBlind ? (
                               <span className="inline-flex items-center gap-0.5 text-[11px] text-[var(--text-muted)]">
                                 <EyeOff className="size-3" aria-hidden="true" />
-                                Blind
+                                {tab.blindShort}
                               </span>
                             ) : null}
                           </div>
@@ -315,19 +326,24 @@ export function StockCountsTab({
                             label={localizeStatus(session.status)}
                           />
                         </td>
-                        <td data-label="Progress" className="font-mono text-xs tabular-nums">
+                        <td
+                          data-label={tab.progressHeader}
+                          className="font-mono text-xs tabular-nums"
+                        >
                           {session.countedLines + session.adjustedLines}/{session.totalLines} ({pct}
                           %)
                           {session.recountLines > 0 ? (
                             <span className="ml-1 text-[var(--status-danger-fg)]">
-                              • {session.recountLines} recount
+                              {formatMessage(tab.recountInline, { count: session.recountLines })}
                             </span>
                           ) : null}
                         </td>
-                        <td data-label="Variances" className="text-xs tabular-nums">
-                          {session.blindMasked || session.varianceLines === null
-                            ? "Hidden (Blind)"
-                            : `${session.varianceLines} line(s)`}
+                        <td data-label={tab.variancesHeader} className="text-xs tabular-nums">
+                          {session.blindMasked || typeof session.varianceLines !== "number"
+                            ? tab.hiddenBlind
+                            : formatMessage(tab.varianceLinesCount, {
+                                count: session.varianceLines,
+                              })}
                         </td>
                         <td data-label={t.table.actions} className="text-end">
                           <Button
@@ -352,7 +368,10 @@ export function StockCountsTab({
         {meta && meta.totalPages > 1 ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
             <span>
-              Page {meta.page} of {meta.totalPages}
+              {formatMessage(inv.pagination.simplePageSummary, {
+                page: meta.page,
+                totalPages: meta.totalPages,
+              })}
             </span>
             <div className="flex items-center gap-1.5">
               <Button
@@ -362,7 +381,7 @@ export function StockCountsTab({
                 disabled={!meta.hasPreviousPage}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Previous
+                {inv.pagination.previous}
               </Button>
               <Button
                 type="button"
@@ -371,12 +390,12 @@ export function StockCountsTab({
                 disabled={!meta.hasNextPage}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Next
+                {inv.pagination.next}
               </Button>
             </div>
           </div>
         ) : null}
-      </div>
+      </section>
 
       <CreateStockCountDialog
         open={createDialogOpen}

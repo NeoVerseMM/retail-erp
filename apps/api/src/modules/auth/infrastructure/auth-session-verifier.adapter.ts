@@ -128,6 +128,11 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         claims.terminalId,
         requestId,
       );
+      await this.posAccessFacade.assertActiveCredentialForSession(
+        claims.tenantId,
+        membership.membershipId,
+        requestId,
+      );
       if (authz.allowedBranchIds && !authz.allowedBranchIds.includes(terminal.branchId)) {
         throw new ForbiddenDomainError(
           "Staff member does not have access to this POS terminal's branch.",
@@ -140,6 +145,7 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         tenantId: claims.tenantId,
         actorId: user.id,
         membershipId: membership.membershipId,
+        isOwner: false,
         sessionKind: "POS_PIN",
         posTerminalId: terminal.id,
         cashDrawerId: terminal.cashDrawerId,
@@ -157,6 +163,7 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       tenantId: claims.tenantId,
       actorId: user.id,
       membershipId: membership.membershipId,
+      isOwner: Boolean(membership.isOwner || authz.isOwnerRole),
       sessionKind: "PASSWORD",
       branchId: authz.branchId,
       allowedBranchIds: authz.allowedBranchIds,

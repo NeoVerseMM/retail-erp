@@ -497,4 +497,84 @@ describe("report-calculator", () => {
       "OVERDUE_AP",
     ]);
   });
+
+  it("reports PARTIAL closingStatus when only some active branches are confirmed and adds handoverDifference into totalCashVariance", () => {
+    const ownerDash = computeOwnerDashboard({
+      queryData: {
+        currency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        businessDate: "2026-11-26",
+        activeBranchCount: 2,
+        salesSummary: {
+          invoiceCount: 1,
+          totalSales: "100000.00",
+          creditSales: "0.00",
+          cashSales: "100000.00",
+          mmqrSales: "0.00",
+          kpaySales: "0.00",
+          otherSales: "0.00",
+          refundsTotal: "0.00",
+          customerCollectionsTotal: "0.00",
+          expensesTotal: "0.00",
+          cashExpensesTotal: "0.00",
+        },
+        sessions: [
+          {
+            sessionId: "sess-1",
+            sessionNumber: "CS-1",
+            branchName: "Main",
+            drawerCode: "D1",
+            drawerName: "Drawer 1",
+            cashierUserId: "u1",
+            cashierName: "Aung",
+            status: "REVIEWED",
+            openingFloat: "50000.00",
+            expectedClosingCash: "100000.00",
+            actualClosingCash: "99000.00",
+            cashVariance: "-1000.00",
+            handoverDifference: "-500.00",
+            varianceReason: "Short",
+            openedAt: new Date("2026-11-26T02:00:00Z"),
+            closedAt: new Date("2026-11-26T10:00:00Z"),
+          },
+        ],
+        dailyClosings: [
+          {
+            id: "dc-1",
+            branchId: "b1",
+            branchName: "Main",
+            closingNumber: "DC-1",
+            status: "CONFIRMED",
+            cashVariance: "-1500.00",
+          },
+        ],
+        inventory: {
+          totalSkus: 10,
+          totalWacValue: "100000.00",
+          lowStockCount: 0,
+          outOfStockCount: 0,
+          pendingAdjustmentCount: 0,
+          openStockCountCount: 0,
+        },
+        receivables: {
+          totalOpenAr: "0.00",
+          overdueArTotal: "0.00",
+          overdueInvoiceCount: 0,
+        },
+        pendingPurchaseApprovalsCount: 0,
+      },
+      supplierDues: computeSupplierDuesReport({
+        currency: "MMK",
+        currencyScale: 0,
+        asOfDateStr: "2026-11-26",
+        asOf: new Date("2026-11-26T23:59:59.999Z"),
+        horizonDays: 30,
+        rows: [],
+      }),
+    });
+
+    expect(ownerDash.cashControl.closingStatus).toBe("PARTIAL");
+    expect(ownerDash.cashControl.totalCashVariance).toBe("-1500.00");
+  });
 });

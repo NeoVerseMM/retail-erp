@@ -28,7 +28,11 @@ export function SegmentedControl<T extends string>({
   const sizeClass = size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs";
 
   return (
-    <div role="group" aria-label={ariaLabel} className={cn("erp-segmented shrink-0", className)}>
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className={cn("erp-segmented max-w-full shrink-0", className)}
+    >
       {options.map((option) => {
         const active = value === option.value;
         return (

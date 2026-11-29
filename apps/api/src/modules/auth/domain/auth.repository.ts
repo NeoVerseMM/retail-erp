@@ -67,6 +67,7 @@ export interface StaffAuthorizationRecord {
   readonly branchId?: string;
   readonly allowedBranchIds?: readonly string[];
   readonly maxDiscountPercent: string;
+  readonly isOwnerRole?: boolean;
 }
 
 export interface StaffRefreshTokenRecord {

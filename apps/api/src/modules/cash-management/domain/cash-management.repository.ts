@@ -89,6 +89,22 @@ export interface PinRosterMember {
   readonly displayName: string;
 }
 
+export interface ActiveDrawerSessionSummary {
+  readonly sessionId: string;
+  readonly sessionNumber: string;
+  readonly branchId: string;
+  readonly branchCode: string;
+  readonly branchName: string;
+  readonly cashDrawerId: string;
+  readonly cashDrawerCode: string;
+  readonly cashDrawerName: string;
+  readonly cashierUserId: string;
+  readonly cashierName: string;
+  readonly businessDate: string;
+  readonly openedAt: Date;
+  readonly isCurrentUser: boolean;
+}
+
 export interface CashierSessionRecord {
   readonly id: string;
   readonly tenantId: string;
@@ -382,6 +398,10 @@ export interface CashManagementRepositoryPort {
     tenantId: string,
     drawerId: string,
   ): Promise<CashierSessionRecord | null>;
+  listOpenSessionsInBranch(
+    tenantId: string,
+    branchId: string,
+  ): Promise<readonly CashierSessionRecord[]>;
   findLatestHandoverPendingSession(
     tenantId: string,
     drawerId: string,
@@ -460,6 +480,7 @@ export interface CashManagementRepositoryPort {
     readonly closingNote: string | null;
     readonly designatedNextFloat: string | null;
     readonly handoverAcknowledgedByOutgoingAt: Date | null;
+    readonly autoApprove?: boolean;
   }): Promise<CashierSessionRecord>;
   reviewSession(input: {
     readonly tenantId: string;

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
@@ -35,6 +36,7 @@ export function CashMovementDialog({
   const { session, hasPermission } = useAuth();
   const { t, localizeStatus } = useI18n();
   const c = t.cash;
+  const cm = t.modules.cash.movement;
 
   const canDirectCashDrop = hasPermission("cash.session.review");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -53,7 +55,7 @@ export function CashMovementDialog({
       readonly approvalToken?: string;
     }) => {
       if (!sessionId) {
-        throw new Error("No open cashier session.");
+        throw new Error(cm.noOpenSessionError);
       }
       const { data, error } = await apiClient.POST("/api/v1/cashier-sessions/{id}/cash-movements", {
         params: {
@@ -68,7 +70,7 @@ export function CashMovementDialog({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to record cash movement."));
+        throw new Error(extractApiErrorMessage(error, cm.unableRecordError));
       }
       return data;
     },
@@ -80,7 +82,7 @@ export function CashMovementDialog({
       onRecorded(updatedSummary);
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : "Unable to record cash movement.");
+      setSubmitError(err instanceof Error ? err.message : cm.unableRecordError);
     },
   });
 
@@ -89,16 +91,16 @@ export function CashMovementDialog({
       const dec = toDecimal(amount.trim());
       const rounded = roundMoney(dec, currencyScale);
       if (!dec.isFinite() || compareDecimal(dec, "0") <= 0 || !dec.equals(rounded)) {
-        setSubmitError(`Enter a positive amount with at most ${currencyScale} decimal places.`);
+        setSubmitError(formatMessage(cm.positiveAmountError, { scale: currencyScale }));
         return null;
       }
       if (reason.trim().length < 3) {
-        setSubmitError("Reason must be at least 3 characters.");
+        setSubmitError(cm.reasonMinLengthError);
         return null;
       }
       return rounded;
     } catch {
-      setSubmitError("Enter a valid numeric amount.");
+      setSubmitError(cm.validNumericAmountError);
       return null;
     }
   }
@@ -132,19 +134,19 @@ export function CashMovementDialog({
         closeOnBackdropClick={!recordMutation.isPending}
         maxWidthClassName="max-w-md"
         title={c.cashMovementButton}
-        description="Record safe deposits (Cash Drop) or non-sale cash additions into the active drawer."
+        description={cm.dialogDesc}
         testId="cash-movement-dialog"
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {submitError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>Movement failed</AlertTitle>
+              <AlertTitle>{cm.failedTitle}</AlertTitle>
               <AlertDescription>{submitError}</AlertDescription>
             </Alert>
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="cash-mov-type">Movement Type</Label>
+            <Label htmlFor="cash-mov-type">{cm.typeLabel}</Label>
             <Select
               id="cash-mov-type"
               value={movementType}
@@ -160,9 +162,7 @@ export function CashMovementDialog({
           {movementType === "CASH_DROP" && !canDirectCashDrop ? (
             <Alert>
               <AlertTitle>{c.managerApprovalTitle}</AlertTitle>
-              <AlertDescription>
-                A Manager or Owner POS PIN will be requested to authorize this cash drop.
-              </AlertDescription>
+              <AlertDescription>{cm.pinRequiredNote}</AlertDescription>
             </Alert>
           ) : null}
 
@@ -175,7 +175,7 @@ export function CashMovementDialog({
               inputMode="decimal"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
-              placeholder="100000"
+              placeholder={cm.amountPlaceholder}
               className="font-mono tabular-nums"
               required
             />
@@ -190,9 +190,7 @@ export function CashMovementDialog({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder={
-                movementType === "CASH_DROP"
-                  ? "Mid-day cash drop to owner safe"
-                  : "Owner added small-change bills"
+                movementType === "CASH_DROP" ? cm.cashDropPlaceholder : cm.otherCashInPlaceholder
               }
               required
             />
@@ -212,7 +210,7 @@ export function CashMovementDialog({
               data-testid="cash-movement-submit"
               disabled={recordMutation.isPending || !sessionId}
             >
-              {recordMutation.isPending ? "Recording..." : t.actions.submit}
+              {recordMutation.isPending ? cm.recordingButton : t.actions.submit}
             </Button>
           </div>
         </form>
@@ -226,7 +224,10 @@ export function CashMovementDialog({
           action="CASH_DROP"
           branchId={branchId}
           binding={{ cashierSessionId: sessionId, amount: pendingNormalizedAmount }}
-          description={`Authorize Cash Drop of ${pendingNormalizedAmount} ${currency} to safe.`}
+          description={formatMessage(cm.authorizeDropDesc, {
+            amount: pendingNormalizedAmount,
+            currency,
+          })}
           defaultReason={reason}
           onApproved={(approval) => {
             setApprovalOpen(false);

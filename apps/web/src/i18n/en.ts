@@ -1,3 +1,24 @@
+import { auditLogsEn } from "./modules/auditLogs";
+import { authEn } from "./modules/auth";
+import { branchesEn } from "./modules/branches";
+import { cashEn } from "./modules/cash";
+import { catalogEn } from "./modules/catalog";
+import { counterEn } from "./modules/counter";
+import { customersEn } from "./modules/customers";
+import { dashboardEn } from "./modules/dashboard";
+import { documentsEn } from "./modules/documents";
+import { expensesEn } from "./modules/expenses";
+import { importsEn } from "./modules/imports";
+import { inventoryEn } from "./modules/inventory";
+import { invoicesEn } from "./modules/invoices";
+import { loyaltyEn } from "./modules/loyalty";
+import { paymentsEn } from "./modules/payments";
+import { posEn } from "./modules/pos";
+import { profileEn } from "./modules/profile";
+import { purchasesEn } from "./modules/purchases";
+import { reportsEn } from "./modules/reports";
+import { settingsEn } from "./modules/settings";
+import { usersEn } from "./modules/users";
 import type { ErpDictionary } from "./types";
 
 export const enDictionary: ErpDictionary = {
@@ -169,6 +190,7 @@ export const enDictionary: ErpDictionary = {
       SYSTEM: "System",
     },
     localeLabel: "Language",
+    switchLanguage: "Switch language",
     openNavMenu: "Open navigation menu",
     closeNavMenu: "Close navigation menu",
     viewDisplayButton: "View & Display",
@@ -607,6 +629,12 @@ export const enDictionary: ErpDictionary = {
     noOpenSessionTitle: "No Open Cashier Session",
     noOpenSessionDesc:
       "Count the physical cash in the drawer and enter the opening float amount before handling cash sales or refunds.",
+    drawerOpenByOtherTitle: "Cash Drawer Currently Open Under Another Staff Member",
+    drawerOpenByOtherDesc:
+      "Each physical cash drawer allows only one open session at a time. Ask the active cashier or a manager to close or hand over the drawer before opening your session.",
+    drawerClosedBanner: "Cash drawer closed — open session before cash sales or refunds",
+    manageOpenSessionsButton: "Review Open Sessions",
+    viewCashDrawerButton: "View Drawer Status",
     openingFloatLabel: "Opening Float",
     openingFloatHelper:
       "Opening float is starting physical drawer cash and is not counted as sales revenue.",
@@ -656,7 +684,8 @@ export const enDictionary: ErpDictionary = {
     rejectReasonRequiredHint:
       "A written review reason (3+ characters) is required when rejecting a closing count.",
     reviewNotesLabel: "Manager Review Notes (optional to approve / required to reject)",
-    selfReviewBlockedHint: "Another manager/owner must review a session you operated.",
+    selfReviewBlockedHint:
+      "An Owner / Admin (or another Manager) must review a session you operated.",
     correctionButton: "Record Closing Correction",
     correctionReasonLabel: "Correction Reason (3+ characters)",
     managerApprovalTitle: "Manager PIN Authorization",
@@ -857,5 +886,28 @@ export const enDictionary: ErpDictionary = {
     requestRecount: "Request Recount",
     approveCount: "Approve & Post Variances",
     cancelCount: "Cancel Session",
+  },
+  modules: {
+    pos: posEn,
+    dashboard: dashboardEn,
+    purchases: purchasesEn,
+    catalog: catalogEn,
+    inventory: inventoryEn,
+    reports: reportsEn,
+    expenses: expensesEn,
+    invoices: invoicesEn,
+    payments: paymentsEn,
+    documents: documentsEn,
+    customers: customersEn,
+    loyalty: loyaltyEn,
+    branches: branchesEn,
+    users: usersEn,
+    settings: settingsEn,
+    imports: importsEn,
+    auditLogs: auditLogsEn,
+    profile: profileEn,
+    cash: cashEn,
+    counter: counterEn,
+    auth: authEn,
   },
 };

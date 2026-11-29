@@ -394,32 +394,47 @@ export class AuthService {
     const requestId = this.getRequestId();
     const tenant = await this.resolveActiveTenantForPosAuth(input.domainCode);
 
-    const terminalAndVerified = await this.unitOfWork.runInTenantTransaction(
-      {
-        actorType: "SYSTEM",
-        tenantId: tenant.id,
-        actorId: input.membershipId,
-        requestId,
-      },
-      async () => {
-        const terminal = await this.posAccessFacade!.verifyTerminalInCurrentTx(
-          tenant.id,
-          input.terminalId,
-          input.deviceToken,
-        );
-        try {
+    let terminalAndVerified: {
+      readonly terminal: Awaited<ReturnType<PosAccessFacade["verifyTerminalInCurrentTx"]>>;
+      readonly verified: Awaited<ReturnType<PosAccessFacade["verifyPinForMembershipInCurrentTx"]>>;
+    };
+    try {
+      terminalAndVerified = await this.unitOfWork.runInTenantTransaction(
+        {
+          actorType: "SYSTEM",
+          tenantId: tenant.id,
+          actorId: input.membershipId,
+          requestId,
+        },
+        async () => {
+          const terminal = await this.posAccessFacade!.verifyTerminalInCurrentTx(
+            tenant.id,
+            input.terminalId,
+            input.deviceToken,
+          );
           const verified = await this.posAccessFacade!.verifyPinForMembershipInCurrentTx(
             tenant.id,
             input.membershipId,
             input.pin,
           );
           return { terminal, verified };
-        } catch (error) {
-          if (
-            error instanceof UnauthorizedDomainError ||
-            error instanceof AccountLockedDomainError
-          ) {
-            await this.auditLogsFacade.recordInCurrentTx({
+        },
+      );
+    } catch (error) {
+      if (
+        (error instanceof UnauthorizedDomainError || error instanceof AccountLockedDomainError) &&
+        error.code !== "POS_TERMINAL_REVOKED" &&
+        error.code !== "INVALID_TERMINAL_TOKEN"
+      ) {
+        await this.unitOfWork.runInTenantTransaction(
+          {
+            actorType: "SYSTEM",
+            tenantId: tenant.id,
+            actorId: input.membershipId,
+            requestId,
+          },
+          () =>
+            this.auditLogsFacade.recordInCurrentTx({
               tenantId: tenant.id,
               actorId: input.membershipId,
               actorType: "SYSTEM",
@@ -427,16 +442,15 @@ export class AuthService {
               entityType: "STAFF_POS_CREDENTIAL",
               entityId: input.membershipId,
               newValues: {
-                terminalId: terminal.id,
+                terminalId: input.terminalId,
                 reason: error.code,
               },
               requestId,
-            });
-          }
-          throw error;
-        }
-      },
-    );
+            }),
+        );
+      }
+      throw error;
+    }
 
     const user = await this.authRepo.findStaffUserById(terminalAndVerified.verified.userId);
     const selectedMembership = user
@@ -895,6 +909,11 @@ export class AuthService {
       const terminal = await this.posAccessFacade.findActiveTerminalForSession(
         membership.tenantId,
         result.posTerminalId,
+        requestId,
+      );
+      await this.posAccessFacade.assertActiveCredentialForSession(
+        membership.tenantId,
+        membership.membershipId,
         requestId,
       );
       if (authz.allowedBranchIds && !authz.allowedBranchIds.includes(terminal.branchId)) {

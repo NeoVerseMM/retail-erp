@@ -338,6 +338,17 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
             },
           });
 
+          await tx.cashDrawer.create({
+            data: {
+              id: uuidv7(),
+              tenantId: provisionedPlatform.tenantId,
+              branchId: branch.id,
+              code: "MAIN-DRAWER",
+              name: "Main Counter Cash Drawer",
+              isActive: true,
+            },
+          });
+
           const syncResult = await this.rbacCatalogSync.syncTenantRbacInCurrentTx(
             provisionedPlatform.tenantId,
           );

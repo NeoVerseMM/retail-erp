@@ -92,6 +92,35 @@ export class PosAccessFacade {
     );
   }
 
+  async assertActiveCredentialForSession(
+    tenantId: string,
+    membershipId: string,
+    requestId: string,
+  ): Promise<void> {
+    await this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId,
+        actorId: membershipId,
+        requestId,
+      },
+      async () => {
+        const cred = await this.repo.findCredentialByMembershipId(tenantId, membershipId);
+        if (!cred || !cred.isActive) {
+          throw new UnauthorizedDomainError(
+            "POS PIN credential has been disabled.",
+            "POS_PIN_DISABLED",
+          );
+        }
+        if (cred.lockedUntil && cred.lockedUntil.getTime() > Date.now()) {
+          throw new AccountLockedDomainError(
+            "POS PIN is temporarily locked due to repeated failed attempts.",
+          );
+        }
+      },
+    );
+  }
+
   async getPinRoster(
     tenantId: string,
     terminalId: string,
@@ -106,7 +135,7 @@ export class PosAccessFacade {
         requestId,
       },
       async () => {
-        await this.verifyTerminalInCurrentTx(tenantId, terminalId, deviceToken);
+        const terminal = await this.verifyTerminalInCurrentTx(tenantId, terminalId, deviceToken);
         const creds = await this.repo.listActiveCredentialMemberships(tenantId);
         const memberships = await this.repo.findPlatformMembershipsByIds(
           tenantId,
@@ -117,6 +146,14 @@ export class PosAccessFacade {
         for (const cred of creds) {
           const member = memberships.get(cred.membershipId);
           if (!member || !member.isActive || member.status !== "ACTIVE") {
+            continue;
+          }
+          const branchAuthz = await this.repo.getStaffBranchAuthz(
+            tenantId,
+            cred.membershipId,
+            terminal.branchId,
+          );
+          if (!branchAuthz.hasBranchAccess) {
             continue;
           }
           roster.push({

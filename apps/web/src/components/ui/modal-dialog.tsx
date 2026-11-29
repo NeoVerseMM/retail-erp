@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import { useNativeModalDialog } from "@/components/ui/use-native-modal-dialog";
 
 interface ModalDialogProps {
@@ -31,7 +30,6 @@ export function ModalDialog({
     handleDialogClose,
     handlePointerDown,
     handlePointerUp,
-    requestClose,
     closedByProps,
   } = useNativeModalDialog({
     open,
@@ -51,25 +49,13 @@ export function ModalDialog({
       {...closedByProps}
     >
       <div className="space-y-3 p-4">
-        <div className="flex items-start justify-between gap-3 pb-1">
-          <div className="min-w-0">
-            <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
-              {title}
-            </h2>
-            {description ? (
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{description}</p>
-            ) : null}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="print-hidden shrink-0"
-            onClick={requestClose}
-            aria-label={`Close ${title}`}
-          >
-            Close
-          </Button>
+        <div className="min-w-0 pb-1">
+          <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
+            {title}
+          </h2>
+          {description ? (
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{description}</p>
+          ) : null}
         </div>
         <div>{children}</div>
       </div>

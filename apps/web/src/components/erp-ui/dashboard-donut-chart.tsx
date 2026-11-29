@@ -20,7 +20,11 @@ interface DashboardDonutChartProps {
   readonly slices: readonly DonutSliceItem[];
   readonly centerLabel: string;
   readonly centerValue: string;
+  readonly centerUnit?: string;
   readonly emptyLabel: string;
+  readonly categoryColumnLabel?: string;
+  readonly valueColumnLabel?: string;
+  readonly shareColumnLabel?: string;
   readonly testId?: string;
 }
 
@@ -29,7 +33,9 @@ interface ComputedDonutSegment extends DonutSliceItem {
   readonly dashOffset: number;
 }
 
-const RADIUS = 52;
+const VIEWBOX_SIZE = 160;
+const CENTER = VIEWBOX_SIZE / 2;
+const RADIUS = 64;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 function buildDonutSegments(
@@ -67,7 +73,11 @@ export function DashboardDonutChart({
   slices,
   centerLabel,
   centerValue,
+  centerUnit,
   emptyLabel,
+  categoryColumnLabel = "Category",
+  valueColumnLabel = "Value",
+  shareColumnLabel = "Share",
   testId,
 }: DashboardDonutChartProps) {
   const router = useRouter();
@@ -82,7 +92,7 @@ export function DashboardDonutChart({
     return (
       <p
         data-testid={testId}
-        className="erp-surface-subtle rounded-[var(--radius-control)] border border-dashed px-4 py-8 text-center text-xs text-[var(--text-secondary)]"
+        className="erp-surface-subtle rounded-[var(--radius-control-web)] border border-dashed px-4 py-8 text-center text-xs text-[var(--text-secondary)]"
       >
         {emptyLabel}
       </p>
@@ -97,21 +107,21 @@ export function DashboardDonutChart({
 
   return (
     <div data-testid={testId} className="@container/donut">
-      <div className="flex flex-col gap-3 @[480px]/donut:flex-row @[480px]/donut:items-center">
-        <div className="relative mx-auto size-32 shrink-0 @[480px]/donut:size-36">
+      <div className="flex flex-col gap-3 @[460px]/donut:flex-row @[460px]/donut:items-center">
+        <div className="relative mx-auto size-40 shrink-0 @[460px]/donut:mx-0">
           <svg
-            viewBox="0 0 136 136"
+            viewBox={`0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`}
             role="img"
             aria-label={ariaLabel}
             className="size-full -rotate-90"
           >
             <circle
-              cx="68"
-              cy="68"
+              cx={CENTER}
+              cy={CENTER}
               r={RADIUS}
               fill="none"
               stroke="var(--bg-surface-muted)"
-              strokeWidth="16"
+              strokeWidth="14"
             />
             {computedSegments.map((seg) => {
               if (seg.arcLength <= 0) {
@@ -122,17 +132,19 @@ export function DashboardDonutChart({
               return (
                 <circle
                   key={seg.id}
-                  cx="68"
-                  cy="68"
+                  cx={CENTER}
+                  cy={CENTER}
                   r={RADIUS}
                   fill="none"
                   stroke={seg.colorVar}
-                  strokeWidth={hoveredId === seg.id ? 18 : 16}
+                  strokeWidth={hoveredId === seg.id ? 16 : 14}
                   strokeDasharray={`${seg.arcLength} ${CIRCUMFERENCE}`}
                   strokeDashoffset={seg.dashOffset}
                   strokeLinecap="butt"
-                  className={href ? "cursor-pointer" : undefined}
-                  style={{ opacity: dimmed ? 0.35 : 1, transition: "opacity 150ms ease" }}
+                  className={`transition-opacity duration-150 motion-reduce:transition-none ${
+                    href ? "cursor-pointer" : ""
+                  }`}
+                  style={{ opacity: dimmed ? 0.35 : 1 }}
                   onMouseEnter={() => setHoveredId(seg.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={href ? () => router.push(href) : undefined}
@@ -141,13 +153,18 @@ export function DashboardDonutChart({
             })}
           </svg>
 
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
-            <span className="max-w-full truncate text-[10px] font-medium text-[var(--text-muted)]">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-6 text-center">
+            <span className="max-w-full truncate text-[10px] leading-tight font-medium text-[var(--text-muted)]">
               {activeSlice ? activeSlice.label : centerLabel}
             </span>
-            <span className="max-w-full truncate font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums">
+            <span className="max-w-full text-sm leading-tight font-bold text-[var(--text-primary)] tabular-nums">
               {activeSlice ? `${activeSlice.percent}%` : centerValue}
             </span>
+            {!activeSlice && centerUnit ? (
+              <span className="max-w-full truncate text-[10px] leading-tight font-medium text-[var(--text-muted)]">
+                {centerUnit}
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -186,7 +203,7 @@ export function DashboardDonutChart({
                     onMouseLeave={() => setHoveredId(null)}
                     onFocus={() => setHoveredId(seg.id)}
                     onBlur={() => setHoveredId(null)}
-                    className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-[var(--radius-control-web)] border border-transparent px-2 py-1 transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)]"
+                    className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-[var(--radius-control-web)] border border-transparent px-2 py-1 transition-colors motion-reduce:transition-none hover:border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)]"
                   >
                     {content}
                   </Link>
@@ -203,7 +220,7 @@ export function DashboardDonutChart({
                   onMouseLeave={() => setHoveredId(null)}
                   onFocus={() => setHoveredId(seg.id)}
                   onBlur={() => setHoveredId(null)}
-                  className="flex min-h-8 w-full flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-[var(--radius-control-web)] px-2 py-1 text-start transition-colors hover:bg-[var(--bg-surface-muted)]"
+                  className="flex min-h-8 w-full flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-[var(--radius-control-web)] px-2 py-1 text-start transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                 >
                   {content}
                 </button>
@@ -218,9 +235,9 @@ export function DashboardDonutChart({
           <caption>{ariaLabel}</caption>
           <thead>
             <tr>
-              <th>Category</th>
-              <th>Value</th>
-              <th>Share</th>
+              <th>{categoryColumnLabel}</th>
+              <th>{valueColumnLabel}</th>
+              <th>{shareColumnLabel}</th>
             </tr>
           </thead>
           <tbody>

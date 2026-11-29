@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   ArrowLeftRight,
-  Check,
+  ChevronRight,
   Columns2,
   LayoutGrid,
   LogOut,
@@ -16,8 +16,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  SlidersHorizontal,
   Sun,
+  User,
 } from "lucide-react";
 import { getUserInitials } from "@/components/erp-shell/user-initials";
 import { Button } from "@/components/ui/button";
@@ -312,7 +312,7 @@ export function AdminUtilityBar({
                 data-testid="header-user-menu-trigger"
                 aria-label={`${displayName} — ${t.shell.userMenuLabel}`}
                 title={`${displayName} (${t.shell.userMenuLabel})`}
-                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ring-2 ring-[var(--accent-soft-border)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
               >
                 <span
                   data-testid="header-user-initials"
@@ -335,106 +335,90 @@ export function AdminUtilityBar({
                 data-erp-popover-align="end"
                 style={popoverStyle}
                 data-testid="header-user-menu-popover"
-                className="erp-mist-overlay max-h-[calc(100dvh-4.5rem)] w-76 max-w-[calc(100vw-1rem)] space-y-2.5 overflow-y-auto p-3"
+                className="erp-mist-overlay max-h-[calc(100dvh-4.5rem)] w-64 max-w-[calc(100vw-1rem)] space-y-1 overflow-y-auto rounded-[var(--radius-md)] p-1.5"
               >
-                {/* 1. Signed-in User Summary & Profile Link */}
-                <Link
-                  href="/admin/profile"
-                  data-testid="popover-user-profile-link"
-                  onClick={hideUserPopover}
-                  className="flex items-center gap-2.5 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 transition-colors hover:bg-[var(--bg-surface-muted)]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ${
-                      isMyanmar
-                        ? "font-myanmar text-[11px] leading-none font-semibold"
-                        : "text-xs leading-none font-bold tracking-tight"
-                    }`}
-                  >
-                    {initials}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">
-                      {displayName}
-                    </span>
-                    <span className="block truncate text-[11px] text-[var(--text-muted)]">
-                      {roleLabel} · {session.user.email}
-                    </span>
-                    <span className="mt-0.5 block truncate text-[11px] font-semibold text-[var(--accent-interactive)]">
-                      {t.shell.myProfileLinkLabel}
-                    </span>
-                  </span>
-                </Link>
-
-                {/* 2. Read-only Shop & Domain Code Identity */}
-                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-[11px]">
-                  <span className="truncate font-medium text-[var(--text-secondary)]">
-                    {tenant.name}
-                  </span>
-                  <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-primary)]">
-                    {tenant.domainCode}
-                  </span>
+                {/* 1. Compact User Identity */}
+                <div className="px-2 py-1">
+                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    {displayName}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--text-muted)]">
+                    {roleLabel} · {session.user.email}
+                  </p>
                 </div>
 
-                {/* 3. View & Display Settings */}
-                <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                      <SlidersHorizontal
-                        className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
+                {/* 2. Profile Link */}
+                <div className="border-t border-[var(--border-subtle)] pt-1">
+                  <Link
+                    href="/admin/profile"
+                    data-testid="popover-user-profile-link"
+                    onClick={hideUserPopover}
+                    className="flex min-h-7 items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <User
+                        className="size-3.5 shrink-0 text-[var(--text-muted)]"
                         aria-hidden="true"
                       />
-                      <span>{t.shell.viewDisplayButton}</span>
+                      <span className="truncate">{t.shell.myProfileLinkLabel}</span>
                     </span>
-                    <span className="rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-interactive)]">
-                      {preferences.locale === "MY" ? "မြန်မာ" : "EN"}
-                    </span>
-                  </div>
+                    <ChevronRight
+                      className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
 
+                {/* 3. Minimal Display Controls */}
+                <div className="space-y-1.5 border-t border-[var(--border-subtle)] px-2 py-1.5">
                   <div className="space-y-1">
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
                       {t.shell.layoutLabel}
                     </p>
                     <div
-                      className="grid grid-cols-3 gap-1"
+                      className="grid grid-cols-3 gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
                       role="group"
                       aria-label={t.shell.layoutLabel}
                     >
                       {layoutOptions.map((opt) => {
                         const Icon = opt.icon;
                         const active = preferences.navigationLayout === opt.value;
+                        const compactLabel = opt.label.replace(/\s*\([^)]*\)/g, "").trim();
                         return (
                           <button
                             key={opt.value}
                             type="button"
                             data-testid={`layout-option-${opt.value}`}
                             aria-pressed={active}
+                            title={opt.label}
                             disabled={isSaving}
                             onClick={() => {
                               void updatePreferences({ navigationLayout: opt.value });
                               hideUserPopover();
                             }}
-                            className={`flex flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors ${
+                            className={`inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--radius-control-web)-2px)] px-1.5 py-1 text-[11px] transition-colors ${
                               active
-                                ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                                : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
+                                : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                             }`}
                           >
-                            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                            <span>{opt.label}</span>
+                            <Icon
+                              className={`size-3 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{compactLabel || opt.label}</span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-[var(--text-muted)]">
                       {t.shell.themeLabel}
-                    </p>
+                    </span>
                     <div
-                      className="grid grid-cols-3 gap-1"
+                      className="inline-flex items-center gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
                       role="group"
                       aria-label={t.shell.themeLabel}
                     >
@@ -446,29 +430,30 @@ export function AdminUtilityBar({
                             key={opt.value}
                             type="button"
                             data-testid={`theme-option-${opt.value}`}
+                            aria-label={opt.label}
                             aria-pressed={active}
+                            title={opt.label}
                             disabled={isSaving}
                             onClick={() => void updatePreferences({ themeMode: opt.value })}
-                            className={`flex flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border px-2 py-1.5 text-center text-[11px] leading-tight font-medium transition-colors ${
+                            className={`inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] transition-colors ${
                               active
-                                ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                                : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                ? "bg-[var(--bg-surface)] text-[var(--accent-interactive)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
+                                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                             }`}
                           >
                             <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                            <span>{opt.label}</span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-[var(--text-muted)]">
                       {t.shell.localeLabel}
-                    </p>
+                    </span>
                     <div
-                      className="erp-segmented grid w-full grid-cols-2 gap-1"
+                      className="inline-flex items-center gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
                       role="group"
                       aria-label={t.shell.localeLabel}
                     >
@@ -478,16 +463,13 @@ export function AdminUtilityBar({
                         aria-pressed={preferences.locale === "EN"}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ locale: "EN" })}
-                        className={`flex items-center justify-center gap-1 rounded-[var(--radius-pill)] border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        className={`inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 text-[11px] transition-colors ${
                           preferences.locale === "EN"
-                            ? "border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                            : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                            ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
+                            : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
-                        {preferences.locale === "EN" ? (
-                          <Check className="size-3 shrink-0" aria-hidden="true" />
-                        ) : null}
-                        <span>EN</span>
+                        EN
                       </button>
                       <button
                         type="button"
@@ -495,23 +477,20 @@ export function AdminUtilityBar({
                         aria-pressed={preferences.locale === "MY"}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ locale: "MY" })}
-                        className={`font-myanmar flex min-h-7 items-center justify-center gap-1 rounded-[var(--radius-pill)] border px-2.5 py-1 text-xs leading-relaxed font-semibold transition-colors ${
+                        className={`font-myanmar inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 text-[11px] leading-snug transition-colors ${
                           preferences.locale === "MY"
-                            ? "border-transparent bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                            : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                            ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
+                            : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
-                        {preferences.locale === "MY" ? (
-                          <Check className="size-3 shrink-0" aria-hidden="true" />
-                        ) : null}
-                        <span>မြန်မာ</span>
+                        မြန်မာ
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {/* 4. Switch Staff (if bound/PIN) & Sign Out Trigger */}
-                <div className="space-y-1 border-t border-[var(--border-subtle)] pt-2">
+                {/* 4. Switch Staff (if bound/PIN) & Sign Out */}
+                <div className="space-y-0.5 border-t border-[var(--border-subtle)] pt-1">
                   {posPinActive || boundTerminal ? (
                     <button
                       type="button"
@@ -521,7 +500,7 @@ export function AdminUtilityBar({
                         hideUserPopover();
                         void handleSwitchStaff();
                       }}
-                      className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-start text-xs font-semibold text-[var(--accent-interactive)] transition-colors hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                      className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-xs font-medium text-[var(--accent-interactive)] transition-colors hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                     >
                       <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>{t.counter.switchStaffButton}</span>
@@ -534,7 +513,7 @@ export function AdminUtilityBar({
                       hideUserPopover();
                       setSignOutDialogOpen(true);
                     }}
-                    className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-start text-xs font-semibold text-[var(--status-danger-fg)] transition-colors hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                    className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-xs font-medium text-[var(--status-danger-fg)] transition-colors hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                   >
                     <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t.common.signOut}</span>

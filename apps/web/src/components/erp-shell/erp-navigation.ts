@@ -63,6 +63,8 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
       hasPermission("cash.session.operate") ||
       hasPermission("cash.session.view_all") ||
       hasPermission("cash.session.review") ||
+      hasPermission("cash.closing.confirm") ||
+      hasPermission("cash.closing.reopen") ||
       hasPermission("cash.settings.manage") ||
       hasPermission("pos.terminals.manage"),
   },

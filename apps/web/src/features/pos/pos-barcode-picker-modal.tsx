@@ -2,8 +2,10 @@
 
 import type { components } from "@retail-erp/api-client";
 import { formatMoneyDisplay } from "@/components/responsive-table";
+import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { resolveDefaultSaleUnit } from "@/features/pos/pos-helpers";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { formatQuantityDisplay } from "@/lib/money";
 
@@ -30,14 +32,14 @@ export function PosBarcodePickerModal({
   onSelect,
   onClose,
 }: PosBarcodePickerModalProps) {
-  const { formatBilingualName } = useI18n();
+  const { t, formatBilingualName } = useI18n();
 
   return (
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={`Matches for "${queryCode}"`}
-      description="Multiple products matched this code. Tap one to add it to the active cart."
+      title={formatMessage(t.modules.pos.barcodeMatchesTitle, { code: queryCode })}
+      description={t.modules.pos.barcodeMatchesDesc}
       maxWidthClassName="max-w-lg"
       testId="pos-barcode-picker-modal"
     >
@@ -51,11 +53,11 @@ export function PosBarcodePickerModal({
               type="button"
               data-testid={`pos-barcode-match-${item.id}`}
               onClick={() => onSelect(item)}
-              className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft-bg)]"
+              className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-left transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)]"
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+                  <span className="font-mono text-[10px] font-semibold text-[var(--text-muted)]">
                     {item.sku}
                   </span>
                   {item.barcode ? (
@@ -83,14 +85,21 @@ export function PosBarcodePickerModal({
                 </p>
                 {typeof item.branchQuantityOnHand === "string" ? (
                   <p className="font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
-                    Stock: {formatQuantityDisplay(item.branchQuantityOnHand, quantityScale)}{" "}
-                    {item.baseUnitCode}
+                    {formatMessage(t.modules.pos.barcodeStockLabel, {
+                      qty: formatQuantityDisplay(item.branchQuantityOnHand, quantityScale),
+                      unit: item.baseUnitCode,
+                    })}
                   </p>
                 ) : null}
               </div>
             </button>
           );
         })}
+      </div>
+      <div className="flex justify-end pt-3">
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          {t.common.close}
+        </Button>
       </div>
     </ModalDialog>
   );

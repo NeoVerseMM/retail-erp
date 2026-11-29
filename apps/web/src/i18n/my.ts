@@ -1,3 +1,24 @@
+import { auditLogsMy } from "./modules/auditLogs";
+import { authMy } from "./modules/auth";
+import { branchesMy } from "./modules/branches";
+import { cashMy } from "./modules/cash";
+import { catalogMy } from "./modules/catalog";
+import { counterMy } from "./modules/counter";
+import { customersMy } from "./modules/customers";
+import { dashboardMy } from "./modules/dashboard";
+import { documentsMy } from "./modules/documents";
+import { expensesMy } from "./modules/expenses";
+import { importsMy } from "./modules/imports";
+import { inventoryMy } from "./modules/inventory";
+import { invoicesMy } from "./modules/invoices";
+import { loyaltyMy } from "./modules/loyalty";
+import { paymentsMy } from "./modules/payments";
+import { posMy } from "./modules/pos";
+import { profileMy } from "./modules/profile";
+import { purchasesMy } from "./modules/purchases";
+import { reportsMy } from "./modules/reports";
+import { settingsMy } from "./modules/settings";
+import { usersMy } from "./modules/users";
 import type { ErpDictionary } from "./types";
 
 export const myDictionary: ErpDictionary = {
@@ -154,6 +175,7 @@ export const myDictionary: ErpDictionary = {
       SYSTEM: "စနစ် (System)",
     },
     localeLabel: "ဘာသာစကား",
+    switchLanguage: "ဘာသာစကား ပြောင်းရန်",
     openNavMenu: "လမ်းညွှန်မီနူး ဖွင့်ရန်",
     closeNavMenu: "လမ်းညွှန်မီနူး ပိတ်ရန်",
     viewDisplayButton: "မြင်ကွင်းနှင့် ပြသပုံ",
@@ -573,6 +595,12 @@ export const myDictionary: ErpDictionary = {
     openPosButton: "POS ကောင်တာ ဖွင့်မည်",
     noOpenSessionTitle: "ဖွင့်ထားသော ငွေကိုင်အဆိုင်း မရှိပါ",
     noOpenSessionDesc: "ငွေသားအရောင်းနှင့် ပြန်အမ်းငွေများ ဆောင်ရွက်မီ အံဆွဲထဲရှိ စုစုပေါင်း ငွေသားပမာဏကို ရေတွက်၍ အဆိုင်းဖွင့်ပါ။",
+    drawerOpenByOtherTitle: "ငွေသေတ္တာကို အခြားဝန်ထမ်းတစ်ဦးမှ အဆိုင်းဖွင့်ထားဆဲ ဖြစ်ပါသည်",
+    drawerOpenByOtherDesc:
+      "ငွေသေတ္တာတစ်ခုလျှင် တစ်ချိန်တည်း အဆိုင်းတစ်ခုသာ ဖွင့်နိုင်ပါသည်။ သင့်အဆိုင်းမဖွင့်မီ လက်ရှိဖွင့်ထားသော ဝန်ထမ်း သို့မဟုတ် မန်နေဂျာမှ အဆိုင်းပိတ်/လွှဲပြောင်းပေးရန် လိုအပ်ပါသည်။",
+    drawerClosedBanner: "ငွေသေတ္တာ ပိတ်ထားသည် — ငွေသားအရောင်း သို့မဟုတ် ပြန်အမ်းငွေ မပြုလုပ်မီ အဆိုင်းဖွင့်ပါ",
+    manageOpenSessionsButton: "ဖွင့်ထားသောအဆိုင်း စစ်ဆေးမည်",
+    viewCashDrawerButton: "ငွေသေတ္တာ အခြေအနေကြည့်မည်",
     openingFloatLabel: "အစဖွင့်ငွေ (Float)",
     openingFloatHelper: "အစဖွင့်ငွေသည် အံဆွဲအစငွေသာဖြစ်ပြီး အရောင်းဝင်ငွေအဖြစ် မတွက်ချက်ပါ။",
     defaultOpeningFloatLabel: "ပုံမှန် အစဖွင့်ငွေ",
@@ -615,7 +643,8 @@ export const myDictionary: ErpDictionary = {
     reviewRejectButton: "ပယ်ချမည်",
     rejectReasonRequiredHint: "အဆိုင်းပိတ်စာရင်းကို ပယ်ချရန် အကြောင်းပြချက် (စာလုံး ၃ လုံး+) မဖြစ်မနေ ထည့်ရပါမည်။",
     reviewNotesLabel: "မန်နေဂျာ စစ်ဆေးမှတ်ချက် (အတည်ပြုရန် ရွေးချယ်နိုင် / ပယ်ချရန် မဖြစ်မနေ)",
-    selfReviewBlockedHint: "မိမိကိုယ်တိုင် ဖွင့်လှစ်လုပ်ဆောင်ခဲ့သော အဆိုင်းကို အခြားမန်နေဂျာ/ဆိုင်ရှင်ကသာ အတည်ပြုနိုင်ပါသည်။",
+    selfReviewBlockedHint:
+      "မိမိကိုယ်တိုင် ဖွင့်လှစ်လုပ်ဆောင်ခဲ့သော အဆိုင်းကို ဆိုင်ရှင် / Admin (သို့မဟုတ် အခြားမန်နေဂျာ) ကသာ အတည်ပြုနိုင်ပါသည်။",
     correctionButton: "အဆိုင်းပိတ်ငွေ ပြန်လည်ပြင်ဆင်မှတ်တမ်း",
     correctionReasonLabel: "ပြင်ဆင်ရသည့် အကြောင်းပြချက် (စာလုံး ၃ လုံး+)",
     managerApprovalTitle: "မန်နေဂျာ PIN ခွင့်ပြုချက်",
@@ -801,5 +830,28 @@ export const myDictionary: ErpDictionary = {
     requestRecount: "ပြန်ရေတွက်ခိုင်းမည်",
     approveCount: "အတည်ပြု၍ စတော့ညှိနှိုင်းမည်",
     cancelCount: "ရေတွက်မှု ပယ်ဖျက်မည်",
+  },
+  modules: {
+    pos: posMy,
+    dashboard: dashboardMy,
+    purchases: purchasesMy,
+    catalog: catalogMy,
+    inventory: inventoryMy,
+    reports: reportsMy,
+    expenses: expensesMy,
+    invoices: invoicesMy,
+    payments: paymentsMy,
+    documents: documentsMy,
+    customers: customersMy,
+    loyalty: loyaltyMy,
+    branches: branchesMy,
+    users: usersMy,
+    settings: settingsMy,
+    imports: importsMy,
+    auditLogs: auditLogsMy,
+    profile: profileMy,
+    cash: cashMy,
+    counter: counterMy,
+    auth: authMy,
   },
 };

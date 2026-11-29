@@ -329,6 +329,7 @@ export interface OwnerDashboardQueryData {
   readonly currencyScale: number;
   readonly timezone: string;
   readonly businessDate: string;
+  readonly activeBranchCount?: number;
   readonly salesSummary: {
     readonly invoiceCount: number;
     readonly totalSales: string;
@@ -355,6 +356,7 @@ export interface OwnerDashboardQueryData {
     readonly expectedClosingCash: string | null;
     readonly actualClosingCash: string | null;
     readonly cashVariance: string | null;
+    readonly handoverDifference?: string | null;
     readonly varianceReason: string | null;
     readonly openedAt: Date;
     readonly closedAt: Date | null;

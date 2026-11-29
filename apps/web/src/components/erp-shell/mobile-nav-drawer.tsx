@@ -186,21 +186,15 @@ export function MobileNavDrawer({
                               onClick={() => dialogRef.current?.close("navigate")}
                               className={`relative flex min-h-10 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-2 text-[13px] transition-colors ${
                                 active
-                                  ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
+                                  ? "bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
                                   : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                               }`}
                             >
-                              {active ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute inset-y-1.5 start-0.5 w-[2.5px] rounded-[var(--radius-pill)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
-                                />
-                              ) : null}
                               <Icon
                                 className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                                 aria-hidden="true"
                               />
-                              <span className="truncate">{t.nav[mod.key]}</span>
+                              <span className="line-clamp-2 leading-snug">{t.nav[mod.key]}</span>
                             </Link>
                           </li>
                         );

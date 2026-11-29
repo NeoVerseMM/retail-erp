@@ -54,7 +54,7 @@ export interface ComputedMultiInvoiceSupplierPaymentPlan {
   readonly purchaseUpdates: readonly PlannedPurchaseBalanceUpdate[];
 }
 
-function parsePositiveMoney2dp(raw: string, fieldName: string): string {
+function parsePositiveMoney(raw: string, fieldName: string, currencyScale = 2): string {
   let dec: ReturnType<typeof toDecimal>;
   try {
     dec = toDecimal(raw);
@@ -67,10 +67,11 @@ function parsePositiveMoney2dp(raw: string, fieldName: string): string {
       "INVALID_DECIMAL_VALUE",
     );
   }
-  const rounded = toDecimal(roundMoney(dec, 2));
+  const scale = currencyScale === 0 ? 0 : 2;
+  const rounded = toDecimal(roundMoney(dec, scale));
   if (rounded.lte(0) || !dec.equals(rounded)) {
     throw new ValidationDomainError(
-      `${fieldName} must be a positive decimal with up to 2 fractional digits.`,
+      `${fieldName} must be a positive decimal with up to ${scale} fractional digits.`,
       "INVALID_PAYMENT_AMOUNT",
     );
   }
@@ -113,8 +114,10 @@ export function planMultiInvoiceSupplierPayment(input: {
       "id" | "status" | "totalAmount" | "paidAmount" | "creditedAmount" | "outstandingAmount"
     >
   >;
+  readonly currencyScale?: number;
 }): ComputedMultiInvoiceSupplierPaymentPlan {
-  const normalizedTotalAmount = parsePositiveMoney2dp(input.amount, "amount");
+  const currencyScale = input.currencyScale ?? 2;
+  const normalizedTotalAmount = parsePositiveMoney(input.amount, "amount", currencyScale);
 
   if (input.autoAllocate && input.allocations.length > 0) {
     throw new ValidationDomainError(
@@ -203,7 +206,11 @@ export function planMultiInvoiceSupplierPayment(input: {
         );
       }
 
-      const sliceAmount = parsePositiveMoney2dp(req.amount, `allocations[${idx}].amount`);
+      const sliceAmount = parsePositiveMoney(
+        req.amount,
+        `allocations[${idx}].amount`,
+        currencyScale,
+      );
       if (compareDecimal(sliceAmount, inv.outstandingAmount) > 0) {
         throw new ValidationDomainError(
           `Allocation amount (${sliceAmount}) exceeds outstanding balance (${inv.outstandingAmount}) on supplier invoice "${inv.invoiceNumber}".`,

@@ -34,7 +34,7 @@ export class CashManagementFacade {
   async resolveCashContextInCurrentTx(
     principal: StaffTenantContext,
     branchId: string,
-    options: { readonly mustBeInDrawer: boolean },
+    options: { readonly mustBeInDrawer: boolean; readonly occurredAt?: Date },
   ): Promise<{ readonly cashierSessionId: string | null }> {
     const openSession = await this.repo.findOpenSessionForUserInBranch(
       principal.tenantId,
@@ -51,6 +51,14 @@ export class CashManagementFacade {
         );
       }
       return { cashierSessionId: null };
+    }
+
+    if (options.occurredAt && principal.sessionKind !== "POS_PIN" && !options.mustBeInDrawer) {
+      const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
+      const occurredDate = toBusinessDate(options.occurredAt, calendar.timezone);
+      if (occurredDate !== openSession.businessDate) {
+        return { cashierSessionId: null };
+      }
     }
 
     if (

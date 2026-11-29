@@ -11,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import { CheckCircle2, Info, TriangleAlert, X, XCircle } from "lucide-react";
+import { formatMessage } from "@/i18n/helpers";
+import { useI18n } from "@/i18n/i18n-provider";
 
 export type ToastVariant = "success" | "info" | "warning" | "error";
 
@@ -77,6 +79,8 @@ function ToastIcon({ variant }: { readonly variant: ToastVariant }) {
 }
 
 export function ToastProvider({ children }: { readonly children: ReactNode }) {
+  const { t } = useI18n();
+  const sm = t.modules.settings;
   const [toasts, setToasts] = useState<readonly ToastItem[]>([]);
   const [paused, setPaused] = useState(false);
   const regionRef = useRef<HTMLDivElement>(null);
@@ -182,7 +186,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
         ref={regionRef}
         popover="manual"
         role="region"
-        aria-label="Notifications"
+        aria-label={sm.toastNotificationsRegion}
         aria-live="polite"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
@@ -213,7 +217,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
             <button
               type="button"
               onClick={() => dismissToast(item.id)}
-              aria-label={`Dismiss notification: ${item.title}`}
+              aria-label={formatMessage(sm.toastDismissNotification, { title: item.title })}
               className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
             >
               <X className="size-4" aria-hidden="true" />

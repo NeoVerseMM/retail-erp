@@ -40,6 +40,7 @@ import {
   type RoleItemDto,
   type StaffMemberItemDto,
 } from "@/features/users/permission-helpers";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { BRANCH_QUERY_KEYS, ROLE_QUERY_KEYS } from "@/lib/query-keys";
@@ -56,6 +57,7 @@ function UsersPageContent() {
   const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
   const sp = t.staffPermissions;
+  const u = t.modules.users;
 
   const canReadUsers = hasPermission("users.read");
   const canWriteUsers = hasPermission("users.write");
@@ -140,7 +142,7 @@ function UsersPageContent() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load staff members."));
+        throw new Error(extractApiErrorMessage(error, u.loadMembersError));
       }
       return data;
     },
@@ -152,7 +154,7 @@ function UsersPageContent() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/users/invitations");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load invitations."));
+        throw new Error(extractApiErrorMessage(error, u.loadInvitationsError));
       }
       return data;
     },
@@ -164,7 +166,7 @@ function UsersPageContent() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/roles");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load roles."));
+        throw new Error(extractApiErrorMessage(error, u.loadRolesError));
       }
       return data;
     },
@@ -176,7 +178,7 @@ function UsersPageContent() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/permissions");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load permission catalog."));
+        throw new Error(extractApiErrorMessage(error, u.loadPermissionsError));
       }
       return data;
     },
@@ -190,7 +192,7 @@ function UsersPageContent() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+        throw new Error(extractApiErrorMessage(error, u.loadBranchesError));
       }
       return data.data;
     },
@@ -219,7 +221,7 @@ function UsersPageContent() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to onboard staff user."));
+        throw new Error(extractApiErrorMessage(error, u.createStaffError));
       }
       return data;
     },
@@ -230,14 +232,17 @@ function UsersPageContent() {
       setPassword("");
       setAddDrawerOpen(false);
       setFeedbackError(null);
-      const message = `Added ${created.email} (${created.status}).`;
+      const message = formatMessage(u.addedStaffToast, {
+        email: created.email,
+        status: localizeStatus(created.status),
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to onboard staff user.");
+      setFeedbackError(err instanceof Error ? err.message : u.createStaffError);
     },
   });
 
@@ -256,7 +261,7 @@ function UsersPageContent() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to send invitation."));
+        throw new Error(extractApiErrorMessage(error, u.sendInviteError));
       }
       return data;
     },
@@ -264,14 +269,14 @@ function UsersPageContent() {
       setInviteEmail("");
       setInviteDrawerOpen(false);
       setFeedbackError(null);
-      const message = `Invitation dispatched to ${created.email}.`;
+      const message = formatMessage(u.inviteSentToast, { email: created.email });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["user-invitations"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to send invitation.");
+      setFeedbackError(err instanceof Error ? err.message : u.sendInviteError);
     },
   });
 
@@ -285,20 +290,23 @@ function UsersPageContent() {
         body: { status: input.nextStatus },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to update membership status."));
+        throw new Error(extractApiErrorMessage(error, u.updateStatusError));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      const message = `Updated ${updated.email} to ${updated.status}.`;
+      const message = formatMessage(u.statusUpdatedToast, {
+        email: updated.email,
+        status: localizeStatus(updated.status),
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to update membership status.");
+      setFeedbackError(err instanceof Error ? err.message : u.updateStatusError);
     },
   });
 
@@ -307,11 +315,11 @@ function UsersPageContent() {
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!email.trim() || !fullName.trim() || !password) {
-      setFeedbackError("Email, full name, and initial password are required.");
+      setFeedbackError(u.createStaffRequired);
       return;
     }
     if (!effectiveRoleId) {
-      setFeedbackError("Please select a role for this staff member.");
+      setFeedbackError(u.createStaffRoleRequired);
       return;
     }
     createUserMutation.mutate();
@@ -322,7 +330,7 @@ function UsersPageContent() {
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!inviteEmail.trim() || !effectiveInviteRoleId) {
-      setFeedbackError("Invitee email and role are required.");
+      setFeedbackError(u.inviteRequired);
       return;
     }
     inviteMutation.mutate();
@@ -416,7 +424,7 @@ function UsersPageContent() {
                   className="gap-1.5"
                 >
                   <MailPlus className="size-4" aria-hidden="true" />
-                  <span>Send Invitation</span>
+                  <span>{u.sendInvitationButton}</span>
                 </Button>
                 <Button
                   type="button"
@@ -449,13 +457,13 @@ function UsersPageContent() {
       />
 
       <MetricStrip
-        ariaLabel="Staff governance overview"
+        ariaLabel={u.metricStripAria}
         items={[
           {
             id: "roster",
-            label: "Team Roster",
+            label: u.metricRosterLabel,
             value: canReadUsers ? (usersQuery.data?.meta.totalItems ?? members.length) : "—",
-            detail: canReadUsers ? "Tenant directory memberships" : "Restricted",
+            detail: canReadUsers ? u.metricRosterDetail : u.restrictedDetail,
             icon: <Users className="size-4" />,
             active: activeTab === "staff" && statusFilter === "",
             onClick: canReadUsers
@@ -467,12 +475,12 @@ function UsersPageContent() {
           },
           {
             id: "active-access",
-            label: "Active Access",
+            label: u.metricActiveLabel,
             value: canReadUsers ? activeMembersCount : "—",
             detail:
               suspendedMembersCount > 0
-                ? `${suspendedMembersCount} suspended`
-                : "No suspended accounts",
+                ? formatMessage(u.suspendedCountDetail, { count: suspendedMembersCount })
+                : u.noSuspendedDetail,
             tone: "success",
             icon: <CheckCircle2 className="size-4" />,
             active: activeTab === "staff" && statusFilter === "ACTIVE",
@@ -485,9 +493,9 @@ function UsersPageContent() {
           },
           {
             id: "pending-invites",
-            label: "Pending Invites",
+            label: u.metricInvitesLabel,
             value: canReadUsers ? pendingInvites.length : "—",
-            detail: pendingInvites.length > 0 ? "Awaiting acceptance" : "Queue clear",
+            detail: pendingInvites.length > 0 ? u.awaitingAcceptanceDetail : u.queueClearDetail,
             tone: pendingInvites.length > 0 ? "warning" : "neutral",
             icon: <MailPlus className="size-4" />,
             active: activeTab === "staff" && statusFilter === "INVITED",
@@ -500,11 +508,14 @@ function UsersPageContent() {
           },
           {
             id: "rbac-roles",
-            label: "RBAC Roles",
+            label: u.metricRolesLabel,
             value: canReadRoles ? roles.length : "—",
             detail: canReadRoles
-              ? `${customRolesCount} custom · ${roles.length - customRolesCount} system`
-              : "Restricted",
+              ? formatMessage(u.rolesBreakdownDetail, {
+                  custom: customRolesCount,
+                  system: roles.length - customRolesCount,
+                })
+              : u.restrictedDetail,
             tone: "accent",
             icon: <ShieldCheck className="size-4" />,
             active: activeTab === "roles",
@@ -515,14 +526,14 @@ function UsersPageContent() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>Operation failed</AlertTitle>
+          <AlertTitle>{u.operationFailedTitle}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>Success</AlertTitle>
+          <AlertTitle>{u.successTitle}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
@@ -587,7 +598,7 @@ function UsersPageContent() {
               id="staff-table-heading"
               className="hidden text-xs font-medium text-[var(--text-muted)] md:block"
             >
-              Tenant Staff Directory · Role &amp; branch access matrix
+              {u.staffDirectoryHeading}
             </h2>
           ) : (
             <h2
@@ -610,64 +621,64 @@ function UsersPageContent() {
               {pendingInvites.length > 0 ? (
                 <div className="border-b border-[var(--border-subtle)] bg-[var(--status-warning-bg)]/45 px-4 py-2 text-xs text-[var(--text-secondary)]">
                   <span className="font-semibold text-[var(--status-warning-fg)]">
-                    Pending Invitations ({pendingInvites.length}):
+                    {formatMessage(u.pendingInvitesBanner, { count: pendingInvites.length })}
                   </span>{" "}
                   {pendingInvites.map((inv) => `${inv.email} (${inv.status})`).join(" · ")}
                 </div>
               ) : null}
 
-              <div className="border-b border-[var(--border-subtle)] px-4 py-3">
-                <FilterToolbar
-                  className="rounded-none border-0 bg-transparent p-0 shadow-none"
-                  searchValue={searchTerm}
-                  onSearchChange={setSearchTerm}
-                  searchInputId="staff-search"
-                  searchLabel="Search staff"
-                  searchPlaceholder="Search email or name..."
-                  summaryText={`${usersQuery.data?.meta.totalItems ?? members.length} staff members`}
-                  filters={
-                    <div className="flex flex-wrap items-center gap-2">
-                      {(
-                        [
-                          { value: "", label: "All" },
-                          { value: "ACTIVE", label: "Active" },
-                          { value: "INVITED", label: "Invited" },
-                          { value: "SUSPENDED", label: "Suspended" },
-                        ] as const
-                      ).map((chip) => (
-                        <button
-                          key={chip.value || "all"}
-                          type="button"
-                          onClick={() => setStatusFilter(chip.value)}
-                          data-active={statusFilter === chip.value ? "true" : "false"}
-                          className="erp-chip"
-                        >
-                          {chip.label}
-                        </button>
-                      ))}
-                      <div className="flex min-w-0 items-center">
-                        <Label htmlFor="staff-status-filter" className="sr-only">
-                          Status
-                        </Label>
-                        <Select
-                          id="staff-status-filter"
-                          aria-label="Status"
-                          className="w-36"
-                          value={statusFilter}
-                          onChange={(event) =>
-                            setStatusFilter(event.target.value as UserStatusFilter)
-                          }
-                        >
-                          <option value="">All statuses</option>
-                          <option value="ACTIVE">Active</option>
-                          <option value="INVITED">Invited</option>
-                          <option value="SUSPENDED">Suspended</option>
-                        </Select>
-                      </div>
+              <FilterToolbar
+                embedded
+                searchValue={searchTerm}
+                onSearchChange={setSearchTerm}
+                searchInputId="staff-search"
+                searchLabel={u.searchStaffLabel}
+                searchPlaceholder={u.searchStaffPlaceholder}
+                summaryText={formatMessage(u.staffSummaryCount, {
+                  count: usersQuery.data?.meta.totalItems ?? members.length,
+                })}
+                filters={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(
+                      [
+                        { value: "", label: u.filterAll },
+                        { value: "ACTIVE", label: localizeStatus("ACTIVE") },
+                        { value: "INVITED", label: localizeStatus("INVITED") },
+                        { value: "SUSPENDED", label: localizeStatus("SUSPENDED") },
+                      ] as const
+                    ).map((chip) => (
+                      <button
+                        key={chip.value || "all"}
+                        type="button"
+                        onClick={() => setStatusFilter(chip.value)}
+                        aria-pressed={statusFilter === chip.value}
+                        className="erp-chip"
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                    <div className="flex min-w-0 items-center">
+                      <Label htmlFor="staff-status-filter" className="sr-only">
+                        {t.table.status}
+                      </Label>
+                      <Select
+                        id="staff-status-filter"
+                        aria-label={t.table.status}
+                        className="w-36"
+                        value={statusFilter}
+                        onChange={(event) =>
+                          setStatusFilter(event.target.value as UserStatusFilter)
+                        }
+                      >
+                        <option value="">{u.allStatusesOption}</option>
+                        <option value="ACTIVE">{localizeStatus("ACTIVE")}</option>
+                        <option value="INVITED">{localizeStatus("INVITED")}</option>
+                        <option value="SUSPENDED">{localizeStatus("SUSPENDED")}</option>
+                      </Select>
                     </div>
-                  }
-                />
-              </div>
+                  </div>
+                }
+              />
 
               {usersQuery.isLoading ? (
                 <div className="p-4">
@@ -690,7 +701,8 @@ function UsersPageContent() {
                 <ResponsiveTableWrapper
                   headingId="staff-table-heading"
                   mode="scroll"
-                  className="erp-table-flush"
+                  flush
+                  stickyHeader
                 >
                   <table className="responsive-table">
                     <thead>
@@ -728,7 +740,7 @@ function UsersPageContent() {
                                 <span>{member.fullName}</span>
                                 {member.isOwner ? (
                                   <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                                    (Owner)
+                                    {u.ownerTag}
                                   </span>
                                 ) : null}
                               </div>
@@ -794,7 +806,9 @@ function UsersPageContent() {
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        aria-label={`Suspend ${member.fullName}`}
+                                        aria-label={formatMessage(u.suspendMemberAria, {
+                                          name: member.fullName,
+                                        })}
                                         disabled={updateStatusMutation.isPending}
                                         onClick={() =>
                                           updateStatusMutation.mutate({
@@ -803,14 +817,16 @@ function UsersPageContent() {
                                           })
                                         }
                                       >
-                                        Suspend
+                                        {u.suspendButton}
                                       </Button>
                                     ) : (
                                       <Button
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        aria-label={`Activate ${member.fullName}`}
+                                        aria-label={formatMessage(u.activateMemberAria, {
+                                          name: member.fullName,
+                                        })}
                                         disabled={updateStatusMutation.isPending}
                                         onClick={() =>
                                           updateStatusMutation.mutate({
@@ -819,7 +835,7 @@ function UsersPageContent() {
                                           })
                                         }
                                       >
-                                        Activate
+                                        {u.activateButton}
                                       </Button>
                                     )
                                   ) : null}
@@ -843,22 +859,20 @@ function UsersPageContent() {
               hidden={activeTab !== "roles"}
               tabIndex={activeTab === "roles" && filteredRoles.length === 0 ? 0 : undefined}
             >
-              <div className="border-b border-[var(--border-subtle)] px-4 py-3">
-                <FilterToolbar
-                  className="rounded-none border-0 bg-transparent p-0 shadow-none"
-                  searchValue={roleSearch}
-                  onSearchChange={setRoleSearch}
-                  searchInputId="roles-search"
-                  searchLabel={sp.roleSearchLabel}
-                  searchPlaceholder={sp.roleSearchPlaceholder}
-                  summaryText={`${filteredRoles.length} roles`}
-                />
-              </div>
+              <FilterToolbar
+                embedded
+                searchValue={roleSearch}
+                onSearchChange={setRoleSearch}
+                searchInputId="roles-search"
+                searchLabel={sp.roleSearchLabel}
+                searchPlaceholder={sp.roleSearchPlaceholder}
+                summaryText={formatMessage(u.rolesSummaryCount, { count: filteredRoles.length })}
+              />
 
               {rolesQuery.isError ? (
                 <div className="p-4">
                   <Alert variant="destructive">
-                    <AlertTitle>Roles unavailable</AlertTitle>
+                    <AlertTitle>{u.rolesUnavailableTitle}</AlertTitle>
                     <AlertDescription>{rolesQuery.error.message}</AlertDescription>
                   </Alert>
                 </div>
@@ -887,16 +901,17 @@ function UsersPageContent() {
                 <ResponsiveTableWrapper
                   headingId="roles-table-heading"
                   mode="scroll"
-                  className="erp-table-flush"
+                  flush
+                  stickyHeader
                 >
                   <table className="responsive-table">
                     <thead>
                       <tr>
                         <th scope="col">{t.table.role}</th>
-                        <th scope="col">Type</th>
+                        <th scope="col">{u.colRoleType}</th>
                         {canReadUsers ? <th scope="col">{sp.assignedStaffHeader}</th> : null}
                         <th scope="col">{sp.maxDiscountHeader}</th>
-                        <th scope="col">Permissions</th>
+                        <th scope="col">{u.colPermissions}</th>
                         <th scope="col">{t.table.actions}</th>
                       </tr>
                     </thead>
@@ -925,14 +940,8 @@ function UsersPageContent() {
                                 </p>
                               ) : null}
                             </td>
-                            <td data-label="Type" className="text-xs whitespace-nowrap">
-                              <span
-                                className={
-                                  role.isSystem
-                                    ? "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
-                                    : "inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
-                                }
-                              >
+                            <td data-label={u.colRoleType} className="text-xs whitespace-nowrap">
+                              <span className="inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                                 {role.isSystem ? sp.systemRoleBadge : sp.customRoleBadge}
                               </span>
                             </td>
@@ -960,7 +969,7 @@ function UsersPageContent() {
                                 </span>
                               </div>
                             </td>
-                            <td data-label="Permissions">
+                            <td data-label={u.colPermissions}>
                               <div className="space-y-1">
                                 <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
                                   {role.permissionCodes.length}
@@ -980,7 +989,9 @@ function UsersPageContent() {
                                   ))}
                                   {remainingCount > 0 ? (
                                     <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                                      +{remainingCount} more
+                                      {formatMessage(u.morePermissionsBadge, {
+                                        count: remainingCount,
+                                      })}
                                     </span>
                                   ) : null}
                                 </div>
@@ -1058,8 +1069,8 @@ function UsersPageContent() {
       <SlideOverDrawer
         open={addDrawerOpen}
         onClose={() => setAddDrawerOpen(false)}
-        title="Add Staff Member"
-        description="Provision a new active team member with scoped RBAC role and optional branch lock."
+        title={u.addDrawerTitle}
+        description={u.addDrawerDesc}
         testId="users-add-drawer"
         footer={
           <div className="flex justify-end gap-2">
@@ -1067,21 +1078,21 @@ function UsersPageContent() {
               {t.common.cancel}
             </Button>
             <Button type="submit" form="users-add-form" disabled={createUserMutation.isPending}>
-              {createUserMutation.isPending ? "Saving..." : "Add Staff Member"}
+              {createUserMutation.isPending ? u.savingButton : u.addDrawerSubmit}
             </Button>
           </div>
         }
       >
         <form id="users-add-form" onSubmit={handleCreateStaff} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="staff-email">Work email</Label>
+            <Label htmlFor="staff-email">{u.workEmailLabel}</Label>
             <Input
               id="staff-email"
               type="email"
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="cashier.north@shop.local"
+              placeholder={u.workEmailPlaceholder}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
@@ -1089,10 +1100,10 @@ function UsersPageContent() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="staff-name">Full name</Label>
+            <Label htmlFor="staff-name">{u.fullNameLabel}</Label>
             <Input
               id="staff-name"
-              placeholder="Aye Chan"
+              placeholder={u.fullNamePlaceholder}
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
               required
@@ -1100,21 +1111,21 @@ function UsersPageContent() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="staff-phone">Phone (optional)</Label>
+            <Label htmlFor="staff-phone">{u.phoneOptionalLabel}</Label>
             <Input
               id="staff-phone"
-              placeholder="09400001122"
+              placeholder={u.phonePlaceholder}
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="staff-password">Initial password</Label>
+            <Label htmlFor="staff-password">{u.initialPasswordLabel}</Label>
             <Input
               id="staff-password"
               type="password"
-              placeholder="Minimum 10 chars, mixed case + symbol"
+              placeholder={u.initialPasswordPlaceholder}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
@@ -1122,7 +1133,7 @@ function UsersPageContent() {
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="staff-role">Role</Label>
+            <Label htmlFor="staff-role">{t.table.role}</Label>
             <Select
               id="staff-role"
               value={effectiveRoleId}
@@ -1130,20 +1141,20 @@ function UsersPageContent() {
             >
               {roles.map((role) => (
                 <option key={role.id} value={role.id}>
-                  {role.name} (Max {role.maxDiscountPercent}% disc.)
+                  {role.name} ({sp.maxDiscountPrefix} {role.maxDiscountPercent}% {u.discAbbr})
                 </option>
               ))}
             </Select>
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="staff-branch">Branch restriction</Label>
+            <Label htmlFor="staff-branch">{u.branchRestrictionLabel}</Label>
             <Select
               id="staff-branch"
               value={branchId}
               onChange={(event) => setBranchId(event.target.value)}
             >
-              <option value="">All tenant branches</option>
+              <option value="">{sp.allTenantBranchesOption}</option>
               {(branchesQuery.data ?? []).map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.code} — {branch.name}
@@ -1158,8 +1169,8 @@ function UsersPageContent() {
       <SlideOverDrawer
         open={inviteDrawerOpen}
         onClose={() => setInviteDrawerOpen(false)}
-        title="Invite Existing Platform User"
-        description="Send a single-use consent invitation without revealing external account profiles."
+        title={u.inviteDrawerTitle}
+        description={u.inviteDrawerDesc}
         testId="users-invite-drawer"
         footer={
           <div className="flex justify-end gap-2">
@@ -1167,21 +1178,21 @@ function UsersPageContent() {
               {t.common.cancel}
             </Button>
             <Button type="submit" form="users-invite-form" disabled={inviteMutation.isPending}>
-              {inviteMutation.isPending ? "Sending..." : "Send Invitation"}
+              {inviteMutation.isPending ? u.sendingButton : u.sendInvitationButton}
             </Button>
           </div>
         }
       >
         <form id="users-invite-form" onSubmit={handleSendInvite} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="invite-email">Invitee email</Label>
+            <Label htmlFor="invite-email">{u.inviteeEmailLabel}</Label>
             <Input
               id="invite-email"
               type="email"
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="manager@another-shop.local"
+              placeholder={u.inviteeEmailPlaceholder}
               value={inviteEmail}
               onChange={(event) => setInviteEmail(event.target.value)}
               required
@@ -1189,7 +1200,7 @@ function UsersPageContent() {
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="invite-role">Role</Label>
+            <Label htmlFor="invite-role">{t.table.role}</Label>
             <Select
               id="invite-role"
               value={effectiveInviteRoleId}
@@ -1204,13 +1215,13 @@ function UsersPageContent() {
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="invite-branch">Branch restriction</Label>
+            <Label htmlFor="invite-branch">{u.branchRestrictionLabel}</Label>
             <Select
               id="invite-branch"
               value={inviteBranchId}
               onChange={(event) => setInviteBranchId(event.target.value)}
             >
-              <option value="">All tenant branches</option>
+              <option value="">{sp.allTenantBranchesOption}</option>
               {(branchesQuery.data ?? []).map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.code} — {branch.name}
@@ -1234,8 +1245,11 @@ function UsersPageContent() {
           setFeedbackError(null);
           const msg =
             action === "created"
-              ? `Created custom role "${saved.name}" (${saved.permissionCodes.length} permissions).`
-              : `Updated permissions for role "${saved.name}".`;
+              ? formatMessage(u.roleCreatedToast, {
+                  name: saved.name,
+                  count: saved.permissionCodes.length,
+                })
+              : formatMessage(u.roleUpdatedToast, { name: saved.name });
           setFeedbackSuccess(msg);
           pushToast({ title: msg, variant: "success" });
         }}
@@ -1260,7 +1274,7 @@ function UsersPageContent() {
         onSaved={(updated) => {
           setAccessTarget(null);
           setFeedbackError(null);
-          const msg = `Updated access assignments for ${updated.fullName}.`;
+          const msg = formatMessage(u.accessUpdatedToast, { name: updated.fullName });
           setFeedbackSuccess(msg);
           pushToast({ title: msg, variant: "success" });
         }}
@@ -1274,7 +1288,7 @@ function UsersPageContent() {
         onDeleted={(deleted) => {
           setDeleteRoleTarget(null);
           setFeedbackError(null);
-          const msg = `Deleted custom role "${deleted.name}".`;
+          const msg = formatMessage(u.roleDeletedToast, { name: deleted.name });
           setFeedbackSuccess(msg);
           pushToast({ title: msg, variant: "info" });
         }}
@@ -1283,9 +1297,14 @@ function UsersPageContent() {
   );
 }
 
+function UsersDirectoryFallback() {
+  const { t } = useI18n();
+  return <TableSkeleton rows={5} columns={5} label={t.modules.users.loadingDirectory} />;
+}
+
 export default function UsersPage() {
   return (
-    <Suspense fallback={<TableSkeleton rows={5} columns={5} label="Loading staff directory..." />}>
+    <Suspense fallback={<UsersDirectoryFallback />}>
       <UsersPageContent />
     </Suspense>
   );

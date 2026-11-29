@@ -9,9 +9,33 @@ import {
   toDecimal,
 } from "@retail-erp/shared-utils";
 
+type ActiveDrawerSessionSummaryDto = components["schemas"]["ActiveDrawerSessionSummaryDto"];
+type CashierSessionDto = components["schemas"]["CashierSessionDto"];
 type CashMovementDto = components["schemas"]["CashMovementDto"];
+type CurrentCashierSessionResponseDto = components["schemas"]["CurrentCashierSessionResponseDto"];
 type OpeningFloatSuggestionDto = components["schemas"]["OpeningFloatSuggestionDto"];
+type PendingHandoverDto = components["schemas"]["PendingHandoverDto"];
 type SessionPaymentMethodSummaryDto = components["schemas"]["SessionPaymentMethodSummaryDto"];
+
+export type CounterDrawerOccupancyState =
+  | "OWN_SESSION_OPEN"
+  | "OCCUPIED_NO_FREE_DRAWER"
+  | "PARTIALLY_OCCUPIED_HAS_FREE_DRAWER"
+  | "PENDING_HANDOVER"
+  | "NO_DRAWER_CONFIGURED"
+  | "ALL_CLOSED";
+
+export interface CounterDrawerOccupancy {
+  readonly state: CounterDrawerOccupancyState;
+  readonly ownSession: CashierSessionDto | null;
+  readonly primaryOtherSession: ActiveDrawerSessionSummaryDto | null;
+  readonly otherOpenSessions: readonly ActiveDrawerSessionSummaryDto[];
+  readonly openDrawerSessions: readonly ActiveDrawerSessionSummaryDto[];
+  readonly activeDrawerCount: number;
+  readonly freeDrawerCount: number;
+  readonly pendingHandover: PendingHandoverDto | null;
+  readonly canOpenNewSession: boolean;
+}
 
 export interface SimpleCashParseResult {
   readonly valid: boolean;
@@ -371,4 +395,137 @@ export function formatHandoverDiffLabel(
     "0",
     currencyScale,
   );
+}
+
+export function resolveCounterDrawerOccupancy(
+  currentData: CurrentCashierSessionResponseDto | null | undefined,
+  fixedDrawerId?: string | null,
+): CounterDrawerOccupancy {
+  if (!currentData) {
+    return {
+      state: "ALL_CLOSED",
+      ownSession: null,
+      primaryOtherSession: null,
+      otherOpenSessions: [],
+      openDrawerSessions: [],
+      activeDrawerCount: 0,
+      freeDrawerCount: 0,
+      pendingHandover: null,
+      canOpenNewSession: true,
+    };
+  }
+
+  const openDrawerSessions = currentData.openDrawerSessions ?? [];
+  const otherOpenSessions = openDrawerSessions.filter((item) => !item.isCurrentUser);
+  const activeDrawerCount = currentData.activeDrawerCount ?? 0;
+  const occupiedIds = new Set(openDrawerSessions.map((item) => item.cashDrawerId));
+  const freeDrawerCount = Math.max(0, activeDrawerCount - occupiedIds.size);
+
+  if (currentData.session) {
+    return {
+      state: "OWN_SESSION_OPEN",
+      ownSession: currentData.session,
+      primaryOtherSession: null,
+      otherOpenSessions,
+      openDrawerSessions,
+      activeDrawerCount,
+      freeDrawerCount,
+      pendingHandover: null,
+      canOpenNewSession: false,
+    };
+  }
+
+  if (fixedDrawerId) {
+    const boundOther =
+      otherOpenSessions.find((item) => item.cashDrawerId === fixedDrawerId) ??
+      (currentData.activeDrawerSession && !currentData.activeDrawerSession.isCurrentUser
+        ? currentData.activeDrawerSession
+        : null);
+    if (boundOther) {
+      return {
+        state: "OCCUPIED_NO_FREE_DRAWER",
+        ownSession: null,
+        primaryOtherSession: boundOther,
+        otherOpenSessions,
+        openDrawerSessions,
+        activeDrawerCount,
+        freeDrawerCount: 0,
+        pendingHandover: null,
+        canOpenNewSession: false,
+      };
+    }
+  } else if (otherOpenSessions.length > 0) {
+    const primaryOther =
+      (currentData.activeDrawerSession && !currentData.activeDrawerSession.isCurrentUser
+        ? currentData.activeDrawerSession
+        : null) ??
+      otherOpenSessions[0] ??
+      null;
+
+    if (freeDrawerCount === 0) {
+      return {
+        state: "OCCUPIED_NO_FREE_DRAWER",
+        ownSession: null,
+        primaryOtherSession: primaryOther,
+        otherOpenSessions,
+        openDrawerSessions,
+        activeDrawerCount,
+        freeDrawerCount: 0,
+        pendingHandover: null,
+        canOpenNewSession: false,
+      };
+    }
+
+    return {
+      state: "PARTIALLY_OCCUPIED_HAS_FREE_DRAWER",
+      ownSession: null,
+      primaryOtherSession: primaryOther,
+      otherOpenSessions,
+      openDrawerSessions,
+      activeDrawerCount,
+      freeDrawerCount,
+      pendingHandover: currentData.pendingHandover ?? null,
+      canOpenNewSession: true,
+    };
+  }
+
+  if (currentData.pendingHandover) {
+    return {
+      state: "PENDING_HANDOVER",
+      ownSession: null,
+      primaryOtherSession: null,
+      otherOpenSessions,
+      openDrawerSessions,
+      activeDrawerCount,
+      freeDrawerCount,
+      pendingHandover: currentData.pendingHandover,
+      canOpenNewSession: true,
+    };
+  }
+
+  if (activeDrawerCount === 0) {
+    return {
+      state: "NO_DRAWER_CONFIGURED",
+      ownSession: null,
+      primaryOtherSession: null,
+      otherOpenSessions,
+      openDrawerSessions,
+      activeDrawerCount: 0,
+      freeDrawerCount: 0,
+      pendingHandover: null,
+      canOpenNewSession: true,
+    };
+  }
+
+  return {
+    state: "ALL_CLOSED",
+    ownSession: null,
+    primaryOtherSession: null,
+    otherOpenSessions,
+    openDrawerSessions,
+    activeDrawerCount,
+    freeDrawerCount,
+    pendingHandover: null,
+    canOpenNewSession: true,
+  };
 }

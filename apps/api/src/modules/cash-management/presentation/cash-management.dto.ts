@@ -574,9 +574,59 @@ export class OpeningFloatSuggestionDto {
   readonly requiresOverrideApproval!: boolean;
 }
 
+export class ActiveDrawerSessionSummaryDto {
+  @ApiProperty({ format: "uuid" })
+  readonly sessionId!: string;
+
+  @ApiProperty({ example: "CSH-2026-00001" })
+  readonly sessionNumber!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly cashDrawerId!: string;
+
+  @ApiProperty({ example: "MAIN-DRAWER" })
+  readonly cashDrawerCode!: string;
+
+  @ApiProperty({ example: "Main Counter Cash Drawer" })
+  readonly cashDrawerName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly cashierUserId!: string;
+
+  @ApiProperty({ example: "Duwun Star Admin" })
+  readonly cashierName!: string;
+
+  @ApiProperty({ example: "2026-11-27" })
+  readonly businessDate!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly openedAt!: string;
+
+  @ApiProperty()
+  readonly isCurrentUser!: boolean;
+}
+
 export class CurrentCashierSessionResponseDto {
   @ApiPropertyOptional({ type: CashierSessionDto, nullable: true })
   readonly session!: CashierSessionDto | null;
+
+  @ApiPropertyOptional({ type: ActiveDrawerSessionSummaryDto, nullable: true })
+  readonly activeDrawerSession!: ActiveDrawerSessionSummaryDto | null;
+
+  @ApiProperty({ type: [ActiveDrawerSessionSummaryDto] })
+  readonly openDrawerSessions!: ActiveDrawerSessionSummaryDto[];
+
+  @ApiProperty({ example: 1 })
+  readonly activeDrawerCount!: number;
 
   @ApiPropertyOptional({ type: PendingHandoverDto, nullable: true })
   readonly pendingHandover!: PendingHandoverDto | null;
@@ -787,6 +837,18 @@ export class ListApproversQueryDto {
   @IsOptional()
   @IsIn(APPROVER_FILTER_ACTIONS)
   readonly action?: ApproverFilterAction;
+}
+
+export class GetCurrentCashierSessionQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly cashDrawerId?: string;
 }
 
 export class ApproverOptionDto {

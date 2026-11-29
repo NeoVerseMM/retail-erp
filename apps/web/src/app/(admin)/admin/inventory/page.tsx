@@ -40,9 +40,12 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { StockAdjustmentsTab } from "@/features/inventory/stock-adjustments-tab";
 import { StockCountsTab } from "@/features/inventory/stock-counts-tab";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
+import type { InventoryMessages } from "@/i18n/modules/inventory";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
+import { formatDisplayDateTime } from "@/lib/date-format";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
   formatConversionFactorDisplay,
@@ -75,20 +78,22 @@ type MovementTypeFilter =
   | "TRANSFER_IN"
   | "TRANSFER_OUT";
 
-const MOVEMENT_TYPE_FILTERS: readonly {
+function getMovementTypeFilters(filters: InventoryMessages["movements"]["filters"]): readonly {
   readonly value: MovementTypeFilter;
   readonly label: string;
-}[] = [
-  { value: "", label: "All Types" },
-  { value: "PURCHASE_IN", label: "Purchase In" },
-  { value: "PURCHASE_RETURN", label: "Purchase Return" },
-  { value: "SALE_OUT", label: "Sale Out" },
-  { value: "RETURN_IN", label: "Return In" },
-  { value: "ADJUSTMENT", label: "Adjustment" },
-  { value: "OPENING_BALANCE", label: "Opening" },
-  { value: "TRANSFER_IN", label: "Transfer In" },
-  { value: "TRANSFER_OUT", label: "Transfer Out" },
-];
+}[] {
+  return [
+    { value: "", label: filters.allTypes },
+    { value: "PURCHASE_IN", label: filters.purchaseIn },
+    { value: "PURCHASE_RETURN", label: filters.purchaseReturn },
+    { value: "SALE_OUT", label: filters.saleOut },
+    { value: "RETURN_IN", label: filters.returnIn },
+    { value: "ADJUSTMENT", label: filters.adjustment },
+    { value: "OPENING_BALANCE", label: filters.opening },
+    { value: "TRANSFER_IN", label: filters.transferIn },
+    { value: "TRANSFER_OUT", label: filters.transferOut },
+  ];
+}
 
 function computeLineStockValue(
   quantityOnHand: string,
@@ -105,9 +110,14 @@ function computeLineStockValue(
   }
 }
 
+function InventoryLoadingFallback() {
+  const { t } = useI18n();
+  return <TableSkeleton rows={6} columns={8} label={t.actions.loading} />;
+}
+
 export default function AdminInventoryPage() {
   return (
-    <Suspense fallback={<TableSkeleton rows={6} columns={8} label="Loading..." />}>
+    <Suspense fallback={<InventoryLoadingFallback />}>
       <AdminInventoryRoute />
     </Suspense>
   );
@@ -136,7 +146,8 @@ function AdminInventoryContent({
 }) {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, localizeStatus, formatBilingualName } = useI18n();
+  const { locale, t, localizeStatus, formatBilingualName } = useI18n();
+  const inv = t.modules.inventory;
   const { pushToast } = useToast();
 
   const canRead = hasPermission("inventory.read");
@@ -188,7 +199,7 @@ function AdminInventoryContent({
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+        throw new Error(extractApiErrorMessage(error, inv.errors.loadBranches));
       }
       return data.data;
     },
@@ -202,7 +213,7 @@ function AdminInventoryContent({
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load products."));
+        throw new Error(extractApiErrorMessage(error, inv.errors.loadProducts));
       }
       return data.data;
     },
@@ -214,7 +225,11 @@ function AdminInventoryContent({
   );
   const showBranchSelector = activeBranches.length > 1;
   const effectiveAdjBranchId =
-    adjBranchId || activeBranches.find((b) => b.isDefault)?.id || activeBranches[0]?.id || "";
+    adjBranchId ||
+    session?.branchId ||
+    activeBranches.find((b) => b.isDefault)?.id ||
+    activeBranches[0]?.id ||
+    "";
   const effectiveAdjProductId = adjProductId || productsQuery.data?.[0]?.id || "";
 
   const selectedProductDetailQuery = useQuery({
@@ -225,7 +240,7 @@ function AdminInventoryContent({
         params: { path: { id: effectiveAdjProductId } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load product unit options."));
+        throw new Error(extractApiErrorMessage(error, inv.errors.loadProductUnits));
       }
       return data;
     },
@@ -249,7 +264,7 @@ function AdminInventoryContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load stock balances."));
+        throw new Error(extractApiErrorMessage(error, inv.errors.loadBalances));
       }
       return data;
     },
@@ -278,7 +293,7 @@ function AdminInventoryContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load inventory movements."));
+        throw new Error(extractApiErrorMessage(error, inv.errors.loadMovements));
       }
       return data;
     },
@@ -310,7 +325,7 @@ function AdminInventoryContent({
     mutationFn: async () => {
       const trimmedDelta = quantityDelta.trim();
       if (!isValidSignedQuantityInput(trimmedDelta)) {
-        throw new Error("Quantity delta must be a valid decimal with up to 4 fractional digits.");
+        throw new Error(inv.errors.invalidDelta);
       }
       const { data, error } = await apiClient.POST("/api/v1/stock-adjustments", {
         params: {
@@ -330,7 +345,7 @@ function AdminInventoryContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to submit stock adjustment."));
+        throw new Error(extractApiErrorMessage(error, inv.errors.submitAdjustment));
       }
       return data;
     },
@@ -340,10 +355,19 @@ function AdminInventoryContent({
       setNotes("");
       setAdjustDrawerOpen(false);
       setFeedbackError(null);
+      const formattedQty = formatQuantityDisplay(created.quantityDelta, quantityScale);
       const message =
         created.status === "PENDING_APPROVAL"
-          ? `Submitted ${created.adjustmentNumber} (${formatQuantityDisplay(created.quantityDelta, quantityScale)} ${created.sku}) for manager approval.`
-          : `Recorded ${created.adjustmentNumber} (${formatQuantityDisplay(created.quantityDelta, quantityScale)} ${created.sku}).`;
+          ? formatMessage(inv.messages.submittedAdjustmentForApproval, {
+              number: created.adjustmentNumber,
+              qty: formattedQty,
+              sku: created.sku,
+            })
+          : formatMessage(inv.messages.recordedAdjustment, {
+              number: created.adjustmentNumber,
+              qty: formattedQty,
+              sku: created.sku,
+            });
       setFeedbackSuccess(message);
       pushToast({
         title: message,
@@ -357,7 +381,7 @@ function AdminInventoryContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Adjustment failed.");
+      setFeedbackError(err instanceof Error ? err.message : inv.errors.adjustmentFailedFallback);
     },
   });
 
@@ -456,6 +480,7 @@ function AdminInventoryContent({
 
   const balancesMeta = inventoryQuery.data?.meta;
   const movementsMeta = movementsQuery.data?.meta;
+  const movementTypeFilters = getMovementTypeFilters(inv.movements.filters);
 
   return (
     <div className="space-y-3.5">
@@ -481,26 +506,26 @@ function AdminInventoryContent({
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>Adjustment failed</AlertTitle>
+          <AlertTitle>{inv.alerts.adjustmentFailed}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>Stock updated</AlertTitle>
+          <AlertTitle>{inv.alerts.stockUpdated}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel="Inventory summary metrics"
+        ariaLabel={inv.metrics.ariaLabel}
         items={[
           {
             id: "total-skus",
-            label: "Branch SKUs",
+            label: inv.metrics.branchSkusLabel,
             value: totalBranchSkus,
-            detail: branchFilter ? "Filtered branch" : "Across branches",
+            detail: branchFilter ? inv.metrics.filteredBranch : inv.metrics.acrossBranches,
             icon: <Boxes className="size-4" />,
             active: activeTab === "balances" && stockBand === "all",
             onClick: () => {
@@ -511,9 +536,9 @@ function AdminInventoryContent({
           },
           {
             id: "low-stock",
-            label: "Low Stock Alerts",
+            label: inv.metrics.lowStockLabel,
             value: lowStockCount,
-            detail: lowStockOnly ? "Filter active (click to clear)" : "At or below reorder",
+            detail: lowStockOnly ? inv.metrics.filterActive : inv.metrics.atOrBelowReorder,
             tone: lowStockCount > 0 ? "warning" : "neutral",
             icon: <AlertTriangle className="size-4" />,
             active: lowStockOnly,
@@ -525,9 +550,9 @@ function AdminInventoryContent({
           },
           {
             id: "out-of-stock",
-            label: "Out of Stock",
+            label: inv.metrics.outOfStockLabel,
             value: outOfStockCount,
-            detail: outOfStockOnly ? "Filter active (click to clear)" : "Zero or negative on-hand",
+            detail: outOfStockOnly ? inv.metrics.filterActive : inv.metrics.zeroOrNegative,
             tone: outOfStockCount > 0 ? "danger" : "neutral",
             icon: <PackageX className="size-4" />,
             active: outOfStockOnly,
@@ -539,9 +564,9 @@ function AdminInventoryContent({
           },
           {
             id: "visible-wac-value",
-            label: "Visible Stock Value (WAC)",
+            label: inv.metrics.visibleValueLabel,
             value: formatMoneyDisplay(visibleStockValue, currencyScale, currency),
-            detail: `${allBalances.length} loaded rows`,
+            detail: formatMessage(inv.metrics.loadedRows, { count: allBalances.length }),
             tone: "accent",
             icon: <Wallet className="size-4" />,
           },
@@ -553,7 +578,7 @@ function AdminInventoryContent({
           <div
             className="erp-tablist max-w-full min-w-0"
             role="tablist"
-            aria-label="Inventory views"
+            aria-label={inv.tabs.ariaLabel}
           >
             <button
               type="button"
@@ -614,11 +639,11 @@ function AdminInventoryContent({
           {showBranchSelector ? (
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Label htmlFor="inv-branch-filter" className="sr-only">
-                Branch
+                {t.table.branch}
               </Label>
               <Select
                 id="inv-branch-filter"
-                aria-label="Branch"
+                aria-label={t.table.branch}
                 className="w-full sm:w-52"
                 value={branchFilter}
                 onChange={(event) => {
@@ -647,9 +672,12 @@ function AdminInventoryContent({
               setBalancesPage(1);
             }}
             searchInputId="inv-search"
-            searchLabel="Search SKU or product"
-            searchPlaceholder="Filter balances by SKU or product name..."
-            summaryText={`Showing ${visibleBalances.length} of ${totalBranchSkus} SKUs`}
+            searchLabel={inv.balances.searchLabel}
+            searchPlaceholder={inv.balances.searchPlaceholder}
+            summaryText={formatMessage(inv.balances.summaryCount, {
+              visible: visibleBalances.length,
+              total: totalBranchSkus,
+            })}
             filters={
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -662,7 +690,7 @@ function AdminInventoryContent({
                   }}
                   className="erp-chip"
                 >
-                  Normal stock
+                  {inv.balances.normalStock}
                 </button>
                 <button
                   type="button"
@@ -674,7 +702,7 @@ function AdminInventoryContent({
                   }}
                   className="erp-chip"
                 >
-                  Low stock only
+                  {inv.balances.lowStockOnly}
                 </button>
                 <button
                   type="button"
@@ -686,7 +714,7 @@ function AdminInventoryContent({
                   }}
                   className="erp-chip"
                 >
-                  Out of stock
+                  {inv.balances.outOfStock}
                 </button>
               </div>
             }
@@ -694,9 +722,9 @@ function AdminInventoryContent({
         ) : activeTab === "movements" ? (
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              {MOVEMENT_TYPE_FILTERS.map((opt) => (
+              {movementTypeFilters.map((opt) => (
                 <button
-                  key={opt.label}
+                  key={opt.value || "all"}
                   type="button"
                   aria-pressed={movementTypeFilter === opt.value}
                   onClick={() => {
@@ -718,12 +746,14 @@ function AdminInventoryContent({
                   }}
                   className="erp-chip"
                 >
-                  SKU: {ledgerProductFilter.label} ×
+                  {formatMessage(inv.movements.skuChip, { label: ledgerProductFilter.label })}
                 </button>
               ) : null}
             </div>
             <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-              {movementsMeta?.totalItems ?? movements.length} ledger entries
+              {formatMessage(inv.movements.entriesCount, {
+                count: movementsMeta?.totalItems ?? movements.length,
+              })}
             </p>
           </div>
         ) : null}
@@ -752,7 +782,7 @@ function AdminInventoryContent({
           ) : activeTab === "balances" ? (
             <>
               <h2 id="stock-balances-heading" className="sr-only">
-                Stock Balances
+                {t.inventoryOps.tabBalances}
               </h2>
               {inventoryQuery.isLoading ? (
                 <div className="p-4">
@@ -781,10 +811,12 @@ function AdminInventoryContent({
                           <th className="min-w-[85px]">{t.table.branch}</th>
                           <th className="min-w-[120px]">{t.table.sku}</th>
                           <th className="min-w-[210px]">{t.table.name}</th>
-                          <th className="min-w-[135px] text-end">On Hand</th>
-                          <th className="min-w-[100px] text-end">Reorder</th>
-                          <th className="min-w-[115px] text-end">WAC Cost</th>
-                          <th className="min-w-[125px] text-end">Stock Value</th>
+                          <th className="min-w-[135px] text-end">{inv.balances.onHandHeader}</th>
+                          <th className="min-w-[100px] text-end">{inv.balances.reorderHeader}</th>
+                          <th className="min-w-[115px] text-end">{inv.balances.wacCostHeader}</th>
+                          <th className="min-w-[125px] text-end">
+                            {inv.balances.stockValueHeader}
+                          </th>
                           <th className="min-w-[145px] text-end">{t.table.actions}</th>
                         </tr>
                       </thead>
@@ -837,7 +869,10 @@ function AdminInventoryContent({
                                   ) : null}
                                 </div>
                               </td>
-                              <td data-label="On Hand" className="text-end whitespace-nowrap">
+                              <td
+                                data-label={inv.balances.onHandHeader}
+                                className="text-end whitespace-nowrap"
+                              >
                                 <div className="flex flex-wrap items-center justify-end gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
                                   <span
                                     className={
@@ -863,7 +898,7 @@ function AdminInventoryContent({
                                 </div>
                               </td>
                               <td
-                                data-label="Reorder"
+                                data-label={inv.balances.reorderHeader}
                                 className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 <QuantityDisplay
@@ -873,13 +908,13 @@ function AdminInventoryContent({
                                 />
                               </td>
                               <td
-                                data-label="WAC Cost"
+                                data-label={inv.balances.wacCostHeader}
                                 className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(bal.averageCost, currencyScale, currency)}
                               </td>
                               <td
-                                data-label="Stock Value"
+                                data-label={inv.balances.stockValueHeader}
                                 className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 {formatMoneyDisplay(rowValue, currencyScale, currency)}
@@ -900,7 +935,7 @@ function AdminInventoryContent({
                                       setActiveTab("movements");
                                     }}
                                   >
-                                    Ledger
+                                    {inv.balances.ledgerButton}
                                   </Button>
                                   {canAdjust ? (
                                     <Button
@@ -911,7 +946,7 @@ function AdminInventoryContent({
                                         openRowAdjustmentDrawer(bal.branchId, bal.productId)
                                       }
                                     >
-                                      Adjust
+                                      {inv.balances.adjustButton}
                                     </Button>
                                   ) : null}
                                 </div>
@@ -926,8 +961,11 @@ function AdminInventoryContent({
                   {balancesMeta && balancesMeta.totalPages > 1 ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                       <span className="tabular-nums">
-                        Page {balancesMeta.page} of {balancesMeta.totalPages} (
-                        {balancesMeta.totalItems} SKUs)
+                        {formatMessage(inv.pagination.skusPageSummary, {
+                          page: balancesMeta.page,
+                          totalPages: balancesMeta.totalPages,
+                          totalItems: balancesMeta.totalItems,
+                        })}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Button
@@ -937,7 +975,7 @@ function AdminInventoryContent({
                           disabled={!balancesMeta.hasPreviousPage}
                           onClick={() => setBalancesPage((p) => Math.max(1, p - 1))}
                         >
-                          Previous
+                          {inv.pagination.previous}
                         </Button>
                         <Button
                           type="button"
@@ -946,7 +984,7 @@ function AdminInventoryContent({
                           disabled={!balancesMeta.hasNextPage}
                           onClick={() => setBalancesPage((p) => p + 1)}
                         >
-                          Next
+                          {inv.pagination.next}
                         </Button>
                       </div>
                     </div>
@@ -957,7 +995,7 @@ function AdminInventoryContent({
           ) : (
             <>
               <h2 id="stock-movements-heading" className="sr-only">
-                Recent Stock Movements Ledger
+                {inv.movements.heading}
               </h2>
               {movementsQuery.isLoading ? (
                 <div className="p-4">
@@ -981,11 +1019,11 @@ function AdminInventoryContent({
                           <th className="min-w-[155px]">{t.table.date}</th>
                           <th className="min-w-[85px]">{t.table.branch}</th>
                           <th className="min-w-[200px]">{t.table.name}</th>
-                          <th className="min-w-[125px]">Type</th>
-                          <th className="min-w-[100px]">Delta</th>
-                          <th className="min-w-[115px]">Balance After</th>
-                          <th className="min-w-[110px]">Unit Cost</th>
-                          <th className="min-w-[120px]">Reference</th>
+                          <th className="min-w-[125px]">{inv.movements.typeHeader}</th>
+                          <th className="min-w-[100px]">{inv.movements.deltaHeader}</th>
+                          <th className="min-w-[115px]">{inv.movements.balanceAfterHeader}</th>
+                          <th className="min-w-[110px]">{inv.movements.unitCostHeader}</th>
+                          <th className="min-w-[120px]">{t.table.reference}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1008,7 +1046,7 @@ function AdminInventoryContent({
                                 data-label={t.table.date}
                                 className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                               >
-                                {new Date(mov.createdAt).toLocaleString()}
+                                {formatDisplayDateTime(mov.createdAt, locale)}
                               </td>
                               <td
                                 data-label={t.table.branch}
@@ -1033,14 +1071,14 @@ function AdminInventoryContent({
                                   ) : null}
                                 </div>
                               </td>
-                              <td data-label="Type">
+                              <td data-label={inv.movements.typeHeader}>
                                 <StatusBadge
                                   status={mov.movementType}
                                   label={localizeStatus(mov.movementType)}
                                 />
                               </td>
                               <td
-                                data-label="Delta"
+                                data-label={inv.movements.deltaHeader}
                                 className={
                                   deltaSign > 0
                                     ? "font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
@@ -1056,19 +1094,19 @@ function AdminInventoryContent({
                                 />
                               </td>
                               <td
-                                data-label="Balance After"
+                                data-label={inv.movements.balanceAfterHeader}
                                 className="font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 <QuantityDisplay value={mov.balanceAfter} scale={quantityScale} />
                               </td>
                               <td
-                                data-label="Unit Cost"
+                                data-label={inv.movements.unitCostHeader}
                                 className="font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(mov.unitCost, currencyScale, currency)}
                               </td>
                               <td
-                                data-label="Reference"
+                                data-label={t.table.reference}
                                 className="font-mono text-[11px] whitespace-nowrap text-[var(--text-muted)]"
                               >
                                 {mov.referenceType}
@@ -1083,8 +1121,11 @@ function AdminInventoryContent({
                   {movementsMeta && movementsMeta.totalPages > 1 ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                       <span className="tabular-nums">
-                        Page {movementsMeta.page} of {movementsMeta.totalPages} (
-                        {movementsMeta.totalItems} movements)
+                        {formatMessage(inv.pagination.movementsPageSummary, {
+                          page: movementsMeta.page,
+                          totalPages: movementsMeta.totalPages,
+                          totalItems: movementsMeta.totalItems,
+                        })}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Button
@@ -1094,7 +1135,7 @@ function AdminInventoryContent({
                           disabled={!movementsMeta.hasPreviousPage}
                           onClick={() => setMovementsPage((p) => Math.max(1, p - 1))}
                         >
-                          Previous
+                          {inv.pagination.previous}
                         </Button>
                         <Button
                           type="button"
@@ -1103,7 +1144,7 @@ function AdminInventoryContent({
                           disabled={!movementsMeta.hasNextPage}
                           onClick={() => setMovementsPage((p) => p + 1)}
                         >
-                          Next
+                          {inv.pagination.next}
                         </Button>
                       </div>
                     </div>
@@ -1118,15 +1159,15 @@ function AdminInventoryContent({
       <SlideOverDrawer
         open={adjustDrawerOpen}
         onClose={() => setAdjustDrawerOpen(false)}
-        title="Post Stock Adjustment"
-        description="Record opening stock (required unit cost), count corrections, or damage deductions in any converted packaging unit."
+        title={inv.adjustDrawer.title}
+        description={inv.adjustDrawer.description}
         testId="inventory-adjust-drawer"
         size="lg"
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-[var(--text-muted)]">
               {canApproveAdjust
-                ? "Positive additions require a unit cost; movement writes are atomic."
+                ? inv.adjustDrawer.footerHint
                 : t.inventoryOps.submitForApprovalNote}
             </span>
             <div className="flex items-center gap-2">
@@ -1139,10 +1180,10 @@ function AdminInventoryContent({
                 disabled={adjustMutation.isPending}
               >
                 {adjustMutation.isPending
-                  ? "Posting..."
+                  ? inv.adjustDrawer.postingButton
                   : canApproveAdjust
-                    ? "Submit Adjustment"
-                    : "Submit for Approval"}
+                    ? inv.adjustDrawer.submitButton
+                    : inv.adjustDrawer.submitForApprovalButton}
               </Button>
             </div>
           </div>
@@ -1153,9 +1194,17 @@ function AdminInventoryContent({
           onSubmit={handleAdjustmentSubmit}
           className="grid gap-3.5 sm:grid-cols-2"
         >
+          {feedbackError ? (
+            <Alert variant="destructive" className="sm:col-span-2">
+              <AlertTitle>{inv.adjustDrawer.errorTitle}</AlertTitle>
+              <AlertDescription>{feedbackError}</AlertDescription>
+            </Alert>
+          ) : null}
           <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 sm:col-span-2">
             <div className="space-y-0.5">
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">Current On Hand</p>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                {inv.adjustDrawer.currentOnHand}
+              </p>
               <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
                 {selectedBalance ? (
                   <QuantityDisplay
@@ -1164,12 +1213,14 @@ function AdminInventoryContent({
                     unitCode={selectedBalance.baseUnitCode}
                   />
                 ) : (
-                  "0.00 (no ledger row yet)"
+                  inv.adjustDrawer.noLedgerRow
                 )}
               </p>
             </div>
             <div className="space-y-0.5">
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">Current WAC</p>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                {inv.adjustDrawer.currentWac}
+              </p>
               <p className="font-mono text-sm font-medium text-[var(--text-secondary)] tabular-nums">
                 {selectedBalance
                   ? formatMoneyDisplay(selectedBalance.averageCost, currencyScale, currency)
@@ -1178,7 +1229,7 @@ function AdminInventoryContent({
             </div>
             <div className="space-y-0.5">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                Base Delta / Projected
+                {inv.adjustDrawer.baseDeltaProjected}
               </p>
               <div className="font-mono text-sm font-semibold text-[var(--accent-interactive)] tabular-nums">
                 {convertedDeltaRaw ? (
@@ -1201,7 +1252,7 @@ function AdminInventoryContent({
                     ) : null}
                   </span>
                 ) : (
-                  "Enter delta"
+                  inv.adjustDrawer.enterDelta
                 )}
               </div>
             </div>
@@ -1209,7 +1260,7 @@ function AdminInventoryContent({
 
           {showBranchSelector ? (
             <div className="space-y-1.5">
-              <Label htmlFor="adj-branch">Branch</Label>
+              <Label htmlFor="adj-branch">{t.table.branch}</Label>
               <Select
                 id="adj-branch"
                 value={effectiveAdjBranchId}
@@ -1226,7 +1277,7 @@ function AdminInventoryContent({
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-product">Product</Label>
+            <Label htmlFor="adj-product">{inv.adjustDrawer.productLabel}</Label>
             <Select
               id="adj-product"
               value={effectiveAdjProductId}
@@ -1247,7 +1298,7 @@ function AdminInventoryContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-unit">Measurement Unit</Label>
+            <Label htmlFor="adj-unit">{inv.adjustDrawer.unitLabel}</Label>
             <Select
               id="adj-unit"
               value={adjUnitId}
@@ -1255,8 +1306,10 @@ function AdminInventoryContent({
             >
               <option value="">
                 {selectedProductDetailQuery.data
-                  ? `${selectedProductDetailQuery.data.baseUnitCode} (Base)`
-                  : "Base unit"}
+                  ? formatMessage(inv.adjustDrawer.baseUnitOption, {
+                      code: selectedProductDetailQuery.data.baseUnitCode,
+                    })
+                  : inv.adjustDrawer.baseUnitFallback}
               </option>
               {(selectedProductDetailQuery.data?.unitConversions ?? []).map((conv) => (
                 <option key={conv.unitId} value={conv.unitId}>
@@ -1267,49 +1320,51 @@ function AdminInventoryContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-reason">Reason</Label>
+            <Label htmlFor="adj-reason">{inv.adjustDrawer.reasonLabel}</Label>
             <Select
               id="adj-reason"
               value={reasonCode}
               onChange={(event) => setReasonCode(event.target.value as AdjustmentReason)}
             >
-              <option value="OPENING">Opening Stock</option>
-              <option value="COUNT_CORRECTION">Count Correction</option>
-              <option value="DAMAGE">Damage Deduction</option>
-              <option value="SHRINKAGE">Shrinkage</option>
+              <option value="OPENING">{inv.adjustDrawer.reasons.opening}</option>
+              <option value="COUNT_CORRECTION">{inv.adjustDrawer.reasons.countCorrection}</option>
+              <option value="DAMAGE">{inv.adjustDrawer.reasons.damage}</option>
+              <option value="SHRINKAGE">{inv.adjustDrawer.reasons.shrinkage}</option>
             </Select>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-qty">Quantity delta</Label>
+            <Label htmlFor="adj-qty">{inv.adjustDrawer.quantityDeltaLabel}</Label>
             <Input
               id="adj-qty"
               value={quantityDelta}
               onChange={(event) => setQuantityDelta(event.target.value)}
-              placeholder="e.g., 5 or -2"
+              placeholder={inv.adjustDrawer.quantityDeltaPlaceholder}
               className="font-mono tabular-nums"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-cost">Unit cost in selected unit ({currency})</Label>
+            <Label htmlFor="adj-cost">
+              {formatMessage(inv.adjustDrawer.unitCostLabel, { currency })}
+            </Label>
             <Input
               id="adj-cost"
               value={unitCost}
               onChange={(event) => setUnitCost(event.target.value)}
-              placeholder="Required for positive increase"
+              placeholder={inv.adjustDrawer.unitCostPlaceholder}
               className="font-mono tabular-nums"
             />
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="adj-notes">Notes (optional)</Label>
+            <Label htmlFor="adj-notes">{inv.adjustDrawer.notesLabel}</Label>
             <Input
               id="adj-notes"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
-              placeholder="Initial physical shelf audit"
+              placeholder={inv.adjustDrawer.notesPlaceholder}
             />
           </div>
         </form>

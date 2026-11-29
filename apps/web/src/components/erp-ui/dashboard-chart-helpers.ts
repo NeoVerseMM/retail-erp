@@ -61,6 +61,11 @@ export interface TopProductItem {
   readonly netRevenue: string;
 }
 
+const EXTRA_PAYMENT_METHOD_COLORS: Readonly<Record<string, string>> = {
+  MMQR: "var(--accent-primary)",
+  KPAY: "var(--status-success-fg)",
+};
+
 const CANONICAL_PAYMENT_METHOD_COLORS: ReadonlyArray<{
   readonly method: string;
   readonly colorVar: string;
@@ -242,7 +247,7 @@ export function buildPaymentMixSlices(
       amount: entry.amount,
       count: entry.count,
       percent,
-      colorVar: "var(--text-muted)",
+      colorVar: EXTRA_PAYMENT_METHOD_COLORS[method] ?? "var(--text-muted)",
     });
   }
 

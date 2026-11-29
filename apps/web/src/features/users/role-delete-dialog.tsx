@@ -29,6 +29,7 @@ function RoleDeleteDialogBody({
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const sp = t.staffPermissions;
+  const u = t.modules.users;
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const deleteMutation = useMutation({
@@ -37,7 +38,7 @@ function RoleDeleteDialogBody({
         params: { path: { id: role.id } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, "Unable to delete role."));
+        throw new Error(extractApiErrorMessage(error, u.unableDeleteRoleError));
       }
       return role;
     },
@@ -48,7 +49,7 @@ function RoleDeleteDialogBody({
       onDeleted(deleted);
     },
     onError: (err) => {
-      setErrorMessage(err instanceof Error ? err.message : "Unable to delete role.");
+      setErrorMessage(err instanceof Error ? err.message : u.unableDeleteRoleError);
     },
   });
 
@@ -56,7 +57,7 @@ function RoleDeleteDialogBody({
     <div className="space-y-3">
       {errorMessage ? (
         <Alert variant="destructive" role="alert">
-          <AlertTitle>Cannot delete role</AlertTitle>
+          <AlertTitle>{u.cannotDeleteRoleTitle}</AlertTitle>
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       ) : null}

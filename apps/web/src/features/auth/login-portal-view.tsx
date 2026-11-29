@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getDictionary } from "@/i18n/helpers";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { formatMessage, getDictionary } from "@/i18n/helpers";
 import {
   getBoundTerminalServerSnapshot,
   readBoundTerminal,
@@ -65,6 +66,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
 
   const dict = useMemo(() => getDictionary(loginLocale), [loginLocale]);
   const a = dict.auth;
+  const authMod = dict.modules.auth;
 
   const localizedSchema = useMemo(
     () =>
@@ -223,7 +225,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
             >
               DU
             </span>
-            <span>Duwun Star</span>
+            <span>{authMod.brandBadge}</span>
           </div>
 
           <div className="space-y-1">
@@ -233,13 +235,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
             </h1>
           </div>
 
-          <div
-            className={`erp-surface-card hidden rounded-[var(--radius-xl)] border-s-2 p-4 lg:block ${
-              mode === "staff"
-                ? "border-s-[var(--status-success-fg)]"
-                : "border-s-[var(--accent-primary)]"
-            }`}
-          >
+          <div className="erp-surface-card hidden rounded-[var(--radius-xl)] p-4 lg:block">
             <p className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
               {mode === "staff" ? (
                 <ShoppingCart
@@ -270,40 +266,16 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   {mode === "admin" ? a.adminCardTitle : a.staffCardTitle}
                 </h2>
 
-                <div
-                  role="group"
-                  aria-label={dict.shell.localeLabel}
-                  className="erp-segmented shrink-0"
-                >
-                  <button
-                    type="button"
-                    data-testid="login-locale-EN"
-                    aria-pressed={loginLocale === "EN"}
-                    onClick={() => setLoginLocale("EN")}
-                    className={`inline-flex min-h-7 items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-1 text-xs leading-snug font-semibold transition-colors ${
-                      loginLocale === "EN"
-                        ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {loginLocale === "EN" ? <Check className="size-3" aria-hidden="true" /> : null}
-                    <span>EN</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="login-locale-MY"
-                    aria-pressed={loginLocale === "MY"}
-                    onClick={() => setLoginLocale("MY")}
-                    className={`font-myanmar inline-flex min-h-7 items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-1 text-xs leading-relaxed font-semibold transition-colors ${
-                      loginLocale === "MY"
-                        ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {loginLocale === "MY" ? <Check className="size-3" aria-hidden="true" /> : null}
-                    <span>မြန်မာ</span>
-                  </button>
-                </div>
+                <SegmentedControl<AppLocale>
+                  size="sm"
+                  ariaLabel={dict.shell.localeLabel}
+                  value={loginLocale}
+                  onChange={setLoginLocale}
+                  options={[
+                    { value: "EN", label: authMod.localeOptionEn, testId: "login-locale-EN" },
+                    { value: "MY", label: authMod.localeOptionMy, testId: "login-locale-MY" },
+                  ]}
+                />
               </div>
 
               <div
@@ -552,7 +524,10 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                         aria-hidden="true"
                       />
                       <span>
-                        {dict.counter.lockScreenLink} — {boundTerminal.terminalName}
+                        {formatMessage(authMod.counterLockLinkLabel, {
+                          link: dict.counter.lockScreenLink,
+                          terminalName: boundTerminal.terminalName,
+                        })}
                       </span>
                     </Link>
                   </div>

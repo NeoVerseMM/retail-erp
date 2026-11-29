@@ -21,7 +21,9 @@ import { Select } from "@/components/ui/select";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { API_BASE_URL, apiClient, extractApiErrorMessage, getInMemoryAccessToken } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
+import { formatDisplayDateTime } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -36,27 +38,26 @@ interface DatasetGuide {
   readonly tip: string;
 }
 
-const IMPORT_COLUMN_GUIDES: Record<ImportBatchType, DatasetGuide> = {
+const IMPORT_COLUMN_SPECS: Record<
+  ImportBatchType,
+  {
+    readonly requiredColumns: readonly string[];
+    readonly optionalColumns: readonly string[];
+  }
+> = {
   CUSTOMERS: {
-    label: "Customers",
     requiredColumns: ["code", "name"],
     optionalColumns: ["name_secondary", "burmese_name", "phone", "credit_limit"],
-    tip: "Supports bilingual Unicode names in name_secondary or burmese_name.",
   },
   PRODUCTS: {
-    label: "Products",
     requiredColumns: ["sku", "name", "base_unit_code", "default_selling_price"],
     optionalColumns: ["name_secondary", "burmese_name", "category_name", "tax_rate"],
-    tip: "Unit prices use exact decimal strings with zero floating-point rounding.",
   },
   OPENING_STOCK: {
-    label: "Opening Stock Balances",
     requiredColumns: ["branch_code", "sku", "quantity_on_hand", "unit_cost"],
     optionalColumns: ["reorder_level", "notes"],
-    tip: "Initializes FIFO / weighted-average inventory cost per branch cleanly.",
   },
   HISTORICAL_INVOICES: {
-    label: "Historical Paper Invoices",
     requiredColumns: [
       "original_invoice_number",
       "branch_code",
@@ -65,7 +66,6 @@ const IMPORT_COLUMN_GUIDES: Record<ImportBatchType, DatasetGuide> = {
       "grand_total",
     ],
     optionalColumns: ["paid_total", "notes"],
-    tip: "Migrates pre-go-live AR balances with zero inventory stock deduction.",
   },
 };
 
@@ -96,6 +96,7 @@ export default function AdminImportsPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName, locale, localizeStatus } = useI18n();
+  const im = t.modules.imports;
   const canFinalizeInvoices = hasPermission("invoices.finalize");
   const canReadSettings = hasPermission("settings.read");
   const canReadBranches = hasPermission("branches.read");
@@ -136,7 +137,7 @@ export default function AdminImportsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+        throw new Error(extractApiErrorMessage(error, im.loadBranchesError));
       }
       return data.data;
     },
@@ -150,7 +151,7 @@ export default function AdminImportsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "desc", includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load customers."));
+        throw new Error(extractApiErrorMessage(error, im.loadCustomersError));
       }
       return data.data;
     },
@@ -164,7 +165,7 @@ export default function AdminImportsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load products."));
+        throw new Error(extractApiErrorMessage(error, im.loadProductsError));
       }
       return data.data;
     },
@@ -176,7 +177,7 @@ export default function AdminImportsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/units");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load units."));
+        throw new Error(extractApiErrorMessage(error, im.loadUnitsError));
       }
       return data;
     },
@@ -190,7 +191,7 @@ export default function AdminImportsPage() {
         params: { query: { page: 1, limit: 20 } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load import history."));
+        throw new Error(extractApiErrorMessage(error, im.loadBatchesError));
       }
       return data;
     },
@@ -216,7 +217,7 @@ export default function AdminImportsPage() {
   const previewMutation = useMutation({
     mutationFn: async () => {
       if (!spreadsheetFile) {
-        throw new Error("Please select an .xlsx or UTF-8 .csv file to preview.");
+        throw new Error(im.selectFileError);
       }
       const formData = new FormData();
       formData.append("importType", importType);
@@ -232,7 +233,7 @@ export default function AdminImportsPage() {
 
       const payload = (await response.json()) as ImportBatchDto & { message?: string };
       if (!response.ok) {
-        throw new Error(payload.message ?? "Failed to preview spreadsheet.");
+        throw new Error(payload.message ?? im.previewFailedError);
       }
       return payload;
     },
@@ -240,13 +241,17 @@ export default function AdminImportsPage() {
       setPreviewBatch(batch);
       setFeedbackError(null);
       setFeedbackSuccess(
-        `Previewed ${batch.filename}: ${batch.validRows} valid of ${batch.totalRows} total rows.`,
+        formatMessage(im.previewSuccess, {
+          filename: batch.filename,
+          validRows: batch.validRows,
+          totalRows: batch.totalRows,
+        }),
       );
       void queryClient.invalidateQueries({ queryKey: ["import-batches"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Spreadsheet preview failed.");
+      setFeedbackError(err instanceof Error ? err.message : im.previewFailedError);
     },
   });
 
@@ -259,7 +264,7 @@ export default function AdminImportsPage() {
         body: { batchId },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to commit import batch."));
+        throw new Error(extractApiErrorMessage(error, im.commitFailedError));
       }
       return data;
     },
@@ -267,7 +272,10 @@ export default function AdminImportsPage() {
       setPreviewBatch(res.batch);
       setFeedbackError(null);
       setFeedbackSuccess(
-        `Committed batch ${res.batch.filename}: ${res.appliedCount} record(s) imported.`,
+        formatMessage(im.commitSuccess, {
+          filename: res.batch.filename,
+          appliedCount: res.appliedCount,
+        }),
       );
       void queryClient.invalidateQueries({ queryKey: ["import-batches"] });
       void queryClient.invalidateQueries({ queryKey: ["imports-customers"] });
@@ -275,7 +283,7 @@ export default function AdminImportsPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Failed to commit import batch.");
+      setFeedbackError(err instanceof Error ? err.message : im.commitFailedError);
     },
   });
 
@@ -293,7 +301,7 @@ export default function AdminImportsPage() {
         },
       );
       if (presignErr || !presigned) {
-        throw new Error(extractApiErrorMessage(presignErr, "Failed to presign receipt upload."));
+        throw new Error(extractApiErrorMessage(presignErr, im.presignReceiptError));
       }
 
       const uploadData = new FormData();
@@ -311,7 +319,7 @@ export default function AdminImportsPage() {
         body: uploadData,
       });
       if (!uploadRes.ok) {
-        throw new Error(`Storage upload failed (${uploadRes.status}).`);
+        throw new Error(formatMessage(im.storageUploadError, { status: uploadRes.status }));
       }
 
       const { data: confirmed, error: confirmErr } = await apiClient.POST(
@@ -321,20 +329,18 @@ export default function AdminImportsPage() {
         },
       );
       if (confirmErr || !confirmed) {
-        throw new Error(
-          extractApiErrorMessage(confirmErr, "Attachment magic-byte verification failed."),
-        );
+        throw new Error(extractApiErrorMessage(confirmErr, im.confirmReceiptError));
       }
       return confirmed;
     },
     onSuccess: (att) => {
       setVerifiedAttachmentId(att.id);
       setFeedbackError(null);
-      setFeedbackSuccess(`Verified scanned paper receipt attachment: ${att.filename}.`);
+      setFeedbackSuccess(formatMessage(im.receiptVerifiedSuccess, { filename: att.filename }));
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Receipt upload verification failed.");
+      setFeedbackError(err instanceof Error ? err.message : im.receiptVerificationFailedError);
     },
   });
 
@@ -365,14 +371,18 @@ export default function AdminImportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to migrate historical invoice."));
+        throw new Error(extractApiErrorMessage(error, im.migrateInvoiceError));
       }
       return data;
     },
     onSuccess: (inv) => {
       setFeedbackError(null);
       setFeedbackSuccess(
-        `Migrated paper invoice ${inv.originalInvoiceNumber ?? ""} as ${inv.invoiceNumber ?? ""} (status: ${inv.status}, zero stock deduction).`,
+        formatMessage(im.migrateInvoiceSuccess, {
+          originalNumber: inv.originalInvoiceNumber ?? "",
+          invoiceNumber: inv.invoiceNumber ?? "",
+          status: inv.status,
+        }),
       );
       setOrigInvNo("");
       setLineDesc("");
@@ -382,9 +392,7 @@ export default function AdminImportsPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(
-        err instanceof Error ? err.message : "Failed to migrate historical invoice.",
-      );
+      setFeedbackError(err instanceof Error ? err.message : im.migrateInvoiceError);
     },
   });
 
@@ -405,7 +413,29 @@ export default function AdminImportsPage() {
     : spreadsheetFile
       ? 2
       : 1;
-  const activeGuide = IMPORT_COLUMN_GUIDES[importType];
+  const importGuides: Record<ImportBatchType, DatasetGuide> = {
+    CUSTOMERS: {
+      label: im.guides.customersLabel,
+      ...IMPORT_COLUMN_SPECS.CUSTOMERS,
+      tip: im.guides.customersTip,
+    },
+    PRODUCTS: {
+      label: im.guides.productsLabel,
+      ...IMPORT_COLUMN_SPECS.PRODUCTS,
+      tip: im.guides.productsTip,
+    },
+    OPENING_STOCK: {
+      label: im.guides.openingStockLabel,
+      ...IMPORT_COLUMN_SPECS.OPENING_STOCK,
+      tip: im.guides.openingStockTip,
+    },
+    HISTORICAL_INVOICES: {
+      label: im.guides.historicalInvoicesLabel,
+      ...IMPORT_COLUMN_SPECS.HISTORICAL_INVOICES,
+      tip: im.guides.historicalInvoicesTip,
+    },
+  };
+  const activeGuide = importGuides[importType];
   const historicalSummary = computeHistoricalVoucherPreview(lineQty, linePrice, paidTotal);
   const selectedHistCustomer = customers.find((c) => c.id === effectiveCustomerId);
   const selectedHistBranch = branches.find((b) => b.id === effectiveBranchId);
@@ -424,20 +454,20 @@ export default function AdminImportsPage() {
           [
             {
               step: 1,
-              title: "1. Upload & Validate",
-              desc: "Max 5 MB UTF-8 .csv or .xlsx · macros blocked",
+              title: im.step1Title,
+              desc: im.step1Desc,
               icon: Upload,
             },
             {
               step: 2,
-              title: "2. Inspect Preview",
-              desc: "Verify valid vs flagged rows before committing",
+              title: im.step2Title,
+              desc: im.step2Desc,
               icon: FileSpreadsheet,
             },
             {
               step: 3,
-              title: "3. Commit Atomically",
-              desc: "Idempotent batch commit & audit logging",
+              title: im.step3Title,
+              desc: im.step3Desc,
               icon: CheckCircle2,
             },
           ] as const
@@ -464,7 +494,7 @@ export default function AdminImportsPage() {
         })}
       </div>
 
-      <div role="tablist" aria-label="Import and Migration Workflows" className="erp-tablist">
+      <div role="tablist" aria-label={im.tablistLabel} className="erp-tablist">
         <button
           type="button"
           role="tab"
@@ -477,7 +507,7 @@ export default function AdminImportsPage() {
           }}
         >
           <FileSpreadsheet className="size-4" aria-hidden="true" />
-          <span>Excel / CSV Bulk Import</span>
+          <span>{im.tabExcel}</span>
         </button>
         <button
           type="button"
@@ -491,19 +521,19 @@ export default function AdminImportsPage() {
           }}
         >
           <History className="size-4" aria-hidden="true" />
-          <span>Historical Paper Invoice Migration</span>
+          <span>{im.tabHistorical}</span>
         </button>
       </div>
 
       {feedbackError ? (
         <Alert variant="destructive" role="status" aria-live="polite">
-          <AlertTitle>Operation failed</AlertTitle>
+          <AlertTitle>{im.operationFailedTitle}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
       {feedbackSuccess ? (
         <Alert role="status" aria-live="polite">
-          <AlertTitle>Completed</AlertTitle>
+          <AlertTitle>{im.completedTitle}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
@@ -517,11 +547,11 @@ export default function AdminImportsPage() {
         <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
           <Card className="lg:col-span-8">
             <CardHeader>
-              <CardTitle>Upload &amp; Preview Spreadsheet (.xlsx / .csv)</CardTitle>
+              <CardTitle>{im.uploadCardTitle}</CardTitle>
               <CardDescription>
-                Formulas and macros (.xlsm/.xlsb) are strictly rejected. Optional bilingual columns
-                (<code>name_secondary</code>, <code>burmese_name</code>) are supported for Products
-                and Customers. Preview validates all rows before full import commit.
+                {im.uploadCardDescPrefix}
+                <code>name_secondary</code>, <code>burmese_name</code>
+                {im.uploadCardDescSuffix}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3.5">
@@ -531,22 +561,22 @@ export default function AdminImportsPage() {
                 className="grid gap-3 sm:grid-cols-3"
               >
                 <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="import-type">Import dataset</Label>
+                  <Label htmlFor="import-type">{im.importDatasetLabel}</Label>
                   <Select
                     id="import-type"
                     name="importType"
                     value={importType}
                     onChange={(e) => setImportType(e.target.value as ImportBatchType)}
                   >
-                    <option value="CUSTOMERS">Customers</option>
-                    <option value="PRODUCTS">Products</option>
-                    <option value="OPENING_STOCK">Opening Stock Balances</option>
-                    <option value="HISTORICAL_INVOICES">Historical Paper Invoices</option>
+                    <option value="CUSTOMERS">{im.guides.customersLabel}</option>
+                    <option value="PRODUCTS">{im.guides.productsLabel}</option>
+                    <option value="OPENING_STOCK">{im.guides.openingStockLabel}</option>
+                    <option value="HISTORICAL_INVOICES">{im.guides.historicalInvoicesLabel}</option>
                   </Select>
                 </div>
 
                 <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="import-file">Spreadsheet file (.xlsx or .csv)</Label>
+                  <Label htmlFor="import-file">{im.spreadsheetFileLabel}</Label>
                   <Input
                     id="import-file"
                     name="file"
@@ -559,7 +589,7 @@ export default function AdminImportsPage() {
 
                 <div className="flex items-end">
                   <Button type="submit" disabled={previewMutation.isPending}>
-                    {previewMutation.isPending ? "Validating..." : "Preview Import"}
+                    {previewMutation.isPending ? im.validatingButton : im.previewImportButton}
                   </Button>
                 </div>
               </form>
@@ -570,7 +600,7 @@ export default function AdminImportsPage() {
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-[var(--text-primary)]">
-                          Preview: {previewBatch.filename}
+                          {formatMessage(im.previewBatchTitle, { filename: previewBatch.filename })}
                         </p>
                         <StatusBadge
                           status={previewBatch.status}
@@ -582,8 +612,11 @@ export default function AdminImportsPage() {
                         />
                       </div>
                       <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-                        Valid rows: {previewBatch.validRows} / {previewBatch.totalRows} · Errors:{" "}
-                        {previewBatch.errorSummary.length}
+                        {formatMessage(im.previewSummary, {
+                          validRows: previewBatch.validRows,
+                          totalRows: previewBatch.totalRows,
+                          errorCount: previewBatch.errorSummary.length,
+                        })}
                       </p>
                     </div>
                     {previewBatch.status === "PREVIEWED" &&
@@ -593,7 +626,7 @@ export default function AdminImportsPage() {
                         disabled={commitMutation.isPending}
                         onClick={() => commitMutation.mutate(previewBatch.id)}
                       >
-                        {commitMutation.isPending ? "Committing..." : "Commit Import Batch"}
+                        {commitMutation.isPending ? im.committingButton : im.commitBatchButton}
                       </Button>
                     ) : null}
                   </div>
@@ -603,9 +636,9 @@ export default function AdminImportsPage() {
                       <table className="responsive-table">
                         <thead>
                           <tr>
-                            <th>Row #</th>
-                            <th>Column</th>
-                            <th>Error</th>
+                            <th>{im.colRowNumber}</th>
+                            <th>{im.colColumn}</th>
+                            <th>{im.colError}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -631,14 +664,14 @@ export default function AdminImportsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm">
                 <Info className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                <span>Column Guide · {activeGuide.label}</span>
+                <span>{formatMessage(im.columnGuideTitle, { label: activeGuide.label })}</span>
               </CardTitle>
               <CardDescription>{activeGuide.tip}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               <div className="space-y-1.5">
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                  Required Columns
+                <p className="font-semibold text-[var(--text-muted)]">
+                  {im.requiredColumnsHeading}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {activeGuide.requiredColumns.map((col) => (
@@ -653,8 +686,8 @@ export default function AdminImportsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                  Optional / Bilingual Columns
+                <p className="font-semibold text-[var(--text-muted)]">
+                  {im.optionalColumnsHeading}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {activeGuide.optionalColumns.map((col) => (
@@ -673,10 +706,7 @@ export default function AdminImportsPage() {
                   className="mt-0.5 size-3.5 shrink-0 text-[var(--status-success-fg)]"
                   aria-hidden="true"
                 />
-                <span>
-                  Formula injection, macro workbooks, and malformed UTF-8 headers are automatically
-                  rejected during server preview.
-                </span>
+                <span>{im.securityNote}</span>
               </div>
             </CardContent>
           </Card>
@@ -685,7 +715,7 @@ export default function AdminImportsPage() {
         {canReadSettings ? (
           <Card variant="worklist">
             <CardHeader>
-              <CardTitle id="import-batches-heading">Recent Import Batches</CardTitle>
+              <CardTitle id="import-batches-heading">{im.recentBatchesTitle}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <ResponsiveTableWrapper
@@ -695,18 +725,18 @@ export default function AdminImportsPage() {
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>Filename</th>
-                      <th>Dataset</th>
-                      <th>Status</th>
-                      <th className="text-end">Rows (Valid / Total)</th>
-                      <th>Created</th>
+                      <th>{im.colFilename}</th>
+                      <th>{im.colDataset}</th>
+                      <th>{im.colStatus}</th>
+                      <th className="text-end">{im.colRows}</th>
+                      <th>{im.colCreated}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {batches.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-6 text-center text-[var(--text-muted)]">
-                          No import batches yet.
+                          {im.noBatchesEmpty}
                         </td>
                       </tr>
                     ) : (
@@ -730,7 +760,7 @@ export default function AdminImportsPage() {
                             {b.validRows} / {b.totalRows}
                           </td>
                           <td className="text-xs text-[var(--text-secondary)] tabular-nums">
-                            {new Date(b.createdAt).toLocaleString()}
+                            {formatDisplayDateTime(b.createdAt, locale)}
                           </td>
                         </tr>
                       ))
@@ -747,11 +777,8 @@ export default function AdminImportsPage() {
         <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
           <Card className="lg:col-span-8">
             <CardHeader>
-              <CardTitle>Historical Paper Invoice Entry (FR-22)</CardTitle>
-              <CardDescription>
-                Preserve original paper invoice number, historical issue date, and pre-go-live
-                settled total with optional scanned receipt attachment.
-              </CardDescription>
+              <CardTitle>{im.historicalTitle}</CardTitle>
+              <CardDescription>{im.historicalDesc}</CardDescription>
             </CardHeader>
             <CardContent>
               {!canFinalizeInvoices ? (
@@ -761,7 +788,7 @@ export default function AdminImportsPage() {
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {showBranchSelector ? (
                       <div className="min-w-0 space-y-1.5">
-                        <Label htmlFor="hist-branch">Branch</Label>
+                        <Label htmlFor="hist-branch">{im.branchLabel}</Label>
                         <Select
                           id="hist-branch"
                           name="branchId"
@@ -778,7 +805,7 @@ export default function AdminImportsPage() {
                     ) : null}
 
                     <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="hist-customer">Customer</Label>
+                      <Label htmlFor="hist-customer">{im.customerLabel}</Label>
                       <Select
                         id="hist-customer"
                         name="customerId"
@@ -794,7 +821,7 @@ export default function AdminImportsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="hist-orig-no">Original Paper Invoice #</Label>
+                      <Label htmlFor="hist-orig-no">{im.originalInvoiceNoLabel}</Label>
                       <Input
                         id="hist-orig-no"
                         name="originalInvoiceNumber"
@@ -802,14 +829,14 @@ export default function AdminImportsPage() {
                         autoCorrect="off"
                         autoCapitalize="none"
                         spellCheck={false}
-                        placeholder="PAPER-2025-104"
+                        placeholder={im.originalInvoiceNoPlaceholder}
                         value={origInvNo}
                         onChange={(e) => setOrigInvNo(e.target.value)}
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="hist-issued">Historical Issued Date</Label>
+                      <Label htmlFor="hist-issued">{im.issuedDateLabel}</Label>
                       <Input
                         id="hist-issued"
                         name="issuedAt"
@@ -821,7 +848,9 @@ export default function AdminImportsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="hist-paid">Pre-Go-Live Paid ({currency})</Label>
+                      <Label htmlFor="hist-paid">
+                        {formatMessage(im.preGoLivePaidLabel, { currency })}
+                      </Label>
                       <Input
                         id="hist-paid"
                         name="paidTotal"
@@ -833,7 +862,7 @@ export default function AdminImportsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="hist-notes">Notes (optional)</Label>
+                      <Label htmlFor="hist-notes">{im.notesOptionalLabel}</Label>
                       <Input
                         id="hist-notes"
                         name="notes"
@@ -844,12 +873,12 @@ export default function AdminImportsPage() {
                   </div>
 
                   <fieldset className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3">
-                    <legend className="px-1 text-[11px] font-semibold uppercase text-[var(--text-secondary)]">
-                      Historical Line Item (Catalog Product Optional)
+                    <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">
+                      {im.lineItemLegend}
                     </legend>
                     <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
                       <div className="min-w-0 space-y-1.5">
-                        <Label htmlFor="hist-product">Catalog Product (optional)</Label>
+                        <Label htmlFor="hist-product">{im.catalogProductOptionalLabel}</Label>
                         <Select
                           id="hist-product"
                           name="lineProductId"
@@ -865,7 +894,7 @@ export default function AdminImportsPage() {
                             }
                           }}
                         >
-                          <option value="">(Unmapped Legacy Item)</option>
+                          <option value="">{im.unmappedLegacyOption}</option>
                           {products.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined}
@@ -875,19 +904,19 @@ export default function AdminImportsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="hist-desc">Item Description</Label>
+                        <Label htmlFor="hist-desc">{im.itemDescLabel}</Label>
                         <Input
                           id="hist-desc"
                           name="descriptionSnapshot"
                           required
-                          placeholder="Legacy Copper Coil"
+                          placeholder={im.itemDescPlaceholder}
                           value={lineDesc}
                           onChange={(e) => setLineDesc(e.target.value)}
                         />
                       </div>
 
                       <div className="min-w-0 space-y-1.5">
-                        <Label htmlFor="hist-unit">Unit</Label>
+                        <Label htmlFor="hist-unit">{im.unitLabel}</Label>
                         <Select
                           id="hist-unit"
                           name="lineUnitId"
@@ -903,7 +932,7 @@ export default function AdminImportsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="hist-qty">Quantity</Label>
+                        <Label htmlFor="hist-qty">{im.quantityLabel}</Label>
                         <Input
                           id="hist-qty"
                           name="quantity"
@@ -915,7 +944,9 @@ export default function AdminImportsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="hist-price">Unit Price ({currency})</Label>
+                        <Label htmlFor="hist-price">
+                          {formatMessage(im.unitPriceLabel, { currency })}
+                        </Label>
                         <Input
                           id="hist-price"
                           name="unitPrice"
@@ -930,9 +961,7 @@ export default function AdminImportsPage() {
 
                   <div className="erp-surface-subtle flex flex-wrap items-end gap-2.5 rounded-[var(--radius-md)] p-3">
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      <Label htmlFor="hist-receipt">
-                        Scanned Paper Receipt (optional PDF/PNG/JPEG/WebP)
-                      </Label>
+                      <Label htmlFor="hist-receipt">{im.scannedReceiptLabel}</Label>
                       <Input
                         id="hist-receipt"
                         name="receiptFile"
@@ -949,17 +978,21 @@ export default function AdminImportsPage() {
                         if (receiptFile) uploadReceiptMutation.mutate(receiptFile);
                       }}
                     >
-                      {uploadReceiptMutation.isPending ? "Verifying..." : "Upload & Verify Receipt"}
+                      {uploadReceiptMutation.isPending
+                        ? im.verifyingReceiptButton
+                        : im.uploadVerifyReceiptButton}
                     </Button>
                     {verifiedAttachmentId ? (
                       <span className="text-xs font-medium text-[var(--status-success-fg)]">
-                        Attached &amp; verified ({verifiedAttachmentId.slice(0, 8)}...)
+                        {formatMessage(im.attachedVerifiedText, {
+                          id: verifiedAttachmentId.slice(0, 8),
+                        })}
                       </span>
                     ) : null}
                   </div>
 
                   <Button type="submit" disabled={historicalMutation.isPending}>
-                    {historicalMutation.isPending ? "Migrating..." : "Migrate Historical Invoice"}
+                    {historicalMutation.isPending ? im.migratingButton : im.migrateButton}
                   </Button>
                 </form>
               )}
@@ -969,44 +1002,44 @@ export default function AdminImportsPage() {
           <Card className="lg:sticky lg:top-20 lg:col-span-4">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-sm">Historical Voucher Summary</CardTitle>
+                <CardTitle className="text-sm">{im.voucherSummaryTitle}</CardTitle>
                 <span className="rounded-[var(--radius-pill)] bg-[var(--status-info-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)]">
-                  Zero Stock Deduction
+                  {im.zeroStockBadge}
                 </span>
               </div>
-              <CardDescription>
-                Pre-go-live AR ledger posting without mutating branch stock on hand.
-              </CardDescription>
+              <CardDescription>{im.voucherSummaryDesc}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">Paper Ref</span>
+                  <span className="text-[var(--text-muted)]">{im.paperRefLabel}</span>
                   <span className="font-mono font-medium text-[var(--text-primary)]">
                     {origInvNo.trim() || "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">Branch</span>
+                  <span className="text-[var(--text-muted)]">{im.branchLabel}</span>
                   <span className="truncate font-medium text-[var(--text-primary)]">
                     {selectedHistBranch ? `${selectedHistBranch.code}` : "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">Customer</span>
+                  <span className="text-[var(--text-muted)]">{im.customerLabel}</span>
                   <span className="truncate font-medium text-[var(--text-primary)]">
                     {selectedHistCustomer?.name ?? "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-muted)]">Issued Date</span>
+                  <span className="text-[var(--text-muted)]">{im.issuedDateSummaryLabel}</span>
                   <span className="tabular-nums text-[var(--text-primary)]">{issuedAt}</span>
                 </div>
               </div>
 
               <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-secondary)]">Calculated Line Total</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {im.calculatedLineTotalLabel}
+                  </span>
                   <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                     {historicalSummary
                       ? formatMoneyDisplay(historicalSummary.lineTotal, currencyScale, currency)
@@ -1014,14 +1047,16 @@ export default function AdminImportsPage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[var(--text-secondary)]">Pre-Go-Live Paid</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {im.preGoLivePaidSummaryLabel}
+                  </span>
                   <span className="font-medium text-[var(--status-success-fg)] tabular-nums">
                     {formatMoneyDisplay(paidTotal.trim() || "0", currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
                   <span className="font-semibold text-[var(--text-primary)]">
-                    Migrated Open AR Balance
+                    {im.migratedOpenArLabel}
                   </span>
                   <span className="text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
                     {historicalSummary
@@ -1032,7 +1067,7 @@ export default function AdminImportsPage() {
               </div>
 
               <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5">
-                <span className="text-[var(--text-muted)]">Scanned Proof</span>
+                <span className="text-[var(--text-muted)]">{im.scannedProofLabel}</span>
                 <span
                   className={
                     verifiedAttachmentId
@@ -1040,7 +1075,7 @@ export default function AdminImportsPage() {
                       : "text-[var(--text-muted)]"
                   }
                 >
-                  {verifiedAttachmentId ? "Verified attachment ready" : "Optional"}
+                  {verifiedAttachmentId ? im.verifiedAttachmentReady : im.optionalLabel}
                 </span>
               </div>
             </CardContent>

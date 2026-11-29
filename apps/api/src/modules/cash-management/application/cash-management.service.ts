@@ -44,6 +44,7 @@ import {
   summarizeSessionCashMovements,
 } from "../domain/cash-calculator.js";
 import {
+  type ActiveDrawerSessionSummary,
   CASH_MANAGEMENT_REPOSITORY_PORT,
   type CashDrawerRecord,
   type CashierCloseReasonValue,
@@ -352,12 +353,40 @@ export class CashManagementService {
   // Cashier Sessions
   // ===========================================================================
 
+  private isOwnerAdminPrincipal(principal: StaffTenantContext): boolean {
+    return principal.isOwner === true && principal.sessionKind !== "POS_PIN";
+  }
+
+  private toActiveDrawerSummary(
+    record: CashierSessionRecord,
+    actorId: string,
+  ): ActiveDrawerSessionSummary {
+    return {
+      sessionId: record.id,
+      sessionNumber: record.sessionNumber,
+      branchId: record.branchId,
+      branchCode: record.branchCode,
+      branchName: record.branchName,
+      cashDrawerId: record.cashDrawerId,
+      cashDrawerCode: record.cashDrawerCode,
+      cashDrawerName: record.cashDrawerName,
+      cashierUserId: record.cashierUserId,
+      cashierName: record.cashierName,
+      businessDate: record.businessDate,
+      openedAt: record.openedAt,
+      isCurrentUser: record.cashierUserId === actorId,
+    };
+  }
+
   async getCurrentSession(
     principal: StaffTenantContext,
     branchId?: string,
     cashDrawerId?: string,
   ): Promise<{
     readonly session: CashierSessionRecord | null;
+    readonly activeDrawerSession: ActiveDrawerSessionSummary | null;
+    readonly openDrawerSessions: readonly ActiveDrawerSessionSummary[];
+    readonly activeDrawerCount: number;
     readonly pendingHandover: {
       readonly sessionId: string;
       readonly sessionNumber: string;
@@ -373,38 +402,54 @@ export class CashManagementService {
   }> {
     const targetBranchId = branchId ?? principal.branchId;
     if (!targetBranchId) {
-      return { session: null, pendingHandover: null, openingFloatSuggestion: null };
+      return {
+        session: null,
+        activeDrawerSession: null,
+        openDrawerSessions: [],
+        activeDrawerCount: 0,
+        pendingHandover: null,
+        openingFloatSuggestion: null,
+      };
     }
     assertBranchAccess(principal, targetBranchId);
     const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const session = await this.repo.findOpenSessionForUserInBranch(
-        principal.tenantId,
-        targetBranchId,
-        principal.actorId,
-      );
-      if (session) {
-        return { session, pendingHandover: null, openingFloatSuggestion: null };
-      }
-
-      let targetDrawerId: string | undefined =
-        principal.sessionKind === "POS_PIN" && principal.cashDrawerId
-          ? principal.cashDrawerId
-          : cashDrawerId;
-
-      if (!targetDrawerId) {
-        const drawers = await this.repo.listDrawers(principal.tenantId, {
+      const [drawers, openSessionsInBranch] = await Promise.all([
+        this.repo.listDrawers(principal.tenantId, {
           branchId: targetBranchId,
           includeInactive: false,
-        });
-        if (drawers.length === 1 && drawers[0]) {
-          targetDrawerId = drawers[0].id;
-        }
-      }
+        }),
+        this.repo.listOpenSessionsInBranch(principal.tenantId, targetBranchId),
+      ]);
 
-      if (!targetDrawerId) {
-        return { session: null, pendingHandover: null, openingFloatSuggestion: null };
+      const activeDrawerCount = drawers.length;
+      const openDrawerSessions = openSessionsInBranch.map((row) =>
+        this.toActiveDrawerSummary(row, principal.actorId),
+      );
+      const session =
+        openSessionsInBranch.find((row) => row.cashierUserId === principal.actorId) ?? null;
+
+      const targetDrawerId: string | undefined =
+        principal.sessionKind === "POS_PIN" && principal.cashDrawerId
+          ? principal.cashDrawerId
+          : (cashDrawerId ??
+            session?.cashDrawerId ??
+            (drawers.length === 1 && drawers[0] ? drawers[0].id : undefined));
+
+      const activeDrawerSession = targetDrawerId
+        ? (openDrawerSessions.find((item) => item.cashDrawerId === targetDrawerId) ?? null)
+        : null;
+
+      if (session || !targetDrawerId || activeDrawerSession) {
+        return {
+          session,
+          activeDrawerSession,
+          openDrawerSessions,
+          activeDrawerCount,
+          pendingHandover: null,
+          openingFloatSuggestion: null,
+        };
       }
 
       const pending = await this.repo.findLatestHandoverPendingSession(
@@ -414,6 +459,9 @@ export class CashManagementService {
       if (pending && pending.closedAt) {
         return {
           session: null,
+          activeDrawerSession: null,
+          openDrawerSessions,
+          activeDrawerCount,
           pendingHandover: {
             sessionId: pending.id,
             sessionNumber: pending.sessionNumber,
@@ -429,14 +477,17 @@ export class CashManagementService {
         };
       }
 
-      const [drawer, designatedPrev] = await Promise.all([
-        this.repo.findDrawerById(principal.tenantId, targetDrawerId),
-        this.repo.findLatestDesignatedFloatSession(principal.tenantId, targetDrawerId),
-      ]);
+      const targetDrawer =
+        drawers.find((d) => d.id === targetDrawerId) ??
+        (await this.repo.findDrawerById(principal.tenantId, targetDrawerId));
+      const designatedPrev = await this.repo.findLatestDesignatedFloatSession(
+        principal.tenantId,
+        targetDrawerId,
+      );
 
-      const openingFloatSuggestion = drawer
+      const openingFloatSuggestion = targetDrawer
         ? resolveOpeningFloatSuggestion({
-            drawerDefaultOpeningFloat: drawer.defaultOpeningFloat,
+            drawerDefaultOpeningFloat: targetDrawer.defaultOpeningFloat,
             previousDesignatedSession: designatedPrev
               ? {
                   id: designatedPrev.id,
@@ -448,7 +499,14 @@ export class CashManagementService {
           })
         : null;
 
-      return { session: null, pendingHandover: null, openingFloatSuggestion };
+      return {
+        session: null,
+        activeDrawerSession: null,
+        openDrawerSessions,
+        activeDrawerCount,
+        pendingHandover: null,
+        openingFloatSuggestion,
+      };
     });
   }
 
@@ -547,6 +605,29 @@ export class CashManagementService {
             throw new ValidationDomainError(
               "Selected cash drawer does not exist, is inactive, or belongs to another branch.",
               "INVALID_CASH_DRAWER",
+            );
+          }
+
+          const existingUserOpen = await this.repo.findOpenSessionForUserInBranch(
+            principal.tenantId,
+            input.branchId,
+            principal.actorId,
+          );
+          if (existingUserOpen) {
+            throw new ConflictDomainError(
+              `You already have an open cashier session (${existingUserOpen.sessionNumber}) on drawer "${existingUserOpen.cashDrawerCode} — ${existingUserOpen.cashDrawerName}" in this branch.`,
+              "CASHIER_SESSION_ALREADY_OPEN",
+            );
+          }
+
+          const existingDrawerOpen = await this.repo.findOpenSessionForDrawer(
+            principal.tenantId,
+            drawer.id,
+          );
+          if (existingDrawerOpen) {
+            throw new ConflictDomainError(
+              `Drawer "${drawer.code} — ${drawer.name}" already has an open cashier session (${existingDrawerOpen.sessionNumber}) opened by ${existingDrawerOpen.cashierName}. Close or hand over that session first.`,
+              "DRAWER_SESSION_ALREADY_OPEN",
             );
           }
 
@@ -984,6 +1065,7 @@ export class CashManagementService {
           const normalizedReason = assertVarianceExplained(cashVariance, input.varianceReason);
           const closedAt = new Date();
           const closingNote = input.closingNote?.trim() || null;
+          const autoApprove = this.isOwnerAdminPrincipal(principal);
 
           const closed = await this.repo.closeSessionWithCount({
             tenantId: principal.tenantId,
@@ -1000,6 +1082,7 @@ export class CashManagementService {
             closingNote,
             designatedNextFloat,
             handoverAcknowledgedByOutgoingAt: input.closeReason === "HANDOVER" ? closedAt : null,
+            autoApprove,
           });
 
           await this.auditLogs.recordInCurrentTx({
@@ -1011,6 +1094,9 @@ export class CashManagementService {
             entityId: closed.id,
             newValues: {
               sessionNumber: closed.sessionNumber,
+              status: closed.status,
+              reviewDecision: closed.reviewDecision,
+              autoApprovedByOwner: autoApprove,
               closeReason: closed.closeReason,
               expectedClosingCash: closed.expectedClosingCash,
               actualClosingCash: closed.actualClosingCash,
@@ -1082,7 +1168,10 @@ export class CashManagementService {
           "CASHIER_SESSION_ALREADY_REJECTED",
         );
       }
-      if (locked.cashierUserId === principal.actorId || locked.closedById === principal.actorId) {
+      if (
+        !this.isOwnerAdminPrincipal(principal) &&
+        (locked.cashierUserId === principal.actorId || locked.closedById === principal.actorId)
+      ) {
         throw new ForbiddenDomainError(
           "Self-review of a cashier session you operated or closed is not allowed.",
           "SELF_REVIEW_NOT_ALLOWED",

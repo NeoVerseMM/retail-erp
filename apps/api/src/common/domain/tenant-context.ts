@@ -7,6 +7,7 @@ export interface StaffTenantContext {
   readonly tenantId: string;
   readonly actorId: string;
   readonly membershipId: string;
+  readonly isOwner?: boolean;
   readonly sessionKind?: "PASSWORD" | "POS_PIN";
   readonly posTerminalId?: string;
   readonly cashDrawerId?: string;

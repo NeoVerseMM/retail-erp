@@ -23,26 +23,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
+import { formatMessage } from "@/i18n/helpers";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { ReportsMessages } from "@/i18n/modules/reports";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
+import { formatDisplayDate } from "@/lib/date-format";
 import { formatQuantityDisplay } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
-import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 type AgingBucketsDto = components["schemas"]["AgingBucketsDto"];
 type ReportTabId = "sales" | "inventory" | "ar" | "ap" | "expenses" | "loyalty";
 type ReportRangePreset = "7D" | "MTD" | "30D";
-
-const REPORT_TABS: ReadonlyArray<{ readonly id: ReportTabId; readonly label: string }> = [
-  { id: "sales", label: "Sales & Margin" },
-  { id: "inventory", label: "Inventory Valuation" },
-  { id: "ar", label: "AR Aging" },
-  { id: "ap", label: "AP Aging" },
-  { id: "expenses", label: "Expenses" },
-  { id: "loyalty", label: "Loyalty" },
-];
 
 function formatDateYmd(date: Date): string {
   const y = date.getFullYear();
@@ -111,46 +106,48 @@ function AgingSummaryCards({
   summary,
   currency,
   scale,
+  rp,
 }: {
   readonly summary: AgingBucketsDto;
   readonly currency: string;
   readonly scale: number;
+  readonly rp: ReportsMessages;
 }) {
   return (
     <MetricStrip
-      ariaLabel="Aging buckets summary"
+      ariaLabel={rp.agingSummaryAria}
       columnsClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
       items={[
         {
           id: "aging-total",
-          label: "Total Outstanding",
+          label: rp.agingTotalOutstanding,
           value: formatMoneyDisplay(summary.totalOutstanding, scale, currency),
           tone: "accent",
         },
         {
           id: "aging-current",
-          label: "Current",
+          label: rp.agingCurrent,
           value: formatMoneyDisplay(summary.current, scale, currency),
         },
         {
           id: "aging-1-30",
-          label: "1–30 Days",
+          label: rp.aging1To30,
           value: formatMoneyDisplay(summary.days1To30, scale, currency),
         },
         {
           id: "aging-31-60",
-          label: "31–60 Days",
+          label: rp.aging31To60,
           value: formatMoneyDisplay(summary.days31To60, scale, currency),
         },
         {
           id: "aging-61-90",
-          label: "61–90 Days",
+          label: rp.aging61To90,
           value: formatMoneyDisplay(summary.days61To90, scale, currency),
           tone: "warning",
         },
         {
           id: "aging-90-plus",
-          label: "90+ Days",
+          label: rp.aging90Plus,
           value: formatMoneyDisplay(summary.days90Plus, scale, currency),
           tone: "danger",
         },
@@ -161,11 +158,21 @@ function AgingSummaryCards({
 
 export default function AdminReportsPage() {
   const { hasPermission } = useAuth();
-  const { t } = useI18n();
+  const { locale, t, localizeStatus } = useI18n();
+  const rp = t.modules.reports;
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
   const quantityScale = useTenantQuantityScale();
+
+  const reportTabs: ReadonlyArray<{ readonly id: ReportTabId; readonly label: string }> = [
+    { id: "sales", label: rp.tabSales },
+    { id: "inventory", label: rp.tabInventory },
+    { id: "ar", label: rp.tabAr },
+    { id: "ap", label: rp.tabAp },
+    { id: "expenses", label: rp.tabExpenses },
+    { id: "loyalty", label: rp.tabLoyalty },
+  ];
 
   const defaultRange = defaultMonthRange();
 
@@ -203,7 +210,7 @@ export default function AdminReportsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+        throw new Error(extractApiErrorMessage(error, rp.loadBranchesError));
       }
       return data.data;
     },
@@ -217,7 +224,7 @@ export default function AdminReportsPage() {
         params: { query: { includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load product categories."));
+        throw new Error(extractApiErrorMessage(error, rp.loadProductCategoriesError));
       }
       return data;
     },
@@ -231,7 +238,7 @@ export default function AdminReportsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: true } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load expense categories."));
+        throw new Error(extractApiErrorMessage(error, rp.loadExpenseCategoriesError));
       }
       return data.data;
     },
@@ -251,7 +258,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load sales summary report."));
+        throw new Error(extractApiErrorMessage(error, rp.loadSalesError));
       }
       return data;
     },
@@ -278,9 +285,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(
-          extractApiErrorMessage(error, "Failed to load inventory valuation report."),
-        );
+        throw new Error(extractApiErrorMessage(error, rp.loadInventoryError));
       }
       return data;
     },
@@ -300,7 +305,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load AR aging report."));
+        throw new Error(extractApiErrorMessage(error, rp.loadArError));
       }
       return data;
     },
@@ -319,7 +324,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load AP aging report."));
+        throw new Error(extractApiErrorMessage(error, rp.loadApError));
       }
       return data;
     },
@@ -340,7 +345,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load expenses report."));
+        throw new Error(extractApiErrorMessage(error, rp.loadExpensesError));
       }
       return data;
     },
@@ -359,7 +364,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load loyalty report."));
+        throw new Error(extractApiErrorMessage(error, rp.loadLoyaltyError));
       }
       return data;
     },
@@ -378,10 +383,10 @@ export default function AdminReportsPage() {
 
   function handleTabKeyDown(index: number, key: string): void {
     if (key === "ArrowRight") {
-      const next = REPORT_TABS[(index + 1) % REPORT_TABS.length];
+      const next = reportTabs[(index + 1) % reportTabs.length];
       if (next) setActiveTab(next.id);
     } else if (key === "ArrowLeft") {
-      const prev = REPORT_TABS[(index - 1 + REPORT_TABS.length) % REPORT_TABS.length];
+      const prev = reportTabs[(index - 1 + reportTabs.length) % reportTabs.length];
       if (prev) setActiveTab(prev.id);
     }
   }
@@ -399,14 +404,14 @@ export default function AdminReportsPage() {
     : toDecimal("0");
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       <PageHeader compact title={t.pages.reports.title} subtitle={t.pages.reports.subtitle} />
 
       {/* Unified Tab + Filter Workspace Control Bar */}
-      <section aria-label="Report controls" className="space-y-2.5">
+      <section aria-label={rp.controlsAria} className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label="Business report views" className="erp-tablist">
-            {REPORT_TABS.map((tab, idx) => (
+          <div role="tablist" aria-label={rp.tabsAria} className="erp-tablist">
+            {reportTabs.map((tab, idx) => (
               <button
                 key={tab.id}
                 type="button"
@@ -423,19 +428,21 @@ export default function AdminReportsPage() {
           </div>
 
           {showDateRange ? (
-            <div role="group" aria-label="Quick report range" className="flex items-center gap-1.5">
-              {(["7D", "MTD", "30D"] as const).map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  aria-pressed={rangePreset === preset}
-                  onClick={() => applyQuickRange(preset)}
-                  className="erp-chip"
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl<ReportRangePreset | "CUSTOM">
+              ariaLabel={rp.quickRangeAria}
+              size="sm"
+              value={rangePreset}
+              onChange={(preset) => {
+                if (preset !== "CUSTOM") {
+                  applyQuickRange(preset);
+                }
+              }}
+              options={[
+                { value: "7D", label: rp.range7d },
+                { value: "MTD", label: rp.rangeMtd },
+                { value: "30D", label: rp.range30d },
+              ]}
+            />
           ) : null}
         </div>
 
@@ -443,7 +450,7 @@ export default function AdminReportsPage() {
           {showBranch ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-shared-branch" className="text-[11px]">
-                Branch
+                {t.table.branch}
               </Label>
               <Select
                 id="rep-shared-branch"
@@ -454,7 +461,7 @@ export default function AdminReportsPage() {
                   setInvPage(1);
                 }}
               >
-                <option value="">All branches</option>
+                <option value="">{rp.allBranchesOption}</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.code} — {b.name}
@@ -468,7 +475,7 @@ export default function AdminReportsPage() {
             <>
               <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor="rep-shared-from" className="text-[11px]">
-                  From date
+                  {rp.fromDateLabel}
                 </Label>
                 <Input
                   id="rep-shared-from"
@@ -483,7 +490,7 @@ export default function AdminReportsPage() {
               </div>
               <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor="rep-shared-to" className="text-[11px]">
-                  To date
+                  {rp.toDateLabel}
                 </Label>
                 <Input
                   id="rep-shared-to"
@@ -502,7 +509,7 @@ export default function AdminReportsPage() {
           {showAsOfDate ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-shared-asof" className="text-[11px]">
-                As-of date
+                {rp.asOfDateLabel}
               </Label>
               <Input
                 id="rep-shared-asof"
@@ -518,7 +525,7 @@ export default function AdminReportsPage() {
             <>
               <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor="rep-inv-category" className="text-[11px]">
-                  Product Category
+                  {rp.productCategoryLabel}
                 </Label>
                 <Select
                   id="rep-inv-category"
@@ -529,7 +536,7 @@ export default function AdminReportsPage() {
                     setInvPage(1);
                   }}
                 >
-                  <option value="">All categories</option>
+                  <option value="">{rp.allCategoriesOption}</option>
                   {(productCategoriesQuery.data ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -539,11 +546,11 @@ export default function AdminReportsPage() {
               </div>
               <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor="rep-inv-search" className="text-[11px]">
-                  Search SKU / Name
+                  {rp.searchSkuNameLabel}
                 </Label>
                 <SearchInput
                   id="rep-inv-search"
-                  placeholder="SKU or item"
+                  placeholder={rp.searchSkuPlaceholder}
                   value={invSearch}
                   onChange={(e) => {
                     setInvSearch(e.target.value);
@@ -553,7 +560,7 @@ export default function AdminReportsPage() {
                     setInvSearch("");
                     setInvPage(1);
                   }}
-                  clearLabel="Clear inventory report search"
+                  clearLabel={rp.clearInventorySearchAria}
                 />
               </div>
               <label
@@ -568,7 +575,7 @@ export default function AdminReportsPage() {
                     setInvPage(1);
                   }}
                 />
-                <span>Low stock only</span>
+                <span>{rp.lowStockOnlyLabel}</span>
               </label>
             </>
           ) : null}
@@ -583,14 +590,14 @@ export default function AdminReportsPage() {
                 checked={includeHistoricalAr}
                 onChange={(e) => setIncludeHistoricalAr(e.target.checked)}
               />
-              <span>Include migrated historical invoices</span>
+              <span>{rp.includeMigratedLabel}</span>
             </label>
           ) : null}
 
           {activeTab === "expenses" ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-exp-cat" className="text-[11px]">
-                Category
+                {t.table.category}
               </Label>
               <Select
                 id="rep-exp-cat"
@@ -598,7 +605,7 @@ export default function AdminReportsPage() {
                 value={expCategoryId}
                 onChange={(e) => setExpCategoryId(e.target.value)}
               >
-                <option value="">All categories</option>
+                <option value="">{rp.allCategoriesOption}</option>
                 {(expenseCategoriesQuery.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -619,7 +626,7 @@ export default function AdminReportsPage() {
       >
         {salesQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>Sales report error</AlertTitle>
+            <AlertTitle>{rp.salesErrorTitle}</AlertTitle>
             <AlertDescription>{salesQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -627,48 +634,65 @@ export default function AdminReportsPage() {
         {salesQuery.data ? (
           <>
             <MetricStrip
-              ariaLabel="Sales and margin summary"
+              ariaLabel={rp.salesSummaryAria}
               items={[
                 {
                   id: "rep-net-sales",
-                  label: "Net Sales Total",
+                  label: rp.netSalesTotal,
                   value: formatMoneyDisplay(
                     salesQuery.data.summary.netSalesTotal,
                     salesQuery.data.currencyScale,
                     salesQuery.data.currency,
                   ),
-                  detail: `${salesQuery.data.summary.invoiceCount} finalized, ${salesQuery.data.summary.returnCount} returns`,
+                  detail: formatMessage(rp.netSalesDetail, {
+                    invoices: salesQuery.data.summary.invoiceCount,
+                    returns: salesQuery.data.summary.returnCount,
+                  }),
                   tone: "accent",
                 },
                 {
                   id: "rep-net-revenue",
-                  label: "Net Revenue (Ex-Tax)",
+                  label: rp.netRevenueExTax,
                   value: formatMoneyDisplay(
                     salesQuery.data.summary.netRevenueExTax,
                     salesQuery.data.currencyScale,
                     salesQuery.data.currency,
                   ),
-                  detail: `Discounts: ${formatMoneyDisplay(salesQuery.data.summary.discountTotal, salesQuery.data.currencyScale, salesQuery.data.currency)}`,
+                  detail: formatMessage(rp.discountsDetail, {
+                    amount: formatMoneyDisplay(
+                      salesQuery.data.summary.discountTotal,
+                      salesQuery.data.currencyScale,
+                      salesQuery.data.currency,
+                    ),
+                  }),
                 },
                 {
                   id: "rep-net-cogs",
-                  label: "Net COGS (WAC)",
+                  label: rp.netCogsWac,
                   value: formatMoneyDisplay(
                     salesQuery.data.summary.netCogs,
                     salesQuery.data.currencyScale,
                     salesQuery.data.currency,
                   ),
-                  detail: `Returned COGS: ${formatMoneyDisplay(salesQuery.data.summary.returnedCogs, salesQuery.data.currencyScale, salesQuery.data.currency)}`,
+                  detail: formatMessage(rp.returnedCogsDetail, {
+                    amount: formatMoneyDisplay(
+                      salesQuery.data.summary.returnedCogs,
+                      salesQuery.data.currencyScale,
+                      salesQuery.data.currency,
+                    ),
+                  }),
                 },
                 {
                   id: "rep-gross-profit",
-                  label: "Gross Profit",
+                  label: rp.grossProfit,
                   value: formatMoneyDisplay(
                     salesQuery.data.summary.grossProfit,
                     salesQuery.data.currencyScale,
                     salesQuery.data.currency,
                   ),
-                  detail: `Margin: ${salesQuery.data.summary.grossMarginPercent}%`,
+                  detail: formatMessage(rp.marginDetail, {
+                    percent: salesQuery.data.summary.grossMarginPercent,
+                  }),
                   tone: "success",
                 },
               ]}
@@ -676,22 +700,21 @@ export default function AdminReportsPage() {
 
             {salesQuery.data.historicalMigrated.invoiceCount > 0 ? (
               <Alert>
-                <AlertTitle>Historical Migrated Invoices Included Separately</AlertTitle>
+                <AlertTitle>{rp.historicalAlertTitle}</AlertTitle>
                 <AlertDescription>
-                  {salesQuery.data.historicalMigrated.invoiceCount} migrated historical paper
-                  invoice(s) totaling{" "}
-                  {formatMoneyDisplay(
-                    salesQuery.data.historicalMigrated.grandTotal,
-                    salesQuery.data.currencyScale,
-                    salesQuery.data.currency,
-                  )}{" "}
-                  (outstanding:{" "}
-                  {formatMoneyDisplay(
-                    salesQuery.data.historicalMigrated.outstandingAmount,
-                    salesQuery.data.currencyScale,
-                    salesQuery.data.currency,
-                  )}
-                  ) are excluded from live margin metrics.
+                  {formatMessage(rp.historicalAlertDesc, {
+                    count: salesQuery.data.historicalMigrated.invoiceCount,
+                    grandTotal: formatMoneyDisplay(
+                      salesQuery.data.historicalMigrated.grandTotal,
+                      salesQuery.data.currencyScale,
+                      salesQuery.data.currency,
+                    ),
+                    outstanding: formatMoneyDisplay(
+                      salesQuery.data.historicalMigrated.outstandingAmount,
+                      salesQuery.data.currencyScale,
+                      salesQuery.data.currency,
+                    ),
+                  })}
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -700,7 +723,7 @@ export default function AdminReportsPage() {
               <Card variant="worklist">
                 <CardHeader className="py-2.5">
                   <CardTitle id="sales-payments-heading" className="text-sm sm:text-base">
-                    Payments by Method
+                    {rp.paymentsByMethodTitle}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -708,9 +731,9 @@ export default function AdminReportsPage() {
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr>
-                          <th>Method</th>
-                          <th className="text-end">Count</th>
-                          <th className="text-end">Total</th>
+                          <th>{t.table.method}</th>
+                          <th className="text-end">{rp.colCount}</th>
+                          <th className="text-end">{t.table.total}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -720,7 +743,7 @@ export default function AdminReportsPage() {
                               colSpan={3}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              No customer payments in selected period.
+                              {rp.noPaymentsInPeriod}
                             </td>
                           </tr>
                         ) : (
@@ -730,7 +753,7 @@ export default function AdminReportsPage() {
                               <tr key={pm.paymentMethod}>
                                 <td>
                                   <div className="font-medium text-[var(--text-primary)]">
-                                    {pm.paymentMethod}
+                                    {localizeStatus(pm.paymentMethod)}
                                   </div>
                                   <div className="mt-1 h-1 w-full max-w-[10rem] overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
                                     <div
@@ -762,7 +785,7 @@ export default function AdminReportsPage() {
               <Card variant="worklist">
                 <CardHeader className="py-2.5">
                   <CardTitle id="sales-top-products-heading" className="text-sm sm:text-base">
-                    Top Products
+                    {rp.topProductsTitle}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -770,10 +793,10 @@ export default function AdminReportsPage() {
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr>
-                          <th>SKU</th>
-                          <th>Product</th>
-                          <th className="text-end">Net Qty</th>
-                          <th className="text-end">Net Sales</th>
+                          <th>{t.table.sku}</th>
+                          <th>{rp.colProduct}</th>
+                          <th className="text-end">{rp.colNetQty}</th>
+                          <th className="text-end">{rp.colNetSales}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -783,7 +806,7 @@ export default function AdminReportsPage() {
                               colSpan={4}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              No product sales in selected period.
+                              {rp.noProductSalesInPeriod}
                             </td>
                           </tr>
                         ) : (
@@ -832,7 +855,7 @@ export default function AdminReportsPage() {
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="sales-daily-heading" className="text-sm sm:text-base">
-                  Daily Sales Trend
+                  {rp.dailySalesTrendTitle}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -840,11 +863,11 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>Date</th>
-                        <th className="text-end">Invoices</th>
-                        <th className="text-end">Gross Sales</th>
-                        <th className="text-end">Returns</th>
-                        <th className="text-end">Net Sales</th>
+                        <th>{t.table.date}</th>
+                        <th className="text-end">{rp.colInvoices}</th>
+                        <th className="text-end">{rp.colGrossSales}</th>
+                        <th className="text-end">{rp.colReturns}</th>
+                        <th className="text-end">{rp.colNetSales}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -854,14 +877,14 @@ export default function AdminReportsPage() {
                             colSpan={5}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            No daily activity in selected date range.
+                            {rp.noDailyActivity}
                           </td>
                         </tr>
                       ) : (
                         salesQuery.data.dailySeries.map((day) => (
                           <tr key={day.date}>
                             <td className="font-mono text-xs font-medium whitespace-nowrap">
-                              {day.date}
+                              {formatDisplayDate(day.date, locale)}
                             </td>
                             <td className="text-end whitespace-nowrap tabular-nums">
                               {day.invoiceCount}
@@ -912,7 +935,7 @@ export default function AdminReportsPage() {
       >
         {inventoryQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>Inventory report error</AlertTitle>
+            <AlertTitle>{rp.inventoryErrorTitle}</AlertTitle>
             <AlertDescription>{inventoryQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -920,16 +943,16 @@ export default function AdminReportsPage() {
         {inventoryQuery.data ? (
           <>
             <MetricStrip
-              ariaLabel="Inventory valuation summary"
+              ariaLabel={rp.inventorySummaryAria}
               items={[
                 {
                   id: "rep-inv-skus",
-                  label: "Total Stock Rows",
+                  label: rp.totalStockRows,
                   value: String(inventoryQuery.data.summary.totalSkus),
                 },
                 {
                   id: "rep-inv-qty",
-                  label: "Total On-Hand Qty",
+                  label: rp.totalOnHandQty,
                   value: formatQuantityDisplay(
                     inventoryQuery.data.summary.totalQuantityOnHand,
                     quantityScale,
@@ -937,7 +960,7 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-inv-val",
-                  label: "Total WAC Stock Value",
+                  label: rp.totalWacValue,
                   value: formatMoneyDisplay(
                     inventoryQuery.data.summary.totalInventoryValue,
                     inventoryQuery.data.currencyScale,
@@ -947,7 +970,7 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-inv-low",
-                  label: "Low-Stock Alerts",
+                  label: rp.lowStockAlerts,
                   value: String(inventoryQuery.data.summary.lowStockCount),
                   tone: inventoryQuery.data.summary.lowStockCount > 0 ? "warning" : "neutral",
                 },
@@ -957,7 +980,7 @@ export default function AdminReportsPage() {
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="rep-inv-table-heading" className="text-sm sm:text-base">
-                  Stock Valuation Breakdown
+                  {rp.stockValuationTitle}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -965,14 +988,14 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>Branch</th>
-                        <th>SKU</th>
-                        <th>Product</th>
-                        <th className="text-end">On Hand</th>
-                        <th className="text-end">Available</th>
-                        <th className="text-end">WAC</th>
-                        <th className="text-end">Stock Value</th>
-                        <th className="text-end">Reorder</th>
+                        <th>{t.table.branch}</th>
+                        <th>{t.table.sku}</th>
+                        <th>{rp.colProduct}</th>
+                        <th className="text-end">{rp.colOnHand}</th>
+                        <th className="text-end">{rp.colAvailable}</th>
+                        <th className="text-end">{rp.colWac}</th>
+                        <th className="text-end">{rp.colStockValue}</th>
+                        <th className="text-end">{rp.colReorder}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -982,7 +1005,7 @@ export default function AdminReportsPage() {
                             colSpan={8}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            No inventory items match the selected filter.
+                            {rp.noInventoryMatch}
                           </td>
                         </tr>
                       ) : (
@@ -1035,7 +1058,9 @@ export default function AdminReportsPage() {
                               {row.isLowStock ? (
                                 <StatusBadge
                                   status="LOW_STOCK"
-                                  label={`LOW (<= ${formatQuantityDisplay(row.reorderLevel, quantityScale)})`}
+                                  label={formatMessage(rp.lowReorderBadge, {
+                                    level: formatQuantityDisplay(row.reorderLevel, quantityScale),
+                                  })}
                                   tone="warning"
                                 />
                               ) : (
@@ -1054,7 +1079,10 @@ export default function AdminReportsPage() {
                 {inventoryQuery.data.meta.totalPages > 1 ? (
                   <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                     <span>
-                      Page {inventoryQuery.data.meta.page} of {inventoryQuery.data.meta.totalPages}
+                      {formatMessage(rp.pageOfTotal, {
+                        page: inventoryQuery.data.meta.page,
+                        totalPages: inventoryQuery.data.meta.totalPages,
+                      })}
                     </span>
                     <div className="flex gap-2">
                       <Button
@@ -1064,7 +1092,7 @@ export default function AdminReportsPage() {
                         disabled={invPage <= 1}
                         onClick={() => setInvPage((p) => Math.max(1, p - 1))}
                       >
-                        Previous
+                        {rp.previousPage}
                       </Button>
                       <Button
                         type="button"
@@ -1073,7 +1101,7 @@ export default function AdminReportsPage() {
                         disabled={invPage >= inventoryQuery.data.meta.totalPages}
                         onClick={() => setInvPage((p) => p + 1)}
                       >
-                        Next
+                        {rp.nextPage}
                       </Button>
                     </div>
                   </div>
@@ -1097,7 +1125,7 @@ export default function AdminReportsPage() {
       >
         {arQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>AR aging error</AlertTitle>
+            <AlertTitle>{rp.arErrorTitle}</AlertTitle>
             <AlertDescription>{arQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -1108,11 +1136,12 @@ export default function AdminReportsPage() {
               summary={arQuery.data.summary}
               currency={arQuery.data.currency}
               scale={arQuery.data.currencyScale}
+              rp={rp}
             />
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="rep-ar-table-heading" className="text-sm sm:text-base">
-                  Customer Receivable Aging
+                  {rp.arTableTitle}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -1120,14 +1149,14 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>Customer</th>
-                        <th className="text-end">Open Inv</th>
-                        <th className="text-end">Current</th>
-                        <th className="text-end">1–30d</th>
-                        <th className="text-end">31–60d</th>
-                        <th className="text-end">61–90d</th>
-                        <th className="text-end">90+d</th>
-                        <th className="text-end">Total</th>
+                        <th>{t.table.customer}</th>
+                        <th className="text-end">{rp.colOpenInv}</th>
+                        <th className="text-end">{rp.agingCurrent}</th>
+                        <th className="text-end">{rp.colDays1To30}</th>
+                        <th className="text-end">{rp.colDays31To60}</th>
+                        <th className="text-end">{rp.colDays61To90}</th>
+                        <th className="text-end">{rp.colDays90Plus}</th>
+                        <th className="text-end">{t.table.total}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1137,7 +1166,9 @@ export default function AdminReportsPage() {
                             colSpan={8}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            No open customer receivables as of {arQuery.data.asOfDate}.
+                            {formatMessage(rp.noOpenAr, {
+                              date: formatDisplayDate(arQuery.data.asOfDate, locale),
+                            })}
                           </td>
                         </tr>
                       ) : (
@@ -1217,7 +1248,7 @@ export default function AdminReportsPage() {
       >
         {apQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>AP aging error</AlertTitle>
+            <AlertTitle>{rp.apErrorTitle}</AlertTitle>
             <AlertDescription>{apQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -1228,11 +1259,12 @@ export default function AdminReportsPage() {
               summary={apQuery.data.summary}
               currency={apQuery.data.currency}
               scale={apQuery.data.currencyScale}
+              rp={rp}
             />
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="rep-ap-table-heading" className="text-sm sm:text-base">
-                  Supplier Payable Aging
+                  {rp.apTableTitle}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -1240,15 +1272,15 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>Supplier</th>
-                        <th className="text-end">Terms</th>
-                        <th className="text-end">Open POs</th>
-                        <th className="text-end">Current</th>
-                        <th className="text-end">1–30d</th>
-                        <th className="text-end">31–60d</th>
-                        <th className="text-end">61–90d</th>
-                        <th className="text-end">90+d</th>
-                        <th className="text-end">Total</th>
+                        <th>{t.table.supplier}</th>
+                        <th className="text-end">{rp.colTerms}</th>
+                        <th className="text-end">{rp.colOpenPos}</th>
+                        <th className="text-end">{rp.agingCurrent}</th>
+                        <th className="text-end">{rp.colDays1To30}</th>
+                        <th className="text-end">{rp.colDays31To60}</th>
+                        <th className="text-end">{rp.colDays61To90}</th>
+                        <th className="text-end">{rp.colDays90Plus}</th>
+                        <th className="text-end">{t.table.total}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1258,7 +1290,9 @@ export default function AdminReportsPage() {
                             colSpan={9}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            No open supplier payables as of {apQuery.data.asOfDate}.
+                            {formatMessage(rp.noOpenAp, {
+                              date: formatDisplayDate(apQuery.data.asOfDate, locale),
+                            })}
                           </td>
                         </tr>
                       ) : (
@@ -1269,7 +1303,7 @@ export default function AdminReportsPage() {
                               {s.supplierName}
                             </td>
                             <td className="text-end whitespace-nowrap tabular-nums">
-                              {s.paymentTermsDays}d
+                              {formatMessage(rp.daysSuffix, { days: s.paymentTermsDays })}
                             </td>
                             <td className="text-end whitespace-nowrap tabular-nums">
                               {s.openPurchaseCount}
@@ -1341,7 +1375,7 @@ export default function AdminReportsPage() {
       >
         {expensesQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>Expenses report error</AlertTitle>
+            <AlertTitle>{rp.expensesErrorTitle}</AlertTitle>
             <AlertDescription>{expensesQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -1349,17 +1383,17 @@ export default function AdminReportsPage() {
         {expensesQuery.data ? (
           <>
             <MetricStrip
-              ariaLabel="Expenses report summary"
+              ariaLabel={rp.expensesSummaryAria}
               items={[
                 {
                   id: "rep-exp-posted",
-                  label: "Posted Expenses",
+                  label: rp.postedExpensesLabel,
                   value: String(expensesQuery.data.summary.postedCount),
                   tone: "success",
                 },
                 {
                   id: "rep-exp-total",
-                  label: "Total Operating Spend",
+                  label: rp.totalOperatingSpend,
                   value: formatMoneyDisplay(
                     expensesQuery.data.summary.totalAmount,
                     expensesQuery.data.currencyScale,
@@ -1369,12 +1403,12 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-exp-voided-count",
-                  label: "Voided Entries",
+                  label: rp.voidedEntriesLabel,
                   value: String(expensesQuery.data.summary.voidedCount),
                 },
                 {
                   id: "rep-exp-voided-total",
-                  label: "Voided Amount (Excluded)",
+                  label: rp.voidedAmountLabel,
                   value: formatMoneyDisplay(
                     expensesQuery.data.summary.voidedTotal,
                     expensesQuery.data.currencyScale,
@@ -1388,7 +1422,7 @@ export default function AdminReportsPage() {
               <Card variant="worklist" className="lg:col-span-6">
                 <CardHeader className="py-2.5">
                   <CardTitle id="rep-exp-cat-heading" className="text-sm sm:text-base">
-                    By Category
+                    {rp.byCategoryTitle}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -1396,10 +1430,10 @@ export default function AdminReportsPage() {
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr>
-                          <th>Category</th>
-                          <th className="text-end">Count</th>
-                          <th className="text-end">Total</th>
-                          <th className="text-end">Share</th>
+                          <th>{t.table.category}</th>
+                          <th className="text-end">{rp.colCount}</th>
+                          <th className="text-end">{t.table.total}</th>
+                          <th className="text-end">{rp.colShare}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1409,7 +1443,7 @@ export default function AdminReportsPage() {
                               colSpan={4}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              No posted expenses in period.
+                              {rp.noPostedExpenses}
                             </td>
                           </tr>
                         ) : (
@@ -1455,7 +1489,7 @@ export default function AdminReportsPage() {
                 <Card variant="worklist">
                   <CardHeader className="py-2.5">
                     <CardTitle id="rep-exp-branch-heading" className="text-sm sm:text-base">
-                      By Branch
+                      {rp.byBranchTitle}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
@@ -1463,9 +1497,9 @@ export default function AdminReportsPage() {
                       <table className="responsive-table dashboard-compact-table">
                         <thead>
                           <tr>
-                            <th>Branch</th>
-                            <th className="text-end">Count</th>
-                            <th className="text-end">Total</th>
+                            <th>{t.table.branch}</th>
+                            <th className="text-end">{rp.colCount}</th>
+                            <th className="text-end">{t.table.total}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1475,7 +1509,7 @@ export default function AdminReportsPage() {
                                 colSpan={3}
                                 className="px-3 py-4 text-center text-[var(--text-muted)]"
                               >
-                                No branch expenses in period.
+                                {rp.noBranchExpenses}
                               </td>
                             </tr>
                           ) : (
@@ -1507,7 +1541,7 @@ export default function AdminReportsPage() {
                 <Card variant="worklist">
                   <CardHeader className="py-2.5">
                     <CardTitle id="rep-exp-month-heading" className="text-sm sm:text-base">
-                      Monthly Spend
+                      {rp.monthlySpendTitle}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
@@ -1515,9 +1549,9 @@ export default function AdminReportsPage() {
                       <table className="responsive-table dashboard-compact-table">
                         <thead>
                           <tr>
-                            <th>Month</th>
-                            <th className="text-end">Count</th>
-                            <th className="text-end">Total</th>
+                            <th>{rp.colMonth}</th>
+                            <th className="text-end">{rp.colCount}</th>
+                            <th className="text-end">{t.table.total}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1527,7 +1561,7 @@ export default function AdminReportsPage() {
                                 colSpan={3}
                                 className="px-3 py-4 text-center text-[var(--text-muted)]"
                               >
-                                No monthly spend breakdown.
+                                {rp.noMonthlySpend}
                               </td>
                             </tr>
                           ) : (
@@ -1573,7 +1607,7 @@ export default function AdminReportsPage() {
       >
         {loyaltyQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>Loyalty report error</AlertTitle>
+            <AlertTitle>{rp.loyaltyErrorTitle}</AlertTitle>
             <AlertDescription>{loyaltyQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -1581,25 +1615,29 @@ export default function AdminReportsPage() {
         {loyaltyQuery.data ? (
           <>
             <MetricStrip
-              ariaLabel="Loyalty liability summary"
+              ariaLabel={rp.loyaltySummaryAria}
               items={[
                 {
                   id: "rep-loy-accounts",
-                  label: "Loyalty Accounts",
+                  label: rp.loyaltyAccountsLabel,
                   value: String(loyaltyQuery.data.summary.totalAccounts),
                   detail: loyaltyQuery.data.activeProgram
-                    ? `Program: ${loyaltyQuery.data.activeProgram.name}`
-                    : "No active loyalty program",
+                    ? formatMessage(rp.programDetail, {
+                        name: loyaltyQuery.data.activeProgram.name,
+                      })
+                    : rp.noActiveProgram,
                 },
                 {
                   id: "rep-loy-pos-pts",
-                  label: "Outstanding Positive Pts",
+                  label: rp.positivePtsLabel,
                   value: loyaltyQuery.data.summary.totalPositivePoints,
-                  detail: `Negative debt pts: ${loyaltyQuery.data.summary.totalNegativePoints}`,
+                  detail: formatMessage(rp.negativePtsDetail, {
+                    points: loyaltyQuery.data.summary.totalNegativePoints,
+                  }),
                 },
                 {
                   id: "rep-loy-liability",
-                  label: "Estimated Point Liability",
+                  label: rp.estimatedLiabilityLabel,
                   value: formatMoneyDisplay(
                     loyaltyQuery.data.summary.estimatedNetLiabilityAmount,
                     loyaltyQuery.data.currencyScale,
@@ -1609,9 +1647,15 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-loy-expiring",
-                  label: "Expiring Soon Lots",
-                  value: `${loyaltyQuery.data.summary.expiringSoonLotCount} (${loyaltyQuery.data.summary.expiringSoonPoints} pts)`,
-                  detail: `Earned: ${loyaltyQuery.data.summary.earnedInPeriod} / Redeemed: ${loyaltyQuery.data.summary.redeemedInPeriod}`,
+                  label: rp.expiringSoonLabel,
+                  value: formatMessage(rp.expiringSoonValue, {
+                    count: loyaltyQuery.data.summary.expiringSoonLotCount,
+                    points: loyaltyQuery.data.summary.expiringSoonPoints,
+                  }),
+                  detail: formatMessage(rp.earnedRedeemedDetail, {
+                    earned: loyaltyQuery.data.summary.earnedInPeriod,
+                    redeemed: loyaltyQuery.data.summary.redeemedInPeriod,
+                  }),
                   tone: loyaltyQuery.data.summary.expiringSoonLotCount > 0 ? "warning" : "neutral",
                 },
               ]}
@@ -1620,7 +1664,7 @@ export default function AdminReportsPage() {
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="rep-loy-top-heading" className="text-sm sm:text-base">
-                  Top Loyalty Balances
+                  {rp.topLoyaltyTitle}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -1628,10 +1672,10 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>Customer</th>
-                        <th className="text-end">Current Balance</th>
-                        <th className="text-end">Lifetime Earned</th>
-                        <th className="text-end">Lifetime Redeemed</th>
+                        <th>{t.table.customer}</th>
+                        <th className="text-end">{rp.colCurrentBalance}</th>
+                        <th className="text-end">{rp.colLifetimeEarned}</th>
+                        <th className="text-end">{rp.colLifetimeRedeemed}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1641,7 +1685,7 @@ export default function AdminReportsPage() {
                             colSpan={4}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            No customer loyalty accounts found.
+                            {rp.noLoyaltyAccounts}
                           </td>
                         </tr>
                       ) : (
@@ -1652,7 +1696,7 @@ export default function AdminReportsPage() {
                               {acc.customerName}
                             </td>
                             <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
-                              {acc.currentBalance} pts
+                              {formatMessage(rp.pointsSuffix, { points: acc.currentBalance })}
                             </td>
                             <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {acc.lifetimeEarned}

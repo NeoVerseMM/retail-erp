@@ -18,6 +18,7 @@ interface CounterPinPadProps {
   readonly unlockLabel: string;
   readonly unlockingLabel: string;
   readonly pinPlaceholder: string;
+  readonly pinEnteredAriaLabel: string;
 }
 
 const KEYPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
@@ -38,6 +39,7 @@ export function CounterPinPad({
   unlockLabel,
   unlockingLabel,
   pinPlaceholder,
+  pinEnteredAriaLabel,
 }: CounterPinPadProps) {
   const canInteract = Boolean(selectedStaffName) && !disabled && !isSubmitting;
   const canSubmit = canInteract && pin.length >= MIN_PIN_LENGTH && pin.length <= MAX_PIN_LENGTH;
@@ -113,7 +115,7 @@ export function CounterPinPad({
       {/* Masked PIN dots indicator */}
       <div
         data-testid="counter-pin-display"
-        aria-label={`Entered ${pin.length} PIN digits`}
+        aria-label={pinEnteredAriaLabel}
         className="flex min-h-[56px] items-center justify-center gap-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4"
       >
         {pin.length === 0 ? (

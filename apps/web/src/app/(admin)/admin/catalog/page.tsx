@@ -22,7 +22,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
+import type { CatalogMessages } from "@/i18n/modules/catalog";
 import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
@@ -55,6 +57,7 @@ function computeGrossMarginPercent(sellingPrice: string, averageCost: string): s
 
 async function uploadAndVerifyProductAttachment(
   file: File,
+  errors: CatalogMessages["errors"],
 ): Promise<{ id: string; filename: string }> {
   const { data: presigned, error: presignErr } = await apiClient.POST(
     "/api/v1/attachments/presign",
@@ -68,9 +71,7 @@ async function uploadAndVerifyProductAttachment(
     },
   );
   if (presignErr || !presigned) {
-    throw new Error(
-      extractApiErrorMessage(presignErr, "Failed to presign product attachment upload."),
-    );
+    throw new Error(extractApiErrorMessage(presignErr, errors.presignFailed));
   }
 
   const formData = new FormData();
@@ -88,7 +89,7 @@ async function uploadAndVerifyProductAttachment(
     body: formData,
   });
   if (!uploadRes.ok) {
-    throw new Error(`Product attachment upload failed (${uploadRes.status}).`);
+    throw new Error(formatMessage(errors.uploadStatusFailed, { status: uploadRes.status }));
   }
 
   const { data: confirmed, error: confirmErr } = await apiClient.POST(
@@ -98,7 +99,7 @@ async function uploadAndVerifyProductAttachment(
     },
   );
   if (confirmErr || !confirmed) {
-    throw new Error(extractApiErrorMessage(confirmErr, "Product attachment verification failed."));
+    throw new Error(extractApiErrorMessage(confirmErr, errors.verifyFailed));
   }
   return { id: confirmed.id, filename: confirmed.filename };
 }
@@ -106,6 +107,7 @@ async function uploadAndVerifyProductAttachment(
 export default function CatalogPage() {
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName } = useI18n();
+  const cat = t.modules.catalog;
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -172,7 +174,7 @@ export default function CatalogPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/categories");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load categories."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.loadCategories));
       }
       return data;
     },
@@ -184,7 +186,7 @@ export default function CatalogPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/brands");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load brands."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.loadBrands));
       }
       return data;
     },
@@ -196,7 +198,7 @@ export default function CatalogPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/units");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load units."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.loadUnits));
       }
       return data;
     },
@@ -218,7 +220,7 @@ export default function CatalogPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load products."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.loadProducts));
       }
       return data;
     },
@@ -232,7 +234,7 @@ export default function CatalogPage() {
         params: { path: { id: selectedProductId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load product detail."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.loadProductDetail));
       }
       return data;
     },
@@ -246,7 +248,7 @@ export default function CatalogPage() {
         params: { path: { id: selectedProductId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load linked suppliers."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.loadLinkedSuppliers));
       }
       return data;
     },
@@ -260,7 +262,7 @@ export default function CatalogPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load suppliers."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.loadSuppliers));
       }
       return data.data;
     },
@@ -272,7 +274,7 @@ export default function CatalogPage() {
     mutationFn: async () => {
       const normalizedReorder = reorderLevel.trim() || "0";
       if (!isValidQuantityInput(normalizedReorder)) {
-        throw new Error("Reorder level must be a non-negative decimal with up to 4 decimals.");
+        throw new Error(cat.errors.invalidReorderLevel);
       }
       const { data, error } = await apiClient.POST("/api/v1/products", {
         body: {
@@ -291,7 +293,7 @@ export default function CatalogPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to create product."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.createProduct));
       }
       return data;
     },
@@ -309,7 +311,10 @@ export default function CatalogPage() {
         created,
         ...prev.filter((item) => item.id !== created.id),
       ]);
-      const message = `Created product ${created.sku} — ${created.name}.`;
+      const message = formatMessage(cat.messages.createdProduct, {
+        sku: created.sku,
+        name: created.name,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -317,17 +322,17 @@ export default function CatalogPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to create product.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.createProduct);
     },
   });
 
   const saveConversionMutation = useMutation({
     mutationFn: async () => {
       if (!productDetailQuery.data || !convUnitId || !convFactor.trim()) {
-        throw new Error("Select a conversion unit and enter factor to base.");
+        throw new Error(cat.errors.selectConversionUnit);
       }
       if (!isValidConversionFactorInput(convFactor.trim())) {
-        throw new Error("Conversion factor must be a positive decimal with up to 6 decimals.");
+        throw new Error(cat.errors.invalidConversionFactor);
       }
 
       const existing = productDetailQuery.data.unitConversions.map((entry) => ({
@@ -338,14 +343,15 @@ export default function CatalogPage() {
         isDefaultPurchaseUnit: entry.isDefaultPurchaseUnit,
       }));
 
+      const existingEntry = existing.find((entry) => entry.unitId === convUnitId);
       const nextList = [
         ...existing.filter((entry) => entry.unitId !== convUnitId),
         {
           unitId: convUnitId,
           factorToBase: convFactor.trim(),
           defaultUnitPrice: convPrice.trim() ? convPrice.trim() : null,
-          isDefaultSaleUnit: false,
-          isDefaultPurchaseUnit: false,
+          isDefaultSaleUnit: existingEntry?.isDefaultSaleUnit ?? false,
+          isDefaultPurchaseUnit: existingEntry?.isDefaultPurchaseUnit ?? false,
         },
       ];
 
@@ -354,7 +360,7 @@ export default function CatalogPage() {
         body: { conversions: nextList },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to save unit conversion."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.saveConversion));
       }
       return data;
     },
@@ -363,14 +369,17 @@ export default function CatalogPage() {
       setConvFactor("");
       setConvPrice("");
       setFeedbackError(null);
-      const message = "Saved product unit conversions.";
+      const message = cat.messages.savedConversions;
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["product-detail", selectedProductId] });
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["products-pos"] });
+      void queryClient.invalidateQueries({ queryKey: ["inventory-product-units"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to save unit conversion.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.saveConversion);
     },
   });
 
@@ -383,7 +392,7 @@ export default function CatalogPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to create category."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.createCategory));
       }
       return data;
     },
@@ -391,14 +400,14 @@ export default function CatalogPage() {
       setNewCategoryName("");
       setNewCategoryNameSecondary("");
       setFeedbackError(null);
-      const message = `Created category "${created.name}".`;
+      const message = formatMessage(cat.messages.createdCategory, { name: created.name });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to create category.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.createCategory);
     },
   });
 
@@ -411,7 +420,7 @@ export default function CatalogPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to create brand."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.createBrand));
       }
       return data;
     },
@@ -419,14 +428,14 @@ export default function CatalogPage() {
       setNewBrandName("");
       setNewBrandNameSecondary("");
       setFeedbackError(null);
-      const message = `Created brand "${created.name}".`;
+      const message = formatMessage(cat.messages.createdBrand, { name: created.name });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["brands"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to create brand.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.createBrand);
     },
   });
 
@@ -441,7 +450,7 @@ export default function CatalogPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to create measurement unit."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.createUnit));
       }
       return data;
     },
@@ -451,58 +460,67 @@ export default function CatalogPage() {
       setNewUnitNameSecondary("");
       setNewUnitAllowsDecimal(false);
       setFeedbackError(null);
-      const message = `Created measurement unit ${created.code} (${created.name}).`;
+      const message = formatMessage(cat.messages.createdUnit, {
+        code: created.code,
+        name: created.name,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["units"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to create unit.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.createUnit);
     },
   });
 
   const updateProductAttachmentMutation = useMutation({
     mutationFn: async (attachmentId: string | null) => {
       if (!selectedProductId) {
-        throw new Error("Select a product first.");
+        throw new Error(cat.errors.selectProductFirst);
       }
       const { data, error } = await apiClient.PATCH("/api/v1/products/{id}", {
         params: { path: { id: selectedProductId } },
         body: { attachmentId },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to update product attachment."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.updateAttachment));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
       const message = updated.attachment
-        ? `Attached ${updated.attachment.filename} to ${updated.sku}.`
-        : `Removed attachment from ${updated.sku}.`;
+        ? formatMessage(cat.messages.attachedFile, {
+            filename: updated.attachment.filename,
+            sku: updated.sku,
+          })
+        : formatMessage(cat.messages.removedAttachment, { sku: updated.sku });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["product-detail", selectedProductId] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
       void queryClient.invalidateQueries({ queryKey: ["products-pos"] });
+      void queryClient.invalidateQueries({ queryKey: ["inventory-product-units"] });
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["products-pos"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to update product attachment.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.updateAttachment);
     },
   });
 
   const linkProductSupplierMutation = useMutation({
     mutationFn: async () => {
       if (!selectedProductId || !linkSupplierId) {
-        throw new Error("Select a supplier to link.");
+        throw new Error(cat.errors.selectSupplier);
       }
       const parsedLead = linkLeadTimeDays.trim()
         ? Number.parseInt(linkLeadTimeDays.trim(), 10)
         : null;
       if (parsedLead !== null && (Number.isNaN(parsedLead) || parsedLead < 0)) {
-        throw new Error("Lead time days must be a non-negative integer.");
+        throw new Error(cat.errors.invalidLeadTime);
       }
       const { data, error } = await apiClient.POST("/api/v1/suppliers/{id}/products", {
         params: { path: { id: linkSupplierId } },
@@ -516,7 +534,7 @@ export default function CatalogPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to link supplier to product."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.linkSupplier));
       }
       return data;
     },
@@ -527,7 +545,10 @@ export default function CatalogPage() {
       setLinkLeadTimeDays("");
       setLinkIsPreferred(false);
       setFeedbackError(null);
-      const message = `Linked supplier ${linked.supplierCode} to ${linked.sku}.`;
+      const message = formatMessage(cat.messages.linkedSupplier, {
+        supplierCode: linked.supplierCode,
+        sku: linked.sku,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["product-suppliers", selectedProductId] });
@@ -535,7 +556,7 @@ export default function CatalogPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to link supplier.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.linkSupplier);
     },
   });
 
@@ -550,22 +571,27 @@ export default function CatalogPage() {
         body: { isPreferred: input.nextPreferred },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to update preferred supplier."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.updatePreferredSupplier));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
       const message = updated.isPreferred
-        ? `Set ${updated.supplierCode} as preferred supplier for ${updated.sku}.`
-        : `Cleared preferred status for ${updated.supplierCode}.`;
+        ? formatMessage(cat.messages.setPreferredSupplier, {
+            supplierCode: updated.supplierCode,
+            sku: updated.sku,
+          })
+        : formatMessage(cat.messages.clearedPreferredSupplier, {
+            supplierCode: updated.supplierCode,
+          });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["product-suppliers", selectedProductId] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to update supplier link.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.updateSupplierLink);
     },
   });
 
@@ -575,19 +601,19 @@ export default function CatalogPage() {
         params: { path: { id: input.supplierId, productId: input.productId } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, "Unable to unlink supplier."));
+        throw new Error(extractApiErrorMessage(error, cat.errors.unlinkSupplier));
       }
     },
     onSuccess: () => {
       setFeedbackError(null);
-      const message = "Removed supplier link from product.";
+      const message = cat.messages.unlinkedSupplier;
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["product-suppliers", selectedProductId] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to unlink supplier.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.unlinkSupplier);
     },
   });
 
@@ -595,12 +621,15 @@ export default function CatalogPage() {
     setFeedbackError(null);
     setIsUploadingProductAttachment(true);
     try {
-      const uploaded = await uploadAndVerifyProductAttachment(file);
+      const uploaded = await uploadAndVerifyProductAttachment(file, cat.errors);
       setCreateAttachmentId(uploaded.id);
       setCreateAttachmentFilename(uploaded.filename);
-      pushToast({ title: `Uploaded ${uploaded.filename}.`, variant: "success" });
+      pushToast({
+        title: formatMessage(cat.messages.uploadedFile, { filename: uploaded.filename }),
+        variant: "success",
+      });
     } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : "Unable to upload product attachment.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.uploadAttachment);
     } finally {
       setIsUploadingProductAttachment(false);
     }
@@ -610,10 +639,10 @@ export default function CatalogPage() {
     setFeedbackError(null);
     setIsUploadingProductAttachment(true);
     try {
-      const uploaded = await uploadAndVerifyProductAttachment(file);
+      const uploaded = await uploadAndVerifyProductAttachment(file, cat.errors);
       await updateProductAttachmentMutation.mutateAsync(uploaded.id);
     } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : "Unable to upload product attachment.");
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.uploadAttachment);
     } finally {
       setIsUploadingProductAttachment(false);
     }
@@ -625,7 +654,7 @@ export default function CatalogPage() {
       params: { path: { id: attachmentId } },
     });
     if (error || !data) {
-      setFeedbackError(extractApiErrorMessage(error, "Failed to obtain attachment download URL."));
+      setFeedbackError(extractApiErrorMessage(error, cat.errors.downloadUrl));
       return;
     }
     const url = data.downloadUrl.startsWith("/")
@@ -715,26 +744,26 @@ export default function CatalogPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>Catalog action failed</AlertTitle>
+          <AlertTitle>{cat.alerts.actionFailed}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>Success</AlertTitle>
+          <AlertTitle>{cat.alerts.success}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel="Catalog summary metrics"
+        ariaLabel={cat.metrics.ariaLabel}
         items={[
           {
             id: "catalog-products-count",
             label: t.pos.productCatalog,
             value: productsMeta?.totalItems ?? products.length,
-            detail: categoryFilter ? "Filtered category" : "Active SKUs",
+            detail: categoryFilter ? cat.metrics.filteredCategory : cat.metrics.activeSkus,
             tone: "accent",
             icon: <Boxes className="size-4" />,
             active: activeTab === "products",
@@ -742,27 +771,27 @@ export default function CatalogPage() {
           },
           {
             id: "catalog-categories-count",
-            label: "Categories",
+            label: cat.metrics.categoriesLabel,
             value: categories.length,
-            detail: "POS grouping",
+            detail: cat.metrics.categoriesDetail,
             icon: <Tag className="size-4" />,
             active: activeTab === "taxonomy",
             onClick: () => setActiveTab("taxonomy"),
           },
           {
             id: "catalog-brands-count",
-            label: "Brands",
+            label: cat.metrics.brandsLabel,
             value: brands.length,
-            detail: "Supplier labels",
+            detail: cat.metrics.brandsDetail,
             icon: <Layers className="size-4" />,
             active: activeTab === "taxonomy",
             onClick: () => setActiveTab("taxonomy"),
           },
           {
             id: "catalog-units-count",
-            label: "Measurement Units",
+            label: cat.metrics.unitsLabel,
             value: units.length,
-            detail: "Base & alternate UOMs",
+            detail: cat.metrics.unitsDetail,
             icon: <Ruler className="size-4" />,
             active: activeTab === "taxonomy",
             onClick: () => setActiveTab("taxonomy"),
@@ -772,7 +801,7 @@ export default function CatalogPage() {
 
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
-          <div className="erp-tablist" role="tablist" aria-label="Catalog sections">
+          <div className="erp-tablist" role="tablist" aria-label={cat.tabs.ariaLabel}>
             <button
               type="button"
               role="tab"
@@ -814,17 +843,19 @@ export default function CatalogPage() {
                 setProductsPage(1);
               }}
               searchInputId="product-search"
-              searchLabel="Search products"
-              searchPlaceholder="Filter by SKU, name, Burmese name, or barcode"
-              summaryText={`${productsMeta?.totalItems ?? products.length} products`}
+              searchLabel={cat.products.searchLabel}
+              searchPlaceholder={cat.products.searchPlaceholder}
+              summaryText={formatMessage(cat.products.summaryCount, {
+                count: productsMeta?.totalItems ?? products.length,
+              })}
               filters={
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Label htmlFor="product-category-filter" className="sr-only">
-                    Filter by category
+                    {cat.products.filterByCategory}
                   </Label>
                   <Select
                     id="product-category-filter"
-                    aria-label="Filter by category"
+                    aria-label={cat.products.filterByCategory}
                     className="w-full sm:w-52"
                     value={categoryFilter}
                     onChange={(event) => {
@@ -832,10 +863,10 @@ export default function CatalogPage() {
                       setProductsPage(1);
                     }}
                   >
-                    <option value="">All categories</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {formatBilingualName(cat.name, cat.nameSecondary).combined}
+                    <option value="">{cat.products.allCategories}</option>
+                    {categories.map((catItem) => (
+                      <option key={catItem.id} value={catItem.id}>
+                        {formatBilingualName(catItem.name, catItem.nameSecondary).combined}
                       </option>
                     ))}
                   </Select>
@@ -846,7 +877,11 @@ export default function CatalogPage() {
                       size="sm"
                       onClick={clearProductFilters}
                     >
-                      Clear{activeCategory ? ` (${activeCategory.name})` : ""}
+                      {activeCategory
+                        ? formatMessage(cat.products.clearWithCategory, {
+                            category: activeCategory.name,
+                          })
+                        : t.actions.clear}
                     </Button>
                   ) : null}
                 </div>
@@ -881,7 +916,7 @@ export default function CatalogPage() {
                         <th className="min-w-[240px]">{t.table.name}</th>
                         <th className="min-w-[115px]">{t.table.unit}</th>
                         <th className="min-w-[130px] text-end">{t.table.price}</th>
-                        <th className="min-w-[115px] text-end">WAC Cost</th>
+                        <th className="min-w-[115px] text-end">{cat.products.wacCostHeader}</th>
                         <th className="min-w-[130px] text-end">{t.table.actions}</th>
                       </tr>
                     </thead>
@@ -915,8 +950,8 @@ export default function CatalogPage() {
                                   </div>
                                 ) : null}
                                 <div className="text-xs leading-relaxed text-[var(--text-muted)]">
-                                  {product.categoryName ?? "Uncategorized"} ·{" "}
-                                  {product.brandName ?? "No brand"}
+                                  {product.categoryName ?? cat.products.uncategorized} ·{" "}
+                                  {product.brandName ?? cat.products.noBrand}
                                 </div>
                               </div>
                             </td>
@@ -929,7 +964,11 @@ export default function CatalogPage() {
                                   {product.baseUnitCode}
                                 </span>{" "}
                                 <span className="text-[var(--text-muted)]">
-                                  ({product.baseUnitAllowsDecimal ? "Decimal" : "Integer"})
+                                  (
+                                  {product.baseUnitAllowsDecimal
+                                    ? cat.units.decimal
+                                    : cat.units.integer}
+                                  )
                                 </span>
                               </div>
                             </td>
@@ -953,13 +992,13 @@ export default function CatalogPage() {
                                         : "text-[var(--status-danger-fg)]"
                                     }`}
                                   >
-                                    {marginPct}% margin
+                                    {formatMessage(cat.products.marginPct, { pct: marginPct })}
                                   </div>
                                 ) : null}
                               </div>
                             </td>
                             <td
-                              data-label="WAC Cost"
+                              data-label={cat.products.wacCostHeader}
                               className="min-w-[115px] text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                             >
                               {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
@@ -974,7 +1013,9 @@ export default function CatalogPage() {
                                 variant={selectedProductId === product.id ? "default" : "outline"}
                                 onClick={() => setSelectedProductId(product.id)}
                               >
-                                {selectedProductId === product.id ? "Inspecting" : "Manage Units"}
+                                {selectedProductId === product.id
+                                  ? cat.products.inspecting
+                                  : cat.products.manageUnits}
                               </Button>
                             </td>
                           </tr>
@@ -987,8 +1028,11 @@ export default function CatalogPage() {
                 {productsMeta && productsMeta.totalPages > 1 ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                     <span className="tabular-nums">
-                      Page {productsMeta.page} of {productsMeta.totalPages} (
-                      {productsMeta.totalItems} products)
+                      {formatMessage(cat.pagination.productsPageSummary, {
+                        page: productsMeta.page,
+                        totalPages: productsMeta.totalPages,
+                        totalItems: productsMeta.totalItems,
+                      })}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Button
@@ -998,7 +1042,7 @@ export default function CatalogPage() {
                         disabled={!productsMeta.hasPreviousPage}
                         onClick={() => setProductsPage((p) => Math.max(1, p - 1))}
                       >
-                        Previous
+                        {cat.pagination.previous}
                       </Button>
                       <Button
                         type="button"
@@ -1007,7 +1051,7 @@ export default function CatalogPage() {
                         disabled={!productsMeta.hasNextPage}
                         onClick={() => setProductsPage((p) => p + 1)}
                       >
-                        Next
+                        {cat.pagination.next}
                       </Button>
                     </div>
                   </div>
@@ -1016,14 +1060,12 @@ export default function CatalogPage() {
             )}
           </section>
         ) : (
-          <section id="catalog-setup-panel" aria-label="Catalog setup" className="p-4">
+          <section id="catalog-setup-panel" aria-label={cat.tabs.setupAriaLabel} className="p-4">
             <div className="grid gap-4 lg:grid-cols-3">
               <Card variant="inspector" className="overflow-hidden">
-                <CardHeader>
-                  <CardTitle className="text-sm sm:text-base">Categories</CardTitle>
-                  <CardDescription>
-                    Group products for catalog search and POS filters.
-                  </CardDescription>
+                <CardHeader className="border-b border-[var(--border-subtle)]">
+                  <CardTitle className="text-sm sm:text-base">{cat.categories.title}</CardTitle>
+                  <CardDescription>{cat.categories.description}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
                   {canWrite ? (
@@ -1034,12 +1076,12 @@ export default function CatalogPage() {
                         createCategoryMutation.mutate();
                       }}
                     >
-                      <Label htmlFor="cat-name">Category name</Label>
+                      <Label htmlFor="cat-name">{cat.categories.nameLabel}</Label>
                       <Input
                         id="cat-name"
                         value={newCategoryName}
                         onChange={(event) => setNewCategoryName(event.target.value)}
-                        placeholder="e.g., Electrical Breakers"
+                        placeholder={cat.categories.namePlaceholder}
                         required
                       />
                       <Label htmlFor="cat-name-secondary">{t.common.secondaryNameLabel}</Label>
@@ -1050,13 +1092,13 @@ export default function CatalogPage() {
                         placeholder={t.common.secondaryNamePlaceholder}
                       />
                       <Button type="submit" size="sm" disabled={createCategoryMutation.isPending}>
-                        Add Category
+                        {cat.categories.addButton}
                       </Button>
                     </form>
                   ) : null}
 
                   <h3 id="categories-heading" className="sr-only">
-                    Categories
+                    {cat.categories.title}
                   </h3>
                   <ResponsiveTableWrapper headingId="categories-heading" mode="scroll" flush>
                     <table className="responsive-table">
@@ -1067,10 +1109,10 @@ export default function CatalogPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {categories.map((cat) => {
-                          const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
+                        {categories.map((catItem) => {
+                          const catLabel = formatBilingualName(catItem.name, catItem.nameSecondary);
                           return (
-                            <tr key={cat.id}>
+                            <tr key={catItem.id}>
                               <td data-label={t.table.name} className="min-w-[150px]">
                                 <div className="min-w-0">
                                   <div className="font-medium text-[var(--text-primary)]">
@@ -1096,9 +1138,9 @@ export default function CatalogPage() {
               </Card>
 
               <Card variant="inspector" className="overflow-hidden">
-                <CardHeader>
-                  <CardTitle className="text-sm sm:text-base">Brands</CardTitle>
-                  <CardDescription>Track hardware and supplier brands.</CardDescription>
+                <CardHeader className="border-b border-[var(--border-subtle)]">
+                  <CardTitle className="text-sm sm:text-base">{cat.brands.title}</CardTitle>
+                  <CardDescription>{cat.brands.description}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
                   {canWrite ? (
@@ -1109,12 +1151,12 @@ export default function CatalogPage() {
                         createBrandMutation.mutate();
                       }}
                     >
-                      <Label htmlFor="brand-name">Brand name</Label>
+                      <Label htmlFor="brand-name">{cat.brands.nameLabel}</Label>
                       <Input
                         id="brand-name"
                         value={newBrandName}
                         onChange={(event) => setNewBrandName(event.target.value)}
-                        placeholder="e.g., Schneider Electric"
+                        placeholder={cat.brands.namePlaceholder}
                         required
                       />
                       <Label htmlFor="brand-name-secondary">{t.common.secondaryNameLabel}</Label>
@@ -1125,13 +1167,13 @@ export default function CatalogPage() {
                         placeholder={t.common.secondaryNamePlaceholder}
                       />
                       <Button type="submit" size="sm" disabled={createBrandMutation.isPending}>
-                        Add Brand
+                        {cat.brands.addButton}
                       </Button>
                     </form>
                   ) : null}
 
                   <h3 id="brands-heading" className="sr-only">
-                    Brands
+                    {cat.brands.title}
                   </h3>
                   <ResponsiveTableWrapper headingId="brands-heading" mode="scroll" flush>
                     <table className="responsive-table">
@@ -1172,10 +1214,8 @@ export default function CatalogPage() {
 
               <Card variant="inspector" className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--border-subtle)]">
-                  <CardTitle className="text-sm sm:text-base">Measurement Units</CardTitle>
-                  <CardDescription>
-                    Integer or decimal UOMs used across stock and POS.
-                  </CardDescription>
+                  <CardTitle className="text-sm sm:text-base">{cat.units.title}</CardTitle>
+                  <CardDescription>{cat.units.description}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
                   {canWrite ? (
@@ -1188,22 +1228,22 @@ export default function CatalogPage() {
                     >
                       <div className="grid gap-2 sm:grid-cols-2">
                         <div className="space-y-1">
-                          <Label htmlFor="unit-code">Code</Label>
+                          <Label htmlFor="unit-code">{t.table.code}</Label>
                           <Input
                             id="unit-code"
                             value={newUnitCode}
                             onChange={(event) => setNewUnitCode(event.target.value)}
-                            placeholder="ROLL"
+                            placeholder={cat.units.codePlaceholder}
                             required
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="unit-name">Name</Label>
+                          <Label htmlFor="unit-name">{t.table.name}</Label>
                           <Input
                             id="unit-name"
                             value={newUnitName}
                             onChange={(event) => setNewUnitName(event.target.value)}
-                            placeholder="Roll"
+                            placeholder={cat.units.namePlaceholder}
                             required
                           />
                         </div>
@@ -1220,16 +1260,16 @@ export default function CatalogPage() {
                           checked={newUnitAllowsDecimal}
                           onChange={(event) => setNewUnitAllowsDecimal(event.target.checked)}
                         />
-                        Allow fractional quantities (e.g., 1.5000 meters)
+                        {cat.units.allowDecimalLabel}
                       </label>
                       <Button type="submit" size="sm" disabled={createUnitMutation.isPending}>
-                        Add Unit
+                        {cat.units.addButton}
                       </Button>
                     </form>
                   ) : null}
 
                   <h3 id="units-heading" className="sr-only">
-                    Measurement Units
+                    {cat.units.title}
                   </h3>
                   <ResponsiveTableWrapper headingId="units-heading" mode="scroll" flush>
                     <table className="responsive-table">
@@ -1237,7 +1277,7 @@ export default function CatalogPage() {
                         <tr>
                           <th>{t.table.code}</th>
                           <th>{t.table.name}</th>
-                          <th>Precision</th>
+                          <th>{cat.units.precisionHeader}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1261,8 +1301,8 @@ export default function CatalogPage() {
                                   </div>
                                 ) : null}
                               </td>
-                              <td data-label="Precision" className="text-xs">
-                                {unit.allowsDecimal ? "Decimal" : "Integer"}
+                              <td data-label={cat.units.precisionHeader} className="text-xs">
+                                {unit.allowsDecimal ? cat.units.decimal : cat.units.integer}
                               </td>
                             </tr>
                           );
@@ -1281,8 +1321,8 @@ export default function CatalogPage() {
       <SlideOverDrawer
         open={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
-        title="Create Product"
-        description="Define SKU, bilingual display names, base inventory unit, selling price, and reorder threshold."
+        title={cat.createDrawer.title}
+        description={cat.createDrawer.description}
         testId="catalog-create-product-drawer"
         size="lg"
         footer={
@@ -1295,7 +1335,9 @@ export default function CatalogPage() {
               form="catalog-create-product-form"
               disabled={createProductMutation.isPending}
             >
-              {createProductMutation.isPending ? "Creating..." : "Create Product"}
+              {createProductMutation.isPending
+                ? cat.createDrawer.creatingButton
+                : cat.createDrawer.submitButton}
             </Button>
           </div>
         }
@@ -1305,24 +1347,30 @@ export default function CatalogPage() {
           onSubmit={handleCreateProduct}
           className="grid gap-3 sm:grid-cols-2"
         >
+          {feedbackError ? (
+            <Alert variant="destructive" className="sm:col-span-2">
+              <AlertTitle>{cat.createDrawer.errorTitle}</AlertTitle>
+              <AlertDescription>{feedbackError}</AlertDescription>
+            </Alert>
+          ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="prod-sku">SKU</Label>
+            <Label htmlFor="prod-sku">{t.table.sku}</Label>
             <Input
               id="prod-sku"
               value={sku}
               onChange={(event) => setSku(event.target.value)}
-              placeholder="CBL-2.5MM"
+              placeholder={cat.createDrawer.skuPlaceholder}
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-name">Product name</Label>
+            <Label htmlFor="prod-name">{cat.createDrawer.nameLabel}</Label>
             <Input
               id="prod-name"
               value={productName}
               onChange={(event) => setProductName(event.target.value)}
-              placeholder="2.5mm Copper Cable"
+              placeholder={cat.createDrawer.namePlaceholder}
               required
             />
           </div>
@@ -1338,7 +1386,7 @@ export default function CatalogPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-barcode">Barcode (optional)</Label>
+            <Label htmlFor="prod-barcode">{cat.createDrawer.barcodeLabel}</Label>
             <Input
               id="prod-barcode"
               value={barcode}
@@ -1348,29 +1396,29 @@ export default function CatalogPage() {
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="prod-category">Category</Label>
+            <Label htmlFor="prod-category">{t.table.category}</Label>
             <Select
               id="prod-category"
               value={categoryId}
               onChange={(event) => setCategoryId(event.target.value)}
             >
-              <option value="">Uncategorized</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {formatBilingualName(cat.name, cat.nameSecondary).combined}
+              <option value="">{cat.products.uncategorized}</option>
+              {categories.map((catItem) => (
+                <option key={catItem.id} value={catItem.id}>
+                  {formatBilingualName(catItem.name, catItem.nameSecondary).combined}
                 </option>
               ))}
             </Select>
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="prod-brand">Brand</Label>
+            <Label htmlFor="prod-brand">{t.table.brand}</Label>
             <Select
               id="prod-brand"
               value={brandId}
               onChange={(event) => setBrandId(event.target.value)}
             >
-              <option value="">No brand</option>
+              <option value="">{cat.products.noBrand}</option>
               {brands.map((brand) => (
                 <option key={brand.id} value={brand.id}>
                   {formatBilingualName(brand.name, brand.nameSecondary).combined}
@@ -1380,7 +1428,7 @@ export default function CatalogPage() {
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="prod-base-unit">Base Unit</Label>
+            <Label htmlFor="prod-base-unit">{cat.createDrawer.baseUnitLabel}</Label>
             <Select
               id="prod-base-unit"
               value={effectiveBaseUnitId}
@@ -1393,10 +1441,17 @@ export default function CatalogPage() {
                 </option>
               ))}
             </Select>
+            {units.length === 0 ? (
+              <p className="text-[11px] text-[var(--status-warning-fg)]">
+                {cat.createDrawer.noUnitsHint}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-price">Selling price ({currency})</Label>
+            <Label htmlFor="prod-price">
+              {formatMessage(cat.createDrawer.sellingPriceLabel, { currency })}
+            </Label>
             <Input
               id="prod-price"
               value={defaultSellingPrice}
@@ -1408,7 +1463,7 @@ export default function CatalogPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-tax">Tax rate (%)</Label>
+            <Label htmlFor="prod-tax">{cat.createDrawer.taxRateLabel}</Label>
             <Input
               id="prod-tax"
               value={taxRate}
@@ -1419,7 +1474,7 @@ export default function CatalogPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-reorder">Reorder level (base unit)</Label>
+            <Label htmlFor="prod-reorder">{cat.createDrawer.reorderLevelLabel}</Label>
             <Input
               id="prod-reorder"
               value={reorderLevel}
@@ -1429,7 +1484,7 @@ export default function CatalogPage() {
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="prod-attachment">Product image / datasheet (optional)</Label>
+            <Label htmlFor="prod-attachment">{cat.createDrawer.attachmentLabel}</Label>
             <Input
               id="prod-attachment"
               type="file"
@@ -1444,7 +1499,8 @@ export default function CatalogPage() {
             />
             {createAttachmentFilename ? (
               <p className="text-xs text-[var(--text-secondary)]">
-                Uploaded: <span className="font-mono">{createAttachmentFilename}</span>
+                {cat.createDrawer.uploadedPrefix}{" "}
+                <span className="font-mono">{createAttachmentFilename}</span>
               </p>
             ) : null}
           </div>
@@ -1457,23 +1513,37 @@ export default function CatalogPage() {
         onClose={() => setSelectedProductId(null)}
         title={
           productDetailQuery.data
-            ? `Product Inspector — ${productDetailQuery.data.sku}`
-            : "Product Inspector"
+            ? formatMessage(cat.inspector.titleWithSku, { sku: productDetailQuery.data.sku })
+            : cat.inspector.title
         }
         description={
           productDetailQuery.data
-            ? `${productDetailQuery.data.name} (Base Unit: ${productDetailQuery.data.baseUnitCode})`
+            ? formatMessage(cat.inspector.description, {
+                name: productDetailQuery.data.name,
+                unitCode: productDetailQuery.data.baseUnitCode,
+              })
             : undefined
         }
         testId="catalog-unit-conversions-drawer"
         size="lg"
       >
-        {productDetailQuery.data ? (
+        {productDetailQuery.isError ? (
+          <Alert variant="destructive" role="alert">
+            <AlertTitle>{cat.inspector.loadErrorTitle}</AlertTitle>
+            <AlertDescription>{productDetailQuery.error.message}</AlertDescription>
+          </Alert>
+        ) : productDetailQuery.data ? (
           <div className="space-y-5">
+            {feedbackError ? (
+              <Alert variant="destructive">
+                <AlertTitle>{cat.alerts.actionFailed}</AlertTitle>
+                <AlertDescription>{feedbackError}</AlertDescription>
+              </Alert>
+            ) : null}
             <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 text-xs">
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  Base Selling Price
+                  {cat.inspector.baseSellingPrice}
                 </p>
                 <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
                   {formatMoneyDisplay(
@@ -1487,7 +1557,7 @@ export default function CatalogPage() {
               {derivedConversionPreview ? (
                 <div>
                   <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                    Derived Package Price
+                    {cat.inspector.derivedPackagePrice}
                   </p>
                   <p className="font-mono text-sm font-semibold text-[var(--accent-interactive)] tabular-nums">
                     {derivedConversionPreview}
@@ -1501,7 +1571,7 @@ export default function CatalogPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                   <Paperclip className="size-4" aria-hidden="true" />
-                  <span>Product Image / Datasheet</span>
+                  <span>{cat.inspector.attachmentTitle}</span>
                 </h3>
                 {productDetailQuery.data.attachment ? (
                   <div className="flex items-center gap-2">
@@ -1517,7 +1587,7 @@ export default function CatalogPage() {
                       }}
                     >
                       <Download className="mr-1.5 size-3.5" aria-hidden="true" />
-                      Download
+                      {cat.inspector.downloadButton}
                     </Button>
                     {canWrite ? (
                       <Button
@@ -1528,7 +1598,7 @@ export default function CatalogPage() {
                         onClick={() => updateProductAttachmentMutation.mutate(null)}
                       >
                         <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
-                        Remove
+                        {t.actions.remove}
                       </Button>
                     ) : null}
                   </div>
@@ -1536,7 +1606,7 @@ export default function CatalogPage() {
               </div>
 
               {productDetailQuery.data.attachment ? (
-                <p className="text-xs text-[var(--text-secondary)]">
+                <p className="text-xs break-words text-[var(--text-secondary)]">
                   <span className="font-mono font-medium text-[var(--text-primary)]">
                     {productDetailQuery.data.attachment.filename}
                   </span>{" "}
@@ -1544,17 +1614,15 @@ export default function CatalogPage() {
                   {(productDetailQuery.data.attachment.byteSize / 1024).toFixed(1)} KB
                 </p>
               ) : (
-                <p className="text-xs text-[var(--text-muted)]">
-                  No image or datasheet attached yet.
-                </p>
+                <p className="text-xs text-[var(--text-muted)]">{cat.inspector.noAttachment}</p>
               )}
 
               {canWrite ? (
                 <div className="space-y-1 pt-1">
                   <Label htmlFor="detail-prod-attachment">
                     {productDetailQuery.data.attachment
-                      ? "Replace attachment"
-                      : "Upload attachment"}
+                      ? cat.inspector.replaceAttachment
+                      : cat.inspector.uploadAttachment}
                   </Label>
                   <Input
                     id="detail-prod-attachment"
@@ -1579,44 +1647,44 @@ export default function CatalogPage() {
                 id="conversions-heading"
                 className="text-sm font-semibold text-[var(--text-primary)]"
               >
-                Packaging Unit Conversions
+                {cat.inspector.conversionsTitle}
               </h3>
-              <ResponsiveTableWrapper headingId="conversions-heading" mode="scroll" flush>
+              <ResponsiveTableWrapper headingId="conversions-heading" mode="stack" flush>
                 <table className="responsive-table">
                   <thead>
                     <tr>
                       <th>{t.table.unit}</th>
-                      <th>Factor to Base</th>
-                      <th>Optional Unit Price</th>
+                      <th>{cat.inspector.factorToBase}</th>
+                      <th>{cat.inspector.optionalUnitPrice}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {productDetailQuery.data.unitConversions.length === 0 ? (
                       <tr>
                         <td colSpan={3} className="text-[var(--text-secondary)]">
-                          No secondary packaging conversions configured yet.
+                          {cat.inspector.noConversions}
                         </td>
                       </tr>
                     ) : (
                       productDetailQuery.data.unitConversions.map((conv) => (
                         <tr key={conv.id}>
-                          <td data-label={t.table.unit}>
+                          <td data-label={t.table.unit} data-stack-primary>
                             {conv.unitCode} — {conv.unitName}
                           </td>
                           <td
-                            data-label="Factor to Base"
+                            data-label={cat.inspector.factorToBase}
                             className="font-mono whitespace-nowrap tabular-nums"
                           >
                             {formatConversionFactorDisplay(conv.factorToBase)}{" "}
                             {productDetailQuery.data.baseUnitCode}
                           </td>
                           <td
-                            data-label="Optional Unit Price"
+                            data-label={cat.inspector.optionalUnitPrice}
                             className="font-mono whitespace-nowrap tabular-nums"
                           >
                             {conv.defaultUnitPrice
                               ? formatMoneyDisplay(conv.defaultUnitPrice, currencyScale, currency)
-                              : "Derived from base"}
+                              : cat.inspector.derivedFromBase}
                           </td>
                         </tr>
                       ))
@@ -1631,14 +1699,14 @@ export default function CatalogPage() {
                   className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3"
                 >
                   <div className="min-w-0 space-y-1">
-                    <Label htmlFor="conv-unit">Alternate Unit</Label>
+                    <Label htmlFor="conv-unit">{cat.inspector.alternateUnitLabel}</Label>
                     <Select
                       id="conv-unit"
                       value={convUnitId}
                       onChange={(event) => setConvUnitId(event.target.value)}
                       required
                     >
-                      <option value="">Select unit...</option>
+                      <option value="">{cat.inspector.selectUnitOption}</option>
                       {units
                         .filter((u) => u.id !== productDetailQuery.data.baseUnitId)
                         .map((u) => (
@@ -1651,20 +1719,22 @@ export default function CatalogPage() {
 
                   <div className="space-y-1">
                     <Label htmlFor="conv-factor">
-                      1 Alternate = ? {productDetailQuery.data.baseUnitCode}
+                      {formatMessage(cat.inspector.factorInputLabel, {
+                        baseUnitCode: productDetailQuery.data.baseUnitCode,
+                      })}
                     </Label>
                     <Input
                       id="conv-factor"
                       value={convFactor}
                       onChange={(event) => setConvFactor(event.target.value)}
-                      placeholder="e.g., 100 or 0.9144"
+                      placeholder={cat.inspector.factorPlaceholder}
                       className="font-mono tabular-nums"
                       required
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="conv-price">Unit price (optional)</Label>
+                    <Label htmlFor="conv-price">{cat.inspector.unitPriceOptionalLabel}</Label>
                     <Input
                       id="conv-price"
                       value={convPrice}
@@ -1676,7 +1746,9 @@ export default function CatalogPage() {
 
                   <div className="flex justify-end sm:col-span-3">
                     <Button type="submit" disabled={saveConversionMutation.isPending}>
-                      {saveConversionMutation.isPending ? "Saving..." : "Save Unit Conversion"}
+                      {saveConversionMutation.isPending
+                        ? cat.inspector.savingConversion
+                        : cat.inspector.saveConversionButton}
                     </Button>
                   </div>
                 </form>
@@ -1690,19 +1762,19 @@ export default function CatalogPage() {
                   id="product-suppliers-heading"
                   className="text-sm font-semibold text-[var(--text-primary)]"
                 >
-                  Linked Suppliers (M:N)
+                  {cat.inspector.linkedSuppliersTitle}
                 </h3>
 
-                <ResponsiveTableWrapper headingId="product-suppliers-heading" mode="scroll" flush>
+                <ResponsiveTableWrapper headingId="product-suppliers-heading" mode="stack" flush>
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>Supplier</th>
-                        <th>Vendor SKU</th>
-                        <th className="text-right">Last Cost</th>
-                        <th className="text-right">Lead</th>
-                        <th>Preferred</th>
-                        {canWriteSuppliers ? <th className="text-end">Actions</th> : null}
+                        <th>{t.table.supplier}</th>
+                        <th>{cat.inspector.vendorSku}</th>
+                        <th className="text-right">{cat.inspector.lastCost}</th>
+                        <th className="text-right">{cat.inspector.leadTimeHeader}</th>
+                        <th>{cat.inspector.preferredHeader}</th>
+                        {canWriteSuppliers ? <th className="text-end">{t.table.actions}</th> : null}
                       </tr>
                     </thead>
                     <tbody>
@@ -1712,23 +1784,23 @@ export default function CatalogPage() {
                             colSpan={canWriteSuppliers ? 6 : 5}
                             className="text-[var(--text-secondary)]"
                           >
-                            No suppliers linked to this product yet.
+                            {cat.inspector.noSuppliers}
                           </td>
                         </tr>
                       ) : (
                         (productSuppliersQuery.data ?? []).map((link) => (
                           <tr key={link.id}>
-                            <td data-label="Supplier">
+                            <td data-label={t.table.supplier} data-stack-primary>
                               <span className="font-mono text-xs font-semibold">
                                 {link.supplierCode}
                               </span>{" "}
                               — {link.supplierName}
                             </td>
-                            <td data-label="Vendor SKU" className="font-mono text-xs">
+                            <td data-label={cat.inspector.vendorSku} className="font-mono text-xs">
                               {link.supplierProductCode ?? "—"}
                             </td>
                             <td
-                              data-label="Last Cost"
+                              data-label={cat.inspector.lastCost}
                               className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                             >
                               {link.lastPurchasePrice
@@ -1736,22 +1808,29 @@ export default function CatalogPage() {
                                 : "—"}
                             </td>
                             <td
-                              data-label="Lead"
+                              data-label={cat.inspector.leadTimeHeader}
                               className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                             >
                               {link.leadTimeDays !== null && link.leadTimeDays !== undefined
-                                ? `${link.leadTimeDays}d`
+                                ? formatMessage(cat.inspector.leadDaysValue, {
+                                    days: link.leadTimeDays,
+                                  })
                                 : "—"}
                             </td>
-                            <td data-label="Preferred">
+                            <td data-label={cat.inspector.preferredHeader}>
                               {link.isPreferred ? (
-                                <StatusBadge status="ACTIVE" label="Preferred" />
+                                <StatusBadge status="ACTIVE" label={cat.inspector.preferredLabel} />
                               ) : (
-                                <span className="text-xs text-[var(--text-muted)]">No</span>
+                                <span className="text-xs text-[var(--text-muted)]">
+                                  {cat.inspector.noLabel}
+                                </span>
                               )}
                             </td>
                             {canWriteSuppliers ? (
-                              <td data-label="Actions" className="whitespace-nowrap text-end">
+                              <td
+                                data-label={t.table.actions}
+                                className="whitespace-nowrap text-end"
+                              >
                                 <div className="inline-flex items-center gap-1">
                                   <Button
                                     type="button"
@@ -1765,7 +1844,8 @@ export default function CatalogPage() {
                                         nextPreferred: !link.isPreferred,
                                       })
                                     }
-                                    title="Toggle preferred supplier"
+                                    title={cat.inspector.togglePreferredTitle}
+                                    aria-label={cat.inspector.togglePreferredTitle}
                                   >
                                     <Star className="size-3.5" aria-hidden="true" />
                                   </Button>
@@ -1780,7 +1860,8 @@ export default function CatalogPage() {
                                         productId: link.productId,
                                       })
                                     }
-                                    title="Unlink supplier"
+                                    title={cat.inspector.unlinkSupplierTitle}
+                                    aria-label={cat.inspector.unlinkSupplierTitle}
                                   >
                                     <Trash2 className="size-3.5" aria-hidden="true" />
                                   </Button>
@@ -1803,14 +1884,14 @@ export default function CatalogPage() {
                     className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2"
                   >
                     <div className="min-w-0 space-y-1 sm:col-span-2">
-                      <Label htmlFor="link-sup-id">Link Supplier</Label>
+                      <Label htmlFor="link-sup-id">{cat.inspector.linkSupplierLabel}</Label>
                       <Select
                         id="link-sup-id"
                         value={linkSupplierId}
                         onChange={(event) => setLinkSupplierId(event.target.value)}
                         required
                       >
-                        <option value="">Select supplier...</option>
+                        <option value="">{cat.inspector.selectSupplierOption}</option>
                         {(catalogSuppliersQuery.data ?? []).map((sup) => (
                           <option key={sup.id} value={sup.id}>
                             {sup.code} — {sup.name}
@@ -1819,7 +1900,7 @@ export default function CatalogPage() {
                       </Select>
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="link-sup-sku">Vendor SKU (optional)</Label>
+                      <Label htmlFor="link-sup-sku">{cat.inspector.vendorSkuLabel}</Label>
                       <Input
                         id="link-sup-sku"
                         value={linkSupplierCode}
@@ -1828,7 +1909,7 @@ export default function CatalogPage() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="link-sup-price">Last purchase cost (4dp opt)</Label>
+                      <Label htmlFor="link-sup-price">{cat.inspector.lastCostLabel}</Label>
                       <Input
                         id="link-sup-price"
                         value={linkLastPurchasePrice}
@@ -1838,7 +1919,7 @@ export default function CatalogPage() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="link-sup-lead">Lead time (days, opt)</Label>
+                      <Label htmlFor="link-sup-lead">{cat.inspector.leadTimeLabel}</Label>
                       <Input
                         id="link-sup-lead"
                         value={linkLeadTimeDays}
@@ -1847,13 +1928,13 @@ export default function CatalogPage() {
                         className="font-mono tabular-nums"
                       />
                     </div>
-                    <div className="flex items-center gap-2 pb-2 pt-5">
+                    <div className="flex items-center gap-2 pt-1 pb-2 sm:pt-5">
                       <Checkbox
                         id="link-sup-preferred"
                         checked={linkIsPreferred}
                         onChange={(event) => setLinkIsPreferred(event.target.checked)}
                       />
-                      <Label htmlFor="link-sup-preferred">Set as preferred supplier</Label>
+                      <Label htmlFor="link-sup-preferred">{cat.inspector.setPreferredLabel}</Label>
                     </div>
                     <div className="flex justify-end sm:col-span-2">
                       <Button
@@ -1861,7 +1942,9 @@ export default function CatalogPage() {
                         size="sm"
                         disabled={linkProductSupplierMutation.isPending}
                       >
-                        {linkProductSupplierMutation.isPending ? "Linking..." : "Link Supplier"}
+                        {linkProductSupplierMutation.isPending
+                          ? cat.inspector.linkingButton
+                          : cat.inspector.linkSupplierLabel}
                       </Button>
                     </div>
                   </form>

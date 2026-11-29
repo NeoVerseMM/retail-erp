@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches, type BranchSelectorCandidate } from "@/lib/branch-helpers";
@@ -59,7 +60,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
   const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
   const c = t.cash;
+  const cm = t.modules.cash;
   const dc = c.dailyClosing;
+  const dcu = cm.dailyClosingUi;
 
   const currency = authSession?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = authSession?.tenant?.currencyScale ?? 0;
@@ -109,7 +112,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load daily closing preview."));
+        throw new Error(extractApiErrorMessage(error, dcu.loadPreviewError));
       }
       return data;
     },
@@ -130,7 +133,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load daily closing history."));
+        throw new Error(extractApiErrorMessage(error, dcu.loadHistoryError));
       }
       return data;
     },
@@ -146,7 +149,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
   const confirmMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveBranchId) {
-        throw new Error("Branch is required.");
+        throw new Error(cm.openDialog.branchRequiredError);
       }
       const { data, error } = await apiClient.POST("/api/v1/daily-closings/confirm", {
         params: { header: { "Idempotency-Key": generateSafeUuid() } },
@@ -157,7 +160,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to confirm daily closing."));
+        throw new Error(extractApiErrorMessage(error, dcu.confirmClosingError));
       }
       return data;
     },
@@ -166,13 +169,16 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       setConfirmNotes("");
       setConfirmError(null);
       pushToast({
-        title: `Confirmed ${confirmed.closingNumber} for ${confirmed.businessDate}.`,
+        title: formatMessage(dcu.toastConfirmedClosing, {
+          closingNumber: confirmed.closingNumber,
+          businessDate: confirmed.businessDate,
+        }),
         variant: "success",
       });
       invalidateDailyClosingQueries();
     },
     onError: (err) => {
-      setConfirmError(err instanceof Error ? err.message : "Failed to confirm daily closing.");
+      setConfirmError(err instanceof Error ? err.message : dcu.confirmClosingError);
     },
   });
 
@@ -180,11 +186,11 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
     mutationFn: async () => {
       const targetId = previewQuery.data?.closingId;
       if (!targetId) {
-        throw new Error("No confirmed closing found for this date.");
+        throw new Error(dcu.noConfirmedClosingError);
       }
       const trimmed = reopenReason.trim();
       if (trimmed.length < 5) {
-        throw new Error("Reopen reason must be at least 5 characters.");
+        throw new Error(dcu.reopenReasonMinError);
       }
       const { data, error } = await apiClient.POST("/api/v1/daily-closings/{id}/reopen", {
         params: {
@@ -194,7 +200,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         body: { reason: trimmed },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to reopen daily closing."));
+        throw new Error(extractApiErrorMessage(error, dcu.reopenClosingError));
       }
       return data;
     },
@@ -203,13 +209,15 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       setReopenReason("");
       setReopenError(null);
       pushToast({
-        title: `Reopened ${reopened.closingNumber} for adjustments.`,
+        title: formatMessage(dcu.toastReopenedClosing, {
+          closingNumber: reopened.closingNumber,
+        }),
         variant: "info",
       });
       invalidateDailyClosingQueries();
     },
     onError: (err) => {
-      setReopenError(err instanceof Error ? err.message : "Failed to reopen daily closing.");
+      setReopenError(err instanceof Error ? err.message : dcu.reopenClosingError);
     },
   });
 
@@ -244,7 +252,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
               {activeBranches.length > 1 ? (
                 <div className="space-y-1">
                   <Label htmlFor="dc-branch-select" className="text-[11px]">
-                    Branch
+                    {cm.branchFilterLabel}
                   </Label>
                   <Select
                     id="dc-branch-select"
@@ -393,7 +401,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         {preview && preview.blockingReasons.includes("UNAPPROVED_VARIANCE_SESSIONS_EXIST") ? (
           <Alert variant="destructive" data-testid="daily-closing-variance-review-alert">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertTitle>{dc.blockedRejectedSessionsTitle}</AlertTitle>
+            <AlertTitle>{dcu.unapprovedVariancesTitle}</AlertTitle>
             <AlertDescription>{dc.warningUnreviewedSessions}</AlertDescription>
           </Alert>
         ) : null}
@@ -420,9 +428,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
           <TableSkeleton rows={6} columns={4} label={t.actions.loading} />
         ) : previewQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>Error loading daily closing report</AlertTitle>
+            <AlertTitle>{dcu.errorLoadingReportTitle}</AlertTitle>
             <AlertDescription>
-              {previewQuery.error instanceof Error ? previewQuery.error.message : "Unknown error"}
+              {previewQuery.error instanceof Error ? previewQuery.error.message : dcu.unknownError}
             </AlertDescription>
           </Alert>
         ) : !preview || !metrics ? null : (
@@ -435,7 +443,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   id: "dc-total-sales",
                   label: dc.totalSalesLabel,
                   value: formatMoneyDisplay(metrics.totalSales, currencyScale, currency),
-                  detail: `${metrics.salesCount} invoices`,
+                  detail: formatMessage(dcu.invoicesCountDetail, { count: metrics.salesCount }),
                   tone: "accent",
                   icon: <Banknote className="size-4" />,
                 },
@@ -443,7 +451,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   id: "dc-expected-cash",
                   label: c.expectedCashLabel,
                   value: formatMoneyDisplay(metrics.expectedClosingCash, currencyScale, currency),
-                  detail: `${metrics.sessionCount} sessions`,
+                  detail: formatMessage(dcu.sessionsCountDetail, { count: metrics.sessionCount }),
                   icon: <Wallet className="size-4" />,
                 },
                 {
@@ -452,11 +460,11 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   value:
                     actualClosing != null
                       ? formatMoneyDisplay(actualClosing, currencyScale, currency)
-                      : "Pending close",
+                      : cm.detailDrawer.pendingCloseLabel,
                   detail:
                     metrics.openSessionCount > 0
-                      ? `${metrics.openSessionCount} open shift(s)`
-                      : "Counted drawer total",
+                      ? formatMessage(dcu.openShiftsDetail, { count: metrics.openSessionCount })
+                      : dcu.countedDrawerTotalDetail,
                   icon: <Banknote className="size-4" />,
                 },
                 {
@@ -468,7 +476,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                       : "—",
                   detail:
                     cashVariance == null
-                      ? "Close all shifts to compute"
+                      ? dcu.closeAllShiftsDetail
                       : hasNonZeroVariance
                         ? compareDecimal(cashVariance, "0") < 0
                           ? c.varianceShort
@@ -604,7 +612,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                             <p className="font-semibold text-[var(--text-primary)]">
                               {localizeStatus(pm.paymentMethod)}
                             </p>
-                            <p className="text-[11px] text-[var(--text-muted)]">{pm.count} tx</p>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              {formatMessage(dcu.txCountDetail, { count: pm.count })}
+                            </p>
                           </div>
                           <span className="font-mono text-sm font-bold tabular-nums">
                             {formatMoneyDisplay(pm.totalAmount, currencyScale, currency)}
@@ -682,11 +692,11 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>Cashier</th>
-                          <th>Shifts</th>
-                          <th className="text-end">Sales</th>
-                          <th className="text-end">Cash</th>
-                          <th className="text-end">MMQR / KPay</th>
+                          <th>{cm.colCashier}</th>
+                          <th>{dcu.colShifts}</th>
+                          <th className="text-end">{dcu.colSales}</th>
+                          <th className="text-end">{dcu.colCash}</th>
+                          <th className="text-end">{dcu.colMmqrKpay}</th>
                           <th className="text-end">{c.expectedCashLabel}</th>
                           <th className="text-end">{c.actualCashLabel}</th>
                           <th className="text-end">{c.varianceLabel}</th>
@@ -768,9 +778,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>Session #</th>
-                          <th>Cashier</th>
-                          <th>Drawer</th>
+                          <th>{cm.colSessionNumber}</th>
+                          <th>{cm.colCashier}</th>
+                          <th>{cm.colDrawer}</th>
                           <th>{t.table.status}</th>
                           <th className="text-end">{c.openingFloatLabel}</th>
                           <th className="text-end">{c.expectedCashLabel}</th>
@@ -840,12 +850,14 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
           </CardHeader>
           <FilterToolbar
             embedded
-            summaryText={`${historyMeta?.totalItems ?? historyRows.length} closings`}
+            summaryText={formatMessage(dcu.closingsCountSummary, {
+              count: historyMeta?.totalItems ?? historyRows.length,
+            })}
             filters={
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { value: "", label: "All" },
+                    { value: "", label: dcu.allFilterLabel },
                     { value: "CONFIRMED", label: localizeStatus("CONFIRMED") },
                     { value: "REOPENED", label: localizeStatus("REOPENED") },
                   ] as const
@@ -933,7 +945,10 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                 {historyMeta && historyMeta.totalPages > 1 ? (
                   <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                     <span>
-                      Page {historyMeta.page} of {historyMeta.totalPages}
+                      {formatMessage(cm.paginationPageOf, {
+                        page: historyMeta.page,
+                        totalPages: historyMeta.totalPages,
+                      })}
                     </span>
                     <div className="flex gap-1.5">
                       <Button
@@ -943,7 +958,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                         disabled={!historyMeta.hasPreviousPage}
                         onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                       >
-                        Previous
+                        {cm.previousButton}
                       </Button>
                       <Button
                         type="button"
@@ -952,7 +967,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                         disabled={!historyMeta.hasNextPage}
                         onClick={() => setHistoryPage((p) => p + 1)}
                       >
-                        Next
+                        {cm.nextButton}
                       </Button>
                     </div>
                   </div>
@@ -974,7 +989,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         <form onSubmit={handleConfirmSubmit} className="space-y-4 text-xs">
           {confirmError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>Cannot confirm daily closing</AlertTitle>
+              <AlertTitle>{dcu.cannotConfirmTitle}</AlertTitle>
               <AlertDescription>{confirmError}</AlertDescription>
             </Alert>
           ) : null}
@@ -1041,7 +1056,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         <form onSubmit={handleReopenSubmit} className="space-y-4 text-xs">
           {reopenError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>Cannot reopen daily closing</AlertTitle>
+              <AlertTitle>{dcu.cannotReopenTitle}</AlertTitle>
               <AlertDescription>{reopenError}</AlertDescription>
             </Alert>
           ) : null}

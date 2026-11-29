@@ -169,16 +169,15 @@ test("POS Active Cart 4-zone register and 2-step portrait/mobile sheet stay uncl
       { width: 1440, height: 900, label: "1440x900" },
       { width: 1180, height: 820, label: "1180x820" },
       { width: 1024, height: 768, label: "1024x768" },
+      { width: 820, height: 1180, label: "820x1180" },
+      { width: 768, height: 1024, label: "768x1024" },
     ] as const) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await expect(page.getByTestId("pos-mobile-checkout-pill")).toHaveCount(0);
       await assertRegisterLayout(page, vp.label);
     }
 
-    for (const vp of [
-      { width: 768, height: 1024, label: "768x1024" },
-      { width: 390, height: 844, label: "390x844" },
-    ] as const) {
+    for (const vp of [{ width: 390, height: 844, label: "390x844" }] as const) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       const pill = page.getByTestId("pos-mobile-checkout-pill");
       await expect(pill, `${vp.label}: floating cart pill visible`).toBeVisible();

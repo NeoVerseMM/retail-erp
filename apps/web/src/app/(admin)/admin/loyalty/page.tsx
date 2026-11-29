@@ -21,8 +21,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatDisplayDate } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -32,7 +34,8 @@ type LoyaltyRuleType = components["schemas"]["LoyaltyRuleDto"]["ruleType"];
 export default function AdminLoyaltyPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, formatBilingualName } = useI18n();
+  const { t, locale, formatBilingualName } = useI18n();
+  const loy = t.modules.loyalty;
   const { pushToast } = useToast();
 
   const canReadCustomers = hasPermission("customers.read");
@@ -68,7 +71,7 @@ export default function AdminLoyaltyPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/loyalty/program");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load loyalty program."));
+        throw new Error(extractApiErrorMessage(error, loy.loadProgramError));
       }
       if (data.program) {
         setProgramName(data.program.name);
@@ -89,7 +92,7 @@ export default function AdminLoyaltyPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load customers."));
+        throw new Error(extractApiErrorMessage(error, loy.loadCustomersError));
       }
       return data.data.filter((c) => !c.isWalkIn);
     },
@@ -106,7 +109,7 @@ export default function AdminLoyaltyPage() {
         params: { path: { customerId: effectiveCustomerId }, query: { page: 1, limit: 25 } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load customer loyalty ledger."));
+        throw new Error(extractApiErrorMessage(error, loy.loadLedgerError));
       }
       return data;
     },
@@ -125,20 +128,20 @@ export default function AdminLoyaltyPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to save loyalty program."));
+        throw new Error(extractApiErrorMessage(error, loy.saveProgramError));
       }
       return data;
     },
     onSuccess: (saved) => {
       setFeedbackError(null);
-      const message = `Saved loyalty program "${saved.name}".`;
+      const message = formatMessage(loy.savedProgramToast, { name: saved.name });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Failed to save loyalty program.");
+      setFeedbackError(err instanceof Error ? err.message : loy.saveProgramError);
     },
   });
 
@@ -154,20 +157,20 @@ export default function AdminLoyaltyPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to create loyalty rule."));
+        throw new Error(extractApiErrorMessage(error, loy.createRuleError));
       }
       return data;
     },
     onSuccess: (created) => {
       setFeedbackError(null);
-      const message = `Created ${created.ruleType} rule.`;
+      const message = formatMessage(loy.createdRuleToast, { ruleType: created.ruleType });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Failed to create loyalty rule.");
+      setFeedbackError(err instanceof Error ? err.message : loy.createRuleError);
     },
   });
 
@@ -178,20 +181,23 @@ export default function AdminLoyaltyPage() {
         body: { isActive: input.isActive },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to update loyalty rule."));
+        throw new Error(extractApiErrorMessage(error, loy.updateRuleError));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      const message = `Rule ${updated.ruleType} is now ${updated.isActive ? "Active" : "Inactive"}.`;
+      const message = formatMessage(loy.ruleToggledToast, {
+        ruleType: updated.ruleType,
+        status: updated.isActive ? t.common.active : t.common.inactive,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Failed to update rule.");
+      setFeedbackError(err instanceof Error ? err.message : loy.updateRuleError);
     },
   });
 
@@ -208,13 +214,16 @@ export default function AdminLoyaltyPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to adjust loyalty points."));
+        throw new Error(extractApiErrorMessage(error, loy.adjustPointsError));
       }
       return data;
     },
     onSuccess: (tx) => {
       setFeedbackError(null);
-      const message = `Adjusted loyalty balance by ${tx.pointsDelta} points (new balance: ${tx.balanceAfter}).`;
+      const message = formatMessage(loy.adjustedBalanceToast, {
+        delta: tx.pointsDelta,
+        balance: tx.balanceAfter,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       setAdjustDelta("");
@@ -223,7 +232,7 @@ export default function AdminLoyaltyPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Adjustment failed.");
+      setFeedbackError(err instanceof Error ? err.message : loy.adjustPointsError);
     },
   });
 
@@ -231,20 +240,23 @@ export default function AdminLoyaltyPage() {
     mutationFn: async () => {
       const { data, error } = await apiClient.POST("/api/v1/loyalty/expire-sweep");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to run expiry sweep."));
+        throw new Error(extractApiErrorMessage(error, loy.expireSweepError));
       }
       return data;
     },
     onSuccess: (result) => {
       setFeedbackError(null);
-      const message = `Expiry sweep completed: ${result.accountsSwept} account(s) swept, ${result.pointsExpired} points expired.`;
+      const message = formatMessage(loy.expireSweepToast, {
+        accounts: result.accountsSwept,
+        points: result.pointsExpired,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-account"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Expiry sweep failed.");
+      setFeedbackError(err instanceof Error ? err.message : loy.expireSweepError);
     },
   });
 
@@ -300,6 +312,7 @@ export default function AdminLoyaltyPage() {
     <div className="space-y-4">
       <PageHeader
         compact
+        eyebrow={t.domains.crm}
         title={t.pages.loyalty.title}
         subtitle={t.pages.loyalty.subtitle}
         actions={
@@ -313,7 +326,9 @@ export default function AdminLoyaltyPage() {
               className="gap-1.5"
             >
               <Clock className="size-4" aria-hidden="true" />
-              <span>{expireSweepMutation.isPending ? "Sweeping..." : "Run Expiry Sweep"}</span>
+              <span>
+                {expireSweepMutation.isPending ? loy.sweepingButton : loy.runExpirySweepButton}
+              </span>
             </Button>
           ) : null
         }
@@ -321,49 +336,60 @@ export default function AdminLoyaltyPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>Loyalty error</AlertTitle>
+          <AlertTitle>{loy.errorTitle}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>Success</AlertTitle>
+          <AlertTitle>{loy.successTitle}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel="Loyalty program summary"
+        ariaLabel={loy.metricStripAria}
         items={[
           {
             id: "loyalty-status",
-            label: "Program Status",
-            value: programActive ? "Active" : "Paused",
+            label: loy.metricStatusLabel,
+            value: programActive ? t.common.active : loy.pausedStatus,
             detail: programName,
             tone: programActive ? "success" : "warning",
             icon: <Award className="size-4" />,
           },
           {
             id: "loyalty-ratio",
-            label: "Redemption Rate",
-            value: `1 pt = ${pointsCurrencyRatio || "0"} ${currency}`,
-            detail: sample100PtsValue ? `100 pts = ${sample100PtsValue}` : undefined,
+            label: loy.metricRateLabel,
+            value: formatMessage(loy.rateValue, {
+              ratio: pointsCurrencyRatio || "0",
+              currency,
+            }),
+            detail: sample100PtsValue
+              ? formatMessage(loy.sample100Pts, { value: sample100PtsValue })
+              : undefined,
             tone: "accent",
             icon: <Coins className="size-4" />,
           },
           {
             id: "loyalty-selected-balance",
-            label: "Selected Balance",
-            value: `${account?.currentBalance ?? "0.0000"} pts`,
-            detail: balanceRedemptionValue ? `Worth ${balanceRedemptionValue}` : "Select member",
+            label: loy.metricBalanceLabel,
+            value: formatMessage(loy.pointsValue, {
+              points: account?.currentBalance ?? "0.0000",
+            }),
+            detail: balanceRedemptionValue
+              ? formatMessage(loy.worthValue, { value: balanceRedemptionValue })
+              : loy.selectMemberHint,
             icon: <Sparkles className="size-4" />,
           },
           {
             id: "loyalty-rules-count",
-            label: "Configured Rules",
-            value: `${rules.filter((r) => r.isActive).length} active`,
-            detail: `${rules.length} total rules`,
+            label: loy.metricRulesLabel,
+            value: formatMessage(loy.activeRulesCount, {
+              count: rules.filter((r) => r.isActive).length,
+            }),
+            detail: formatMessage(loy.totalRulesCount, { count: rules.length }),
             icon: <Gift className="size-4" />,
           },
         ]}
@@ -374,15 +400,13 @@ export default function AdminLoyaltyPage() {
         <Card variant="worklist" className="xl:col-span-5">
           <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
             <CardTitle id="loyalty-ledger-heading" className="text-sm sm:text-base">
-              Member Balance &amp; Ledger
+              {loy.ledgerCardTitle}
             </CardTitle>
-            <CardDescription>
-              Inspect customer point balances and apply audited goodwill/correction adjustments.
-            </CardDescription>
+            <CardDescription>{loy.ledgerCardDesc}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3.5 pt-3.5">
             <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="loyalty-customer">Select Customer</Label>
+              <Label htmlFor="loyalty-customer">{loy.selectCustomerLabel}</Label>
               <Select
                 id="loyalty-customer"
                 value={effectiveCustomerId}
@@ -398,9 +422,13 @@ export default function AdminLoyaltyPage() {
 
             <div className="erp-surface-subtle grid grid-cols-2 gap-3 rounded-[var(--radius-md)] p-3">
               <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">Current Balance</p>
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {loy.currentBalanceLabel}
+                </p>
                 <p className="font-mono text-base font-bold text-[var(--accent-interactive)] tabular-nums">
-                  {account?.currentBalance ?? "0.0000"} pts
+                  {formatMessage(loy.pointsValue, {
+                    points: account?.currentBalance ?? "0.0000",
+                  })}
                 </p>
                 {balanceRedemptionValue ? (
                   <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
@@ -410,7 +438,7 @@ export default function AdminLoyaltyPage() {
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  Lifetime Earned / Redeemed
+                  {loy.lifetimeLabel}
                 </p>
                 <p className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
                   +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}
@@ -425,7 +453,7 @@ export default function AdminLoyaltyPage() {
               >
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label htmlFor="adjust-delta">Points delta (+ or -)</Label>
+                    <Label htmlFor="adjust-delta">{loy.pointsDeltaLabel}</Label>
                     <Input
                       id="adjust-delta"
                       value={adjustDelta}
@@ -436,12 +464,12 @@ export default function AdminLoyaltyPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="adjust-notes">Adjustment reason</Label>
+                    <Label htmlFor="adjust-notes">{loy.adjustmentReasonLabel}</Label>
                     <Input
                       id="adjust-notes"
                       value={adjustNotes}
                       onChange={(event) => setAdjustNotes(event.target.value)}
-                      placeholder="Customer goodwill bonus"
+                      placeholder={loy.adjustmentReasonPlaceholder}
                       required
                     />
                   </div>
@@ -452,7 +480,7 @@ export default function AdminLoyaltyPage() {
                   className="w-full"
                   disabled={adjustPointsMutation.isPending}
                 >
-                  {adjustPointsMutation.isPending ? "Applying..." : "Apply Points Adjustment"}
+                  {adjustPointsMutation.isPending ? loy.applyingButton : loy.applyAdjustmentButton}
                 </Button>
               </form>
             ) : null}
@@ -460,15 +488,15 @@ export default function AdminLoyaltyPage() {
             {accountQuery.isLoading ? (
               <TableSkeleton rows={4} columns={4} label={t.actions.loading} />
             ) : !account || account.transactions.length === 0 ? (
-              <EmptyState title="No loyalty transactions for this customer yet." />
+              <EmptyState title={loy.noTransactions} />
             ) : (
               <ResponsiveTableWrapper headingId="loyalty-ledger-heading" mode="scroll" flush>
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>Type</th>
-                      <th className="text-right">Delta</th>
-                      <th className="text-right">Balance</th>
+                      <th>{loy.colType}</th>
+                      <th className="text-right">{loy.colDelta}</th>
+                      <th className="text-right">{t.table.balance}</th>
                       <th>{t.table.notes}</th>
                     </tr>
                   </thead>
@@ -483,14 +511,17 @@ export default function AdminLoyaltyPage() {
                       })();
                       return (
                         <tr key={tx.id}>
-                          <td data-label="Type" className="text-xs font-medium whitespace-nowrap">
+                          <td
+                            data-label={loy.colType}
+                            className="text-xs font-medium whitespace-nowrap"
+                          >
                             <div>{tx.txType}</div>
                             <div className="text-[11px] text-[var(--text-muted)]">
-                              {new Date(tx.createdAt).toLocaleDateString()}
+                              {formatDisplayDate(tx.createdAt, locale)}
                             </div>
                           </td>
                           <td
-                            data-label="Delta"
+                            data-label={loy.colDelta}
                             className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                               deltaSign > 0
                                 ? "text-[var(--status-success-fg)]"
@@ -503,7 +534,7 @@ export default function AdminLoyaltyPage() {
                             {tx.pointsDelta}
                           </td>
                           <td
-                            data-label="Balance After"
+                            data-label={loy.colBalanceAfter}
                             className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {tx.balanceAfter}
@@ -528,16 +559,16 @@ export default function AdminLoyaltyPage() {
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                   <Award className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>Program Configuration</span>
+                  <span>{loy.programCardTitle}</span>
                 </CardTitle>
                 <CardDescription>
-                  Points-to-{currency} redemption rate, expiry, and clawback policy.
+                  {formatMessage(loy.programCardDesc, { currency })}
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-3.5">
                 <form onSubmit={handleSaveProgram} className="space-y-3">
                   <div className="space-y-1">
-                    <Label htmlFor="program-name">Program name</Label>
+                    <Label htmlFor="program-name">{loy.programNameLabel}</Label>
                     <Input
                       id="program-name"
                       name="programName"
@@ -550,7 +581,9 @@ export default function AdminLoyaltyPage() {
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="program-ratio">Point currency value ({currency} / pt)</Label>
+                      <Label htmlFor="program-ratio">
+                        {formatMessage(loy.pointValueLabel, { currency })}
+                      </Label>
                       <Input
                         id="program-ratio"
                         value={pointsCurrencyRatio}
@@ -560,7 +593,7 @@ export default function AdminLoyaltyPage() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="program-expiry">Expiry days (blank = never)</Label>
+                      <Label htmlFor="program-expiry">{loy.expiryDaysLabel}</Label>
                       <Input
                         id="program-expiry"
                         type="number"
@@ -574,7 +607,10 @@ export default function AdminLoyaltyPage() {
 
                   {sample100PtsValue ? (
                     <p className="erp-surface-subtle rounded-[var(--radius-sm)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
-                      Conversion preview: 1 pt = {pointsCurrencyRatio} {currency} · 100 pts ={" "}
+                      {formatMessage(loy.conversionPreview, {
+                        ratio: pointsCurrencyRatio,
+                        currency,
+                      })}{" "}
                       <strong className="text-[var(--text-primary)]">{sample100PtsValue}</strong>
                     </p>
                   ) : null}
@@ -586,7 +622,7 @@ export default function AdminLoyaltyPage() {
                         disabled={!canManageLoyalty}
                         onChange={(event) => setProgramActive(event.target.checked)}
                       />
-                      <span>Program active</span>
+                      <span>{loy.programActiveLabel}</span>
                     </label>
 
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
@@ -595,13 +631,15 @@ export default function AdminLoyaltyPage() {
                         disabled={!canManageLoyalty}
                         onChange={(event) => setAllowNegativeClawback(event.target.checked)}
                       />
-                      <span>Allow negative balance on return clawback</span>
+                      <span>{loy.allowNegativeClawbackLabel}</span>
                     </label>
                   </div>
 
                   {canManageLoyalty ? (
                     <Button type="submit" size="sm" disabled={saveProgramMutation.isPending}>
-                      {saveProgramMutation.isPending ? "Saving..." : "Save Program Settings"}
+                      {saveProgramMutation.isPending
+                        ? loy.savingProgramButton
+                        : loy.saveProgramButton}
                     </Button>
                   ) : null}
                 </form>
@@ -612,31 +650,33 @@ export default function AdminLoyaltyPage() {
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                   <Gift className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>Add Earn / Redeem Rule</span>
+                  <span>{loy.addRuleCardTitle}</span>
                 </CardTitle>
-                <CardDescription>
-                  Accrual rates per settled payment or invoice redemption caps.
-                </CardDescription>
+                <CardDescription>{loy.addRuleCardDesc}</CardDescription>
               </CardHeader>
               <CardContent className="pt-3.5">
                 {canManageLoyalty ? (
                   <form onSubmit={handleCreateRule} className="space-y-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="min-w-0 space-y-1.5">
-                        <Label htmlFor="rule-type">Rule type</Label>
+                        <Label htmlFor="rule-type">{loy.ruleTypeLabel}</Label>
                         <Select
                           id="rule-type"
                           name="ruleType"
                           value={ruleType}
                           onChange={(event) => setRuleType(event.target.value as LoyaltyRuleType)}
                         >
-                          <option value="EARN_ON_PAID">Earn on Paid (points / {currency})</option>
-                          <option value="REDEEM_VALUE">Redeem Cap (% max)</option>
+                          <option value="EARN_ON_PAID">
+                            {formatMessage(loy.ruleEarnOnPaidOption, { currency })}
+                          </option>
+                          <option value="REDEEM_VALUE">{loy.ruleRedeemValueOption}</option>
                         </Select>
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="rule-min-amount">Min eligible amount ({currency})</Label>
+                        <Label htmlFor="rule-min-amount">
+                          {formatMessage(loy.minEligibleLabel, { currency })}
+                        </Label>
                         <Input
                           id="rule-min-amount"
                           value={minEligibleAmount}
@@ -646,7 +686,7 @@ export default function AdminLoyaltyPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="rule-points-unit">Points per unit / Bonus points</Label>
+                        <Label htmlFor="rule-points-unit">{loy.pointsPerUnitLabel}</Label>
                         <Input
                           id="rule-points-unit"
                           value={pointsPerUnit}
@@ -656,7 +696,7 @@ export default function AdminLoyaltyPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="rule-max-redeem">Max redeem %</Label>
+                        <Label htmlFor="rule-max-redeem">{loy.maxRedeemLabel}</Label>
                         <Input
                           id="rule-max-redeem"
                           value={maxRedeemPercent}
@@ -671,11 +711,11 @@ export default function AdminLoyaltyPage() {
                         checked={ruleActive}
                         onChange={(event) => setRuleActive(event.target.checked)}
                       />
-                      <span>Active rule</span>
+                      <span>{loy.activeRuleLabel}</span>
                     </label>
 
                     <Button type="submit" size="sm" disabled={createRuleMutation.isPending}>
-                      {createRuleMutation.isPending ? "Creating..." : "Create Rule"}
+                      {createRuleMutation.isPending ? loy.creatingRuleButton : loy.createRuleButton}
                     </Button>
                   </form>
                 ) : (
@@ -688,7 +728,7 @@ export default function AdminLoyaltyPage() {
           <Card variant="worklist">
             <CardHeader className="pb-2">
               <CardTitle id="loyalty-rules-heading" className="text-sm sm:text-base">
-                Configured Loyalty Rules
+                {loy.rulesTableTitle}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
@@ -698,7 +738,7 @@ export default function AdminLoyaltyPage() {
                 </div>
               ) : rules.length === 0 ? (
                 <div className="p-4">
-                  <EmptyState title="No loyalty rules configured yet." />
+                  <EmptyState title={loy.noRules} />
                 </div>
               ) : (
                 <ResponsiveTableWrapper
@@ -710,10 +750,10 @@ export default function AdminLoyaltyPage() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>Rule Type</th>
-                        <th className="text-end">Min Eligible</th>
-                        <th className="text-end">Points / Unit</th>
-                        <th className="text-end">Max Redeem %</th>
+                        <th>{loy.colRuleType}</th>
+                        <th className="text-end">{loy.colMinEligible}</th>
+                        <th className="text-end">{loy.colPointsUnit}</th>
+                        <th className="text-end">{loy.colMaxRedeem}</th>
                         <th>{t.table.status}</th>
                         {canManageLoyalty ? <th className="text-end">{t.table.actions}</th> : null}
                       </tr>
@@ -723,27 +763,33 @@ export default function AdminLoyaltyPage() {
                         <tr key={r.id}>
                           <th
                             scope="row"
-                            data-label="Rule Type"
+                            data-label={loy.colRuleType}
                             className="font-medium text-[var(--text-primary)]"
                           >
                             {r.ruleType}
                           </th>
-                          <td data-label="Min Eligible" className="text-end font-mono tabular-nums">
+                          <td
+                            data-label={loy.colMinEligible}
+                            className="text-end font-mono tabular-nums"
+                          >
                             {r.minEligibleAmount}
                           </td>
                           <td
-                            data-label="Points / Unit"
+                            data-label={loy.colPointsUnit}
                             className="text-end font-mono tabular-nums"
                           >
                             {r.pointsPerUnit}
                           </td>
-                          <td data-label="Max Redeem %" className="text-end font-mono tabular-nums">
+                          <td
+                            data-label={loy.colMaxRedeem}
+                            className="text-end font-mono tabular-nums"
+                          >
                             {r.maxRedeemPercent}%
                           </td>
                           <td data-label={t.table.status}>
                             <StatusBadge
                               status={r.isActive ? "ACTIVE" : "INACTIVE"}
-                              label={r.isActive ? "Active" : "Inactive"}
+                              label={r.isActive ? t.common.active : t.common.inactive}
                             />
                           </td>
                           {canManageLoyalty ? (
@@ -757,7 +803,7 @@ export default function AdminLoyaltyPage() {
                                   toggleRuleMutation.mutate({ ruleId: r.id, isActive: !r.isActive })
                                 }
                               >
-                                {r.isActive ? "Disable" : "Enable"}
+                                {r.isActive ? loy.disableRuleButton : loy.enableRuleButton}
                               </Button>
                             </td>
                           ) : null}

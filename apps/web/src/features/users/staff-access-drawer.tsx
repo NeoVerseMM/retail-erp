@@ -12,9 +12,11 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { validatePosPinInput } from "@/features/cash/cash-helpers";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { hasMultipleBranches } from "@/lib/branch-helpers";
+import { formatDisplayDateTime } from "@/lib/date-format";
 import { useToast } from "@/providers/toast-provider";
 import {
   computeEffectiveStaffAccess,
@@ -91,6 +93,7 @@ function StaffAccessForm({
   const queryClient = useQueryClient();
   const { t } = useI18n();
   const sp = t.staffPermissions;
+  const u = t.modules.users;
   const formHeadingId = useId();
 
   const [assignments, setAssignments] = useState<EditableAssignmentRow[]>(() =>
@@ -129,7 +132,7 @@ function StaffAccessForm({
     mutationFn: async () => {
       const validAssignments = assignments.filter((row) => row.roleId.trim().length > 0);
       if (validAssignments.length === 0) {
-        throw new Error("At least one role assignment is required.");
+        throw new Error(u.atLeastOneRoleError);
       }
 
       const { data, error } = await apiClient.PATCH("/api/v1/users/{membershipId}", {
@@ -143,7 +146,7 @@ function StaffAccessForm({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to update staff access."));
+        throw new Error(extractApiErrorMessage(error, u.unableUpdateAccessError));
       }
       return data;
     },
@@ -153,7 +156,7 @@ function StaffAccessForm({
       onSaved(updated);
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : "Unable to update staff access.");
+      setSubmitError(err instanceof Error ? err.message : u.unableUpdateAccessError);
     },
   });
 
@@ -241,13 +244,13 @@ function StaffAccessForm({
 
       {submitError ? (
         <Alert variant="destructive" role="alert">
-          <AlertTitle>Unable to update access</AlertTitle>
+          <AlertTitle>{u.unableUpdateAccessTitle}</AlertTitle>
           <AlertDescription>{submitError}</AlertDescription>
         </Alert>
       ) : null}
 
       <fieldset className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
-        <legend className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+        <legend className="text-xs font-semibold text-[var(--text-muted)]">
           {sp.roleAssignmentsLegend}
         </legend>
 
@@ -366,7 +369,7 @@ function StaffAccessForm({
         className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
+          <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
             {sp.effectiveAccessTitle}
           </h4>
           <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
@@ -393,7 +396,7 @@ function StaffAccessForm({
                 className="space-y-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
                     {sp.domainGroups[group.key]}
                   </span>
                   <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
@@ -514,6 +517,8 @@ function StaffPosPinAdminSection({
   readonly member: StaffMemberItemDto;
   readonly isSelf: boolean;
 }) {
+  const { t, locale } = useI18n();
+  const u = t.modules.users;
   const { pushToast } = useToast();
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
@@ -526,20 +531,25 @@ function StaffPosPinAdminSection({
         body: { pin },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to set Counter POS PIN."));
+        throw new Error(extractApiErrorMessage(error, u.setPinError));
       }
       return data;
     },
     onSuccess: (res) => {
       setPinInput("");
       setPinError(null);
-      const msg = `POS PIN updated (${new Date(res.pinSetAt).toLocaleString()}).`;
+      const msg = formatMessage(u.pinUpdatedNotice, {
+        dateTime: formatDisplayDateTime(res.pinSetAt, locale),
+      });
       setPinNotice(msg);
-      pushToast({ title: `Updated Counter PIN for ${member.fullName}.`, variant: "success" });
+      pushToast({
+        title: formatMessage(u.pinUpdatedToast, { name: member.fullName }),
+        variant: "success",
+      });
     },
     onError: (err) => {
       setPinNotice(null);
-      setPinError(err instanceof Error ? err.message : "Unable to update Counter POS PIN.");
+      setPinError(err instanceof Error ? err.message : u.updatePinError);
     },
   });
 
@@ -549,49 +559,50 @@ function StaffPosPinAdminSection({
         params: { path: { membershipId: member.membershipId } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, "Unable to disable Counter POS PIN."));
+        throw new Error(extractApiErrorMessage(error, u.disablePinError));
       }
     },
     onSuccess: () => {
       setPinInput("");
       setPinError(null);
-      setPinNotice("Counter POS PIN disabled.");
-      pushToast({ title: `Disabled Counter PIN for ${member.fullName}.`, variant: "info" });
+      setPinNotice(u.pinDisabledNotice);
+      pushToast({
+        title: formatMessage(u.pinDisabledToast, { name: member.fullName }),
+        variant: "info",
+      });
     },
     onError: (err) => {
       setPinNotice(null);
-      setPinError(err instanceof Error ? err.message : "Unable to disable Counter POS PIN.");
+      setPinError(err instanceof Error ? err.message : u.disablePinError);
     },
   });
 
   return (
     <section
       data-testid="staff-pos-pin-admin-section"
-      className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] border-t border-[var(--border-subtle)] p-3.5"
+      className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3.5"
     >
       <div className="flex items-center gap-2">
         <KeyRound className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-        <h4 className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-          Counter POS PIN Management
+        <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
+          {u.posPinManagementTitle}
         </h4>
       </div>
 
       {isSelf ? (
-        <p className="text-xs text-[var(--text-muted)]">
-          Manage your own Counter POS PIN from My Profile &amp; Security.
-        </p>
+        <p className="text-xs text-[var(--text-muted)]">{u.posPinSelfHint}</p>
       ) : (
         <>
           {pinError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>PIN error</AlertTitle>
+              <AlertTitle>{u.pinErrorTitle}</AlertTitle>
               <AlertDescription>{pinError}</AlertDescription>
             </Alert>
           ) : null}
 
           {pinNotice ? (
             <Alert role="status">
-              <AlertTitle>Updated</AlertTitle>
+              <AlertTitle>{u.pinUpdatedTitle}</AlertTitle>
               <AlertDescription>{pinNotice}</AlertDescription>
             </Alert>
           ) : null}
@@ -599,7 +610,7 @@ function StaffPosPinAdminSection({
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[160px] flex-1 space-y-1">
               <Label htmlFor={`staff-pin-${member.membershipId}`} className="text-xs">
-                New PIN (4–8 digits)
+                {u.newPinLabel}
               </Label>
               <Input
                 id={`staff-pin-${member.membershipId}`}
@@ -608,7 +619,7 @@ function StaffPosPinAdminSection({
                 autoComplete="off"
                 minLength={4}
                 maxLength={8}
-                placeholder="4–8 numeric digits"
+                placeholder={u.newPinPlaceholder}
                 value={pinInput}
                 onChange={(event) => {
                   setPinError(null);
@@ -625,13 +636,13 @@ function StaffPosPinAdminSection({
               disabled={setPinMutation.isPending || disablePinMutation.isPending}
               onClick={() => {
                 if (!validatePosPinInput(pinInput)) {
-                  setPinError("Enter a 4 to 8 digit numeric PIN.");
+                  setPinError(u.invalidPinError);
                   return;
                 }
                 setPinMutation.mutate(pinInput);
               }}
             >
-              {setPinMutation.isPending ? "Saving..." : "Set / Reset PIN"}
+              {setPinMutation.isPending ? u.savingButton : u.setResetPinButton}
             </Button>
 
             <Button
@@ -643,7 +654,7 @@ function StaffPosPinAdminSection({
               onClick={() => disablePinMutation.mutate()}
               className="text-[var(--status-danger-fg)]"
             >
-              {disablePinMutation.isPending ? "Disabling..." : "Disable PIN"}
+              {disablePinMutation.isPending ? u.disablingPinButton : u.disablePinButton}
             </Button>
           </div>
         </>

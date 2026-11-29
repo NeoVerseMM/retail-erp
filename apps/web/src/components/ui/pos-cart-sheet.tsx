@@ -78,7 +78,9 @@ export function PosCartSheet({
           </Button>
         </header>
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-hidden p-0 sm:p-2.5">{children}</div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0 sm:p-2.5">
+          {children}
+        </div>
       </div>
     </dialog>
   );

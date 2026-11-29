@@ -425,7 +425,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Get the current staff user's OPEN cashier session, pending handover, and carry-forward float suggestion */
+    /** Get the current staff user's OPEN cashier session, active branch drawer occupancy, pending handover, and carry-forward float suggestion */
     get: operations["CashierSessionsController_getCurrentSession_v1"];
     put?: never;
     post?: never;
@@ -2298,7 +2298,8 @@ export interface paths {
     get: operations["InvoicesController_getInvoice_v1"];
     put?: never;
     post?: never;
-    delete?: never;
+    /** Discard an unfinalized DRAFT invoice (no stock or invoice sequence allocated; blocked once finalized) */
+    delete: operations["InvoicesController_deleteDraftInvoice_v1"];
     options?: never;
     head?: never;
     /** Update a DRAFT invoice (blocked after finalization) */
@@ -3477,6 +3478,33 @@ export interface components {
       reviewNotes?: string | null;
       version: number;
     };
+    ActiveDrawerSessionSummaryDto: {
+      /** Format: uuid */
+      sessionId: string;
+      /** @example CSH-2026-00001 */
+      sessionNumber: string;
+      /** Format: uuid */
+      branchId: string;
+      /** @example MAIN */
+      branchCode: string;
+      /** @example Main Shop */
+      branchName: string;
+      /** Format: uuid */
+      cashDrawerId: string;
+      /** @example MAIN-DRAWER */
+      cashDrawerCode: string;
+      /** @example Main Counter Cash Drawer */
+      cashDrawerName: string;
+      /** Format: uuid */
+      cashierUserId: string;
+      /** @example Duwun Star Admin */
+      cashierName: string;
+      /** @example 2026-11-27 */
+      businessDate: string;
+      /** Format: date-time */
+      openedAt: string;
+      isCurrentUser: boolean;
+    };
     PendingHandoverDto: {
       /** Format: uuid */
       sessionId: string;
@@ -3511,6 +3539,10 @@ export interface components {
     };
     CurrentCashierSessionResponseDto: {
       session?: components["schemas"]["CashierSessionDto"] | null;
+      activeDrawerSession?: components["schemas"]["ActiveDrawerSessionSummaryDto"] | null;
+      openDrawerSessions: components["schemas"]["ActiveDrawerSessionSummaryDto"][];
+      /** @example 1 */
+      activeDrawerCount: number;
       pendingHandover?: components["schemas"]["PendingHandoverDto"] | null;
       openingFloatSuggestion?: components["schemas"]["OpeningFloatSuggestionDto"] | null;
     };
@@ -11357,6 +11389,7 @@ export interface operations {
       query: {
         code: string;
         branchId?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -14142,6 +14175,42 @@ export interface operations {
         };
       };
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  InvoicesController_deleteDraftInvoice_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Draft invoice discarded */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
         headers: {
           [name: string]: unknown;
         };

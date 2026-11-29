@@ -830,6 +830,9 @@ export function computeOwnerDashboard(input: {
     if (sess.cashVariance !== null) {
       totalCashVariance = addMoney(totalCashVariance, sess.cashVariance, 2);
     }
+    if (sess.handoverDifference !== undefined && sess.handoverDifference !== null) {
+      totalCashVariance = addMoney(totalCashVariance, sess.handoverDifference, 2);
+    }
     if (sess.status === "CLOSED" || sess.status === "REJECTED") {
       unreviewedSessionCount += 1;
     }
@@ -839,9 +842,13 @@ export function computeOwnerDashboard(input: {
   const digitalSales = addMoney(data.salesSummary.mmqrSales, data.salesSummary.kpaySales, 2);
   const openSessionsCount = data.sessions.filter((s) => s.status === "OPEN").length;
 
+  const expectedBranchCount = Math.max(data.activeBranchCount ?? data.dailyClosings.length, 1);
   let closingStatus: "CONFIRMED" | "REOPENED" | "NOT_CLOSED" | "PARTIAL" = "NOT_CLOSED";
   if (data.dailyClosings.length > 0) {
-    if (data.dailyClosings.every((c) => c.status === "CONFIRMED")) {
+    if (
+      data.dailyClosings.every((c) => c.status === "CONFIRMED") &&
+      data.dailyClosings.length >= expectedBranchCount
+    ) {
       closingStatus = "CONFIRMED";
     } else if (data.dailyClosings.some((c) => c.status === "REOPENED")) {
       closingStatus = "REOPENED";

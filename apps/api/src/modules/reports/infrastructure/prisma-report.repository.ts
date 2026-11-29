@@ -1529,6 +1529,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
     const puBranch = buildBranchSql("pu", input.branchFilter);
 
     const [
+      activeBranchCount,
       invAgg,
       checkoutPayRows,
       collectionRows,
@@ -1542,6 +1543,17 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       arAgg,
       pendingPoAgg,
     ] = await Promise.all([
+      tx.branch.count({
+        where: {
+          tenantId: input.tenantId,
+          isActive: true,
+          ...(input.branchFilter.branchId
+            ? { id: input.branchFilter.branchId }
+            : input.branchFilter.allowedBranchIds
+              ? { id: { in: [...input.branchFilter.allowedBranchIds] } }
+              : {}),
+        },
+      }),
       tx.$queryRaw<
         Array<{
           cnt: bigint;
@@ -1552,7 +1564,23 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         SELECT
           COUNT(*)::bigint AS "cnt",
           COALESCE(SUM("i"."grand_total"), 0) AS "sales_total",
-          COALESCE(SUM("i"."outstanding_amount"), 0) AS "credit_total"
+          COALESCE(SUM(
+            GREATEST(
+              "i"."grand_total" - COALESCE((
+                SELECT SUM("pa"."allocated_amount")
+                FROM "business"."payment_allocations" "pa"
+                JOIN "business"."payments" "p"
+                  ON "p"."tenant_id" = "pa"."tenant_id"
+                 AND "p"."id" = "pa"."payment_id"
+                WHERE "pa"."tenant_id" = "i"."tenant_id"
+                  AND "pa"."invoice_id" = "i"."id"
+                  AND "pa"."reversed_at" IS NULL
+                  AND "p"."status" = 'POSTED'::"business"."PaymentStatus"
+                  AND "p"."source" = 'CHECKOUT'::"business"."PaymentSource"
+              ), 0),
+              0
+            )
+          ), 0) AS "credit_total"
         FROM "business"."invoices" "i"
         WHERE "i"."tenant_id" = ${input.tenantId}::uuid
           AND "i"."source_type" = 'LIVE_SALE'
@@ -1625,6 +1653,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
           expected_closing_cash: { toString(): string } | null;
           actual_closing_cash: { toString(): string } | null;
           cash_variance: { toString(): string } | null;
+          handover_difference: { toString(): string } | null;
           variance_reason: string | null;
           opened_at: Date;
           closed_at: Date | null;
@@ -1642,6 +1671,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
           "cs"."expected_closing_cash",
           "cs"."actual_closing_cash",
           "cs"."cash_variance",
+          "cs"."handover_difference",
           "cs"."variance_reason",
           "cs"."opened_at",
           "cs"."closed_at"
@@ -1692,8 +1722,9 @@ export class PrismaReportRepository implements ReportRepositoryPort {
           COUNT(*)::bigint AS "total_skus",
           COALESCE(SUM("inv"."quantity_on_hand" * "pr"."average_cost"), 0) AS "total_value",
           COUNT(*) FILTER (
-            WHERE ("pr"."reorder_level" > 0 AND "inv"."quantity_on_hand" > 0 AND "inv"."quantity_on_hand" <= "pr"."reorder_level")
-              OR ("pr"."reorder_level" <= 0 AND "inv"."quantity_on_hand" <= 0)
+            WHERE "pr"."reorder_level" > 0
+              AND "inv"."quantity_on_hand" > 0
+              AND "inv"."quantity_on_hand" <= "pr"."reorder_level"
           )::bigint AS "low_stock_cnt",
           COUNT(*) FILTER (WHERE "inv"."quantity_on_hand" <= 0)::bigint AS "out_of_stock_cnt"
         FROM "business"."inventory" "inv"
@@ -1790,6 +1821,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       currencyScale: currencyInfo.currencyScale,
       timezone: "Asia/Yangon",
       businessDate: input.businessDate,
+      activeBranchCount,
       salesSummary: {
         invoiceCount: Number(invRow?.cnt ?? 0n),
         totalSales: roundMoney(invRow?.sales_total.toString() ?? "0", 2),
@@ -1820,6 +1852,8 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         actualClosingCash:
           s.actual_closing_cash !== null ? roundMoney(s.actual_closing_cash.toString(), 2) : null,
         cashVariance: s.cash_variance !== null ? roundMoney(s.cash_variance.toString(), 2) : null,
+        handoverDifference:
+          s.handover_difference !== null ? roundMoney(s.handover_difference.toString(), 2) : null,
         varianceReason: s.variance_reason,
         openedAt: s.opened_at,
         closedAt: s.closed_at,

@@ -3,6 +3,7 @@ import { enDictionary } from "./en";
 import {
   areEquivalentBilingualLabels,
   formatBilingualName,
+  formatMessage,
   getDictionary,
   localizeStatus,
 } from "./helpers";
@@ -184,6 +185,11 @@ describe("ERP I18n dictionaries and bilingual helpers", () => {
     expect(localizeStatus("KPAY", "MY")).toBe("KBZPay (KPay)");
     expect(localizeStatus("CLOSED", "EN")).toBe("Closed (Pending Review)");
     expect(localizeStatus("REVIEWED", "MY")).toBe("စစ်ဆေးအတည်ပြုပြီး");
+    expect(localizeStatus("NOT_CLOSED", "EN")).toBe("Not Closed");
+    expect(localizeStatus("PARTIAL", "EN")).toBe("Partially Closed");
+    expect(localizeStatus("PURCHASE_IN", "EN")).toBe("Purchase In");
+    expect(localizeStatus("HISTORICAL_INVOICE", "EN")).toBe("Historical Invoice");
+    expect(localizeStatus("SUPPLIER_INVOICE", "EN")).toBe("Supplier Invoice");
     expect(localizeStatus("UNKNOWN_CODE", "MY")).toBe("UNKNOWN_CODE");
 
     expect(getDictionary("EN").shell.viewDisplayButton).toBe("View & Display");
@@ -221,5 +227,13 @@ describe("ERP I18n dictionaries and bilingual helpers", () => {
       ),
     ).toBe(false);
     expect(areEquivalentBilingualLabels("", "")).toBe(false);
+  });
+
+  it("formats template strings with named placeholders cleanly", () => {
+    expect(formatMessage("Remove line {n}", { n: 2 })).toBe("Remove line 2");
+    expect(
+      formatMessage("{count} overdue · {amount} due", { count: 3, amount: "10,000.00 MMK" }),
+    ).toBe("3 overdue · 10,000.00 MMK due");
+    expect(formatMessage("Keep {unknown} intact", { known: "x" })).toBe("Keep {unknown} intact");
   });
 });

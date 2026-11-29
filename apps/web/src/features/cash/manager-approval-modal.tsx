@@ -49,6 +49,7 @@ export function ManagerApprovalModal({
 }: ManagerApprovalModalProps) {
   const { t } = useI18n();
   const c = t.cash;
+  const am = t.modules.cash.approval;
 
   const [selectedMembershipId, setSelectedMembershipId] = useState("");
   const [approverPin, setApproverPin] = useState("");
@@ -63,7 +64,7 @@ export function ManagerApprovalModal({
         params: { query: { branchId, action } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load eligible managers."));
+        throw new Error(extractApiErrorMessage(error, am.loadApproversError));
       }
       return data;
     },
@@ -76,14 +77,14 @@ export function ManagerApprovalModal({
   const authorizeMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveMembershipId) {
-        throw new Error("Select an approving manager.");
+        throw new Error(am.selectManagerError);
       }
       if (!validatePosPinInput(approverPin)) {
-        throw new Error("Enter a 4 to 8 digit numeric Manager POS PIN.");
+        throw new Error(am.invalidPinError);
       }
       const trimmedReason = effectiveReason.trim();
       if (trimmedReason.length < 3) {
-        throw new Error("Reason must be at least 3 characters.");
+        throw new Error(am.reasonMinError);
       }
 
       const { data, error } = await apiClient.POST("/api/v1/approvals", {
@@ -97,7 +98,7 @@ export function ManagerApprovalModal({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Manager PIN authorization failed."));
+        throw new Error(extractApiErrorMessage(error, am.failedError));
       }
       return data;
     },
@@ -109,7 +110,7 @@ export function ManagerApprovalModal({
     },
     onError: (err) => {
       setApproverPin("");
-      setErrorMsg(err instanceof Error ? err.message : "Manager PIN authorization failed.");
+      setErrorMsg(err instanceof Error ? err.message : am.failedError);
     },
   });
 
@@ -138,7 +139,7 @@ export function ManagerApprovalModal({
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {approversQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>Error</AlertTitle>
+            <AlertTitle>{am.errorTitle}</AlertTitle>
             <AlertDescription>{approversQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -152,7 +153,7 @@ export function ManagerApprovalModal({
 
         {errorMsg ? (
           <Alert variant="destructive" role="alert" data-testid="manager-approval-error">
-            <AlertTitle>Authorization failed</AlertTitle>
+            <AlertTitle>{am.failedTitle}</AlertTitle>
             <AlertDescription>{errorMsg}</AlertDescription>
           </Alert>
         ) : null}
@@ -182,7 +183,7 @@ export function ManagerApprovalModal({
             autoComplete="off"
             minLength={4}
             maxLength={8}
-            placeholder="4–8 digits"
+            placeholder={am.pinPlaceholder}
             value={approverPin}
             disabled={approvers.length === 0 || authorizeMutation.isPending}
             onChange={(event) => setApproverPin(event.target.value.replace(/\D/g, "").slice(0, 8))}
@@ -225,7 +226,7 @@ export function ManagerApprovalModal({
             className="gap-1.5"
           >
             <KeyRound className="size-4 shrink-0" aria-hidden="true" />
-            <span>{authorizeMutation.isPending ? "Verifying..." : c.authorizeButton}</span>
+            <span>{authorizeMutation.isPending ? am.verifyingButton : c.authorizeButton}</span>
           </Button>
         </div>
       </form>

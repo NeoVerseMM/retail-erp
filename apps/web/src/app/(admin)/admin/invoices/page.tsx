@@ -1,7 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { compareDecimal, generateSafeUuid, sumMoney } from "@retail-erp/shared-utils";
+import {
+  compareDecimal,
+  formatBaseQuantity,
+  generateSafeUuid,
+  sumMoney,
+} from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
 import { CheckCircle2, Clock, FilePlus2, FileText, Printer, Receipt, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -26,9 +31,12 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { computeSalesReturnItemsHashBrowser } from "@/features/cash/cash-helpers";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
+import { resolveDefaultSaleUnit, resolveProductUnitPrice } from "@/features/pos/pos-helpers";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
+import { formatDisplayDate } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay, isValidQuantityInput } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
@@ -37,17 +45,6 @@ import { useToast } from "@/providers/toast-provider";
 type InvoiceDetail = components["schemas"]["InvoiceDetailDto"];
 type InvoiceStatusFilter = "" | "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
 type RefundPayMethod = "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "OTHER";
-
-const STATUS_CHIP_OPTIONS: readonly {
-  readonly value: InvoiceStatusFilter;
-  readonly label: string;
-}[] = [
-  { value: "", label: "All statuses" },
-  { value: "DRAFT", label: "Draft" },
-  { value: "FINALIZED", label: "Finalized" },
-  { value: "MIGRATED", label: "Migrated" },
-  { value: "VOIDED", label: "Voided" },
-];
 
 interface DraftLine {
   readonly key: string;
@@ -60,8 +57,20 @@ interface DraftLine {
 export default function InvoicesPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, formatBilingualName, localizeStatus } = useI18n();
+  const { locale, t, formatBilingualName, localizeStatus } = useI18n();
+  const invMsg = t.modules.invoices;
   const { pushToast } = useToast();
+
+  const statusChipOptions: readonly {
+    readonly value: InvoiceStatusFilter;
+    readonly label: string;
+  }[] = [
+    { value: "", label: invMsg.filterAllStatuses },
+    { value: "DRAFT", label: localizeStatus("DRAFT") },
+    { value: "FINALIZED", label: localizeStatus("FINALIZED") },
+    { value: "MIGRATED", label: invMsg.statusMigrated },
+    { value: "VOIDED", label: localizeStatus("VOIDED") },
+  ];
 
   const canRead = hasPermission("invoices.read");
   const canCreateSale = hasPermission("sales.create");
@@ -91,7 +100,8 @@ export default function InvoicesPage() {
     { key: "inv-line-1", productId: "", unitId: "", quantity: "1", actualUnitPrice: "" },
   ]);
 
-  // Void dialog
+  // Void & discard draft dialogs
+  const [discardDraftTarget, setDiscardDraftTarget] = useState<InvoiceDetail | null>(null);
   const [voidTarget, setVoidTarget] = useState<InvoiceDetail | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voidApprovalOpen, setVoidApprovalOpen] = useState(false);
@@ -122,7 +132,7 @@ export default function InvoicesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+        throw new Error(extractApiErrorMessage(error, invMsg.loadBranchesError));
       }
       return data.data;
     },
@@ -136,7 +146,7 @@ export default function InvoicesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load customers."));
+        throw new Error(extractApiErrorMessage(error, invMsg.loadCustomersError));
       }
       return data.data;
     },
@@ -146,13 +156,33 @@ export default function InvoicesPage() {
     queryKey: ["products-invoice-options"],
     enabled: canRead && canReadProducts,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/products", {
+      const firstPage = await apiClient.GET("/api/v1/products", {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load products."));
+      if (firstPage.error || !firstPage.data) {
+        throw new Error(extractApiErrorMessage(firstPage.error, invMsg.loadProductsError));
       }
-      return data.data;
+      const totalPages = Math.min(firstPage.data.meta.totalPages, 25);
+      if (totalPages <= 1) {
+        return firstPage.data.data;
+      }
+      const remainingPages = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, idx) =>
+          apiClient.GET("/api/v1/products", {
+            params: {
+              query: { page: idx + 2, limit: 100, sortOrder: "asc", includeArchived: false },
+            },
+          }),
+        ),
+      );
+      const allItems = [...firstPage.data.data];
+      for (const res of remainingPages) {
+        if (res.error || !res.data) {
+          throw new Error(extractApiErrorMessage(res.error, invMsg.loadProductsError));
+        }
+        allItems.push(...res.data.data);
+      }
+      return allItems;
     },
   });
 
@@ -173,7 +203,7 @@ export default function InvoicesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load invoices."));
+        throw new Error(extractApiErrorMessage(error, invMsg.loadInvoicesError));
       }
       return data;
     },
@@ -187,7 +217,7 @@ export default function InvoicesPage() {
         params: { path: { id: selectedInvoiceId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load invoice detail."));
+        throw new Error(extractApiErrorMessage(error, invMsg.loadInvoiceDetailError));
       }
       return data;
     },
@@ -201,7 +231,11 @@ export default function InvoicesPage() {
   const customerMap = new Map(customers.map((c) => [c.id, c]));
 
   const effectiveBranchId =
-    draftBranchId || branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
+    draftBranchId ||
+    session?.branchId ||
+    branches.find((b) => b.isDefault)?.id ||
+    branches[0]?.id ||
+    "";
   const effectiveCustomerId =
     draftCustomerId || customers.find((c) => c.isWalkIn)?.id || customers[0]?.id || "";
 
@@ -214,19 +248,25 @@ export default function InvoicesPage() {
           if (!pid || !line.quantity.trim()) {
             return null;
           }
+          if (!isValidQuantityInput(line.quantity.trim())) {
+            throw new Error(invMsg.invalidReturnQtyError);
+          }
+          const defaultSale = resolveDefaultSaleUnit(prod, currencyScale);
+          const resolvedUnitId = line.unitId || defaultSale.unitId || prod?.baseUnitId;
+          const resolvedPrice =
+            line.actualUnitPrice.trim() ||
+            (resolvedUnitId ? resolveProductUnitPrice(prod, resolvedUnitId, currencyScale) : "");
           return {
             productId: pid,
-            unitId: line.unitId || prod?.baseUnitId,
+            unitId: resolvedUnitId,
             quantity: line.quantity.trim(),
-            ...(line.actualUnitPrice.trim()
-              ? { actualUnitPrice: line.actualUnitPrice.trim() }
-              : {}),
+            ...(resolvedPrice ? { actualUnitPrice: resolvedPrice } : {}),
           };
         })
         .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
       if (!effectiveBranchId || !effectiveCustomerId || items.length === 0) {
-        throw new Error("Branch, customer, and at least one item line are required.");
+        throw new Error(invMsg.draftRequiredError);
       }
 
       const { data, error } = await apiClient.POST("/api/v1/invoices", {
@@ -238,7 +278,7 @@ export default function InvoicesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to create draft."));
+        throw new Error(extractApiErrorMessage(error, invMsg.createDraftApiError));
       }
       return data;
     },
@@ -250,14 +290,14 @@ export default function InvoicesPage() {
       ]);
       setSelectedInvoiceId(created.id);
       setFeedbackError(null);
-      const message = "Created DRAFT invoice.";
+      const message = invMsg.createdDraftToast;
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Failed to create draft.");
+      setFeedbackError(err instanceof Error ? err.message : invMsg.createDraftError);
     },
   });
 
@@ -271,13 +311,15 @@ export default function InvoicesPage() {
         body: {},
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to finalize invoice."));
+        throw new Error(extractApiErrorMessage(error, invMsg.finalizeApiError));
       }
       return data;
     },
     onSuccess: (finalized) => {
       setFeedbackError(null);
-      const message = `Finalized invoice ${finalized.invoiceNumber ?? finalized.id}.`;
+      const message = formatMessage(invMsg.finalizedToast, {
+        invoiceNumber: finalized.invoiceNumber ?? finalized.id,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
@@ -288,14 +330,41 @@ export default function InvoicesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Finalize failed.");
+      setFeedbackError(err instanceof Error ? err.message : invMsg.finalizeError);
+    },
+  });
+
+  const discardDraftMutation = useMutation({
+    mutationFn: async (invoiceId: string) => {
+      const { error } = await apiClient.DELETE("/api/v1/invoices/{id}", {
+        params: { path: { id: invoiceId } },
+      });
+      if (error) {
+        throw new Error(extractApiErrorMessage(error, invMsg.discardDraftApiError));
+      }
+      return invoiceId;
+    },
+    onSuccess: (deletedId) => {
+      setDiscardDraftTarget(null);
+      if (selectedInvoiceId === deletedId) {
+        setSelectedInvoiceId(null);
+      }
+      setFeedbackError(null);
+      setFeedbackSuccess(invMsg.discardedDraftToast);
+      pushToast({ title: invMsg.discardedDraftToast, variant: "info" });
+      void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      void queryClient.removeQueries({ queryKey: ["invoice-detail", deletedId] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : invMsg.discardDraftApiError);
     },
   });
 
   const voidMutation = useMutation({
     mutationFn: async (approvalToken?: string) => {
       if (!voidTarget) {
-        throw new Error("No invoice selected to void.");
+        throw new Error(invMsg.noInvoiceVoidError);
       }
       const { data, error } = await apiClient.POST("/api/v1/invoices/{id}/void", {
         params: {
@@ -308,7 +377,7 @@ export default function InvoicesPage() {
         body: { reason: voidReason.trim() },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to void invoice."));
+        throw new Error(extractApiErrorMessage(error, invMsg.voidApiError));
       }
       return data;
     },
@@ -317,7 +386,9 @@ export default function InvoicesPage() {
       setVoidReason("");
       setVoidApprovalOpen(false);
       setFeedbackError(null);
-      const message = `Voided invoice ${voided.invoiceNumber ?? voided.id} and restocked items.`;
+      const message = formatMessage(invMsg.voidedToast, {
+        invoiceNumber: voided.invoiceNumber ?? voided.id,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
@@ -326,7 +397,7 @@ export default function InvoicesPage() {
       void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
     },
     onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : "Void failed.");
+      setFeedbackError(err instanceof Error ? err.message : invMsg.voidError);
     },
   });
 
@@ -336,14 +407,20 @@ export default function InvoicesPage() {
       readonly items?: ReadonlyArray<{ readonly invoiceItemId: string; readonly quantity: string }>;
     }) => {
       if (!returnTarget) {
-        throw new Error("Select an invoice for sales return.");
+        throw new Error(invMsg.selectInvoiceReturnError);
       }
       const items =
         input?.items ??
         returnTarget.items
           .map((item) => {
             const qty = returnQtyByItem[item.id]?.trim();
-            if (!qty || compareDecimal(qty, "0") <= 0) {
+            if (!qty) {
+              return null;
+            }
+            if (!isValidQuantityInput(qty)) {
+              throw new Error(invMsg.invalidReturnQtyError);
+            }
+            if (compareDecimal(qty, "0") <= 0) {
               return null;
             }
             return { invoiceItemId: item.id, quantity: qty };
@@ -351,7 +428,7 @@ export default function InvoicesPage() {
           .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
       if (items.length === 0) {
-        throw new Error("Specify return quantity for at least one line item.");
+        throw new Error(invMsg.requireReturnQtyError);
       }
 
       const { data, error } = await apiClient.POST("/api/v1/sales-returns", {
@@ -370,7 +447,7 @@ export default function InvoicesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to issue return."));
+        throw new Error(extractApiErrorMessage(error, invMsg.issueReturnApiError));
       }
       return data;
     },
@@ -381,11 +458,10 @@ export default function InvoicesPage() {
       setRefundPaymentMethod("CASH");
       setReturnApprovalState(null);
       setFeedbackError(null);
-      const message = `Issued sales return ${ret.returnNumber} (${formatMoneyDisplay(
-        ret.totalRefundAmount,
-        currencyScale,
-        currency,
-      )}).`;
+      const message = formatMessage(invMsg.issuedReturnToast, {
+        returnNumber: ret.returnNumber,
+        amount: formatMoneyDisplay(ret.totalRefundAmount, currencyScale, currency),
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
@@ -397,7 +473,7 @@ export default function InvoicesPage() {
       void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : "Return failed.");
+      setFeedbackError(err instanceof Error ? err.message : invMsg.returnError);
     },
   });
 
@@ -409,7 +485,7 @@ export default function InvoicesPage() {
 
     if (!canVoid) {
       if (voidReason.trim().length < 3) {
-        setFeedbackError("Void reason must be at least 3 characters.");
+        setFeedbackError(invMsg.voidReasonMinError);
         return;
       }
       setVoidApprovalOpen(true);
@@ -423,31 +499,29 @@ export default function InvoicesPage() {
     if (!returnTarget) {
       return;
     }
-    const items = returnTarget.items
-      .map((item) => {
-        const qty = returnQtyByItem[item.id]?.trim();
-        if (!qty || compareDecimal(qty, "0") <= 0) {
-          return null;
-        }
-        return { invoiceItemId: item.id, quantity: qty };
-      })
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-
-    if (items.length === 0) {
-      setFeedbackError("Specify return quantity for at least one line item.");
-      return;
-    }
-
-    for (const item of items) {
-      if (!isValidQuantityInput(item.quantity)) {
-        setFeedbackError("Return quantities may contain at most 4 decimal places.");
+    const items: Array<{ readonly invoiceItemId: string; readonly quantity: string }> = [];
+    for (const item of returnTarget.items) {
+      const qty = returnQtyByItem[item.id]?.trim();
+      if (!qty) {
+        continue;
+      }
+      if (!isValidQuantityInput(qty)) {
+        setFeedbackError(invMsg.invalidReturnQtyError);
         return;
       }
+      if (compareDecimal(qty, "0") > 0) {
+        items.push({ invoiceItemId: item.id, quantity: qty });
+      }
+    }
+
+    if (items.length === 0) {
+      setFeedbackError(invMsg.requireReturnQtyError);
+      return;
     }
 
     if (!canVoid) {
       if (returnReason.trim().length < 3) {
-        setFeedbackError("Return reason must be at least 3 characters.");
+        setFeedbackError(invMsg.returnReasonMinError);
         return;
       }
       const itemsHash = await computeSalesReturnItemsHashBrowser(items);
@@ -471,11 +545,14 @@ export default function InvoicesPage() {
   const invoicesMeta = invoicesQuery.data?.meta;
   const selectedDetail = invoiceDetailQuery.data;
 
+  const postedInvoices = invoices.filter(
+    (inv) => inv.status === "FINALIZED" || inv.status === "MIGRATED",
+  );
   const openArTotal = sumMoney(
-    invoices.map((inv) => inv.outstandingAmount),
+    postedInvoices.map((inv) => inv.outstandingAmount),
     currencyScale,
   );
-  const unpaidCount = invoices.filter((inv) => {
+  const unpaidCount = postedInvoices.filter((inv) => {
     try {
       return compareDecimal(inv.outstandingAmount, "0") > 0;
     } catch {
@@ -484,7 +561,7 @@ export default function InvoicesPage() {
   }).length;
   const draftCount = invoices.filter((inv) => inv.status === "DRAFT").length;
   const activeVolumeTotal = sumMoney(
-    invoices.filter((inv) => inv.status !== "VOIDED").map((inv) => inv.grandTotal),
+    postedInvoices.map((inv) => inv.grandTotal),
     currencyScale,
   );
 
@@ -504,7 +581,7 @@ export default function InvoicesPage() {
               className="gap-1.5"
             >
               <FilePlus2 className="size-4" aria-hidden="true" />
-              <span>New Draft Invoice</span>
+              <span>{invMsg.newDraftButton}</span>
             </Button>
           ) : null
         }
@@ -512,26 +589,27 @@ export default function InvoicesPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>Invoice action failed</AlertTitle>
+          <AlertTitle>{invMsg.errorAlertTitle}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>Success</AlertTitle>
+          <AlertTitle>{invMsg.successAlertTitle}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel="Sales invoices receivables summary"
+        ariaLabel={invMsg.summaryAria}
         items={[
           {
             id: "inv-total-count",
-            label: "Total Invoices",
+            label: invMsg.kpiTotalInvoices,
             value: invoicesMeta?.totalItems ?? invoices.length,
-            detail: statusFilter || unpaidOnly ? "Filtered view (click to reset)" : "All vouchers",
+            detail:
+              statusFilter || unpaidOnly ? invMsg.kpiFilteredResetHint : invMsg.kpiAllVouchersHint,
             icon: <FileText className="size-4" />,
             active: !statusFilter && !unpaidOnly,
             onClick: () => {
@@ -542,9 +620,9 @@ export default function InvoicesPage() {
           },
           {
             id: "inv-open-ar",
-            label: "Visible Open AR",
+            label: invMsg.kpiOpenAr,
             value: formatMoneyDisplay(openArTotal, currencyScale, currency),
-            detail: `${unpaidCount} unpaid on page`,
+            detail: formatMessage(invMsg.kpiOpenArDetail, { count: unpaidCount }),
             tone: unpaidCount > 0 ? "warning" : "neutral",
             icon: <Receipt className="size-4" />,
             active: unpaidOnly,
@@ -555,9 +633,12 @@ export default function InvoicesPage() {
           },
           {
             id: "inv-drafts",
-            label: "Draft Invoices",
+            label: invMsg.kpiDraftInvoices,
             value: draftCount,
-            detail: statusFilter === "DRAFT" ? "Showing drafts only" : "Pending finalization",
+            detail:
+              statusFilter === "DRAFT"
+                ? invMsg.kpiDraftsOnlyHint
+                : invMsg.kpiPendingFinalizationHint,
             tone: draftCount > 0 ? "accent" : "neutral",
             icon: <Clock className="size-4" />,
             active: statusFilter === "DRAFT",
@@ -568,9 +649,9 @@ export default function InvoicesPage() {
           },
           {
             id: "inv-billed-volume",
-            label: "Visible Billed Volume",
+            label: invMsg.kpiBilledVolume,
             value: formatMoneyDisplay(activeVolumeTotal, currencyScale, currency),
-            detail: "Excludes voided",
+            detail: invMsg.kpiExcludesVoided,
             tone: "success",
             icon: <CheckCircle2 className="size-4" />,
           },
@@ -580,9 +661,9 @@ export default function InvoicesPage() {
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            {STATUS_CHIP_OPTIONS.map((opt) => (
+            {statusChipOptions.map((opt) => (
               <button
-                key={opt.label}
+                key={opt.value || "ALL"}
                 type="button"
                 aria-pressed={statusFilter === opt.value}
                 onClick={() => {
@@ -605,7 +686,7 @@ export default function InvoicesPage() {
             }}
             className="erp-chip"
           >
-            Unpaid AR only
+            {invMsg.filterUnpaidArOnly}
           </button>
         </div>
 
@@ -617,14 +698,16 @@ export default function InvoicesPage() {
             setPage(1);
           }}
           searchInputId="inv-search-input"
-          searchLabel="Search invoice"
-          searchPlaceholder="Invoice # or customer..."
-          summaryText={`${invoicesMeta?.totalItems ?? invoices.length} invoices`}
+          searchLabel={invMsg.searchLabel}
+          searchPlaceholder={invMsg.searchPlaceholder}
+          summaryText={formatMessage(invMsg.invoicesSummary, {
+            count: invoicesMeta?.totalItems ?? invoices.length,
+          })}
         />
 
         <CardContent className="p-0">
           <h2 id="invoices-list-heading" className="sr-only">
-            Sales Invoices Ledger
+            {invMsg.ledgerHeading}
           </h2>
           {invoicesQuery.isLoading ? (
             <div className="p-4">
@@ -635,7 +718,7 @@ export default function InvoicesPage() {
               <EmptyState
                 title={t.emptyStates.noRecords}
                 description={t.emptyStates.tryDifferentFilter}
-                actionLabel={canCreateSale ? "New Draft Invoice" : undefined}
+                actionLabel={canCreateSale ? invMsg.newDraftButton : undefined}
                 onAction={canCreateSale ? () => setShowDraftDrawer(true) : undefined}
               />
             </div>
@@ -650,7 +733,7 @@ export default function InvoicesPage() {
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>Invoice #</th>
+                      <th>{invMsg.colInvoiceNumber}</th>
                       <th className="min-w-[180px]">{t.table.customer}</th>
                       <th>{t.table.date}</th>
                       <th>{t.table.status}</th>
@@ -677,10 +760,10 @@ export default function InvoicesPage() {
                       return (
                         <tr key={inv.id}>
                           <td
-                            data-label="Invoice #"
+                            data-label={invMsg.colInvoiceNumber}
                             className="font-mono text-xs font-semibold whitespace-nowrap"
                           >
-                            {inv.invoiceNumber ?? "(DRAFT)"}
+                            {inv.invoiceNumber ?? invMsg.draftMarker}
                           </td>
                           <td data-label={t.table.customer} className="min-w-[180px]">
                             <div className="font-medium text-[var(--text-primary)]">
@@ -696,7 +779,9 @@ export default function InvoicesPage() {
                             data-label={t.table.date}
                             className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                           >
-                            {inv.issuedAt ? new Date(inv.issuedAt).toLocaleDateString() : "Draft"}
+                            {inv.issuedAt
+                              ? formatDisplayDate(inv.issuedAt, locale)
+                              : localizeStatus("DRAFT")}
                           </td>
                           <td data-label={t.table.status}>
                             <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
@@ -710,12 +795,16 @@ export default function InvoicesPage() {
                           <td
                             data-label={t.table.balance}
                             className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
-                              hasBalance
-                                ? "text-[var(--status-danger-fg)]"
-                                : "text-[var(--text-muted)]"
+                              inv.status === "DRAFT"
+                                ? "text-[var(--text-muted)]"
+                                : hasBalance
+                                  ? "text-[var(--status-danger-fg)]"
+                                  : "text-[var(--text-muted)]"
                             }`}
                           >
-                            {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
+                            {inv.status === "DRAFT"
+                              ? "—"
+                              : formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
                           </td>
                           <td data-label={t.table.actions} className="whitespace-nowrap text-end">
                             <Button
@@ -724,7 +813,9 @@ export default function InvoicesPage() {
                               variant={selectedInvoiceId === inv.id ? "default" : "outline"}
                               onClick={() => setSelectedInvoiceId(inv.id)}
                             >
-                              {selectedInvoiceId === inv.id ? "Inspecting" : "Inspect"}
+                              {selectedInvoiceId === inv.id
+                                ? invMsg.inspectingButton
+                                : invMsg.inspectButton}
                             </Button>
                           </td>
                         </tr>
@@ -737,8 +828,11 @@ export default function InvoicesPage() {
               {invoicesMeta && invoicesMeta.totalPages > 1 ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                   <span className="tabular-nums">
-                    Page {invoicesMeta.page} of {invoicesMeta.totalPages} ({invoicesMeta.totalItems}{" "}
-                    invoices)
+                    {formatMessage(invMsg.paginationSummary, {
+                      page: invoicesMeta.page,
+                      totalPages: invoicesMeta.totalPages,
+                      totalItems: invoicesMeta.totalItems,
+                    })}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Button
@@ -748,7 +842,7 @@ export default function InvoicesPage() {
                       disabled={!invoicesMeta.hasPreviousPage}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
-                      Previous
+                      {invMsg.previousPage}
                     </Button>
                     <Button
                       type="button"
@@ -757,7 +851,7 @@ export default function InvoicesPage() {
                       disabled={!invoicesMeta.hasNextPage}
                       onClick={() => setPage((p) => p + 1)}
                     >
-                      Next
+                      {invMsg.nextPage}
                     </Button>
                   </div>
                 </div>
@@ -771,8 +865,8 @@ export default function InvoicesPage() {
       <SlideOverDrawer
         open={showDraftDrawer}
         onClose={() => setShowDraftDrawer(false)}
-        title="Create Draft Invoice"
-        description="Reserve a draft invoice with flexible unit pricing before inventory finalization."
+        title={invMsg.draftDrawerTitle}
+        description={invMsg.draftDrawerDesc}
         testId="invoices-create-draft-drawer"
         size="lg"
         footer={
@@ -785,7 +879,7 @@ export default function InvoicesPage() {
               form="invoices-create-draft-form"
               disabled={createDraftMutation.isPending}
             >
-              {createDraftMutation.isPending ? "Saving..." : "Save Draft Invoice"}
+              {createDraftMutation.isPending ? invMsg.savingDraft : invMsg.saveDraftButton}
             </Button>
           </div>
         }
@@ -801,7 +895,7 @@ export default function InvoicesPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {showBranchSelector ? (
               <div className="space-y-1.5">
-                <Label htmlFor="draft-inv-branch">Branch</Label>
+                <Label htmlFor="draft-inv-branch">{t.table.branch}</Label>
                 <Select
                   id="draft-inv-branch"
                   value={effectiveBranchId}
@@ -816,7 +910,7 @@ export default function InvoicesPage() {
               </div>
             ) : null}
             <div className={showBranchSelector ? "space-y-1.5" : "space-y-1.5 sm:col-span-2"}>
-              <Label htmlFor="draft-inv-customer">Customer</Label>
+              <Label htmlFor="draft-inv-customer">{t.table.customer}</Label>
               <Select
                 id="draft-inv-customer"
                 value={effectiveCustomerId}
@@ -830,127 +924,216 @@ export default function InvoicesPage() {
               </Select>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="draft-inv-notes">Notes (optional)</Label>
+              {feedbackError ? (
+                <Alert variant="destructive" className="mb-2">
+                  <AlertTitle>{invMsg.draftErrorTitle}</AlertTitle>
+                  <AlertDescription>{feedbackError}</AlertDescription>
+                </Alert>
+              ) : null}
+              <Label htmlFor="draft-inv-notes">{invMsg.notesOptionalLabel}</Label>
               <Input
                 id="draft-inv-notes"
                 value={draftNotes}
                 onChange={(event) => setDraftNotes(event.target.value)}
-                placeholder="B2B credit quotation / project ref..."
+                placeholder={invMsg.notesPlaceholder}
               />
             </div>
           </div>
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
-                Line Items
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                {invMsg.lineItemsLabel}
               </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() =>
+                onClick={() => {
+                  const defaultProd = products[0];
+                  const defaultSale = resolveDefaultSaleUnit(defaultProd, currencyScale);
                   setDraftLines((prev) => [
                     ...prev,
                     {
                       key: generateSafeUuid(),
-                      productId: products[0]?.id ?? "",
-                      unitId: products[0]?.baseUnitId ?? "",
+                      productId: defaultProd?.id ?? "",
+                      unitId: defaultSale.unitId,
                       quantity: "1",
-                      actualUnitPrice: products[0]?.defaultSellingPrice ?? "",
+                      actualUnitPrice: defaultSale.unitPrice,
                     },
-                  ])
-                }
+                  ]);
+                }}
               >
                 + {t.actions.addLine}
               </Button>
             </div>
 
-            {draftLines.map((line, idx) => (
-              <div
-                key={line.key}
-                className="erp-surface-subtle grid gap-2 rounded-[var(--radius-md)] p-2.5 sm:grid-cols-12"
-              >
-                <div className="space-y-1 sm:col-span-5">
-                  <Label htmlFor={`draft-prod-${line.key}`}>Product #{idx + 1}</Label>
-                  <Select
-                    id={`draft-prod-${line.key}`}
-                    value={line.productId || products[0]?.id || ""}
-                    onChange={(event) => {
-                      const prod = productMap.get(event.target.value);
-                      setDraftLines((prev) =>
-                        prev.map((row) =>
-                          row.key === line.key
-                            ? {
-                                ...row,
-                                productId: event.target.value,
-                                unitId: prod?.baseUnitId ?? "",
-                                actualUnitPrice: prod?.defaultSellingPrice ?? "",
-                              }
-                            : row,
-                        ),
-                      );
-                    }}
-                  >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
+            {draftLines.map((line, idx) => {
+              const selectedProdId = line.productId || products[0]?.id || "";
+              const selectedProd = productMap.get(selectedProdId);
+              const defaultSale = resolveDefaultSaleUnit(selectedProd, currencyScale);
+              const activeUnitId =
+                line.unitId || defaultSale.unitId || selectedProd?.baseUnitId || "";
+              const unitOptions: Array<{
+                readonly unitId: string;
+                readonly label: string;
+              }> = [];
+              if (selectedProd) {
+                unitOptions.push({
+                  unitId: selectedProd.baseUnitId,
+                  label: `${selectedProd.baseUnitCode} (1x)`,
+                });
+                for (const conv of selectedProd.unitConversions ?? []) {
+                  if (conv.unitId !== selectedProd.baseUnitId) {
+                    unitOptions.push({
+                      unitId: conv.unitId,
+                      label: `${conv.unitCode} (${formatBaseQuantity(conv.factorToBase)} ${selectedProd.baseUnitCode})`,
+                    });
+                  }
+                }
+              }
 
-                <div className="space-y-1 sm:col-span-3">
-                  <Label htmlFor={`draft-qty-${line.key}`}>Qty #{idx + 1}</Label>
-                  <Input
-                    id={`draft-qty-${line.key}`}
-                    value={line.quantity}
-                    onChange={(event) =>
-                      setDraftLines((prev) =>
-                        prev.map((row) =>
-                          row.key === line.key ? { ...row, quantity: event.target.value } : row,
-                        ),
-                      )
-                    }
-                    className="font-mono tabular-nums"
-                  />
-                </div>
-
-                <div className="space-y-1 sm:col-span-4">
-                  <Label htmlFor={`draft-price-${line.key}`}>Unit price ({currency})</Label>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      id={`draft-price-${line.key}`}
-                      value={line.actualUnitPrice}
-                      onChange={(event) =>
+              return (
+                <div
+                  key={line.key}
+                  className="erp-surface-subtle grid gap-2 rounded-[var(--radius-md)] p-2.5 sm:grid-cols-12"
+                >
+                  <div className="space-y-1 sm:col-span-5">
+                    <Label htmlFor={`draft-prod-${line.key}`}>
+                      {formatMessage(invMsg.productLineLabel, { index: idx + 1 })}
+                    </Label>
+                    <Select
+                      id={`draft-prod-${line.key}`}
+                      value={selectedProdId}
+                      onChange={(event) => {
+                        const prod = productMap.get(event.target.value);
+                        const nextDefaultSale = resolveDefaultSaleUnit(prod, currencyScale);
                         setDraftLines((prev) =>
                           prev.map((row) =>
                             row.key === line.key
-                              ? { ...row, actualUnitPrice: event.target.value }
+                              ? {
+                                  ...row,
+                                  productId: event.target.value,
+                                  unitId: nextDefaultSale.unitId,
+                                  actualUnitPrice: nextDefaultSale.unitPrice,
+                                }
                               : row,
+                          ),
+                        );
+                      }}
+                    >
+                      {products.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label htmlFor={`draft-uom-${line.key}`}>{invMsg.unitLineLabel}</Label>
+                    <Select
+                      id={`draft-uom-${line.key}`}
+                      data-testid={`draft-uom-select-${idx}`}
+                      value={activeUnitId}
+                      disabled={unitOptions.length === 0}
+                      onChange={(event) => {
+                        const nextUnitId = event.target.value;
+                        const nextPrice = resolveProductUnitPrice(
+                          selectedProd,
+                          nextUnitId,
+                          currencyScale,
+                        );
+                        setDraftLines((prev) =>
+                          prev.map((row) =>
+                            row.key === line.key
+                              ? {
+                                  ...row,
+                                  productId: selectedProdId,
+                                  unitId: nextUnitId,
+                                  actualUnitPrice: nextPrice,
+                                }
+                              : row,
+                          ),
+                        );
+                      }}
+                    >
+                      {unitOptions.map((opt) => (
+                        <option key={opt.unitId} value={opt.unitId}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label htmlFor={`draft-qty-${line.key}`}>
+                      {formatMessage(invMsg.qtyLineLabel, { index: idx + 1 })}
+                    </Label>
+                    <Input
+                      id={`draft-qty-${line.key}`}
+                      inputMode="decimal"
+                      value={line.quantity}
+                      onChange={(event) =>
+                        setDraftLines((prev) =>
+                          prev.map((row) =>
+                            row.key === line.key ? { ...row, quantity: event.target.value } : row,
                           ),
                         )
                       }
                       className="font-mono tabular-nums"
                     />
-                    {draftLines.length > 1 ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove line ${idx + 1}`}
-                        onClick={() =>
-                          setDraftLines((prev) => prev.filter((row) => row.key !== line.key))
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-3">
+                    <Label htmlFor={`draft-price-${line.key}`}>
+                      {formatMessage(invMsg.unitPriceLineLabel, { currency })}
+                    </Label>
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        id={`draft-price-${line.key}`}
+                        inputMode="decimal"
+                        value={
+                          line.actualUnitPrice ||
+                          (activeUnitId
+                            ? resolveProductUnitPrice(selectedProd, activeUnitId, currencyScale)
+                            : "")
                         }
-                        className="shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </Button>
-                    ) : null}
+                        onChange={(event) =>
+                          setDraftLines((prev) =>
+                            prev.map((row) =>
+                              row.key === line.key
+                                ? {
+                                    ...row,
+                                    productId: selectedProdId,
+                                    unitId: activeUnitId,
+                                    actualUnitPrice: event.target.value,
+                                  }
+                                : row,
+                            ),
+                          )
+                        }
+                        className="font-mono tabular-nums"
+                      />
+                      {draftLines.length > 1 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={formatMessage(invMsg.removeLineAria, { index: idx + 1 })}
+                          onClick={() =>
+                            setDraftLines((prev) => prev.filter((row) => row.key !== line.key))
+                          }
+                          className="shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </form>
       </SlideOverDrawer>
@@ -961,12 +1144,16 @@ export default function InvoicesPage() {
         onClose={() => setSelectedInvoiceId(null)}
         title={
           selectedDetail
-            ? `${selectedDetail.invoiceNumber ?? "DRAFT"} — ${selectedDetail.status}`
-            : "Invoice Inspector"
+            ? `${selectedDetail.invoiceNumber ?? localizeStatus("DRAFT")} — ${localizeStatus(selectedDetail.status)}`
+            : invMsg.inspectorFallbackTitle
         }
         description={
           selectedDetail
-            ? `${selectedDetail.customerCode} — ${selectedDetail.customerName} · Branch ${selectedDetail.branchCode}`
+            ? formatMessage(invMsg.inspectorDesc, {
+                customerCode: selectedDetail.customerCode,
+                customerName: selectedDetail.customerName,
+                branchCode: selectedDetail.branchCode,
+              })
             : undefined
         }
         testId="invoices-inspector-drawer"
@@ -974,9 +1161,28 @@ export default function InvoicesPage() {
         footer={
           selectedDetail ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="font-mono text-xs text-[var(--accent-interactive)] tabular-nums">
-                Open AR:{" "}
-                {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
+              <strong
+                className={`font-mono text-xs tabular-nums ${
+                  selectedDetail.status === "DRAFT"
+                    ? "text-[var(--text-secondary)]"
+                    : "text-[var(--accent-interactive)]"
+                }`}
+              >
+                {selectedDetail.status === "DRAFT"
+                  ? formatMessage(invMsg.draftTotalBadge, {
+                      amount: formatMoneyDisplay(
+                        selectedDetail.grandTotal,
+                        currencyScale,
+                        currency,
+                      ),
+                    })
+                  : formatMessage(invMsg.openArBadge, {
+                      amount: formatMoneyDisplay(
+                        selectedDetail.outstandingAmount,
+                        currencyScale,
+                        currency,
+                      ),
+                    })}
               </strong>
               <div className="flex flex-wrap items-center gap-2">
                 {selectedDetail.status !== "DRAFT" ? (
@@ -989,7 +1195,19 @@ export default function InvoicesPage() {
                     className="gap-1.5"
                   >
                     <Printer className="size-3.5" aria-hidden="true" />
-                    <span>Print / Reprint</span>
+                    <span>{invMsg.printReprintButton}</span>
+                  </Button>
+                ) : null}
+                {selectedDetail.status === "DRAFT" && canCreateSale ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    data-testid="invoice-discard-draft-button"
+                    disabled={discardDraftMutation.isPending || finalizeMutation.isPending}
+                    onClick={() => setDiscardDraftTarget(selectedDetail)}
+                  >
+                    {invMsg.discardDraftButton}
                   </Button>
                 ) : null}
                 {selectedDetail.status === "DRAFT" && canFinalize ? (
@@ -999,7 +1217,7 @@ export default function InvoicesPage() {
                     disabled={finalizeMutation.isPending}
                     onClick={() => finalizeMutation.mutate(selectedDetail.id)}
                   >
-                    {finalizeMutation.isPending ? "Finalizing..." : "Finalize Invoice"}
+                    {finalizeMutation.isPending ? invMsg.finalizing : invMsg.finalizeInvoiceButton}
                   </Button>
                 ) : null}
 
@@ -1013,7 +1231,7 @@ export default function InvoicesPage() {
                     variant="destructive"
                     onClick={() => setVoidTarget(selectedDetail)}
                   >
-                    Void Invoice
+                    {invMsg.voidInvoiceButton}
                   </Button>
                 ) : null}
 
@@ -1028,9 +1246,18 @@ export default function InvoicesPage() {
                       setRefundPaymentMethod("CASH");
                     }}
                   >
-                    Issue Sales Return
+                    {invMsg.issueSalesReturnButton}
                   </Button>
                 ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setSelectedInvoiceId(null)}
+                  aria-label={`${t.common.close} ${selectedDetail.invoiceNumber ?? invMsg.inspectorFallbackTitle}`}
+                >
+                  {t.common.close}
+                </Button>
               </div>
             </div>
           ) : undefined
@@ -1039,25 +1266,35 @@ export default function InvoicesPage() {
         {invoiceDetailQuery.isLoading ? (
           <TableSkeleton rows={5} columns={4} label={t.actions.loading} />
         ) : !selectedDetail ? (
-          <EmptyState title="No invoice selected." />
+          <EmptyState title={invMsg.noInvoiceSelected} />
         ) : (
           <div className="space-y-3.5 text-xs sm:text-[13px]">
+            {feedbackError ? (
+              <Alert variant="destructive">
+                <AlertTitle>{invMsg.errorAlertTitle}</AlertTitle>
+                <AlertDescription>{feedbackError}</AlertDescription>
+              </Alert>
+            ) : null}
             <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-4">
               <div className="space-y-1">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">Status</p>
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">{t.table.status}</p>
                 <StatusBadge
                   status={selectedDetail.status}
                   label={localizeStatus(selectedDetail.status)}
                 />
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">Grand Total</p>
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {invMsg.grandTotalLabel}
+                </p>
                 <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
                   {formatMoneyDisplay(selectedDetail.grandTotal, currencyScale, currency)}
                 </p>
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">Paid / Returned</p>
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {invMsg.paidReturnedLabel}
+                </p>
                 <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                   {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} /{" "}
                   {formatMoneyDisplay(selectedDetail.returnedTotal, currencyScale, currency)}
@@ -1065,7 +1302,7 @@ export default function InvoicesPage() {
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  Outstanding Balance
+                  {invMsg.outstandingBalanceLabel}
                 </p>
                 <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
                   {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
@@ -1075,20 +1312,27 @@ export default function InvoicesPage() {
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
               <span>
-                Subtotal: {formatMoneyDisplay(selectedDetail.subtotal, currencyScale, currency)}
+                {formatMessage(invMsg.subtotalSummary, {
+                  amount: formatMoneyDisplay(selectedDetail.subtotal, currencyScale, currency),
+                })}
               </span>
               <span>
-                Discount:{" "}
-                {formatMoneyDisplay(selectedDetail.discountTotal, currencyScale, currency)}
+                {formatMessage(invMsg.discountSummary, {
+                  amount: formatMoneyDisplay(selectedDetail.discountTotal, currencyScale, currency),
+                })}
               </span>
               <span>
-                Tax: {formatMoneyDisplay(selectedDetail.taxTotal, currencyScale, currency)}
+                {formatMessage(invMsg.taxSummary, {
+                  amount: formatMoneyDisplay(selectedDetail.taxTotal, currencyScale, currency),
+                })}
               </span>
             </div>
 
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
-                Line Items ({selectedDetail.items.length})
+              <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                {formatMessage(invMsg.lineItemsCountHeading, {
+                  count: selectedDetail.items.length,
+                })}
               </h3>
               <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
                 {selectedDetail.items.map((item) => (
@@ -1104,8 +1348,9 @@ export default function InvoicesPage() {
                           unitCode={item.unitCode}
                         />{" "}
                         @ {formatMoneyDisplay(item.actualUnitPrice, currencyScale, currency)}{" "}
-                        (Catalog:{" "}
-                        {formatMoneyDisplay(item.catalogUnitPrice, currencyScale, currency)})
+                        {formatMessage(invMsg.catalogPriceInline, {
+                          price: formatMoneyDisplay(item.catalogUnitPrice, currencyScale, currency),
+                        })}
                       </p>
                     </div>
                     <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
@@ -1118,8 +1363,8 @@ export default function InvoicesPage() {
 
             {selectedDetail.returns.length > 0 ? (
               <div>
-                <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase dark:text-[var(--text-muted)]">
-                  Sales Returns
+                <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                  {invMsg.salesReturnsHeading}
                 </h3>
                 <ul className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-2.5 text-xs">
                   {selectedDetail.returns.map((ret) => (
@@ -1139,25 +1384,74 @@ export default function InvoicesPage() {
         )}
       </SlideOverDrawer>
 
+      {/* Discard Draft Invoice Modal */}
+      <ModalDialog
+        open={Boolean(discardDraftTarget)}
+        onClose={() => {
+          if (!discardDraftMutation.isPending) {
+            setDiscardDraftTarget(null);
+          }
+        }}
+        title={invMsg.discardDraftModalTitle}
+        description={invMsg.discardDraftModalDesc}
+        testId="discard-draft-invoice-modal"
+      >
+        <div className="space-y-4">
+          {feedbackError ? (
+            <Alert variant="destructive">
+              <AlertTitle>{invMsg.errorAlertTitle}</AlertTitle>
+              <AlertDescription>{feedbackError}</AlertDescription>
+            </Alert>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={discardDraftMutation.isPending}
+              onClick={() => setDiscardDraftTarget(null)}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              data-testid="confirm-discard-draft-button"
+              disabled={discardDraftMutation.isPending || !discardDraftTarget}
+              onClick={() => {
+                if (discardDraftTarget) {
+                  discardDraftMutation.mutate(discardDraftTarget.id);
+                }
+              }}
+            >
+              {discardDraftMutation.isPending ? invMsg.discardingDraft : invMsg.discardDraftButton}
+            </Button>
+          </div>
+        </div>
+      </ModalDialog>
+
       {/* Void Invoice Modal */}
       <ModalDialog
         open={Boolean(voidTarget)}
         onClose={() => setVoidTarget(null)}
-        title={`Void Invoice ${voidTarget?.invoiceNumber ?? ""}`}
-        description={
-          canVoid
-            ? "Voiding reverses immutable inventory movements and requires a reason."
-            : "Voiding requires a reason and Manager POS PIN authorization."
-        }
+        title={formatMessage(invMsg.voidModalTitle, {
+          invoiceNumber: voidTarget?.invoiceNumber ?? "",
+        })}
+        description={canVoid ? invMsg.voidModalDescAdmin : invMsg.voidModalDescApproval}
       >
         <form className="space-y-4" onSubmit={(event) => void handleVoidSubmit(event)}>
+          {feedbackError ? (
+            <Alert variant="destructive">
+              <AlertTitle>{invMsg.voidFailedTitle}</AlertTitle>
+              <AlertDescription>{feedbackError}</AlertDescription>
+            </Alert>
+          ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="void-inv-reason">Void reason</Label>
+            <Label htmlFor="void-inv-reason">{invMsg.voidReasonLabel}</Label>
             <Input
               id="void-inv-reason"
               value={voidReason}
               onChange={(event) => setVoidReason(event.target.value)}
-              placeholder="Customer cancelled order before dispatch"
+              placeholder={invMsg.voidReasonPlaceholder}
               required
               minLength={3}
             />
@@ -1168,10 +1462,10 @@ export default function InvoicesPage() {
             </Button>
             <Button type="submit" variant="destructive" disabled={voidMutation.isPending}>
               {voidMutation.isPending
-                ? "Voiding..."
+                ? invMsg.voiding
                 : canVoid
-                  ? "Confirm Void"
-                  : "Authorize & Void"}
+                  ? invMsg.confirmVoidButton
+                  : invMsg.authorizeVoidButton}
             </Button>
           </div>
         </form>
@@ -1181,11 +1475,19 @@ export default function InvoicesPage() {
       <ModalDialog
         open={Boolean(returnTarget)}
         onClose={() => setReturnTarget(null)}
-        title={`Issue Sales Return — ${returnTarget?.invoiceNumber ?? ""}`}
-        description="Restock returned quantities and apply CREDIT_NOTE or CASH_REFUND settlement."
+        title={formatMessage(invMsg.returnModalTitle, {
+          invoiceNumber: returnTarget?.invoiceNumber ?? "",
+        })}
+        description={invMsg.returnModalDesc}
       >
         {returnTarget ? (
           <form className="space-y-4" onSubmit={(event) => void handleReturnSubmit(event)}>
+            {feedbackError ? (
+              <Alert variant="destructive">
+                <AlertTitle>{invMsg.returnFailedTitle}</AlertTitle>
+                <AlertDescription>{feedbackError}</AlertDescription>
+              </Alert>
+            ) : null}
             <div className="space-y-2">
               {returnTarget.items.map((item) => (
                 <div
@@ -1197,7 +1499,7 @@ export default function InvoicesPage() {
                       {item.descriptionSnapshot}
                     </p>
                     <p className="font-mono text-xs text-[var(--text-muted)]">
-                      Sold:{" "}
+                      {invMsg.soldLabel}{" "}
                       <QuantityDisplay
                         value={item.quantity}
                         scale={quantityScale}
@@ -1207,7 +1509,7 @@ export default function InvoicesPage() {
                   </div>
                   <div className="w-36 space-y-1">
                     <Label htmlFor={`ret-qty-${item.id}`} className="text-xs">
-                      Return qty ({item.unitCode})
+                      {formatMessage(invMsg.returnQtyLabel, { unitCode: item.unitCode })}
                     </Label>
                     <Input
                       id={`ret-qty-${item.id}`}
@@ -1227,7 +1529,7 @@ export default function InvoicesPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="ret-settlement">Settlement type</Label>
+              <Label htmlFor="ret-settlement">{invMsg.settlementTypeLabel}</Label>
               <Select
                 id="ret-settlement"
                 value={returnSettlementType}
@@ -1235,14 +1537,14 @@ export default function InvoicesPage() {
                   setReturnSettlementType(event.target.value as "CREDIT_NOTE" | "CASH_REFUND")
                 }
               >
-                <option value="CREDIT_NOTE">Issue Store Credit Note (CREDIT_NOTE)</option>
-                <option value="CASH_REFUND">Cash / Wallet Refund (CASH_REFUND)</option>
+                <option value="CREDIT_NOTE">{invMsg.settlementCreditNote}</option>
+                <option value="CASH_REFUND">{invMsg.settlementCashRefund}</option>
               </Select>
             </div>
 
             {returnSettlementType === "CASH_REFUND" ? (
               <div className="space-y-1.5">
-                <Label htmlFor="ret-refund-method">Refund payment method</Label>
+                <Label htmlFor="ret-refund-method">{invMsg.refundMethodLabel}</Label>
                 <Select
                   id="ret-refund-method"
                   value={refundPaymentMethod}
@@ -1257,20 +1559,18 @@ export default function InvoicesPage() {
                   <option value="OTHER">{localizeStatus("OTHER")}</option>
                 </Select>
                 {refundPaymentMethod === "CASH" ? (
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    Cash refund requires an open cashier session and is deducted from your drawer.
-                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)]">{invMsg.cashRefundHint}</p>
                 ) : null}
               </div>
             ) : null}
 
             <div className="space-y-1.5">
-              <Label htmlFor="ret-reason">Return reason</Label>
+              <Label htmlFor="ret-reason">{invMsg.returnReasonLabel}</Label>
               <Input
                 id="ret-reason"
                 value={returnReason}
                 onChange={(event) => setReturnReason(event.target.value)}
-                placeholder="Damaged in transit"
+                placeholder={invMsg.returnReasonPlaceholder}
                 required
                 minLength={3}
               />
@@ -1282,10 +1582,10 @@ export default function InvoicesPage() {
               </Button>
               <Button type="submit" disabled={createReturnMutation.isPending}>
                 {createReturnMutation.isPending
-                  ? "Recording Return..."
+                  ? invMsg.recordingReturn
                   : canVoid
-                    ? "Submit Sales Return"
-                    : "Authorize & Submit Return"}
+                    ? invMsg.submitReturnButton
+                    : invMsg.authorizeReturnButton}
               </Button>
             </div>
           </form>
@@ -1300,7 +1600,9 @@ export default function InvoicesPage() {
           action="SALE_VOID"
           branchId={voidTarget.branchId}
           binding={{ invoiceId: voidTarget.id }}
-          description={`Authorize voiding invoice ${voidTarget.invoiceNumber ?? voidTarget.id}.`}
+          description={formatMessage(invMsg.voidApprovalDesc, {
+            invoiceNumber: voidTarget.invoiceNumber ?? voidTarget.id,
+          })}
           defaultReason={voidReason}
           onApproved={(approval) => {
             voidMutation.mutate(approval.approvalToken);
@@ -1318,7 +1620,9 @@ export default function InvoicesPage() {
             invoiceId: returnApprovalState.invoiceId,
             itemsHash: returnApprovalState.itemsHash,
           }}
-          description={`Authorize sales return for invoice ${returnTarget?.invoiceNumber ?? returnApprovalState.invoiceId}.`}
+          description={formatMessage(invMsg.returnApprovalDesc, {
+            invoiceNumber: returnTarget?.invoiceNumber ?? returnApprovalState.invoiceId,
+          })}
           defaultReason={returnReason}
           onApproved={(approval) => {
             const approvedItems = returnApprovalState.items;

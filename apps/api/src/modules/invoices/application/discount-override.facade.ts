@@ -122,6 +122,7 @@ export class DiscountOverrideFacade {
         };
       }),
       tenantDefaultTaxRate: context.tenantDefaultTaxRate,
+      currencyScale: context.currencyScale,
       invoiceDiscount: input.invoiceDiscount,
       callerMaxDiscountPercent: callerAuthz.maxDiscountPercent,
     });

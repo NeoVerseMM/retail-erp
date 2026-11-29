@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatDisplayDateTime } from "@/lib/date-format";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -67,7 +69,8 @@ function buildAuditFieldDiffs(
 
 export default function AdminAuditLogsPage() {
   const { hasPermission } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const m = t.modules.auditLogs;
   const canReadAuditLogs = hasPermission("audit_logs.read");
 
   // Draft vs applied filters so partial UUIDs don't fail DTO validation mid-typing
@@ -103,7 +106,7 @@ export default function AdminAuditLogsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load audit logs."));
+        throw new Error(extractApiErrorMessage(error, m.loadError));
       }
       return data;
     },
@@ -113,7 +116,7 @@ export default function AdminAuditLogsPage() {
     e.preventDefault();
     const trimmedId = draftEntityId.trim();
     if (trimmedId && !UUID_REGEX.test(trimmedId)) {
-      setFilterError("Entity ID filter must be a valid UUID or left blank.");
+      setFilterError(m.invalidEntityUuid);
       return;
     }
     setFilterError(null);
@@ -137,7 +140,7 @@ export default function AdminAuditLogsPage() {
   function handlePresetSelect(preset: string): void {
     const trimmedId = draftEntityId.trim();
     if (trimmedId && !UUID_REGEX.test(trimmedId)) {
-      setFilterError("Entity ID filter must be a valid UUID or left blank.");
+      setFilterError(m.invalidEntityUuid);
       return;
     }
     setFilterError(null);
@@ -195,13 +198,16 @@ export default function AdminAuditLogsPage() {
                   data-active={appliedFilters.entityType === preset ? "true" : "false"}
                   className="erp-chip"
                 >
-                  {preset || "All Events"}
+                  {preset || m.allEventsChip}
                 </button>
               ))}
             </div>
             {meta ? (
               <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                {meta.totalItems} matching event{meta.totalItems === 1 ? "" : "s"}
+                {formatMessage(
+                  meta.totalItems === 1 ? m.matchingEventsSingular : m.matchingEventsPlural,
+                  { count: meta.totalItems },
+                )}
               </span>
             ) : null}
           </div>
@@ -209,28 +215,28 @@ export default function AdminAuditLogsPage() {
           <form onSubmit={handleApplyFilters} className="space-y-2.5">
             <div className="grid gap-3 md:grid-cols-12 md:items-end">
               <div className="space-y-1.5 md:col-span-3">
-                <Label htmlFor="audit-entity-type">Entity Type</Label>
+                <Label htmlFor="audit-entity-type">{m.entityTypeLabel}</Label>
                 <Input
                   id="audit-entity-type"
-                  placeholder="e.g. EXPENSE, SETTING, INVOICE"
+                  placeholder={m.entityTypePlaceholder}
                   value={draftEntityType}
                   onChange={(e) => setDraftEntityType(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5 md:col-span-4">
-                <Label htmlFor="audit-action">Action</Label>
+                <Label htmlFor="audit-action">{m.actionLabel}</Label>
                 <Input
                   id="audit-action"
-                  placeholder="e.g. EXPENSE_CREATED, SETTING_UPDATED"
+                  placeholder={m.actionPlaceholder}
                   value={draftAction}
                   onChange={(e) => setDraftAction(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5 md:col-span-3">
-                <Label htmlFor="audit-entity-id">Entity UUID (optional)</Label>
+                <Label htmlFor="audit-entity-id">{m.entityUuidLabel}</Label>
                 <Input
                   id="audit-entity-id"
-                  placeholder="Exact UUID"
+                  placeholder={m.entityUuidPlaceholder}
                   value={draftEntityId}
                   onChange={(e) => setDraftEntityId(e.target.value)}
                 />
@@ -238,10 +244,10 @@ export default function AdminAuditLogsPage() {
               <div className="flex flex-wrap gap-2 md:col-span-2 md:justify-end">
                 <Button type="submit" size="sm" className="gap-1.5">
                   <Search className="size-3.5" aria-hidden="true" />
-                  <span>Apply Filters</span>
+                  <span>{m.applyFiltersButton}</span>
                 </Button>
                 <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
-                  Reset
+                  {t.actions.reset}
                 </Button>
               </div>
             </div>
@@ -260,7 +266,7 @@ export default function AdminAuditLogsPage() {
 
       {auditQuery.isError ? (
         <Alert variant="destructive">
-          <AlertTitle>Audit logs unavailable</AlertTitle>
+          <AlertTitle>{m.unavailableTitle}</AlertTitle>
           <AlertDescription>{auditQuery.error.message}</AlertDescription>
         </Alert>
       ) : null}
@@ -268,35 +274,30 @@ export default function AdminAuditLogsPage() {
       <Card variant="worklist">
         <CardHeader className="pb-2.5">
           <div>
-            <CardTitle id="audit-logs-heading">Audit Events</CardTitle>
-            <CardDescription>
-              Database triggers enforce append-only immutability on every tenant audit log entry.
-            </CardDescription>
+            <CardTitle id="audit-logs-heading">{m.eventsCardTitle}</CardTitle>
+            <CardDescription>{m.eventsCardDesc}</CardDescription>
           </div>
         </CardHeader>
         <CardContent className="p-0">
           {auditQuery.isLoading ? (
             <div className="p-4">
-              <TableSkeleton rows={6} columns={6} label="Loading audit events..." />
+              <TableSkeleton rows={6} columns={6} label={m.loadingLabel} />
             </div>
           ) : rows.length === 0 ? (
             <div className="p-6">
-              <EmptyState
-                title="No audit events found"
-                description="No audit log entries match the selected filter."
-              />
+              <EmptyState title={m.emptyTitle} description={m.emptyDesc} />
             </div>
           ) : (
             <ResponsiveTableWrapper headingId="audit-logs-heading" className="erp-table-flush">
               <table className="responsive-table dashboard-compact-table">
                 <thead>
-                  <tr className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                    <th className="min-w-[160px] px-3 py-2">Timestamp</th>
-                    <th className="px-3 py-2">Action</th>
-                    <th className="min-w-[160px] px-3 py-2">Entity</th>
-                    <th className="px-3 py-2">Actor</th>
-                    <th className="px-3 py-2">Request ID</th>
-                    <th className="px-3 py-2">Diff</th>
+                  <tr className="text-xs text-[var(--text-muted)]">
+                    <th className="min-w-[160px] px-3 py-2">{m.colTimestamp}</th>
+                    <th className="px-3 py-2">{m.colAction}</th>
+                    <th className="min-w-[160px] px-3 py-2">{m.colEntity}</th>
+                    <th className="px-3 py-2">{m.colActor}</th>
+                    <th className="px-3 py-2">{m.colRequestId}</th>
+                    <th className="px-3 py-2">{m.colDiff}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -305,7 +306,7 @@ export default function AdminAuditLogsPage() {
                     return (
                       <tr key={entry.id} className="align-top">
                         <td className="px-3 py-2 text-xs text-[var(--text-secondary)] tabular-nums">
-                          {new Date(entry.createdAt).toLocaleString()}
+                          {formatDisplayDateTime(entry.createdAt, locale)}
                         </td>
                         <td className="px-3 py-2 font-mono text-xs font-medium text-[var(--text-primary)]">
                           <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5">
@@ -342,7 +343,7 @@ export default function AdminAuditLogsPage() {
                             className="gap-1.5"
                           >
                             <FileDiff className="size-3.5" aria-hidden="true" />
-                            <span>Inspect Diff</span>
+                            <span>{m.inspectDiffButton}</span>
                           </Button>
                         </td>
                       </tr>
@@ -356,7 +357,11 @@ export default function AdminAuditLogsPage() {
           {meta && meta.totalPages > 1 ? (
             <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)]">
               <span className="tabular-nums">
-                Page {meta.page} of {meta.totalPages} ({meta.totalItems} events)
+                {formatMessage(m.paginationSummary, {
+                  page: meta.page,
+                  totalPages: meta.totalPages,
+                  totalItems: meta.totalItems,
+                })}
               </span>
               <div className="flex gap-2">
                 <Button
@@ -366,7 +371,7 @@ export default function AdminAuditLogsPage() {
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  Previous
+                  {m.previousButton}
                 </Button>
                 <Button
                   type="button"
@@ -375,7 +380,7 @@ export default function AdminAuditLogsPage() {
                   disabled={page >= meta.totalPages}
                   onClick={() => setPage((p) => p + 1)}
                 >
-                  Next
+                  {m.nextButton}
                 </Button>
               </div>
             </div>
@@ -389,7 +394,7 @@ export default function AdminAuditLogsPage() {
           setShowRawJson(false);
           setInspectedEntry(null);
         }}
-        title={inspectedEntry?.action ?? "Audit Diff"}
+        title={inspectedEntry?.action ?? m.drawerFallbackTitle}
         description={
           inspectedEntry ? `${inspectedEntry.entityType} · ${inspectedEntry.entityId}` : undefined
         }
@@ -400,33 +405,25 @@ export default function AdminAuditLogsPage() {
           <div className="space-y-4">
             <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 text-xs sm:grid-cols-2">
               <div>
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                  Timestamp
-                </p>
+                <p className="font-semibold text-[var(--text-muted)]">{m.colTimestamp}</p>
                 <p className="mt-0.5 text-[var(--text-primary)] tabular-nums">
-                  {new Date(inspectedEntry.createdAt).toLocaleString()}
+                  {formatDisplayDateTime(inspectedEntry.createdAt, locale)}
                 </p>
               </div>
               <div>
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                  Actor
-                </p>
+                <p className="font-semibold text-[var(--text-muted)]">{m.colActor}</p>
                 <p className="mt-0.5 font-mono text-[var(--text-primary)]">
                   {inspectedEntry.actorType} · {inspectedEntry.actorId}
                 </p>
               </div>
               <div>
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                  Entity
-                </p>
+                <p className="font-semibold text-[var(--text-muted)]">{m.colEntity}</p>
                 <p className="mt-0.5 font-mono break-all text-[var(--text-primary)]">
                   {inspectedEntry.entityType} ({inspectedEntry.entityId})
                 </p>
               </div>
               <div>
-                <p className="font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                  Request ID
-                </p>
+                <p className="font-semibold text-[var(--text-muted)]">{m.colRequestId}</p>
                 <p className="mt-0.5 font-mono break-all text-[var(--text-primary)]">
                   {inspectedEntry.requestId}
                 </p>
@@ -434,22 +431,22 @@ export default function AdminAuditLogsPage() {
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold tracking-wider text-[var(--text-secondary)] uppercase">
-                Field-Level Changes ({inspectedDiffs.length})
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                {formatMessage(m.fieldChangesHeading, { count: inspectedDiffs.length })}
               </h3>
               {inspectedDiffs.length === 0 ? (
                 <p className="erp-surface-subtle rounded-[var(--radius-md)] p-4 text-center text-xs text-[var(--text-muted)]">
-                  No structured field changes recorded on this event.
+                  {m.noFieldChanges}
                 </p>
               ) : (
                 <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11px] uppercase text-[var(--text-muted)]">
+                    <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11px] text-[var(--text-muted)]">
                       <tr>
-                        <th className="px-3 py-2">Field</th>
-                        <th className="px-3 py-2">Change</th>
-                        <th className="px-3 py-2">Before</th>
-                        <th className="px-3 py-2">After</th>
+                        <th className="px-3 py-2">{m.diffColField}</th>
+                        <th className="px-3 py-2">{m.diffColChange}</th>
+                        <th className="px-3 py-2">{m.diffColBefore}</th>
+                        <th className="px-3 py-2">{m.diffColAfter}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -462,6 +459,14 @@ export default function AdminAuditLogsPage() {
                               : diff.kind === "CHANGED"
                                 ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
                                 : "bg-[var(--bg-surface-muted)] text-[var(--text-muted)]";
+                        const kindLabel =
+                          diff.kind === "ADDED"
+                            ? m.diffKindAdded
+                            : diff.kind === "REMOVED"
+                              ? m.diffKindRemoved
+                              : diff.kind === "CHANGED"
+                                ? m.diffKindChanged
+                                : m.diffKindUnchanged;
                         return (
                           <tr key={diff.field} className="align-top">
                             <td className="px-3 py-2 font-mono font-medium text-[var(--text-primary)]">
@@ -471,7 +476,7 @@ export default function AdminAuditLogsPage() {
                               <span
                                 className={`inline-block rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}
                               >
-                                {diff.kind}
+                                {kindLabel}
                               </span>
                             </td>
                             <td className="px-3 py-2 font-mono break-all text-[var(--text-secondary)]">
@@ -495,13 +500,13 @@ export default function AdminAuditLogsPage() {
               onToggle={(e) => setShowRawJson(e.currentTarget.open)}
             >
               <summary className="cursor-pointer text-xs font-semibold text-[var(--text-secondary)]">
-                Raw JSON Payloads (Old Values &amp; New Values)
+                {m.rawJsonSummary}
               </summary>
               {showRawJson ? (
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   <div>
-                    <p className="mb-1 text-xs font-semibold uppercase text-[var(--text-muted)]">
-                      Old Values
+                    <p className="mb-1 text-xs font-semibold text-[var(--text-muted)]">
+                      {m.oldValuesLabel}
                     </p>
                     <pre className="erp-surface-subtle max-h-64 overflow-auto rounded-[var(--radius-control-web)] p-2 font-mono text-xs text-[var(--text-primary)]">
                       {inspectedEntry.oldValues
@@ -510,8 +515,8 @@ export default function AdminAuditLogsPage() {
                     </pre>
                   </div>
                   <div>
-                    <p className="mb-1 text-xs font-semibold uppercase text-[var(--text-muted)]">
-                      New Values
+                    <p className="mb-1 text-xs font-semibold text-[var(--text-muted)]">
+                      {m.newValuesLabel}
                     </p>
                     <pre className="erp-surface-subtle max-h-64 overflow-auto rounded-[var(--radius-control-web)] p-2 font-mono text-xs text-[var(--text-primary)]">
                       {inspectedEntry.newValues

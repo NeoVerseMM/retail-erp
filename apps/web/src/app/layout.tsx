@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Noto_Sans_Myanmar } from "next/font/google";
 import type { ReactNode } from "react";
 import { I18nProvider } from "@/i18n/i18n-provider";
 import { AuthProvider } from "@/providers/auth-provider";
@@ -6,6 +7,13 @@ import { PreferencesProvider } from "@/providers/preferences-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ToastProvider } from "@/providers/toast-provider";
 import "./globals.css";
+
+const notoSansMyanmar = Noto_Sans_Myanmar({
+  subsets: ["myanmar"],
+  display: "swap",
+  variable: "--font-noto-sans-myanmar",
+  adjustFontFallback: false,
+});
 
 export const metadata: Metadata = {
   title: "Duwun Star Shop ERP — Electrical & Electronics Retail & Wholesale",
@@ -22,7 +30,13 @@ interface RootLayoutProps {
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en" data-locale="EN" data-density="COMFORTABLE" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-locale="EN"
+      data-density="COMFORTABLE"
+      className={notoSansMyanmar.variable}
+      suppressHydrationWarning
+    >
       <body className="min-h-screen antialiased" suppressHydrationWarning>
         <QueryProvider>
           <AuthProvider>

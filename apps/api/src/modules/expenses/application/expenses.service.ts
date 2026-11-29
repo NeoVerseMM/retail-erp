@@ -432,6 +432,7 @@ export class ExpensesService {
               ? (
                   await this.cashFacade.resolveCashContextInCurrentTx(principal, input.branchId, {
                     mustBeInDrawer: false,
+                    occurredAt: incurredAt,
                   })
                 ).cashierSessionId
               : null;
@@ -533,13 +534,40 @@ export class ExpensesService {
             );
           }
 
+          if (locked.cashierSessionId) {
+            const sessionStillOpen = await this.cashFacade.isSessionOpenInCurrentTx(
+              principal.tenantId,
+              locked.cashierSessionId,
+            );
+            if (!sessionStillOpen) {
+              throw new ConflictDomainError(
+                "Cannot void a drawer-funded cash expense after its cashier session has closed.",
+                "CASHIER_SESSION_ALREADY_CLOSED",
+              );
+            }
+          }
+
+          const voidedAt = new Date();
           const voided = await this.expenseRepo.voidExpense({
             tenantId: principal.tenantId,
             id: locked.id,
-            voidedAt: new Date(),
+            voidedAt,
             voidedById: principal.actorId,
             voidReason: reason,
           });
+
+          if (locked.cashierSessionId) {
+            await this.cashFacade.postCashMovementInCurrentTx(principal, {
+              cashierSessionId: locked.cashierSessionId,
+              branchId: locked.branchId,
+              movementType: "OTHER_CASH_IN",
+              amount: locked.amount,
+              sourceType: "EXPENSE_VOID",
+              sourceId: voided.id,
+              occurredAt: voidedAt,
+              reason: `Voided expense ${locked.expenseNumber}: ${reason}`,
+            });
+          }
 
           await this.auditLogs.recordInCurrentTx({
             tenantId: principal.tenantId,

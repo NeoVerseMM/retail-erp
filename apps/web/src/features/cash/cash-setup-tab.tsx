@@ -14,9 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
+import { formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import {
   clearBoundTerminal,
@@ -36,9 +38,11 @@ type RegisterPosTerminalResponseDto = components["schemas"]["RegisterPosTerminal
 export function CashSetupTab() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, localizeStatus } = useI18n();
+  const { t, locale, localizeStatus } = useI18n();
   const { pushToast } = useToast();
   const c = t.cash;
+  const cm = t.modules.cash;
+  const sm = cm.setup;
 
   const canManageCashSettings = hasPermission("cash.settings.manage");
   const canManageTerminals = hasPermission("pos.terminals.manage");
@@ -71,6 +75,7 @@ export function CashSetupTab() {
   const [copiedToken, setCopiedToken] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<PosTerminalDto | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
+  const [revokeError, setRevokeError] = useState<string | null>(null);
 
   const branchesQuery = useQuery({
     queryKey: ["branches-options"],
@@ -80,7 +85,7 @@ export function CashSetupTab() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+        throw new Error(extractApiErrorMessage(error, cm.loadBranchesError));
       }
       return data.data;
     },
@@ -94,7 +99,7 @@ export function CashSetupTab() {
         params: { query: { includeInactive: true } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load cash drawers."));
+        throw new Error(extractApiErrorMessage(error, cm.openDialog.loadDrawersError));
       }
       return data;
     },
@@ -108,7 +113,7 @@ export function CashSetupTab() {
         params: { query: { includeRevoked: true } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load counter terminals."));
+        throw new Error(extractApiErrorMessage(error, sm.loadTerminalsError));
       }
       return data;
     },
@@ -131,7 +136,7 @@ export function CashSetupTab() {
   const createDrawerMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveDrawerBranchId) {
-        throw new Error("Branch is required.");
+        throw new Error(cm.openDialog.branchRequiredError);
       }
       const parsedFloat = parseSimpleCashInput(
         drawerDefaultFloat || "0",
@@ -139,7 +144,7 @@ export function CashSetupTab() {
         c.defaultOpeningFloatLabel,
       );
       if (!parsedFloat.valid || parsedFloat.normalized === null) {
-        throw new Error(parsedFloat.error ?? "Invalid default opening float.");
+        throw new Error(parsedFloat.error ?? sm.invalidDefaultFloatError);
       }
       const { data, error } = await apiClient.POST("/api/v1/cash/drawers", {
         body: {
@@ -150,7 +155,7 @@ export function CashSetupTab() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to create cash drawer."));
+        throw new Error(extractApiErrorMessage(error, sm.createDrawerError));
       }
       return data;
     },
@@ -159,11 +164,14 @@ export function CashSetupTab() {
       setDrawerName("");
       setDrawerDefaultFloat("0");
       setDrawerError(null);
-      pushToast({ title: `Created cash drawer ${created.code}.`, variant: "success" });
+      pushToast({
+        title: formatMessage(sm.toastCreatedDrawer, { code: created.code }),
+        variant: "success",
+      });
       void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
     },
     onError: (err) => {
-      setDrawerError(err instanceof Error ? err.message : "Failed to create drawer.");
+      setDrawerError(err instanceof Error ? err.message : sm.createDrawerError);
     },
   });
 
@@ -175,14 +183,14 @@ export function CashSetupTab() {
         c.defaultOpeningFloatLabel,
       );
       if (!parsed.valid || parsed.normalized === null) {
-        throw new Error(parsed.error ?? "Invalid default opening float.");
+        throw new Error(parsed.error ?? sm.invalidDefaultFloatError);
       }
       const { data, error } = await apiClient.PATCH("/api/v1/cash/drawers/{id}", {
         params: { path: { id: input.id } },
         body: { defaultOpeningFloat: parsed.normalized },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to update default opening float."));
+        throw new Error(extractApiErrorMessage(error, sm.updateDrawerFloatError));
       }
       return data;
     },
@@ -194,14 +202,14 @@ export function CashSetupTab() {
         return next;
       });
       pushToast({
-        title: `Updated default opening float for ${updated.code}.`,
+        title: formatMessage(sm.toastUpdatedDrawerFloat, { code: updated.code }),
         variant: "success",
       });
       void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
       void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
     },
     onError: (err) => {
-      setDrawerError(err instanceof Error ? err.message : "Failed to update drawer float.");
+      setDrawerError(err instanceof Error ? err.message : sm.updateDrawerFloatError);
     },
   });
 
@@ -212,19 +220,23 @@ export function CashSetupTab() {
         body: { isActive: input.isActive },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to update cash drawer."));
+        throw new Error(extractApiErrorMessage(error, sm.updateDrawerError));
       }
       return data;
     },
     onSuccess: () => {
+      setDrawerError(null);
       void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
+    },
+    onError: (err) => {
+      setDrawerError(err instanceof Error ? err.message : sm.updateDrawerError);
     },
   });
 
   const registerTerminalMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveTermBranchId || !effectiveTermDrawerId) {
-        throw new Error("Select an active branch and cash drawer first.");
+        throw new Error(sm.selectBranchDrawerError);
       }
       const { data, error } = await apiClient.POST("/api/v1/pos/terminals", {
         body: {
@@ -234,7 +246,7 @@ export function CashSetupTab() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to register counter terminal."));
+        throw new Error(extractApiErrorMessage(error, sm.registerTerminalError));
       }
       return data;
     },
@@ -243,25 +255,28 @@ export function CashSetupTab() {
       setTermError(null);
       setCopiedToken(false);
       setIssuedCredential(res);
-      pushToast({ title: `Registered terminal "${res.terminal.name}".`, variant: "success" });
+      pushToast({
+        title: formatMessage(sm.toastRegisteredTerminal, { name: res.terminal.name }),
+        variant: "success",
+      });
       void queryClient.invalidateQueries({ queryKey: ["pos-terminals"] });
     },
     onError: (err) => {
-      setTermError(err instanceof Error ? err.message : "Failed to register terminal.");
+      setTermError(err instanceof Error ? err.message : sm.registerTerminalError);
     },
   });
 
   const revokeTerminalMutation = useMutation({
     mutationFn: async () => {
       if (!revokeTarget) {
-        throw new Error("No terminal selected.");
+        throw new Error(sm.noTerminalSelectedError);
       }
       const { data, error } = await apiClient.POST("/api/v1/pos/terminals/{id}/revoke", {
         params: { path: { id: revokeTarget.id } },
         body: { reason: revokeReason.trim() },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to revoke terminal."));
+        throw new Error(extractApiErrorMessage(error, sm.revokeTerminalError));
       }
       return data;
     },
@@ -271,11 +286,15 @@ export function CashSetupTab() {
       }
       setRevokeTarget(null);
       setRevokeReason("");
-      pushToast({ title: `Revoked terminal "${revoked.name}".`, variant: "info" });
+      setRevokeError(null);
+      pushToast({
+        title: formatMessage(sm.toastRevokedTerminal, { name: revoked.name }),
+        variant: "info",
+      });
       void queryClient.invalidateQueries({ queryKey: ["pos-terminals"] });
     },
     onError: (err) => {
-      setTermError(err instanceof Error ? err.message : "Failed to revoke terminal.");
+      setRevokeError(err instanceof Error ? err.message : sm.revokeTerminalError);
     },
   });
 
@@ -298,16 +317,13 @@ export function CashSetupTab() {
           {/* Cash Drawers Card */}
           <Card className="lg:col-span-12">
             <CardHeader>
-              <CardTitle className="text-base">Cash Drawers &amp; Default Opening Float</CardTitle>
-              <CardDescription>
-                One active cashier session is permitted per cash drawer at any time. Configure a
-                standard opening float ({currency}) per drawer for simple daily cash counts.
-              </CardDescription>
+              <CardTitle className="text-base">{sm.drawersCardTitle}</CardTitle>
+              <CardDescription>{formatMessage(sm.drawersCardDesc, { currency })}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {drawerError ? (
                 <Alert variant="destructive" role="alert">
-                  <AlertTitle>Drawer error</AlertTitle>
+                  <AlertTitle>{sm.drawerErrorTitle}</AlertTitle>
                   <AlertDescription>{drawerError}</AlertDescription>
                 </Alert>
               ) : null}
@@ -316,7 +332,7 @@ export function CashSetupTab() {
                 {branches.length > 1 ? (
                   <div className="sm:col-span-3">
                     <Label htmlFor="new-drawer-branch" className="text-[11px]">
-                      Branch
+                      {cm.branchFilterLabel}
                     </Label>
                     <Select
                       id="new-drawer-branch"
@@ -333,13 +349,13 @@ export function CashSetupTab() {
                 ) : null}
                 <div className={branches.length > 1 ? "sm:col-span-2" : "sm:col-span-3"}>
                   <Label htmlFor="new-drawer-code" className="text-[11px]">
-                    Code
+                    {sm.codeLabel}
                   </Label>
                   <Input
                     id="new-drawer-code"
                     value={drawerCode}
                     onChange={(event) => setDrawerCode(event.target.value)}
-                    placeholder="COUNTER-1"
+                    placeholder={sm.codePlaceholder}
                     minLength={2}
                     maxLength={32}
                     className="font-mono uppercase"
@@ -348,13 +364,13 @@ export function CashSetupTab() {
                 </div>
                 <div className={branches.length > 1 ? "sm:col-span-4" : "sm:col-span-5"}>
                   <Label htmlFor="new-drawer-name" className="text-[11px]">
-                    Drawer Name
+                    {sm.drawerNameLabel}
                   </Label>
                   <Input
                     id="new-drawer-name"
                     value={drawerName}
                     onChange={(event) => setDrawerName(event.target.value)}
-                    placeholder="Front Counter Drawer"
+                    placeholder={sm.drawerNamePlaceholder}
                     minLength={2}
                     maxLength={120}
                     required
@@ -369,13 +385,13 @@ export function CashSetupTab() {
                     inputMode="decimal"
                     value={drawerDefaultFloat}
                     onChange={(event) => setDrawerDefaultFloat(event.target.value)}
-                    placeholder="50000"
+                    placeholder={sm.defaultFloatPlaceholder}
                     className="font-mono tabular-nums"
                   />
                 </div>
                 <div className="flex items-end sm:col-span-12">
                   <Button type="submit" size="sm" disabled={createDrawerMutation.isPending}>
-                    {createDrawerMutation.isPending ? "Creating..." : "Create Cash Drawer"}
+                    {createDrawerMutation.isPending ? sm.creatingButton : sm.createDrawerButton}
                   </Button>
                 </div>
               </form>
@@ -463,7 +479,7 @@ export function CashSetupTab() {
                               })
                             }
                           >
-                            {drawer.isActive ? "Deactivate" : "Activate"}
+                            {drawer.isActive ? sm.deactivateButton : sm.activateButton}
                           </Button>
                         </div>
                       </div>
@@ -482,11 +498,9 @@ export function CashSetupTab() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Tablet className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-              <span>Counter POS Terminals &amp; Tablet Binding</span>
+              <span>{sm.terminalsCardTitle}</span>
             </CardTitle>
-            <CardDescription>
-              Register counter tablets so sales staff can unlock via individual 4–8 digit POS PINs.
-            </CardDescription>
+            <CardDescription>{sm.terminalsCardDesc}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Local browser binding banner */}
@@ -494,12 +508,17 @@ export function CashSetupTab() {
               <div>
                 <p className="font-semibold text-[var(--text-primary)]">
                   {boundTerminal
-                    ? `This browser is bound to: ${boundTerminal.terminalName} (${boundTerminal.domainCode})`
-                    : "This browser is not bound as a counter tablet yet."}
+                    ? formatMessage(sm.browserBoundPrefix, {
+                        terminalName: boundTerminal.terminalName,
+                        domainCode: boundTerminal.domainCode,
+                      })
+                    : sm.browserNotBound}
                 </p>
                 {boundTerminal ? (
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    Drawer: {boundTerminal.cashDrawerName} · Terminal ID:{" "}
+                    {formatMessage(sm.boundTerminalMeta, {
+                      drawerName: boundTerminal.cashDrawerName,
+                    })}{" "}
                     <span className="font-mono">{boundTerminal.terminalId}</span>
                   </p>
                 ) : null}
@@ -537,7 +556,7 @@ export function CashSetupTab() {
               <>
                 {termError ? (
                   <Alert variant="destructive" role="alert">
-                    <AlertTitle>Terminal error</AlertTitle>
+                    <AlertTitle>{sm.terminalErrorTitle}</AlertTitle>
                     <AlertDescription>{termError}</AlertDescription>
                   </Alert>
                 ) : null}
@@ -548,13 +567,13 @@ export function CashSetupTab() {
                 >
                   <div className={branches.length > 1 ? "sm:col-span-4" : "sm:col-span-5"}>
                     <Label htmlFor="term-name" className="text-xs">
-                      Terminal Name
+                      {sm.terminalNameLabel}
                     </Label>
                     <Input
                       id="term-name"
                       value={termName}
                       onChange={(event) => setTermName(event.target.value)}
-                      placeholder="Front Counter Android Tablet"
+                      placeholder={sm.terminalNamePlaceholder}
                       minLength={2}
                       maxLength={120}
                       required
@@ -563,7 +582,7 @@ export function CashSetupTab() {
                   {branches.length > 1 ? (
                     <div className="sm:col-span-3">
                       <Label htmlFor="term-branch" className="text-xs">
-                        Branch
+                        {cm.branchFilterLabel}
                       </Label>
                       <Select
                         id="term-branch"
@@ -580,7 +599,7 @@ export function CashSetupTab() {
                   ) : null}
                   <div className={branches.length > 1 ? "sm:col-span-3" : "sm:col-span-4"}>
                     <Label htmlFor="term-drawer" className="text-xs">
-                      Cash Drawer
+                      {cm.openDialog.cashDrawerLabel}
                     </Label>
                     <Select
                       id="term-drawer"
@@ -602,9 +621,16 @@ export function CashSetupTab() {
                       disabled={registerTerminalMutation.isPending || !effectiveTermDrawerId}
                       className="w-full"
                     >
-                      {registerTerminalMutation.isPending ? "Registering..." : "Register"}
+                      {registerTerminalMutation.isPending
+                        ? sm.registeringButton
+                        : sm.registerButton}
                     </Button>
                   </div>
+                  {!drawersQuery.isLoading && activeDrawersForTermBranch.length === 0 ? (
+                    <p className="text-xs text-[var(--status-warning-fg)] sm:col-span-12">
+                      {sm.noDrawerForBranchWarning}
+                    </p>
+                  ) : null}
                 </form>
 
                 {terminalsQuery.isLoading ? (
@@ -614,23 +640,23 @@ export function CashSetupTab() {
                 ) : (
                   <>
                     <h3 id="pos-terminals-heading" className="sr-only">
-                      Registered POS Terminals
+                      {sm.registeredTerminalsHeading}
                     </h3>
                     <ResponsiveTableWrapper headingId="pos-terminals-heading" mode="scroll">
                       <table className="responsive-table">
                         <thead>
                           <tr>
-                            <th>Terminal</th>
-                            <th>Drawer</th>
+                            <th>{sm.colTerminal}</th>
+                            <th>{cm.colDrawer}</th>
                             <th>{t.table.status}</th>
-                            <th>Last Seen</th>
+                            <th>{sm.colLastSeen}</th>
                             <th className="text-end">{t.table.actions}</th>
                           </tr>
                         </thead>
                         <tbody>
                           {(terminalsQuery.data ?? []).map((term) => (
                             <tr key={term.id}>
-                              <td data-label="Terminal">
+                              <td data-label={sm.colTerminal}>
                                 <div className="font-semibold text-[var(--text-primary)]">
                                   {term.name}
                                 </div>
@@ -638,7 +664,7 @@ export function CashSetupTab() {
                                   {term.id}
                                 </div>
                               </td>
-                              <td data-label="Drawer" className="text-xs">
+                              <td data-label={cm.colDrawer} className="text-xs">
                                 {term.cashDrawerCode} — {term.cashDrawerName}
                               </td>
                               <td data-label={t.table.status}>
@@ -648,12 +674,12 @@ export function CashSetupTab() {
                                 />
                               </td>
                               <td
-                                data-label="Last Seen"
+                                data-label={sm.colLastSeen}
                                 className="text-xs text-[var(--text-secondary)]"
                               >
                                 {term.lastSeenAt
-                                  ? new Date(term.lastSeenAt).toLocaleString()
-                                  : "Never"}
+                                  ? formatDisplayDateTime(term.lastSeenAt, locale)
+                                  : sm.neverSeen}
                               </td>
                               <td data-label={t.table.actions} className="text-end">
                                 {term.isActive ? (
@@ -662,11 +688,12 @@ export function CashSetupTab() {
                                     size="sm"
                                     variant="destructive"
                                     onClick={() => {
+                                      setRevokeError(null);
                                       setRevokeTarget(term);
                                       setRevokeReason("");
                                     }}
                                   >
-                                    Revoke
+                                    {sm.revokeButton}
                                   </Button>
                                 ) : (
                                   <span className="text-xs text-[var(--text-muted)]">—</span>
@@ -691,23 +718,23 @@ export function CashSetupTab() {
         onClose={() => setIssuedCredential(null)}
         closeOnBackdropClick={false}
         maxWidthClassName="max-w-lg"
-        title="Counter Terminal Registered"
-        description="Store this one-time device token safely. It will not be shown again."
+        title={sm.tokenModalTitle}
+        description={sm.tokenModalDesc}
         testId="terminal-registered-token-modal"
       >
         {issuedCredential ? (
           <div className="space-y-3 text-xs">
             <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">Domain Code</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{sm.domainCodeLabel}</p>
                 <p className="font-mono font-semibold">{issuedCredential.domainCode}</p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">Terminal ID</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{sm.terminalIdLabel}</p>
                 <p className="font-mono break-all">{issuedCredential.terminal.id}</p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">Device Token (One-Time)</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{sm.deviceTokenOneTimeLabel}</p>
                 <div className="mt-1 flex items-center gap-2">
                   <code className="flex-1 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 font-mono break-all">
                     {issuedCredential.deviceToken}
@@ -752,12 +779,14 @@ export function CashSetupTab() {
                   });
                   setIssuedCredential(null);
                   pushToast({
-                    title: `This tablet is now bound to "${issuedCredential.terminal.name}".`,
+                    title: formatMessage(sm.toastTabletBound, {
+                      name: issuedCredential.terminal.name,
+                    }),
                     variant: "success",
                   });
                 }}
               >
-                Bind This Tablet Now
+                {sm.bindTabletButton}
               </Button>
             </div>
           </div>
@@ -767,37 +796,54 @@ export function CashSetupTab() {
       {/* Revoke Terminal Confirmation Modal */}
       <ModalDialog
         open={Boolean(revokeTarget)}
-        onClose={() => setRevokeTarget(null)}
+        onClose={() => {
+          setRevokeTarget(null);
+          setRevokeError(null);
+        }}
         maxWidthClassName="max-w-md"
-        title={`Revoke Terminal — ${revokeTarget?.name ?? ""}`}
-        description="Revoking immediately invalidates active POS PIN sessions on this terminal."
+        title={formatMessage(sm.revokeModalTitle, { name: revokeTarget?.name ?? "" })}
+        description={sm.revokeModalDesc}
         testId="terminal-revoke-modal"
       >
         <form
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
+            setRevokeError(null);
             revokeTerminalMutation.mutate();
           }}
         >
+          {revokeError ? (
+            <Alert variant="destructive" role="alert">
+              <AlertTitle>{sm.revokeFailedTitle}</AlertTitle>
+              <AlertDescription>{revokeError}</AlertDescription>
+            </Alert>
+          ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="revoke-terminal-reason">Revocation reason (3+ characters)</Label>
+            <Label htmlFor="revoke-terminal-reason">{sm.revokeReasonLabel}</Label>
             <Input
               id="revoke-terminal-reason"
               value={revokeReason}
               minLength={3}
               maxLength={500}
               onChange={(event) => setRevokeReason(event.target.value)}
-              placeholder="Tablet replaced or lost"
+              placeholder={sm.revokeReasonPlaceholder}
               required
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setRevokeTarget(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setRevokeTarget(null);
+                setRevokeError(null);
+              }}
+            >
               {t.common.cancel}
             </Button>
             <Button type="submit" variant="destructive" disabled={revokeTerminalMutation.isPending}>
-              {revokeTerminalMutation.isPending ? "Revoking..." : "Confirm Revoke"}
+              {revokeTerminalMutation.isPending ? sm.revokingButton : sm.confirmRevokeButton}
             </Button>
           </div>
         </form>

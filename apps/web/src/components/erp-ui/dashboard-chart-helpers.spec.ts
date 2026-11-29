@@ -70,6 +70,24 @@ describe("dashboard-chart-helpers", () => {
     expect(result.slices[3]?.amount).toBe("0.00");
   });
 
+  it("assigns distinct design token colors to active MMQR and KPAY payment slices", () => {
+    const result = buildPaymentMixSlices(
+      [
+        { method: "CASH", amount: "500000.00", count: 5 },
+        { method: "MMQR", amount: "300000.00", count: 3 },
+        { method: "KPAY", amount: "200000.00", count: 2 },
+      ],
+      (method) => method,
+    );
+
+    const mmqrSlice = result.slices.find((s) => s.method === "MMQR");
+    const kpaySlice = result.slices.find((s) => s.method === "KPAY");
+    expect(mmqrSlice?.colorVar).toBe("var(--accent-primary)");
+    expect(mmqrSlice?.percent).toBe("30.0");
+    expect(kpaySlice?.colorVar).toBe("var(--status-success-fg)");
+    expect(kpaySlice?.percent).toBe("20.0");
+  });
+
   it("reconciles normal, low stock, and out of stock SKU buckets against totalSkus", () => {
     const health = computeInventoryHealth({
       totalSkus: 20,

@@ -965,6 +965,30 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     return mapSession(row, names);
   }
 
+  async listOpenSessionsInBranch(
+    tenantId: string,
+    branchId: string,
+  ): Promise<readonly CashierSessionRecord[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.cashierSession.findMany({
+      where: {
+        tenantId,
+        branchId,
+        status: "OPEN",
+      },
+      include: {
+        branch: { select: { code: true, name: true } },
+        cashDrawer: { select: { code: true, name: true } },
+      },
+      orderBy: [{ openedAt: "asc" }, { createdAt: "asc" }],
+    });
+    if (rows.length === 0) {
+      return [];
+    }
+    const names = await this.findPlatformUserNamesByIds(rows.map((row) => row.cashierUserId));
+    return rows.map((row) => mapSession(row, names));
+  }
+
   async findLatestHandoverPendingSession(
     tenantId: string,
     drawerId: string,
@@ -1267,6 +1291,7 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     readonly closingNote: string | null;
     readonly designatedNextFloat: string | null;
     readonly handoverAcknowledgedByOutgoingAt: Date | null;
+    readonly autoApprove?: boolean;
   }): Promise<CashierSessionRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     await tx.cashCount.create({
@@ -1286,7 +1311,7 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     await tx.cashierSession.update({
       where: { tenantId_id: { tenantId: input.tenantId, id: input.sessionId } },
       data: {
-        status: "CLOSED",
+        status: input.autoApprove ? "REVIEWED" : "CLOSED",
         closeReason: input.closeReason,
         closedAt: input.closedAt,
         closedById: input.closedById,
@@ -1298,6 +1323,13 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         closingNote: input.closingNote,
         designatedNextFloat: input.designatedNextFloat,
         handoverAcknowledgedByOutgoingAt: input.handoverAcknowledgedByOutgoingAt,
+        ...(input.autoApprove
+          ? {
+              reviewDecision: "APPROVED",
+              reviewedById: input.closedById,
+              reviewedAt: input.closedAt,
+            }
+          : {}),
         version: { increment: 1 },
       },
     });
@@ -2006,7 +2038,7 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         >`
         SELECT
           "pp"."payment_method"::text AS "payment_method",
-          COUNT(*)::int AS "tx_count",
+          COUNT(DISTINCT COALESCE("pp"."supplier_payment_id", "pp"."id"))::int AS "tx_count",
           COALESCE(SUM("pp"."amount"), 0)::text AS "total_amount",
           COALESCE(SUM(
             CASE
@@ -2028,8 +2060,11 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         JOIN "business"."purchases" "pu"
           ON "pu"."tenant_id" = "pp"."tenant_id"
          AND "pu"."id" = "pp"."purchase_id"
+        LEFT JOIN "business"."supplier_payments" "sp"
+          ON "sp"."tenant_id" = "pp"."tenant_id"
+         AND "sp"."id" = "pp"."supplier_payment_id"
         WHERE "pp"."tenant_id" = ${input.tenantId}::uuid
-          AND "pu"."branch_id" = ${input.branchId}::uuid
+          AND COALESCE("sp"."branch_id", "pu"."branch_id") = ${input.branchId}::uuid
           AND "pp"."paid_at" >= ${startIso}::timestamptz
           AND "pp"."paid_at" <= ${endIso}::timestamptz
         GROUP BY 1

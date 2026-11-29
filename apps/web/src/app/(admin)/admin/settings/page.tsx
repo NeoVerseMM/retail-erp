@@ -19,7 +19,7 @@ import { Select } from "@/components/ui/select";
 import { RoleEditorDrawer } from "@/features/users/role-editor-drawer";
 import { isProtectedOwnerRole, type RoleItemDto } from "@/features/users/permission-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import { areEquivalentBilingualLabels } from "@/i18n/helpers";
+import { areEquivalentBilingualLabels, formatMessage } from "@/i18n/helpers";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { ROLE_QUERY_KEYS } from "@/lib/query-keys";
 import { DEFAULT_MONEY_DISPLAY_SCALE, DEFAULT_QUANTITY_DISPLAY_SCALE } from "@/lib/money";
@@ -81,6 +81,7 @@ export default function AdminSettingsPage() {
   const { pushToast } = useToast();
 
   const sp = t.shopProfile;
+  const sm = t.modules.settings;
   const staffPerms = t.staffPermissions;
   const canReadSettings = hasPermission("settings.read");
   const canWriteSettings = hasPermission("settings.write");
@@ -126,7 +127,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/settings/shop-profile");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load shop profile."));
+        throw new Error(extractApiErrorMessage(error, sm.loadShopProfileError));
       }
       return data;
     },
@@ -163,7 +164,7 @@ export default function AdminSettingsPage() {
     mutationFn: async () => {
       const trimmedName = shopName.trim();
       if (!trimmedName) {
-        throw new Error("Shop name is required.");
+        throw new Error(sm.shopNameRequiredError);
       }
       const { data, error } = await apiClient.PATCH("/api/v1/settings/shop-profile", {
         body: {
@@ -185,7 +186,7 @@ export default function AdminSettingsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to save shop profile."));
+        throw new Error(extractApiErrorMessage(error, sm.saveShopProfileError));
       }
       return data;
     },
@@ -207,7 +208,7 @@ export default function AdminSettingsPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Failed to save shop profile.");
+      setFeedbackError(err instanceof Error ? err.message : sm.saveShopProfileError);
     },
   });
 
@@ -224,7 +225,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/settings");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load tenant settings."));
+        throw new Error(extractApiErrorMessage(error, sm.loadSettingsError));
       }
       return data;
     },
@@ -281,7 +282,7 @@ export default function AdminSettingsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+        throw new Error(extractApiErrorMessage(error, sm.loadBranchesError));
       }
       return data.data;
     },
@@ -293,7 +294,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/number-sequences");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load number sequences."));
+        throw new Error(extractApiErrorMessage(error, sm.loadSequencesError));
       }
       return data;
     },
@@ -305,7 +306,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/roles");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load roles."));
+        throw new Error(extractApiErrorMessage(error, sm.loadRolesError));
       }
       return data;
     },
@@ -317,7 +318,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/permissions");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load permission catalog."));
+        throw new Error(extractApiErrorMessage(error, sm.loadPermissionsError));
       }
       return data;
     },
@@ -334,17 +335,17 @@ export default function AdminSettingsPage() {
       const parsedHours = Number.parseInt(voidWindowHours.trim(), 10);
 
       if (!Number.isInteger(parsedScale) || parsedScale < 0 || parsedScale > 4) {
-        throw new Error("Currency scale must be an integer between 0 and 4.");
+        throw new Error(sm.currencyScaleError);
       }
       if (
         !Number.isInteger(parsedQuantityScale) ||
         parsedQuantityScale < 0 ||
         parsedQuantityScale > 4
       ) {
-        throw new Error("Quantity decimal scale must be an integer between 0 and 4.");
+        throw new Error(sm.quantityScaleError);
       }
       if (!Number.isInteger(parsedHours) || parsedHours < 0 || parsedHours > 720) {
-        throw new Error("Invoice void window must be an integer between 0 and 720 hours.");
+        throw new Error(sm.voidWindowError);
       }
 
       const updates: SettingUpdateItemDto[] = [
@@ -390,13 +391,13 @@ export default function AdminSettingsPage() {
         body: { settings: updates },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to update tenant settings."));
+        throw new Error(extractApiErrorMessage(error, sm.updateSettingsError));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setFeedbackSuccess("Saved tenant configuration settings.");
+      setFeedbackSuccess(sm.settingsSavedNotice);
       setSettingsDraft({});
       queryClient.setQueryData(["tenant-settings"], updated);
       queryClient.setQueryData<ShopProfileResponseDto | undefined>(["shop-profile"], (prev) =>
@@ -414,18 +415,18 @@ export default function AdminSettingsPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Failed to save settings.");
+      setFeedbackError(err instanceof Error ? err.message : sm.saveSettingsFallbackError);
     },
   });
 
   const updateSequenceMutation = useMutation({
     mutationFn: async () => {
       if (!editingSeq) {
-        throw new Error("No number sequence selected.");
+        throw new Error(sm.noSequenceSelectedError);
       }
       const nextVal = Number.parseInt(seqNextValue.trim(), 10);
       if (!Number.isInteger(nextVal) || nextVal < 1) {
-        throw new Error("Next sequence value must be a positive integer.");
+        throw new Error(sm.nextSeqValueError);
       }
 
       const { data, error } = await apiClient.PATCH("/api/v1/number-sequences/{id}", {
@@ -437,7 +438,7 @@ export default function AdminSettingsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to update number sequence."));
+        throw new Error(extractApiErrorMessage(error, sm.updateSequenceError));
       }
       return data;
     },
@@ -445,13 +446,18 @@ export default function AdminSettingsPage() {
       setEditingSeq(null);
       setFeedbackError(null);
       setFeedbackSuccess(
-        `Updated ${updated.entityType} sequence (prefix: "${updated.prefix}", reset: ${updated.resetPeriod}, next: ${updated.nextValue}).`,
+        formatMessage(sm.sequenceUpdatedNotice, {
+          entityType: updated.entityType,
+          prefix: updated.prefix,
+          resetPeriod: updated.resetPeriod,
+          nextValue: updated.nextValue,
+        }),
       );
       void queryClient.invalidateQueries({ queryKey: ["tenant-number-sequences"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Failed to update sequence.");
+      setFeedbackError(err instanceof Error ? err.message : sm.updateSequenceFallbackError);
     },
   });
 
@@ -505,7 +511,7 @@ export default function AdminSettingsPage() {
 
       <div
         role="region"
-        aria-label="Settings sections"
+        aria-label={sm.settingsSectionsAriaLabel}
         className="erp-surface-card flex flex-wrap items-center gap-1.5 rounded-[var(--radius-card)] px-3 py-2 lg:hidden"
       >
         {anchorItems.map((item) => (
@@ -517,13 +523,13 @@ export default function AdminSettingsPage() {
 
       {feedbackError ? (
         <Alert variant="destructive" role="status" aria-live="polite">
-          <AlertTitle>Operation failed</AlertTitle>
+          <AlertTitle>{sm.operationFailedTitle}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
       {feedbackSuccess ? (
         <Alert role="status" aria-live="polite">
-          <AlertTitle>Saved</AlertTitle>
+          <AlertTitle>{sm.savedTitle}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
@@ -541,11 +547,11 @@ export default function AdminSettingsPage() {
                 ) : null}
               </div>
               <CardDescription className="truncate text-xs">
-                {activeTenant?.name ?? "Workspace"}
+                {activeTenant?.name ?? sm.workspaceFallback}
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-1">
-              <nav aria-label="Settings navigation" className="space-y-1">
+              <nav aria-label={sm.settingsNavAriaLabel} className="space-y-1">
                 {anchorItems.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -587,7 +593,7 @@ export default function AdminSettingsPage() {
 
               {shopProfileQuery.isError ? (
                 <Alert variant="destructive">
-                  <AlertTitle>Shop profile unavailable</AlertTitle>
+                  <AlertTitle>{sm.shopProfileUnavailableTitle}</AlertTitle>
                   <AlertDescription>{shopProfileQuery.error.message}</AlertDescription>
                 </Alert>
               ) : (
@@ -598,7 +604,7 @@ export default function AdminSettingsPage() {
                     className="space-y-4 xl:col-span-7"
                   >
                     <fieldset className="space-y-2.5">
-                      <legend className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      <legend className="text-xs font-semibold text-[var(--text-muted)]">
                         {sp.identityGroupTitle}
                       </legend>
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -665,7 +671,7 @@ export default function AdminSettingsPage() {
                     </fieldset>
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
-                      <legend className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      <legend className="text-xs font-semibold text-[var(--text-muted)]">
                         {sp.contactGroupTitle}
                       </legend>
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -740,7 +746,7 @@ export default function AdminSettingsPage() {
                     </fieldset>
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
-                      <legend className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      <legend className="text-xs font-semibold text-[var(--text-muted)]">
                         {sp.walletsGroupTitle}
                       </legend>
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -802,7 +808,7 @@ export default function AdminSettingsPage() {
                     </fieldset>
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
-                      <legend className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      <legend className="text-xs font-semibold text-[var(--text-muted)]">
                         {sp.receiptNotesGroupTitle}
                       </legend>
                       <div className="grid gap-2.5">
@@ -858,12 +864,12 @@ export default function AdminSettingsPage() {
                     data-testid="shop-receipt-preview"
                     className="space-y-2 text-xs xl:sticky xl:top-20 xl:col-span-5"
                   >
-                    <p className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                    <p className="text-xs font-semibold text-[var(--text-muted)]">
                       {sp.previewTitle}
                     </p>
                     <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3.5 text-center text-[var(--text-secondary)]">
                       <p className="text-sm font-bold text-[var(--text-primary)]">
-                        {shopName || "Duwun Star"}
+                        {shopName || sm.fallbackShopName}
                       </p>
                       {shopNameSecondary ? (
                         <p className="font-myanmar text-xs font-semibold text-[var(--text-secondary)]">
@@ -881,8 +887,12 @@ export default function AdminSettingsPage() {
                       ) : null}
                       <div className="space-y-0.5 pt-1 text-[11px] text-[var(--text-muted)]">
                         {shopAddress ? <p>{shopAddress}</p> : null}
-                        {shopPhone ? <p>Tel: {shopPhone}</p> : null}
-                        {shopTaxId ? <p>Reg / Tax: {shopTaxId}</p> : null}
+                        {shopPhone ? (
+                          <p>{formatMessage(sm.previewTelPrefix, { phone: shopPhone })}</p>
+                        ) : null}
+                        {shopTaxId ? (
+                          <p>{formatMessage(sm.previewTaxIdPrefix, { taxId: shopTaxId })}</p>
+                        ) : null}
                         {shopFacebookPage ? <p>{shopFacebookPage}</p> : null}
                       </div>
                       {shopKbzPayPhone || shopWavePayPhone ? (
@@ -892,13 +902,13 @@ export default function AdminSettingsPage() {
                           </p>
                           {shopKbzPayPhone ? (
                             <p className="font-mono text-[var(--text-secondary)]">
-                              KBZPay: {shopKbzPayPhone}
+                              {sm.previewKbzPayPrefix} {shopKbzPayPhone}
                               {shopKbzPayName ? ` (${shopKbzPayName})` : ""}
                             </p>
                           ) : null}
                           {shopWavePayPhone ? (
                             <p className="font-mono text-[var(--text-secondary)]">
-                              WavePay: {shopWavePayPhone}
+                              {sm.previewWavePayPrefix} {shopWavePayPhone}
                               {shopWavePayName ? ` (${shopWavePayName})` : ""}
                             </p>
                           ) : null}
@@ -935,7 +945,7 @@ export default function AdminSettingsPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                 <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="pref-nav-layout">{t.settings.navigationLayoutLabel}</Label>
                   <Select
@@ -967,7 +977,11 @@ export default function AdminSettingsPage() {
                     <option value="LIGHT">{t.shell.themeOptions.LIGHT}</option>
                     <option value="DARK">{t.shell.themeOptions.DARK}</option>
                     <option value="SYSTEM">
-                      {t.shell.themeOptions.SYSTEM} ({systemTheme === "DARK" ? "Dark" : "Light"})
+                      {formatMessage(sm.systemThemeOption, {
+                        systemLabel: t.shell.themeOptions.SYSTEM,
+                        resolvedTheme:
+                          systemTheme === "DARK" ? sm.systemThemeDark : sm.systemThemeLight,
+                      })}
                     </option>
                   </Select>
                 </div>
@@ -982,8 +996,8 @@ export default function AdminSettingsPage() {
                       void updatePreferences({ locale: e.target.value as AppLocale })
                     }
                   >
-                    <option value="EN">English (EN)</option>
-                    <option value="MY">မြန်မာ (MY)</option>
+                    <option value="EN">{sm.localeEnOption}</option>
+                    <option value="MY">{sm.localeMyOption}</option>
                   </Select>
                 </div>
 
@@ -1019,7 +1033,7 @@ export default function AdminSettingsPage() {
 
           {!canReadSettings && !canReadRoles ? (
             <Alert>
-              <AlertTitle>Tenant administration restricted</AlertTitle>
+              <AlertTitle>{sm.tenantAdminRestrictedTitle}</AlertTitle>
               <AlertDescription>{t.settings.tenantConfigRestrictedNote}</AlertDescription>
             </Alert>
           ) : null}
@@ -1028,24 +1042,24 @@ export default function AdminSettingsPage() {
             <>
               <Card id="settings-fiscal">
                 <CardHeader>
-                  <CardTitle>Shop Fiscal &amp; Operational Policies</CardTitle>
+                  <CardTitle>{sm.fiscalCardTitle}</CardTitle>
                   <CardDescription>
-                    Default currency and currency scale lock automatically once transactions exist;
-                    quantity decimal scale can be adjusted anytime. Timezone:{" "}
-                    {settingsQuery.data?.timezone ?? "Asia/Yangon"}.
+                    {formatMessage(sm.fiscalCardDesc, {
+                      timezone: settingsQuery.data?.timezone ?? "Asia/Yangon",
+                    })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {settingsQuery.isError ? (
                     <Alert variant="destructive">
-                      <AlertTitle>Settings unavailable</AlertTitle>
+                      <AlertTitle>{sm.settingsUnavailableTitle}</AlertTitle>
                       <AlertDescription>{settingsQuery.error.message}</AlertDescription>
                     </Alert>
                   ) : (
                     <form method="post" onSubmit={handleSaveSettingsSubmit} className="space-y-3">
                       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-currency">Default Currency (ISO-4217)</Label>
+                          <Label htmlFor="set-currency">{sm.defaultCurrencyLabel}</Label>
                           <Input
                             id="set-currency"
                             name="currencyCode"
@@ -1062,7 +1076,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-scale">Currency Decimal Scale (0–4)</Label>
+                          <Label htmlFor="set-scale">{sm.currencyScaleLabel}</Label>
                           <Input
                             id="set-scale"
                             name="currencyScale"
@@ -1079,7 +1093,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-quantity-scale">Quantity Decimal Scale (0–4)</Label>
+                          <Label htmlFor="set-quantity-scale">{sm.quantityScaleLabel}</Label>
                           <Input
                             id="set-quantity-scale"
                             name="quantityScale"
@@ -1099,7 +1113,7 @@ export default function AdminSettingsPage() {
                           </p>
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-tax">Default Tax Rate (%)</Label>
+                          <Label htmlFor="set-tax">{sm.defaultTaxRateLabel}</Label>
                           <Input
                             id="set-tax"
                             name="defaultTaxRate"
@@ -1116,7 +1130,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-void-hours">Invoice Void Window (hours)</Label>
+                          <Label htmlFor="set-void-hours">{sm.voidWindowHoursLabel}</Label>
                           <Input
                             id="set-void-hours"
                             name="voidWindowHours"
@@ -1135,13 +1149,13 @@ export default function AdminSettingsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="set-footer">Receipt Footer Note (max 500 characters)</Label>
+                        <Label htmlFor="set-footer">{sm.receiptFooterNoteLabel}</Label>
                         <Input
                           id="set-footer"
                           name="receiptFooterNote"
                           maxLength={500}
                           disabled={!canWriteSettings}
-                          placeholder="Thank you for shopping with us."
+                          placeholder={sm.receiptFooterPlaceholder}
                           value={receiptFooterNote}
                           onChange={(e) =>
                             setSettingsDraft((prev) => ({
@@ -1168,7 +1182,7 @@ export default function AdminSettingsPage() {
                               }))
                             }
                           />
-                          Allow negative inventory stock
+                          {sm.allowNegativeStockLabel}
                         </label>
 
                         <label
@@ -1186,13 +1200,15 @@ export default function AdminSettingsPage() {
                               }))
                             }
                           />
-                          Require manager approval for POS discount overrides
+                          {sm.requireManagerPinLabel}
                         </label>
                       </div>
 
                       {canWriteSettings ? (
                         <Button type="submit" disabled={updateSettingsMutation.isPending}>
-                          {updateSettingsMutation.isPending ? "Saving..." : "Save Settings"}
+                          {updateSettingsMutation.isPending
+                            ? sm.savingButton
+                            : sm.saveSettingsButton}
                         </Button>
                       ) : null}
                     </form>
@@ -1202,11 +1218,8 @@ export default function AdminSettingsPage() {
 
               <Card id="settings-sequences" variant="worklist">
                 <CardHeader>
-                  <CardTitle id="number-sequences-heading">Document Number Sequences</CardTitle>
-                  <CardDescription>
-                    Configure document prefixes, YEARLY vs. NONE reset policies, and strictly
-                    non-decreasing next sequence counters.
-                  </CardDescription>
+                  <CardTitle id="number-sequences-heading">{sm.sequencesCardTitle}</CardTitle>
+                  <CardDescription>{sm.sequencesCardDesc}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
                   <ResponsiveTableWrapper
@@ -1216,17 +1229,17 @@ export default function AdminSettingsPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th scope="col">Document Type</th>
-                          <th scope="col">Scope / Branch</th>
-                          <th scope="col">Prefix</th>
-                          <th scope="col">Reset Policy</th>
-                          <th scope="col">Current Period</th>
+                          <th scope="col">{sm.colDocumentType}</th>
+                          <th scope="col">{sm.colScopeBranch}</th>
+                          <th scope="col">{sm.colPrefix}</th>
+                          <th scope="col">{sm.colResetPolicy}</th>
+                          <th scope="col">{sm.colCurrentPeriod}</th>
                           <th scope="col" className="text-end">
-                            Next Value
+                            {sm.colNextValue}
                           </th>
                           {canWriteSettings ? (
                             <th scope="col" className="text-end">
-                              Actions
+                              {t.table.actions}
                             </th>
                           ) : null}
                         </tr>
@@ -1238,40 +1251,38 @@ export default function AdminSettingsPage() {
                               colSpan={7}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              {sequencesQuery.isLoading
-                                ? "Loading number sequences..."
-                                : "No number sequences initialized yet."}
+                              {sequencesQuery.isLoading ? sm.loadingSequences : sm.emptySequences}
                             </td>
                           </tr>
                         ) : (
                           (sequencesQuery.data ?? []).map((seq) => (
                             <tr key={seq.id}>
-                              <td data-label="Document Type" className="font-medium">
+                              <td data-label={sm.colDocumentType} className="font-medium">
                                 {seq.entityType}
                               </td>
                               <td
-                                data-label="Scope / Branch"
+                                data-label={sm.colScopeBranch}
                                 className="text-xs text-[var(--text-secondary)]"
                               >
                                 {seq.branchId
                                   ? (branchById.get(seq.branchId) ?? seq.branchId)
-                                  : "Tenant-wide"}
+                                  : sm.tenantWideScope}
                               </td>
-                              <td data-label="Prefix" className="font-mono text-xs">
+                              <td data-label={sm.colPrefix} className="font-mono text-xs">
                                 {seq.prefix}
                               </td>
-                              <td data-label="Reset Policy">{seq.resetPeriod}</td>
-                              <td data-label="Current Period" className="font-mono text-xs">
+                              <td data-label={sm.colResetPolicy}>{seq.resetPeriod}</td>
+                              <td data-label={sm.colCurrentPeriod} className="font-mono text-xs">
                                 {seq.currentPeriodKey}
                               </td>
                               <td
-                                data-label="Next Value"
+                                data-label={sm.colNextValue}
                                 className="text-end font-mono font-medium tabular-nums"
                               >
                                 {seq.nextValue}
                               </td>
                               {canWriteSettings ? (
-                                <td data-label="Actions" className="text-end">
+                                <td data-label={t.table.actions} className="text-end">
                                   <Button
                                     type="button"
                                     variant="outline"
@@ -1283,7 +1294,7 @@ export default function AdminSettingsPage() {
                                       setSeqNextValue(String(seq.nextValue));
                                     }}
                                   >
-                                    Configure
+                                    {sm.configureButton}
                                   </Button>
                                 </td>
                               ) : null}
@@ -1302,25 +1313,21 @@ export default function AdminSettingsPage() {
             <Card id="settings-roles" variant="worklist">
               <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <CardTitle id="roles-overview-heading">
-                    Staff Roles &amp; Discount Limits
-                  </CardTitle>
-                  <CardDescription>
-                    Inspect and customize staff roles, POS discount caps, and granted permissions.
-                  </CardDescription>
+                  <CardTitle id="roles-overview-heading">{sm.rolesCardTitle}</CardTitle>
+                  <CardDescription>{sm.rolesCardDesc}</CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="w-full space-y-1 sm:w-56">
                     <Label htmlFor="role-filter" className="sr-only">
-                      Filter roles or permission codes
+                      {sm.filterRolesLabel}
                     </Label>
                     <SearchInput
                       id="role-filter"
-                      placeholder="Filter role or permission..."
+                      placeholder={sm.filterRolesPlaceholder}
                       value={roleSearch}
                       onChange={(e) => setRoleSearch(e.target.value)}
                       onClear={() => setRoleSearch("")}
-                      clearLabel="Clear role filter"
+                      clearLabel={sm.clearRoleFilterLabel}
                     />
                   </div>
                   <Button asChild variant="outline" size="sm">
@@ -1344,7 +1351,7 @@ export default function AdminSettingsPage() {
                 {rolesQuery.isError ? (
                   <div className="p-4">
                     <Alert variant="destructive">
-                      <AlertTitle>Roles unavailable</AlertTitle>
+                      <AlertTitle>{sm.rolesUnavailableTitle}</AlertTitle>
                       <AlertDescription>{rolesQuery.error.message}</AlertDescription>
                     </Alert>
                   </div>
@@ -1356,11 +1363,11 @@ export default function AdminSettingsPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th scope="col">Role</th>
-                          <th scope="col">Type</th>
-                          <th scope="col">Max Discount</th>
-                          <th scope="col">Permissions</th>
-                          <th scope="col">Actions</th>
+                          <th scope="col">{sm.colRole}</th>
+                          <th scope="col">{sm.colType}</th>
+                          <th scope="col">{staffPerms.maxDiscountHeader}</th>
+                          <th scope="col">{sm.colPermissions}</th>
+                          <th scope="col">{t.table.actions}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1370,9 +1377,7 @@ export default function AdminSettingsPage() {
                               colSpan={5}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              {rolesQuery.isLoading
-                                ? "Loading roles..."
-                                : "No roles match your search."}
+                              {rolesQuery.isLoading ? sm.loadingRoles : sm.noMatchingRoles}
                             </td>
                           </tr>
                         ) : (
@@ -1380,7 +1385,7 @@ export default function AdminSettingsPage() {
                             const ownerRole = isProtectedOwnerRole(role);
                             return (
                               <tr key={role.id}>
-                                <td data-label="Role">
+                                <td data-label={sm.colRole}>
                                   <div className="font-medium">{role.name}</div>
                                   {role.description ? (
                                     <p className="text-xs text-[var(--text-muted)]">
@@ -1388,13 +1393,18 @@ export default function AdminSettingsPage() {
                                     </p>
                                   ) : null}
                                 </td>
-                                <td data-label="Type" className="text-xs">
-                                  {role.isSystem ? "System" : "Custom"}
+                                <td data-label={sm.colType} className="text-xs">
+                                  {role.isSystem
+                                    ? staffPerms.systemRoleBadge
+                                    : staffPerms.customRoleBadge}
                                 </td>
-                                <td data-label="Max Discount" className="tabular-nums font-medium">
+                                <td
+                                  data-label={staffPerms.maxDiscountHeader}
+                                  className="tabular-nums font-medium"
+                                >
                                   {role.maxDiscountPercent}%
                                 </td>
-                                <td data-label="Permissions">
+                                <td data-label={sm.colPermissions}>
                                   <div className="flex flex-wrap gap-1">
                                     {role.permissionCodes.map((code) => (
                                       <span
@@ -1406,13 +1416,16 @@ export default function AdminSettingsPage() {
                                     ))}
                                   </div>
                                 </td>
-                                <td data-label="Actions">
+                                <td data-label={t.table.actions}>
                                   {ownerRole ? (
                                     <Button
                                       type="button"
                                       size="sm"
                                       variant="outline"
-                                      aria-label={`${staffPerms.viewPermissions} for ${role.name}`}
+                                      aria-label={formatMessage(sm.roleActionAriaLabel, {
+                                        action: staffPerms.viewPermissions,
+                                        name: role.name,
+                                      })}
                                       onClick={() =>
                                         setRoleDrawerState({ open: true, mode: "view", role })
                                       }
@@ -1424,11 +1437,12 @@ export default function AdminSettingsPage() {
                                       type="button"
                                       size="sm"
                                       variant="outline"
-                                      aria-label={`${
-                                        canWriteRoles
+                                      aria-label={formatMessage(sm.roleActionAriaLabel, {
+                                        action: canWriteRoles
                                           ? staffPerms.editPermissions
-                                          : staffPerms.viewPermissions
-                                      } for ${role.name}`}
+                                          : staffPerms.viewPermissions,
+                                        name: role.name,
+                                      })}
                                       onClick={() =>
                                         setRoleDrawerState({
                                           open: true,
@@ -1460,12 +1474,12 @@ export default function AdminSettingsPage() {
       <ModalDialog
         open={Boolean(editingSeq)}
         onClose={() => setEditingSeq(null)}
-        title={`Configure ${editingSeq?.entityType ?? ""} Sequence`}
-        description="Next sequence value can only increase or stay unchanged; lowering past issued counters is blocked server-side."
+        title={formatMessage(sm.configureSeqTitle, { entityType: editingSeq?.entityType ?? "" })}
+        description={sm.configureSeqDesc}
       >
         <form onSubmit={handleSequenceSubmit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="seq-prefix">Prefix</Label>
+            <Label htmlFor="seq-prefix">{sm.colPrefix}</Label>
             <Input
               id="seq-prefix"
               name="prefix"
@@ -1477,19 +1491,19 @@ export default function AdminSettingsPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="seq-reset">Reset Policy</Label>
+              <Label htmlFor="seq-reset">{sm.colResetPolicy}</Label>
               <Select
                 id="seq-reset"
                 name="resetPeriod"
                 value={seqResetPeriod}
                 onChange={(e) => setSeqResetPeriod(e.target.value as "YEARLY" | "NONE")}
               >
-                <option value="YEARLY">YEARLY</option>
-                <option value="NONE">NONE</option>
+                <option value="YEARLY">{sm.resetPolicyYearly}</option>
+                <option value="NONE">{sm.resetPolicyNone}</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="seq-next">Next Value</Label>
+              <Label htmlFor="seq-next">{sm.colNextValue}</Label>
               <Input
                 id="seq-next"
                 name="nextValue"
@@ -1502,10 +1516,10 @@ export default function AdminSettingsPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setEditingSeq(null)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={updateSequenceMutation.isPending}>
-              {updateSequenceMutation.isPending ? "Saving..." : "Update Sequence"}
+              {updateSequenceMutation.isPending ? sm.savingButton : sm.updateSequenceButton}
             </Button>
           </div>
         </form>
@@ -1523,8 +1537,11 @@ export default function AdminSettingsPage() {
           setFeedbackError(null);
           const msg =
             action === "created"
-              ? `Created custom role "${saved.name}" (${saved.permissionCodes.length} permissions).`
-              : `Updated permissions for role "${saved.name}".`;
+              ? formatMessage(sm.createdCustomRoleNotice, {
+                  name: saved.name,
+                  count: saved.permissionCodes.length,
+                })
+              : formatMessage(sm.updatedRolePermissionsNotice, { name: saved.name });
           setFeedbackSuccess(msg);
           pushToast({ title: msg, variant: "success" });
         }}

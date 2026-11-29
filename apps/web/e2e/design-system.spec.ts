@@ -175,17 +175,33 @@ test("Liquid Mist v3.0 Design System Explorer, Accessibility Fallbacks, Material
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(toolbarSearch).toHaveValue("");
 
-  // ModalDialog Escape close
+  // ModalDialog single bottom Close button & Escape close
   await page.getByRole("button", { name: "Open ModalDialog" }).click();
-  await expect(page.getByTestId("ds-preview-modal")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("ds-preview-modal")).toBeHidden();
+  const previewModal = page.getByTestId("ds-preview-modal");
+  await expect(previewModal).toBeVisible();
+  const modalCloseButtons = previewModal.getByRole("button", { name: "Close" });
+  await expect(modalCloseButtons).toHaveCount(1);
+  await modalCloseButtons.click();
+  await expect(previewModal).toBeHidden();
 
-  // SlideOverDrawer Escape close
-  await page.getByTestId("ds-open-drawer-btn").click();
-  await expect(page.getByTestId("ds-preview-drawer")).toBeVisible();
+  await page.getByRole("button", { name: "Open ModalDialog" }).click();
+  await expect(previewModal).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("ds-preview-drawer")).toBeHidden();
+  await expect(previewModal).toBeHidden();
+
+  // SlideOverDrawer single bottom Close button & Escape close
+  await page.getByTestId("ds-open-drawer-btn").click();
+  const previewDrawer = page.getByTestId("ds-preview-drawer");
+  await expect(previewDrawer).toBeVisible();
+  const drawerCloseButtons = previewDrawer.getByRole("button", { name: "Close" });
+  await expect(drawerCloseButtons).toHaveCount(1);
+  await drawerCloseButtons.click();
+  await expect(previewDrawer).toBeHidden();
+
+  await page.getByTestId("ds-open-drawer-btn").click();
+  await expect(previewDrawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(previewDrawer).toBeHidden();
 
   // Native HTML Mist Popover Escape close
   await page.getByTestId("ds-mist-popover-trigger").click();

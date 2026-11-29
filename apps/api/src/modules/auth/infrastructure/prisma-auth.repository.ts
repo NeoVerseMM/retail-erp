@@ -284,9 +284,13 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         const permSet = new Set<string>();
         const branchIds = new Set<string>();
         let hasTenantWideAssignment = false;
+        let hasOwnerRole = false;
         let maxDiscount = toDecimal("0.00");
 
         for (const assignment of assignments) {
+          if (assignment.role.isSystem && assignment.role.name === "Owner") {
+            hasOwnerRole = true;
+          }
           if (assignment.branchId === null) {
             hasTenantWideAssignment = true;
           } else {
@@ -313,6 +317,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
             ? { allowedBranchIds: restrictedBranches }
             : {}),
           maxDiscountPercent: maxDiscount.toFixed(2),
+          isOwnerRole: hasOwnerRole,
         };
       },
     );

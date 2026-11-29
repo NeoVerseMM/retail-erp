@@ -17,8 +17,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatDisplayDate } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import { previewOldestFirstAllocations } from "./credit-helpers";
 
@@ -50,7 +52,8 @@ export function SupplierPaymentDrawer({
   currencyScale,
   onRecorded,
 }: SupplierPaymentDrawerProps) {
-  const { t, localizeStatus } = useI18n();
+  const { t, locale, localizeStatus } = useI18n();
+  const m = t.modules.purchases;
 
   const [supplierId, setSupplierId] = useState("");
   const [branchId, setBranchId] = useState("");
@@ -62,6 +65,14 @@ export function SupplierPaymentDrawer({
   const [autoAllocate, setAutoAllocate] = useState(true);
   const [allocByInvoice, setAllocByInvoice] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+
+  function handleCloseDrawer(): void {
+    setSupplierId("");
+    setBranchId("");
+    setAllocByInvoice({});
+    setFormError(null);
+    onClose();
+  }
 
   const effectiveSupplierId = supplierId || defaultSupplierId || suppliers[0]?.id || "";
   const effectiveBranchId = branchId || defaultBranchId || branches[0]?.id || "";
@@ -99,10 +110,7 @@ export function SupplierPaymentDrawer({
 
       if (openRes.error || partialRes.error) {
         throw new Error(
-          extractApiErrorMessage(
-            openRes.error ?? partialRes.error,
-            "Failed to load open supplier invoices.",
-          ),
+          extractApiErrorMessage(openRes.error ?? partialRes.error, m.errors.loadOpenInvoices),
         );
       }
 
@@ -170,7 +178,7 @@ export function SupplierPaymentDrawer({
   const submitMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveBranchId || !effectiveSupplierId || !totalAmount.trim()) {
-        throw new Error("Branch, supplier, and payment amount are required.");
+        throw new Error(m.errors.paymentRequiredFields);
       }
 
       const explicitAllocations = Object.entries(allocByInvoice)
@@ -191,9 +199,7 @@ export function SupplierPaymentDrawer({
         }));
 
       if (!autoAllocate && explicitAllocations.length === 0) {
-        throw new Error(
-          "Select at least one supplier invoice allocation or enable Auto-allocate oldest due first.",
-        );
+        throw new Error(m.errors.paymentAllocationRequired);
       }
 
       const { data, error } = await apiClient.POST("/api/v1/supplier-payments", {
@@ -212,7 +218,7 @@ export function SupplierPaymentDrawer({
       });
 
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to record supplier payment."));
+        throw new Error(extractApiErrorMessage(error, m.errors.recordSupplierPayment));
       }
       return data;
     },
@@ -226,7 +232,7 @@ export function SupplierPaymentDrawer({
       onRecorded(recorded);
     },
     onError: (err) => {
-      setFormError(err instanceof Error ? err.message : "Unable to record supplier payment.");
+      setFormError(err instanceof Error ? err.message : m.errors.recordSupplierPayment);
     },
   });
 
@@ -239,14 +245,14 @@ export function SupplierPaymentDrawer({
   return (
     <SlideOverDrawer
       open={open}
-      onClose={onClose}
-      title="Record Supplier AP Payment"
-      description="Issue a multi-invoice supplier payment voucher (SPAY) either automatically oldest-due first or with manual bill allocations."
+      onClose={handleCloseDrawer}
+      title={m.paymentDrawerTitle}
+      description={m.paymentDrawerDesc}
       testId="supplier-payment-drawer"
       size="lg"
       footer={
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={handleCloseDrawer}>
             {t.common.cancel}
           </Button>
           <Button
@@ -254,7 +260,7 @@ export function SupplierPaymentDrawer({
             form="supplier-payment-form"
             disabled={submitMutation.isPending || openInvoices.length === 0}
           >
-            {submitMutation.isPending ? "Recording..." : "Record Supplier Payment"}
+            {submitMutation.isPending ? m.recordingButton : m.recordSupplierPaymentButton}
           </Button>
         </div>
       }
@@ -262,14 +268,14 @@ export function SupplierPaymentDrawer({
       <form id="supplier-payment-form" onSubmit={handleSubmit} className="space-y-4">
         {formError ? (
           <Alert variant="destructive">
-            <AlertTitle>Payment validation error</AlertTitle>
+            <AlertTitle>{m.paymentValidationErrorTitle}</AlertTitle>
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="spay-branch">Payment Branch</Label>
+            <Label htmlFor="spay-branch">{m.paymentBranchLabel}</Label>
             <Select
               id="spay-branch"
               value={effectiveBranchId}
@@ -287,7 +293,7 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="spay-supplier">Supplier</Label>
+            <Label htmlFor="spay-supplier">{t.table.supplier}</Label>
             <Select
               id="spay-supplier"
               value={effectiveSupplierId}
@@ -298,14 +304,15 @@ export function SupplierPaymentDrawer({
             >
               {suppliers.map((sup) => (
                 <option key={sup.id} value={sup.id}>
-                  {sup.code} — {sup.name} ({sup.paymentTermsDays}d)
+                  {sup.code} — {sup.name} (
+                  {formatMessage(m.daysShort, { days: sup.paymentTermsDays })})
                 </option>
               ))}
             </Select>
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="spay-method">Payment Method</Label>
+            <Label htmlFor="spay-method">{m.paymentMethodLabel}</Label>
             <Select
               id="spay-method"
               value={paymentMethod}
@@ -322,15 +329,18 @@ export function SupplierPaymentDrawer({
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="spay-amount">Total Payment ({currency})</Label>
+              <Label htmlFor="spay-amount">
+                {formatMessage(m.totalPaymentLabel, { currency })}
+              </Label>
               {compareDecimal(totalOpenOutstanding, "0") > 0 ? (
                 <button
                   type="button"
                   onClick={() => setTotalAmount(totalOpenOutstanding)}
                   className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
                 >
-                  Fill all open ({formatMoneyDisplay(totalOpenOutstanding, currencyScale, currency)}
-                  )
+                  {formatMessage(m.fillAllOpenButton, {
+                    amount: formatMoneyDisplay(totalOpenOutstanding, currencyScale, currency),
+                  })}
                 </button>
               ) : null}
             </div>
@@ -346,7 +356,7 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="spay-date">Paid Date (optional)</Label>
+            <Label htmlFor="spay-date">{m.paidDateOptionalLabel}</Label>
             <Input
               id="spay-date"
               type="date"
@@ -356,7 +366,7 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="spay-ref">Reference / Slip # (optional)</Label>
+            <Label htmlFor="spay-ref">{m.referenceSlipOptionalLabel}</Label>
             <Input
               id="spay-ref"
               placeholder="KBZ-TX-99412"
@@ -366,10 +376,10 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="spay-notes">Notes (optional)</Label>
+            <Label htmlFor="spay-notes">{m.notesOptionalLabel}</Label>
             <Input
               id="spay-notes"
-              placeholder="Monthly supplier bill settlement"
+              placeholder={m.notesPlaceholder}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
             />
@@ -383,31 +393,39 @@ export function SupplierPaymentDrawer({
                 checked={autoAllocate}
                 onChange={(event) => setAutoAllocate(event.target.checked)}
               />
-              <span>Auto-allocate oldest due invoices first</span>
+              <span>{m.autoAllocateLabel}</span>
             </label>
             {autoAllocate &&
             totalAmount.trim() &&
             compareDecimal(autoPreview.unallocatedAmount, "0") > 0 ? (
               <span className="font-mono text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
-                Excess over open bills:{" "}
-                {formatMoneyDisplay(autoPreview.unallocatedAmount, currencyScale, currency)}
+                {formatMessage(m.excessOverOpenBills, {
+                  amount: formatMoneyDisplay(
+                    autoPreview.unallocatedAmount,
+                    currencyScale,
+                    currency,
+                  ),
+                })}
               </span>
             ) : null}
             {!autoAllocate && manualRemaining !== null ? (
               <span className="font-mono text-[11px] text-[var(--accent-interactive)] tabular-nums">
-                Remaining to allocate:{" "}
-                {formatMoneyDisplay(manualRemaining, currencyScale, currency)}
+                {formatMessage(m.remainingToAllocate, {
+                  amount: formatMoneyDisplay(manualRemaining, currencyScale, currency),
+                })}
               </span>
             ) : null}
           </div>
 
           {openInvoicesQuery.isLoading ? (
-            <p className="text-xs text-[var(--text-secondary)]">Loading open supplier bills...</p>
+            <p className="text-xs text-[var(--text-secondary)]">{m.loadingOpenInvoices}</p>
+          ) : openInvoicesQuery.isError ? (
+            <Alert variant="destructive" role="alert">
+              <AlertTitle>{m.unableToLoadOpenInvoicesTitle}</AlertTitle>
+              <AlertDescription>{openInvoicesQuery.error.message}</AlertDescription>
+            </Alert>
           ) : openInvoices.length === 0 ? (
-            <EmptyState
-              title="No open supplier invoices"
-              description="Selected supplier has no unpaid AP bills in this branch."
-            />
+            <EmptyState title={m.noOpenInvoicesTitle} description={m.noOpenInvoicesDesc} />
           ) : (
             <div className="max-h-64 space-y-2 overflow-y-auto pe-0.5">
               {openInvoices.map((inv) => {
@@ -430,8 +448,15 @@ export function SupplierPaymentDrawer({
                         <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
                       </div>
                       <p className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-                        PO {inv.purchaseNumber} · Due {inv.dueDate ? inv.dueDate.slice(0, 10) : "—"}{" "}
-                        · Open: {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
+                        {formatMessage(m.invoiceRowMeta, {
+                          purchaseNumber: inv.purchaseNumber,
+                          dueDate: inv.dueDate ? formatDisplayDate(inv.dueDate, locale) : "—",
+                          amount: formatMoneyDisplay(
+                            inv.outstandingAmount,
+                            currencyScale,
+                            currency,
+                          ),
+                        })}
                       </p>
                     </div>
                     <div className="sm:col-span-5">
@@ -439,8 +464,9 @@ export function SupplierPaymentDrawer({
                         <div className="text-end font-mono text-xs font-semibold tabular-nums">
                           {previewAmt ? (
                             <span className="text-[var(--status-success-fg)]">
-                              Will allocate{" "}
-                              {formatMoneyDisplay(previewAmt, currencyScale, currency)}
+                              {formatMessage(m.willAllocateAmount, {
+                                amount: formatMoneyDisplay(previewAmt, currencyScale, currency),
+                              })}
                             </span>
                           ) : (
                             <span className="text-[var(--text-muted)]">—</span>
@@ -449,7 +475,9 @@ export function SupplierPaymentDrawer({
                       ) : (
                         <div className="flex items-center gap-1.5">
                           <Input
-                            aria-label={`Allocate to ${inv.invoiceNumber}`}
+                            aria-label={formatMessage(m.allocateToInvoiceAriaLabel, {
+                              invoiceNumber: inv.invoiceNumber,
+                            })}
                             inputMode="decimal"
                             placeholder="0"
                             value={allocByInvoice[inv.id] ?? ""}
@@ -474,7 +502,7 @@ export function SupplierPaymentDrawer({
                             }}
                             className="shrink-0 text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
                           >
-                            Fill
+                            {m.fillInvoiceButton}
                           </button>
                         </div>
                       )}

@@ -66,9 +66,26 @@ const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }
   APPROVED: { EN: "Approved", MY: "အတည်ပြုပြီး" },
   REJECTED: { EN: "Rejected", MY: "ငြင်းပယ်ပြီး" },
   NO_SESSIONS: { EN: "No Sessions", MY: "အဆိုင်းမရှိပါ" },
+  NOT_CLOSED: { EN: "Not Closed", MY: "မပိတ်သိမ်းရသေးပါ" },
+  PARTIAL: { EN: "Partially Closed", MY: "တစ်စိတ်တစ်ပိုင်း ပိတ်သိမ်းပြီး" },
   ALL_APPROVED: { EN: "All Reviewed", MY: "အားလုံး စစ်ဆေးအတည်ပြုပြီး" },
   PENDING_REVIEW: { EN: "Pending Review", MY: "စစ်ဆေးရန် ကျန်ရှိသည်" },
   PENDING_VARIANCE_REVIEW: { EN: "Variance Review Pending", MY: "ကွာဟချက် စစ်ဆေးရန် ကျန်ရှိသည်" },
+  PURCHASE_IN: { EN: "Purchase In", MY: "အဝယ်သွင်း" },
+  PURCHASE_RETURN: { EN: "Purchase Return", MY: "အဝယ်ပြန်ပို့" },
+  SALE_OUT: { EN: "Sale Out", MY: "အရောင်းထုတ်" },
+  RETURN_IN: { EN: "Return In", MY: "အရောင်းပြန်ဝင်" },
+  ADJUSTMENT: { EN: "Stock Adjustment", MY: "လက်ကျန်ညှိနှိုင်း" },
+  OPENING_BALANCE: { EN: "Opening Balance", MY: "အဖွင့်လက်ကျန်" },
+  TRANSFER_IN: { EN: "Transfer In", MY: "အပြောင်းအရွှေ့ ဝင်" },
+  TRANSFER_OUT: { EN: "Transfer Out", MY: "အပြောင်းအရွှေ့ ထွက်" },
+  HISTORICAL_INVOICE: { EN: "Historical Invoice", MY: "ယခင်ဘောင်ချာဟောင်း" },
+  MIGRATED_PAYMENT: { EN: "Migrated Payment", MY: "ယခင်ငွေပေးချေမှုဟောင်း" },
+  SALES_RETURN_CREDIT: { EN: "Sales Return Credit", MY: "ပြန်အမ်းခရက်ဒစ်" },
+  CREDIT_NOTE_APPLIED: { EN: "Credit Applied", MY: "ခရက်ဒစ် အသုံးပြု" },
+  SUPPLIER_INVOICE: { EN: "Supplier Invoice", MY: "ပေးသွင်းသူဘောင်ချာ" },
+  PURCHASE: { EN: "Purchase Order", MY: "အဝယ်အော်ဒါ" },
+  PURCHASE_PAYMENT: { EN: "Supplier Payment", MY: "ပေးသွင်းသူ ငွေပေးချေ" },
   IN_PROGRESS: { EN: "In Progress", MY: "ရေတွက်နေဆဲ" },
   SUBMITTED: { EN: "Submitted for Review", MY: "စစ်ဆေးရန် တင်ပြပြီး" },
   COUNTED: { EN: "Counted", MY: "ရေတွက်ပြီး" },
@@ -94,6 +111,12 @@ const STATUS_LABELS: Record<string, { readonly EN: string; readonly MY: string }
 
 export function getDictionary(locale: AppLocale): ErpDictionary {
   return locale === "MY" ? myDictionary : enDictionary;
+}
+
+export function formatMessage(template: string, params: Record<string, string | number>): string {
+  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key: string) => {
+    return Object.prototype.hasOwnProperty.call(params, key) ? String(params[key]) : match;
+  });
 }
 
 export function localizeStatus(status: string, locale: AppLocale): string {

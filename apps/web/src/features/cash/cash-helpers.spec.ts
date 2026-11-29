@@ -16,6 +16,7 @@ import {
   needsFloatOverrideReason,
   needsHandoverNote,
   parseSimpleCashInput,
+  resolveCounterDrawerOccupancy,
   sha256HexSync,
   validatePosPinInput,
 } from "./cash-helpers";
@@ -218,5 +219,77 @@ describe("cash management helpers and terminal storage", () => {
     expect(getCurrentBusinessDateInTimezone("Asia/Yangon", utcEvening)).toBe("2026-11-27");
     expect(getCurrentBusinessDateInTimezone("UTC", utcEvening)).toBe("2026-11-26");
     expect(getCurrentBusinessDateInTimezone("Invalid/Zone", utcEvening)).toBe("2026-11-27");
+  });
+
+  it("resolves counter drawer occupancy states across multi-staff single and multi-drawer shops", () => {
+    const adminOpenSummary = {
+      sessionId: "sess-admin-1",
+      sessionNumber: "CSH-2026-00001",
+      branchId: "branch-1",
+      branchCode: "MAIN",
+      branchName: "Main Shop",
+      cashDrawerId: "drawer-main",
+      cashDrawerCode: "MAIN-DRAWER",
+      cashDrawerName: "Main Counter Cash Drawer",
+      cashierUserId: "user-admin",
+      cashierName: "Duwun Star Admin",
+      businessDate: "2026-11-27",
+      openedAt: "2026-11-27T08:00:00.000Z",
+      isCurrentUser: false,
+    };
+
+    // Single-drawer shop where Admin already opened MAIN-DRAWER and Staff logs in
+    const singleOccupied = resolveCounterDrawerOccupancy({
+      session: null,
+      activeDrawerSession: adminOpenSummary,
+      openDrawerSessions: [adminOpenSummary],
+      activeDrawerCount: 1,
+      pendingHandover: null,
+      openingFloatSuggestion: null,
+    });
+    expect(singleOccupied.state).toBe("OCCUPIED_NO_FREE_DRAWER");
+    expect(singleOccupied.canOpenNewSession).toBe(false);
+    expect(singleOccupied.primaryOtherSession?.cashierName).toBe("Duwun Star Admin");
+    expect(singleOccupied.freeDrawerCount).toBe(0);
+
+    // Multi-drawer shop where MAIN-DRAWER is open by Admin and DRAWER-2 is free
+    const partiallyOccupied = resolveCounterDrawerOccupancy({
+      session: null,
+      activeDrawerSession: null,
+      openDrawerSessions: [adminOpenSummary],
+      activeDrawerCount: 2,
+      pendingHandover: null,
+      openingFloatSuggestion: null,
+    });
+    expect(partiallyOccupied.state).toBe("PARTIALLY_OCCUPIED_HAS_FREE_DRAWER");
+    expect(partiallyOccupied.canOpenNewSession).toBe(true);
+    expect(partiallyOccupied.freeDrawerCount).toBe(1);
+
+    // Bound POS terminal pinned to MAIN-DRAWER even when a second drawer exists
+    const boundOccupied = resolveCounterDrawerOccupancy(
+      {
+        session: null,
+        activeDrawerSession: adminOpenSummary,
+        openDrawerSessions: [adminOpenSummary],
+        activeDrawerCount: 2,
+        pendingHandover: null,
+        openingFloatSuggestion: null,
+      },
+      "drawer-main",
+    );
+    expect(boundOccupied.state).toBe("OCCUPIED_NO_FREE_DRAWER");
+    expect(boundOccupied.canOpenNewSession).toBe(false);
+
+    // All drawers closed
+    const allClosed = resolveCounterDrawerOccupancy({
+      session: null,
+      activeDrawerSession: null,
+      openDrawerSessions: [],
+      activeDrawerCount: 1,
+      pendingHandover: null,
+      openingFloatSuggestion: null,
+    });
+    expect(allClosed.state).toBe("ALL_CLOSED");
+    expect(allClosed.canOpenNewSession).toBe(true);
   });
 });

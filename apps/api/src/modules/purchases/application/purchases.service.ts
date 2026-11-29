@@ -751,6 +751,7 @@ export class PurchasesService {
         payload: { purchaseId, ...input },
         successStatusCode: 201,
         work: async () => {
+          const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
           const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
           await this.cashFacade.assertBusinessDateOpenInCurrentTx(
             principal.tenantId,
@@ -799,7 +800,11 @@ export class PurchasesService {
                 "SUPPLIER_INVOICE_MISMATCH",
               );
             }
-            const invUpdate = calculateSupplierInvoicePaymentUpdate(lockedInvoice, input.amount);
+            const invUpdate = calculateSupplierInvoicePaymentUpdate(
+              lockedInvoice,
+              input.amount,
+              calendar.currencyScale,
+            );
             supplierInvoiceUpdate = {
               id: lockedInvoice.id,
               nextPaidAmount: invUpdate.nextPaidAmount,
@@ -808,13 +813,18 @@ export class PurchasesService {
             };
           }
 
-          const paymentUpdate = calculatePaymentUpdate(locked, input.amount);
+          const paymentUpdate = calculatePaymentUpdate(
+            locked,
+            input.amount,
+            calendar.currencyScale,
+          );
           const paymentId = uuidv7();
           const cashierSessionId =
             input.paymentMethod === "CASH"
               ? (
                   await this.cashFacade.resolveCashContextInCurrentTx(principal, locked.branchId, {
                     mustBeInDrawer: false,
+                    occurredAt: paidAt,
                   })
                 ).cashierSessionId
               : null;
@@ -1437,6 +1447,7 @@ export class PurchasesService {
         },
         successStatusCode: 201,
         work: async () => {
+          const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
           const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
           await this.cashFacade.assertBusinessDateOpenInCurrentTx(
             principal.tenantId,
@@ -1486,6 +1497,7 @@ export class PurchasesService {
             lockedInvoicesById,
             candidateOpenInvoicesSorted: candidateOpenInvoices,
             lockedPurchasesById,
+            currencyScale: calendar.currencyScale,
           });
 
           const cashierSessionId =
@@ -1493,6 +1505,7 @@ export class PurchasesService {
               ? (
                   await this.cashFacade.resolveCashContextInCurrentTx(principal, input.branchId, {
                     mustBeInDrawer: false,
+                    occurredAt: paidAt,
                   })
                 ).cashierSessionId
               : null;

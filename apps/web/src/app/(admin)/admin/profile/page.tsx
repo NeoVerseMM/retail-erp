@@ -24,26 +24,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { validatePosPinInput } from "@/features/cash/cash-helpers";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatDisplayDateTime } from "@/lib/date-format";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
-import type { NavigationLayout, ThemePreference } from "@/providers/preferences-helpers";
+import type { AppLocale, NavigationLayout, ThemePreference } from "@/providers/preferences-helpers";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
-
-function formatRevokedSessionsSummary(count: number, locale: "EN" | "MY"): string {
-  if (locale === "MY") {
-    return count > 0
-      ? `အခြား စက်/ဘရောက်ဇာ ${count} ခုမှ ဝင်ရောက်မှုများကို လုံခြုံရေးအတွက် အလိုအလျောက် ပိတ်သိမ်းပြီးပါပြီ။`
-      : "အခြား စက်များတွင် ဝင်ရောက်ထားသော အကောင့်မရှိပါ။";
-  }
-  if (count === 1) {
-    return "1 other active session was signed out across other devices.";
-  }
-  return `${count} other active sessions were signed out across other devices.`;
-}
 
 export default function MyProfilePage() {
   const queryClient = useQueryClient();
@@ -53,6 +44,8 @@ export default function MyProfilePage() {
   const { pushToast } = useToast();
 
   const p = t.profile;
+  const pm = t.modules.profile;
+  const authMod = t.modules.auth;
 
   const [profileDraft, setProfileDraft] = useState<{
     fullName?: string;
@@ -88,7 +81,7 @@ export default function MyProfilePage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/users/me/profile");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load user profile."));
+        throw new Error(extractApiErrorMessage(error, pm.loadProfileError));
       }
       return data;
     },
@@ -105,7 +98,7 @@ export default function MyProfilePage() {
         body: input,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to update personal profile."));
+        throw new Error(extractApiErrorMessage(error, pm.updateProfileError));
       }
       return data;
     },
@@ -122,7 +115,7 @@ export default function MyProfilePage() {
     },
     onError: (err) => {
       setProfileSuccess(null);
-      setProfileError(err instanceof Error ? err.message : "Failed to update profile.");
+      setProfileError(err instanceof Error ? err.message : pm.updateProfileError);
     },
   });
 
@@ -135,7 +128,7 @@ export default function MyProfilePage() {
         body: input,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to change password."));
+        throw new Error(extractApiErrorMessage(error, pm.changePasswordError));
       }
       return data;
     },
@@ -144,16 +137,20 @@ export default function MyProfilePage() {
       setNewPassword("");
       setConfirmNewPassword("");
       setPasswordError(null);
-      const summary = `${p.passwordChangedBase} ${formatRevokedSessionsSummary(
-        res.revokedOtherSessionsCount,
-        locale,
-      )}`;
+      const revokedCount = res.revokedOtherSessionsCount;
+      const revokedSummary =
+        revokedCount === 0
+          ? pm.revokedSessionsNone
+          : revokedCount === 1
+            ? pm.revokedSessionsSingular
+            : formatMessage(pm.revokedSessionsPlural, { count: revokedCount });
+      const summary = `${p.passwordChangedBase} ${revokedSummary}`;
       setPasswordSuccess(summary);
       pushToast({ title: p.passwordChangedTitle, description: summary, variant: "success" });
     },
     onError: (err) => {
       setPasswordSuccess(null);
-      setPasswordError(err instanceof Error ? err.message : "Unable to update password.");
+      setPasswordError(err instanceof Error ? err.message : pm.unableUpdatePasswordError);
     },
   });
 
@@ -163,7 +160,7 @@ export default function MyProfilePage() {
         body: input,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to update Counter POS PIN."));
+        throw new Error(extractApiErrorMessage(error, pm.updatePosPinError));
       }
       return data;
     },
@@ -172,13 +169,13 @@ export default function MyProfilePage() {
       setPosPin("");
       setConfirmPosPin("");
       setPosPinError(null);
-      const msg = `${p.posPinSavedNotice} (${new Date(res.pinSetAt).toLocaleString()})`;
+      const msg = `${p.posPinSavedNotice} (${formatDisplayDateTime(res.pinSetAt, locale)})`;
       setPosPinSuccess(msg);
       pushToast({ title: p.posPinSavedNotice, variant: "success" });
     },
     onError: (err) => {
       setPosPinSuccess(null);
-      setPosPinError(err instanceof Error ? err.message : "Unable to update Counter POS PIN.");
+      setPosPinError(err instanceof Error ? err.message : pm.unableUpdatePosPinError);
     },
   });
 
@@ -252,16 +249,16 @@ export default function MyProfilePage() {
     serverProfile?.email ?? session?.user.email,
   );
   const passwordChecks = [
-    { key: "length", met: newPassword.length >= 10, label: "10+ chars" },
+    { key: "length", met: newPassword.length >= 10, label: pm.checkMinLength },
     {
       key: "mixed",
       met: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword),
-      label: "Upper & lowercase",
+      label: pm.checkMixedCase,
     },
     {
       key: "special",
       met: /[\d\W_]/.test(newPassword),
-      label: "Number or symbol",
+      label: pm.checkSpecialOrDigit,
     },
   ] as const;
 
@@ -346,14 +343,14 @@ export default function MyProfilePage() {
           <CardContent className="space-y-3">
             {userProfileQuery.isError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>Profile error</AlertTitle>
+                <AlertTitle>{pm.profileErrorTitle}</AlertTitle>
                 <AlertDescription>{userProfileQuery.error.message}</AlertDescription>
               </Alert>
             ) : null}
 
             {profileError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>Error</AlertTitle>
+                <AlertTitle>{pm.errorTitle}</AlertTitle>
                 <AlertDescription>{profileError}</AlertDescription>
               </Alert>
             ) : null}
@@ -397,7 +394,7 @@ export default function MyProfilePage() {
                   type="tel"
                   autoComplete="tel"
                   maxLength={40}
-                  placeholder="09250001001"
+                  placeholder={pm.phonePlaceholder}
                   value={phoneValue}
                   onChange={(e) => {
                     setProfileError(null);
@@ -430,7 +427,7 @@ export default function MyProfilePage() {
           <CardContent className="space-y-4">
             {passwordError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>Error</AlertTitle>
+                <AlertTitle>{pm.errorTitle}</AlertTitle>
                 <AlertDescription>{passwordError}</AlertDescription>
               </Alert>
             ) : null}
@@ -587,8 +584,8 @@ export default function MyProfilePage() {
                       }
                     >
                       {confirmNewPassword === newPassword
-                        ? "Passwords match"
-                        : "Passwords do not match"}
+                        ? pm.passwordsMatch
+                        : pm.passwordsDoNotMatch}
                     </p>
                   ) : null}
                 </div>
@@ -626,7 +623,7 @@ export default function MyProfilePage() {
             <>
               {posPinError ? (
                 <Alert variant="destructive" role="alert">
-                  <AlertTitle>Error</AlertTitle>
+                  <AlertTitle>{pm.errorTitle}</AlertTitle>
                   <AlertDescription>{posPinError}</AlertDescription>
                 </Alert>
               ) : null}
@@ -664,7 +661,7 @@ export default function MyProfilePage() {
                       autoComplete="off"
                       minLength={4}
                       maxLength={8}
-                      placeholder="4–8 digits"
+                      placeholder={pm.posPinPlaceholder}
                       value={posPin}
                       onChange={(event) => {
                         setPosPinError(null);
@@ -700,7 +697,7 @@ export default function MyProfilePage() {
                     autoComplete="off"
                     minLength={4}
                     maxLength={8}
-                    placeholder="Repeat PIN"
+                    placeholder={pm.posPinConfirmPlaceholder}
                     value={confirmPosPin}
                     onChange={(event) => {
                       setPosPinError(null);
@@ -741,9 +738,7 @@ export default function MyProfilePage() {
         </CardHeader>
         <CardContent className="grid gap-3.5 md:grid-cols-3">
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-              {t.shell.layoutLabel}
-            </p>
+            <p className="text-xs font-semibold text-[var(--text-muted)]">{t.shell.layoutLabel}</p>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t.shell.layoutLabel}>
               {layoutOptions.map((opt) => {
                 const Icon = opt.icon;
@@ -766,9 +761,7 @@ export default function MyProfilePage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-              {t.shell.themeLabel}
-            </p>
+            <p className="text-xs font-semibold text-[var(--text-muted)]">{t.shell.themeLabel}</p>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t.shell.themeLabel}>
               {themeOptions.map((opt) => {
                 const Icon = opt.icon;
@@ -791,39 +784,21 @@ export default function MyProfilePage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-              {t.shell.localeLabel}
-            </p>
-            <div
-              className="erp-segmented flex w-full gap-1"
-              role="group"
-              aria-label={t.shell.localeLabel}
-            >
-              <button
-                type="button"
-                aria-pressed={preferences.locale === "EN"}
-                disabled={isSavingPreferences}
-                onClick={() => void updatePreferences({ locale: "EN" })}
-                className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium transition-colors"
-              >
-                {preferences.locale === "EN" ? (
-                  <Check className="size-3.5" aria-hidden="true" />
-                ) : null}
-                <span>EN</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={preferences.locale === "MY"}
-                disabled={isSavingPreferences}
-                onClick={() => void updatePreferences({ locale: "MY" })}
-                className="font-myanmar flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs leading-relaxed font-medium transition-colors"
-              >
-                {preferences.locale === "MY" ? (
-                  <Check className="size-3.5" aria-hidden="true" />
-                ) : null}
-                <span>မြန်မာ</span>
-              </button>
-            </div>
+            <p className="text-xs font-semibold text-[var(--text-muted)]">{t.shell.localeLabel}</p>
+            <SegmentedControl<AppLocale>
+              ariaLabel={t.shell.localeLabel}
+              value={preferences.locale}
+              onChange={(nextLocale) => {
+                if (!isSavingPreferences) {
+                  void updatePreferences({ locale: nextLocale });
+                }
+              }}
+              className="w-full"
+              options={[
+                { value: "EN", label: authMod.localeOptionEn },
+                { value: "MY", label: authMod.localeOptionMy },
+              ]}
+            />
           </div>
         </CardContent>
       </Card>

@@ -3116,6 +3116,28 @@ async function main(): Promise<void> {
           throw new Error("Expected MAIN branch for DUWUNSTAR tenant.");
         }
 
+        await tx.cashDrawer.upsert({
+          where: {
+            tenantId_branchId_code: {
+              tenantId,
+              branchId: mainBranch.id,
+              code: "MAIN-DRAWER",
+            },
+          },
+          update: {
+            name: "Main Counter Cash Drawer",
+            isActive: true,
+          },
+          create: {
+            id: uuidv7(),
+            tenantId,
+            branchId: mainBranch.id,
+            code: "MAIN-DRAWER",
+            name: "Main Counter Cash Drawer",
+            isActive: true,
+          },
+        });
+
         for (const unitTpl of DUWUN_STAR_EXTRA_UNITS) {
           await tx.unit.upsert({
             where: { tenantId_code: { tenantId, code: unitTpl.code } },

@@ -199,6 +199,19 @@ describe("planMultiInvoiceSupplierPayment", () => {
 
     expect(() =>
       planMultiInvoiceSupplierPayment({
+        amount: "1000.50",
+        supplierId: "sup-1",
+        autoAllocate: true,
+        allocations: [],
+        lockedInvoicesById: new Map(),
+        candidateOpenInvoicesSorted: [inv1],
+        lockedPurchasesById: new Map(),
+        currencyScale: 0,
+      }),
+    ).toThrow(ValidationDomainError);
+
+    expect(() =>
+      planMultiInvoiceSupplierPayment({
         amount: "10000.00",
         supplierId: "sup-1",
         autoAllocate: false,

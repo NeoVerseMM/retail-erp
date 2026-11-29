@@ -185,6 +185,32 @@ describe("purchase-calculator domain rules", () => {
     expect(() =>
       calculatePaymentUpdate(
         {
+          status: "PARTIALLY_RECEIVED",
+          totalAmount: "10000.00",
+          paidAmount: "0.00",
+          outstandingAmount: "10000.00",
+        },
+        "1000.50",
+        0,
+      ),
+    ).toThrow(ValidationDomainError);
+
+    expect(
+      calculatePaymentUpdate(
+        {
+          status: "PARTIALLY_RECEIVED",
+          totalAmount: "10000.00",
+          paidAmount: "0.00",
+          outstandingAmount: "10000.00",
+        },
+        "1000.00",
+        0,
+      ).normalizedAmount,
+    ).toBe("1000.00");
+
+    expect(() =>
+      calculatePaymentUpdate(
+        {
           status: "CANCELLED",
           totalAmount: "10000.00",
           paidAmount: "0.00",

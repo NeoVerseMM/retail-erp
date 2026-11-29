@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useNativeModalDialog } from "@/components/ui/use-native-modal-dialog";
+import { useI18n } from "@/i18n/i18n-provider";
 
 interface SlideOverDrawerProps {
   readonly open: boolean;
@@ -31,6 +32,7 @@ export function SlideOverDrawer({
   testId,
   closeOnBackdropClick = true,
 }: SlideOverDrawerProps) {
+  const { t } = useI18n();
   const {
     dialogRef,
     headingId,
@@ -46,6 +48,20 @@ export function SlideOverDrawer({
   });
 
   const widthClass = size === "lg" ? "drawer-dialog drawer-dialog-wide" : "drawer-dialog";
+  const resolvedFooter = footer ?? (
+    <div className="flex justify-end">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="print-hidden"
+        onClick={requestClose}
+        aria-label={`${t.common.close} ${title}`}
+      >
+        {t.common.close}
+      </Button>
+    </div>
+  );
 
   return (
     <dialog
@@ -59,7 +75,7 @@ export function SlideOverDrawer({
       {...closedByProps}
     >
       <div className="flex min-h-full flex-col">
-        <header className="erp-mist-bar sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+        <header className="erp-mist-bar sticky top-0 z-10 border-b border-[var(--border-subtle)] px-4 py-3">
           <div className="min-w-0">
             <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
               {title}
@@ -68,25 +84,13 @@ export function SlideOverDrawer({
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{description}</p>
             ) : null}
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="print-hidden shrink-0"
-            onClick={requestClose}
-            aria-label={`Close ${title}`}
-          >
-            Close
-          </Button>
         </header>
 
         <div className="flex-1 px-4 py-3.5">{children}</div>
 
-        {footer ? (
-          <footer className="erp-mist-bar sticky bottom-0 z-10 border-t border-[var(--border-subtle)] px-4 py-3">
-            {footer}
-          </footer>
-        ) : null}
+        <footer className="erp-mist-bar sticky bottom-0 z-10 border-t border-[var(--border-subtle)] px-4 py-3 print-hidden">
+          {resolvedFooter}
+        </footer>
       </div>
     </dialog>
   );

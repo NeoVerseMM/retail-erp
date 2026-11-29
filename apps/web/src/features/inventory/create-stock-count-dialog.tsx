@@ -6,10 +6,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { useToast } from "@/providers/toast-provider";
@@ -38,6 +40,8 @@ export function CreateStockCountDialog({
 }: CreateStockCountDialogProps) {
   const queryClient = useQueryClient();
   const { t, formatBilingualName } = useI18n();
+  const inv = t.modules.inventory;
+  const dlg = inv.createCountDialog;
   const { pushToast } = useToast();
 
   const [branchId, setBranchId] = useState(defaultBranchId);
@@ -46,14 +50,21 @@ export function CreateStockCountDialog({
   const [cycleLimit, setCycleLimit] = useState("50");
   const [categoryId, setCategoryId] = useState("");
   const [spotProductIds, setSpotProductIds] = useState<readonly string[]>(preselectedProductIds);
+  const [spotSelectionTouched, setSpotSelectionTouched] = useState(false);
   const [productSearch, setProductSearch] = useState("");
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const effectiveBranchId = branchId || defaultBranchId || branches[0]?.id || "";
-  const effectiveSelectedProducts =
-    spotProductIds.length > 0 ? spotProductIds : preselectedProductIds;
+  const effectiveSelectedProducts = spotSelectionTouched ? spotProductIds : preselectedProductIds;
+
+  function handleCloseDialog(): void {
+    setSpotSelectionTouched(false);
+    setSpotProductIds(preselectedProductIds);
+    setErrorMessage(null);
+    onClose();
+  }
 
   const categoriesQuery = useQuery({
     queryKey: ["stock-count-categories"],
@@ -61,7 +72,7 @@ export function CreateStockCountDialog({
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/categories");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load categories."));
+        throw new Error(extractApiErrorMessage(error, dlg.loadCategoriesError));
       }
       return data;
     },
@@ -82,7 +93,7 @@ export function CreateStockCountDialog({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to search products."));
+        throw new Error(extractApiErrorMessage(error, dlg.searchProductsError));
       }
       return data.data;
     },
@@ -92,10 +103,10 @@ export function CreateStockCountDialog({
     mutationFn: async () => {
       const parsedLimit = Number.parseInt(cycleLimit, 10);
       if (countType === "CATEGORY" && !categoryId) {
-        throw new Error("Select a category for this category count.");
+        throw new Error(dlg.selectCategoryError);
       }
       if (countType === "SPOT" && effectiveSelectedProducts.length === 0) {
-        throw new Error("Select at least one SKU for a spot count.");
+        throw new Error(dlg.selectSpotSkuError);
       }
 
       const { data, error } = await apiClient.POST("/api/v1/stock-counts", {
@@ -117,14 +128,19 @@ export function CreateStockCountDialog({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to create stock count session."));
+        throw new Error(extractApiErrorMessage(error, dlg.createError));
       }
       return data;
     },
     onSuccess: (created) => {
+      setSpotSelectionTouched(false);
+      setSpotProductIds(preselectedProductIds);
       setErrorMessage(null);
       pushToast({
-        title: `Started ${created.countNumber} (${created.totalLines} SKUs)`,
+        title: formatMessage(dlg.startedToast, {
+          countNumber: created.countNumber,
+          totalLines: created.totalLines,
+        }),
         variant: "success",
       });
       void queryClient.invalidateQueries({ queryKey: ["stock-counts"] });
@@ -132,15 +148,16 @@ export function CreateStockCountDialog({
       onClose();
     },
     onError: (err) => {
-      setErrorMessage(err instanceof Error ? err.message : "Could not create stock count.");
+      setErrorMessage(err instanceof Error ? err.message : dlg.createErrorFallback);
     },
   });
 
   const spotSet = useMemo(() => new Set(effectiveSelectedProducts), [effectiveSelectedProducts]);
 
   function toggleSpotProduct(productId: string): void {
+    setSpotSelectionTouched(true);
     setSpotProductIds((prev) => {
-      const base = prev.length > 0 ? prev : preselectedProductIds;
+      const base = spotSelectionTouched ? prev : preselectedProductIds;
       return base.includes(productId)
         ? base.filter((id) => id !== productId)
         : [...base, productId];
@@ -156,16 +173,16 @@ export function CreateStockCountDialog({
   return (
     <ModalDialog
       open={open}
-      onClose={onClose}
+      onClose={handleCloseDialog}
       title={t.inventoryOps.startStockCount}
-      description="Create a physical shelf count session across prioritized cycle SKUs, a product category, selected spot items, or all shop items."
+      description={dlg.description}
       maxWidthClassName="max-w-xl"
       testId="create-stock-count-dialog"
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {errorMessage ? (
           <Alert variant="destructive">
-            <AlertTitle>Unable to start count</AlertTitle>
+            <AlertTitle>{dlg.errorTitle}</AlertTitle>
             <AlertDescription>{errorMessage}</AlertDescription>
           </Alert>
         ) : null}
@@ -173,7 +190,7 @@ export function CreateStockCountDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           {branches.length > 1 ? (
             <div className="space-y-1.5">
-              <Label htmlFor="sc-branch">Branch</Label>
+              <Label htmlFor="sc-branch">{t.table.branch}</Label>
               <Select
                 id="sc-branch"
                 value={effectiveBranchId}
@@ -189,22 +206,22 @@ export function CreateStockCountDialog({
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="sc-type">Count Method</Label>
+            <Label htmlFor="sc-type">{dlg.countMethodLabel}</Label>
             <Select
               id="sc-type"
               value={countType}
               onChange={(event) => setCountType(event.target.value as StockCountType)}
             >
-              <option value="CYCLE">Cycle Count (Priority SKUs)</option>
-              <option value="CATEGORY">Category Count</option>
-              <option value="SPOT">Spot Check (Selected SKUs)</option>
-              <option value="FULL">Full Shop Count (All Active SKUs)</option>
+              <option value="CYCLE">{dlg.methods.cycle}</option>
+              <option value="CATEGORY">{dlg.methods.category}</option>
+              <option value="SPOT">{dlg.methods.spot}</option>
+              <option value="FULL">{dlg.methods.full}</option>
             </Select>
           </div>
 
           {countType === "CYCLE" && effectiveSelectedProducts.length === 0 ? (
             <div className="space-y-1.5">
-              <Label htmlFor="sc-cycle-limit">Top Priority SKU Count</Label>
+              <Label htmlFor="sc-cycle-limit">{dlg.cycleLimitLabel}</Label>
               <Input
                 id="sc-cycle-limit"
                 type="number"
@@ -218,14 +235,14 @@ export function CreateStockCountDialog({
 
           {countType === "CATEGORY" ? (
             <div className="space-y-1.5">
-              <Label htmlFor="sc-category">Category</Label>
+              <Label htmlFor="sc-category">{t.table.category}</Label>
               <Select
                 id="sc-category"
                 value={categoryId}
                 onChange={(event) => setCategoryId(event.target.value)}
                 required
               >
-                <option value="">Select category...</option>
+                <option value="">{dlg.selectCategoryOption}</option>
                 {(categoriesQuery.data ?? [])
                   .filter((c) => c.isActive)
                   .map((cat) => (
@@ -240,34 +257,31 @@ export function CreateStockCountDialog({
 
         {countType === "CYCLE" && effectiveSelectedProducts.length > 0 ? (
           <p className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-            Using {effectiveSelectedProducts.length} selected priority SKU(s) for this cycle count.
+            {formatMessage(dlg.usingSelectedSkus, { count: effectiveSelectedProducts.length })}
           </p>
         ) : null}
 
         {countType === "SPOT" ? (
           <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="sc-spot-search">Select SKUs ({spotSet.size} selected)</Label>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <Label htmlFor="sc-spot-search">
+                {formatMessage(dlg.selectSkusLabel, { count: spotSet.size })}
+              </Label>
               <Input
                 id="sc-spot-search"
                 value={productSearch}
                 onChange={(event) => setProductSearch(event.target.value)}
-                placeholder="Search SKU or name..."
-                className="w-56"
+                placeholder={dlg.searchSkusPlaceholder}
+                className="w-full sm:w-56"
               />
             </div>
             <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
               {(productsQuery.data ?? []).map((p) => (
                 <label
                   key={p.id}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-[var(--bg-subtle)]"
+                  className="flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs hover:bg-[var(--bg-subtle)]"
                 >
-                  <input
-                    type="checkbox"
-                    checked={spotSet.has(p.id)}
-                    onChange={() => toggleSpotProduct(p.id)}
-                    className="h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--accent-interactive)]"
-                  />
+                  <Checkbox checked={spotSet.has(p.id)} onChange={() => toggleSpotProduct(p.id)} />
                   <span className="font-mono">{p.sku}</span>
                   <span className="truncate text-[var(--text-primary)]">{p.name}</span>
                 </label>
@@ -277,40 +291,34 @@ export function CreateStockCountDialog({
         ) : null}
 
         <label className="flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-2.5">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={isBlind}
             onChange={(event) => setIsBlind(event.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-[var(--border-subtle)] accent-[var(--accent-interactive)]"
+            className="mt-0.5"
           />
           <div>
-            <p className="text-xs font-semibold text-[var(--text-primary)]">
-              Enable Blind Counting (Recommended)
-            </p>
-            <p className="text-[11px] text-[var(--text-secondary)]">
-              Hides expected system stock from staff while counting so shelf quantities are
-              genuinely audited.
-            </p>
+            <p className="text-xs font-semibold text-[var(--text-primary)]">{dlg.blindLabel}</p>
+            <p className="text-[11px] text-[var(--text-secondary)]">{dlg.blindHint}</p>
           </div>
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="sc-title">Title (optional)</Label>
+            <Label htmlFor="sc-title">{dlg.titleLabel}</Label>
             <Input
               id="sc-title"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="e.g., Weekly Wire Shelf Audit"
+              placeholder={dlg.titlePlaceholder}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sc-notes">Notes (optional)</Label>
+            <Label htmlFor="sc-notes">{inv.adjustDrawer.notesLabel}</Label>
             <Input
               id="sc-notes"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
-              placeholder="Counter shelf A-D"
+              placeholder={dlg.notesPlaceholder}
             />
           </div>
         </div>
@@ -324,7 +332,7 @@ export function CreateStockCountDialog({
             data-testid="confirm-create-stock-count"
             disabled={createMutation.isPending}
           >
-            {createMutation.isPending ? "Starting..." : t.inventoryOps.startStockCount}
+            {createMutation.isPending ? dlg.startingButton : t.inventoryOps.startStockCount}
           </Button>
         </div>
       </form>

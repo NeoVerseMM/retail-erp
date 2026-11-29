@@ -913,6 +913,41 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       .expect(200);
     expect(discardRes.body.status).toBe("VOIDED");
 
+    // Draft Invoice discard lifecycle: create with converted UOM (ROLL), block cross-tenant DELETE (404), discard (204), block finalized DELETE (409)
+    const discardableDraftInv = (
+      await request(app.getHttpServer())
+        .post("/api/v1/invoices")
+        .set("Authorization", `Bearer ${cashierAToken}`)
+        .send({
+          branchId: branchA1Id,
+          customerId: customerA2Id,
+          items: [{ productId: wireProductId, unitId: rollUnitId, quantity: "1" }],
+        })
+        .expect(201)
+    ).body as { id: string; items: Array<{ unitCode: string }> };
+    expect(discardableDraftInv.items[0]?.unitCode).toBe("ROLL");
+
+    await request(app.getHttpServer())
+      .delete(`/api/v1/invoices/${discardableDraftInv.id}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .delete(`/api/v1/invoices/${discardableDraftInv.id}`)
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .expect(204);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/invoices/${discardableDraftInv.id}`)
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .expect(404);
+
+    const finalizedDelErr = await request(app.getHttpServer())
+      .delete(`/api/v1/invoices/${directCheckoutInvoiceId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(409);
+    expect(finalizedDelErr.body.code).toBe("INVOICE_NOT_DRAFT");
+
     // Draft Invoice lifecycle: create -> update -> finalize with override token
     const draftInv = (
       await request(app.getHttpServer())

@@ -2038,6 +2038,28 @@ async function main(): Promise<void> {
             },
           });
 
+          await tx.cashDrawer.upsert({
+            where: {
+              tenantId_branchId_code: {
+                tenantId: pilotTenant.id,
+                branchId: mainBranch.id,
+                code: "MAIN-DRAWER",
+              },
+            },
+            update: {
+              name: "Main Counter Cash Drawer",
+              isActive: true,
+            },
+            create: {
+              id: uuidv7(),
+              tenantId: pilotTenant.id,
+              branchId: mainBranch.id,
+              code: "MAIN-DRAWER",
+              name: "Main Counter Cash Drawer",
+              isActive: true,
+            },
+          });
+
           const syncResult = await syncTenantRbacOnTx(tx, pilotTenant.id);
           const ownerRoleId = syncResult.ownerRoleId ?? undefined;
 

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatMoneyDisplay } from "@/lib/money";
@@ -38,6 +39,8 @@ export function CashSessionCloseDialog({
   const { session } = useAuth();
   const { t } = useI18n();
   const c = t.cash;
+  const cd = t.modules.cash.closeDialog;
+  const om = t.modules.cash.openDialog;
 
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
@@ -57,17 +60,37 @@ export function CashSessionCloseDialog({
         params: { path: { id: sessionId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load session summary."));
+        throw new Error(extractApiErrorMessage(error, t.modules.cash.loadSessionSummaryError));
       }
       return data;
     },
   });
+
+  function resetCloseForm(): void {
+    setActualCashInput("");
+    setVarianceReason("");
+    setClosingNote("");
+    setDesignatedNextFloatInput("");
+    setSubmitError(null);
+  }
+
+  function handleCloseDialog(): void {
+    if (closeMutation.isPending) {
+      return;
+    }
+    resetCloseForm();
+    onClose();
+  }
 
   const summary = summaryQuery.data;
   const parsedActual = parseSimpleCashInput(actualCashInput, currencyScale, c.actualCashLabel);
   const parsedNextFloat = designatedNextFloatInput.trim()
     ? parseSimpleCashInput(designatedNextFloatInput, currencyScale, c.designatedNextFloatLabel)
     : null;
+  const invalidNextFloatError =
+    designatedNextFloatInput.trim() && parsedNextFloat && !parsedNextFloat.valid
+      ? (parsedNextFloat.error ?? cd.invalidNextFloatError)
+      : null;
 
   const variancePreview =
     summary && parsedActual.valid && parsedActual.normalized !== null
@@ -84,20 +107,20 @@ export function CashSessionCloseDialog({
   const closeMutation = useMutation({
     mutationFn: async () => {
       if (!sessionId) {
-        throw new Error("Missing cashier session ID.");
+        throw new Error(cd.missingSessionIdError);
       }
       if (!parsedActual.valid || parsedActual.normalized === null) {
-        throw new Error(parsedActual.error ?? "Enter the actual physical cash counted.");
+        throw new Error(parsedActual.error ?? cd.enterActualCashError);
       }
       if (variancePreview && !variancePreview.isBalanced && varianceReason.trim().length < 3) {
         throw new Error(c.varianceReasonRequiredHint);
       }
       if (closeReason === "END_OF_DAY" && designatedNextFloatInput.trim()) {
         if (!parsedNextFloat || !parsedNextFloat.valid || parsedNextFloat.normalized === null) {
-          throw new Error(parsedNextFloat?.error ?? "Invalid designated next float.");
+          throw new Error(parsedNextFloat?.error ?? cd.invalidNextFloatShortError);
         }
         if (compareDecimal(parsedNextFloat.normalized, parsedActual.normalized) > 0) {
-          throw new Error("Designated next float cannot exceed actual closing cash.");
+          throw new Error(cd.nextFloatExceedsError);
         }
       }
 
@@ -117,20 +140,16 @@ export function CashSessionCloseDialog({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to close cashier session."));
+        throw new Error(extractApiErrorMessage(error, cd.unableCloseError));
       }
       return data;
     },
     onSuccess: (closed) => {
-      setActualCashInput("");
-      setVarianceReason("");
-      setClosingNote("");
-      setDesignatedNextFloatInput("");
-      setSubmitError(null);
+      resetCloseForm();
       onClosed(closed);
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : "Unable to close cashier session.");
+      setSubmitError(err instanceof Error ? err.message : cd.unableCloseError);
     },
   });
 
@@ -148,24 +167,42 @@ export function CashSessionCloseDialog({
   return (
     <ModalDialog
       open={open}
-      onClose={() => {
-        if (!closeMutation.isPending) {
-          onClose();
-        }
-      }}
+      onClose={handleCloseDialog}
       closeOnBackdropClick={!closeMutation.isPending}
       maxWidthClassName="max-w-2xl"
       title={`${c.closeHandoverButton}${summary ? ` — ${summary.session.sessionNumber}` : ""}`}
-      description="Count the total physical cash in the drawer and enter it below. Cash variance is always recorded transparently."
+      description={cd.dialogDesc}
       testId="cash-session-close-dialog"
     >
       {summaryQuery.isLoading ? (
         <TableSkeleton rows={5} columns={3} label={t.actions.loading} />
+      ) : summaryQuery.isError ? (
+        <div className="space-y-4">
+          <Alert variant="destructive" role="alert">
+            <AlertTitle>{cd.unableLoadSummaryTitle}</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span>{summaryQuery.error.message}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void summaryQuery.refetch()}
+              >
+                {om.retryButton}
+              </Button>
+            </AlertDescription>
+          </Alert>
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" onClick={handleCloseDialog}>
+              {t.common.close}
+            </Button>
+          </div>
+        </div>
       ) : summary ? (
         <form onSubmit={handleSubmit} className="space-y-4">
           {submitError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>Cannot close session</AlertTitle>
+              <AlertTitle>{cd.cannotCloseTitle}</AlertTitle>
               <AlertDescription>{submitError}</AlertDescription>
             </Alert>
           ) : null}
@@ -220,10 +257,12 @@ export function CashSessionCloseDialog({
             >
               <div className="mb-2 flex items-center justify-between">
                 <p className="font-semibold text-[var(--text-primary)]">
-                  {c.expectedCashLabel} Formula Breakdown
+                  {formatMessage(cd.formulaBreakdownTitle, { label: c.expectedCashLabel })}
                 </p>
                 <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                  Non-cash ({formatMoneyDisplay(nonCashTotal, currencyScale, currency)}) excluded
+                  {formatMessage(cd.nonCashExcluded, {
+                    amount: formatMoneyDisplay(nonCashTotal, currencyScale, currency),
+                  })}
                 </span>
               </div>
               <div className="grid gap-1.5 sm:grid-cols-2">
@@ -234,51 +273,51 @@ export function CashSessionCloseDialog({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">+ Cash Sales</span>
+                  <span className="text-[var(--text-secondary)]">{cd.plusCashSales}</span>
                   <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
                     +{formatMoneyDisplay(breakdown.cashSales, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">+ Customer Cash Collections</span>
+                  <span className="text-[var(--text-secondary)]">{cd.plusCustomerCollections}</span>
                   <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
                     +
                     {formatMoneyDisplay(breakdown.customerCashCollections, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">+ Other Cash In</span>
+                  <span className="text-[var(--text-secondary)]">{cd.plusOtherCashIn}</span>
                   <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
                     +{formatMoneyDisplay(breakdown.otherCashIn, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">- Cash Refunds</span>
+                  <span className="text-[var(--text-secondary)]">{cd.minusCashRefunds}</span>
                   <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
                     -{formatMoneyDisplay(breakdown.cashRefunds, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">- Cash Expenses</span>
+                  <span className="text-[var(--text-secondary)]">{cd.minusCashExpenses}</span>
                   <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
                     -{formatMoneyDisplay(breakdown.cashExpenses, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">- Supplier Cash Payments</span>
+                  <span className="text-[var(--text-secondary)]">{cd.minusSupplierPayments}</span>
                   <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
                     -{formatMoneyDisplay(breakdown.supplierCashPayments, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">- Cash Drops / Safe</span>
+                  <span className="text-[var(--text-secondary)]">{cd.minusCashDrops}</span>
                   <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
                     -{formatMoneyDisplay(breakdown.cashDrops, currencyScale, currency)}
                   </span>
                 </div>
                 {compareDecimal(breakdown.cashPaymentReversals, "0") > 0 ? (
                   <div className="flex justify-between">
-                    <span className="text-[var(--text-secondary)]">- Cash Payment Reversals</span>
+                    <span className="text-[var(--text-secondary)]">{cd.minusPaymentReversals}</span>
                     <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
                       -{formatMoneyDisplay(breakdown.cashPaymentReversals, currencyScale, currency)}
                     </span>
@@ -305,7 +344,9 @@ export function CashSessionCloseDialog({
               inputMode="decimal"
               value={actualCashInput}
               onChange={(event) => setActualCashInput(event.target.value)}
-              placeholder={currencyScale === 0 ? "Enter counted cash total (e.g. 728000)" : "0.00"}
+              placeholder={
+                currencyScale === 0 ? cd.actualCashPlaceholderInt : cd.actualCashPlaceholderDec
+              }
               className="h-11 font-mono text-base font-semibold tabular-nums"
               required
             />
@@ -351,7 +392,7 @@ export function CashSessionCloseDialog({
                 }`}
               >
                 {!variancePreview
-                  ? "Enter actual cash"
+                  ? cd.enterActualCashPrompt
                   : `${variancePreview.isOver ? "+" : ""}${formatMoneyDisplay(
                       variancePreview.variance,
                       currencyScale,
@@ -381,12 +422,16 @@ export function CashSessionCloseDialog({
                 inputMode="decimal"
                 value={designatedNextFloatInput}
                 onChange={(event) => setDesignatedNextFloatInput(event.target.value)}
-                placeholder="e.g. 50000 (optional)"
+                placeholder={cd.nextFloatPlaceholder}
                 className="font-mono tabular-nums"
               />
-              {nextFloatExceedsActual ? (
+              {invalidNextFloatError ? (
                 <p className="text-[11px] text-[var(--status-danger-fg)]">
-                  Designated next opening float cannot exceed actual closing cash.
+                  {invalidNextFloatError}
+                </p>
+              ) : nextFloatExceedsActual ? (
+                <p className="text-[11px] text-[var(--status-danger-fg)]">
+                  {cd.nextFloatExceedsHint}
                 </p>
               ) : (
                 <p className="text-[11px] text-[var(--text-muted)]">{c.designatedNextFloatHint}</p>
@@ -397,7 +442,7 @@ export function CashSessionCloseDialog({
           <div className="space-y-1.5">
             <Label htmlFor="close-variance-reason">
               {c.varianceReasonLabel}{" "}
-              {variancePreview && !variancePreview.isBalanced ? "*" : "(optional)"}
+              {variancePreview && !variancePreview.isBalanced ? "*" : cd.optionalTag}
             </Label>
             <Input
               id="close-variance-reason"
@@ -432,7 +477,7 @@ export function CashSessionCloseDialog({
               type="button"
               variant="outline"
               disabled={closeMutation.isPending}
-              onClick={onClose}
+              onClick={handleCloseDialog}
             >
               {t.common.cancel}
             </Button>
@@ -440,10 +485,13 @@ export function CashSessionCloseDialog({
               type="submit"
               data-testid="close-session-submit"
               disabled={
-                closeMutation.isPending || !parsedActual.valid || Boolean(nextFloatExceedsActual)
+                closeMutation.isPending ||
+                !parsedActual.valid ||
+                Boolean(invalidNextFloatError) ||
+                Boolean(nextFloatExceedsActual)
               }
             >
-              {closeMutation.isPending ? "Closing..." : c.closeHandoverButton}
+              {closeMutation.isPending ? cd.closingButton : c.closeHandoverButton}
             </Button>
           </div>
         </form>

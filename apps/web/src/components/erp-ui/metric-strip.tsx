@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type MetricStripTone = "neutral" | "accent" | "success" | "warning" | "danger";
@@ -25,14 +26,6 @@ interface MetricStripProps {
   readonly bare?: boolean;
 }
 
-const TONE_INDICATOR_CLASSES: Record<MetricStripTone, string> = {
-  neutral: "bg-[var(--border-default)]",
-  accent: "bg-[var(--accent-interactive)]",
-  success: "bg-[var(--status-success-fg)]",
-  warning: "bg-[var(--status-warning-fg)]",
-  danger: "bg-[var(--status-danger-fg)]",
-};
-
 const TONE_VALUE_CLASSES: Record<MetricStripTone, string> = {
   neutral: "text-[var(--text-primary)]",
   accent: "text-[var(--text-primary)]",
@@ -43,28 +36,26 @@ const TONE_VALUE_CLASSES: Record<MetricStripTone, string> = {
 
 function MetricCellBody({ item }: { readonly item: MetricStripItem }) {
   const tone = item.tone ?? "neutral";
-  const showIndicator = tone !== "neutral" || item.active;
+  const showToneIcon = tone === "warning" || tone === "danger";
 
   return (
-    <div className="relative flex min-w-0 items-start justify-between gap-2">
-      {showIndicator ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "absolute inset-y-0.5 -start-3.5 w-[3px] rounded-[var(--radius-pill)]",
-            TONE_INDICATOR_CLASSES[item.active && tone === "neutral" ? "accent" : tone],
-          )}
-        />
-      ) : null}
+    <div className="flex min-w-0 items-start justify-between gap-2">
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="truncate text-[11px] font-medium text-[var(--text-muted)]">{item.label}</p>
         <p
           className={cn(
-            "truncate text-base font-semibold tracking-tight tabular-nums sm:text-lg",
+            "erp-metric-value flex items-center gap-1 tracking-tight",
             TONE_VALUE_CLASSES[tone],
           )}
         >
-          {item.value}
+          {showToneIcon ? (
+            tone === "danger" ? (
+              <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+            )
+          ) : null}
+          <span className="min-w-0">{item.value}</span>
         </p>
         {item.detail ? (
           <p className="truncate text-[11px] text-[var(--text-secondary)]">{item.detail}</p>
@@ -108,7 +99,7 @@ export function MetricStrip({
       >
         {items.map((item, idx) => {
           const cellClass = cn(
-            "min-w-0 px-3.5 py-2.5 text-left transition-colors",
+            "erp-metric-cell min-w-0 px-3.5 py-2.5 text-left transition-colors",
             item.active
               ? "bg-[var(--bg-surface-muted)]"
               : item.href || item.onClick

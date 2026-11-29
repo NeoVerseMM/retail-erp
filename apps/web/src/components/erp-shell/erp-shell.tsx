@@ -88,16 +88,17 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   );
   const roleLabel = activeMembership?.isOwner ? t.profile.ownerRoleLabel : t.profile.staffRoleLabel;
 
-  const breadcrumbs = (
-    <nav
-      aria-label={t.shell.breadcrumbsLabel}
-      className="mb-2 flex flex-wrap items-center gap-1 text-[11px] text-[var(--text-muted)]"
-    >
-      <span>{t.domains[currentModule.domain]}</span>
-      <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
-      <span className="font-semibold text-[var(--text-primary)]">{t.nav[currentModule.key]}</span>
-    </nav>
-  );
+  const breadcrumbs =
+    currentModule.key === "dashboard" ? null : (
+      <nav
+        aria-label={t.shell.breadcrumbsLabel}
+        className="mb-2 flex flex-wrap items-center gap-1 text-[11px] text-[var(--text-muted)]"
+      >
+        <span>{t.domains[currentModule.domain]}</span>
+        <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+        <span className="font-semibold text-[var(--text-primary)]">{t.nav[currentModule.key]}</span>
+      </nav>
+    );
 
   const prefErrorAlert = errorMessage ? (
     <Alert variant="destructive" className="mb-2.5 flex items-center justify-between gap-3">
@@ -235,7 +236,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                             className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                             aria-hidden="true"
                           />
-                          <span className={isCollapsed ? "sr-only" : "truncate"}>
+                          <span className={isCollapsed ? "sr-only" : "line-clamp-2 leading-snug"}>
                             {t.nav[mod.key]}
                           </span>
                         </Link>

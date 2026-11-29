@@ -173,7 +173,10 @@ _(Also adopt `<Select>` / `<Checkbox>` in `catalog/page.tsx`, `loyalty/page.tsx`
 
 ---
 
-## 8. Liquid Mist v3.1 Visual Refinement (`ADR-0016`)
+- **Myanmar parity & typography (`v3.2.0`)**: `apps/web` self-hosts variable `Noto_Sans_Myanmar` via `next/font/google` (`--font-myanmar-ui`), disables `.uppercase` transforms in `[data-locale="MY"]`, formats dates via `my-MM-u-nu-latn` (Latin digits + Myanmar months), and verifies zero hardcoded English literals via `i18n:check`.
+- **Responsive layout strategy (`ADR-0019`)**: Mobile (`< 640px`) stacks cards/sheets with `MobileNavDrawer`; large phones (`640px`–`767px`) use 2-column KPIs and the POS 2-step `PosCartSheet`; tablets (`768px`–`1023px`) unlock side-by-side POS (`>= 768×600`) and 3-column KPIs; desktop (`1024px`–`1439px`) pairs the collapsible rail with 3×2 KPIs; large screens (`>= 1440px` / `2xl`) expand the Dashboard KPI band to 6 columns (`2xl:grid-cols-6`).
+
+## 8. Liquid Mist v3.1 & v3.2 Refinements (`ADR-0016`, `ADR-0019`)
 
 `v3.1.0` refines the established Liquid Mist `v3.0.0` architecture (`ADR-0011`) around **quiet containers and restrained brand accent** ([`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md)):
 

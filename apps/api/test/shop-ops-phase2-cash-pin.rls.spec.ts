@@ -688,10 +688,51 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .set("Authorization", `Bearer ${cashier1PinToken}`)
       .expect(200);
     expect(currentWhileOpen.body.session.id).toBe(session1Id);
+    expect(currentWhileOpen.body.activeDrawerSession?.sessionId).toBe(session1Id);
+    expect(currentWhileOpen.body.activeDrawerSession?.isCurrentUser).toBe(true);
+    expect(currentWhileOpen.body.openDrawerSessions).toHaveLength(1);
+    expect(currentWhileOpen.body.activeDrawerCount).toBeGreaterThanOrEqual(1);
     expect(currentWhileOpen.body.pendingHandover).toBeNull();
 
-    // Duplicate open session on same drawer rejected (409)
-    await request(app.getHttpServer())
+    // Another staff member (Cashier B2) querying current session sees open drawer occupancy upfront without leaking financial totals
+    const otherStaffCurrent = await request(app.getHttpServer())
+      .get(`/api/v1/cashier-sessions/current?branchId=${branchA1Id}&cashDrawerId=${drawer1Id}`)
+      .set("Authorization", `Bearer ${cashierB2Token}`)
+      .expect(200);
+    expect(otherStaffCurrent.body.session).toBeNull();
+    expect(otherStaffCurrent.body.activeDrawerSession).toMatchObject({
+      sessionId: session1Id,
+      cashDrawerId: drawer1Id,
+      isCurrentUser: false,
+    });
+    expect(otherStaffCurrent.body.activeDrawerSession.openingFloat).toBeUndefined();
+    expect(otherStaffCurrent.body.openDrawerSessions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sessionId: session1Id,
+          cashDrawerId: drawer1Id,
+          isCurrentUser: false,
+        }),
+      ]),
+    );
+    expect(otherStaffCurrent.body.pendingHandover).toBeNull();
+    expect(otherStaffCurrent.body.openingFloatSuggestion).toBeNull();
+
+    // Cross-tenant RLS check: Tenant B never sees Tenant A's open drawer sessions
+    const branchesBRes = await request(app.getHttpServer())
+      .get("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    const branchB1Id = branchesBRes.body.data[0].id as string;
+    const tenantBCurrent = await request(app.getHttpServer())
+      .get(`/api/v1/cashier-sessions/current?branchId=${branchB1Id}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    expect(tenantBCurrent.body.openDrawerSessions).toEqual([]);
+    expect(tenantBCurrent.body.activeDrawerSession).toBeNull();
+
+    // Duplicate open session on same drawer rejected (409 DRAWER_SESSION_ALREADY_OPEN with cashier & session details)
+    const dupOpenRes = await request(app.getHttpServer())
       .post("/api/v1/cashier-sessions/open")
       .set("Authorization", `Bearer ${cashierB2Token}`)
       .set("Idempotency-Key", randomUUID())
@@ -701,6 +742,8 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         openingFloatAmount: "10000",
       })
       .expect(409);
+    expect(dupOpenRes.body.code).toBe("DRAWER_SESSION_ALREADY_OPEN");
+    expect(dupOpenRes.body.message).toContain(openRes.body.sessionNumber as string);
 
     // CASH_REFUND without open session as Cashier B2 fails 409 CASHIER_SESSION_REQUIRED later; prepare an invoice to test refund first
     // 1) CASH checkout by Cashier 1 -> 20,000 MMK -> CASH_SALE movement
@@ -1254,13 +1297,59 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .expect(403);
     expect(selfRevRes.body.code).toBe("SELF_REVIEW_NOT_ALLOWED");
 
-    // Close Cashier B2's session cleanly (END_OF_DAY)
-    await request(app.getHttpServer())
+    // Close Cashier B2's session cleanly (END_OF_DAY) -> Staff close requires Owner/Admin or Manager review (status = CLOSED)
+    const b2CloseRes = await request(app.getHttpServer())
       .post(`/api/v1/cashier-sessions/${sessionB2Id}/close`)
       .set("Authorization", `Bearer ${cashierB2Token}`)
       .set("Idempotency-Key", randomUUID())
       .send({ closeReason: "END_OF_DAY", actualClosingCash: "60000" })
       .expect(200);
+    expect(b2CloseRes.body.status).toBe("CLOSED");
+    expect(b2CloseRes.body.reviewDecision).toBeNull();
+
+    // Owner/Admin approves Staff (Cashier B2) session -> REVIEWED
+    const b2ApprovedByOwner = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${sessionB2Id}/review`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ decision: "APPROVED", reviewNotes: "Owner verified evening cashier close" })
+      .expect(200);
+    expect(b2ApprovedByOwner.body.status).toBe("REVIEWED");
+    expect(b2ApprovedByOwner.body.reviewDecision).toBe("APPROVED");
+
+    // Owner/Admin opening & closing a drawer session auto-approves immediately (no separate Manager review needed)
+    const ownerSelfSess = await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        cashDrawerId: drawer3Res.body.id as string,
+        openingFloatAmount: "20000",
+      })
+      .expect(201);
+    const ownerSelfClose = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${ownerSelfSess.body.id}/close`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({ closeReason: "END_OF_DAY", actualClosingCash: "20000" })
+      .expect(200);
+    expect(ownerSelfClose.body.status).toBe("REVIEWED");
+    expect(ownerSelfClose.body.reviewDecision).toBe("APPROVED");
+    expect(ownerSelfClose.body.reviewedById).toBeTruthy();
+
+    // If Owner/Admin records a closing correction (resetting to CLOSED), Owner/Admin is allowed to approve without SELF_REVIEW_NOT_ALLOWED
+    const ownerCorrected = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${ownerSelfSess.body.id}/closing-corrections`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ actualClosingCash: "20000", reason: "Owner double-checked tray notes" })
+      .expect(200);
+    expect(ownerCorrected.body.status).toBe("CLOSED");
+    const ownerReApproved = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${ownerSelfSess.body.id}/review`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ decision: "APPROVED" })
+      .expect(200);
+    expect(ownerReApproved.body.status).toBe("REVIEWED");
 
     // 4) Tenant B RLS API isolation
     await request(app.getHttpServer())

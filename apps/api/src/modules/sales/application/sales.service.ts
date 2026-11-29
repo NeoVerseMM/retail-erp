@@ -202,6 +202,8 @@ export class SalesService {
       readonly reason: string;
       readonly approverEmail?: string;
       readonly approverPassword?: string;
+      readonly approverMembershipId?: string;
+      readonly approverPin?: string;
     },
   ) {
     assertBranchAccess(principal, input.branchId);

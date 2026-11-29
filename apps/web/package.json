@@ -11,6 +11,7 @@
     "lint": "eslint --no-error-on-unmatched-pattern src e2e",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "i18n:check": "node scripts/check-i18n-literals.mjs",
     "clean": "rm -rf .next dist *.tsbuildinfo"
   },
   "dependencies": {

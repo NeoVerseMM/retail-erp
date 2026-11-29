@@ -505,6 +505,41 @@ export class InvoicesService {
     });
   }
 
+  async deleteDraftInvoice(principal: StaffTenantContext, invoiceId: string): Promise<void> {
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const draft = await this.invoiceRepo.lockDraftInvoiceForUpdate(principal.tenantId, invoiceId);
+      if (!draft) {
+        throw new NotFoundDomainError(`Invoice "${invoiceId}" not found.`, "INVOICE_NOT_FOUND");
+      }
+      assertBranchAccess(principal, draft.branchId);
+
+      if (draft.status !== "DRAFT") {
+        throw new ConflictDomainError(
+          `Only DRAFT invoices can be discarded; invoices with status "${draft.status}" are immutable (void unpaid finalized invoices instead).`,
+          "INVOICE_NOT_DRAFT",
+        );
+      }
+
+      await this.invoiceRepo.deleteDraftInvoice(principal.tenantId, draft.id);
+
+      await this.auditLogsFacade.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "INVOICE_DRAFT_DELETED",
+        entityType: "INVOICE",
+        entityId: draft.id,
+        oldValues: {
+          status: draft.status,
+          branchId: draft.branchId,
+          customerId: draft.customerId,
+          itemCount: draft.items.length,
+        },
+        requestId: principal.requestId,
+      });
+    });
+  }
+
   async finalizeInvoice(
     principal: StaffTenantContext,
     invoiceId: string,

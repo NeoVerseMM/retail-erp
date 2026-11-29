@@ -1313,6 +1313,19 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     return reloaded;
   }
 
+  async deleteDraftInvoice(tenantId: string, invoiceId: string): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.invoiceItem.deleteMany({
+      where: { tenantId, invoiceId },
+    });
+    await tx.invoiceDiscount.deleteMany({
+      where: { tenantId, invoiceId },
+    });
+    await tx.invoice.deleteMany({
+      where: { tenantId, id: invoiceId, status: "DRAFT" },
+    });
+  }
+
   async lockInvoiceForVoid(
     tenantId: string,
     invoiceId: string,

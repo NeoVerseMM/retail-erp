@@ -7,6 +7,7 @@ import { toDecimal } from "@retail-erp/shared-utils";
 import {
   AlertTriangle,
   ArrowUpRight,
+  Banknote,
   BarChart3,
   CheckCircle2,
   Package,
@@ -36,14 +37,18 @@ import {
 } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
+import { resolveCounterDrawerOccupancy } from "@/features/cash/cash-helpers";
 import { OwnerOverviewSection } from "@/features/dashboard/owner-overview-section";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { hasMultipleBranches } from "@/lib/branch-helpers";
+import { filterActiveBranches, hasMultipleBranches } from "@/lib/branch-helpers";
+import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
@@ -86,7 +91,8 @@ function resolveDateRange(preset: DatePreset): {
 export default function AdminDashboardPage() {
   const { session, hasPermission } = useAuth();
   const { preferences } = usePreferences();
-  const { t, localizeStatus, formatBilingualName } = useI18n();
+  const { locale, t, localizeStatus, formatBilingualName } = useI18n();
+  const d = t.modules.dashboard;
 
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
@@ -105,9 +111,41 @@ export default function AdminDashboardPage() {
         params: { query: { page: 1, limit: 50, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load branches."));
+        throw new Error(extractApiErrorMessage(error, d.loadBranchesError));
       }
       return data.data;
+    },
+  });
+
+  const activeStaffBranches = filterActiveBranches(branchesQuery.data);
+  const staffCounterBranchId =
+    branchId ||
+    session?.branchId ||
+    activeStaffBranches.find((b) => b.isDefault)?.id ||
+    activeStaffBranches[0]?.id ||
+    "";
+  const canCheckCounterDrawer =
+    hasPermission("sales.create") ||
+    hasPermission("cash.session.operate") ||
+    hasPermission("cash.session.view_all");
+
+  const staffCashSessionQuery = useQuery({
+    queryKey: ["cashier-session-current", staffCounterBranchId, session?.cashDrawerId ?? null],
+    enabled:
+      Boolean(session) && !canReadReports && canCheckCounterDrawer && Boolean(staffCounterBranchId),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/cashier-sessions/current", {
+        params: {
+          query: {
+            branchId: staffCounterBranchId,
+            ...(session?.cashDrawerId ? { cashDrawerId: session.cashDrawerId } : {}),
+          },
+        },
+      });
+      if (error || !data) {
+        return null;
+      }
+      return data;
     },
   });
 
@@ -125,7 +163,7 @@ export default function AdminDashboardPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load dashboard summary."));
+        throw new Error(extractApiErrorMessage(error, d.loadDashboardError));
       }
       return data;
     },
@@ -147,7 +185,7 @@ export default function AdminDashboardPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load inventory health."));
+        throw new Error(extractApiErrorMessage(error, d.loadInventoryHealthError));
       }
       return data;
     },
@@ -174,7 +212,7 @@ export default function AdminDashboardPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load low-stock breakdown."));
+        throw new Error(extractApiErrorMessage(error, d.loadLowStockError));
       }
       return data;
     },
@@ -270,98 +308,6 @@ export default function AdminDashboardPage() {
 
   const dashboard = dashboardQuery.data;
 
-  const kpiCards: ReadonlyArray<{
-    readonly id: string;
-    readonly label: string;
-    readonly value: string;
-    readonly hint: string;
-    readonly href: string;
-    readonly icon: typeof TrendingUp;
-    readonly tone: "default" | "positive" | "warning" | "danger";
-  }> = dashboard
-    ? [
-        {
-          id: "net-sales",
-          label: t.dashboard.kpis.netSales,
-          value: formatMoneyDisplay(dashboard.kpis.netSales, currencyScale, currency),
-          hint: `${dashboard.kpis.invoiceCount} ${t.dashboard.kpis.invoicesCountSuffix}`,
-          href: "/admin/invoices",
-          icon: TrendingUp,
-          tone: "default",
-        },
-        {
-          id: "collected-payments",
-          label: t.dashboard.kpis.collectedPayments,
-          value: formatMoneyDisplay(dashboard.kpis.collectedPayments, currencyScale, currency),
-          hint: `${fromDate} → ${toDate}`,
-          href: "/admin/payments",
-          icon: CheckCircle2,
-          tone: "positive",
-        },
-        {
-          id: "outstanding-ar",
-          label: t.dashboard.kpis.outstandingAr,
-          value: formatMoneyDisplay(dashboard.kpis.outstandingAr, currencyScale, currency),
-          hint: `${dashboard.kpis.overdueInvoiceCount} ${t.dashboard.kpis.overdueInvoices}`,
-          href: "/admin/invoices",
-          icon: AlertTriangle,
-          tone:
-            toDecimal(dashboard.kpis.outstandingAr).gt(0) || dashboard.kpis.overdueInvoiceCount > 0
-              ? "danger"
-              : "default",
-        },
-        {
-          id: "operating-expenses",
-          label: t.dashboard.kpis.operatingExpenses,
-          value: formatMoneyDisplay(dashboard.kpis.operatingExpenses, currencyScale, currency),
-          hint: `${t.dashboard.kpis.outstandingAp}: ${formatMoneyDisplay(dashboard.kpis.outstandingAp, currencyScale, currency)}`,
-          href: "/admin/expenses",
-          icon: Wallet,
-          tone: "default",
-        },
-        {
-          id: "inventory-wac",
-          label: t.dashboard.kpis.inventoryWacValue,
-          value: formatMoneyDisplay(dashboard.kpis.inventoryWacValue, currencyScale, currency),
-          hint: `${dashboard.kpis.lowStockCount} ${t.dashboard.kpis.lowStockAlerts} · ${dashboard.kpis.pendingPurchaseCount} ${t.dashboard.kpis.pendingPurchases}`,
-          href: "/admin/inventory",
-          icon: Package,
-          tone: dashboard.kpis.lowStockCount > 0 ? "warning" : "default",
-        },
-        {
-          id: "gross-margin",
-          label: t.dashboard.kpis.grossMargin,
-          value: `${dashboard.kpis.grossMarginPercent}%`,
-          hint: formatMoneyDisplay(dashboard.kpis.estimatedGrossProfit, currencyScale, currency),
-          href: "/admin/reports",
-          icon: Percent,
-          tone: "positive",
-        },
-      ]
-    : [];
-
-  const liveTileBadges: Partial<
-    Record<ModuleKey, { readonly count: number; readonly label: string }>
-  > = dashboard
-    ? {
-        inventory: {
-          count: dashboard.kpis.lowStockCount,
-          label: t.dashboard.kpis.lowStockAlerts,
-        },
-        purchases: {
-          count: dashboard.kpis.pendingPurchaseCount,
-          label: t.dashboard.kpis.pendingPurchases,
-        },
-        invoices: {
-          count: dashboard.kpis.overdueInvoiceCount,
-          label: t.dashboard.kpis.overdueInvoices,
-        },
-      }
-    : {};
-
-  const heroSalesKpi = kpiCards.find((kpi) => kpi.id === "net-sales") ?? null;
-  const supportingKpis = kpiCards.filter((kpi) => kpi.id !== "net-sales");
-
   const collectionRatePercent = (() => {
     if (!dashboard) {
       return "0.0";
@@ -382,6 +328,25 @@ export default function AdminDashboardPage() {
     }
   })();
 
+  const liveTileBadges: Partial<
+    Record<ModuleKey, { readonly count: number; readonly label: string }>
+  > = dashboard
+    ? {
+        inventory: {
+          count: dashboard.kpis.lowStockCount,
+          label: t.dashboard.kpis.lowStockAlerts,
+        },
+        purchases: {
+          count: dashboard.kpis.pendingPurchaseCount,
+          label: t.dashboard.kpis.pendingPurchases,
+        },
+        invoices: {
+          count: dashboard.kpis.overdueInvoiceCount,
+          label: t.dashboard.kpis.overdueInvoices,
+        },
+      }
+    : {};
+
   const ownerQuickActions = [
     hasPermission("sales.create")
       ? { href: "/admin/pos", label: t.dashboard.sections.openPosAction, icon: ShoppingCart }
@@ -399,12 +364,6 @@ export default function AdminDashboardPage() {
     Boolean(item),
   );
 
-  const hasOperationalAlerts =
-    Boolean(dashboard) &&
-    (dashboard!.kpis.lowStockCount > 0 ||
-      dashboard!.kpis.overdueInvoiceCount > 0 ||
-      dashboard!.kpis.pendingPurchaseCount > 0);
-
   return (
     <div className="space-y-3.5">
       <PageHeader
@@ -421,7 +380,7 @@ export default function AdminDashboardPage() {
             <span className="font-mono font-semibold text-[var(--text-primary)]">
               {tenant.defaultCurrency}
             </span>
-            <span>({tenant.currencyScale} decimals)</span>
+            <span>{formatMessage(d.currencyDecimalsMeta, { scale: tenant.currencyScale })}</span>
             <span className="hidden opacity-75 sm:inline">· {tenant.timezone}</span>
           </span>
         }
@@ -429,7 +388,7 @@ export default function AdminDashboardPage() {
           canReadReports ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <SegmentedControl<DatePreset>
-                ariaLabel="Date range"
+                ariaLabel={d.dateRangeAriaLabel}
                 size="md"
                 value={datePreset}
                 onChange={setDatePreset}
@@ -468,72 +427,36 @@ export default function AdminDashboardPage() {
             </div>
           ) : null
         }
-      />
-
-      {canReadReports ? (
-        <section className="space-y-3.5" aria-label={t.pages.dashboard.title}>
-          {ownerQuickActions.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {ownerQuickActions.map((action) => {
-                  const ActionIcon = action.icon;
-                  return (
-                    <Link
-                      key={action.href}
-                      href={action.href}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-elevated)]"
-                    >
+        filters={
+          canReadReports && ownerQuickActions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {ownerQuickActions.map((action) => {
+                const ActionIcon = action.icon;
+                return (
+                  <Button
+                    key={action.href}
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="hover:bg-[var(--bg-surface-muted)]"
+                  >
+                    <Link href={action.href}>
                       <ActionIcon
                         className="size-3.5 text-[var(--text-secondary)]"
                         aria-hidden="true"
                       />
                       <span>{action.label}</span>
                     </Link>
-                  );
-                })}
-              </div>
-
-              {hasOperationalAlerts && dashboard ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  {dashboard.kpis.overdueInvoiceCount > 0 ? (
-                    <Link
-                      href="/admin/invoices"
-                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 font-medium text-[var(--status-danger-fg)]"
-                    >
-                      <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
-                      <span>
-                        {dashboard.kpis.overdueInvoiceCount} {t.dashboard.kpis.overdueInvoices}
-                      </span>
-                    </Link>
-                  ) : null}
-                  {dashboard.kpis.lowStockCount > 0 ? (
-                    <Link
-                      href="/admin/inventory"
-                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-2.5 py-0.5 font-medium text-[var(--status-warning-fg)]"
-                    >
-                      <Package className="size-3 shrink-0" aria-hidden="true" />
-                      <span>
-                        {dashboard.kpis.lowStockCount} {t.dashboard.kpis.lowStockAlerts}
-                      </span>
-                    </Link>
-                  ) : null}
-                  {dashboard.kpis.pendingPurchaseCount > 0 ? (
-                    <Link
-                      href="/admin/purchases"
-                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-info-bg)] px-2.5 py-0.5 font-medium text-[var(--status-info-fg)]"
-                    >
-                      <span>
-                        {dashboard.kpis.pendingPurchaseCount} {t.dashboard.kpis.pendingPurchases}
-                      </span>
-                    </Link>
-                  ) : null}
-                </div>
-              ) : null}
+                  </Button>
+                );
+              })}
             </div>
-          ) : null}
+          ) : undefined
+        }
+      />
 
-          <OwnerOverviewSection branchId={branchId} />
-
+      {canReadReports ? (
+        <section className="space-y-3.5" aria-label={t.pages.dashboard.title}>
           {dashboardQuery.error ? (
             <Alert variant="destructive">
               <AlertTitle>{t.pages.dashboard.title}</AlertTitle>
@@ -543,105 +466,144 @@ export default function AdminDashboardPage() {
 
           {dashboardQuery.isLoading ? (
             <div className="space-y-3">
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-                <Card variant="metric" className="lg:col-span-5">
-                  <CardContent className="space-y-2 p-4">
-                    <div className="h-3.5 w-28 animate-pulse rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
-                    <div className="h-8 w-44 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
-                  </CardContent>
-                </Card>
-                <div className="h-24 animate-pulse rounded-[var(--radius-card)] bg-[var(--bg-surface-muted)] lg:col-span-7" />
-              </div>
+              <Card variant="metric" className="overflow-hidden p-0">
+                <div className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] sm:divide-x sm:divide-y-0 md:grid-cols-3 2xl:grid-cols-6">
+                  {Array.from({ length: 6 }, (_, idx) => (
+                    <div key={`kpi-skeleton-${idx}`} className="space-y-2 px-3.5 py-3">
+                      <div className="h-3 w-20 animate-pulse rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
+                      <div className="h-5 w-28 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+                      <div className="h-3 w-16 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+                    </div>
+                  ))}
+                </div>
+              </Card>
               <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
             </div>
           ) : null}
 
           {dashboard ? (
             <>
-              <Card
-                variant="metric"
-                className="grid grid-cols-1 overflow-hidden p-0 lg:grid-cols-12"
-              >
-                {heroSalesKpi ? (
-                  <Link
-                    href={heroSalesKpi.href}
-                    data-testid="kpi-card-net-sales"
-                    className="group block min-w-0 border-b border-[var(--border-subtle)] p-4 transition-colors hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus-ring)] lg:col-span-5 lg:border-e lg:border-b-0"
-                  >
-                    <div className="flex h-full flex-col justify-between">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-1">
-                          <p className="text-xs font-medium text-[var(--text-secondary)]">
-                            {heroSalesKpi.label}
-                          </p>
-                          <p className="text-2xl font-semibold tracking-tight whitespace-nowrap text-[var(--text-primary)] tabular-nums sm:text-[1.75rem]">
-                            {heroSalesKpi.value}
-                          </p>
-                          <p className="text-xs text-[var(--text-muted)]">{heroSalesKpi.hint}</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="inline-flex items-center rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
-                            {dashboard.kpis.grossMarginPercent}%
-                          </span>
-                          <ArrowUpRight
-                            className="size-4 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
-                            aria-hidden="true"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="mt-3 space-y-1 border-t border-[var(--border-subtle)] pt-2.5">
-                        <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                          <span>{t.dashboard.kpis.collectedPayments}</span>
-                          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                            {collectionRatePercent}% (
-                            {formatMoneyDisplay(
-                              dashboard.kpis.collectedPayments,
-                              currencyScale,
-                              currency,
-                            )}
-                            )
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
-                          <div
+              <MetricStrip
+                ariaLabel={t.pages.dashboard.title}
+                columnsClassName="grid-cols-2 md:grid-cols-3 2xl:grid-cols-6"
+                items={[
+                  {
+                    id: "net-sales",
+                    testId: "kpi-card-net-sales",
+                    href: "/admin/invoices",
+                    label: t.dashboard.kpis.netSales,
+                    value: formatMoneyDisplay(dashboard.kpis.netSales, currencyScale, currency),
+                    detail: formatMessage(d.invoicesCountDetail, {
+                      count: dashboard.kpis.invoiceCount,
+                    }),
+                    tone: "neutral",
+                    icon: <TrendingUp className="size-3.5" />,
+                  },
+                  {
+                    id: "collected-payments",
+                    testId: "kpi-card-collected-payments",
+                    href: "/admin/payments",
+                    label: t.dashboard.kpis.collectedPayments,
+                    value: formatMoneyDisplay(
+                      dashboard.kpis.collectedPayments,
+                      currencyScale,
+                      currency,
+                    ),
+                    detail: (
+                      <span className="mt-0.5 flex flex-col gap-1 whitespace-normal">
+                        <span className="truncate">
+                          {formatMessage(d.collectionRateDetail, {
+                            percent: collectionRatePercent,
+                          })}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="block h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]"
+                        >
+                          <span
                             style={{ width: `${collectionRatePercent}%` }}
-                            className="h-full rounded-[var(--radius-pill)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
+                            className="block h-full rounded-[var(--radius-pill)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
                           />
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                ) : null}
+                        </span>
+                      </span>
+                    ),
+                    tone: "neutral",
+                    icon: <CheckCircle2 className="size-3.5" />,
+                  },
+                  {
+                    id: "gross-margin",
+                    testId: "kpi-card-gross-margin",
+                    href: "/admin/reports",
+                    label: t.dashboard.kpis.grossMargin,
+                    value: `${dashboard.kpis.grossMarginPercent}%`,
+                    detail: formatMoneyDisplay(
+                      dashboard.kpis.estimatedGrossProfit,
+                      currencyScale,
+                      currency,
+                    ),
+                    tone: "neutral",
+                    icon: <Percent className="size-3.5" />,
+                  },
+                  {
+                    id: "operating-expenses",
+                    testId: "kpi-card-operating-expenses",
+                    href: "/admin/expenses",
+                    label: t.dashboard.kpis.operatingExpenses,
+                    value: formatMoneyDisplay(
+                      dashboard.kpis.operatingExpenses,
+                      currencyScale,
+                      currency,
+                    ),
+                    detail: formatMessage(d.outstandingApDetail, {
+                      amount: formatMoneyDisplay(
+                        dashboard.kpis.outstandingAp,
+                        currencyScale,
+                        currency,
+                      ),
+                    }),
+                    tone: "neutral",
+                    icon: <Wallet className="size-3.5" />,
+                  },
+                  {
+                    id: "outstanding-ar",
+                    testId: "kpi-card-outstanding-ar",
+                    href: "/admin/invoices",
+                    label: t.dashboard.kpis.outstandingAr,
+                    value: formatMoneyDisplay(
+                      dashboard.kpis.outstandingAr,
+                      currencyScale,
+                      currency,
+                    ),
+                    detail: formatMessage(d.overdueInvoicesDetail, {
+                      count: dashboard.kpis.overdueInvoiceCount,
+                    }),
+                    tone: dashboard.kpis.overdueInvoiceCount > 0 ? "danger" : "neutral",
+                    icon: <AlertTriangle className="size-3.5" />,
+                  },
+                  {
+                    id: "inventory-wac",
+                    testId: "kpi-card-inventory-wac",
+                    href: "/admin/inventory",
+                    label: t.dashboard.kpis.inventoryWacValue,
+                    value: formatMoneyDisplay(
+                      dashboard.kpis.inventoryWacValue,
+                      currencyScale,
+                      currency,
+                    ),
+                    detail: formatMessage(d.inventoryAlertsDetail, {
+                      lowStock: dashboard.kpis.lowStockCount,
+                      pendingPo: dashboard.kpis.pendingPurchaseCount,
+                    }),
+                    tone: dashboard.kpis.lowStockCount > 0 ? "warning" : "neutral",
+                    icon: <Package className="size-3.5" />,
+                  },
+                ]}
+              />
 
-                <MetricStrip
-                  bare
-                  ariaLabel={t.pages.dashboard.title}
-                  className={heroSalesKpi ? "lg:col-span-7" : "lg:col-span-12"}
-                  columnsClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"
-                  items={supportingKpis.map((kpi) => {
-                    const KpiIcon = kpi.icon;
-                    return {
-                      id: kpi.id,
-                      testId: `kpi-card-${kpi.id}`,
-                      href: kpi.href,
-                      label: kpi.label,
-                      value: kpi.value,
-                      detail: kpi.hint,
-                      tone:
-                        kpi.tone === "danger"
-                          ? "danger"
-                          : kpi.tone === "warning"
-                            ? "warning"
-                            : "neutral",
-                      icon: <KpiIcon className="size-3.5" />,
-                    };
-                  })}
-                />
-              </Card>
+              <OwnerOverviewSection branchId={branchId} />
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-                <Card variant="worklist" className="lg:col-span-7 xl:col-span-8">
+                <Card variant="worklist" className="lg:col-span-8">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                       <TrendingUp className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -662,11 +624,15 @@ export default function AdminDashboardPage() {
                       dailyLabel={t.dashboard.granularityDaily}
                       weeklyLabel={t.dashboard.granularityWeekly}
                       monthlyLabel={t.dashboard.granularityMonthly}
+                      granularityAriaLabel={d.trendGranularityAriaLabel}
+                      maxLabelTemplate={d.trendMaxLabel}
+                      halfLabelTemplate={d.trendHalfLabel}
+                      periodColumnLabel={d.trendPeriodColumn}
                     />
                   </CardContent>
                 </Card>
 
-                <Card variant="worklist" className="lg:col-span-5 xl:col-span-4">
+                <Card variant="worklist" className="lg:col-span-4">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                       <BarChart3 className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -683,9 +649,13 @@ export default function AdminDashboardPage() {
                       centerValue={formatMoneyDisplay(
                         paymentMixBreakdown.totalAmount,
                         currencyScale,
-                        currency,
+                        "",
                       )}
+                      centerUnit={currency}
                       emptyLabel={t.common.noData}
+                      categoryColumnLabel={d.donutCategoryColumn}
+                      valueColumnLabel={d.donutValueColumn}
+                      shareColumnLabel={d.donutShareColumn}
                     />
                   </CardContent>
                 </Card>
@@ -745,7 +715,7 @@ export default function AdminDashboardPage() {
                           <AlertDescription>{inventoryHealthQuery.error.message}</AlertDescription>
                         </Alert>
                       ) : inventoryHealthQuery.isLoading ? (
-                        <div className="h-36 animate-pulse rounded-[var(--radius-control)] bg-[var(--bg-surface-muted)]" />
+                        <div className="h-36 animate-pulse rounded-[var(--radius-control)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
                       ) : inventoryHealth ? (
                         <div className="space-y-2">
                           <DashboardDonutChart
@@ -755,6 +725,9 @@ export default function AdminDashboardPage() {
                             centerLabel={t.dashboard.sections.totalSkusLabel}
                             centerValue={String(inventoryHealth.totalSkus)}
                             emptyLabel={t.common.noData}
+                            categoryColumnLabel={d.donutCategoryColumn}
+                            valueColumnLabel={d.donutValueColumn}
+                            shareColumnLabel={d.donutShareColumn}
                           />
                           <p className="text-[11px] text-[var(--text-muted)]">
                             {t.dashboard.sections.clickToFilterHint}
@@ -800,7 +773,7 @@ export default function AdminDashboardPage() {
                                   {t.table.stock}
                                 </th>
                                 <th scope="col" className="text-right">
-                                  Reorder
+                                  {d.reorderColumn}
                                 </th>
                               </tr>
                             </thead>
@@ -833,7 +806,7 @@ export default function AdminDashboardPage() {
                                       />
                                     </td>
                                     <td
-                                      data-label="Reorder"
+                                      data-label={d.reorderColumn}
                                       className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                                     >
                                       <QuantityDisplay
@@ -883,7 +856,7 @@ export default function AdminDashboardPage() {
                       <table className="responsive-table dashboard-compact-table">
                         <thead>
                           <tr>
-                            <th scope="col">Invoice #</th>
+                            <th scope="col">{d.invoiceNumberColumn}</th>
                             <th scope="col" className="min-w-[160px]">
                               {t.table.customer}
                             </th>
@@ -907,7 +880,7 @@ export default function AdminDashboardPage() {
                             return (
                               <tr key={inv.id}>
                                 <td
-                                  data-label="Invoice #"
+                                  data-label={d.invoiceNumberColumn}
                                   className="font-mono text-xs font-semibold whitespace-nowrap"
                                 >
                                   <Link
@@ -931,7 +904,7 @@ export default function AdminDashboardPage() {
                                   data-label={t.table.date}
                                   className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                                 >
-                                  {new Date(inv.issuedAt).toLocaleDateString()}
+                                  {formatDisplayDate(inv.issuedAt, locale, tenant.timezone)}
                                 </td>
                                 <td data-label={t.table.status}>
                                   <StatusBadge
@@ -992,11 +965,166 @@ export default function AdminDashboardPage() {
               <CardDescription>{t.dashboard.sections.roleSafeNotice}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 pt-3">
+              {canCheckCounterDrawer && staffCounterBranchId
+                ? (() => {
+                    const occupancy = resolveCounterDrawerOccupancy(
+                      staffCashSessionQuery.data,
+                      session?.cashDrawerId ?? null,
+                    );
+                    const ownSession = occupancy.ownSession;
+                    const primaryOther = occupancy.primaryOtherSession;
+                    const pendingHandover = occupancy.pendingHandover;
+                    const canInspectSessions =
+                      hasPermission("cash.session.review") ||
+                      hasPermission("cash.session.view_all");
+                    const canOperateDrawer = hasPermission("cash.session.operate");
+
+                    if (staffCashSessionQuery.isLoading) {
+                      return null;
+                    }
+
+                    if (ownSession) {
+                      return (
+                        <div
+                          data-testid="staff-dashboard-cash-status"
+                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3.5 py-2.5 text-xs text-[var(--status-success-fg)]"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="flex flex-wrap items-center gap-1.5 font-semibold">
+                              <Banknote className="size-4 shrink-0" aria-hidden="true" />
+                              <span>
+                                {formatMessage(d.ownSessionOpenNotice, {
+                                  sessionNumber: ownSession.sessionNumber,
+                                })}
+                              </span>
+                            </p>
+                            <p className="opacity-90">
+                              {formatMessage(d.ownSessionMeta, {
+                                drawerCode: ownSession.cashDrawerCode,
+                                drawerName: ownSession.cashDrawerName,
+                                openedAt: formatDisplayDateTime(
+                                  ownSession.openedAt,
+                                  locale,
+                                  tenant.timezone,
+                                ),
+                              })}
+                            </p>
+                          </div>
+                          {canOperateDrawer ? (
+                            <Link
+                              href="/admin/cash?tab=my-session"
+                              className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-success-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                            >
+                              {t.cash.closeHandoverButton}
+                            </Link>
+                          ) : null}
+                        </div>
+                      );
+                    }
+
+                    if (occupancy.state === "OCCUPIED_NO_FREE_DRAWER" && primaryOther) {
+                      return (
+                        <div
+                          data-testid="staff-dashboard-cash-status"
+                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-fg)]"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="flex flex-wrap items-center gap-1.5 font-semibold">
+                              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                              <span>
+                                {formatMessage(d.drawerOccupiedNotice, {
+                                  drawerCode: primaryOther.cashDrawerCode,
+                                  drawerName: primaryOther.cashDrawerName,
+                                  cashierName: primaryOther.cashierName,
+                                  sessionNumber: primaryOther.sessionNumber,
+                                })}
+                              </span>
+                            </p>
+                            <p className="opacity-90">{t.cash.drawerOpenByOtherDesc}</p>
+                          </div>
+                          {canInspectSessions || canOperateDrawer ? (
+                            <Link
+                              href={canInspectSessions ? "/admin/cash?tab=sessions" : "/admin/cash"}
+                              className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                            >
+                              {canInspectSessions
+                                ? t.cash.manageOpenSessionsButton
+                                : t.cash.viewCashDrawerButton}
+                            </Link>
+                          ) : null}
+                        </div>
+                      );
+                    }
+
+                    if (occupancy.state === "PARTIALLY_OCCUPIED_HAS_FREE_DRAWER" && primaryOther) {
+                      return (
+                        <div
+                          data-testid="staff-dashboard-cash-status"
+                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-3.5 py-2.5 text-xs text-[var(--status-info-fg)]"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="flex flex-wrap items-center gap-1.5 font-semibold">
+                              <Banknote className="size-4 shrink-0" aria-hidden="true" />
+                              <span>
+                                {formatMessage(d.drawerPartiallyOccupiedNotice, {
+                                  drawerCode: primaryOther.cashDrawerCode,
+                                  cashierName: primaryOther.cashierName,
+                                  sessionNumber: primaryOther.sessionNumber,
+                                  freeCount: occupancy.freeDrawerCount,
+                                })}
+                              </span>
+                            </p>
+                          </div>
+                          {canOperateDrawer ? (
+                            <Link
+                              href="/admin/cash"
+                              className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-info-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                            >
+                              {t.cash.openSessionButton}
+                            </Link>
+                          ) : null}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        data-testid="staff-dashboard-cash-status"
+                        className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 text-xs text-[var(--status-warning-fg)]"
+                      >
+                        <div className="space-y-0.5">
+                          <p className="flex flex-wrap items-center gap-1.5 font-semibold">
+                            <Banknote className="size-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              {pendingHandover
+                                ? formatMessage(d.pendingHandoverNotice, {
+                                    title: t.cash.pendingHandoverTitle,
+                                    drawerCode: pendingHandover.cashDrawerCode,
+                                    sessionNumber: pendingHandover.sessionNumber,
+                                    cashierName: pendingHandover.cashierName,
+                                  })
+                                : t.cash.drawerClosedBanner}
+                            </span>
+                          </p>
+                        </div>
+                        {canOperateDrawer ? (
+                          <Link
+                            href="/admin/cash"
+                            className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                          >
+                            {t.cash.openSessionButton}
+                          </Link>
+                        ) : null}
+                      </div>
+                    );
+                  })()
+                : null}
+
               <div className="grid gap-3 md:grid-cols-12">
                 {hasPermission("sales.create") ? (
                   <Link
                     href="/admin/pos"
-                    className="erp-surface-subtle group flex flex-col justify-between rounded-[var(--radius-card)] p-3.5 transition-colors hover:bg-[var(--bg-surface-elevated)] md:col-span-6"
+                    className="erp-surface-subtle group flex flex-col justify-between rounded-[var(--radius-card)] p-3.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-elevated)] md:col-span-6"
                   >
                     <div className="space-y-2">
                       <span
@@ -1031,7 +1159,7 @@ export default function AdminDashboardPage() {
                   {hasPermission("customers.read") ? (
                     <Link
                       href="/admin/customers"
-                      className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:bg-[var(--bg-surface)]"
+                      className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)]"
                     >
                       <div className="flex min-w-0 items-start gap-2.5">
                         <span
@@ -1050,7 +1178,7 @@ export default function AdminDashboardPage() {
                         </div>
                       </div>
                       <ArrowUpRight
-                        className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
+                        className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors motion-reduce:transition-none group-hover:text-[var(--accent-interactive)]"
                         aria-hidden="true"
                       />
                     </Link>
@@ -1058,7 +1186,7 @@ export default function AdminDashboardPage() {
 
                   <Link
                     href="/admin/profile"
-                    className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:bg-[var(--bg-surface)]"
+                    className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)]"
                   >
                     <div className="flex min-w-0 items-start gap-2.5">
                       <span
@@ -1077,7 +1205,7 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                     <ArrowUpRight
-                      className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
+                      className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors motion-reduce:transition-none group-hover:text-[var(--accent-interactive)]"
                       aria-hidden="true"
                     />
                   </Link>
@@ -1106,7 +1234,7 @@ export default function AdminDashboardPage() {
                         <Link
                           key={mod.key}
                           href={mod.href}
-                          className="erp-surface-subtle group flex items-start gap-2.5 rounded-[var(--radius-control-web)] p-2.5 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
+                          className="erp-surface-subtle group flex items-start gap-2.5 rounded-[var(--radius-control-web)] p-2.5 transition-colors motion-reduce:transition-none hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
                         >
                           <Icon
                             className="mt-0.5 size-4 shrink-0 text-[var(--accent-interactive)]"
@@ -1163,10 +1291,10 @@ export default function AdminDashboardPage() {
                         key={mod.key}
                         href={mod.href}
                         data-testid={`module-tile-${mod.key}`}
-                        className="erp-surface-card group flex flex-col justify-between rounded-[var(--radius-card)] p-3 transition-colors hover:border-[var(--border-default)]"
+                        className="erp-surface-card group flex flex-col justify-between rounded-[var(--radius-card)] p-3 transition-colors motion-reduce:transition-none hover:border-[var(--border-default)]"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <span className="flex size-8 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-colors group-hover:bg-[var(--accent-soft-bg)] group-hover:text-[var(--accent-interactive)]">
+                          <span className="flex size-8 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none group-hover:bg-[var(--accent-soft-bg)] group-hover:text-[var(--accent-interactive)]">
                             <Icon className="size-4" aria-hidden="true" />
                           </span>
                           {badgeInfo && badgeInfo.count > 0 ? (

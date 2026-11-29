@@ -10,9 +10,10 @@ import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
-import { areEquivalentBilingualLabels } from "@/i18n/helpers";
+import { areEquivalentBilingualLabels, formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatDisplayDateTime } from "@/lib/date-format";
 import { useAuth } from "@/providers/auth-provider";
 
 type PaperWidth = "80" | "58" | "210";
@@ -32,8 +33,9 @@ interface ReceiptPrintDialogProps {
 export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDialogProps) {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
-  const { t, localizeStatus } = useI18n();
+  const { locale, t, localizeStatus } = useI18n();
   const r = t.receipt;
+  const doc = t.modules.documents;
   const canReadReceipts = hasPermission("receipts.read");
   const canReprint = hasPermission("receipts.reprint");
 
@@ -53,7 +55,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
         params: { path: { id: receiptId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load receipt detail."));
+        throw new Error(extractApiErrorMessage(error, doc.loadReceiptError));
       }
       return data;
     },
@@ -69,7 +71,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
         params: { query: { documentType: "RECEIPT", documentId: receiptId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load print logs."));
+        throw new Error(extractApiErrorMessage(error, doc.loadPrintLogsError));
       }
       return data;
     },
@@ -90,7 +92,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to authorize receipt print."));
+        throw new Error(extractApiErrorMessage(error, doc.authorizeReceiptPrintError));
       }
       return data;
     },
@@ -107,7 +109,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
       window.setTimeout(() => window.print(), 60);
     },
     onError: (err) => {
-      setPrintError(err instanceof Error ? err.message : "Unable to log receipt print.");
+      setPrintError(err instanceof Error ? err.message : doc.logReceiptPrintError);
     },
   });
 
@@ -150,31 +152,54 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
         description={detail ? `${detail.tenantName} — ${detail.branchName}` : undefined}
       >
         {!canReadReceipts ? (
-          <p className="text-sm text-[var(--status-danger-fg)]">{r.missingPermissionText}</p>
+          <div className="space-y-3">
+            <p className="text-sm text-[var(--status-danger-fg)]">{r.missingPermissionText}</p>
+            <div className="flex justify-end">
+              <Button type="button" variant="outline" size="sm" onClick={handleClose}>
+                {t.common.close}
+              </Button>
+            </div>
+          </div>
         ) : receiptQuery.isLoading ? (
-          <p className="text-sm text-[var(--text-secondary)]">{r.loadingText}</p>
+          <div className="space-y-3">
+            <p className="text-sm text-[var(--text-secondary)]">{r.loadingText}</p>
+            <div className="flex justify-end">
+              <Button type="button" variant="outline" size="sm" onClick={handleClose}>
+                {t.common.close}
+              </Button>
+            </div>
+          </div>
         ) : receiptQuery.isError ? (
-          <p className="text-sm text-[var(--status-danger-fg)]">{receiptQuery.error.message}</p>
+          <div className="space-y-3">
+            <p className="text-sm text-[var(--status-danger-fg)]">{receiptQuery.error.message}</p>
+            <div className="flex justify-end">
+              <Button type="button" variant="outline" size="sm" onClick={handleClose}>
+                {t.common.close}
+              </Button>
+            </div>
+          </div>
         ) : detail ? (
           <div className="space-y-3">
-            <div className="print-hidden flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2">
-              <span className="text-xs font-medium text-[var(--text-secondary)]">Paper width</span>
+            <div className="print-hidden erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] px-3 py-2">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
+                {doc.paperWidthLabel}
+              </span>
               <SegmentedControl<PaperWidth>
-                ariaLabel="Receipt paper width"
+                ariaLabel={doc.receiptPaperWidthAria}
                 size="sm"
                 value={paperWidth}
                 onChange={setPaperWidth}
                 options={[
-                  { value: "80", label: "80mm Thermal" },
-                  { value: "58", label: "58mm Thermal" },
-                  { value: "210", label: "A4 Sheet" },
+                  { value: "80", label: doc.paperWidth80 },
+                  { value: "58", label: doc.paperWidth58 },
+                  { value: "210", label: doc.paperWidthA4 },
                 ]}
               />
             </div>
 
             {printError ? (
               <Alert variant="destructive" className="print-hidden">
-                <AlertTitle>Print authorization failed</AlertTitle>
+                <AlertTitle>{doc.printAuthFailedTitle}</AlertTitle>
                 <AlertDescription>{printError}</AlertDescription>
               </Alert>
             ) : null}
@@ -186,7 +211,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
             >
               {showReprintBanner ? (
                 <div className="border border-dashed border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] py-1 text-center font-mono text-[11px] font-bold text-[var(--status-warning-fg)] print:border-black print:bg-white print:text-black">
-                  *** REPRINT #{bannerPrintNumber} ***
+                  {formatMessage(doc.reprintBanner, { printNumber: bannerPrintNumber })}
                 </div>
               ) : null}
               <div className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4 print:border-neutral-300 print:bg-white">
@@ -224,12 +249,12 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                     ) : null}
                     {displayPhone ? (
                       <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
-                        Tel: {displayPhone}
+                        {formatMessage(doc.telPrefix, { phone: displayPhone })}
                       </p>
                     ) : null}
                     {detail.shopTaxId ? (
                       <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
-                        Reg / Tax: {detail.shopTaxId}
+                        {formatMessage(doc.regTaxPrefix, { taxId: detail.shopTaxId })}
                       </p>
                     ) : null}
                     {detail.shopFacebookPage ? (
@@ -247,7 +272,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                       {r.paymentLabel}: {detail.paymentNumber}
                     </p>
                     <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
-                      {new Date(detail.issuedAt).toLocaleString()}
+                      {formatDisplayDateTime(detail.issuedAt, locale)}
                     </p>
                     {detail.paymentStatus === "REVERSED" ? (
                       <span className="mt-1 inline-block rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)]">
@@ -368,25 +393,29 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
 
             <div className="print-hidden flex flex-wrap items-center justify-between gap-2 pt-2">
               <span className="text-xs text-[var(--text-muted)]">
-                {printCount > 0 ? `Printed ${printCount} time(s)` : "Original print"}
+                {printCount > 0
+                  ? formatMessage(doc.printedCount, { count: printCount })
+                  : doc.originalPrintReceipt}
               </span>
               <div className="flex gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                <Button type="button" variant="outline" size="sm" onClick={handleClose}>
                   {r.doneButton}
                 </Button>
                 <Button
                   type="button"
                   size="sm"
-                  disabled={logPrintMutation.isPending}
+                  disabled={
+                    logPrintMutation.isPending || (canReadReceipts && printLogsQuery.isLoading)
+                  }
                   onClick={handlePrintClick}
                   className="gap-1.5"
                 >
                   <Printer className="size-3.5" aria-hidden="true" />
                   <span>
                     {logPrintMutation.isPending
-                      ? "Preparing..."
+                      ? doc.preparing
                       : isReprintAttempt
-                        ? "Reprint Receipt"
+                        ? doc.reprintReceipt
                         : r.printButton}
                   </span>
                 </Button>
@@ -406,8 +435,11 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
             documentType: "RECEIPT",
             documentId: detail.id,
           }}
-          title="Manager Approval — Receipt Reprint"
-          description={`Authorize reprint #${bannerPrintNumber} for receipt ${detail.receiptNumber}.`}
+          title={doc.approvalReceiptTitle}
+          description={formatMessage(doc.approvalReceiptDesc, {
+            printNumber: bannerPrintNumber,
+            receiptNumber: detail.receiptNumber,
+          })}
           onApproved={(approval) => {
             logPrintMutation.mutate({ rec: detail, approvalToken: approval.approvalToken });
           }}

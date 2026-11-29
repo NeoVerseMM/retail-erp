@@ -318,6 +318,16 @@ export const RBAC_BACKFILL_RULES: readonly RbacBackfillRule[] = [
     grant: "purchases.approve",
     systemRoleNameOnly: "Manager",
   },
+  {
+    id: "20261127_cash_closing_reopen_for_manager",
+    grant: "cash.closing.reopen",
+    systemRoleNameOnly: "Manager",
+  },
+  {
+    id: "20261127_cash_settings_manage_for_manager",
+    grant: "cash.settings.manage",
+    systemRoleNameOnly: "Manager",
+  },
 ] as const;
 
 export const DEFAULT_SEQUENCE_TEMPLATES = [

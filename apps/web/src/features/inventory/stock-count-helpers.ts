@@ -2,9 +2,22 @@ import { QUANTITY_INPUT_PATTERN, toDecimal } from "@retail-erp/shared-utils";
 
 export type PriorityReason = "HIGH_VALUE" | "FAST_MOVING" | "FREQUENT_MISMATCH" | "OVERDUE_COUNT";
 
+export interface CountQuantityValidationMessages {
+  readonly invalidFormat: string;
+  readonly negative: string;
+  readonly wholeNumbersOnly: string;
+}
+
+const DEFAULT_VALIDATION_MESSAGES: CountQuantityValidationMessages = {
+  invalidFormat: "Enter a non-negative number with up to 4 decimal places.",
+  negative: "Counted quantity cannot be negative.",
+  wholeNumbersOnly: "Selected unit only accepts whole numbers (no decimals).",
+};
+
 export function validateCountedQuantityInput(
   raw: string,
   allowsDecimal: boolean,
+  messages: CountQuantityValidationMessages = DEFAULT_VALIDATION_MESSAGES,
 ):
   | { readonly valid: true; readonly normalized: string }
   | { readonly valid: false; readonly message: string } {
@@ -12,20 +25,20 @@ export function validateCountedQuantityInput(
   if (!trimmed || !QUANTITY_INPUT_PATTERN.test(trimmed)) {
     return {
       valid: false,
-      message: "Enter a non-negative number with up to 4 decimal places.",
+      message: messages.invalidFormat,
     };
   }
   const dec = toDecimal(trimmed);
   if (!dec.isFinite() || dec.isNegative()) {
     return {
       valid: false,
-      message: "Counted quantity cannot be negative.",
+      message: messages.negative,
     };
   }
   if (!allowsDecimal && !dec.isInteger()) {
     return {
       valid: false,
-      message: "Selected unit only accepts whole numbers (no decimals).",
+      message: messages.wholeNumbersOnly,
     };
   }
   return { valid: true, normalized: trimmed };

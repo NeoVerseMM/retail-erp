@@ -942,11 +942,13 @@ paths:
           required: false
           in: query
           schema:
+            format: uuid
             type: string
         - name: cashDrawerId
           required: false
           in: query
           schema:
+            format: uuid
             type: string
       responses:
         "200":
@@ -957,8 +959,8 @@ paths:
                 $ref: "#/components/schemas/CurrentCashierSessionResponseDto"
       security:
         - bearer: []
-      summary: Get the current staff user's OPEN cashier session, pending handover,
-        and carry-forward float suggestion
+      summary: Get the current staff user's OPEN cashier session, active branch drawer
+        occupancy, pending handover, and carry-forward float suggestion
       tags:
         - Cashier Sessions
   /api/v1/cashier-sessions:
@@ -3535,6 +3537,14 @@ paths:
           schema:
             format: uuid
             type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 50
+            default: 20
+            type: number
       responses:
         "200":
           description: ""
@@ -6764,6 +6774,35 @@ paths:
       summary: Update a DRAFT invoice (blocked after finalization)
       tags:
         - Invoices
+    delete:
+      operationId: InvoicesController_deleteDraftInvoice_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Draft invoice discarded
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Discard an unfinalized DRAFT invoice (no stock or invoice sequence
+        allocated; blocked once finalized)
+      tags:
+        - Invoices
   /api/v1/invoices/{id}/finalize:
     post:
       operationId: InvoicesController_finalizeInvoice_v1
@@ -9917,6 +9956,61 @@ components:
         - openedAt
         - openingFloat
         - version
+    ActiveDrawerSessionSummaryDto:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        sessionNumber:
+          type: string
+          example: CSH-2026-00001
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          example: MAIN
+        branchName:
+          type: string
+          example: Main Shop
+        cashDrawerId:
+          type: string
+          format: uuid
+        cashDrawerCode:
+          type: string
+          example: MAIN-DRAWER
+        cashDrawerName:
+          type: string
+          example: Main Counter Cash Drawer
+        cashierUserId:
+          type: string
+          format: uuid
+        cashierName:
+          type: string
+          example: Duwun Star Admin
+        businessDate:
+          type: string
+          example: 2026-11-27
+        openedAt:
+          type: string
+          format: date-time
+        isCurrentUser:
+          type: boolean
+      required:
+        - sessionId
+        - sessionNumber
+        - branchId
+        - branchCode
+        - branchName
+        - cashDrawerId
+        - cashDrawerCode
+        - cashDrawerName
+        - cashierUserId
+        - cashierName
+        - businessDate
+        - openedAt
+        - isCurrentUser
     PendingHandoverDto:
       type: object
       properties:
@@ -9996,6 +10090,17 @@ components:
           anyOf:
             - $ref: "#/components/schemas/CashierSessionDto"
             - type: "null"
+        activeDrawerSession:
+          anyOf:
+            - $ref: "#/components/schemas/ActiveDrawerSessionSummaryDto"
+            - type: "null"
+        openDrawerSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActiveDrawerSessionSummaryDto"
+        activeDrawerCount:
+          type: number
+          example: 1
         pendingHandover:
           anyOf:
             - $ref: "#/components/schemas/PendingHandoverDto"
@@ -10004,6 +10109,9 @@ components:
           anyOf:
             - $ref: "#/components/schemas/OpeningFloatSuggestionDto"
             - type: "null"
+      required:
+        - openDrawerSessions
+        - activeDrawerCount
     PaginatedCashierSessionsResponseDto:
       type: object
       properties:

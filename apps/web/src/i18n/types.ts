@@ -1,3 +1,25 @@
+import type { AuditLogsMessages } from "./modules/auditLogs";
+import type { AuthMessages } from "./modules/auth";
+import type { BranchesMessages } from "./modules/branches";
+import type { CashMessages } from "./modules/cash";
+import type { CatalogMessages } from "./modules/catalog";
+import type { CounterMessages } from "./modules/counter";
+import type { CustomersMessages } from "./modules/customers";
+import type { DashboardMessages } from "./modules/dashboard";
+import type { DocumentsMessages } from "./modules/documents";
+import type { ExpensesMessages } from "./modules/expenses";
+import type { ImportsMessages } from "./modules/imports";
+import type { InventoryMessages } from "./modules/inventory";
+import type { InvoicesMessages } from "./modules/invoices";
+import type { LoyaltyMessages } from "./modules/loyalty";
+import type { PaymentsMessages } from "./modules/payments";
+import type { PosMessages } from "./modules/pos";
+import type { ProfileMessages } from "./modules/profile";
+import type { PurchasesMessages } from "./modules/purchases";
+import type { ReportsMessages } from "./modules/reports";
+import type { SettingsMessages } from "./modules/settings";
+import type { UsersMessages } from "./modules/users";
+
 export type ModuleKey =
   | "dashboard"
   | "pos"
@@ -73,6 +95,7 @@ export interface ErpDictionary {
       readonly SYSTEM: string;
     };
     readonly localeLabel: string;
+    readonly switchLanguage: string;
     readonly openNavMenu: string;
     readonly closeNavMenu: string;
     readonly viewDisplayButton: string;
@@ -486,6 +509,11 @@ export interface ErpDictionary {
     readonly openPosButton: string;
     readonly noOpenSessionTitle: string;
     readonly noOpenSessionDesc: string;
+    readonly drawerOpenByOtherTitle: string;
+    readonly drawerOpenByOtherDesc: string;
+    readonly drawerClosedBanner: string;
+    readonly manageOpenSessionsButton: string;
+    readonly viewCashDrawerButton: string;
     readonly openingFloatLabel: string;
     readonly openingFloatHelper: string;
     readonly defaultOpeningFloatLabel: string;
@@ -702,5 +730,28 @@ export interface ErpDictionary {
     readonly requestRecount: string;
     readonly approveCount: string;
     readonly cancelCount: string;
+  };
+  readonly modules: {
+    readonly pos: PosMessages;
+    readonly dashboard: DashboardMessages;
+    readonly purchases: PurchasesMessages;
+    readonly catalog: CatalogMessages;
+    readonly inventory: InventoryMessages;
+    readonly reports: ReportsMessages;
+    readonly expenses: ExpensesMessages;
+    readonly invoices: InvoicesMessages;
+    readonly payments: PaymentsMessages;
+    readonly documents: DocumentsMessages;
+    readonly customers: CustomersMessages;
+    readonly loyalty: LoyaltyMessages;
+    readonly branches: BranchesMessages;
+    readonly users: UsersMessages;
+    readonly settings: SettingsMessages;
+    readonly imports: ImportsMessages;
+    readonly auditLogs: AuditLogsMessages;
+    readonly profile: ProfileMessages;
+    readonly cash: CashMessages;
+    readonly counter: CounterMessages;
+    readonly auth: AuthMessages;
   };
 }

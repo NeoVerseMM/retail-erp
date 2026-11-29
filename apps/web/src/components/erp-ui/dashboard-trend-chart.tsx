@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { formatMessage } from "@/i18n/helpers";
 import { formatMoneyDisplay } from "@/lib/money";
 import {
   aggregateTrendPoints,
@@ -27,6 +28,10 @@ interface DashboardTrendChartProps {
   readonly dailyLabel?: string;
   readonly weeklyLabel?: string;
   readonly monthlyLabel?: string;
+  readonly granularityAriaLabel?: string;
+  readonly maxLabelTemplate?: string;
+  readonly halfLabelTemplate?: string;
+  readonly periodColumnLabel?: string;
 }
 
 const CHART_WIDTH = 640;
@@ -110,6 +115,10 @@ export function DashboardTrendChart({
   dailyLabel = "Daily",
   weeklyLabel = "Weekly",
   monthlyLabel = "Monthly",
+  granularityAriaLabel = "Trend granularity",
+  maxLabelTemplate = "Max: {value}",
+  halfLabelTemplate = "{value} (50%)",
+  periodColumnLabel = "Period",
 }: DashboardTrendChartProps) {
   const [internalGranularity, setInternalGranularity] = useState<TrendGranularity>("DAILY");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -181,13 +190,14 @@ export function DashboardTrendChart({
             type="button"
             aria-pressed={showSales}
             onClick={() => setShowSales((prev) => !prev)}
-            className={`inline-flex min-h-7 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-0.5 font-medium transition-colors ${
-              showSales
-                ? "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                : "border-transparent bg-[var(--bg-surface-muted)] text-[var(--text-muted)] opacity-60"
-            }`}
+            className="erp-chip min-h-7 motion-reduce:transition-none"
           >
-            <span className="inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]" />
+            <span
+              aria-hidden="true"
+              className={`inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--accent-interactive)] ${
+                showSales ? "ring-1 ring-[var(--bg-surface)]" : "opacity-60"
+              }`}
+            />
             <span>{salesLabel}</span>
           </button>
 
@@ -196,13 +206,14 @@ export function DashboardTrendChart({
               type="button"
               aria-pressed={showCollections}
               onClick={() => setShowCollections((prev) => !prev)}
-              className={`inline-flex min-h-7 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-0.5 font-medium transition-colors ${
-                showCollections
-                  ? "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                  : "border-transparent bg-[var(--bg-surface-muted)] text-[var(--text-muted)] opacity-60"
-              }`}
+              className="erp-chip min-h-7 motion-reduce:transition-none"
             >
-              <span className="inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--status-success-fg)]" />
+              <span
+                aria-hidden="true"
+                className={`inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--status-success-fg)] ${
+                  showCollections ? "ring-1 ring-[var(--bg-surface)]" : "opacity-60"
+                }`}
+              />
               <span>{collectionsLabel}</span>
             </button>
           ) : null}
@@ -211,19 +222,20 @@ export function DashboardTrendChart({
             type="button"
             aria-pressed={showExpenses}
             onClick={() => setShowExpenses((prev) => !prev)}
-            className={`inline-flex min-h-7 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-0.5 font-medium transition-colors ${
-              showExpenses
-                ? "border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                : "border-transparent bg-[var(--bg-surface-muted)] text-[var(--text-muted)] opacity-60"
-            }`}
+            className="erp-chip min-h-7 motion-reduce:transition-none"
           >
-            <span className="inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--status-warning-fg)]" />
+            <span
+              aria-hidden="true"
+              className={`inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--status-warning-fg)] ${
+                showExpenses ? "ring-1 ring-[var(--bg-surface)]" : "opacity-60"
+              }`}
+            />
             <span>{expensesLabel}</span>
           </button>
         </div>
 
         <SegmentedControl<TrendGranularity>
-          ariaLabel="Trend granularity"
+          ariaLabel={granularityAriaLabel}
           size="sm"
           value={granularity}
           onChange={handleSelectGranularity}
@@ -275,8 +287,8 @@ export function DashboardTrendChart({
 
       <div>
         <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
-          <span>{midLabel} (50%)</span>
-          <span className="font-mono">Max: {maxLabel}</span>
+          <span>{formatMessage(halfLabelTemplate, { value: midLabel })}</span>
+          <span className="font-mono">{formatMessage(maxLabelTemplate, { value: maxLabel })}</span>
         </div>
 
         <div className="relative h-52 w-full">
@@ -440,7 +452,7 @@ export function DashboardTrendChart({
 
         <div
           aria-hidden="true"
-          className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] tabular-nums"
+          className="mt-1.5 flex items-center justify-between gap-1 text-[10px] text-[var(--text-muted)] tabular-nums sm:gap-2 sm:text-[11px]"
         >
           {tickIndices.map((idx) => {
             const point = aggregated[idx];
@@ -461,7 +473,7 @@ export function DashboardTrendChart({
           <caption>{title}</caption>
           <thead>
             <tr>
-              <th>Period</th>
+              <th>{periodColumnLabel}</th>
               <th>{salesLabel}</th>
               {collectionsLabel ? <th>{collectionsLabel}</th> : null}
               <th>{expensesLabel}</th>

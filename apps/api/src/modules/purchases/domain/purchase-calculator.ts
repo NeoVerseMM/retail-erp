@@ -433,6 +433,7 @@ export function calculatePaymentUpdate(
     "status" | "totalAmount" | "paidAmount" | "creditedAmount" | "outstandingAmount"
   >,
   rawPaymentAmount: string,
+  currencyScale = MONEY_SCALE,
 ): {
   readonly normalizedAmount: string;
   readonly nextPaidAmount: string;
@@ -446,10 +447,10 @@ export function calculatePaymentUpdate(
   }
 
   const parsed = parseFiniteDecimal(rawPaymentAmount, "amount");
-  const normalized = toDecimal(roundMoney(parsed, 2));
+  const normalized = toDecimal(roundMoney(parsed, currencyScale));
   if (normalized.lte(0) || !parsed.equals(normalized)) {
     throw new ValidationDomainError(
-      "Payment amount must be a positive decimal with up to 2 fractional digits.",
+      `Payment amount must be a positive decimal with up to ${currencyScale} fractional digits.`,
       "INVALID_PAYMENT_AMOUNT",
     );
   }
@@ -576,6 +577,7 @@ export interface LockedSupplierInvoiceState {
 export function calculateSupplierInvoicePaymentUpdate(
   invoice: LockedSupplierInvoiceState,
   rawPaymentAmount: string,
+  currencyScale = MONEY_SCALE,
 ): {
   readonly normalizedAmount: string;
   readonly nextPaidAmount: string;
@@ -596,10 +598,10 @@ export function calculateSupplierInvoicePaymentUpdate(
   }
 
   const parsed = parseFiniteDecimal(rawPaymentAmount, "amount");
-  const normalized = toDecimal(roundMoney(parsed, 2));
+  const normalized = toDecimal(roundMoney(parsed, currencyScale));
   if (normalized.lte(0) || !parsed.equals(normalized)) {
     throw new ValidationDomainError(
-      "Payment amount must be a positive decimal with up to 2 fractional digits.",
+      `Payment amount must be a positive decimal with up to ${currencyScale} fractional digits.`,
       "INVALID_PAYMENT_AMOUNT",
     );
   }

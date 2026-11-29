@@ -22,8 +22,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { CounterPinPad } from "@/features/counter/counter-pin-pad";
-import { getDictionary } from "@/i18n/helpers";
+import { formatMessage, getDictionary } from "@/i18n/helpers";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
   clearBoundTerminal,
@@ -58,11 +59,15 @@ export default function CounterLockScreenPage() {
   const [manualDomainCode, setManualDomainCode] = useState("");
   const [manualTerminalId, setManualTerminalId] = useState("");
   const [manualDeviceToken, setManualDeviceToken] = useState("");
-  const [manualTerminalName, setManualTerminalName] = useState("Counter Tablet");
+  const [manualTerminalName, setManualTerminalName] = useState(
+    () => getDictionary("EN").modules.counter.manualTerminalDefaultName,
+  );
   const [manualError, setManualError] = useState<string | null>(null);
 
   const dict = getDictionary(locale);
   const c = dict.counter;
+  const cm = dict.modules.counter;
+  const authMod = dict.modules.auth;
 
   const rosterQuery = useQuery({
     queryKey: ["counter-pin-roster", boundTerminal?.domainCode, boundTerminal?.terminalId],
@@ -80,7 +85,7 @@ export default function CounterLockScreenPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to load counter staff roster."));
+        throw new Error(extractApiErrorMessage(error, cm.loadRosterFailed));
       }
       return data;
     },
@@ -92,7 +97,7 @@ export default function CounterLockScreenPage() {
       const trimmedTerminalId = manualTerminalId.trim();
       const trimmedToken = manualDeviceToken.trim();
       if (!normalizedDomain || !trimmedTerminalId || trimmedToken.length < 16) {
-        throw new Error("Domain code, terminal UUID, and device token are required.");
+        throw new Error(cm.manualFieldsRequired);
       }
 
       const { data, error } = await apiClient.POST("/api/v1/auth/staff/pin-roster", {
@@ -103,18 +108,16 @@ export default function CounterLockScreenPage() {
         },
       });
       if (error || !data) {
-        throw new Error(
-          extractApiErrorMessage(error, "Invalid or revoked terminal registration credentials."),
-        );
+        throw new Error(extractApiErrorMessage(error, cm.invalidTerminalCredentials));
       }
       saveBoundTerminal({
         domainCode: normalizedDomain,
         terminalId: trimmedTerminalId,
-        terminalName: manualTerminalName.trim() || "Counter Terminal",
+        terminalName: manualTerminalName.trim() || cm.defaultTerminalName,
         branchId: "",
-        branchName: "Main Shop",
+        branchName: cm.defaultBranchName,
         cashDrawerId: "",
-        cashDrawerName: "Counter Drawer",
+        cashDrawerName: cm.defaultDrawerName,
         deviceToken: trimmedToken,
         boundAt: new Date().toISOString(),
       });
@@ -126,7 +129,7 @@ export default function CounterLockScreenPage() {
       setShowManualBind(false);
     },
     onError: (err) => {
-      setManualError(err instanceof Error ? err.message : "Failed to verify counter terminal.");
+      setManualError(err instanceof Error ? err.message : cm.verifyTerminalFailed);
     },
   });
 
@@ -153,7 +156,7 @@ export default function CounterLockScreenPage() {
       router.replace("/admin/pos");
     } catch (err) {
       setPin("");
-      setLoginError(err instanceof Error ? err.message : "Invalid counter PIN.");
+      setLoginError(err instanceof Error ? err.message : cm.invalidPin);
     } finally {
       setIsUnlocking(false);
     }
@@ -193,45 +196,26 @@ export default function CounterLockScreenPage() {
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
                 {boundTerminal
-                  ? `${boundTerminal.terminalName} · ${boundTerminal.cashDrawerName}`
+                  ? formatMessage(cm.terminalHeaderMeta, {
+                      terminalName: boundTerminal.terminalName,
+                      cashDrawerName: boundTerminal.cashDrawerName,
+                    })
                   : c.subtitle}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label={dict.shell.localeLabel}
-              className="erp-segmented shrink-0"
-            >
-              <button
-                type="button"
-                aria-pressed={locale === "EN"}
-                onClick={() => setLocale("EN")}
-                className={`inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-1 text-xs font-semibold transition-colors ${
-                  locale === "EN"
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {locale === "EN" ? <Check className="size-3" aria-hidden="true" /> : null}
-                <span>EN</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={locale === "MY"}
-                onClick={() => setLocale("MY")}
-                className={`font-myanmar inline-flex min-h-8 items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-1 text-xs font-semibold transition-colors ${
-                  locale === "MY"
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {locale === "MY" ? <Check className="size-3" aria-hidden="true" /> : null}
-                <span>မြန်မာ</span>
-              </button>
-            </div>
+            <SegmentedControl<AppLocale>
+              size="sm"
+              ariaLabel={dict.shell.localeLabel}
+              value={locale}
+              onChange={setLocale}
+              options={[
+                { value: "EN", label: authMod.localeOptionEn },
+                { value: "MY", label: authMod.localeOptionMy },
+              ]}
+            />
 
             {boundTerminal ? (
               <>
@@ -321,39 +305,39 @@ export default function CounterLockScreenPage() {
                         id="manual-domain-code"
                         value={manualDomainCode}
                         onChange={(e) => setManualDomainCode(e.target.value)}
-                        placeholder="DUWUNSTAR"
+                        placeholder={dict.auth.domainCodePlaceholder}
                         className="font-mono uppercase"
                         required
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="manual-terminal-name">Terminal Label</Label>
+                      <Label htmlFor="manual-terminal-name">{cm.terminalLabelField}</Label>
                       <Input
                         id="manual-terminal-name"
                         value={manualTerminalName}
                         onChange={(e) => setManualTerminalName(e.target.value)}
-                        placeholder="Counter Tablet #1"
+                        placeholder={cm.terminalLabelPlaceholder}
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-2">
-                      <Label htmlFor="manual-terminal-id">Terminal ID (UUID)</Label>
+                      <Label htmlFor="manual-terminal-id">{cm.terminalIdLabel}</Label>
                       <Input
                         id="manual-terminal-id"
                         value={manualTerminalId}
                         onChange={(e) => setManualTerminalId(e.target.value)}
-                        placeholder="0193..."
+                        placeholder={cm.terminalIdPlaceholder}
                         className="font-mono text-xs"
                         required
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-2">
-                      <Label htmlFor="manual-device-token">Device Token</Label>
+                      <Label htmlFor="manual-device-token">{cm.deviceTokenLabel}</Label>
                       <Input
                         id="manual-device-token"
                         type="password"
                         value={manualDeviceToken}
                         onChange={(e) => setManualDeviceToken(e.target.value)}
-                        placeholder="Paste one-time registration token..."
+                        placeholder={cm.deviceTokenPlaceholder}
                         className="font-mono text-xs"
                         required
                       />
@@ -497,6 +481,9 @@ export default function CounterLockScreenPage() {
                     unlockLabel={c.unlockCounterButton}
                     unlockingLabel={c.unlockingCounter}
                     pinPlaceholder={c.pinDigitsPlaceholder}
+                    pinEnteredAriaLabel={formatMessage(cm.pinEnteredAriaLabel, {
+                      count: pin.length,
+                    })}
                   />
                 </CardContent>
               </Card>
@@ -507,7 +494,12 @@ export default function CounterLockScreenPage() {
 
       {/* Footer link back to full Admin Password Sign-In */}
       <footer className="mx-auto mt-6 flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-        <span>Duwun Star Shop ERP · {c.badgeLabel}</span>
+        <span>
+          {formatMessage(cm.footerBrand, {
+            brandTitle: dict.auth.brandTitle,
+            badgeLabel: c.badgeLabel,
+          })}
+        </span>
         <Link
           href="/login/admin"
           className="font-semibold text-[var(--accent-interactive)] hover:underline"

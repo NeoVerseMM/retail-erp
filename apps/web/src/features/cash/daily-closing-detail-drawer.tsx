@@ -5,7 +5,7 @@ import { compareDecimal, generateSafeUuid } from "@retail-erp/shared-utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { EmptyState, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import { EmptyState, MetricStrip, StatusBadge, TableSkeleton } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,10 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Textarea } from "@/components/ui/textarea";
+import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
@@ -36,10 +38,12 @@ export function DailyClosingDetailDrawer({
   onUpdated,
 }: DailyClosingDetailDrawerProps) {
   const { session: authSession, hasPermission } = useAuth();
-  const { t, localizeStatus } = useI18n();
+  const { t, locale, localizeStatus } = useI18n();
   const { pushToast } = useToast();
   const c = t.cash;
+  const cm = t.modules.cash;
   const dc = c.dailyClosing;
+  const dcu = cm.dailyClosingUi;
 
   const canReopen = hasPermission("cash.closing.reopen") && !isPosPinSession(authSession);
   const currency = authSession?.tenant?.defaultCurrency ?? "MMK";
@@ -57,7 +61,7 @@ export function DailyClosingDetailDrawer({
         params: { path: { id: closingId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load daily closing details."));
+        throw new Error(extractApiErrorMessage(error, dcu.loadDetailError));
       }
       return data;
     },
@@ -66,11 +70,11 @@ export function DailyClosingDetailDrawer({
   const reopenMutation = useMutation({
     mutationFn: async () => {
       if (!closingId) {
-        throw new Error("No daily closing selected.");
+        throw new Error(dcu.noClosingSelectedError);
       }
       const trimmed = reopenReason.trim();
       if (trimmed.length < 5) {
-        throw new Error("Reopen reason must be at least 5 characters.");
+        throw new Error(dcu.reopenReasonMinError);
       }
       const { data, error } = await apiClient.POST("/api/v1/daily-closings/{id}/reopen", {
         params: {
@@ -80,7 +84,7 @@ export function DailyClosingDetailDrawer({
         body: { reason: trimmed },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to reopen daily closing."));
+        throw new Error(extractApiErrorMessage(error, dcu.reopenClosingError));
       }
       return data;
     },
@@ -89,14 +93,17 @@ export function DailyClosingDetailDrawer({
       setReopenReason("");
       setReopenError(null);
       pushToast({
-        title: `Reopened ${updated.closingNumber} (${updated.businessDate}).`,
+        title: formatMessage(dcu.toastReopenedDetail, {
+          closingNumber: updated.closingNumber,
+          businessDate: updated.businessDate,
+        }),
         variant: "info",
       });
       void detailQuery.refetch();
       onUpdated(updated);
     },
     onError: (err) => {
-      setReopenError(err instanceof Error ? err.message : "Failed to reopen daily closing.");
+      setReopenError(err instanceof Error ? err.message : dcu.reopenClosingError);
     },
   });
 
@@ -126,6 +133,11 @@ export function DailyClosingDetailDrawer({
       >
         {detailQuery.isLoading ? (
           <TableSkeleton rows={6} columns={3} label={t.actions.loading} />
+        ) : detailQuery.isError ? (
+          <Alert variant="destructive" role="alert">
+            <AlertTitle>{dcu.errorLoadingDetailTitle}</AlertTitle>
+            <AlertDescription>{detailQuery.error.message}</AlertDescription>
+          </Alert>
         ) : !detail ? (
           <EmptyState title={t.emptyStates.noRecords} />
         ) : (
@@ -170,40 +182,33 @@ export function DailyClosingDetailDrawer({
               </div>
             ) : null}
 
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="text-[11px] text-[var(--text-muted)]">{dc.totalSalesLabel}</p>
-                <p className="mt-1 font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                  {formatMoneyDisplay(detail.totalSales, currencyScale, currency)}
-                </p>
-              </div>
-              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="text-[11px] text-[var(--text-muted)]">{c.expectedCashLabel}</p>
-                <p className="mt-1 font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                  {formatMoneyDisplay(detail.expectedClosingCash, currencyScale, currency)}
-                </p>
-              </div>
-              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="text-[11px] text-[var(--text-muted)]">{c.actualCashLabel}</p>
-                <p className="mt-1 font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                  {formatMoneyDisplay(detail.actualClosingCash, currencyScale, currency)}
-                </p>
-              </div>
-              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="text-[11px] text-[var(--text-muted)]">{c.varianceLabel}</p>
-                <p
-                  className={`mt-1 font-mono text-sm font-bold tabular-nums ${
-                    varianceCmp === 0
-                      ? "text-[var(--status-success-fg)]"
-                      : varianceCmp < 0
-                        ? "text-[var(--status-danger-fg)]"
-                        : "text-[var(--status-warning-fg)]"
-                  }`}
-                >
-                  {formatMoneyDisplay(detail.cashVariance, currencyScale, currency)}
-                </p>
-              </div>
-            </div>
+            <MetricStrip
+              ariaLabel={dc.detailTitle}
+              columnsClassName="grid-cols-2 sm:grid-cols-4"
+              items={[
+                {
+                  id: "dcd-total-sales",
+                  label: dc.totalSalesLabel,
+                  value: formatMoneyDisplay(detail.totalSales, currencyScale, currency),
+                },
+                {
+                  id: "dcd-expected-cash",
+                  label: c.expectedCashLabel,
+                  value: formatMoneyDisplay(detail.expectedClosingCash, currencyScale, currency),
+                },
+                {
+                  id: "dcd-actual-cash",
+                  label: c.actualCashLabel,
+                  value: formatMoneyDisplay(detail.actualClosingCash, currencyScale, currency),
+                },
+                {
+                  id: "dcd-cash-variance",
+                  label: c.varianceLabel,
+                  value: formatMoneyDisplay(detail.cashVariance, currencyScale, currency),
+                  tone: varianceCmp === 0 ? "success" : varianceCmp < 0 ? "danger" : "warning",
+                },
+              ]}
+            />
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
@@ -299,8 +304,8 @@ export function DailyClosingDetailDrawer({
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>Cashier</th>
-                        <th className="text-end">Sales</th>
+                        <th>{cm.colCashier}</th>
+                        <th className="text-end">{dcu.colSales}</th>
                         <th className="text-end">{c.expectedCashLabel}</th>
                         <th className="text-end">{c.actualCashLabel}</th>
                         <th className="text-end">{c.varianceLabel}</th>
@@ -353,7 +358,7 @@ export function DailyClosingDetailDrawer({
                         </span>
                       </div>
                       <span className="text-[11px] text-[var(--text-muted)]">
-                        {new Date(snap.createdAt).toLocaleString()}
+                        {formatDisplayDateTime(snap.createdAt, locale)}
                       </span>
                     </div>
                     {snap.reason ? (
@@ -377,7 +382,7 @@ export function DailyClosingDetailDrawer({
         <form onSubmit={handleReopenSubmit} className="space-y-4">
           {reopenError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>Cannot reopen closing</AlertTitle>
+              <AlertTitle>{dcu.cannotReopenTitle}</AlertTitle>
               <AlertDescription>{reopenError}</AlertDescription>
             </Alert>
           ) : null}

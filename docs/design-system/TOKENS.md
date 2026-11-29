@@ -81,7 +81,7 @@ Scoped Material Contract (`ADR-0011`): operational cards, financial tables, POS 
 - **Flutter Blur Sigmas**: `mistBlurFloatingSigma = 10`, `mistBlurChromeSigma = 10`, `mistBlurOverlaySigma = 12` (cap `<= 14`).
 - **Active Blur Cap**: Maximum `2` simultaneous active blur regions per viewport. Never animate `backdrop-filter`.
 - **Motion**: `--motion-fast: 120ms`, `--motion-normal: 160ms`, `--motion-slow: 220ms`, `--ease-standard: cubic-bezier(0.2, 0, 0, 1)`.
-- **Typography & Myanmar Script**: `--line-height-myanmar: 1.6`, `tabular-nums` / `FontFeature.tabularFigures()` for financial amounts and quantities.
+- **Typography & Myanmar Script**: `--line-height-myanmar: 1.6`, `tabular-nums` / `FontFeature.tabularFigures()` for financial amounts and quantities. Canonical `tokens.ts` remains unchanged in `v3.2.0`; `apps/web` self-hosts `Noto_Sans_Myanmar` via `next/font/google` (`--font-noto-sans-myanmar` chained before `--font-myanmar` in `--font-myanmar-ui`) so Myanmar glyphs render consistently across macOS, Windows, and Linux without changing generated `tokens.css` or `app_tokens.g.dart`.
 
 ---
 

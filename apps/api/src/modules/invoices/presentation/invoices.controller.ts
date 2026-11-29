@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -16,6 +19,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -172,6 +176,23 @@ export class InvoicesController {
   ): Promise<InvoiceDetailDto> {
     const updated = await this.invoicesService.updateDraftInvoice(principal, id, body);
     return toInvoiceDetailDto(updated);
+  }
+
+  @Delete(":id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions("sales.create")
+  @ApiOperation({
+    summary:
+      "Discard an unfinalized DRAFT invoice (no stock or invoice sequence allocated; blocked once finalized)",
+  })
+  @ApiNoContentResponse({ description: "Draft invoice discarded" })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  async deleteDraftInvoice(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.invoicesService.deleteDraftInvoice(principal, id);
   }
 
   @Post(":id/finalize")
