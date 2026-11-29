@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -H 0.0.0.0 --port 3000",
+    "dev:https": "next dev -H 0.0.0.0 --port 3000 --experimental-https",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
@@ -22,6 +23,7 @@
     "@retail-erp/design-tokens": "workspace:*",
     "@retail-erp/shared-utils": "workspace:*",
     "@tanstack/react-query": "5.108.1",
+    "@zxing/library": "^0.23.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.76.0",

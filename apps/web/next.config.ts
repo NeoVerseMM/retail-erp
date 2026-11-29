@@ -21,8 +21,9 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
+  "worker-src 'self' blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin}${isProd ? "" : " http://*:4000 ws: wss:"}`,
+  `connect-src 'self' ${apiOrigin}${isProd ? "" : " http://*:4000 https://*:4000 http://*:3000 https://*:3000 ws: wss:"}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -33,7 +34,17 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   agentRules: false,
-  allowedDevOrigins: ["192.168.100.123", "192.168.100.*", "100.64.100.6", "*.local"],
+  allowedDevOrigins: [
+    "192.168.100.29",
+    "192.168.100.123",
+    "192.168.100.*",
+    "192.168.*.*",
+    "10.*.*.*",
+    "172.*.*.*",
+    "100.64.100.6",
+    "100.*.*.*",
+    "*.local",
+  ],
   async headers() {
     const securityHeaders = [
       { key: "Content-Security-Policy", value: cspDirectives },
@@ -42,7 +53,9 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       {
         key: "Permissions-Policy",
-        value: "camera=(self), microphone=(), geolocation=()",
+        value: isProd
+          ? "camera=(self), microphone=(), geolocation=()"
+          : "camera=*, microphone=(), geolocation=()",
       },
       ...(isProd
         ? [

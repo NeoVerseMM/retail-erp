@@ -1,7 +1,7 @@
 "use client";
 
-import { Camera, CameraOff, CheckCircle2, RefreshCw, ScanBarcode } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Camera, CameraOff, CheckCircle2, RefreshCw, ScanBarcode, Smartphone } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,40 +14,12 @@ import {
 } from "@/features/pos/barcode-helpers";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-
-interface BrowserDetectedBarcode {
-  readonly rawValue?: string;
-}
-
-interface BrowserBarcodeDetector {
-  detect(source: HTMLVideoElement): Promise<readonly BrowserDetectedBarcode[]>;
-}
-
-interface BrowserBarcodeDetectorConstructor {
-  new (options?: { readonly formats?: readonly string[] }): BrowserBarcodeDetector;
-  getSupportedFormats?: () => Promise<readonly string[]>;
-}
-
-const PREFERRED_BARCODE_FORMATS = [
-  "ean_13",
-  "ean_8",
-  "upc_a",
-  "upc_e",
-  "code_128",
-  "code_39",
-  "code_93",
-  "itf",
-  "codabar",
-  "qr_code",
-] as const;
-
-function getBarcodeDetectorCtor(): BrowserBarcodeDetectorConstructor | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  const win = window as Window & { BarcodeDetector?: BrowserBarcodeDetectorConstructor };
-  return typeof win.BarcodeDetector === "function" ? win.BarcodeDetector : null;
-}
+import {
+  createNativeBarcodeDetector,
+  createZxingBarcodeReader,
+  decodeBarcodeFromImageFile,
+  decodeBarcodeFromVideoFrame,
+} from "@/lib/barcode-decoder";
 
 function playScanBeep(): void {
   if (typeof window === "undefined") {
@@ -94,6 +66,7 @@ interface BarcodeScannerBodyProps {
 function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) {
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanIntervalRef = useRef<number | null>(null);
@@ -106,16 +79,25 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
   const [continuous, setContinuous] = useState(mode === "pos");
   const [lastScanned, setLastScanned] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [decodingPhoto, setDecodingPhoto] = useState(false);
 
   const [cameraState, setCameraState] = useState<"idle" | "starting" | "active" | "error">("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
 
-  const detectorSupported =
+  const canStreamLiveVideo =
     typeof window !== "undefined" &&
-    getBarcodeDetectorCtor() !== null &&
     typeof navigator !== "undefined" &&
     Boolean(navigator.mediaDevices?.getUserMedia);
+
+  const isInsecureHttpOrigin =
+    typeof window !== "undefined" &&
+    window.location.protocol === "http:" &&
+    window.location.hostname !== "localhost" &&
+    window.location.hostname !== "127.0.0.1" &&
+    !window.isSecureContext;
+
+  const currentOrigin = typeof window !== "undefined" ? window.location.origin : "";
 
   const stopCamera = useCallback(() => {
     if (scanIntervalRef.current !== null) {
@@ -144,6 +126,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
         return;
       }
       setValidationError(null);
+      setCameraError(null);
       playScanBeep();
       setLastScanned(check.normalized);
       setCodeInput("");
@@ -180,10 +163,9 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
   const startCamera = useCallback(
     async (requestedFacing: "environment" | "user") => {
       stopCamera();
-      const DetectorCtor = getBarcodeDetectorCtor();
-      if (!DetectorCtor || !navigator.mediaDevices?.getUserMedia) {
-        setCameraState("error");
-        setCameraError(t.modules.pos.scannerCameraUnsupported);
+      if (!navigator.mediaDevices?.getUserMedia) {
+        // On HTTP LAN origins where getUserMedia is unavailable, open native phone camera capture directly.
+        fileInputRef.current?.click();
         return;
       }
 
@@ -191,23 +173,19 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
       setCameraError(null);
 
       try {
-        let formats: readonly string[] = PREFERRED_BARCODE_FORMATS;
-        if (typeof DetectorCtor.getSupportedFormats === "function") {
-          const browserFormats = await DetectorCtor.getSupportedFormats();
-          const filtered = PREFERRED_BARCODE_FORMATS.filter((fmt) => browserFormats.includes(fmt));
-          if (filtered.length > 0) {
-            formats = filtered;
-          }
-        }
-        const detector = new DetectorCtor({ formats });
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: requestedFacing },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          audio: false,
-        });
+        const [nativeDetector, stream] = await Promise.all([
+          createNativeBarcodeDetector(),
+          navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: requestedFacing },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+            audio: false,
+          }),
+        ]);
+        const zxingReader = createZxingBarcodeReader();
+        const scratchCanvas = document.createElement("canvas");
         streamRef.current = stream;
 
         const videoEl = videoRef.current;
@@ -224,11 +202,8 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             return;
           }
           detecting = true;
-          void detector
-            .detect(activeVideo)
-            .then((results) => {
-              const hit = results.find((item) => Boolean(item.rawValue?.trim()));
-              const raw = hit?.rawValue?.trim();
+          void decodeBarcodeFromVideoFrame(activeVideo, scratchCanvas, nativeDetector, zxingReader)
+            .then((raw) => {
               if (!raw) {
                 return;
               }
@@ -249,19 +224,41 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             .finally(() => {
               detecting = false;
             });
-        }, 160);
+        }, 180);
       } catch {
         stopCamera();
         setCameraState("error");
         setCameraError(t.modules.pos.scannerCameraPermissionDenied);
       }
     },
-    [
-      stopCamera,
-      t.modules.pos.scannerCameraPermissionDenied,
-      t.modules.pos.scannerCameraUnsupported,
-    ],
+    [stopCamera, t.modules.pos.scannerCameraPermissionDenied],
   );
+
+  async function handlePhotoCaptureChange(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = event.target.files?.[0];
+    // Reset input value so capturing consecutive photos triggers onChange reliably.
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+
+    setDecodingPhoto(true);
+    setCameraError(null);
+    setValidationError(null);
+
+    try {
+      const detected = await decodeBarcodeFromImageFile(file);
+      if (!detected) {
+        setCameraError(t.modules.pos.scannerPhotoNoBarcode);
+        return;
+      }
+      commitScan(detected);
+    } catch {
+      setCameraError(t.modules.pos.scannerPhotoNoBarcode);
+    } finally {
+      setDecodingPhoto(false);
+    }
+  }
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -340,52 +337,84 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
       ) : null}
 
       <div className="space-y-2.5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={(event) => {
+            void handlePhotoCaptureChange(event);
+          }}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          data-testid="barcode-scanner-photo-input"
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
             <Camera className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
             {t.modules.pos.scannerCameraTitle}
           </span>
-          <div className="flex items-center gap-2">
-            {cameraState === "active" ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleSwitchCamera}
-                data-testid="barcode-scanner-switch-camera-btn"
-              >
-                <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
-                {t.modules.pos.scannerSwitchCamera}
-              </Button>
-            ) : null}
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               size="sm"
-              variant={cameraState === "active" ? "secondary" : "outline"}
-              onClick={handleToggleCamera}
-              disabled={!detectorSupported || cameraState === "starting"}
-              data-testid="barcode-scanner-toggle-camera-btn"
+              variant={canStreamLiveVideo ? "outline" : "default"}
+              disabled={decodingPhoto}
+              onClick={() => fileInputRef.current?.click()}
+              data-testid="barcode-scanner-photo-btn"
             >
-              {cameraState === "active" ? (
-                <>
-                  <CameraOff className="mr-1.5 size-3.5" aria-hidden="true" />
-                  {t.modules.pos.scannerStopCamera}
-                </>
-              ) : (
-                <>
-                  <Camera className="mr-1.5 size-3.5" aria-hidden="true" />
-                  {cameraState === "starting"
-                    ? t.modules.pos.scannerCameraStarting
-                    : t.modules.pos.scannerStartCamera}
-                </>
-              )}
+              <Smartphone className="mr-1.5 size-3.5" aria-hidden="true" />
+              {decodingPhoto
+                ? t.modules.pos.scannerDecodingPhoto
+                : t.modules.pos.scannerSnapPhotoButton}
             </Button>
+
+            {canStreamLiveVideo ? (
+              <>
+                {cameraState === "active" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleSwitchCamera}
+                    data-testid="barcode-scanner-switch-camera-btn"
+                  >
+                    <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
+                    {t.modules.pos.scannerSwitchCamera}
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={cameraState === "active" ? "secondary" : "default"}
+                  onClick={handleToggleCamera}
+                  disabled={cameraState === "starting"}
+                  data-testid="barcode-scanner-toggle-camera-btn"
+                >
+                  {cameraState === "active" ? (
+                    <>
+                      <CameraOff className="mr-1.5 size-3.5" aria-hidden="true" />
+                      {t.modules.pos.scannerStopCamera}
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="mr-1.5 size-3.5" aria-hidden="true" />
+                      {cameraState === "starting"
+                        ? t.modules.pos.scannerCameraStarting
+                        : t.modules.pos.scannerStartCamera}
+                    </>
+                  )}
+                </Button>
+              </>
+            ) : null}
           </div>
         </div>
 
-        {!detectorSupported ? (
-          <p className="text-xs text-[var(--text-secondary)]">
-            {t.modules.pos.scannerCameraUnsupported}
+        {isInsecureHttpOrigin && !canStreamLiveVideo ? (
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            {formatMessage(t.modules.pos.scannerHttpCameraHint, { origin: currentOrigin })}
           </p>
         ) : null}
 

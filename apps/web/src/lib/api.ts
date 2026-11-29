@@ -12,19 +12,27 @@ export function getInMemoryAccessToken(): string | null {
 }
 
 export function normalizeApiBaseUrl(rawUrl: string | undefined): string {
-  if (rawUrl && rawUrl.trim().length > 0) {
-    const trimmed = rawUrl.trim().replace(/\/+$/, "");
-    if (trimmed.endsWith("/api/v1")) {
-      return trimmed.slice(0, -"/api/v1".length);
-    }
-    return trimmed;
-  }
-  if (
+  const isBrowserLanHost =
     typeof window !== "undefined" &&
-    window.location.hostname &&
+    Boolean(window.location.hostname) &&
     window.location.hostname !== "localhost" &&
-    window.location.hostname !== "127.0.0.1"
-  ) {
+    window.location.hostname !== "127.0.0.1";
+
+  if (rawUrl && rawUrl.trim().length > 0) {
+    let trimmed = rawUrl.trim().replace(/\/+$/, "");
+    if (trimmed.endsWith("/api/v1")) {
+      trimmed = trimmed.slice(0, -"/api/v1".length);
+    }
+    const pointsToLoopback = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed);
+    if (!pointsToLoopback || !isBrowserLanHost) {
+      return trimmed;
+    }
+  }
+
+  if (isBrowserLanHost) {
+    if (window.location.protocol === "https:") {
+      return window.location.origin;
+    }
     return `${window.location.protocol}//${window.location.hostname}:4000`;
   }
   return "http://localhost:4000";

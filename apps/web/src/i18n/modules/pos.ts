@@ -101,6 +101,12 @@ export const posEn = {
   scannerCameraPermissionDenied:
     "Camera access was blocked or unavailable. Allow camera permission in your browser settings, or use the USB/Bluetooth scanner input above.",
   scannerTooLongError: "Barcode must be 128 characters or fewer.",
+  scannerSnapPhotoButton: "Phone Camera Scan",
+  scannerDecodingPhoto: "Reading barcode...",
+  scannerPhotoNoBarcode:
+    "Could not detect a clear barcode in the photo. Move closer, keep the barcode sharp and well-lit, and try again.",
+  scannerHttpCameraHint:
+    'Testing over HTTP local IP ({origin}): tap "Phone Camera Scan" above to scan directly with your phone camera! (Mobile browsers require HTTPS or Chrome flag chrome://flags/#unsafely-treat-insecure-origin-as-secure for continuous live video.)',
 } as const;
 
 export type PosMessages = Messages<typeof posEn>;
@@ -202,4 +208,9 @@ export const posMy: PosMessages = {
   scannerCameraPermissionDenied:
     "ကင်မရာ အသုံးပြုခွင့် ပိတ်ထားပါသည် သို့မဟုတ် ကင်မရာ မတွေ့ပါ။ ဘရောက်ဇာတွင် ကင်မရာခွင့်ပြုချက်ဖွင့်ပါ သို့မဟုတ် အပေါ်ရှိ ဘားကုဒ်အကွက်ကို သုံးပါ။",
   scannerTooLongError: "ဘားကုဒ်သည် စာလုံးရေ ၁၂၈ လုံးထက် မပိုရပါ။",
+  scannerSnapPhotoButton: "ဖုန်းကင်မရာဖြင့် ဖတ်မည်",
+  scannerDecodingPhoto: "ဘားကုဒ် ဖတ်နေသည်...",
+  scannerPhotoNoBarcode: "ဓာတ်ပုံထဲတွင် ဘားကုဒ်ကို ရှင်းလင်းစွာ မတွေ့ရပါ။ အနီးကပ် ကြည်လင်စွာ ပြန်ရိုက်ကြည့်ပါ။",
+  scannerHttpCameraHint:
+    'HTTP Local IP ({origin}) ဖြင့် စမ်းသပ်နေပါသည် - ဖုန်းကင်မရာဖြင့် တိုက်ရိုက်ဖတ်ရန် အပေါ်ရှိ "ဖုန်းကင်မရာဖြင့် ဖတ်မည်" ကို နှိပ်ပါ။ (တိုက်ရိုက်ဗီဒီယိုကင်မရာအတွက် HTTPS သို့မဟုတ် Chrome flag လိုအပ်ပါသည်။)',
 };
