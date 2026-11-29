@@ -478,7 +478,7 @@ export default function PaymentsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         title={t.pages.payments.title}
@@ -565,14 +565,14 @@ export default function PaymentsPage() {
       />
 
       {activeTab === "payments" ? (
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
           {canWritePayment ? (
-            <Card variant="form" className="xl:sticky xl:top-16 xl:col-span-5">
-              <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
-                <CardTitle className="text-sm sm:text-base">{pm.collectionDeskTitle}</CardTitle>
+            <Card variant="form" className="xl:sticky xl:top-12 xl:col-span-5">
+              <CardHeader className="border-b border-[var(--border-subtle)] py-2">
+                <CardTitle className="text-sm">{pm.collectionDeskTitle}</CardTitle>
                 <CardDescription>{pm.collectionDeskDesc}</CardDescription>
               </CardHeader>
-              <CardContent className="pt-3.5">
+              <CardContent className="pt-2.5">
                 <form onSubmit={handleRecordPaymentSubmit} className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="min-w-0 space-y-1.5 sm:col-span-2">
@@ -826,7 +826,7 @@ export default function PaymentsPage() {
               ) : (
                 <ResponsiveTableWrapper
                   headingId="payments-table-heading"
-                  mode="scroll"
+                  mode="stack"
                   flush
                   stickyHeader
                 >
@@ -834,7 +834,7 @@ export default function PaymentsPage() {
                     <thead>
                       <tr>
                         <th>{pm.colPaymentNumber}</th>
-                        <th className="min-w-[180px]">{t.table.customer}</th>
+                        <th className="min-w-[130px]">{t.table.customer}</th>
                         <th>{t.table.method}</th>
                         <th className="text-end">{t.table.amount}</th>
                         <th className="text-end">{pm.colUnallocated}</th>
@@ -855,12 +855,18 @@ export default function PaymentsPage() {
                           <tr key={p.id}>
                             <td
                               data-label={pm.colPaymentNumber}
+                              data-stack-primary
                               className="font-mono text-xs font-semibold whitespace-nowrap"
                             >
                               {p.paymentNumber}
                             </td>
-                            <td data-label={t.table.customer} className="min-w-[180px] text-xs">
-                              {p.customerName}
+                            <td
+                              data-label={t.table.customer}
+                              className="min-w-[130px] max-w-[220px] text-xs"
+                            >
+                              <span className="erp-cell-clamp" title={p.customerName}>
+                                {p.customerName}
+                              </span>
                             </td>
                             <td data-label={t.table.method} className="text-xs whitespace-nowrap">
                               {localizeStatus(p.paymentMethod)}
@@ -968,7 +974,7 @@ export default function PaymentsPage() {
             ) : (
               <ResponsiveTableWrapper
                 headingId="receipts-table-heading"
-                mode="scroll"
+                mode="stack"
                 flush
                 stickyHeader
               >
@@ -977,7 +983,7 @@ export default function PaymentsPage() {
                     <tr>
                       <th>{pm.colReceiptNumber}</th>
                       <th>{pm.colPaymentNumber}</th>
-                      <th className="min-w-[180px]">{t.table.customer}</th>
+                      <th className="min-w-[130px]">{t.table.customer}</th>
                       <th>{t.table.method}</th>
                       <th className="text-end">{t.table.amount}</th>
                       <th>{pm.colIssuedAt}</th>
@@ -989,6 +995,7 @@ export default function PaymentsPage() {
                       <tr key={rcp.id}>
                         <td
                           data-label={pm.colReceiptNumber}
+                          data-stack-primary
                           className="font-mono text-xs font-semibold whitespace-nowrap"
                         >
                           {rcp.receiptNumber}
@@ -999,8 +1006,13 @@ export default function PaymentsPage() {
                         >
                           {rcp.paymentNumber}
                         </td>
-                        <td data-label={t.table.customer} className="min-w-[180px] text-xs">
-                          {rcp.customerName}
+                        <td
+                          data-label={t.table.customer}
+                          className="min-w-[130px] max-w-[220px] text-xs"
+                        >
+                          <span className="erp-cell-clamp" title={rcp.customerName}>
+                            {rcp.customerName}
+                          </span>
                         </td>
                         <td data-label={t.table.method} className="text-xs whitespace-nowrap">
                           {localizeStatus(rcp.paymentMethod)}

@@ -321,7 +321,7 @@ export default function CustomersPage() {
   });
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         eyebrow={t.domains.crm}
@@ -336,7 +336,7 @@ export default function CustomersPage() {
               onClick={() => setCreateDrawerOpen(true)}
               className="gap-1.5"
             >
-              <UserPlus className="size-4" aria-hidden="true" />
+              <UserPlus className="size-3.5" aria-hidden="true" />
               <span>{t.actions.newCustomer}</span>
             </Button>
           ) : null
@@ -405,15 +405,17 @@ export default function CustomersPage() {
       />
 
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <h2
               id="customers-table-heading"
-              className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+              className="text-sm font-semibold text-[var(--text-primary)]"
             >
               {cust.directoryHeading}
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">{cust.directorySubheading}</p>
+            <p className="hidden text-xs text-[var(--text-secondary)] md:inline">
+              {cust.directorySubheading}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {(
@@ -483,14 +485,14 @@ export default function CustomersPage() {
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th className="min-w-[120px]">{t.table.code}</th>
-                    <th className="min-w-[200px]">{t.table.name}</th>
-                    <th className="min-w-[125px]">{t.table.phone}</th>
-                    <th className="min-w-[140px]">{cust.colCreditLimit}</th>
-                    <th className="min-w-[120px] text-end">{cust.colOpenAr}</th>
-                    <th className="min-w-[120px] text-end">{cust.colStoreCredit}</th>
-                    <th className="min-w-[135px]">{cust.colMobilePortal}</th>
-                    <th className="min-w-[190px] text-end">{t.table.actions}</th>
+                    <th>{t.table.code}</th>
+                    <th className="min-w-[150px]">{t.table.name}</th>
+                    <th>{t.table.phone}</th>
+                    <th>{cust.colCreditLimit}</th>
+                    <th className="text-end">{cust.colOpenAr}</th>
+                    <th className="text-end">{cust.colStoreCredit}</th>
+                    <th>{cust.colMobilePortal}</th>
+                    <th className="text-end">{t.table.actions}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -511,12 +513,12 @@ export default function CustomersPage() {
                       <tr key={customer.id}>
                         <td
                           data-label={t.table.code}
-                          className="min-w-[120px] font-mono text-xs font-semibold whitespace-nowrap"
+                          className="font-mono text-xs font-semibold whitespace-nowrap"
                         >
-                          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
+                          <div className="flex flex-wrap items-center justify-end gap-1 sm:justify-start">
                             <span>{customer.code}</span>
                             {customer.isWalkIn ? (
-                              <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                              <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                                 {cust.walkInBadge}
                               </span>
                             ) : null}
@@ -525,17 +527,22 @@ export default function CustomersPage() {
                         <td
                           data-label={t.table.name}
                           data-stack-primary
-                          className="min-w-[200px] font-medium text-[var(--text-primary)]"
+                          className="min-w-[150px] max-w-[260px] font-medium text-[var(--text-primary)]"
                         >
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center justify-start gap-1.5">
-                              <span>{custLabel.primary}</span>
+                            <div className="flex items-center justify-start gap-1.5">
+                              <span className="erp-cell-clamp" title={custLabel.primary}>
+                                {custLabel.primary}
+                              </span>
                               {!customer.isActive ? (
                                 <StatusBadge status="ARCHIVED" label={cust.archivedBadge} />
                               ) : null}
                             </div>
                             {custLabel.secondary ? (
-                              <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
+                              <div
+                                className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                title={custLabel.secondary}
+                              >
                                 {custLabel.secondary}
                               </div>
                             ) : null}
@@ -543,13 +550,13 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label={t.table.phone}
-                          className="min-w-[125px] font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {customer.phone ?? "—"}
                         </td>
-                        <td data-label={cust.colCreditLimit} className="min-w-[140px]">
+                        <td data-label={cust.colCreditLimit} className="whitespace-nowrap">
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs whitespace-nowrap tabular-nums">
+                            <div className="flex flex-wrap items-center gap-1 font-mono text-xs whitespace-nowrap tabular-nums">
                               <span>
                                 {customer.creditLimit
                                   ? formatMoneyDisplay(
@@ -566,8 +573,8 @@ export default function CustomersPage() {
                               ) : null}
                             </div>
                             {utilPct !== null ? (
-                              <div className="mt-1 space-y-0.5">
-                                <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
+                              <div className="mt-0.5 space-y-0.5">
+                                <div className="h-1 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
                                   <div
                                     style={{ width: `${utilPct}%` }}
                                     className={`h-full rounded-[var(--radius-pill)] ${
@@ -588,7 +595,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label={cust.colOpenAr}
-                          className={`min-w-[120px] text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                          className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                             hasAr ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                           }`}
                         >
@@ -600,7 +607,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label={cust.colStoreCredit}
-                          className="min-w-[120px] text-end font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(
                             customer.availableCreditBalance,
@@ -608,18 +615,18 @@ export default function CustomersPage() {
                             currency,
                           )}
                         </td>
-                        <td data-label={cust.colMobilePortal} className="min-w-[135px] text-xs">
+                        <td data-label={cust.colMobilePortal} className="text-xs whitespace-nowrap">
                           {customer.isWalkIn ? (
                             <span className="text-[var(--text-muted)]">{cust.notApplicable}</span>
                           ) : customer.portalAccount ? (
-                            <div className="flex flex-col items-end gap-1 sm:items-start">
+                            <div className="flex flex-col items-end gap-0.5 sm:items-start">
                               <StatusBadge
                                 status={customer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED"}
                                 label={localizeStatus(
                                   customer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED",
                                 )}
                               />
-                              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                              <span className="font-mono text-[10.5px] text-[var(--text-muted)]">
                                 {customer.portalAccount.phone}
                               </span>
                             </div>
@@ -627,11 +634,8 @@ export default function CustomersPage() {
                             <span className="text-[var(--text-muted)]">{cust.notEnabled}</span>
                           )}
                         </td>
-                        <td
-                          data-label={t.table.actions}
-                          className="min-w-[190px] whitespace-nowrap text-end"
-                        >
-                          <div className="inline-flex flex-wrap justify-end gap-1.5">
+                        <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                          <div className="inline-flex flex-wrap justify-end gap-1">
                             {!customer.isWalkIn && canWrite ? (
                               <Button
                                 type="button"

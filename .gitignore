@@ -68,6 +68,7 @@ playwright-report/
 test-results/
 
 # environment & key material (never commit real secrets)
+.certs/
 .env.*
 !.env.example
 !.env.*.example

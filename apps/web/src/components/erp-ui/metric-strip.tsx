@@ -39,32 +39,36 @@ function MetricCellBody({ item }: { readonly item: MetricStripItem }) {
   const showToneIcon = tone === "warning" || tone === "danger";
 
   return (
-    <div className="flex min-w-0 items-start justify-between gap-2">
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="truncate text-[11px] font-medium text-[var(--text-muted)]">{item.label}</p>
-        <p
-          className={cn(
-            "erp-metric-value flex items-center gap-1 tracking-tight",
-            TONE_VALUE_CLASSES[tone],
-          )}
-        >
-          {showToneIcon ? (
-            tone === "danger" ? (
-              <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-            )
-          ) : null}
-          <span className="min-w-0">{item.value}</span>
+    <div className="min-w-0 space-y-0.5">
+      <div className="flex min-w-0 items-center justify-between gap-1.5">
+        <p className="truncate text-[11px] leading-tight font-medium text-[var(--text-muted)]">
+          {item.label}
         </p>
-        {item.detail ? (
-          <p className="truncate text-[11px] text-[var(--text-secondary)]">{item.detail}</p>
+        {item.icon ? (
+          <span className="shrink-0 text-[var(--text-muted)] [&>svg]:size-3.5" aria-hidden="true">
+            {item.icon}
+          </span>
         ) : null}
       </div>
-      {item.icon ? (
-        <span className="mt-0.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true">
-          {item.icon}
-        </span>
+      <p
+        className={cn(
+          "erp-metric-value flex items-center gap-1 tracking-tight",
+          TONE_VALUE_CLASSES[tone],
+        )}
+      >
+        {showToneIcon ? (
+          tone === "danger" ? (
+            <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+          )
+        ) : null}
+        <span className="min-w-0">{item.value}</span>
+      </p>
+      {item.detail ? (
+        <p className="truncate text-[11px] leading-tight text-[var(--text-secondary)]">
+          {item.detail}
+        </p>
       ) : null}
     </div>
   );
@@ -91,20 +95,15 @@ export function MetricStrip({
         className,
       )}
     >
-      <div
-        className={cn(
-          "grid divide-y divide-[var(--border-subtle)] sm:divide-x sm:divide-y-0",
-          columnsClassName,
-        )}
-      >
+      <div className={cn("grid gap-px bg-[var(--border-subtle)]", columnsClassName)}>
         {items.map((item, idx) => {
           const cellClass = cn(
-            "erp-metric-cell min-w-0 px-3.5 py-2.5 text-left transition-colors",
+            "erp-metric-cell min-w-0 px-2.5 py-1.5 text-left transition-colors sm:px-3 sm:py-2",
             item.active
               ? "bg-[var(--bg-surface-muted)]"
               : item.href || item.onClick
-                ? "hover:bg-[var(--bg-surface-muted)]"
-                : "",
+                ? "bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"
+                : "bg-[var(--bg-surface)]",
           );
 
           if (item.href) {

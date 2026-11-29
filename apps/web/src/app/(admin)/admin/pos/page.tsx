@@ -43,7 +43,7 @@ import {
   type FormEvent,
 } from "react";
 import { EmptyState, StatusBadge } from "@/components/erp-ui";
-import { BarcodeScannerModal } from "@/components/barcode-scanner-modal";
+import { BarcodeScannerModal, type BarcodeScanOutcome } from "@/components/barcode-scanner-modal";
 import { InvoicePrintDialog } from "@/components/invoice-print-dialog";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -220,6 +220,10 @@ export default function PosPage() {
   const [cartLines, setCartLines] = useState<PosCartRow[]>([
     { key: "pos-line-1", productId: "", unitId: "", quantity: "1", actualUnitPrice: "" },
   ]);
+  const cartLinesRef = useRef<PosCartRow[]>(cartLines);
+  useEffect(() => {
+    cartLinesRef.current = cartLines;
+  }, [cartLines]);
   const [discountType, setDiscountType] = useState<"" | "FIXED" | "PERCENTAGE">("");
   const [discountValue, setDiscountValue] = useState("");
   const [discountReason, setDiscountReason] = useState("");
@@ -253,6 +257,7 @@ export default function PosPage() {
 
   const [printInvoiceId, setPrintInvoiceId] = useState<string | null>(null);
   const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
+  const [scannerTargetCartKey, setScannerTargetCartKey] = useState<string | null>(null);
   const [creditLimitModal, setCreditLimitModal] = useState<
     | (CreditLimitExceededDetails & {
         readonly customerId: string;
@@ -1066,57 +1071,113 @@ export default function PosPage() {
     setCartLines((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
-  function handleQuickPickProduct(product: (typeof products)[number] | ProductLookupItem): void {
-    const { unitId: defaultUnitId, unitPrice: defaultPrice } = resolveDefaultSaleUnit(
-      product,
-      currencyScale,
+  function handleQuickPickProduct(
+    product: (typeof products)[number] | ProductLookupItem,
+    preferredEmptyKey?: string | null,
+  ): {
+    readonly action: "added" | "incremented";
+    readonly quantity: string;
+    readonly unitCode: string;
+    readonly unitPrice: string;
+  } {
+    const {
+      unitId: defaultUnitId,
+      unitCode: defaultUnitCode,
+      unitPrice: defaultPrice,
+    } = resolveDefaultSaleUnit(product, currencyScale);
+
+    const prev = cartLinesRef.current;
+    const existingIdx = prev.findIndex(
+      (row) => row.productId === product.id && (row.unitId || product.baseUnitId) === defaultUnitId,
     );
+    if (existingIdx >= 0) {
+      const nextQuantity = stepQuantity(prev[existingIdx]!.quantity, 1);
+      const nextLines = prev
+        .map((row, index) => (index === existingIdx ? { ...row, quantity: nextQuantity } : row))
+        .filter((row, index) => {
+          if (
+            preferredEmptyKey &&
+            row.key === preferredEmptyKey &&
+            index !== existingIdx &&
+            !row.productId.trim() &&
+            prev.length > 1
+          ) {
+            return false;
+          }
+          return true;
+        });
+      cartLinesRef.current = nextLines;
+      setCartLines(nextLines);
+      return {
+        action: "incremented",
+        quantity: nextQuantity,
+        unitCode: defaultUnitCode,
+        unitPrice: defaultPrice,
+      };
+    }
 
-    setCartLines((prev) => {
-      const emptyPlaceholderIdx = prev.findIndex((row) => !row.productId.trim());
-      if (emptyPlaceholderIdx >= 0) {
-        return prev.map((row, index) =>
-          index === emptyPlaceholderIdx
-            ? {
-                ...row,
-                productId: product.id,
-                unitId: defaultUnitId,
-                quantity: "1",
-                actualUnitPrice: defaultPrice,
-              }
-            : row,
-        );
-      }
+    const preferredIdx = preferredEmptyKey
+      ? prev.findIndex((row) => row.key === preferredEmptyKey && !row.productId.trim())
+      : -1;
+    const emptyPlaceholderIdx =
+      preferredIdx >= 0 ? preferredIdx : prev.findIndex((row) => !row.productId.trim());
 
-      const existingIdx = prev.findIndex(
-        (row) =>
-          row.productId === product.id && (row.unitId || product.baseUnitId) === defaultUnitId,
+    if (emptyPlaceholderIdx >= 0) {
+      const targetRow = prev[emptyPlaceholderIdx]!;
+      const preservedQty =
+        isValidQuantityInput(targetRow.quantity) && compareDecimal(targetRow.quantity, "0") > 0
+          ? targetRow.quantity
+          : "1";
+      const nextLines = prev.map((row, index) =>
+        index === emptyPlaceholderIdx
+          ? {
+              ...row,
+              productId: product.id,
+              unitId: defaultUnitId,
+              quantity: preservedQty,
+              actualUnitPrice: defaultPrice,
+            }
+          : row,
       );
-      if (existingIdx >= 0) {
-        return prev.map((row, index) =>
-          index === existingIdx ? { ...row, quantity: stepQuantity(row.quantity, 1) } : row,
-        );
-      }
+      cartLinesRef.current = nextLines;
+      setCartLines(nextLines);
+      return {
+        action: "added",
+        quantity: preservedQty,
+        unitCode: defaultUnitCode,
+        unitPrice: defaultPrice,
+      };
+    }
 
-      lineCounterRef.current += 1;
-      return [
-        ...prev,
-        {
-          key: `pos-line-${lineCounterRef.current}`,
-          productId: product.id,
-          unitId: defaultUnitId,
-          quantity: "1",
-          actualUnitPrice: defaultPrice,
-        },
-      ];
-    });
+    lineCounterRef.current += 1;
+    const nextLines: PosCartRow[] = [
+      ...prev,
+      {
+        key: `pos-line-${lineCounterRef.current}`,
+        productId: product.id,
+        unitId: defaultUnitId,
+        quantity: "1",
+        actualUnitPrice: defaultPrice,
+      },
+    ];
+    cartLinesRef.current = nextLines;
+    setCartLines(nextLines);
+    return {
+      action: "added",
+      quantity: "1",
+      unitCode: defaultUnitCode,
+      unitPrice: defaultPrice,
+    };
   }
 
   function rememberLookupProduct(match: ProductLookupItem): void {
     setExtraProductsById((prev) => ({ ...prev, [match.id]: match }));
   }
 
-  async function handleBarcodeLookup(rawCode: string): Promise<void> {
+  async function handleBarcodeLookup(
+    rawCode: string,
+    preferredEmptyKey?: string | null,
+  ): Promise<BarcodeScanOutcome | void> {
     const code = rawCode.trim();
     if (!code || !canReadProducts) {
       return;
@@ -1131,11 +1192,16 @@ export default function PosPage() {
       },
     });
     if (error || !data) {
+      const errorMessage = extractApiErrorMessage(error, `Barcode lookup failed for "${code}".`);
       pushToast({
-        title: extractApiErrorMessage(error, `Barcode lookup failed for "${code}".`),
+        title: errorMessage,
         variant: "warning",
       });
-      return;
+      return {
+        status: "error",
+        code,
+        title: errorMessage,
+      };
     }
 
     if (data.matches.length === 0) {
@@ -1143,13 +1209,19 @@ export default function PosPage() {
         title: formatMessage(t.modules.pos.barcodeNoMatchToast, { code }),
         variant: "warning",
       });
-      return;
+      return {
+        status: "not_found",
+        code,
+        title: formatMessage(t.modules.pos.scannerNotFoundTitle, { code }),
+        subtitle: t.modules.pos.scannerNotFoundDesc,
+      };
     }
 
     if (data.matches.length === 1) {
       const onlyMatch = data.matches[0]!;
       rememberLookupProduct(onlyMatch);
-      handleQuickPickProduct(onlyMatch);
+      const result = handleQuickPickProduct(onlyMatch, preferredEmptyKey);
+      setScannerTargetCartKey(null);
       setCatalogSearch("");
       pushToast({
         title: formatMessage(t.modules.pos.barcodeAddedToast, {
@@ -1158,11 +1230,35 @@ export default function PosPage() {
         }),
         variant: "info",
       });
-      return;
+      return {
+        status: "added",
+        code,
+        title: formatMessage(
+          result.action === "incremented"
+            ? t.modules.pos.scannerUpdatedQtyTitle
+            : t.modules.pos.scannerAddedTitle,
+          {
+            sku: onlyMatch.sku,
+            name: onlyMatch.name,
+          },
+        ),
+        subtitle: formatMessage(t.modules.pos.scannerAddedSubtitle, {
+          price: formatMoneyDisplay(result.unitPrice, currencyScale, currency),
+          unit: result.unitCode,
+          qty: result.quantity,
+          code,
+        }),
+      };
     }
 
     setBarcodeScannerOpen(false);
+    setScannerTargetCartKey(null);
     setBarcodePickerState({ code, matches: data.matches });
+    return {
+      status: "multiple",
+      code,
+      title: formatMessage(t.modules.pos.barcodeMatchesTitle, { code }),
+    };
   }
 
   useBarcodeScanner({
@@ -1673,6 +1769,21 @@ export default function PosPage() {
                           );
                         })}
                       </Select>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={t.modules.pos.scanBarcodeButton}
+                        title={t.modules.pos.scanBarcodeButton}
+                        onClick={() => {
+                          setScannerTargetCartKey(row.key);
+                          setBarcodeScannerOpen(true);
+                        }}
+                        className="erp-touch-primary size-8 shrink-0 text-[var(--accent-interactive)]"
+                        data-testid={`pos-cart-line-scan-btn-${index}`}
+                      >
+                        <ScanBarcode className="size-4" aria-hidden="true" />
+                      </Button>
                       {cartLines.length > 1 ? (
                         <Button
                           type="button"
@@ -2657,7 +2768,10 @@ export default function PosPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setBarcodeScannerOpen(true)}
+                    onClick={() => {
+                      setScannerTargetCartKey(null);
+                      setBarcodeScannerOpen(true);
+                    }}
                     className="shrink-0"
                     data-testid="pos-scan-barcode-btn"
                   >
@@ -3173,11 +3287,12 @@ export default function PosPage() {
 
       <BarcodeScannerModal
         open={barcodeScannerOpen}
-        onClose={() => setBarcodeScannerOpen(false)}
-        mode="pos"
-        onScan={(code) => {
-          void handleBarcodeLookup(code);
+        onClose={() => {
+          setBarcodeScannerOpen(false);
+          setScannerTargetCartKey(null);
         }}
+        mode="pos"
+        onScan={(code) => handleBarcodeLookup(code, scannerTargetCartKey)}
       />
 
       <PosBarcodePickerModal

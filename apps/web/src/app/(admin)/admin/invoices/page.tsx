@@ -566,7 +566,7 @@ export default function InvoicesPage() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         title={t.pages.invoices.title}
@@ -580,7 +580,7 @@ export default function InvoicesPage() {
               onClick={() => setShowDraftDrawer(true)}
               className="gap-1.5"
             >
-              <FilePlus2 className="size-4" aria-hidden="true" />
+              <FilePlus2 className="size-3.5" aria-hidden="true" />
               <span>{invMsg.newDraftButton}</span>
             </Button>
           ) : null
@@ -659,37 +659,6 @@ export default function InvoicesPage() {
       />
 
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {statusChipOptions.map((opt) => (
-              <button
-                key={opt.value || "ALL"}
-                type="button"
-                aria-pressed={statusFilter === opt.value}
-                onClick={() => {
-                  setStatusFilter(opt.value);
-                  setPage(1);
-                }}
-                className="erp-chip"
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            aria-pressed={unpaidOnly}
-            onClick={() => {
-              setUnpaidOnly((prev) => !prev);
-              setPage(1);
-            }}
-            className="erp-chip"
-          >
-            {invMsg.filterUnpaidArOnly}
-          </button>
-        </div>
-
         <FilterToolbar
           embedded
           searchValue={searchTerm}
@@ -703,6 +672,35 @@ export default function InvoicesPage() {
           summaryText={formatMessage(invMsg.invoicesSummary, {
             count: invoicesMeta?.totalItems ?? invoices.length,
           })}
+          filters={
+            <div className="flex flex-wrap items-center gap-1">
+              {statusChipOptions.map((opt) => (
+                <button
+                  key={opt.value || "ALL"}
+                  type="button"
+                  aria-pressed={statusFilter === opt.value}
+                  onClick={() => {
+                    setStatusFilter(opt.value);
+                    setPage(1);
+                  }}
+                  className="erp-chip"
+                >
+                  {opt.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={unpaidOnly}
+                onClick={() => {
+                  setUnpaidOnly((prev) => !prev);
+                  setPage(1);
+                }}
+                className="erp-chip"
+              >
+                {invMsg.filterUnpaidArOnly}
+              </button>
+            </div>
+          }
         />
 
         <CardContent className="p-0">
@@ -726,7 +724,7 @@ export default function InvoicesPage() {
             <>
               <ResponsiveTableWrapper
                 headingId="invoices-list-heading"
-                mode="scroll"
+                mode="stack"
                 flush
                 stickyHeader
               >
@@ -734,7 +732,7 @@ export default function InvoicesPage() {
                   <thead>
                     <tr>
                       <th>{invMsg.colInvoiceNumber}</th>
-                      <th className="min-w-[180px]">{t.table.customer}</th>
+                      <th className="min-w-[100px]">{t.table.customer}</th>
                       <th>{t.table.date}</th>
                       <th>{t.table.status}</th>
                       <th className="text-end">{t.table.total}</th>
@@ -761,19 +759,28 @@ export default function InvoicesPage() {
                         <tr key={inv.id}>
                           <td
                             data-label={invMsg.colInvoiceNumber}
+                            data-stack-primary
                             className="font-mono text-xs font-semibold whitespace-nowrap"
                           >
                             {inv.invoiceNumber ?? invMsg.draftMarker}
                           </td>
-                          <td data-label={t.table.customer} className="min-w-[180px]">
-                            <div className="font-medium text-[var(--text-primary)]">
-                              {custLabel.primary}
-                            </div>
-                            {custLabel.secondary ? (
-                              <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
-                                {custLabel.secondary}
+                          <td data-label={t.table.customer} className="min-w-[100px] max-w-[240px]">
+                            <div className="min-w-0">
+                              <div
+                                className="erp-cell-clamp font-medium text-[var(--text-primary)]"
+                                title={custLabel.primary}
+                              >
+                                {custLabel.primary}
                               </div>
-                            ) : null}
+                              {custLabel.secondary ? (
+                                <div
+                                  className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                  title={custLabel.secondary}
+                                >
+                                  {custLabel.secondary}
+                                </div>
+                              ) : null}
+                            </div>
                           </td>
                           <td
                             data-label={t.table.date}
@@ -812,6 +819,7 @@ export default function InvoicesPage() {
                               size="sm"
                               variant={selectedInvoiceId === inv.id ? "default" : "outline"}
                               onClick={() => setSelectedInvoiceId(inv.id)}
+                              className="px-2"
                             >
                               {selectedInvoiceId === inv.id
                                 ? invMsg.inspectingButton
@@ -826,7 +834,7 @@ export default function InvoicesPage() {
               </ResponsiveTableWrapper>
 
               {invoicesMeta && invoicesMeta.totalPages > 1 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
                   <span className="tabular-nums">
                     {formatMessage(invMsg.paginationSummary, {
                       page: invoicesMeta.page,

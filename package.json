@@ -25,6 +25,7 @@
     "dev:api": "turbo run dev --filter=@retail-erp/api",
     "dev:web": "turbo run dev --filter=@retail-erp/web",
     "dev:web:https": "pnpm --filter @retail-erp/web dev:https",
+    "dev:https-proxy": "node scripts/dev-https-proxy.mjs",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

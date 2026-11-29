@@ -19,6 +19,7 @@ import {
   User,
 } from "lucide-react";
 import { getUserInitials } from "@/components/erp-shell/user-initials";
+import { usePageHeaderSlot } from "@/components/erp-shell/page-header-context";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -51,6 +52,7 @@ export function AdminUtilityBar({
   const { session, logout } = useAuth();
   const { preferences, updatePreferences, isSaving } = usePreferences();
   const { t } = useI18n();
+  const headerSlot = usePageHeaderSlot();
 
   const boundTerminal = useSyncExternalStore(
     subscribeBoundTerminal,
@@ -164,9 +166,9 @@ export function AdminUtilityBar({
 
   return (
     <>
-      <header className="erp-mist-bar sticky top-0 z-30 border-b px-3 sm:px-4 print-hidden">
-        <div className="flex min-h-11 items-center justify-between gap-2">
-          {/* Left cluster: menu trigger / collapse + tenant identity */}
+      <header className="erp-mist-bar sticky top-0 z-30 border-b px-2.5 sm:px-3.5 lg:px-4 print-hidden">
+        <div className="flex min-h-10 items-center justify-between gap-2 py-1">
+          {/* Left cluster: menu trigger / collapse + page title + inline badge slot */}
           <div
             data-testid="header-left-cluster"
             className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2"
@@ -179,7 +181,7 @@ export function AdminUtilityBar({
                 data-testid="mobile-nav-trigger"
                 onClick={onOpenMobileDrawer}
                 aria-label={t.shell.openNavMenu}
-                className="shrink-0 lg:hidden"
+                className="size-7 shrink-0 lg:hidden"
               >
                 <Menu className="size-4" aria-hidden="true" />
               </Button>
@@ -200,7 +202,7 @@ export function AdminUtilityBar({
                 title={
                   preferences.sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar
                 }
-                className="hidden shrink-0 lg:inline-flex"
+                className="hidden size-7 shrink-0 lg:inline-flex"
               >
                 {preferences.sidebarCollapsed ? (
                   <PanelLeftOpen className="size-4" aria-hidden="true" />
@@ -213,7 +215,7 @@ export function AdminUtilityBar({
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
               <h1
                 data-testid="header-page-title"
-                className="min-w-0 truncate text-sm font-semibold tracking-[-0.2px] text-[var(--text-primary)] sm:text-base"
+                className="min-w-0 truncate text-sm font-semibold tracking-[-0.2px] text-[var(--text-primary)] sm:text-[15px]"
               >
                 {t.pages[activeModuleKey].title}
               </h1>
@@ -225,14 +227,24 @@ export function AdminUtilityBar({
                   {t.counter.posPinBadge}
                 </span>
               ) : null}
+              <div
+                ref={headerSlot?.setBadgeHost}
+                data-testid="header-badge-slot"
+                className="hidden shrink-0 items-center gap-1.5 empty:hidden xl:inline-flex"
+              />
             </div>
           </div>
 
-          {/* Right cluster: Quick Search + Switch Staff + Unified User Profile Avatar Menu */}
+          {/* Right cluster: Portaled Page Actions + Quick Search + Switch Staff + Unified User Profile Avatar Menu */}
           <div
             data-testid="header-right-cluster"
             className="flex shrink-0 items-center gap-1.5 sm:gap-2"
           >
+            <div
+              ref={headerSlot?.setActionsHost}
+              data-testid="header-actions-slot"
+              className="flex min-w-0 items-center gap-1.5 empty:hidden [&:not(:empty)]:border-e [&:not(:empty)]:border-[var(--border-subtle)] [&:not(:empty)]:pe-2"
+            />
             {posPinActive || boundTerminal ? (
               <Button
                 type="button"
@@ -254,11 +266,12 @@ export function AdminUtilityBar({
               data-testid="command-palette-trigger"
               onClick={onOpenCommandPalette}
               aria-label={t.shell.commandPaletteTitle}
-              className="min-h-7 gap-1.5 px-2.5 text-xs leading-snug xl:gap-2"
+              title={t.shell.commandPaletteTitle}
+              className="size-7 shrink-0 px-0 text-xs leading-snug 2xl:size-auto 2xl:min-h-7 2xl:gap-1.5 2xl:px-2.5"
             >
               <Search className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden xl:inline">{t.shell.commandPaletteButton}</span>
-              <kbd className="erp-surface-subtle hidden rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] xl:inline">
+              <span className="hidden 2xl:inline">{t.shell.commandPaletteButton}</span>
+              <kbd className="erp-surface-subtle hidden rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] 2xl:inline">
                 ⌘K
               </kbd>
             </Button>
@@ -273,7 +286,7 @@ export function AdminUtilityBar({
                 data-testid="header-user-menu-trigger"
                 aria-label={`${displayName} — ${t.shell.userMenuLabel}`}
                 title={`${displayName} (${t.shell.userMenuLabel})`}
-                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:size-7.5"
               >
                 <span
                   data-testid="header-user-initials"

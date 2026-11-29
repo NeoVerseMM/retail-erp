@@ -270,8 +270,10 @@ export async function decodeBarcodeFromImageFile(file: File): Promise<string | n
 export async function decodeBarcodeFromVideoFrame(
   video: HTMLVideoElement,
   scratchCanvas: HTMLCanvasElement,
+  rotatedCanvas: HTMLCanvasElement,
   nativeDetector: BrowserBarcodeDetector | null,
   zxingReader: MultiFormatReader,
+  checkVerticalOrientation: boolean = false,
 ): Promise<string | null> {
   if (video.videoWidth <= 0 || video.videoHeight <= 0) {
     return null;
@@ -285,10 +287,17 @@ export async function decodeBarcodeFromVideoFrame(
     }
   }
 
-  const maxDim = 800;
-  const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight, 1));
-  const targetW = Math.max(1, Math.round(video.videoWidth * scale));
-  const targetH = Math.max(1, Math.round(video.videoHeight * scale));
+  // Extract center scan-guide region at sharp 1:1 camera pixels (capped at 1280px)
+  // so thin 1D EAN/UPC/Code-128 bars are never blurred by full-frame downscaling.
+  const srcCropW = Math.max(1, Math.round(video.videoWidth * 0.84));
+  const srcCropH = Math.max(1, Math.round(video.videoHeight * 0.56));
+  const srcStartX = Math.floor((video.videoWidth - srcCropW) / 2);
+  const srcStartY = Math.floor((video.videoHeight - srcCropH) / 2);
+
+  const scale = Math.min(1, 1280 / Math.max(srcCropW, srcCropH, 1));
+  const targetW = Math.max(1, Math.round(srcCropW * scale));
+  const targetH = Math.max(1, Math.round(srcCropH * scale));
+
   if (scratchCanvas.width !== targetW || scratchCanvas.height !== targetH) {
     scratchCanvas.width = targetW;
     scratchCanvas.height = targetH;
@@ -297,6 +306,31 @@ export async function decodeBarcodeFromVideoFrame(
   if (!ctx) {
     return null;
   }
-  ctx.drawImage(video, 0, 0, targetW, targetH);
-  return decodeBarcodeFromCanvas(scratchCanvas, zxingReader);
+  ctx.drawImage(video, srcStartX, srcStartY, srcCropW, srcCropH, 0, 0, targetW, targetH);
+
+  const horizontalHit = decodeBarcodeFromCanvas(scratchCanvas, zxingReader);
+  if (horizontalHit) {
+    return horizontalHit;
+  }
+
+  if (checkVerticalOrientation) {
+    if (rotatedCanvas.width !== targetH || rotatedCanvas.height !== targetW) {
+      rotatedCanvas.width = targetH;
+      rotatedCanvas.height = targetW;
+    }
+    const rotCtx = rotatedCanvas.getContext("2d", { willReadFrequently: true });
+    if (rotCtx) {
+      rotCtx.save();
+      rotCtx.translate(rotatedCanvas.width, 0);
+      rotCtx.rotate(Math.PI / 2);
+      rotCtx.drawImage(scratchCanvas, 0, 0);
+      rotCtx.restore();
+      const verticalHit = decodeBarcodeFromCanvas(rotatedCanvas, zxingReader);
+      if (verticalHit) {
+        return verticalHit;
+      }
+    }
+  }
+
+  return null;
 }

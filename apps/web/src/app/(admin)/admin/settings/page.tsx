@@ -501,7 +501,7 @@ export default function AdminSettingsPage() {
   ];
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         eyebrow={t.domains.admin}

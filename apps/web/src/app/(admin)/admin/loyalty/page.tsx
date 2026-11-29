@@ -309,7 +309,7 @@ export default function AdminLoyaltyPage() {
     : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         eyebrow={t.domains.crm}

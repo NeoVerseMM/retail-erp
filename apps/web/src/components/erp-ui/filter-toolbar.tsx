@@ -33,16 +33,16 @@ export function FilterToolbar({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
+        "flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
         embedded
-          ? "border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5"
-          : "erp-surface-card rounded-[var(--radius-card)] px-3 py-2",
+          ? "border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5"
+          : "erp-surface-card rounded-[var(--radius-card)] px-2.5 py-1.5",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
         {onSearchChange !== undefined ? (
-          <search aria-label={searchLabel} className="min-w-[200px] flex-1 sm:max-w-xs">
+          <search aria-label={searchLabel} className="min-w-[160px] flex-1 sm:max-w-xs">
             <label htmlFor={inputId} className="sr-only">
               {searchLabel}
             </label>
@@ -58,9 +58,9 @@ export function FilterToolbar({
         {filters}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
         {summaryText ? (
-          <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+          <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
             {summaryText}
           </span>
         ) : null}

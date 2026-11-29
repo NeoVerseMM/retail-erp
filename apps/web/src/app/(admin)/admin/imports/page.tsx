@@ -441,7 +441,7 @@ export default function AdminImportsPage() {
   const selectedHistBranch = branches.find((b) => b.id === effectiveBranchId);
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         eyebrow={t.domains.admin}

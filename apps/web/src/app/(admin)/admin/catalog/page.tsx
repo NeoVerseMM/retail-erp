@@ -791,7 +791,7 @@ export default function CatalogPage() {
       : null;
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         title={t.pages.catalog.title}
@@ -805,7 +805,7 @@ export default function CatalogPage() {
               onClick={() => setCreateDrawerOpen(true)}
               className="gap-1.5"
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <Plus className="size-3.5" aria-hidden="true" />
               <span>{t.actions.newProduct}</span>
             </Button>
           ) : null
@@ -870,7 +870,7 @@ export default function CatalogPage() {
       />
 
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
           <div className="erp-tablist" role="tablist" aria-label={cat.tabs.ariaLabel}>
             <button
               type="button"
@@ -982,12 +982,12 @@ export default function CatalogPage() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th className="min-w-[110px]">{t.table.sku}</th>
-                        <th className="min-w-[240px]">{t.table.name}</th>
-                        <th className="min-w-[115px]">{t.table.unit}</th>
-                        <th className="min-w-[130px] text-end">{t.table.price}</th>
-                        <th className="min-w-[115px] text-end">{cat.products.wacCostHeader}</th>
-                        <th className="min-w-[130px] text-end">{t.table.actions}</th>
+                        <th>{t.table.sku}</th>
+                        <th className="min-w-[160px]">{t.table.name}</th>
+                        <th>{t.table.unit}</th>
+                        <th className="text-end">{t.table.price}</th>
+                        <th className="text-end">{cat.products.wacCostHeader}</th>
+                        <th className="text-end">{t.table.actions}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -997,22 +997,20 @@ export default function CatalogPage() {
                           product.defaultSellingPrice,
                           product.averageCost,
                         );
+                        const categoryBrandMeta = `${product.categoryName ?? cat.products.uncategorized} · ${product.brandName ?? cat.products.noBrand}`;
                         return (
                           <tr key={product.id}>
-                            <td
-                              data-label={t.table.sku}
-                              className="min-w-[130px] whitespace-nowrap"
-                            >
-                              <div className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                            <td data-label={t.table.sku} className="whitespace-nowrap">
+                              <div className="font-mono text-xs leading-tight font-semibold text-[var(--text-primary)]">
                                 {product.sku}
                               </div>
                               {product.barcode ? (
-                                <div className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                                <div className="mt-0.5 flex items-center gap-1 font-mono text-[10.5px] leading-tight text-[var(--text-secondary)]">
                                   <ScanBarcode className="size-3 shrink-0" aria-hidden="true" />
                                   <span>{product.barcode}</span>
                                 </div>
                               ) : (
-                                <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                                <div className="mt-0.5 text-[10.5px] leading-tight text-[var(--text-muted)]">
                                   {cat.products.noBarcode}
                                 </div>
                               )}
@@ -1020,46 +1018,47 @@ export default function CatalogPage() {
                             <td
                               data-label={t.table.name}
                               data-stack-primary
-                              className="min-w-[240px]"
+                              className="min-w-[160px] max-w-[320px]"
                             >
                               <div className="min-w-0">
-                                <div className="leading-snug font-medium break-words text-[var(--text-primary)]">
+                                <div
+                                  className="erp-cell-clamp font-medium text-[var(--text-primary)]"
+                                  title={prodLabel.primary}
+                                >
                                   {prodLabel.primary}
                                 </div>
-                                {prodLabel.secondary ? (
-                                  <div className="font-myanmar text-xs leading-relaxed text-[var(--text-secondary)]">
-                                    {prodLabel.secondary}
-                                  </div>
-                                ) : null}
-                                <div className="text-xs leading-relaxed text-[var(--text-muted)]">
-                                  {product.categoryName ?? cat.products.uncategorized} ·{" "}
-                                  {product.brandName ?? cat.products.noBrand}
+                                <div
+                                  className="erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                  title={
+                                    prodLabel.secondary
+                                      ? `${prodLabel.secondary} · ${categoryBrandMeta}`
+                                      : categoryBrandMeta
+                                  }
+                                >
+                                  {prodLabel.secondary ? (
+                                    <span className="font-myanmar text-[var(--text-secondary)]">
+                                      {prodLabel.secondary} ·{" "}
+                                    </span>
+                                  ) : null}
+                                  <span>{categoryBrandMeta}</span>
                                 </div>
                               </div>
                             </td>
-                            <td
-                              data-label={t.table.unit}
-                              className="min-w-[115px] text-xs whitespace-nowrap"
-                            >
-                              <div>
-                                <span className="font-mono font-semibold text-[var(--text-primary)]">
-                                  {product.baseUnitCode}
-                                </span>{" "}
-                                <span className="text-[var(--text-muted)]">
-                                  (
-                                  {product.baseUnitAllowsDecimal
-                                    ? cat.units.decimal
-                                    : cat.units.integer}
-                                  )
-                                </span>
-                              </div>
+                            <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
+                              <span className="font-mono font-semibold text-[var(--text-primary)]">
+                                {product.baseUnitCode}
+                              </span>{" "}
+                              <span className="text-[11px] text-[var(--text-muted)]">
+                                (
+                                {product.baseUnitAllowsDecimal
+                                  ? cat.units.decimal
+                                  : cat.units.integer}
+                                )
+                              </span>
                             </td>
-                            <td
-                              data-label={t.table.price}
-                              className="min-w-[130px] text-end whitespace-nowrap"
-                            >
+                            <td data-label={t.table.price} className="text-end whitespace-nowrap">
                               <div className="min-w-0">
-                                <div className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                                <div className="font-mono text-xs leading-tight font-semibold text-[var(--text-primary)] tabular-nums">
                                   {formatMoneyDisplay(
                                     product.defaultSellingPrice,
                                     currencyScale,
@@ -1068,7 +1067,7 @@ export default function CatalogPage() {
                                 </div>
                                 {marginPct ? (
                                   <div
-                                    className={`font-mono text-[11px] tabular-nums ${
+                                    className={`font-mono text-[10.5px] leading-tight tabular-nums ${
                                       toDecimal(marginPct).gte(0)
                                         ? "text-[var(--status-success-fg)]"
                                         : "text-[var(--status-danger-fg)]"
@@ -1081,19 +1080,17 @@ export default function CatalogPage() {
                             </td>
                             <td
                               data-label={cat.products.wacCostHeader}
-                              className="min-w-[115px] text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                              className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                             >
                               {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
                             </td>
-                            <td
-                              data-label={t.table.actions}
-                              className="min-w-[130px] whitespace-nowrap text-end"
-                            >
+                            <td data-label={t.table.actions} className="whitespace-nowrap text-end">
                               <Button
                                 type="button"
                                 size="sm"
                                 variant={selectedProductId === product.id ? "default" : "outline"}
                                 onClick={() => setSelectedProductId(product.id)}
+                                className="px-2.5"
                               >
                                 {selectedProductId === product.id
                                   ? cat.products.inspecting
@@ -1108,7 +1105,7 @@ export default function CatalogPage() {
                 </ResponsiveTableWrapper>
 
                 {productsMeta && productsMeta.totalPages > 1 ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
                     <span className="tabular-nums">
                       {formatMessage(cat.pagination.productsPageSummary, {
                         page: productsMeta.page,
@@ -2178,10 +2175,22 @@ export default function CatalogPage() {
         onScan={(scannedCode) => {
           if (scannerTarget === "create") {
             setBarcode(scannedCode);
+            pushToast({
+              title: formatMessage(cat.messages.scannedBarcodeForCreate, {
+                barcode: scannedCode,
+              }),
+              variant: "info",
+            });
           } else if (scannerTarget === "edit" && selectedProductId) {
             setBarcodeDraftState({
               productId: selectedProductId,
               value: scannedCode,
+            });
+            pushToast({
+              title: formatMessage(cat.messages.scannedBarcodeForSave, {
+                barcode: scannedCode,
+              }),
+              variant: "info",
             });
           }
           setScannerTarget(null);

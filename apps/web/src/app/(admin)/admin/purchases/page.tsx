@@ -913,16 +913,17 @@ export default function PurchasesPage() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         compact
+        headerBreakpoint="lg"
         title={t.pages.purchases.title}
         subtitle={t.pages.purchases.subtitle}
         actions={
           <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5">
             <SegmentedControl<PurchasesTab>
               ariaLabel={m.viewsAriaLabel}
-              size="md"
+              size="sm"
               value={activeTab}
               onChange={setActiveTab}
               options={[
@@ -1044,10 +1045,12 @@ export default function PurchasesPage() {
       supplierDuesQuery.data &&
       compareDecimal(supplierDuesQuery.data.summary.totalOutstanding, "0") > 0 ? (
         <Card variant="worklist">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
-            <div>
-              <CardTitle>{m.upcomingDuesTitle}</CardTitle>
-              <CardDescription>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <CardTitle className="text-xs font-semibold sm:text-sm">
+                {m.upcomingDuesTitle}
+              </CardTitle>
+              <CardDescription className="text-[11px]">
                 {formatMessage(m.upcomingDuesSummary, {
                   overdueCount: supplierDuesQuery.data.summary.overdueCount,
                   upcomingCount: supplierDuesQuery.data.summary.upcomingWithinHorizonCount,
@@ -1173,7 +1176,7 @@ export default function PurchasesPage() {
             ) : (
               <ResponsiveTableWrapper
                 headingId="supplier-payments-heading"
-                mode="scroll"
+                mode="stack"
                 flush
                 stickyHeader
               >
@@ -1182,7 +1185,7 @@ export default function PurchasesPage() {
                     <tr>
                       <th>{m.colPaymentNumber}</th>
                       <th>{t.table.date}</th>
-                      <th className="min-w-[180px]">{t.table.supplier}</th>
+                      <th className="min-w-[130px]">{t.table.supplier}</th>
                       <th>{t.table.method}</th>
                       <th>{m.colAllocations}</th>
                       <th>{m.colRefNumber}</th>
@@ -1194,6 +1197,7 @@ export default function PurchasesPage() {
                       <tr key={spay.id}>
                         <td
                           data-label={m.colPaymentNumber}
+                          data-stack-primary
                           className="font-mono text-xs font-semibold whitespace-nowrap"
                         >
                           {spay.paymentNumber}
@@ -1204,9 +1208,17 @@ export default function PurchasesPage() {
                         >
                           {formatDisplayDate(spay.paidAt, locale)}
                         </td>
-                        <td data-label={t.table.supplier} className="min-w-[180px] text-xs">
-                          <span className="font-mono">{spay.supplierCode}</span> —{" "}
-                          {spay.supplierName}
+                        <td
+                          data-label={t.table.supplier}
+                          className="min-w-[130px] max-w-[220px] text-xs"
+                        >
+                          <span
+                            className="line-clamp-1"
+                            title={`${spay.supplierCode} — ${spay.supplierName}`}
+                          >
+                            <span className="font-mono">{spay.supplierCode}</span> —{" "}
+                            {spay.supplierName}
+                          </span>
                         </td>
                         <td data-label={t.table.method} className="text-xs whitespace-nowrap">
                           {localizeStatus(spay.paymentMethod)}
@@ -1285,17 +1297,12 @@ export default function PurchasesPage() {
                 />
               </div>
             ) : (
-              <ResponsiveTableWrapper
-                headingId="suppliers-heading"
-                mode="scroll"
-                flush
-                stickyHeader
-              >
+              <ResponsiveTableWrapper headingId="suppliers-heading" mode="stack" flush stickyHeader>
                 <table className="responsive-table">
                   <thead>
                     <tr>
                       <th>{t.table.code}</th>
-                      <th className="min-w-[180px]">{t.table.name}</th>
+                      <th className="min-w-[140px]">{t.table.name}</th>
                       <th>{t.table.phone}</th>
                       <th className="text-end">{m.colTerms}</th>
                       <th className="text-end">{m.colOutstandingAp}</th>
@@ -1320,15 +1327,27 @@ export default function PurchasesPage() {
                           >
                             {sup.code}
                           </td>
-                          <td data-label={t.table.name} className="min-w-[180px]">
-                            <div className="font-medium text-[var(--text-primary)]">
-                              {supLabel.primary}
-                            </div>
-                            {supLabel.secondary ? (
-                              <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
-                                {supLabel.secondary}
+                          <td
+                            data-label={t.table.name}
+                            data-stack-primary
+                            className="min-w-[130px] max-w-[260px]"
+                          >
+                            <div className="min-w-0">
+                              <div
+                                className="erp-cell-clamp font-medium text-[var(--text-primary)]"
+                                title={supLabel.primary}
+                              >
+                                {supLabel.primary}
                               </div>
-                            ) : null}
+                              {supLabel.secondary ? (
+                                <div
+                                  className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                  title={supLabel.secondary}
+                                >
+                                  {supLabel.secondary}
+                                </div>
+                              ) : null}
+                            </div>
                           </td>
                           <td
                             data-label={t.table.phone}
@@ -1407,31 +1426,9 @@ export default function PurchasesPage() {
         </Card>
       ) : (
         <Card variant="worklist">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
-            <div>
-              <h2
-                id="po-list-heading"
-                className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
-              >
-                {m.poListHeading}
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">{m.poListSubtitle}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {poStatusChips.map((opt) => (
-                <button
-                  key={opt.value || "all"}
-                  type="button"
-                  aria-pressed={statusFilter === opt.value}
-                  onClick={() => setStatusFilter(opt.value)}
-                  className="erp-chip"
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
+          <h2 id="po-list-heading" className="sr-only">
+            {m.poListHeading}
+          </h2>
           <FilterToolbar
             embedded
             searchValue={searchTerm}
@@ -1440,6 +1437,21 @@ export default function PurchasesPage() {
             searchLabel={m.poSearchLabel}
             searchPlaceholder={m.poSearchPlaceholder}
             summaryText={formatMessage(m.poSummaryCount, { count: purchases.length })}
+            filters={
+              <div className="flex flex-wrap items-center gap-1">
+                {poStatusChips.map((opt) => (
+                  <button
+                    key={opt.value || "all"}
+                    type="button"
+                    aria-pressed={statusFilter === opt.value}
+                    onClick={() => setStatusFilter(opt.value)}
+                    className="erp-chip"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            }
           />
 
           <CardContent className="p-0">
@@ -1457,13 +1469,13 @@ export default function PurchasesPage() {
                 />
               </div>
             ) : (
-              <ResponsiveTableWrapper headingId="po-list-heading" mode="scroll" flush stickyHeader>
+              <ResponsiveTableWrapper headingId="po-list-heading" mode="stack" flush stickyHeader>
                 <table className="responsive-table">
                   <thead>
                     <tr>
                       <th>{m.colPoNumber}</th>
                       <th>{t.table.branch}</th>
-                      <th className="min-w-[180px]">{t.table.supplier}</th>
+                      <th className="min-w-[105px]">{t.table.supplier}</th>
                       <th>{t.table.status}</th>
                       <th className="text-end">{t.table.total}</th>
                       <th className="text-end">{m.colPaid}</th>
@@ -1484,6 +1496,7 @@ export default function PurchasesPage() {
                         <tr key={po.id}>
                           <td
                             data-label={m.colPoNumber}
+                            data-stack-primary
                             className="font-mono text-xs font-semibold whitespace-nowrap"
                           >
                             {po.purchaseNumber}
@@ -1494,9 +1507,14 @@ export default function PurchasesPage() {
                           >
                             {po.branchCode}
                           </td>
-                          <td data-label={t.table.supplier} className="min-w-[180px]">
-                            <span className="font-mono text-xs">{po.supplierCode}</span> —{" "}
-                            {po.supplierName}
+                          <td data-label={t.table.supplier} className="min-w-[105px] max-w-[220px]">
+                            <span
+                              className="erp-cell-clamp"
+                              title={`${po.supplierCode} — ${po.supplierName}`}
+                            >
+                              <span className="font-mono text-xs">{po.supplierCode}</span> —{" "}
+                              {po.supplierName}
+                            </span>
                           </td>
                           <td data-label={t.table.status}>
                             <StatusBadge
@@ -1537,6 +1555,7 @@ export default function PurchasesPage() {
                               type="button"
                               size="sm"
                               variant={selectedPurchaseId === po.id ? "default" : "outline"}
+                              className="px-2"
                               onClick={() => {
                                 setSelectedPurchaseId(po.id);
                                 setReceiveInputs({});

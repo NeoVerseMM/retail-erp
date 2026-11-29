@@ -177,7 +177,7 @@ export default function AdminAuditLogsPage() {
     : [];
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         eyebrow={t.domains.admin}
@@ -288,49 +288,63 @@ export default function AdminAuditLogsPage() {
               <EmptyState title={m.emptyTitle} description={m.emptyDesc} />
             </div>
           ) : (
-            <ResponsiveTableWrapper headingId="audit-logs-heading" className="erp-table-flush">
+            <ResponsiveTableWrapper headingId="audit-logs-heading" mode="stack" flush stickyHeader>
               <table className="responsive-table dashboard-compact-table">
                 <thead>
-                  <tr className="text-xs text-[var(--text-muted)]">
-                    <th className="min-w-[160px] px-3 py-2">{m.colTimestamp}</th>
-                    <th className="px-3 py-2">{m.colAction}</th>
-                    <th className="min-w-[160px] px-3 py-2">{m.colEntity}</th>
-                    <th className="px-3 py-2">{m.colActor}</th>
-                    <th className="px-3 py-2">{m.colRequestId}</th>
-                    <th className="px-3 py-2">{m.colDiff}</th>
+                  <tr>
+                    <th>{m.colTimestamp}</th>
+                    <th>{m.colAction}</th>
+                    <th className="min-w-[130px]">{m.colEntity}</th>
+                    <th>{m.colActor}</th>
+                    <th>{m.colRequestId}</th>
+                    <th className="text-end">{m.colDiff}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((entry) => {
                     const isOpen = inspectedEntry?.id === entry.id;
                     return (
-                      <tr key={entry.id} className="align-top">
-                        <td className="px-3 py-2 text-xs text-[var(--text-secondary)] tabular-nums">
+                      <tr key={entry.id}>
+                        <td
+                          data-label={m.colTimestamp}
+                          className="text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                        >
                           {formatDisplayDateTime(entry.createdAt, locale)}
                         </td>
-                        <td className="px-3 py-2 font-mono text-xs font-medium text-[var(--text-primary)]">
+                        <td
+                          data-label={m.colAction}
+                          data-stack-primary
+                          className="font-mono text-xs font-medium text-[var(--text-primary)]"
+                        >
                           <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5">
                             {entry.action}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-xs">
-                          <div className="font-medium text-[var(--text-primary)]">
-                            {entry.entityType}
-                          </div>
-                          <div className="font-mono text-[11px] text-[var(--text-muted)]">
-                            {entry.entityId}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2 text-xs">
-                          <div>{entry.actorType}</div>
-                          <div className="font-mono text-[11px] text-[var(--text-muted)]">
-                            {entry.actorId.slice(0, 8)}...
+                        <td data-label={m.colEntity} className="min-w-[130px] text-xs">
+                          <div className="min-w-0">
+                            <div className="font-medium text-[var(--text-primary)]">
+                              {entry.entityType}
+                            </div>
+                            <div className="font-mono text-[10.5px] text-[var(--text-muted)]">
+                              {entry.entityId}
+                            </div>
                           </div>
                         </td>
-                        <td className="px-3 py-2 font-mono text-xs text-[var(--text-secondary)]">
+                        <td data-label={m.colActor} className="text-xs whitespace-nowrap">
+                          <div className="min-w-0">
+                            <div>{entry.actorType}</div>
+                            <div className="font-mono text-[10.5px] text-[var(--text-muted)]">
+                              {entry.actorId.slice(0, 8)}...
+                            </div>
+                          </div>
+                        </td>
+                        <td
+                          data-label={m.colRequestId}
+                          className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                        >
                           {entry.requestId}
                         </td>
-                        <td className="px-3 py-2">
+                        <td data-label={m.colDiff} className="whitespace-nowrap text-end">
                           <Button
                             type="button"
                             variant="outline"

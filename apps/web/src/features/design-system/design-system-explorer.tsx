@@ -204,8 +204,9 @@ export function DesignSystemExplorer() {
   }
 
   return (
-    <div className="space-y-3.5" data-testid="design-system-page">
+    <div className="space-y-2.5" data-testid="design-system-page">
       <PageHeader
+        compact
         eyebrow={isMy ? "ဒီဇိုင်းစနစ်" : "Design System"}
         title={t.pages.designSystem.title}
         subtitle={t.pages.designSystem.subtitle}

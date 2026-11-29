@@ -405,9 +405,10 @@ function UsersPageContent() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         compact
+        headerBreakpoint="xl"
         eyebrow={t.domains.admin}
         title={t.pages.users.title}
         subtitle={t.pages.users.subtitle}
@@ -700,7 +701,7 @@ function UsersPageContent() {
               ) : (
                 <ResponsiveTableWrapper
                   headingId="staff-table-heading"
-                  mode="scroll"
+                  mode="stack"
                   flush
                   stickyHeader
                 >
@@ -708,7 +709,7 @@ function UsersPageContent() {
                     <thead>
                       <tr>
                         <th scope="col">{t.table.email}</th>
-                        <th scope="col" className="min-w-[180px]">
+                        <th scope="col" className="min-w-[140px]">
                           {t.table.name}
                         </th>
                         <th scope="col">{t.table.role}</th>
@@ -735,7 +736,11 @@ function UsersPageContent() {
                             <td data-label={t.table.email} className="font-mono text-xs">
                               {member.email}
                             </td>
-                            <td data-label={t.table.name} className="min-w-[180px] font-medium">
+                            <td
+                              data-label={t.table.name}
+                              data-stack-primary
+                              className="min-w-[140px] font-medium"
+                            >
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span>{member.fullName}</span>
                                 {member.isOwner ? (

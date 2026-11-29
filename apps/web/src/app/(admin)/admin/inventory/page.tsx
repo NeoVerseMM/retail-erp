@@ -483,7 +483,7 @@ function AdminInventoryContent({
   const movementTypeFilters = getMovementTypeFilters(inv.movements.filters);
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         title={t.pages.inventory.title}
@@ -497,7 +497,7 @@ function AdminInventoryContent({
               onClick={openHeaderAdjustmentDrawer}
               className="gap-1.5"
             >
-              <Sliders className="size-4" aria-hidden="true" />
+              <Sliders className="size-3.5" aria-hidden="true" />
               <span>{t.actions.adjustStock}</span>
             </Button>
           ) : null
@@ -574,7 +574,7 @@ function AdminInventoryContent({
       />
 
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
           <div
             className="erp-tablist max-w-full min-w-0"
             role="tablist"
@@ -720,7 +720,7 @@ function AdminInventoryContent({
             }
           />
         ) : activeTab === "movements" ? (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {movementTypeFilters.map((opt) => (
                 <button
@@ -808,16 +808,14 @@ function AdminInventoryContent({
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th className="min-w-[85px]">{t.table.branch}</th>
-                          <th className="min-w-[120px]">{t.table.sku}</th>
-                          <th className="min-w-[210px]">{t.table.name}</th>
-                          <th className="min-w-[135px] text-end">{inv.balances.onHandHeader}</th>
-                          <th className="min-w-[100px] text-end">{inv.balances.reorderHeader}</th>
-                          <th className="min-w-[115px] text-end">{inv.balances.wacCostHeader}</th>
-                          <th className="min-w-[125px] text-end">
-                            {inv.balances.stockValueHeader}
-                          </th>
-                          <th className="min-w-[145px] text-end">{t.table.actions}</th>
+                          <th>{t.table.branch}</th>
+                          <th>{t.table.sku}</th>
+                          <th className="min-w-[150px]">{t.table.name}</th>
+                          <th className="text-end">{inv.balances.onHandHeader}</th>
+                          <th className="text-end">{inv.balances.reorderHeader}</th>
+                          <th className="text-end">{inv.balances.wacCostHeader}</th>
+                          <th className="text-end">{inv.balances.stockValueHeader}</th>
+                          <th className="text-end">{t.table.actions}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -856,14 +854,20 @@ function AdminInventoryContent({
                               <td
                                 data-label={t.table.name}
                                 data-stack-primary
-                                className="min-w-[210px] [overflow-wrap:break-word]"
+                                className="min-w-[150px] max-w-[260px]"
                               >
                                 <div className="min-w-0">
-                                  <p className="font-medium text-[var(--text-primary)]">
+                                  <p
+                                    className="erp-cell-clamp font-medium text-[var(--text-primary)]"
+                                    title={bilingual.primary}
+                                  >
                                     {bilingual.primary}
                                   </p>
                                   {bilingual.secondary ? (
-                                    <p className="truncate font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
+                                    <p
+                                      className="erp-cell-clamp font-myanmar text-[11px] text-[var(--text-muted)]"
+                                      title={bilingual.secondary}
+                                    >
                                       {bilingual.secondary}
                                     </p>
                                   ) : null}
@@ -923,11 +927,12 @@ function AdminInventoryContent({
                                 data-label={t.table.actions}
                                 className="whitespace-nowrap text-end"
                               >
-                                <div className="inline-flex items-center justify-end gap-1.5">
+                                <div className="inline-flex items-center justify-end gap-1">
                                   <Button
                                     type="button"
                                     variant="ghost"
                                     size="sm"
+                                    className="px-2"
                                     onClick={() => {
                                       setBranchFilter(bal.branchId);
                                       setLedgerProductFilter({ id: bal.productId, label: bal.sku });
@@ -942,6 +947,7 @@ function AdminInventoryContent({
                                       type="button"
                                       variant="outline"
                                       size="sm"
+                                      className="px-2.5"
                                       onClick={() =>
                                         openRowAdjustmentDrawer(bal.branchId, bal.productId)
                                       }
@@ -959,7 +965,7 @@ function AdminInventoryContent({
                   </ResponsiveTableWrapper>
 
                   {balancesMeta && balancesMeta.totalPages > 1 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
                       <span className="tabular-nums">
                         {formatMessage(inv.pagination.skusPageSummary, {
                           page: balancesMeta.page,
@@ -1016,14 +1022,14 @@ function AdminInventoryContent({
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th className="min-w-[155px]">{t.table.date}</th>
-                          <th className="min-w-[85px]">{t.table.branch}</th>
-                          <th className="min-w-[200px]">{t.table.name}</th>
-                          <th className="min-w-[125px]">{inv.movements.typeHeader}</th>
-                          <th className="min-w-[100px]">{inv.movements.deltaHeader}</th>
-                          <th className="min-w-[115px]">{inv.movements.balanceAfterHeader}</th>
-                          <th className="min-w-[110px]">{inv.movements.unitCostHeader}</th>
-                          <th className="min-w-[120px]">{t.table.reference}</th>
+                          <th>{t.table.date}</th>
+                          <th>{t.table.branch}</th>
+                          <th className="min-w-[150px]">{t.table.name}</th>
+                          <th>{inv.movements.typeHeader}</th>
+                          <th className="text-end">{inv.movements.deltaHeader}</th>
+                          <th className="text-end">{inv.movements.balanceAfterHeader}</th>
+                          <th className="text-end">{inv.movements.unitCostHeader}</th>
+                          <th>{t.table.reference}</th>
                         </tr>
                       </thead>
                       <tbody>

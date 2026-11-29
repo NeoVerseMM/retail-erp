@@ -317,7 +317,7 @@ export default function AdminBranchesPage() {
     setDefaultMutation.isPending || toggleStatusMutation.isPending || deleteMutation.isPending;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         eyebrow={t.domains.admin}
@@ -461,14 +461,14 @@ export default function AdminBranchesPage() {
               />
             </div>
           ) : (
-            <ResponsiveTableWrapper headingId="branches-heading" mode="scroll" flush stickyHeader>
+            <ResponsiveTableWrapper headingId="branches-heading" mode="stack" flush stickyHeader>
               <table className="responsive-table">
                 <thead>
                   <tr>
                     <th>{t.table.code}</th>
-                    <th className="min-w-[180px]">{t.table.name}</th>
+                    <th className="min-w-[140px]">{t.table.name}</th>
                     <th>{t.table.phone}</th>
-                    <th className="min-w-[180px]">{br.colAddress}</th>
+                    <th className="min-w-[140px]">{br.colAddress}</th>
                     <th>{br.colDefault}</th>
                     <th>{t.table.status}</th>
                     {canWrite ? <th className="text-end">{t.table.actions}</th> : null}
@@ -479,18 +479,29 @@ export default function AdminBranchesPage() {
                     const label = formatBilingualName(branch.name, branch.nameSecondary);
                     return (
                       <tr key={branch.id}>
-                        <td data-label={t.table.code} className="font-mono text-xs font-semibold">
+                        <td
+                          data-label={t.table.code}
+                          className="font-mono text-xs font-semibold whitespace-nowrap"
+                        >
                           {branch.code}
                         </td>
-                        <td data-label={t.table.name} className="min-w-[180px]">
-                          <div className="font-medium text-[var(--text-primary)]">
-                            {label.primary}
-                          </div>
-                          {label.secondary ? (
-                            <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
-                              {label.secondary}
+                        <td data-label={t.table.name} data-stack-primary className="min-w-[140px]">
+                          <div className="min-w-0">
+                            <div
+                              className="erp-cell-clamp font-medium text-[var(--text-primary)]"
+                              title={label.primary}
+                            >
+                              {label.primary}
                             </div>
-                          ) : null}
+                            {label.secondary ? (
+                              <div
+                                className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                title={label.secondary}
+                              >
+                                {label.secondary}
+                              </div>
+                            ) : null}
+                          </div>
                         </td>
                         <td
                           data-label={t.table.phone}
@@ -500,9 +511,11 @@ export default function AdminBranchesPage() {
                         </td>
                         <td
                           data-label={br.colAddress}
-                          className="min-w-[180px] text-xs text-[var(--text-secondary)]"
+                          className="min-w-[140px] max-w-[240px] text-xs text-[var(--text-secondary)]"
                         >
-                          {branch.address ?? "—"}
+                          <span className="erp-cell-clamp" title={branch.address ?? undefined}>
+                            {branch.address ?? "—"}
+                          </span>
                         </td>
                         <td data-label={br.colDefault}>
                           {branch.isDefault ? (

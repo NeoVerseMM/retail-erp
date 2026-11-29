@@ -479,7 +479,7 @@ export default function AdminExpensesPage() {
     : expenses;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         title={t.pages.expenses.title}
@@ -493,7 +493,7 @@ export default function AdminExpensesPage() {
               onClick={() => setRecordDrawerOpen(true)}
               className="gap-1.5"
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <Plus className="size-3.5" aria-hidden="true" />
               <span>{t.actions.recordExpense}</span>
             </Button>
           ) : null
@@ -572,7 +572,7 @@ export default function AdminExpensesPage() {
       />
 
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
           <div role="tablist" aria-label={ex.tabsAria} className="erp-tablist">
             <button
               type="button"
@@ -762,16 +762,16 @@ export default function AdminExpensesPage() {
               ) : (
                 <ResponsiveTableWrapper
                   headingId="expenses-ledger-heading"
-                  mode="scroll"
+                  mode="stack"
                   flush
                   stickyHeader
                 >
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th className="min-w-[200px]">{ex.colExpenseNumber}</th>
+                        <th className="min-w-[140px]">{ex.colExpenseNumber}</th>
                         <th>{t.table.branch}</th>
-                        <th className="min-w-[180px]">{t.table.category}</th>
+                        <th className="min-w-[120px]">{t.table.category}</th>
                         <th>{t.table.method}</th>
                         <th>{ex.colIncurredAt}</th>
                         <th className="text-end">{t.table.amount}</th>
@@ -783,15 +783,24 @@ export default function AdminExpensesPage() {
                     <tbody>
                       {visibleExpenses.map((exp) => (
                         <tr key={exp.id}>
-                          <td data-label={ex.colExpenseNumber} className="min-w-[200px]">
-                            <div className="font-mono text-xs font-semibold whitespace-nowrap text-[var(--text-primary)]">
-                              {exp.expenseNumber}
-                            </div>
-                            {exp.description ? (
-                              <div className="font-myanmar text-xs leading-relaxed text-[var(--text-secondary)]">
-                                {exp.description}
+                          <td
+                            data-label={ex.colExpenseNumber}
+                            data-stack-primary
+                            className="min-w-[140px] max-w-[240px]"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-mono text-xs leading-tight font-semibold whitespace-nowrap text-[var(--text-primary)]">
+                                {exp.expenseNumber}
                               </div>
-                            ) : null}
+                              {exp.description ? (
+                                <div
+                                  className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-secondary)]"
+                                  title={exp.description}
+                                >
+                                  {exp.description}
+                                </div>
+                              ) : null}
+                            </div>
                           </td>
                           <td
                             data-label={t.table.branch}
@@ -801,9 +810,11 @@ export default function AdminExpensesPage() {
                           </td>
                           <td
                             data-label={t.table.category}
-                            className="font-myanmar min-w-[180px] leading-relaxed"
+                            className="font-myanmar min-w-[120px] max-w-[180px]"
                           >
-                            {exp.categoryName}
+                            <span className="erp-cell-clamp" title={exp.categoryName}>
+                              {exp.categoryName}
+                            </span>
                           </td>
                           <td data-label={t.table.method} className="text-xs whitespace-nowrap">
                             {localizeStatus(exp.paymentMethod ?? "CASH")}

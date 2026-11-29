@@ -404,7 +404,7 @@ export default function AdminReportsPage() {
     : toDecimal("0");
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader compact title={t.pages.reports.title} subtitle={t.pages.reports.subtitle} />
 
       {/* Unified Tab + Filter Workspace Control Bar */}

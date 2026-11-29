@@ -133,9 +133,9 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
   return (
     <div
       data-testid="erp-top-menu-bar"
-      className="erp-surface-bar hidden border-b px-3 py-1 print-hidden lg:block"
+      className="erp-surface-bar hidden border-b px-2.5 py-0.5 print-hidden lg:block lg:px-4"
     >
-      <nav aria-label={t.shell.primaryNavLabel} className="flex flex-wrap items-center gap-1">
+      <nav aria-label={t.shell.primaryNavLabel} className="flex flex-wrap items-center gap-0.5">
         {executiveGroup?.modules.map((mod) => {
           const Icon = mod.icon;
           const active = mod.key === activeModuleKey;
@@ -144,7 +144,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
               key={mod.key}
               href={mod.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-[13px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-xs font-medium transition-colors ${
                 active
                   ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -197,7 +197,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                   }
                   pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-[13px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-xs font-medium transition-colors ${
                   containsActive
                     ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"

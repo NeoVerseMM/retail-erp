@@ -342,9 +342,10 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       <PageHeader
         compact
+        headerBreakpoint="lg"
         title={t.pages.dashboard.title}
         subtitle={
           <span>
@@ -353,12 +354,12 @@ export default function AdminDashboardPage() {
           </span>
         }
         badge={
-          <span className="erp-surface-subtle inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span className="erp-surface-subtle inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
             <span className="font-mono font-semibold text-[var(--text-primary)]">
               {tenant.defaultCurrency}
             </span>
             <span>{formatMessage(d.currencyDecimalsMeta, { scale: tenant.currencyScale })}</span>
-            <span className="hidden opacity-75 sm:inline">· {tenant.timezone}</span>
+            <span className="hidden opacity-75 2xl:inline">· {tenant.timezone}</span>
           </span>
         }
         actions={
@@ -366,7 +367,7 @@ export default function AdminDashboardPage() {
             <div className="flex flex-wrap items-center gap-1.5">
               <SegmentedControl<DatePreset>
                 ariaLabel={d.dateRangeAriaLabel}
-                size="md"
+                size="sm"
                 value={datePreset}
                 onChange={setDatePreset}
                 options={(["7D", "30D", "90D", "MTD"] as const).map((preset) => ({
@@ -390,7 +391,7 @@ export default function AdminDashboardPage() {
                     aria-label={t.dashboard.branchFilter}
                     value={branchId}
                     onChange={(event) => setBranchId(event.target.value)}
-                    className="w-48 sm:w-52"
+                    className="h-7 min-h-7 w-40 text-xs sm:w-44"
                   >
                     <option value="">{t.common.allBranches}</option>
                     {(branchesQuery.data ?? []).map((b) => (

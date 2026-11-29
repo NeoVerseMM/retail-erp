@@ -31,14 +31,14 @@ export function Card({ className, variant = "surface", ...props }: CardProps) {
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col space-y-1 px-4 py-3", className)} {...props} />;
+  return <div className={cn("flex flex-col space-y-0.5 px-3.5 py-2.5", className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
       className={cn(
-        "text-sm font-semibold leading-snug tracking-tight text-[var(--text-primary)] sm:text-base",
+        "text-sm font-semibold leading-snug tracking-tight text-[var(--text-primary)] sm:text-[15px]",
         className,
       )}
       {...props}
@@ -54,5 +54,5 @@ export function CardDescription({
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("px-4 pb-3.5 pt-0", className)} {...props} />;
+  return <div className={cn("px-3.5 pb-3 pt-0", className)} {...props} />;
 }

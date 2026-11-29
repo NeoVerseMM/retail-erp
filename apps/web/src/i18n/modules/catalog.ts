@@ -156,6 +156,8 @@ export const catalogEn = {
     uploadedFile: "Uploaded {filename}.",
     updatedBarcode: "Updated barcode for {sku} to {barcode}.",
     clearedBarcode: "Cleared barcode from {sku}.",
+    scannedBarcodeForSave: 'Captured barcode "{barcode}" — click Save Barcode to update.',
+    scannedBarcodeForCreate: 'Captured barcode "{barcode}".',
   },
   errors: {
     presignFailed: "Failed to presign product attachment upload.",
@@ -347,6 +349,8 @@ export const catalogMy: CatalogMessages = {
     uploadedFile: "{filename} ကို တင်ပြီးပါပြီ။",
     updatedBarcode: "{sku} အတွက် ဘားကုဒ်ကို {barcode} သို့ ပြောင်းလဲသိမ်းဆည်းပြီးပါပြီ။",
     clearedBarcode: "{sku} မှ ဘားကုဒ်ကို ဖယ်ရှားပြီးပါပြီ။",
+    scannedBarcodeForSave: 'ဘားကုဒ် "{barcode}" ဖတ်ပြီးပါပြီ — အတည်ပြုရန် "ဘားကုဒ် သိမ်းမည်" ကို နှိပ်ပါ။',
+    scannedBarcodeForCreate: 'ဘားကုဒ် "{barcode}" ဖတ်ပြီးပါပြီ။',
   },
   errors: {
     presignFailed: "ကုန်ပစ္စည်းဖိုင် တင်ရန် ခွင့်ပြုချက် ရယူ၍မရပါ။",

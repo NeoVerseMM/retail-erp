@@ -239,20 +239,20 @@ function CashManagementPageContent() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         compact
         eyebrow={t.domains.sales}
         title={t.pages.cash.title}
         subtitle={t.pages.cash.subtitle}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {branches.length > 1 && activeTab === "my-session" ? (
               <Select
                 aria-label={t.pos.branchSelector}
                 value={effectiveBranchId}
                 onChange={(event) => setSelectedBranchId(event.target.value)}
-                className="h-9 w-44 text-xs"
+                className="h-7 min-h-7 w-40 text-xs"
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -265,7 +265,7 @@ function CashManagementPageContent() {
             {hasPermission("sales.create") ? (
               <Link
                 href="/admin/pos"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)]"
               >
                 <ShoppingCart className="size-3.5" aria-hidden="true" />
                 <span>{c.openPosButton}</span>
