@@ -20,7 +20,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { getVisibleDomainGroups, getVisibleModules } from "@/components/erp-shell/erp-navigation";
+import { getVisibleModules } from "@/components/erp-shell/erp-navigation";
 import {
   buildPaymentMixSlices,
   computeInventoryHealth,
@@ -45,14 +45,12 @@ import { resolveCounterDrawerOccupancy } from "@/features/cash/cash-helpers";
 import { OwnerOverviewSection } from "@/features/dashboard/owner-overview-section";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import type { ModuleKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches, hasMultipleBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
-import { usePreferences } from "@/providers/preferences-provider";
 
 type DatePreset = "7D" | "30D" | "90D" | "MTD";
 
@@ -90,7 +88,6 @@ function resolveDateRange(preset: DatePreset): {
 
 export default function AdminDashboardPage() {
   const { session, hasPermission } = useAuth();
-  const { preferences } = usePreferences();
   const { locale, t, localizeStatus, formatBilingualName } = useI18n();
   const d = t.modules.dashboard;
 
@@ -225,7 +222,6 @@ export default function AdminDashboardPage() {
   const tenant = session.tenant;
   const currency = dashboardQuery.data?.currency ?? tenant.defaultCurrency;
   const currencyScale = dashboardQuery.data?.currencyScale ?? tenant.currencyScale;
-  const domainGroups = getVisibleDomainGroups(hasPermission);
   const visibleModules = getVisibleModules(hasPermission);
 
   const dailyTrend = dashboardQuery.data?.dailyTrend ?? [];
@@ -327,25 +323,6 @@ export default function AdminDashboardPage() {
       return "0.0";
     }
   })();
-
-  const liveTileBadges: Partial<
-    Record<ModuleKey, { readonly count: number; readonly label: string }>
-  > = dashboard
-    ? {
-        inventory: {
-          count: dashboard.kpis.lowStockCount,
-          label: t.dashboard.kpis.lowStockAlerts,
-        },
-        purchases: {
-          count: dashboard.kpis.pendingPurchaseCount,
-          label: t.dashboard.kpis.pendingPurchases,
-        },
-        invoices: {
-          count: dashboard.kpis.overdueInvoiceCount,
-          label: t.dashboard.kpis.overdueInvoices,
-        },
-      }
-    : {};
 
   const ownerQuickActions = [
     hasPermission("sales.create")
@@ -1257,69 +1234,6 @@ export default function AdminDashboardPage() {
           </Card>
         </section>
       )}
-
-      {preferences.navigationLayout === "TILES" ? (
-        <section
-          aria-labelledby="tiles-launchpad-heading"
-          data-testid="tiles-module-launchpad"
-          className="space-y-3 border-t border-[var(--border-subtle)] pt-4"
-        >
-          <div>
-            <h2
-              id="tiles-launchpad-heading"
-              className="text-base font-semibold text-[var(--text-primary)]"
-            >
-              {t.dashboard.sections.moduleTilesTitle}
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t.dashboard.sections.moduleTilesDesc}
-            </p>
-          </div>
-
-          <div className="space-y-3.5">
-            {domainGroups.map((group) => (
-              <div key={group.domain} className="space-y-1.5">
-                <h3 className="text-xs font-medium text-[var(--text-muted)]">
-                  {t.domains[group.domain]}
-                </h3>
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {group.modules.map((mod) => {
-                    const Icon = mod.icon;
-                    const badgeInfo = liveTileBadges[mod.key];
-                    return (
-                      <Link
-                        key={mod.key}
-                        href={mod.href}
-                        data-testid={`module-tile-${mod.key}`}
-                        className="erp-surface-card group flex flex-col justify-between rounded-[var(--radius-card)] p-3 transition-colors motion-reduce:transition-none hover:border-[var(--border-default)]"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="flex size-8 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none group-hover:bg-[var(--accent-soft-bg)] group-hover:text-[var(--accent-interactive)]">
-                            <Icon className="size-4" aria-hidden="true" />
-                          </span>
-                          {badgeInfo && badgeInfo.count > 0 ? (
-                            <span className="rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
-                              {badgeInfo.count}
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="mt-2">
-                          <p className="text-[13px] font-semibold text-[var(--text-primary)]">
-                            {t.nav[mod.key]}
-                          </p>
-                          <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--text-secondary)]">
-                            {t.pages[mod.key].subtitle}
-                          </p>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
     </div>
   );
 }

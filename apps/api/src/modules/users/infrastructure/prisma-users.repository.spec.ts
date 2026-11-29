@@ -117,4 +117,35 @@ describe("PrismaUsersRepository security & platform audit persistence", () => {
       },
     });
   });
+
+  it("normalizes legacy TILES navigationLayout rows to DRAWER on preference read and update", async () => {
+    const now = new Date("2026-11-29T15:00:00.000Z");
+    const upsert = vi.fn().mockResolvedValue({
+      userId: "01930000-0000-7000-8000-000000000077",
+      navigationLayout: "TILES" as const,
+      themeMode: "DARK" as const,
+      locale: "MY" as const,
+      tableDensity: "COMPACT" as const,
+      sidebarCollapsed: false,
+      updatedAt: now,
+    });
+
+    const fakeTx = {
+      userPreference: { upsert },
+    };
+
+    const unitOfWork = {
+      runInPlatformTransaction: async <T>(work: () => Promise<T>) => work(),
+      getActivePlatformTransaction: () => fakeTx,
+    } as unknown as PrismaUnitOfWork;
+
+    const repo = new PrismaUsersRepository(unitOfWork);
+    const readPrefs = await repo.getOrCreateUserPreferences("01930000-0000-7000-8000-000000000077");
+    const updatedPrefs = await repo.updateUserPreferences("01930000-0000-7000-8000-000000000077", {
+      themeMode: "DARK",
+    });
+
+    expect(readPrefs.navigationLayout).toBe("DRAWER");
+    expect(updatedPrefs.navigationLayout).toBe("DRAWER");
+  });
 });

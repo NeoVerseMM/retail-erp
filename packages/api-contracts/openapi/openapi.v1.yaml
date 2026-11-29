@@ -9281,7 +9281,6 @@ components:
           enum: &a6
             - DRAWER
             - TOP_MENU
-            - TILES
           type: string
           example: DRAWER
         themeMode:

@@ -77,11 +77,12 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.getByText("Duwun Star", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/ဓူ၀ံကြယ် လျှပ်စစ်နှင.* အီလက်ထရောနစ် ပစ္စည်းဆိုင်/).first()).toBeVisible();
 
-    // 2. Switch navigation layout DRAWER -> TOP_MENU -> TILES and verify PostgreSQL persistence across storage wipe + reload
+    // 2. Switch navigation layout DRAWER -> TOP_MENU and verify PostgreSQL persistence across storage wipe + reload
     const erpShell = page.getByTestId("erp-shell");
     await expect(erpShell).toHaveAttribute("data-layout", "DRAWER");
 
     await ensureViewDisplayOpen(page);
+    await expect(page.getByTestId("layout-option-TILES")).toHaveCount(0);
     const topMenuPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -89,25 +90,15 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.getByTestId("layout-option-TOP_MENU").click();
     await topMenuPatch;
     await expect(erpShell).toHaveAttribute("data-layout", "TOP_MENU");
-
-    await ensureViewDisplayOpen(page);
-    const tilesPatch = page.waitForResponse(
-      (res) =>
-        res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
-    );
-    await page.getByTestId("layout-option-TILES").click();
-    await tilesPatch;
-    await expect(erpShell).toHaveAttribute("data-layout", "TILES");
-    await expect(page.getByTestId("tiles-module-launchpad")).toBeVisible();
+    await expect(page.getByTestId("erp-top-menu-bar")).toBeVisible();
 
     await page.evaluate(() => {
       window.localStorage.clear();
       window.sessionStorage.clear();
     });
     await page.reload();
-    await expect(page.getByTestId("erp-shell")).toHaveAttribute("data-layout", "TILES");
-    await expect(page.getByTestId("tiles-module-launchpad")).toBeVisible();
-    await expect(page.getByTestId("module-tile-pos")).toBeVisible();
+    await expect(page.getByTestId("erp-shell")).toHaveAttribute("data-layout", "TOP_MENU");
+    await expect(page.getByTestId("erp-top-menu-bar")).toBeVisible();
 
     // 3. Toggle Dark Mode (DARK -> html.dark) & Myanmar Language (MY), wipe browser storage, reload, and verify PostgreSQL persistence
     await ensureViewDisplayOpen(page);

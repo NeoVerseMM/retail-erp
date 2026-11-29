@@ -960,7 +960,6 @@ export default function AdminSettingsPage() {
                   >
                     <option value="DRAWER">{t.shell.layoutOptions.DRAWER}</option>
                     <option value="TOP_MENU">{t.shell.layoutOptions.TOP_MENU}</option>
-                    <option value="TILES">{t.shell.layoutOptions.TILES}</option>
                   </Select>
                 </div>
 

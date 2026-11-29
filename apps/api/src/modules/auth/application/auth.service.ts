@@ -63,7 +63,7 @@ export function parseDurationToSeconds(raw: string | undefined, fallbackSeconds:
 export { normalizePhone };
 
 export interface SerializedUserPreferences {
-  readonly navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
+  readonly navigationLayout: "DRAWER" | "TOP_MENU";
   readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
   readonly locale: "EN" | "MY";
   readonly tableDensity: "COMFORTABLE" | "COMPACT";

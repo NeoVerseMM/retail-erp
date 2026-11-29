@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_SCANNER_BUFFER, processScannerKeystroke } from "./barcode-helpers";
+import {
+  BARCODE_MAX_LENGTH,
+  INITIAL_SCANNER_BUFFER,
+  normalizeBarcodeInput,
+  processScannerKeystroke,
+  shouldAcceptCameraScan,
+  validateBarcodeInput,
+} from "./barcode-helpers";
 
 describe("barcode-helpers", () => {
   it("emits scanned barcode on rapid HID keystroke burst ending with Enter", () => {
@@ -27,5 +34,31 @@ describe("barcode-helpers", () => {
     state = processScannerKeystroke(state, "9", 1200).nextState;
     const shortEnter = processScannerKeystroke(state, "Enter", 1215);
     expect(shortEnter.completedCode).toBeNull();
+  });
+
+  it("normalizes and validates barcode strings including empty/null and max length", () => {
+    expect(normalizeBarcodeInput("  8850001000250\r\n ")).toBe("8850001000250");
+    expect(normalizeBarcodeInput("   ")).toBeNull();
+    expect(normalizeBarcodeInput(null)).toBeNull();
+
+    expect(validateBarcodeInput(" 8851234567890 ")).toEqual({
+      valid: true,
+      normalized: "8851234567890",
+    });
+    expect(validateBarcodeInput("")).toEqual({
+      valid: true,
+      normalized: null,
+    });
+    expect(validateBarcodeInput("9".repeat(BARCODE_MAX_LENGTH + 1))).toEqual({
+      valid: false,
+      reason: "TOO_LONG",
+    });
+  });
+
+  it("debounces identical live camera scans within cooldown while allowing distinct codes immediately", () => {
+    expect(shouldAcceptCameraScan(null, null, "8850001", 1000)).toBe(true);
+    expect(shouldAcceptCameraScan("8850001", 1000, "8850001", 1600)).toBe(false);
+    expect(shouldAcceptCameraScan("8850001", 1000, "8850002", 1200)).toBe(true);
+    expect(shouldAcceptCameraScan("8850001", 1000, "8850001", 2600)).toBe(true);
   });
 });

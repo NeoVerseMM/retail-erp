@@ -63,7 +63,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       },
     }));
 
-    const layoutItems: CommandItem[] = (["DRAWER", "TOP_MENU", "TILES"] as const).map((layout) => ({
+    const layoutItems: CommandItem[] = (["DRAWER", "TOP_MENU"] as const).map((layout) => ({
       id: `layout-${layout}`,
       category: t.shell.layoutLabel,
       label: `${t.shell.layoutLabel}: ${t.shell.layoutOptions[layout]}`,

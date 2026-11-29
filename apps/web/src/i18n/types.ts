@@ -86,7 +86,6 @@ export interface ErpDictionary {
     readonly layoutOptions: {
       readonly DRAWER: string;
       readonly TOP_MENU: string;
-      readonly TILES: string;
     };
     readonly themeLabel: string;
     readonly themeOptions: {

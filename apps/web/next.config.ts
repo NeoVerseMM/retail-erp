@@ -20,6 +20,7 @@ const cspDirectives = [
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   `connect-src 'self' ${apiOrigin}${isProd ? "" : " http://*:4000 ws: wss:"}`,
   "object-src 'none'",
@@ -41,7 +42,7 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       {
         key: "Permissions-Policy",
-        value: "camera=(), microphone=(), geolocation=()",
+        value: "camera=(self), microphone=(), geolocation=()",
       },
       ...(isProd
         ? [

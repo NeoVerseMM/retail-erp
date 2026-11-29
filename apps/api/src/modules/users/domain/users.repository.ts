@@ -59,7 +59,7 @@ export interface AcceptedInvitationResult {
   readonly status: "ACTIVE";
 }
 
-export type NavigationLayoutValue = "DRAWER" | "TOP_MENU" | "TILES";
+export type NavigationLayoutValue = "DRAWER" | "TOP_MENU";
 export type ThemePreferenceValue = "LIGHT" | "DARK" | "SYSTEM";
 export type AppLocaleValue = "EN" | "MY";
 export type TableDensityValue = "COMFORTABLE" | "COMPACT";

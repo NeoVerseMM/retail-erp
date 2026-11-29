@@ -77,6 +77,30 @@ export const posEn = {
   barcodeMatchesTitle: 'Matches for "{code}"',
   barcodeMatchesDesc: "Multiple products matched this code. Tap one to add it to the active cart.",
   barcodeStockLabel: "Stock: {qty} {unit}",
+  scanBarcodeButton: "Scan Barcode",
+  scannerModalTitle: "Scan Product Barcode",
+  scannerModalDescPos:
+    "Scan with your USB/Bluetooth barcode gun, use the device camera, or type a barcode/SKU to add items directly to the cart.",
+  scannerModalDescAssign:
+    "Scan a manufacturer barcode with your USB/Bluetooth scanner or device camera to fill the product barcode field.",
+  scannerInputLabel: "Barcode or SKU",
+  scannerInputPlaceholder: "Point barcode gun & scan, or type code + Enter...",
+  scannerApplyButton: "Use Code",
+  scannerAddCartButton: "Lookup & Add",
+  scannerCameraTitle: "Camera Scanner",
+  scannerStartCamera: "Start Camera",
+  scannerStopCamera: "Stop Camera",
+  scannerSwitchCamera: "Switch Camera",
+  scannerContinuousLabel: "Keep scanner open for multiple items",
+  scannerLastScanned: "Last scanned: {code}",
+  scannerReadyHint: "USB / Bluetooth scanner ready — scan now or open camera below.",
+  scannerCameraStarting: "Starting camera...",
+  scannerCameraGuide: "Center the barcode inside the frame",
+  scannerCameraUnsupported:
+    "Live camera barcode detection requires Chrome, Edge, or Safari 17.2+ over HTTPS/localhost. USB/Bluetooth barcode scanners and manual entry above work on all browsers.",
+  scannerCameraPermissionDenied:
+    "Camera access was blocked or unavailable. Allow camera permission in your browser settings, or use the USB/Bluetooth scanner input above.",
+  scannerTooLongError: "Barcode must be 128 characters or fewer.",
 } as const;
 
 export type PosMessages = Messages<typeof posEn>;
@@ -156,4 +180,26 @@ export const posMy: PosMessages = {
   barcodeMatchesTitle: '"{code}" နှင့် ကိုက်ညီသော ပစ္စည်းများ',
   barcodeMatchesDesc: "ဤကုဒ်နှင့် ကိုက်ညီသော ကုန်ပစ္စည်း အများအပြား တွေ့ရှိပါသည်။ ခြင်းတောင်းထဲ ထည့်ရန် တစ်ခုကို နှိပ်ပါ။",
   barcodeStockLabel: "လက်ကျန် - {qty} {unit}",
+  scanBarcodeButton: "ဘားကုဒ် ဖတ်မည်",
+  scannerModalTitle: "ကုန်ပစ္စည်း ဘားကုဒ် ဖတ်ရန်",
+  scannerModalDescPos: "USB/Bluetooth ဘားကုဒ်စက်၊ ကင်မရာ သို့မဟုတ် ဘားကုဒ်/SKU ရိုက်ထည့်၍ ခြင်းတောင်းထဲသို့ တိုက်ရိုက်ထည့်ပါ။",
+  scannerModalDescAssign: "ကုန်ပစ္စည်း ဘားကုဒ်ဖြည့်ရန် USB/Bluetooth ဘားကုဒ်စက် သို့မဟုတ် ကင်မရာဖြင့် ဖတ်ပါ။",
+  scannerInputLabel: "ဘားကုဒ် သို့မဟုတ် SKU",
+  scannerInputPlaceholder: "ဘားကုဒ်စက်ဖြင့် ဖတ်ပါ သို့မဟုတ် ကုဒ်ရိုက်ပြီး Enter နှိပ်ပါ...",
+  scannerApplyButton: "ကုဒ် အသုံးပြုမည်",
+  scannerAddCartButton: "ရှာဖွေ၍ ထည့်မည်",
+  scannerCameraTitle: "ကင်မရာဖြင့် ဖတ်ရန်",
+  scannerStartCamera: "ကင်မရာ ဖွင့်မည်",
+  scannerStopCamera: "ကင်မရာ ပိတ်မည်",
+  scannerSwitchCamera: "ကင်မရာ ပြောင်းမည်",
+  scannerContinuousLabel: "ပစ္စည်းအများအပြား ဆက်တိုက်ဖတ်ရန် ဖွင့်ထားမည်",
+  scannerLastScanned: "နောက်ဆုံးဖတ်ပြီးသော ကုဒ် - {code}",
+  scannerReadyHint: "USB / Bluetooth ဘားကုဒ်စက် အသင့်ဖြစ်ပါပြီ — ယခုဖတ်ပါ သို့မဟုတ် အောက်တွင် ကင်မရာဖွင့်ပါ။",
+  scannerCameraStarting: "ကင်မရာ ဖွင့်နေသည်...",
+  scannerCameraGuide: "ဘားကုဒ်ကို ဘောင်အတွင်း အလယ်တည့်တည့်ချိန်ပါ",
+  scannerCameraUnsupported:
+    "ကင်မရာဖြင့် ဘားကုဒ်တိုက်ရိုက်ဖတ်ရန် Chrome၊ Edge သို့မဟုတ် Safari 17.2+ လိုအပ်ပါသည်။ အပေါ်ရှိ USB/Bluetooth ဘားကုဒ်စက်နှင့် ကုဒ်ရိုက်ထည့်ခြင်းကို ဘရောက်ဇာအားလုံးတွင် သုံးနိုင်ပါသည်။",
+  scannerCameraPermissionDenied:
+    "ကင်မရာ အသုံးပြုခွင့် ပိတ်ထားပါသည် သို့မဟုတ် ကင်မရာ မတွေ့ပါ။ ဘရောက်ဇာတွင် ကင်မရာခွင့်ပြုချက်ဖွင့်ပါ သို့မဟုတ် အပေါ်ရှိ ဘားကုဒ်အကွက်ကို သုံးပါ။",
+  scannerTooLongError: "ဘားကုဒ်သည် စာလုံးရေ ၁၂၈ လုံးထက် မပိုရပါ။",
 };

@@ -3207,7 +3207,7 @@ export interface components {
        * @example DRAWER
        * @enum {string}
        */
-      navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
+      navigationLayout: "DRAWER" | "TOP_MENU";
       /**
        * @example LIGHT
        * @enum {string}
@@ -4112,7 +4112,7 @@ export interface components {
     };
     UpdateUserPreferencesDto: {
       /** @enum {string} */
-      navigationLayout?: "DRAWER" | "TOP_MENU" | "TILES";
+      navigationLayout?: "DRAWER" | "TOP_MENU";
       /** @enum {string} */
       themeMode?: "LIGHT" | "DARK" | "SYSTEM";
       /** @enum {string} */

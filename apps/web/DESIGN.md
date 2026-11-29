@@ -67,14 +67,14 @@ _(`v3.0.0` removes unused `.erp-glass-*` aliases. Every `.erp-mist-*` surface au
 | **Phone**         | `< 640px` (`360px`–`430px`)                | Compact `AdminUtilityBar` + `MobileNavDrawer` (no bottom tab bar across 19 modules) | Single-column forms/charts; stacked/scrolling `.responsive-table` & scrolling `.erp-segmented`; POS floating cart pill + 2-step `PosCartSheet` |
 | **Large Phone**   | `640px`–`767px`                            | `AdminUtilityBar` + `MobileNavDrawer`                                               | 2-column KPI strips (`grid-cols-2`); wrapping `PageHeader` `filters` toolbar; POS floating cart pill + `PosCartSheet`                          |
 | **Tablet**        | `768px`–`1023px`                           | `MobileNavDrawer` + compact header (`lg:hidden` rail toggle)                        | 3-column KPI grid (`md:grid-cols-3`); POS switches to side-by-side two-pane (`>= 768px && >= 600px` height) with `300px–340px` cart dock       |
-| **Desktop**       | `1024px`–`1439px` (`1024px`–`1280px`)      | Collapsible `w-56` / `w-14` sidebar (`DRAWER`), `TOP_MENU`, or `TILES`              | 3×2 Dashboard KPI grid (`md:grid-cols-3`); Dashboard `lg:col-span-8` / `lg:col-span-4` charts; two-pane POS (`1.5fr / 320px–1fr`)              |
+| **Desktop**       | `1024px`–`1439px` (`1024px`–`1280px`)      | Collapsible `w-56` / `w-14` sidebar (`DRAWER`) or `TOP_MENU`                        | 3×2 Dashboard KPI grid (`md:grid-cols-3`); Dashboard `lg:col-span-8` / `lg:col-span-4` charts; two-pane POS (`1.5fr / 320px–1fr`)              |
 | **Large Desktop** | `>= 1440px` (`1440px`, `1536px`, `1920px`) | Stable `max-w-[1600px]` workspace container                                         | 6-column KPI band at `2xl:grid-cols-6`; expanded POS catalog (3–4 cols via container queries) + `360px–1fr` compact cart dock                  |
 
 - **Legacy WebKit Scrollbars**: `@supports not (scrollbar-color: auto)` resets `scrollbar-width: auto` so custom `::-webkit-scrollbar` styles apply cleanly where `scrollbar-color` is absent.
 
 ---
 
-## 4. Top Chrome Budget & 3 Selectable Navigation Shells
+## 4. Top Chrome Budget & 2 Selectable Navigation Shells
 
 ### Top Chrome Height Budget
 
@@ -85,9 +85,8 @@ _(`v3.0.0` removes unused `.erp-glass-*` aliases. Every `.erp-mist-*` surface au
 
 1. **`DRAWER` (Default Desktop Rail)**: Sticky `.erp-surface-sidebar` (`w-56` = `224px` expanded, `w-14` = `56px` icon-collapsed) + Liquid Mist `AdminUtilityBar` + mobile `MobileNavDrawer`.
 2. **`TOP_MENU`**: Horizontal solid `.erp-surface-bar` top menu strip anchored cleanly below `AdminUtilityBar` with Liquid Mist `[popover="auto"]` dropdowns.
-3. **`TILES`**: Command hub launcher & tile-first navigation.
 
-- All 3 shells render **strictly 1** `<nav aria-label="Primary ERP Navigation">` landmark at a time, persisted via user preferences (`ADR-0009`).
+- Both shells render **strictly 1** `<nav aria-label="Primary ERP Navigation">` landmark at a time, persisted via user preferences (`ADR-0009`).
 
 ---
 

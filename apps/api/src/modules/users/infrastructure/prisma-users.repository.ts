@@ -837,7 +837,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         },
       });
       return {
-        navigationLayout: row.navigationLayout,
+        navigationLayout: row.navigationLayout === "TILES" ? "DRAWER" : row.navigationLayout,
         themeMode: row.themeMode,
         locale: row.locale,
         tableDensity: row.tableDensity,
@@ -876,7 +876,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         },
       });
       return {
-        navigationLayout: row.navigationLayout,
+        navigationLayout: row.navigationLayout === "TILES" ? "DRAWER" : row.navigationLayout,
         themeMode: row.themeMode,
         locale: row.locale,
         tableDensity: row.tableDensity,

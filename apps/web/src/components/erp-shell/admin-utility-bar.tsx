@@ -7,7 +7,6 @@ import {
   ArrowLeftRight,
   ChevronRight,
   Columns2,
-  LayoutGrid,
   LogOut,
   Menu,
   Monitor,
@@ -44,7 +43,6 @@ type AnchorButtonStyle = CSSProperties & { anchorName?: string };
 type AnchorPopoverStyle = CSSProperties & { positionAnchor?: string };
 
 export function AdminUtilityBar({
-  activeModuleKey,
   onOpenCommandPalette,
   onOpenMobileDrawer,
 }: AdminUtilityBarProps) {
@@ -99,7 +97,6 @@ export function AdminUtilityBar({
   }> = [
     { value: "DRAWER", label: t.shell.layoutOptions.DRAWER, icon: PanelLeft },
     { value: "TOP_MENU", label: t.shell.layoutOptions.TOP_MENU, icon: Columns2 },
-    { value: "TILES", label: t.shell.layoutOptions.TILES, icon: LayoutGrid },
   ];
 
   const themeOptions: ReadonlyArray<{
@@ -112,7 +109,6 @@ export function AdminUtilityBar({
     { value: "SYSTEM", label: t.shell.themeOptions.SYSTEM, icon: Monitor },
   ];
 
-  const isTiles = preferences.navigationLayout === "TILES";
   const isDrawer = preferences.navigationLayout === "DRAWER";
   const userAnchorName = "--erp-user-menu-trigger";
   const triggerStyle: AnchorButtonStyle = { anchorName: userAnchorName };
@@ -169,12 +165,12 @@ export function AdminUtilityBar({
     <>
       <header className="erp-mist-bar sticky top-0 z-30 border-b px-3 sm:px-4 print-hidden">
         <div className="flex min-h-12 items-center justify-between gap-2">
-          {/* Left cluster: menu trigger / collapse / single TILES nav + tenant identity */}
+          {/* Left cluster: menu trigger / collapse + tenant identity */}
           <div
             data-testid="header-left-cluster"
             className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2"
           >
-            {!isTiles && onOpenMobileDrawer ? (
+            {onOpenMobileDrawer ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -211,32 +207,6 @@ export function AdminUtilityBar({
                   <PanelLeftClose className="size-4" aria-hidden="true" />
                 )}
               </Button>
-            ) : null}
-
-            {isTiles ? (
-              <nav
-                aria-label={t.shell.primaryNavLabel}
-                className="flex shrink-0 items-center gap-1.5"
-              >
-                <Link
-                  href="/admin"
-                  data-testid="tiles-all-modules-button"
-                  aria-current={activeModuleKey === "dashboard" ? "page" : undefined}
-                  className={`inline-flex items-center gap-1.5 rounded-[var(--radius-control-web)] border px-2.5 py-1 text-xs font-semibold transition-colors ${
-                    activeModuleKey === "dashboard"
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
-                  }`}
-                >
-                  <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{t.common.allModules}</span>
-                </Link>
-                {activeModuleKey !== "dashboard" ? (
-                  <span className="hidden text-xs font-medium text-[var(--text-secondary)] sm:inline">
-                    / {t.nav[activeModuleKey]}
-                  </span>
-                ) : null}
-              </nav>
             ) : null}
 
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
@@ -376,7 +346,7 @@ export function AdminUtilityBar({
                       {t.shell.layoutLabel}
                     </p>
                     <div
-                      className="grid grid-cols-3 gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
+                      className="grid grid-cols-2 gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
                       role="group"
                       aria-label={t.shell.layoutLabel}
                     >

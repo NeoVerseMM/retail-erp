@@ -216,6 +216,7 @@ export class ProductsService {
         entityId: created.id,
         newValues: {
           sku: created.sku,
+          barcode: created.barcode,
           name: created.name,
           nameSecondary: created.nameSecondary,
           baseUnitId: created.baseUnitId,
@@ -323,6 +324,7 @@ export class ProductsService {
         entityId: updated.id,
         oldValues: {
           sku: existing.sku,
+          barcode: existing.barcode,
           name: existing.name,
           nameSecondary: existing.nameSecondary,
           defaultSellingPrice: existing.defaultSellingPrice,
@@ -330,6 +332,7 @@ export class ProductsService {
         },
         newValues: {
           sku: updated.sku,
+          barcode: updated.barcode,
           name: updated.name,
           nameSecondary: updated.nameSecondary,
           defaultSellingPrice: updated.defaultSellingPrice,

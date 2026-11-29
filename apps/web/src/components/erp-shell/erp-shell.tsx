@@ -147,29 +147,6 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
     );
   }
 
-  if (layout === "TILES") {
-    return (
-      <div
-        data-testid="erp-shell"
-        data-layout="TILES"
-        className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
-      >
-        <AdminUtilityBar
-          activeModuleKey={currentModule.key}
-          onOpenCommandPalette={() => setPaletteOpen(true)}
-        />
-
-        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 lg:px-5">
-          {breadcrumbs}
-          {prefErrorAlert}
-          {children}
-        </main>
-
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      </div>
-    );
-  }
-
   // Default: DRAWER layout with collapsible desktop sidebar + mobile swipe drawer
   const isCollapsed = preferences.sidebarCollapsed;
 

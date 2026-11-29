@@ -181,7 +181,6 @@ export const enDictionary: ErpDictionary = {
     layoutOptions: {
       DRAWER: "Sidebar",
       TOP_MENU: "Top Menu",
-      TILES: "Tiles",
     },
     themeLabel: "Theme",
     themeOptions: {

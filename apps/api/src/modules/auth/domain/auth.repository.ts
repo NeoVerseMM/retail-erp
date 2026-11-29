@@ -1,7 +1,7 @@
 export type WorkspaceModeValue = "LIVE" | "UAT" | "DEMO";
 
 export interface AuthUserPreferencesRecord {
-  readonly navigationLayout: "DRAWER" | "TOP_MENU" | "TILES";
+  readonly navigationLayout: "DRAWER" | "TOP_MENU";
   readonly themeMode: "LIGHT" | "DARK" | "SYSTEM";
   readonly locale: "EN" | "MY";
   readonly tableDensity: "COMFORTABLE" | "COMPACT";

@@ -233,8 +233,9 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await page.getByRole("button", { name: "Exact", exact: true }).click();
     await expect(tenderAmountInput).toHaveValue(/^1200(\.0+)?$/);
 
-    // 6. TOP_MENU & TILES Navigation Landmarks on Desktop (1280x800)
+    // 6. TOP_MENU & DRAWER Navigation Landmarks on Desktop (1280x800)
     await ensureViewDisplayOpen(page);
+    await expect(page.getByTestId("layout-option-TILES")).toHaveCount(0);
     const topMenuPatch = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
@@ -252,30 +253,6 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await page.waitForURL("**/admin/catalog");
     await expect(page.getByRole("heading", { name: "Products, Units & Prices" })).toBeVisible();
 
-    await ensureViewDisplayOpen(page);
-    const tilesPatch = page.waitForResponse(
-      (res) =>
-        res.url().includes("/api/v1/users/me/preferences") && res.request().method() === "PATCH",
-    );
-    await page.getByTestId("layout-option-TILES").click();
-    await tilesPatch;
-
-    await expect(page.getByTestId("erp-shell")).toHaveAttribute("data-layout", "TILES");
-    await expect(page.getByRole("navigation", { name: "Primary ERP Navigation" })).toHaveCount(1);
-
-    await page.getByTestId("tiles-all-modules-button").click();
-    await page.waitForURL("**/admin");
-
-    const launchpad = page.getByTestId("tiles-module-launchpad");
-    await expect(launchpad).toBeVisible();
-    await expect(launchpad.getByRole("heading", { name: "Counter & Sales" })).toBeVisible();
-    await expect(launchpad.getByRole("heading", { name: "Products & Stock" })).toBeVisible();
-    await expect(launchpad.getByRole("heading", { name: "Expenses & Reports" })).toBeVisible();
-
-    await launchpad.getByTestId("module-tile-pos").click();
-    await page.waitForURL("**/admin/pos");
-    await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
-
     // Restore DRAWER layout cleanly via in-session preference PATCH without extra login calls
     await ensureViewDisplayOpen(page);
     const drawerRestorePatch = page.waitForResponse(
@@ -285,6 +262,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await page.getByTestId("layout-option-DRAWER").click();
     await drawerRestorePatch;
     await expect(page.getByTestId("erp-shell")).toHaveAttribute("data-layout", "DRAWER");
+    await expect(page.getByRole("navigation", { name: "Primary ERP Navigation" })).toHaveCount(1);
     preferencesRestoredInUi = true;
   } finally {
     if (!preferencesRestoredInUi) {

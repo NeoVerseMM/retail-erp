@@ -27,6 +27,7 @@ import {
   Minus,
   PauseCircle,
   Plus,
+  ScanBarcode,
   ShoppingCart,
   Smartphone,
   Trash2,
@@ -42,6 +43,7 @@ import {
   type FormEvent,
 } from "react";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/erp-ui";
+import { BarcodeScannerModal } from "@/components/barcode-scanner-modal";
 import { InvoicePrintDialog } from "@/components/invoice-print-dialog";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -250,6 +252,7 @@ export default function PosPage() {
   const [isSwitchingStaff, setIsSwitchingStaff] = useState(false);
 
   const [printInvoiceId, setPrintInvoiceId] = useState<string | null>(null);
+  const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
   const [creditLimitModal, setCreditLimitModal] = useState<
     | (CreditLimitExceededDetails & {
         readonly customerId: string;
@@ -1158,6 +1161,7 @@ export default function PosPage() {
       return;
     }
 
+    setBarcodeScannerOpen(false);
     setBarcodePickerState({ code, matches: data.matches });
   }
 
@@ -1171,6 +1175,7 @@ export default function PosPage() {
       !movementCashDialog &&
       !printInvoiceId &&
       !creditLimitModal &&
+      !barcodeScannerOpen &&
       !barcodePickerState,
     onScan: (code) => {
       void handleBarcodeLookup(code);
@@ -2640,36 +2645,51 @@ export default function PosPage() {
                   </span>
                 </div>
 
-                <search aria-label={t.pos.searchProductsPlaceholder} className="block min-w-0">
-                  <label htmlFor="pos-catalog-search" className="sr-only">
-                    {t.pos.searchProductsPlaceholder}
-                  </label>
-                  <SearchInput
-                    id="pos-catalog-search"
-                    value={catalogSearch}
-                    onChange={(event) => setCatalogSearch(event.target.value)}
-                    onClear={() => setCatalogSearch("")}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && catalogSearch.trim().length > 0) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        const normalized = catalogSearch.trim().toLowerCase();
-                        const exactMatch =
-                          filteredCatalog.find(
-                            (p) =>
-                              p.sku.toLowerCase() === normalized ||
-                              (p.barcode?.toLowerCase() ?? "") === normalized,
-                          ) ?? (filteredCatalog.length === 1 ? filteredCatalog[0] : undefined);
-                        if (exactMatch) {
-                          handleQuickPickProduct(exactMatch);
-                          setCatalogSearch("");
-                          return;
+                <search
+                  aria-label={t.pos.searchProductsPlaceholder}
+                  className="flex min-w-0 items-center gap-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="pos-catalog-search" className="sr-only">
+                      {t.pos.searchProductsPlaceholder}
+                    </label>
+                    <SearchInput
+                      id="pos-catalog-search"
+                      value={catalogSearch}
+                      onChange={(event) => setCatalogSearch(event.target.value)}
+                      onClear={() => setCatalogSearch("")}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && catalogSearch.trim().length > 0) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          const normalized = catalogSearch.trim().toLowerCase();
+                          const exactMatch =
+                            filteredCatalog.find(
+                              (p) =>
+                                p.sku.toLowerCase() === normalized ||
+                                (p.barcode?.toLowerCase() ?? "") === normalized,
+                            ) ?? (filteredCatalog.length === 1 ? filteredCatalog[0] : undefined);
+                          if (exactMatch) {
+                            handleQuickPickProduct(exactMatch);
+                            setCatalogSearch("");
+                            return;
+                          }
+                          void handleBarcodeLookup(catalogSearch.trim());
                         }
-                        void handleBarcodeLookup(catalogSearch.trim());
-                      }
-                    }}
-                    placeholder={t.pos.searchProductsPlaceholder}
-                  />
+                      }}
+                      placeholder={t.pos.searchProductsPlaceholder}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setBarcodeScannerOpen(true)}
+                    className="shrink-0"
+                    data-testid="pos-scan-barcode-btn"
+                  >
+                    <ScanBarcode className="mr-1.5 size-4" aria-hidden="true" />
+                    <span>{t.modules.pos.scanBarcodeButton}</span>
+                  </Button>
                 </search>
 
                 {categories.length > 0 ? (
@@ -3175,6 +3195,15 @@ export default function PosPage() {
         invoiceId={printInvoiceId}
         open={Boolean(printInvoiceId)}
         onClose={() => setPrintInvoiceId(null)}
+      />
+
+      <BarcodeScannerModal
+        open={barcodeScannerOpen}
+        onClose={() => setBarcodeScannerOpen(false)}
+        mode="pos"
+        onScan={(code) => {
+          void handleBarcodeLookup(code);
+        }}
       />
 
       <PosBarcodePickerModal

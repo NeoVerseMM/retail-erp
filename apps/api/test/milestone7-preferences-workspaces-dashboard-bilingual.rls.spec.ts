@@ -467,7 +467,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       .patch("/api/v1/users/me/preferences")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .send({
-        navigationLayout: "TILES",
+        navigationLayout: "TOP_MENU",
         themeMode: "DARK",
         locale: "MY",
         tableDensity: "COMPACT",
@@ -475,7 +475,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       })
       .expect(200);
     expect(updatedPrefsA.body).toMatchObject({
-      navigationLayout: "TILES",
+      navigationLayout: "TOP_MENU",
       themeMode: "DARK",
       locale: "MY",
       tableDensity: "COMPACT",
@@ -497,7 +497,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       [ownerAUserId],
     );
     expect(dbRowA.rows[0]).toEqual({
-      navigation_layout: "TILES",
+      navigation_layout: "TOP_MENU",
       theme_mode: "DARK",
       locale: "MY",
       table_density: "COMPACT",
@@ -509,7 +509,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
     expect(authMeA.body.preferences).toMatchObject({
-      navigationLayout: "TILES",
+      navigationLayout: "TOP_MENU",
       themeMode: "DARK",
       locale: "MY",
       tableDensity: "COMPACT",

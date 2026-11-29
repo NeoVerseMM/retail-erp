@@ -604,8 +604,11 @@ export class PrismaProductRepository implements ProductRepositoryPort {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
       return;
     }
-    const target = JSON.stringify(error.meta?.target ?? "").toLowerCase();
-    if (target.includes("barcode") || (barcode && target === "")) {
+    const details = JSON.stringify({
+      meta: error.meta ?? null,
+      message: error.message,
+    }).toLowerCase();
+    if (details.includes("barcode") || (Boolean(barcode) && !sku)) {
       throw new ConflictDomainError(
         `A product with barcode "${barcode ?? ""}" already exists.`,
         "PRODUCT_BARCODE_CONFLICT",

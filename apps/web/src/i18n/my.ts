@@ -166,7 +166,6 @@ export const myDictionary: ErpDictionary = {
     layoutOptions: {
       DRAWER: "ဘေးဘား (Sidebar)",
       TOP_MENU: "ထိပ်တန်း (Top Menu)",
-      TILES: "ကတ်ပြားများ (Tiles)",
     },
     themeLabel: "အရောင်မုဒ်",
     themeOptions: {

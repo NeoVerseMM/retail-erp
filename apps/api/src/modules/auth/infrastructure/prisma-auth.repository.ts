@@ -122,7 +122,10 @@ function mapStaffUser(row: {
     lockedUntil: row.lockedUntil,
     preference: row.preference
       ? {
-          navigationLayout: row.preference.navigationLayout,
+          navigationLayout:
+            row.preference.navigationLayout === "TILES"
+              ? "DRAWER"
+              : row.preference.navigationLayout,
           themeMode: row.preference.themeMode,
           locale: row.preference.locale,
           tableDensity: row.preference.tableDensity,
@@ -950,7 +953,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         },
       });
       return {
-        navigationLayout: row.navigationLayout,
+        navigationLayout: row.navigationLayout === "TILES" ? "DRAWER" : row.navigationLayout,
         themeMode: row.themeMode,
         locale: row.locale,
         tableDensity: row.tableDensity,

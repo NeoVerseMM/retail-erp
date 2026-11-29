@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  LayoutGrid,
   Monitor,
   Moon,
   PanelLeft,
@@ -24,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { validatePosPinInput } from "@/features/cash/cash-helpers";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -32,7 +30,7 @@ import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
-import type { AppLocale, NavigationLayout, ThemePreference } from "@/providers/preferences-helpers";
+import type { NavigationLayout, ThemePreference } from "@/providers/preferences-helpers";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -269,7 +267,6 @@ export default function MyProfilePage() {
   }> = [
     { value: "DRAWER", label: t.shell.layoutOptions.DRAWER, icon: PanelLeft },
     { value: "TOP_MENU", label: t.shell.layoutOptions.TOP_MENU, icon: Columns2 },
-    { value: "TILES", label: t.shell.layoutOptions.TILES, icon: LayoutGrid },
   ];
 
   const themeOptions: ReadonlyArray<{
@@ -732,14 +729,16 @@ export default function MyProfilePage() {
             <CardTitle className="text-base">{p.quickPreferencesTitle}</CardTitle>
             <CardDescription>{p.quickPreferencesDesc}</CardDescription>
           </div>
-          <span className="erp-surface-subtle inline-flex items-center rounded-[var(--radius-pill)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
+          <span className="erp-surface-subtle inline-flex items-center self-start rounded-[var(--radius-pill)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
             {isSavingPreferences ? t.settings.savingPreferences : t.settings.preferencesSaved}
           </span>
         </CardHeader>
-        <CardContent className="grid gap-3.5 md:grid-cols-3">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-[var(--text-muted)]">{t.shell.layoutLabel}</p>
-            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t.shell.layoutLabel}>
+        <CardContent className="divide-y divide-[var(--border-subtle)]">
+          <div className="flex flex-col gap-2 py-2.5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-[13px] font-medium text-[var(--text-primary)]">
+              {t.settings.navigationLayoutLabel}
+            </span>
+            <div className="erp-segmented" role="group" aria-label={t.shell.layoutLabel}>
               {layoutOptions.map((opt) => {
                 const Icon = opt.icon;
                 const active = preferences.navigationLayout === opt.value;
@@ -747,35 +746,16 @@ export default function MyProfilePage() {
                   <button
                     key={opt.value}
                     type="button"
+                    data-testid={`profile-layout-option-${opt.value}`}
                     aria-pressed={active}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ navigationLayout: opt.value })}
-                    className="erp-chip min-h-[44px] flex-col justify-center !rounded-[var(--radius-md)] px-2 py-2"
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
                   >
-                    <Icon className="size-4" aria-hidden="true" />
-                    <span className="truncate">{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-[var(--text-muted)]">{t.shell.themeLabel}</p>
-            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t.shell.themeLabel}>
-              {themeOptions.map((opt) => {
-                const Icon = opt.icon;
-                const active = preferences.themeMode === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={isSavingPreferences}
-                    onClick={() => void updatePreferences({ themeMode: opt.value })}
-                    className="erp-chip min-h-[44px] flex-col justify-center !rounded-[var(--radius-md)] px-2 py-2"
-                  >
-                    <Icon className="size-4" aria-hidden="true" />
+                    <Icon
+                      className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                      aria-hidden="true"
+                    />
                     <span>{opt.label}</span>
                   </button>
                 );
@@ -783,22 +763,61 @@ export default function MyProfilePage() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-[var(--text-muted)]">{t.shell.localeLabel}</p>
-            <SegmentedControl<AppLocale>
-              ariaLabel={t.shell.localeLabel}
-              value={preferences.locale}
-              onChange={(nextLocale) => {
-                if (!isSavingPreferences) {
-                  void updatePreferences({ locale: nextLocale });
-                }
-              }}
-              className="w-full"
-              options={[
-                { value: "EN", label: authMod.localeOptionEn },
-                { value: "MY", label: authMod.localeOptionMy },
-              ]}
-            />
+          <div className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-[13px] font-medium text-[var(--text-primary)]">
+              {t.settings.themeModeLabel}
+            </span>
+            <div className="erp-segmented" role="group" aria-label={t.shell.themeLabel}>
+              {themeOptions.map((opt) => {
+                const Icon = opt.icon;
+                const active = preferences.themeMode === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    data-testid={`profile-theme-option-${opt.value}`}
+                    aria-pressed={active}
+                    disabled={isSavingPreferences}
+                    onClick={() => void updatePreferences({ themeMode: opt.value })}
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                  >
+                    <Icon
+                      className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                      aria-hidden="true"
+                    />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-[13px] font-medium text-[var(--text-primary)]">
+              {t.settings.languageLabel}
+            </span>
+            <div className="erp-segmented" role="group" aria-label={t.shell.localeLabel}>
+              <button
+                type="button"
+                data-testid="profile-locale-option-EN"
+                aria-pressed={preferences.locale === "EN"}
+                disabled={isSavingPreferences}
+                onClick={() => void updatePreferences({ locale: "EN" })}
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+              >
+                {authMod.localeOptionEn}
+              </button>
+              <button
+                type="button"
+                data-testid="profile-locale-option-MY"
+                aria-pressed={preferences.locale === "MY"}
+                disabled={isSavingPreferences}
+                onClick={() => void updatePreferences({ locale: "MY" })}
+                className="font-myanmar inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+              >
+                {authMod.localeOptionMy}
+              </button>
+            </div>
           </div>
         </CardContent>
       </Card>

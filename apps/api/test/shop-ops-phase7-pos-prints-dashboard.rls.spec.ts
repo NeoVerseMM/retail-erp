@@ -765,4 +765,66 @@ describe("Phase 7 — Product Lookup, Thermal Invoice Print Data, Print Logs, Ow
       [randomUUID(), tenantAId, branchBId, splitInvoiceId, managerAUserId],
     );
   });
+
+  it("7. Allows assigning, updating (even after sales/stock history), and clearing product barcodes with duplicate conflict & RBAC checks", async () => {
+    const assignedNailBarcode = `88599${Date.now().toString().slice(-8)}`;
+    const updatedWireBarcode = `88588${Date.now().toString().slice(-8)}`;
+
+    // Cashier without products.write cannot update barcode
+    await request(app.getHttpServer())
+      .patch(`/api/v1/products/${nailSmallId}`)
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .send({ barcode: assignedNailBarcode })
+      .expect(403);
+
+    // Assign barcode to an existing un-barcoded product
+    const assignRes = await request(app.getHttpServer())
+      .patch(`/api/v1/products/${nailSmallId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ barcode: `  ${assignedNailBarcode}  ` })
+      .expect(200);
+    expect(assignRes.body.barcode).toBe(assignedNailBarcode);
+
+    // POS lookup immediately resolves the newly assigned barcode
+    const lookupAssigned = await request(app.getHttpServer())
+      .get("/api/v1/products/lookup")
+      .query({ code: assignedNailBarcode, branchId: branchAId })
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .expect(200);
+    expect(lookupAssigned.body.matchType).toBe("EXACT");
+    expect(lookupAssigned.body.matches).toHaveLength(1);
+    expect(lookupAssigned.body.matches[0].id).toBe(nailSmallId);
+
+    // Updating barcode on a product that already has sales & inventory movements succeeds
+    const updateSoldProduct = await request(app.getHttpServer())
+      .patch(`/api/v1/products/${barcodedWireId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ barcode: updatedWireBarcode })
+      .expect(200);
+    expect(updateSoldProduct.body.barcode).toBe(updatedWireBarcode);
+
+    const lookupUpdated = await request(app.getHttpServer())
+      .get("/api/v1/products/lookup")
+      .query({ code: updatedWireBarcode, branchId: branchAId })
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .expect(200);
+    expect(lookupUpdated.body.matchType).toBe("EXACT");
+    expect(lookupUpdated.body.matches[0].id).toBe(barcodedWireId);
+
+    // Same-tenant duplicate barcode is rejected with 409 PRODUCT_BARCODE_CONFLICT
+    const dupRes = await request(app.getHttpServer())
+      .patch(`/api/v1/products/${nailLargeId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ barcode: assignedNailBarcode })
+      .expect(409);
+    expect(dupRes.body.code).toBe("PRODUCT_BARCODE_CONFLICT");
+
+    // Clearing barcode back to null succeeds
+    const clearRes = await request(app.getHttpServer())
+      .patch(`/api/v1/products/${nailSmallId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ barcode: null })
+      .expect(200);
+    expect(clearRes.body.barcode).toBeNull();
+  });
 });

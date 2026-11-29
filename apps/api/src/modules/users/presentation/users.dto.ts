@@ -23,7 +23,7 @@ import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 
 const MEMBERSHIP_STATUSES = ["INVITED", "ACTIVE", "SUSPENDED"] as const;
 const UPDATABLE_MEMBERSHIP_STATUSES = ["ACTIVE", "SUSPENDED"] as const;
-const NAVIGATION_LAYOUTS = ["DRAWER", "TOP_MENU", "TILES"] as const;
+const NAVIGATION_LAYOUTS = ["DRAWER", "TOP_MENU"] as const;
 const THEME_MODES = ["LIGHT", "DARK", "SYSTEM"] as const;
 const APP_LOCALES = ["EN", "MY"] as const;
 const TABLE_DENSITIES = ["COMFORTABLE", "COMPACT"] as const;

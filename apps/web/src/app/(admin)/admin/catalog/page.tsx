@@ -3,8 +3,25 @@
 import type { components } from "@retail-erp/api-client";
 import { roundMoneyForCurrency, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Download, Layers, Paperclip, Plus, Ruler, Star, Tag, Trash2 } from "lucide-react";
+import {
+  Boxes,
+  Download,
+  Layers,
+  Paperclip,
+  Plus,
+  Ruler,
+  ScanBarcode,
+  Star,
+  Tag,
+  Trash2,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { BarcodeScannerModal } from "@/components/barcode-scanner-modal";
+import {
+  BARCODE_MAX_LENGTH,
+  normalizeBarcodeInput,
+  validateBarcodeInput,
+} from "@/features/pos/barcode-helpers";
 import {
   EmptyState,
   FilterToolbar,
@@ -154,6 +171,13 @@ export default function CatalogPage() {
   const [convUnitId, setConvUnitId] = useState("");
   const [convFactor, setConvFactor] = useState("");
   const [convPrice, setConvPrice] = useState("");
+
+  // Barcode update & scanner state
+  const [barcodeDraftState, setBarcodeDraftState] = useState<{
+    readonly productId: string;
+    readonly value: string;
+  } | null>(null);
+  const [scannerTarget, setScannerTarget] = useState<"create" | "edit" | null>(null);
 
   // Taxonomy Form state
   const [newCategoryName, setNewCategoryName] = useState("");
@@ -471,6 +495,52 @@ export default function CatalogPage() {
     onError: (err) => {
       setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : cat.errors.createUnit);
+    },
+  });
+
+  const updateProductBarcodeMutation = useMutation({
+    mutationFn: async (rawBarcode: string) => {
+      if (!selectedProductId) {
+        throw new Error(cat.errors.selectProductFirst);
+      }
+      const check = validateBarcodeInput(rawBarcode);
+      if (!check.valid) {
+        throw new Error(cat.errors.invalidBarcodeLength);
+      }
+      const { data, error } = await apiClient.PATCH("/api/v1/products/{id}", {
+        params: { path: { id: selectedProductId } },
+        body: { barcode: check.normalized },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, cat.errors.updateBarcode));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setFeedbackError(null);
+      setBarcodeDraftState({
+        productId: updated.id,
+        value: updated.barcode ?? "",
+      });
+      setRecentCreatedProducts((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      const message = updated.barcode
+        ? formatMessage(cat.messages.updatedBarcode, {
+            sku: updated.sku,
+            barcode: updated.barcode,
+          })
+        : formatMessage(cat.messages.clearedBarcode, { sku: updated.sku });
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["product-detail", selectedProductId] });
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["products-pos"] });
+      void queryClient.invalidateQueries({ queryKey: ["products-invoice-options"] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.updateBarcode);
     },
   });
 
@@ -931,9 +1001,21 @@ export default function CatalogPage() {
                           <tr key={product.id}>
                             <td
                               data-label={t.table.sku}
-                              className="min-w-[110px] font-mono text-xs font-semibold whitespace-nowrap"
+                              className="min-w-[130px] whitespace-nowrap"
                             >
-                              {product.sku}
+                              <div className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                                {product.sku}
+                              </div>
+                              {product.barcode ? (
+                                <div className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                                  <ScanBarcode className="size-3 shrink-0" aria-hidden="true" />
+                                  <span>{product.barcode}</span>
+                                </div>
+                              ) : (
+                                <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                                  {cat.products.noBarcode}
+                                </div>
+                              )}
                             </td>
                             <td
                               data-label={t.table.name}
@@ -1015,7 +1097,7 @@ export default function CatalogPage() {
                               >
                                 {selectedProductId === product.id
                                   ? cat.products.inspecting
-                                  : cat.products.manageUnits}
+                                  : cat.products.manageProduct}
                               </Button>
                             </td>
                           </tr>
@@ -1387,12 +1469,26 @@ export default function CatalogPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="prod-barcode">{cat.createDrawer.barcodeLabel}</Label>
-            <Input
-              id="prod-barcode"
-              value={barcode}
-              onChange={(event) => setBarcode(event.target.value)}
-              placeholder="8850001000250"
-            />
+            <div className="flex items-center gap-2">
+              <Input
+                id="prod-barcode"
+                value={barcode}
+                maxLength={BARCODE_MAX_LENGTH}
+                onChange={(event) => setBarcode(event.target.value)}
+                placeholder={cat.createDrawer.barcodePlaceholder}
+                className="min-w-0 flex-1 font-mono"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setScannerTarget("create")}
+                className="shrink-0"
+                data-testid="create-product-scan-barcode-btn"
+              >
+                <ScanBarcode className="mr-1.5 size-4" aria-hidden="true" />
+                {cat.createDrawer.scanBarcodeButton}
+              </Button>
+            </div>
           </div>
 
           <div className="min-w-0 space-y-1.5">
@@ -1563,6 +1659,124 @@ export default function CatalogPage() {
                     {derivedConversionPreview}
                   </p>
                 </div>
+              ) : null}
+            </div>
+
+            {/* Product Barcode */}
+            <div
+              className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
+              data-testid="inspector-barcode-section"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+                    <ScanBarcode className="size-4" aria-hidden="true" />
+                    <span>{cat.inspector.barcodeSectionTitle}</span>
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    {cat.inspector.barcodeSectionDesc}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <span className="block text-[11px] text-[var(--text-muted)]">
+                    {cat.inspector.barcodeCurrentLabel}
+                  </span>
+                  {productDetailQuery.data.barcode ? (
+                    <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                      {productDetailQuery.data.barcode}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[var(--text-muted)]">
+                      {cat.products.noBarcode}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {canWrite ? (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const detail = productDetailQuery.data;
+                    if (!detail) {
+                      return;
+                    }
+                    const draftVal =
+                      barcodeDraftState?.productId === detail.id
+                        ? barcodeDraftState.value
+                        : (detail.barcode ?? "");
+                    updateProductBarcodeMutation.mutate(draftVal);
+                  }}
+                  className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5"
+                >
+                  <Label htmlFor="inspector-barcode-input">{cat.inspector.barcodeInputLabel}</Label>
+                  {(() => {
+                    const detail = productDetailQuery.data;
+                    const draftVal =
+                      barcodeDraftState?.productId === detail.id
+                        ? barcodeDraftState.value
+                        : (detail.barcode ?? "");
+                    const normalizedDraft = normalizeBarcodeInput(draftVal);
+                    const savedBarcode = detail.barcode ?? null;
+                    const isUnchanged = normalizedDraft === savedBarcode;
+
+                    return (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Input
+                          id="inspector-barcode-input"
+                          value={draftVal}
+                          maxLength={BARCODE_MAX_LENGTH}
+                          onChange={(event) =>
+                            setBarcodeDraftState({
+                              productId: detail.id,
+                              value: event.target.value,
+                            })
+                          }
+                          placeholder={cat.inspector.barcodeInputPlaceholder}
+                          className="min-w-[180px] flex-1 font-mono"
+                          data-testid="inspector-barcode-input"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setScannerTarget("edit")}
+                          data-testid="inspector-scan-barcode-btn"
+                        >
+                          <ScanBarcode className="mr-1.5 size-3.5" aria-hidden="true" />
+                          {cat.inspector.scanBarcodeButton}
+                        </Button>
+                        {draftVal.length > 0 || savedBarcode !== null ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={updateProductBarcodeMutation.isPending || draftVal === ""}
+                            onClick={() =>
+                              setBarcodeDraftState({
+                                productId: detail.id,
+                                value: "",
+                              })
+                            }
+                            data-testid="inspector-clear-barcode-btn"
+                          >
+                            {cat.inspector.clearBarcodeButton}
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={updateProductBarcodeMutation.isPending || isUnchanged}
+                          data-testid="inspector-save-barcode-btn"
+                        >
+                          {updateProductBarcodeMutation.isPending
+                            ? cat.inspector.savingBarcodeButton
+                            : cat.inspector.saveBarcodeButton}
+                        </Button>
+                      </div>
+                    );
+                  })()}
+                </form>
               ) : null}
             </div>
 
@@ -1956,6 +2170,23 @@ export default function CatalogPage() {
           <TableSkeleton rows={3} columns={3} label={t.actions.loading} />
         )}
       </SlideOverDrawer>
+
+      <BarcodeScannerModal
+        open={scannerTarget !== null}
+        onClose={() => setScannerTarget(null)}
+        mode="assign"
+        onScan={(scannedCode) => {
+          if (scannerTarget === "create") {
+            setBarcode(scannedCode);
+          } else if (scannerTarget === "edit" && selectedProductId) {
+            setBarcodeDraftState({
+              productId: selectedProductId,
+              value: scannedCode,
+            });
+          }
+          setScannerTarget(null);
+        }}
+      />
     </div>
   );
 }
