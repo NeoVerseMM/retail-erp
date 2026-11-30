@@ -220,7 +220,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
     await page.locator("#pos-catalog-search").fill("DW-CBL-25");
-    const quickPickTile = page.locator("button", { hasText: "DW-CBL-25" }).first();
+    const quickPickTile = page.locator('.erp-pos-grid button[data-sku="DW-CBL-25"]').first();
     await expect(quickPickTile).toBeVisible();
     await quickPickTile.click();
 
@@ -228,6 +228,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await expect(page.getByText("Grand Total")).toBeVisible();
     await expect(page.getByText("1,200.00 MMK").first()).toBeVisible();
 
+    await page.getByTestId("pos-continue-checkout").click();
     const tenderAmountInput = page.getByLabel("Tender amount #1", { exact: true });
     await tenderAmountInput.fill("");
     await page.getByRole("button", { name: "Exact", exact: true }).click();

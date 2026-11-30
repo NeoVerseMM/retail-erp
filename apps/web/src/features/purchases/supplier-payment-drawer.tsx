@@ -39,6 +39,7 @@ interface SupplierPaymentDrawerProps {
   readonly currency: string;
   readonly currencyScale: number;
   readonly onRecorded: (payment: SupplierPaymentDto) => void;
+  readonly onOpenSupplierPurchases?: (supplierCode: string) => void;
 }
 
 export function SupplierPaymentDrawer({
@@ -51,6 +52,7 @@ export function SupplierPaymentDrawer({
   currency,
   currencyScale,
   onRecorded,
+  onOpenSupplierPurchases,
 }: SupplierPaymentDrawerProps) {
   const { t, locale, localizeStatus } = useI18n();
   const m = t.modules.purchases;
@@ -76,6 +78,20 @@ export function SupplierPaymentDrawer({
 
   const effectiveSupplierId = supplierId || defaultSupplierId || suppliers[0]?.id || "";
   const effectiveBranchId = branchId || defaultBranchId || branches[0]?.id || "";
+  const selectedSupplier = useMemo(
+    () => suppliers.find((sup) => sup.id === effectiveSupplierId) ?? null,
+    [suppliers, effectiveSupplierId],
+  );
+  const selectedSupplierHasUnbilledPoBalance = Boolean(
+    selectedSupplier &&
+    (() => {
+      try {
+        return compareDecimal(selectedSupplier.outstandingApBalance, "0") > 0;
+      } catch {
+        return false;
+      }
+    })(),
+  );
 
   const openInvoicesQuery = useQuery({
     queryKey: ["supplier-open-invoices", effectiveSupplierId, effectiveBranchId],
@@ -304,8 +320,12 @@ export function SupplierPaymentDrawer({
             >
               {suppliers.map((sup) => (
                 <option key={sup.id} value={sup.id}>
-                  {sup.code} — {sup.name} (
-                  {formatMessage(m.daysShort, { days: sup.paymentTermsDays })})
+                  {formatMessage(m.supplierOptionWithBalance, {
+                    code: sup.code,
+                    name: sup.name,
+                    balance: formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency),
+                    days: sup.paymentTermsDays,
+                  })}
                 </option>
               ))}
             </Select>
@@ -425,7 +445,39 @@ export function SupplierPaymentDrawer({
               <AlertDescription>{openInvoicesQuery.error.message}</AlertDescription>
             </Alert>
           ) : openInvoices.length === 0 ? (
-            <EmptyState title={m.noOpenInvoicesTitle} description={m.noOpenInvoicesDesc} />
+            selectedSupplier && selectedSupplierHasUnbilledPoBalance ? (
+              <Alert>
+                <AlertTitle>
+                  {formatMessage(m.unbilledPoBalanceTitle, {
+                    amount: formatMoneyDisplay(
+                      selectedSupplier.outstandingApBalance,
+                      currencyScale,
+                      currency,
+                    ),
+                  })}
+                </AlertTitle>
+                <AlertDescription className="space-y-2.5">
+                  <p>{m.unbilledPoBalanceDesc}</p>
+                  {onOpenSupplierPurchases ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const code = selectedSupplier.code;
+                        handleCloseDrawer();
+                        onOpenSupplierPurchases(code);
+                      }}
+                      data-testid="spay-open-supplier-pos-btn"
+                    >
+                      {formatMessage(m.openSupplierPosAction, { code: selectedSupplier.code })}
+                    </Button>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <EmptyState title={m.noOpenInvoicesTitle} description={m.noOpenInvoicesDesc} />
+            )
           ) : (
             <div className="max-h-64 space-y-2 overflow-y-auto pe-0.5">
               {openInvoices.map((inv) => {

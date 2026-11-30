@@ -97,13 +97,14 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await page.waitForURL("**/admin/pos");
   await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
-  const posCustSelect = page.getByLabel("Customer", { exact: true });
-  await expect(posCustSelect.locator("option", { hasText: custCode })).toBeAttached();
-  const targetCustVal = await posCustSelect.evaluate((el, code) => {
-    const select = el as HTMLSelectElement;
-    return Array.from(select.options).find((o) => o.text.startsWith(code))?.value ?? "";
-  }, custCode);
-  await posCustSelect.selectOption(targetCustVal);
+  await page.getByTestId("pos-customer-picker-trigger").click();
+  const custModal = page.getByTestId("pos-customer-picker-modal");
+  await expect(custModal).toBeVisible();
+  await custModal.locator("#pos-customer-search-input").fill(custCode);
+  await custModal
+    .locator('[data-testid^="pos-customer-option-"]', { hasText: custCode })
+    .first()
+    .click();
 
   const posProdSelect = page.getByLabel("Cart item #1", { exact: true });
   await expect(posProdSelect.locator("option", { hasText: sku })).toBeAttached();
@@ -111,9 +112,9 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
 
   await page.getByLabel("Qty #1", { exact: true }).fill("3");
   await page.getByLabel("Selling price #1", { exact: true }).fill("9500");
-  await page.getByRole("button", { name: "Calculate Totals" }).click();
   await expect(page.getByText("28,500.00 MMK").first()).toBeVisible();
 
+  await page.getByTestId("pos-continue-checkout").click();
   await page.getByLabel("Tender amount #1", { exact: true }).fill("10000");
   await page.getByRole("button", { name: "Complete Sale & Print" }).click();
 

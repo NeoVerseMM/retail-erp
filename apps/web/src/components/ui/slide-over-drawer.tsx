@@ -75,20 +75,25 @@ export function SlideOverDrawer({
       {...closedByProps}
     >
       <div className="flex min-h-full flex-col">
-        <header className="erp-mist-bar sticky top-0 z-10 border-b border-[var(--border-subtle)] px-4 py-3">
+        <header className="erp-mist-bar sticky top-0 z-10 border-b border-[var(--border-subtle)] px-3.5 py-2">
           <div className="min-w-0">
-            <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
+            <h2
+              id={headingId}
+              className="truncate text-sm font-semibold leading-tight text-[var(--text-primary)]"
+            >
               {title}
             </h2>
             {description ? (
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{description}</p>
+              <p className="mt-0.5 truncate text-[11px] leading-snug text-[var(--text-secondary)]">
+                {description}
+              </p>
             ) : null}
           </div>
         </header>
 
-        <div className="flex-1 px-4 py-3.5">{children}</div>
+        <div className="flex-1 px-3.5 py-2.5 text-xs">{children}</div>
 
-        <footer className="erp-mist-bar sticky bottom-0 z-10 border-t border-[var(--border-subtle)] px-4 py-3 print-hidden">
+        <footer className="erp-mist-bar sticky bottom-0 z-10 border-t border-[var(--border-subtle)] px-3.5 py-2 print-hidden">
           {resolvedFooter}
         </footer>
       </div>

@@ -49,6 +49,12 @@ export const documentsEn = {
   approvalInvoiceDesc: "Authorize reprint #{printNumber} for invoice {invoiceNumber}.",
   approvalReceiptTitle: "Manager Approval — Receipt Reprint",
   approvalReceiptDesc: "Authorize reprint #{printNumber} for receipt {receiptNumber}.",
+  confirmPhysicalPrintTitle: "Did the physical paper print successfully?",
+  confirmPhysicalPrintDesc:
+    "Print count only increases after you confirm the paper printed cleanly. Choose Not Printed if you cancelled or had a paper jam.",
+  confirmPrintedYesButton: "Yes, Printed Successfully",
+  confirmPrintedNoButton: "Not Printed / Cancelled",
+  recordingPrintButton: "Recording print...",
 } as const;
 
 export type DocumentsMessages = Messages<typeof documentsEn>;
@@ -102,4 +108,10 @@ export const documentsMy: DocumentsMessages = {
   approvalInvoiceDesc: "ဘောင်ချာ {invoiceNumber} ကို အကြိမ် #{printNumber} ပြန်လည်ပရင့်ထုတ်ရန် ခွင့်ပြုပါ။",
   approvalReceiptTitle: "မန်နေဂျာ ခွင့်ပြုချက် — ပြေစာပြန်ထုတ်ခြင်း",
   approvalReceiptDesc: "ပြေစာ {receiptNumber} ကို အကြိမ် #{printNumber} ပြန်လည်ပရင့်ထုတ်ရန် ခွင့်ပြုပါ။",
+  confirmPhysicalPrintTitle: "စာရွက် အောင်မြင်စွာ ပရင့်ထွက်ပါသလား?",
+  confirmPhysicalPrintDesc:
+    "စာရွက် အောင်မြင်စွာ ပရင့်ထွက်ကြောင်း အတည်ပြုမှသာ ပရင့်အကြိမ်ရေ တိုးမည်ဖြစ်သည်။ ပယ်ဖျက်ခဲ့ပါက သို့မဟုတ် စာရွက်ညပ်ခဲ့ပါက မထွက်ပါ ကို ရွေးပါ။",
+  confirmPrintedYesButton: "ဟုတ်ကဲ့၊ ပရင့်ထွက်ပြီးပါပြီ",
+  confirmPrintedNoButton: "မထွက်ပါ / ပယ်ဖျက်ခဲ့သည်",
+  recordingPrintButton: "ပရင့်မှတ်တမ်း သိမ်းနေသည်...",
 };

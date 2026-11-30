@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   ClipboardList,
+  HelpCircle,
   PackageMinus,
   Plus,
   Receipt,
@@ -24,6 +25,13 @@ import { useMemo, useState, type FormEvent } from "react";
 import { SupplierPaymentDrawer } from "@/features/purchases/supplier-payment-drawer";
 import { SupplierStatementDrawer } from "@/features/purchases/supplier-statement-drawer";
 import { computeDerivedDueDate } from "@/features/purchases/credit-helpers";
+import {
+  classifyReceiveInputs,
+  computeGrnItemsTotal,
+  computeRemainingLineQuantity,
+  derivePurchaseWorkflowState,
+  type WorkflowStepStatus,
+} from "@/features/purchases/purchase-workflow-helpers";
 import {
   DetailActionSection,
   DetailField,
@@ -102,6 +110,7 @@ export default function PurchasesPage() {
   const quantityScale = useTenantQuantityScale();
 
   const [activeTab, setActiveTab] = useState<PurchasesTab>("orders");
+  const [showFlowGuide, setShowFlowGuide] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<PoStatusFilter>("");
   const [supplierSearch, setSupplierSearch] = useState("");
@@ -979,6 +988,33 @@ export default function PurchasesPage() {
     suppliers.map((sup) => sup.outstandingApBalance),
     currencyScale,
   );
+  const visibleSuppliersTotalAp = sumMoney(
+    visibleSuppliers.map((sup) => sup.outstandingApBalance),
+    currencyScale,
+  );
+
+  function renderWorkflowStepChip(label: string, status: WorkflowStepStatus) {
+    const toneClass =
+      status === "done"
+        ? "border-[var(--status-success-border,rgba(16,185,129,0.35))] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
+        : status === "current"
+          ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)] font-semibold"
+          : status === "cancelled"
+            ? "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)] line-through"
+            : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]";
+    return (
+      <div
+        className={`flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-1.5 text-center text-[11px] leading-tight ${toneClass}`}
+      >
+        {status === "done" ? (
+          <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+        ) : status === "current" ? (
+          <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+        ) : null}
+        <span>{label}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2.5">
@@ -989,6 +1025,18 @@ export default function PurchasesPage() {
         subtitle={t.pages.purchases.subtitle}
         actions={
           <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-expanded={showFlowGuide}
+              onClick={() => setShowFlowGuide((prev) => !prev)}
+              data-testid="purchases-flow-guide-toggle"
+              className="gap-1.5 text-xs text-[var(--text-secondary)]"
+            >
+              <HelpCircle className="size-3.5" aria-hidden="true" />
+              <span>{showFlowGuide ? m.workflowHideGuide : m.workflowGuideToggle}</span>
+            </Button>
             <SegmentedControl<PurchasesTab>
               ariaLabel={m.viewsAriaLabel}
               size="sm"
@@ -1058,6 +1106,43 @@ export default function PurchasesPage() {
           <AlertTitle>{m.feedbackSuccessTitle}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
+      ) : null}
+
+      {showFlowGuide ? (
+        <Card variant="worklist" data-testid="purchases-flow-guide-card">
+          <div className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">{m.step1Title}</p>
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {m.step1Desc}
+              </p>
+            </div>
+            <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">{m.step2Title}</p>
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {m.step2Desc}
+              </p>
+            </div>
+            <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">{m.step3Title}</p>
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {m.step3Desc}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("suppliers")}
+              className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5 text-left transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)]"
+            >
+              <p className="text-xs font-semibold text-[var(--accent-interactive)]">
+                {m.step4Title}
+              </p>
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {m.step4Desc}
+              </p>
+            </button>
+          </div>
+        </Card>
       ) : null}
 
       <MetricStrip
@@ -1335,14 +1420,21 @@ export default function PurchasesPage() {
         </Card>
       ) : activeTab === "suppliers" ? (
         <Card variant="worklist">
-          <div className="border-b border-[var(--border-subtle)] px-4 pt-3 pb-2">
-            <h2
-              id="suppliers-heading"
-              className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
-            >
-              {m.suppliersHeading}
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">{m.suppliersSubtitle}</p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2">
+            <div>
+              <h2
+                id="suppliers-heading"
+                className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+              >
+                {m.suppliersHeading}
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">{m.suppliersSubtitle}</p>
+            </div>
+            <span className="font-mono text-xs font-semibold text-[var(--status-warning-fg)] tabular-nums">
+              {formatMessage(m.suppliersTotalPayableSummary, {
+                amount: formatMoneyDisplay(visibleSuppliersTotalAp, currencyScale, currency),
+              })}
+            </span>
           </div>
 
           <FilterToolbar
@@ -1391,7 +1483,7 @@ export default function PurchasesPage() {
                       <th>{t.table.phone}</th>
                       <th className="text-end">{m.colTerms}</th>
                       <th className="text-end">{m.colOutstandingAp}</th>
-                      <th className="w-8" aria-label={t.actions.viewDetails} />
+                      <th className="text-end">{t.table.actions}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1463,11 +1555,38 @@ export default function PurchasesPage() {
                           >
                             {formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency)}
                           </td>
-                          <RowChevronCell
-                            label={`${t.actions.viewDetails}: ${sup.code}`}
-                            onOpen={() => openSupplierDetail(sup)}
-                            dataLabel={t.actions.viewDetails}
-                          />
+                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                onClick={() =>
+                                  setStatementSupplier({
+                                    id: sup.id,
+                                    label: `${sup.code} — ${sup.name}`,
+                                  })
+                                }
+                              >
+                                {m.statementButton}
+                              </Button>
+                              {canPaySupplier && hasAp ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2.5 text-xs"
+                                  onClick={() => {
+                                    setPaymentDefaultSupplierId(sup.id);
+                                    setPaymentDrawerOpen(true);
+                                  }}
+                                >
+                                  {m.payButton}
+                                </Button>
+                              ) : null}
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
@@ -1533,7 +1652,7 @@ export default function PurchasesPage() {
                       <th className="text-end">{t.table.total}</th>
                       <th className="text-end">{m.colPaid}</th>
                       <th className="text-end">{t.table.balance}</th>
-                      <th className="w-8" aria-label={m.inspectButton} />
+                      <th className="text-end">{m.colNextStep}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1545,6 +1664,19 @@ export default function PurchasesPage() {
                           return false;
                         }
                       })();
+                      const needsApproval =
+                        (po.status === "DRAFT" || po.status === "PARTIALLY_RECEIVED") &&
+                        !po.approvedAt;
+                      const needsReceiving =
+                        (po.status === "DRAFT" || po.status === "PARTIALLY_RECEIVED") &&
+                        Boolean(po.approvedAt);
+                      const rowActionLabel = needsApproval
+                        ? m.rowActionApprove
+                        : needsReceiving
+                          ? m.rowActionReceiveGrn
+                          : po.status === "RECEIVED" && hasAp
+                            ? m.rowActionPay
+                            : m.rowActionView;
                       return (
                         <tr
                           key={po.id}
@@ -1613,14 +1745,26 @@ export default function PurchasesPage() {
                           >
                             {formatMoneyDisplay(po.outstandingAmount, currencyScale, currency)}
                           </td>
-                          <RowChevronCell
-                            label={`${m.inspectButton}: ${po.purchaseNumber}`}
-                            onOpen={() => {
-                              setSelectedPurchaseId(po.id);
-                              setReceiveInputs({});
-                            }}
-                            dataLabel={m.inspectButton}
-                          />
+                          <td data-label={m.colNextStep} className="whitespace-nowrap text-end">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={
+                                needsApproval || needsReceiving
+                                  ? "default"
+                                  : po.status === "RECEIVED" && hasAp
+                                    ? "outline"
+                                    : "ghost"
+                              }
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => {
+                                setSelectedPurchaseId(po.id);
+                                setReceiveInputs({});
+                              }}
+                            >
+                              {rowActionLabel}
+                            </Button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -2007,744 +2151,987 @@ export default function PurchasesPage() {
             <AlertDescription>{purchaseDetailQuery.error.message}</AlertDescription>
           </Alert>
         ) : detail ? (
-          <div className="space-y-4">
-            {feedbackError ? (
-              <Alert variant="destructive" role="alert">
-                <AlertTitle>{m.actionFailedTitle}</AlertTitle>
-                <AlertDescription>{feedbackError}</AlertDescription>
-              </Alert>
-            ) : null}
-            <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-5">
-              <div className="space-y-1">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.orderStatusLabel}
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <StatusBadge
-                    status={
-                      detail.status === "DRAFT" && !detail.approvedAt
-                        ? "AWAITING_APPROVAL"
-                        : detail.status
-                    }
-                    label={localizeStatus(
-                      detail.status === "DRAFT" && !detail.approvedAt
-                        ? "AWAITING_APPROVAL"
-                        : detail.status,
-                    )}
-                  />
-                  {detail.approvedAt ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-success-fg)]">
-                      <CheckCircle2 className="size-3" aria-hidden="true" />
-                      <span>{m.approvedTag}</span>
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.orderTotalLabel}
-                </p>
-                <p className="font-mono text-sm font-semibold tabular-nums">
-                  {formatMoneyDisplay(detail.totalAmount, currencyScale, currency)}
-                </p>
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.paidToDateLabel}
-                </p>
-                <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
-                  {formatMoneyDisplay(detail.paidAmount, currencyScale, currency)}
-                </p>
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.returnedCreditedLabel}
-                </p>
-                <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
-                  {formatMoneyDisplay(detail.returnedAmount, currencyScale, currency)} /{" "}
-                  {formatMoneyDisplay(detail.creditedAmount, currencyScale, currency)}
-                </p>
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.outstandingApLabel}
-                </p>
-                <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
-                  {formatMoneyDisplay(detail.outstandingAmount, currencyScale, currency)}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3
-                  id="po-detail-lines-heading"
-                  className="text-sm font-semibold text-[var(--text-primary)]"
-                >
-                  {formatMessage(m.stage1Heading, { count: detail.items.length })}
-                </h3>
-                <span className="text-xs text-[var(--text-muted)]">{m.stage1Subtitle}</span>
-              </div>
-              <ResponsiveTableWrapper headingId="po-detail-lines-heading" mode="scroll" flush>
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th>{t.table.name}</th>
-                      <th>{t.table.unit}</th>
-                      <th className="text-right">{m.colOrdered}</th>
-                      <th className="text-right">{m.colReceived}</th>
-                      <th className="text-right">{m.colUnitCost}</th>
-                      <th>{m.colReceiveNow}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detail.items.map((item) => {
-                      const isDone =
-                        compareDecimal(item.orderedQuantity, item.receivedQuantity) <= 0;
-                      return (
-                        <tr key={item.id}>
-                          <td data-label={t.table.name}>
-                            <span className="font-mono text-xs whitespace-nowrap">{item.sku}</span>{" "}
-                            — {item.productName}
-                          </td>
-                          <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
-                            {item.unitCode} (×{" "}
-                            {formatConversionFactorDisplay(item.conversionFactor)})
-                          </td>
-                          <td
-                            data-label={m.colOrdered}
-                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
-                          >
-                            <QuantityDisplay value={item.orderedQuantity} scale={quantityScale} />
-                          </td>
-                          <td
-                            data-label={m.colReceived}
-                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
-                          >
-                            <QuantityDisplay value={item.receivedQuantity} scale={quantityScale} />
-                          </td>
-                          <td
-                            data-label={m.colUnitCost}
-                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
-                          >
-                            {formatMoneyDisplay(item.unitCost, currencyScale, currency)}
-                          </td>
-                          <td data-label={m.colReceiveNow}>
-                            {isDone ? (
-                              <StatusBadge status="RECEIVED" label={m.completedBadge} />
-                            ) : (
-                              <Input
-                                aria-label={formatMessage(m.receiveQtyAriaLabel, { sku: item.sku })}
-                                placeholder={m.allRemainingPlaceholder}
-                                value={receiveInputs[item.id] ?? ""}
-                                onChange={(event) =>
-                                  setReceiveInputs((prev) => ({
-                                    ...prev,
-                                    [item.id]: event.target.value,
-                                  }))
-                                }
-                                className="h-8 w-28 font-mono text-xs tabular-nums"
-                              />
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
-
-              {detail.status === "DRAFT" && !detail.approvedAt ? (
-                <Alert>
-                  <AlertTitle>{m.approvalRequiredTitle}</AlertTitle>
-                  <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                    <span>{m.approvalRequiredDesc}</span>
-                    {canApprove ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={approvePurchaseMutation.isPending}
-                        onClick={() => approvePurchaseMutation.mutate(detail.id)}
-                      >
-                        {approvePurchaseMutation.isPending ? m.approvingButton : m.approvePoButton}
-                      </Button>
-                    ) : null}
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-
-              {canWrite && (detail.status === "DRAFT" || detail.status === "PARTIALLY_RECEIVED") ? (
-                <div className="space-y-2 pt-1">
-                  <div className="space-y-1">
-                    <Label htmlFor="po-grn-notes">{m.grnNotesLabel}</Label>
-                    <Input
-                      id="po-grn-notes"
-                      value={receiveNotes}
-                      onChange={(event) => setReceiveNotes(event.target.value)}
-                      placeholder={m.grnNotesPlaceholder}
-                    />
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-2">
-                    {detail.status === "DRAFT" ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={cancelMutation.isPending}
-                        onClick={() => cancelMutation.mutate(detail.id)}
-                      >
-                        {cancelMutation.isPending ? m.cancellingButton : m.cancelPoButton}
-                      </Button>
-                    ) : (
-                      <span />
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={receiveMutation.isPending || !detail.approvedAt}
-                      onClick={() => receiveMutation.mutate()}
-                    >
-                      {receiveMutation.isPending ? m.receivingButton : m.receiveGoodsButton}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-
-              {detail.goodsReceipts.length > 0 ? (
-                <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
-                  <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
-                    {formatMessage(m.goodsReceiptsHeading, { count: detail.goodsReceipts.length })}
-                  </h4>
-                  <ul className="space-y-1.5 text-xs">
-                    {detail.goodsReceipts.map((grn) => (
-                      <li
-                        key={grn.id}
-                        className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5 last:border-b-0 last:pb-0"
-                      >
-                        <div>
-                          <span className="font-mono font-semibold text-[var(--text-primary)]">
-                            {grn.receiptNumber}
-                          </span>{" "}
-                          <span className="text-[var(--text-muted)]">
-                            · {formatDisplayDateTime(grn.receivedAt, locale)}
-                          </span>
-                          {grn.notes ? (
-                            <span className="text-[var(--text-secondary)]"> — {grn.notes}</span>
-                          ) : null}
-                        </div>
-                        <span className="font-mono text-[var(--text-secondary)]">
-                          {grn.items
-                            .map(
-                              (line) =>
-                                `${line.sku}: ${formatQuantityDisplay(line.receivedQuantity, quantityScale)} ${line.unitCode}`,
-                            )
-                            .join(", ")}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </div>
-
-            {/* Stage 2 · Supplier Invoices (AP Bills) */}
-            <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3
-                  id="po-supplier-invoices-heading"
-                  className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]"
-                >
-                  <Receipt className="size-4" aria-hidden="true" />
-                  <span>
-                    {formatMessage(m.stage2Heading, { count: detail.supplierInvoices.length })}
-                  </span>
-                </h3>
-                <span className="text-xs text-[var(--text-muted)]">{m.stage2Subtitle}</span>
-              </div>
-
-              {detail.supplierInvoices.length > 0 ? (
-                <ResponsiveTableWrapper
-                  headingId="po-supplier-invoices-heading"
-                  mode="scroll"
-                  flush
-                >
-                  <table className="responsive-table">
-                    <thead>
-                      <tr>
-                        <th>{m.colInvoiceNumber}</th>
-                        <th>{m.colVendorRef}</th>
-                        <th>{m.colDueDate}</th>
-                        <th>{t.table.status}</th>
-                        <th className="text-right">{t.table.total}</th>
-                        <th className="text-right">{m.colPaid}</th>
-                        <th className="text-right">{m.colCredited}</th>
-                        <th className="text-right">{m.colOutstanding}</th>
-                        {canWrite ? <th className="text-end">{m.colAction}</th> : null}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.supplierInvoices.map((inv) => {
-                        const canVoid =
-                          canWrite &&
-                          inv.status === "OPEN" &&
-                          compareDecimal(inv.paidAmount, "0") === 0 &&
-                          compareDecimal(inv.creditedAmount, "0") === 0;
-                        return (
-                          <tr key={inv.id}>
-                            <td
-                              data-label={m.colInvoiceNumber}
-                              className="font-mono text-xs font-semibold"
-                            >
-                              {inv.invoiceNumber}
-                            </td>
-                            <td data-label={m.colVendorRef} className="font-mono text-xs">
-                              {inv.supplierReferenceNo ?? "—"}
-                            </td>
-                            <td
-                              data-label={m.colDueDate}
-                              className="font-mono text-xs whitespace-nowrap"
-                            >
-                              {inv.dueDate ? formatDisplayDate(inv.dueDate, locale) : "—"}
-                              {inv.creditTermDays !== null && inv.creditTermDays !== undefined
-                                ? ` (${formatMessage(m.daysShort, { days: inv.creditTermDays })})`
-                                : ""}
-                            </td>
-                            <td data-label={t.table.status}>
-                              <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
-                            </td>
-                            <td
-                              data-label={t.table.total}
-                              className="text-right font-mono text-xs tabular-nums"
-                            >
-                              {formatMoneyDisplay(inv.totalAmount, currencyScale, currency)}
-                            </td>
-                            <td
-                              data-label={m.colPaid}
-                              className="text-right font-mono text-xs tabular-nums"
-                            >
-                              {formatMoneyDisplay(inv.paidAmount, currencyScale, currency)}
-                            </td>
-                            <td
-                              data-label={m.colCredited}
-                              className="text-right font-mono text-xs tabular-nums"
-                            >
-                              {formatMoneyDisplay(inv.creditedAmount, currencyScale, currency)}
-                            </td>
-                            <td
-                              data-label={m.colOutstanding}
-                              className="text-right font-mono text-xs font-semibold tabular-nums"
-                            >
-                              {formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
-                            </td>
-                            {canWrite ? (
-                              <td data-label={m.colAction} className="whitespace-nowrap text-end">
-                                {canVoid ? (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    disabled={voidSupplierInvoiceMutation.isPending}
-                                    onClick={() => voidSupplierInvoiceMutation.mutate(inv.id)}
-                                  >
-                                    {t.actions.voidAction}
-                                  </Button>
-                                ) : (
-                                  <span className="text-xs text-[var(--text-muted)]">—</span>
-                                )}
-                              </td>
-                            ) : null}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </ResponsiveTableWrapper>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)]">{m.noSupplierInvoices}</p>
-              )}
-
-              {canWrite && detail.status !== "CANCELLED" ? (
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    createSupplierInvoiceMutation.mutate();
-                  }}
-                  className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <Label htmlFor="sinv-grn">{m.linkedGrnLabel}</Label>
-                    <Select
-                      id="sinv-grn"
-                      value={sinvGrnId}
-                      onChange={(event) => setSinvGrnId(event.target.value)}
-                    >
-                      <option value="">{m.poLevelBillOption}</option>
-                      {detail.goodsReceipts.map((grn) => (
-                        <option key={grn.id} value={grn.id}>
-                          {grn.receiptNumber}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="sinv-ref">{m.vendorBillNoLabel}</Label>
-                    <Input
-                      id="sinv-ref"
-                      value={sinvRefNo}
-                      onChange={(event) => setSinvRefNo(event.target.value)}
-                      placeholder="BILL-YEW-8821"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="sinv-subtotal">
-                      {formatMessage(m.subtotalCurrencyLabel, { currency })}
-                    </Label>
-                    <Input
-                      id="sinv-subtotal"
-                      value={sinvSubtotal}
-                      onChange={(event) => setSinvSubtotal(event.target.value)}
-                      placeholder={detail.subtotal}
-                      className="font-mono tabular-nums"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="sinv-discount">
-                      {formatMessage(m.discountCurrencyLabel, { currency })}
-                    </Label>
-                    <Input
-                      id="sinv-discount"
-                      value={sinvDiscount}
-                      onChange={(event) => setSinvDiscount(event.target.value)}
-                      className="font-mono tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="sinv-tax">
-                      {formatMessage(m.taxTotalCurrencyLabel, { currency })}
-                    </Label>
-                    <Input
-                      id="sinv-tax"
-                      value={sinvTax}
-                      onChange={(event) => setSinvTax(event.target.value)}
-                      className="font-mono tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="sinv-credit-days">{m.creditTermDaysLabel}</Label>
-                    <Input
-                      id="sinv-credit-days"
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={3650}
-                      value={sinvCreditTermDays}
-                      onChange={(event) => setSinvCreditTermDays(event.target.value)}
-                      placeholder={String(
-                        suppliers.find((s) => s.id === detail.supplierId)?.paymentTermsDays ?? 0,
-                      )}
-                      className="font-mono tabular-nums"
-                    />
-                    {(() => {
-                      const supplierDefaultDays =
-                        suppliers.find((s) => s.id === detail.supplierId)?.paymentTermsDays ?? 0;
-                      const parsedDays = sinvCreditTermDays.trim()
-                        ? Number.parseInt(sinvCreditTermDays.trim(), 10)
-                        : undefined;
-                      const derived = computeDerivedDueDate(
-                        new Date().toISOString().slice(0, 10),
-                        parsedDays,
-                        supplierDefaultDays,
-                      );
-                      return derived ? (
-                        <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                          {formatMessage(m.derivedDueText, {
-                            date: formatDisplayDate(derived, locale),
-                          })}
-                        </p>
-                      ) : null;
-                    })()}
-                  </div>
-                  <div className="flex items-end justify-end sm:col-span-3">
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={createSupplierInvoiceMutation.isPending}
-                    >
-                      {createSupplierInvoiceMutation.isPending
-                        ? m.recordingButton
-                        : m.recordSupplierInvoiceButton}
-                    </Button>
-                  </div>
-                </form>
-              ) : null}
-            </div>
-
-            {/* Stage 3 · Supplier AP Settlement */}
-            {detail.payments.length > 0 ? (
-              <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3 text-xs">
-                <h4 className="font-semibold text-[var(--text-secondary)]">
-                  {formatMessage(m.recordedPaymentsHeading, { count: detail.payments.length })}
-                </h4>
-                <ul className="space-y-1">
-                  {detail.payments.map((pay) => (
-                    <li key={pay.id} className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        <span className="font-semibold">{localizeStatus(pay.paymentMethod)}</span> ·{" "}
-                        {formatDisplayDate(pay.paidAt, locale)}
-                        {pay.referenceNo
-                          ? ` · ${formatMessage(m.refPrefix, { ref: pay.referenceNo })}`
-                          : ""}
-                      </span>
-                      <span className="font-mono font-semibold tabular-nums">
-                        {formatMoneyDisplay(pay.amount, currencyScale, currency)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {canPaySupplier &&
-            compareDecimal(detail.outstandingAmount, "0") > 0 &&
-            detail.status !== "CANCELLED" ? (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  paymentMutation.mutate();
-                }}
-                className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                    {m.stage3Heading}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setPayAmount(detail.outstandingAmount)}
-                    className="text-xs font-semibold text-[var(--accent-interactive)] hover:underline"
-                  >
-                    {m.fillFullApButton}
-                  </button>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="min-w-0 space-y-1">
-                    <Label htmlFor="pay-method">{m.paymentMethodLabel}</Label>
-                    <Select
-                      id="pay-method"
-                      value={payMethod}
-                      onChange={(event) => setPayMethod(event.target.value as SupplierPayMethod)}
-                    >
-                      <option value="CASH">{localizeStatus("CASH")}</option>
-                      <option value="MMQR">{localizeStatus("MMQR")}</option>
-                      <option value="KPAY">{localizeStatus("KPAY")}</option>
-                      <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-                      <option value="CARD">{localizeStatus("CARD")}</option>
-                      <option value="OTHER">{localizeStatus("OTHER")}</option>
-                    </Select>
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <Label htmlFor="pay-sinv">{m.supplierInvoiceOptionalLabel}</Label>
-                    <Select
-                      id="pay-sinv"
-                      value={paySupplierInvoiceId}
-                      onChange={(event) => setPaySupplierInvoiceId(event.target.value)}
-                    >
-                      <option value="">{m.generalPoSettlementOption}</option>
-                      {detail.supplierInvoices
-                        .filter((inv) => inv.status === "OPEN" || inv.status === "PARTIALLY_PAID")
-                        .map((inv) => (
-                          <option key={inv.id} value={inv.id}>
-                            {formatMessage(m.dueLabelWithAmount, {
-                              invoiceNumber: inv.invoiceNumber,
-                              amount: formatMoneyDisplay(
-                                inv.outstandingAmount,
-                                currencyScale,
-                                currency,
-                              ),
-                            })}
-                          </option>
-                        ))}
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="pay-amount">
-                      {formatMessage(m.paymentAmountLabel, { currency })}
-                    </Label>
-                    <Input
-                      id="pay-amount"
-                      value={payAmount}
-                      onChange={(event) => setPayAmount(event.target.value)}
-                      placeholder={detail.outstandingAmount}
-                      className="font-mono tabular-nums"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="pay-ref">{m.referenceNoOptionalLabel}</Label>
-                    <Input
-                      id="pay-ref"
-                      value={payRef}
-                      onChange={(event) => setPayRef(event.target.value)}
-                      placeholder="KBZ-88421"
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <Button type="submit" size="sm" disabled={paymentMutation.isPending}>
-                    {paymentMutation.isPending ? m.recordingButton : m.recordSupplierPaymentButton}
-                  </Button>
-                </div>
-              </form>
-            ) : null}
-
-            {/* Stage 4 · Purchase Returns */}
-            {detail.returns.length > 0 ||
-            detail.items.some(
-              (item) => compareDecimal(item.receivedQuantity, item.returnedQuantity) > 0,
-            ) ? (
-              <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
-                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-                  <PackageMinus className="size-4" aria-hidden="true" />
-                  <span>{formatMessage(m.stage4Heading, { count: detail.returns.length })}</span>
-                </h3>
-
-                {detail.returns.length > 0 ? (
-                  <ul className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3 text-xs">
-                    {detail.returns.map((ret) => (
-                      <li
-                        key={ret.id}
-                        className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5 last:border-b-0 last:pb-0"
-                      >
-                        <div>
-                          <span className="font-mono font-semibold text-[var(--text-primary)]">
-                            {ret.returnNumber}
-                          </span>{" "}
-                          · <span className="text-[var(--text-secondary)]">{ret.reason}</span>
-                        </div>
-                        <span className="font-mono font-semibold tabular-nums">
-                          {formatMoneyDisplay(ret.totalReturnAmount, currencyScale, currency)} (
-                          {formatMessage(m.apCreditText, {
-                            amount: formatMoneyDisplay(
-                              ret.apCreditApplied,
-                              currencyScale,
-                              currency,
-                            ),
-                          })}
-                          )
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+          (() => {
+            const workflow = derivePurchaseWorkflowState(
+              {
+                status: detail.status,
+                approvedAt: detail.approvedAt,
+                totalAmount: detail.totalAmount,
+                paidAmount: detail.paidAmount,
+                outstandingAmount: detail.outstandingAmount,
+                goodsReceiptsCount: detail.goodsReceipts.length,
+                items: detail.items,
+                supplierInvoices: detail.supplierInvoices,
+              },
+              currencyScale,
+            );
+            const receivePlan = classifyReceiveInputs(detail.items, receiveInputs);
+            const grnNumberById = new Map(
+              detail.goodsReceipts.map((grn) => [grn.id, grn.receiptNumber]),
+            );
+            const nextStepGuidance =
+              workflow.nextAction === "APPROVE_PO"
+                ? m.nextStepApprove
+                : workflow.nextAction === "RECEIVE_GOODS"
+                  ? m.nextStepReceive
+                  : workflow.nextAction === "RECEIVE_REMAINING"
+                    ? formatMessage(m.nextStepReceiveRemaining, {
+                        grnCount: detail.goodsReceipts.length,
+                      })
+                    : workflow.nextAction === "RECORD_BILL_OR_PAY"
+                      ? m.nextStepRecordBillOrPay
+                      : workflow.nextAction === "PAY_SUPPLIER"
+                        ? m.nextStepPaySupplier
+                        : workflow.nextAction === "COMPLETED"
+                          ? m.nextStepCompleted
+                          : m.nextStepCancelled;
+            return (
+              <div className="space-y-4">
+                {feedbackError ? (
+                  <Alert variant="destructive" role="alert">
+                    <AlertTitle>{m.actionFailedTitle}</AlertTitle>
+                    <AlertDescription>{feedbackError}</AlertDescription>
+                  </Alert>
                 ) : null}
 
-                {canWrite &&
-                detail.items.some(
-                  (item) => compareDecimal(item.receivedQuantity, item.returnedQuantity) > 0,
-                ) ? (
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      createPurchaseReturnMutation.mutate();
-                    }}
-                    className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
-                  >
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+                {/* 4-Step Lifecycle Progress & Next Recommended Action */}
+                <div className="space-y-2" data-testid="po-workflow-stepper">
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                    {renderWorkflowStepChip(m.progressPoLabel, workflow.poStep)}
+                    {renderWorkflowStepChip(m.progressGrnLabel, workflow.grnStep)}
+                    {renderWorkflowStepChip(m.progressBillLabel, workflow.billStep)}
+                    {renderWorkflowStepChip(m.progressPayLabel, workflow.payStep)}
+                  </div>
+                  <p className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {m.nextStepPrefix}
+                    </span>{" "}
+                    {nextStepGuidance}
+                  </p>
+                </div>
+
+                <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-5">
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                      {m.orderStatusLabel}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge
+                        status={
+                          detail.status === "DRAFT" && !detail.approvedAt
+                            ? "AWAITING_APPROVAL"
+                            : detail.status
+                        }
+                        label={localizeStatus(
+                          detail.status === "DRAFT" && !detail.approvedAt
+                            ? "AWAITING_APPROVAL"
+                            : detail.status,
+                        )}
+                      />
+                      {detail.approvedAt ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-success-fg)]">
+                          <CheckCircle2 className="size-3" aria-hidden="true" />
+                          <span>{m.approvedTag}</span>
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="space-y-0.5">
+                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                      {m.orderTotalLabel}
+                    </p>
+                    <p className="font-mono text-sm font-semibold tabular-nums">
+                      {formatMoneyDisplay(detail.totalAmount, currencyScale, currency)}
+                    </p>
+                  </div>
+                  <div className="space-y-0.5">
+                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                      {m.paidToDateLabel}
+                    </p>
+                    <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                      {formatMoneyDisplay(detail.paidAmount, currencyScale, currency)}
+                    </p>
+                  </div>
+                  <div className="space-y-0.5">
+                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                      {m.returnedCreditedLabel}
+                    </p>
+                    <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                      {formatMoneyDisplay(detail.returnedAmount, currencyScale, currency)} /{" "}
+                      {formatMoneyDisplay(detail.creditedAmount, currencyScale, currency)}
+                    </p>
+                  </div>
+                  <div className="space-y-0.5">
+                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                      {m.outstandingApLabel}
+                    </p>
+                    <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
+                      {formatMoneyDisplay(detail.outstandingAmount, currencyScale, currency)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3
+                        id="po-detail-lines-heading"
+                        className="text-sm font-semibold text-[var(--text-primary)]"
+                      >
+                        {formatMessage(m.stage1GrnHeading, { count: detail.items.length })}
+                      </h3>
+                      <p className="text-xs text-[var(--text-muted)]">{m.stage1GrnSubtitle}</p>
+                    </div>
+                    {canWrite &&
+                    Boolean(detail.approvedAt) &&
+                    (detail.status === "DRAFT" || detail.status === "PARTIALLY_RECEIVED") &&
+                    Object.values(receiveInputs).some((val) => val.trim().length > 0) ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setReceiveInputs({})}
+                      >
+                        {m.resetToFullReceiveButton}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <ResponsiveTableWrapper headingId="po-detail-lines-heading" mode="scroll" flush>
+                    <table className="responsive-table">
+                      <thead>
+                        <tr>
+                          <th>{t.table.name}</th>
+                          <th>{t.table.unit}</th>
+                          <th className="text-right">{m.colOrdered}</th>
+                          <th className="text-right">{m.colReceived}</th>
+                          <th className="text-right">{m.colRemaining}</th>
+                          <th className="text-right">{m.colUnitCost}</th>
+                          <th>{m.colReceiveNow}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detail.items.map((item) => {
+                          const remainingQty = computeRemainingLineQuantity(
+                            item.orderedQuantity,
+                            item.receivedQuantity,
+                          );
+                          const isDone = compareDecimal(remainingQty, "0") <= 0;
+                          return (
+                            <tr key={item.id}>
+                              <td data-label={t.table.name}>
+                                <span className="font-mono text-xs whitespace-nowrap">
+                                  {item.sku}
+                                </span>{" "}
+                                — {item.productName}
+                              </td>
+                              <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
+                                {item.unitCode} (×{" "}
+                                {formatConversionFactorDisplay(item.conversionFactor)})
+                              </td>
+                              <td
+                                data-label={m.colOrdered}
+                                className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                              >
+                                <QuantityDisplay
+                                  value={item.orderedQuantity}
+                                  scale={quantityScale}
+                                />
+                              </td>
+                              <td
+                                data-label={m.colReceived}
+                                className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                              >
+                                <QuantityDisplay
+                                  value={item.receivedQuantity}
+                                  scale={quantityScale}
+                                />
+                              </td>
+                              <td
+                                data-label={m.colRemaining}
+                                className={`text-right font-mono text-xs whitespace-nowrap tabular-nums ${
+                                  isDone
+                                    ? "text-[var(--text-muted)]"
+                                    : "font-semibold text-[var(--status-warning-fg)]"
+                                }`}
+                              >
+                                <QuantityDisplay value={remainingQty} scale={quantityScale} />
+                              </td>
+                              <td
+                                data-label={m.colUnitCost}
+                                className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                              >
+                                {formatMoneyDisplay(item.unitCost, currencyScale, currency)}
+                              </td>
+                              <td data-label={m.colReceiveNow}>
+                                {isDone ? (
+                                  <StatusBadge status="RECEIVED" label={m.completedBadge} />
+                                ) : (
+                                  <Input
+                                    aria-label={formatMessage(m.receiveQtyAriaLabel, {
+                                      sku: item.sku,
+                                    })}
+                                    placeholder={formatQuantityDisplay(remainingQty, quantityScale)}
+                                    value={receiveInputs[item.id] ?? ""}
+                                    onChange={(event) =>
+                                      setReceiveInputs((prev) => ({
+                                        ...prev,
+                                        [item.id]: event.target.value,
+                                      }))
+                                    }
+                                    className="h-8 w-28 font-mono text-xs tabular-nums"
+                                  />
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </ResponsiveTableWrapper>
+
+                  {(detail.status === "DRAFT" || detail.status === "PARTIALLY_RECEIVED") &&
+                  !detail.approvedAt ? (
+                    <Alert>
+                      <AlertTitle>{m.approvalRequiredTitle}</AlertTitle>
+                      <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                        <span>{m.approvalRequiredDesc}</span>
+                        {canApprove ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={approvePurchaseMutation.isPending}
+                            onClick={() => approvePurchaseMutation.mutate(detail.id)}
+                          >
+                            {approvePurchaseMutation.isPending
+                              ? m.approvingButton
+                              : m.approvePoButton}
+                          </Button>
+                        ) : null}
+                      </AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  {canWrite &&
+                  (detail.status === "DRAFT" || detail.status === "PARTIALLY_RECEIVED") ? (
+                    <div className="space-y-2 pt-1">
+                      {detail.approvedAt ? (
+                        <p
+                          className={`rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-xs leading-relaxed ${
+                            receivePlan.mode === "INVALID"
+                              ? "border-[var(--status-danger-border,rgba(239,68,68,0.35))] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]"
+                              : receivePlan.mode === "PARTIAL"
+                                ? "border-[var(--status-warning-border,rgba(245,158,11,0.35))] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+                                : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
+                          }`}
+                        >
+                          {receivePlan.mode === "INVALID"
+                            ? m.receiveModeInvalidHint
+                            : receivePlan.mode === "PARTIAL"
+                              ? formatMessage(m.receiveModePartialHint, {
+                                  purchaseNumber: detail.purchaseNumber,
+                                })
+                              : formatMessage(m.receiveModeFullHint, {
+                                  purchaseNumber: detail.purchaseNumber,
+                                })}
+                        </p>
+                      ) : null}
                       <div className="space-y-1">
-                        <Label htmlFor="pret-reason">{m.returnReasonLabel}</Label>
+                        <Label htmlFor="po-grn-notes">{m.grnNotesLabel}</Label>
                         <Input
-                          id="pret-reason"
-                          value={returnReason}
-                          onChange={(event) => setReturnReason(event.target.value)}
-                          placeholder={m.returnReasonPlaceholder}
+                          id="po-grn-notes"
+                          value={receiveNotes}
+                          onChange={(event) => setReceiveNotes(event.target.value)}
+                          placeholder={m.grnNotesPlaceholder}
+                        />
+                      </div>
+                      <div className="flex flex-wrap justify-between gap-2">
+                        {detail.status === "DRAFT" ? (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            disabled={cancelMutation.isPending}
+                            onClick={() => cancelMutation.mutate(detail.id)}
+                          >
+                            {cancelMutation.isPending ? m.cancellingButton : m.cancelPoButton}
+                          </Button>
+                        ) : (
+                          <span />
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={
+                            receiveMutation.isPending ||
+                            !detail.approvedAt ||
+                            receivePlan.mode === "INVALID"
+                          }
+                          onClick={() => receiveMutation.mutate()}
+                        >
+                          {receiveMutation.isPending
+                            ? m.receivingButton
+                            : receivePlan.mode === "PARTIAL"
+                              ? m.postPartialReceiveButton
+                              : m.postFullReceiveButton}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {detail.goodsReceipts.length > 0 ? (
+                    <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
+                          {formatMessage(m.goodsReceiptsHeading, {
+                            count: detail.goodsReceipts.length,
+                          })}
+                        </h4>
+                        <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                          {formatMessage(m.grnLinkedToPoBadge, {
+                            purchaseNumber: detail.purchaseNumber,
+                          })}
+                        </span>
+                      </div>
+                      <ul className="space-y-1.5 text-xs">
+                        {detail.goodsReceipts.map((grn) => {
+                          const grnTotal = computeGrnItemsTotal(grn.items, currencyScale);
+                          return (
+                            <li
+                              key={grn.id}
+                              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5 last:border-b-0 last:pb-0"
+                            >
+                              <div>
+                                <span className="font-mono font-semibold text-[var(--text-primary)]">
+                                  {grn.receiptNumber}
+                                </span>{" "}
+                                <span className="text-[var(--text-muted)]">
+                                  · {formatDisplayDateTime(grn.receivedAt, locale)}
+                                </span>
+                                {grn.notes ? (
+                                  <span className="text-[var(--text-secondary)]">
+                                    {" "}
+                                    — {grn.notes}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 font-mono text-[var(--text-secondary)]">
+                                <span>
+                                  {grn.items
+                                    .map(
+                                      (line) =>
+                                        `${line.sku}: ${formatQuantityDisplay(line.receivedQuantity, quantityScale)} ${line.unitCode}`,
+                                    )
+                                    .join(", ")}
+                                </span>
+                                <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                                  (
+                                  {formatMessage(m.grnValueLabel, {
+                                    amount: formatMoneyDisplay(grnTotal, currencyScale, currency),
+                                  })}
+                                  )
+                                </span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Stage 2 · Supplier Invoices (AP Bills) */}
+                <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3
+                      id="po-supplier-invoices-heading"
+                      className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]"
+                    >
+                      <Receipt className="size-4" aria-hidden="true" />
+                      <span>
+                        {formatMessage(m.stage2Heading, { count: detail.supplierInvoices.length })}
+                      </span>
+                    </h3>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      {m.stage2CreditSubtitle}
+                    </span>
+                  </div>
+
+                  {detail.supplierInvoices.length > 0 ? (
+                    <ResponsiveTableWrapper
+                      headingId="po-supplier-invoices-heading"
+                      mode="scroll"
+                      flush
+                    >
+                      <table className="responsive-table">
+                        <thead>
+                          <tr>
+                            <th>{m.colInvoiceNumber}</th>
+                            <th>{m.colLinkedGrn}</th>
+                            <th>{m.colVendorRef}</th>
+                            <th>{m.colDueDate}</th>
+                            <th>{t.table.status}</th>
+                            <th className="text-right">{t.table.total}</th>
+                            <th className="text-right">{m.colPaid}</th>
+                            <th className="text-right">{m.colCredited}</th>
+                            <th className="text-right">{m.colOutstanding}</th>
+                            {canWrite ? <th className="text-end">{m.colAction}</th> : null}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {detail.supplierInvoices.map((inv) => {
+                            const canVoid =
+                              canWrite &&
+                              inv.status === "OPEN" &&
+                              compareDecimal(inv.paidAmount, "0") === 0 &&
+                              compareDecimal(inv.creditedAmount, "0") === 0;
+                            const linkedGrnNo = inv.goodsReceiptId
+                              ? (grnNumberById.get(inv.goodsReceiptId) ?? "GRN")
+                              : m.poLevelBillOption;
+                            return (
+                              <tr key={inv.id}>
+                                <td
+                                  data-label={m.colInvoiceNumber}
+                                  className="font-mono text-xs font-semibold"
+                                >
+                                  {inv.invoiceNumber}
+                                </td>
+                                <td
+                                  data-label={m.colLinkedGrn}
+                                  className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                                >
+                                  {linkedGrnNo}
+                                </td>
+                                <td data-label={m.colVendorRef} className="font-mono text-xs">
+                                  {inv.supplierReferenceNo ?? "—"}
+                                </td>
+                                <td
+                                  data-label={m.colDueDate}
+                                  className="font-mono text-xs whitespace-nowrap"
+                                >
+                                  {inv.dueDate ? formatDisplayDate(inv.dueDate, locale) : "—"}
+                                  {inv.creditTermDays !== null && inv.creditTermDays !== undefined
+                                    ? ` (${formatMessage(m.daysShort, { days: inv.creditTermDays })})`
+                                    : ""}
+                                </td>
+                                <td data-label={t.table.status}>
+                                  <StatusBadge
+                                    status={inv.status}
+                                    label={localizeStatus(inv.status)}
+                                  />
+                                </td>
+                                <td
+                                  data-label={t.table.total}
+                                  className="text-right font-mono text-xs tabular-nums"
+                                >
+                                  {formatMoneyDisplay(inv.totalAmount, currencyScale, currency)}
+                                </td>
+                                <td
+                                  data-label={m.colPaid}
+                                  className="text-right font-mono text-xs tabular-nums"
+                                >
+                                  {formatMoneyDisplay(inv.paidAmount, currencyScale, currency)}
+                                </td>
+                                <td
+                                  data-label={m.colCredited}
+                                  className="text-right font-mono text-xs tabular-nums"
+                                >
+                                  {formatMoneyDisplay(inv.creditedAmount, currencyScale, currency)}
+                                </td>
+                                <td
+                                  data-label={m.colOutstanding}
+                                  className="text-right font-mono text-xs font-semibold tabular-nums"
+                                >
+                                  {formatMoneyDisplay(
+                                    inv.outstandingAmount,
+                                    currencyScale,
+                                    currency,
+                                  )}
+                                </td>
+                                {canWrite ? (
+                                  <td
+                                    data-label={m.colAction}
+                                    className="whitespace-nowrap text-end"
+                                  >
+                                    {canVoid ? (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        disabled={voidSupplierInvoiceMutation.isPending}
+                                        onClick={() => voidSupplierInvoiceMutation.mutate(inv.id)}
+                                      >
+                                        {t.actions.voidAction}
+                                      </Button>
+                                    ) : (
+                                      <span className="text-xs text-[var(--text-muted)]">—</span>
+                                    )}
+                                  </td>
+                                ) : null}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </ResponsiveTableWrapper>
+                  ) : (
+                    <p className="text-xs text-[var(--text-muted)]">{m.noSupplierInvoices}</p>
+                  )}
+
+                  {canWrite && detail.status !== "CANCELLED" ? (
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        createSupplierInvoiceMutation.mutate();
+                      }}
+                      className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <Label htmlFor="sinv-grn">{m.linkedGrnLabel}</Label>
+                        <Select
+                          id="sinv-grn"
+                          value={sinvGrnId}
+                          onChange={(event) => {
+                            const nextGrnId = event.target.value;
+                            setSinvGrnId(nextGrnId);
+                            if (nextGrnId) {
+                              const matchedGrn = detail.goodsReceipts.find(
+                                (grn) => grn.id === nextGrnId,
+                              );
+                              if (matchedGrn) {
+                                setSinvSubtotal(
+                                  computeGrnItemsTotal(matchedGrn.items, currencyScale),
+                                );
+                              }
+                            } else if (compareDecimal(workflow.unbilledAmount, "0") > 0) {
+                              setSinvSubtotal(workflow.unbilledAmount);
+                            }
+                          }}
+                        >
+                          <option value="">{m.poLevelBillOption}</option>
+                          {detail.goodsReceipts.map((grn) => {
+                            const grnTotal = computeGrnItemsTotal(grn.items, currencyScale);
+                            return (
+                              <option key={grn.id} value={grn.id}>
+                                {formatMessage(m.grnOptionWithTotal, {
+                                  receiptNumber: grn.receiptNumber,
+                                  amount: formatMoneyDisplay(grnTotal, currencyScale, currency),
+                                })}
+                              </option>
+                            );
+                          })}
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="sinv-ref">{m.vendorBillNoLabel}</Label>
+                        <Input
+                          id="sinv-ref"
+                          value={sinvRefNo}
+                          onChange={(event) => setSinvRefNo(event.target.value)}
+                          placeholder="BILL-YEW-8821"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor="sinv-subtotal">
+                            {formatMessage(m.subtotalCurrencyLabel, { currency })}
+                          </Label>
+                          {compareDecimal(workflow.unbilledAmount, "0") > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => setSinvSubtotal(workflow.unbilledAmount)}
+                              className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
+                            >
+                              {formatMessage(m.fillUnbilledAmountButton, {
+                                amount: formatMoneyDisplay(
+                                  workflow.unbilledAmount,
+                                  currencyScale,
+                                  currency,
+                                ),
+                              })}
+                            </button>
+                          ) : null}
+                        </div>
+                        <Input
+                          id="sinv-subtotal"
+                          value={sinvSubtotal}
+                          onChange={(event) => setSinvSubtotal(event.target.value)}
+                          placeholder={workflow.unbilledAmount}
+                          className="font-mono tabular-nums"
                           required
                         />
                       </div>
-                      <div className="min-w-0 space-y-1">
-                        <Label htmlFor="pret-sinv">{m.applyCreditToInvoiceLabel}</Label>
-                        <Select
-                          id="pret-sinv"
-                          value={returnInvoiceId}
-                          onChange={(event) => setReturnInvoiceId(event.target.value)}
+                      <div className="space-y-1">
+                        <Label htmlFor="sinv-discount">
+                          {formatMessage(m.discountCurrencyLabel, { currency })}
+                        </Label>
+                        <Input
+                          id="sinv-discount"
+                          value={sinvDiscount}
+                          onChange={(event) => setSinvDiscount(event.target.value)}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="sinv-tax">
+                          {formatMessage(m.taxTotalCurrencyLabel, { currency })}
+                        </Label>
+                        <Input
+                          id="sinv-tax"
+                          value={sinvTax}
+                          onChange={(event) => setSinvTax(event.target.value)}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="sinv-credit-days">{m.creditTermDaysLabel}</Label>
+                        <Input
+                          id="sinv-credit-days"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={3650}
+                          value={sinvCreditTermDays}
+                          onChange={(event) => setSinvCreditTermDays(event.target.value)}
+                          placeholder={String(
+                            suppliers.find((s) => s.id === detail.supplierId)?.paymentTermsDays ??
+                              0,
+                          )}
+                          className="font-mono tabular-nums"
+                        />
+                        {(() => {
+                          const supplierDefaultDays =
+                            suppliers.find((s) => s.id === detail.supplierId)?.paymentTermsDays ??
+                            0;
+                          const parsedDays = sinvCreditTermDays.trim()
+                            ? Number.parseInt(sinvCreditTermDays.trim(), 10)
+                            : undefined;
+                          const derived = computeDerivedDueDate(
+                            new Date().toISOString().slice(0, 10),
+                            parsedDays,
+                            supplierDefaultDays,
+                          );
+                          return derived ? (
+                            <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                              {formatMessage(m.derivedDueText, {
+                                date: formatDisplayDate(derived, locale),
+                              })}
+                            </p>
+                          ) : null;
+                        })()}
+                      </div>
+                      <div className="flex items-end justify-end sm:col-span-3">
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={createSupplierInvoiceMutation.isPending}
                         >
-                          <option value="">{m.poLevelApCreditOption}</option>
+                          {createSupplierInvoiceMutation.isPending
+                            ? m.recordingButton
+                            : m.recordSupplierInvoiceButton}
+                        </Button>
+                      </div>
+                    </form>
+                  ) : null}
+                </div>
+
+                {/* Stage 3 · Supplier AP Settlement */}
+                {detail.payments.length > 0 ? (
+                  <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3 text-xs">
+                    <h4 className="font-semibold text-[var(--text-secondary)]">
+                      {formatMessage(m.recordedPaymentsHeading, { count: detail.payments.length })}
+                    </h4>
+                    <ul className="space-y-1">
+                      {detail.payments.map((pay) => (
+                        <li
+                          key={pay.id}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <span>
+                            <span className="font-semibold">
+                              {localizeStatus(pay.paymentMethod)}
+                            </span>{" "}
+                            · {formatDisplayDate(pay.paidAt, locale)}
+                            {pay.referenceNo
+                              ? ` · ${formatMessage(m.refPrefix, { ref: pay.referenceNo })}`
+                              : ""}
+                          </span>
+                          <span className="font-mono font-semibold tabular-nums">
+                            {formatMoneyDisplay(pay.amount, currencyScale, currency)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {canPaySupplier &&
+                compareDecimal(detail.outstandingAmount, "0") > 0 &&
+                detail.status !== "CANCELLED" ? (
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      paymentMutation.mutate();
+                    }}
+                    className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                        {m.stage3Heading}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setPayAmount(detail.outstandingAmount)}
+                        className="text-xs font-semibold text-[var(--accent-interactive)] hover:underline"
+                      >
+                        {m.fillFullApButton}
+                      </button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="min-w-0 space-y-1">
+                        <Label htmlFor="pay-method">{m.paymentMethodLabel}</Label>
+                        <Select
+                          id="pay-method"
+                          value={payMethod}
+                          onChange={(event) =>
+                            setPayMethod(event.target.value as SupplierPayMethod)
+                          }
+                        >
+                          <option value="CASH">{localizeStatus("CASH")}</option>
+                          <option value="MMQR">{localizeStatus("MMQR")}</option>
+                          <option value="KPAY">{localizeStatus("KPAY")}</option>
+                          <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
+                          <option value="CARD">{localizeStatus("CARD")}</option>
+                          <option value="OTHER">{localizeStatus("OTHER")}</option>
+                        </Select>
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <Label htmlFor="pay-sinv">{m.supplierInvoiceOptionalLabel}</Label>
+                        <Select
+                          id="pay-sinv"
+                          value={paySupplierInvoiceId}
+                          onChange={(event) => {
+                            const nextInvId = event.target.value;
+                            setPaySupplierInvoiceId(nextInvId);
+                            if (nextInvId) {
+                              const matched = detail.supplierInvoices.find(
+                                (inv) => inv.id === nextInvId,
+                              );
+                              if (matched) {
+                                setPayAmount(matched.outstandingAmount);
+                              }
+                            }
+                          }}
+                        >
+                          <option value="">{m.generalPoSettlementOption}</option>
                           {detail.supplierInvoices
                             .filter(
                               (inv) => inv.status === "OPEN" || inv.status === "PARTIALLY_PAID",
                             )
                             .map((inv) => (
                               <option key={inv.id} value={inv.id}>
-                                {inv.invoiceNumber}
+                                {formatMessage(m.dueLabelWithAmount, {
+                                  invoiceNumber: inv.invoiceNumber,
+                                  amount: formatMoneyDisplay(
+                                    inv.outstandingAmount,
+                                    currencyScale,
+                                    currency,
+                                  ),
+                                })}
                               </option>
                             ))}
                         </Select>
                       </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="pay-amount">
+                          {formatMessage(m.paymentAmountLabel, { currency })}
+                        </Label>
+                        <Input
+                          id="pay-amount"
+                          value={payAmount}
+                          onChange={(event) => setPayAmount(event.target.value)}
+                          placeholder={detail.outstandingAmount}
+                          className="font-mono tabular-nums"
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="pay-ref">{m.referenceNoOptionalLabel}</Label>
+                        <Input
+                          id="pay-ref"
+                          value={payRef}
+                          onChange={(event) => setPayRef(event.target.value)}
+                          placeholder="KBZ-88421"
+                        />
+                      </div>
                     </div>
-
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {detail.items
-                        .filter(
-                          (item) =>
-                            compareDecimal(item.receivedQuantity, item.returnedQuantity) > 0,
-                        )
-                        .map((item) => {
-                          const remaining = subtractMoney(
-                            item.receivedQuantity,
-                            item.returnedQuantity,
-                            QUANTITY_SCALE,
-                          );
-                          return (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="truncate font-medium">
-                                  <span className="font-mono">{item.sku}</span> — {item.productName}
-                                </p>
-                                <p className="text-[var(--text-muted)]">
-                                  {m.returnablePrefix}{" "}
-                                  <QuantityDisplay
-                                    value={remaining}
-                                    scale={quantityScale}
-                                    unitCode={item.unitCode}
-                                  />
-                                </p>
-                              </div>
-                              <Input
-                                aria-label={formatMessage(m.returnQtyAriaLabel, { sku: item.sku })}
-                                placeholder="0"
-                                value={returnInputs[item.id] ?? ""}
-                                onChange={(event) =>
-                                  setReturnInputs((prev) => ({
-                                    ...prev,
-                                    [item.id]: event.target.value,
-                                  }))
-                                }
-                                className="h-8 w-24 font-mono text-xs tabular-nums"
-                              />
-                            </div>
-                          );
-                        })}
-                    </div>
-
-                    <div className="flex justify-end">
-                      <Button
-                        type="submit"
-                        size="sm"
-                        variant="outline"
-                        disabled={createPurchaseReturnMutation.isPending}
-                      >
-                        {createPurchaseReturnMutation.isPending
-                          ? m.returningButton
-                          : m.recordPurchaseReturnButton}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        {m.stage3CashDrawerNote}
+                      </p>
+                      <Button type="submit" size="sm" disabled={paymentMutation.isPending}>
+                        {paymentMutation.isPending
+                          ? m.recordingButton
+                          : m.recordSupplierPaymentButton}
                       </Button>
                     </div>
                   </form>
                 ) : null}
+
+                {/* Stage 4 · Purchase Returns */}
+                {detail.returns.length > 0 ||
+                detail.items.some(
+                  (item) => compareDecimal(item.receivedQuantity, item.returnedQuantity) > 0,
+                ) ? (
+                  <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
+                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+                      <PackageMinus className="size-4" aria-hidden="true" />
+                      <span>
+                        {formatMessage(m.stage4Heading, { count: detail.returns.length })}
+                      </span>
+                    </h3>
+
+                    {detail.returns.length > 0 ? (
+                      <ul className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3 text-xs">
+                        {detail.returns.map((ret) => (
+                          <li
+                            key={ret.id}
+                            className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5 last:border-b-0 last:pb-0"
+                          >
+                            <div>
+                              <span className="font-mono font-semibold text-[var(--text-primary)]">
+                                {ret.returnNumber}
+                              </span>{" "}
+                              · <span className="text-[var(--text-secondary)]">{ret.reason}</span>
+                            </div>
+                            <span className="font-mono font-semibold tabular-nums">
+                              {formatMoneyDisplay(ret.totalReturnAmount, currencyScale, currency)} (
+                              {formatMessage(m.apCreditText, {
+                                amount: formatMoneyDisplay(
+                                  ret.apCreditApplied,
+                                  currencyScale,
+                                  currency,
+                                ),
+                              })}
+                              )
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+
+                    {canWrite &&
+                    detail.items.some(
+                      (item) => compareDecimal(item.receivedQuantity, item.returnedQuantity) > 0,
+                    ) ? (
+                      <form
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          createPurchaseReturnMutation.mutate();
+                        }}
+                        className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
+                      >
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label htmlFor="pret-reason">{m.returnReasonLabel}</Label>
+                            <Input
+                              id="pret-reason"
+                              value={returnReason}
+                              onChange={(event) => setReturnReason(event.target.value)}
+                              placeholder={m.returnReasonPlaceholder}
+                              required
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <Label htmlFor="pret-sinv">{m.applyCreditToInvoiceLabel}</Label>
+                            <Select
+                              id="pret-sinv"
+                              value={returnInvoiceId}
+                              onChange={(event) => setReturnInvoiceId(event.target.value)}
+                            >
+                              <option value="">{m.poLevelApCreditOption}</option>
+                              {detail.supplierInvoices
+                                .filter(
+                                  (inv) => inv.status === "OPEN" || inv.status === "PARTIALLY_PAID",
+                                )
+                                .map((inv) => (
+                                  <option key={inv.id} value={inv.id}>
+                                    {inv.invoiceNumber}
+                                  </option>
+                                ))}
+                            </Select>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {detail.items
+                            .filter(
+                              (item) =>
+                                compareDecimal(item.receivedQuantity, item.returnedQuantity) > 0,
+                            )
+                            .map((item) => {
+                              const remaining = subtractMoney(
+                                item.receivedQuantity,
+                                item.returnedQuantity,
+                                QUANTITY_SCALE,
+                              );
+                              return (
+                                <div
+                                  key={item.id}
+                                  className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium">
+                                      <span className="font-mono">{item.sku}</span> —{" "}
+                                      {item.productName}
+                                    </p>
+                                    <p className="text-[var(--text-muted)]">
+                                      {m.returnablePrefix}{" "}
+                                      <QuantityDisplay
+                                        value={remaining}
+                                        scale={quantityScale}
+                                        unitCode={item.unitCode}
+                                      />
+                                    </p>
+                                  </div>
+                                  <Input
+                                    aria-label={formatMessage(m.returnQtyAriaLabel, {
+                                      sku: item.sku,
+                                    })}
+                                    placeholder="0"
+                                    value={returnInputs[item.id] ?? ""}
+                                    onChange={(event) =>
+                                      setReturnInputs((prev) => ({
+                                        ...prev,
+                                        [item.id]: event.target.value,
+                                      }))
+                                    }
+                                    className="h-8 w-24 font-mono text-xs tabular-nums"
+                                  />
+                                </div>
+                              );
+                            })}
+                        </div>
+
+                        <div className="flex justify-end">
+                          <Button
+                            type="submit"
+                            size="sm"
+                            variant="outline"
+                            disabled={createPurchaseReturnMutation.isPending}
+                          >
+                            {createPurchaseReturnMutation.isPending
+                              ? m.returningButton
+                              : m.recordPurchaseReturnButton}
+                          </Button>
+                        </div>
+                      </form>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
+            );
+          })()
         ) : (
           <TableSkeleton rows={4} columns={4} label={t.actions.loading} />
         )}
@@ -2955,6 +3342,11 @@ export default function PurchasesPage() {
         defaultBranchId={effectiveBranchId}
         currency={currency}
         currencyScale={currencyScale}
+        onOpenSupplierPurchases={(supplierCode) => {
+          setActiveTab("orders");
+          setStatusFilter("");
+          setSearchTerm(supplierCode);
+        }}
         onRecorded={(recorded) => {
           setPaymentDrawerOpen(false);
           setFeedbackError(null);
@@ -3081,6 +3473,20 @@ export default function PurchasesPage() {
                   {m.payButton}
                 </Button>
               ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const target = inspectedSupplier;
+                  setSelectedSupplierId(null);
+                  setActiveTab("orders");
+                  setStatusFilter("");
+                  setSearchTerm(target.code);
+                }}
+              >
+                {m.viewSupplierPosButton}
+              </Button>
               <Button
                 type="button"
                 size="sm"

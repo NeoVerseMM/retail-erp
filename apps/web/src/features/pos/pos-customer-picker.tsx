@@ -3,7 +3,7 @@
 import type { components } from "@retail-erp/api-client";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, UserCheck } from "lucide-react";
+import { ChevronDown, UserCheck, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/erp-ui";
 import { formatMoneyDisplay } from "@/components/responsive-table";
@@ -98,34 +98,38 @@ export function PosCustomerPicker({
     setSearch("");
   }
 
+  const compactTriggerLabel = selectedCustomer
+    ? selectedCustomer.isWalkIn
+      ? t.modules.pos.walkInBadge
+      : activeName
+    : t.pos.customerSelector;
+  const triggerTooltip = selectedCustomer
+    ? `${selectedCustomer.code} — ${activeName}`
+    : t.pos.customerSelector;
+
   return (
     <>
       <button
         id="pos-customer"
         type="button"
         disabled={disabled}
+        title={triggerTooltip}
         data-testid="pos-customer-picker-trigger"
         onClick={() => setOpen(true)}
-        className="flex min-h-8 w-full min-w-0 items-center justify-between gap-2 rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-left text-xs text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex h-7 min-h-7 w-full min-w-0 items-center justify-between gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-0.5 text-left text-xs text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span className="flex min-w-0 items-center gap-1.5 truncate">
-          <span className="truncate font-medium">
-            {selectedCustomer ? `${selectedCustomer.code} — ${activeName}` : activeName}
-          </span>
-          {selectedCustomer?.isWalkIn ? (
-            <span className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
-              {t.modules.pos.walkInBadge}
-            </span>
-          ) : null}
+          <UserRound className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+          <span className="truncate font-medium">{compactTriggerLabel}</span>
           {hasOpenAr ? (
-            <span className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+            <span className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0 font-mono text-[10px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
               {formatMessage(t.modules.pos.arBadge, {
                 amount: formatMoneyDisplay(activeAr, currencyScale, currency),
               })}
             </span>
           ) : null}
         </span>
-        <ChevronDown className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+        <ChevronDown className="size-3 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
       </button>
 
       <ModalDialog

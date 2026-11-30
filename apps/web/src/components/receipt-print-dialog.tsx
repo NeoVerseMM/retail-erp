@@ -2,8 +2,8 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Printer, Smartphone } from "lucide-react";
-import { useState } from "react";
+import { CheckCircle2, Printer, Smartphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { areEquivalentBilingualLabels, formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
+import { triggerBrowserPrintWithCallback } from "@/lib/print-helpers";
 import { useAuth } from "@/providers/auth-provider";
 
 type PaperWidth = "80" | "58" | "210";
@@ -42,10 +43,16 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
   const [paperWidth, setPaperWidth] = useState<PaperWidth>("80");
   const [reprintApprovalOpen, setReprintApprovalOpen] = useState(false);
   const [printError, setPrintError] = useState<string | null>(null);
-  const [lastLoggedPrint, setLastLoggedPrint] = useState<{
-    readonly documentId: string;
-    readonly printNumber: number;
-  } | null>(null);
+  const [pendingPrintConfirm, setPendingPrintConfirm] = useState(false);
+  const [approvedReprintToken, setApprovedReprintToken] = useState<string | null>(null);
+  const cancelPrintRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cancelPrintRef.current?.();
+      cancelPrintRef.current = null;
+    };
+  }, []);
 
   const receiptQuery = useQuery({
     queryKey: ["receipt-detail", receiptId],
@@ -96,17 +103,12 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
       }
       return data;
     },
-    onSuccess: (created) => {
+    onSuccess: () => {
       setPrintError(null);
       setReprintApprovalOpen(false);
-      if (receiptId) {
-        setLastLoggedPrint({
-          documentId: receiptId,
-          printNumber: created.printNumber,
-        });
-      }
+      setPendingPrintConfirm(false);
+      setApprovedReprintToken(null);
       void queryClient.invalidateQueries({ queryKey: ["print-logs", "RECEIPT", receiptId] });
-      window.setTimeout(() => window.print(), 60);
     },
     onError: (err) => {
       setPrintError(err instanceof Error ? err.message : doc.logReceiptPrintError);
@@ -115,16 +117,32 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
 
   const printCount = printLogsQuery.data?.printCount ?? 0;
   const isReprintAttempt = printCount >= 1;
-  const activePrintNumber =
-    lastLoggedPrint?.documentId === receiptId ? lastLoggedPrint.printNumber : null;
-  const bannerPrintNumber = activePrintNumber ?? printCount + 1;
-  const showReprintBanner = bannerPrintNumber > 1;
+  const bannerPrintNumber = printCount + 1;
+  const showReprintBanner = isReprintAttempt;
 
   function handleClose(): void {
-    setLastLoggedPrint(null);
+    cancelPrintRef.current?.();
+    cancelPrintRef.current = null;
+    setPendingPrintConfirm(false);
+    setApprovedReprintToken(null);
     setPrintError(null);
     setReprintApprovalOpen(false);
     onClose();
+  }
+
+  function launchPhysicalPrint(approvalToken?: string): void {
+    cancelPrintRef.current?.();
+    if (approvalToken) {
+      setApprovedReprintToken(approvalToken);
+    }
+    setPrintError(null);
+    setReprintApprovalOpen(false);
+    cancelPrintRef.current = triggerBrowserPrintWithCallback(() => {
+      cancelPrintRef.current = null;
+      if (canReadReceipts) {
+        setPendingPrintConfirm(true);
+      }
+    });
   }
 
   function handlePrintClick(): void {
@@ -132,11 +150,26 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
       return;
     }
     setPrintError(null);
-    if (isReprintAttempt && !canReprint) {
+    if (isReprintAttempt && !canReprint && !approvedReprintToken) {
       setReprintApprovalOpen(true);
       return;
     }
-    logPrintMutation.mutate({ rec: detail });
+    launchPhysicalPrint(approvedReprintToken ?? undefined);
+  }
+
+  function handleConfirmPrintedYes(): void {
+    if (!detail) {
+      return;
+    }
+    logPrintMutation.mutate({
+      rec: detail,
+      approvalToken: approvedReprintToken ?? undefined,
+    });
+  }
+
+  function handleConfirmPrintedNo(): void {
+    setPendingPrintConfirm(false);
+    setPrintError(null);
   }
 
   const displayAddress = detail?.shopAddress || detail?.branchAddress;
@@ -220,12 +253,8 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                     <p className="text-base font-bold text-[var(--text-primary)] print:text-black">
                       {detail.tenantName}
                     </p>
-                    {detail.tenantNameSecondary ? (
-                      <p className="font-myanmar text-xs font-semibold text-[var(--text-secondary)] print:text-black">
-                        {detail.tenantNameSecondary}
-                      </p>
-                    ) : null}
                     {detail.shopTagline?.trim() &&
+                    !areEquivalentBilingualLabels(detail.shopTagline, detail.tenantName) &&
                     !areEquivalentBilingualLabels(
                       detail.shopTagline,
                       detail.tenantNameSecondary,
@@ -391,34 +420,82 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
               ) : null}
             </div>
 
-            <div className="print-hidden flex flex-wrap items-center justify-between gap-2 pt-2">
-              <span className="text-xs text-[var(--text-muted)]">
-                {printCount > 0
-                  ? formatMessage(doc.printedCount, { count: printCount })
-                  : doc.originalPrintReceipt}
-              </span>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={handleClose}>
-                  {r.doneButton}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={
-                    logPrintMutation.isPending || (canReadReceipts && printLogsQuery.isLoading)
-                  }
-                  onClick={handlePrintClick}
-                  className="gap-1.5"
+            <div className="print-hidden sticky -bottom-4 z-10 -mx-4 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 pt-2.5 pb-4">
+              {pendingPrintConfirm ? (
+                <div
+                  data-testid="print-physical-confirm-panel"
+                  className="space-y-2 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2 text-xs"
                 >
-                  <Printer className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {logPrintMutation.isPending
-                      ? doc.preparing
-                      : isReprintAttempt
-                        ? doc.reprintReceipt
-                        : r.printButton}
-                  </span>
-                </Button>
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      {doc.confirmPhysicalPrintTitle}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      {doc.confirmPhysicalPrintDesc}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid="print-confirm-no-btn"
+                      disabled={logPrintMutation.isPending}
+                      onClick={handleConfirmPrintedNo}
+                    >
+                      {doc.confirmPrintedNoButton}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      data-testid="print-confirm-yes-btn"
+                      disabled={logPrintMutation.isPending}
+                      onClick={handleConfirmPrintedYes}
+                      className="gap-1.5"
+                    >
+                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                      <span>
+                        {logPrintMutation.isPending
+                          ? doc.recordingPrintButton
+                          : doc.confirmPrintedYesButton}
+                      </span>
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span data-testid="print-count-status" className="text-xs text-[var(--text-muted)]">
+                  {printCount > 0
+                    ? formatMessage(doc.printedCount, { count: printCount })
+                    : doc.originalPrintReceipt}
+                </span>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={handleClose}>
+                    {r.doneButton}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    data-testid="receipt-print-action-btn"
+                    disabled={
+                      logPrintMutation.isPending ||
+                      pendingPrintConfirm ||
+                      (canReadReceipts && printLogsQuery.isLoading)
+                    }
+                    onClick={handlePrintClick}
+                    className="gap-1.5"
+                  >
+                    <Printer className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {logPrintMutation.isPending
+                        ? doc.recordingPrintButton
+                        : isReprintAttempt
+                          ? doc.reprintReceipt
+                          : r.printButton}
+                    </span>
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -441,7 +518,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
             receiptNumber: detail.receiptNumber,
           })}
           onApproved={(approval) => {
-            logPrintMutation.mutate({ rec: detail, approvalToken: approval.approvalToken });
+            launchPhysicalPrint(approval.approvalToken);
           }}
         />
       ) : null}

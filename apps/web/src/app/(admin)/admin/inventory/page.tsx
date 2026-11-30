@@ -19,6 +19,7 @@ import {
   Sliders,
   Wallet,
 } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, type FormEvent } from "react";
 import {
@@ -162,6 +163,7 @@ function AdminInventoryContent({
   const canManageCounts = hasPermission("inventory.count.manage");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
+  const canWriteProducts = hasPermission("products.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
   const quantityScale = useTenantQuantityScale();
@@ -1521,6 +1523,17 @@ function AdminInventoryContent({
                   }}
                 >
                   {inv.balances.adjustButton}
+                </Button>
+              ) : null}
+              {canWriteProducts ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    href={`/admin/catalog?editProductId=${inspectedBalance.productId}`}
+                    className="hover:bg-[var(--bg-surface-muted)]"
+                    data-testid="inventory-edit-product-link"
+                  >
+                    {inv.balances.editProductButton}
+                  </Link>
                 </Button>
               ) : null}
             </DetailActionSection>

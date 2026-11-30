@@ -15,13 +15,10 @@ import {
   Tag,
   Trash2,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 import { BarcodeScannerModal } from "@/components/barcode-scanner-modal";
-import {
-  BARCODE_MAX_LENGTH,
-  normalizeBarcodeInput,
-  validateBarcodeInput,
-} from "@/features/pos/barcode-helpers";
+import { BARCODE_MAX_LENGTH, validateBarcodeInput } from "@/features/pos/barcode-helpers";
 import {
   DetailField,
   DetailSummaryGrid,
@@ -30,6 +27,7 @@ import {
   isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  QuantityDisplay,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
@@ -50,15 +48,70 @@ import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
   formatConversionFactorDisplay,
+  formatEditableDecimal,
   formatMoneyDisplay,
   isValidConversionFactorInput,
   isValidQuantityInput,
 } from "@/lib/money";
+import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
 type CatalogTab = "products" | "taxonomy";
 type ProductSummaryRow = components["schemas"]["ProductSummaryDto"];
+type ProductDetailRow = components["schemas"]["ProductDetailDto"];
+
+interface ProductEditDraft {
+  readonly productId: string;
+  readonly sku: string;
+  readonly name: string;
+  readonly nameSecondary: string;
+  readonly barcode: string;
+  readonly categoryId: string;
+  readonly brandId: string;
+  readonly baseUnitId: string;
+  readonly defaultSellingPrice: string;
+  readonly taxRate: string;
+  readonly isTaxExempt: boolean;
+  readonly reorderLevel: string;
+  readonly isActive: boolean;
+}
+
+function buildProductEditDraft(detail: ProductDetailRow): ProductEditDraft {
+  return {
+    productId: detail.id,
+    sku: detail.sku,
+    name: detail.name,
+    nameSecondary: detail.nameSecondary ?? "",
+    barcode: detail.barcode ?? "",
+    categoryId: detail.categoryId ?? "",
+    brandId: detail.brandId ?? "",
+    baseUnitId: detail.baseUnitId,
+    defaultSellingPrice: formatEditableDecimal(detail.defaultSellingPrice),
+    taxRate: formatEditableDecimal(detail.taxRate),
+    isTaxExempt: detail.isTaxExempt,
+    reorderLevel: formatEditableDecimal(detail.reorderLevel),
+    isActive: detail.isActive,
+  };
+}
+
+function isProductEditDirty(draft: ProductEditDraft, detail: ProductDetailRow): boolean {
+  const base = buildProductEditDraft(detail);
+  return (
+    draft.sku.trim() !== base.sku.trim() ||
+    draft.name.trim() !== base.name.trim() ||
+    draft.nameSecondary.trim() !== base.nameSecondary.trim() ||
+    draft.barcode.trim() !== base.barcode.trim() ||
+    draft.categoryId !== base.categoryId ||
+    draft.brandId !== base.brandId ||
+    draft.baseUnitId !== base.baseUnitId ||
+    draft.defaultSellingPrice.trim() !== base.defaultSellingPrice.trim() ||
+    draft.taxRate.trim() !== base.taxRate.trim() ||
+    draft.isTaxExempt !== base.isTaxExempt ||
+    draft.reorderLevel.trim() !== base.reorderLevel.trim() ||
+    draft.isActive !== base.isActive
+  );
+}
 
 function computeGrossMarginPercent(sellingPrice: string, averageCost: string): string | null {
   try {
@@ -125,7 +178,32 @@ async function uploadAndVerifyProductAttachment(
   return { id: confirmed.id, filename: confirmed.filename };
 }
 
+function CatalogLoadingFallback() {
+  const { t } = useI18n();
+  return <TableSkeleton rows={6} columns={6} label={t.actions.loading} />;
+}
+
 export default function CatalogPage() {
+  return (
+    <Suspense fallback={<CatalogLoadingFallback />}>
+      <CatalogRoute />
+    </Suspense>
+  );
+}
+
+function CatalogRoute() {
+  const searchParams = useSearchParams();
+  const editProductId = searchParams.get("editProductId");
+  return (
+    <CatalogPageContent key={editProductId ?? "catalog"} initialEditProductId={editProductId} />
+  );
+}
+
+function CatalogPageContent({
+  initialEditProductId,
+}: {
+  readonly initialEditProductId: string | null;
+}) {
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName } = useI18n();
   const cat = t.modules.catalog;
@@ -138,13 +216,14 @@ export default function CatalogPage() {
   const canWriteSuppliers = hasPermission("purchases.write");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
+  const quantityScale = useTenantQuantityScale();
 
   const [activeTab, setActiveTab] = useState<CatalogTab>("products");
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [productsPage, setProductsPage] = useState(1);
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(initialEditProductId);
   const [selectedTaxonomyDetail, setSelectedTaxonomyDetail] = useState<
     | { readonly kind: "category"; readonly name: string; readonly nameSecondary?: string | null }
     | { readonly kind: "brand"; readonly name: string; readonly nameSecondary?: string | null }
@@ -188,11 +267,8 @@ export default function CatalogPage() {
   const [convFactor, setConvFactor] = useState("");
   const [convPrice, setConvPrice] = useState("");
 
-  // Barcode update & scanner state
-  const [barcodeDraftState, setBarcodeDraftState] = useState<{
-    readonly productId: string;
-    readonly value: string;
-  } | null>(null);
+  // Product update draft & scanner state
+  const [productEditDraft, setProductEditDraft] = useState<ProductEditDraft | null>(null);
   const [scannerTarget, setScannerTarget] = useState<"create" | "edit" | null>(null);
 
   // Taxonomy Form state
@@ -514,51 +590,85 @@ export default function CatalogPage() {
     },
   });
 
-  const updateProductBarcodeMutation = useMutation({
-    mutationFn: async (rawBarcode: string) => {
-      if (!selectedProductId) {
-        throw new Error(cat.errors.selectProductFirst);
+  const updateProductMutation = useMutation({
+    mutationFn: async (input: {
+      readonly draft: ProductEditDraft;
+      readonly original: ProductDetailRow;
+    }) => {
+      const { draft, original } = input;
+      const trimmedSku = draft.sku.trim();
+      const trimmedName = draft.name.trim();
+      if (!trimmedSku || !trimmedName) {
+        throw new Error(cat.errors.skuNameRequired);
       }
-      const check = validateBarcodeInput(rawBarcode);
-      if (!check.valid) {
+      const barcodeCheck = validateBarcodeInput(draft.barcode);
+      if (!barcodeCheck.valid) {
         throw new Error(cat.errors.invalidBarcodeLength);
       }
+      const trimmedReorder = draft.reorderLevel.trim() || "0";
+      if (!isValidQuantityInput(trimmedReorder)) {
+        throw new Error(cat.errors.invalidReorderLevel);
+      }
       const { data, error } = await apiClient.PATCH("/api/v1/products/{id}", {
-        params: { path: { id: selectedProductId } },
-        body: { barcode: check.normalized },
+        params: { path: { id: original.id } },
+        body: {
+          sku: trimmedSku,
+          name: trimmedName,
+          nameSecondary: draft.nameSecondary.trim() || null,
+          barcode: barcodeCheck.normalized,
+          categoryId: draft.categoryId || null,
+          brandId: draft.brandId || null,
+          ...(draft.baseUnitId && draft.baseUnitId !== original.baseUnitId
+            ? { baseUnitId: draft.baseUnitId }
+            : {}),
+          defaultSellingPrice: draft.defaultSellingPrice.trim(),
+          taxRate: draft.taxRate.trim() || "0.00",
+          isTaxExempt: draft.isTaxExempt,
+          reorderLevel: trimmedReorder,
+          isActive: draft.isActive,
+        },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.updateBarcode));
+        throw new Error(extractApiErrorMessage(error, cat.errors.updateProduct));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setBarcodeDraftState({
-        productId: updated.id,
-        value: updated.barcode ?? "",
-      });
+      setProductEditDraft(null);
       setRecentCreatedProducts((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
-      const message = updated.barcode
-        ? formatMessage(cat.messages.updatedBarcode, {
-            sku: updated.sku,
-            barcode: updated.barcode,
-          })
-        : formatMessage(cat.messages.clearedBarcode, { sku: updated.sku });
+      const message = formatMessage(cat.messages.updatedProduct, {
+        sku: updated.sku,
+        name: updated.name,
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["product-detail", selectedProductId] });
+      void queryClient.invalidateQueries({ queryKey: ["product-detail", updated.id] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
       void queryClient.invalidateQueries({ queryKey: ["products-pos"] });
       void queryClient.invalidateQueries({ queryKey: ["products-invoice-options"] });
+      void queryClient.invalidateQueries({ queryKey: ["products-options"] });
+      void queryClient.invalidateQueries({ queryKey: ["products-po"] });
+      void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
+      void queryClient.invalidateQueries({ queryKey: ["inventory-product-units"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.updateBarcode);
+      setFeedbackError(err instanceof Error ? err.message : cat.errors.updateProduct);
     },
   });
+
+  function patchProductEditDraft(
+    detail: ProductDetailRow,
+    patch: Partial<Omit<ProductEditDraft, "productId">>,
+  ): void {
+    setProductEditDraft((prev) => {
+      const base = prev?.productId === detail.id ? prev : buildProductEditDraft(detail);
+      return { ...base, ...patch };
+    });
+  }
 
   const updateProductAttachmentMutation = useMutation({
     mutationFn: async (attachmentId: string | null) => {
@@ -1702,7 +1812,10 @@ export default function CatalogPage() {
       {/* Product Inspector & Unit Conversions Drawer */}
       <SlideOverDrawer
         open={Boolean(selectedProductId)}
-        onClose={() => setSelectedProductId(null)}
+        onClose={() => {
+          setSelectedProductId(null);
+          setProductEditDraft(null);
+        }}
         title={
           productDetailQuery.data
             ? formatMessage(cat.inspector.titleWithSku, { sku: productDetailQuery.data.sku })
@@ -1718,6 +1831,44 @@ export default function CatalogPage() {
         }
         testId="catalog-unit-conversions-drawer"
         size="lg"
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSelectedProductId(null);
+                setProductEditDraft(null);
+              }}
+            >
+              {t.common.close}
+            </Button>
+            {canWrite && productDetailQuery.data
+              ? (() => {
+                  const detail = productDetailQuery.data;
+                  const draft =
+                    productEditDraft?.productId === detail.id
+                      ? productEditDraft
+                      : buildProductEditDraft(detail);
+                  const dirty = isProductEditDirty(draft, detail);
+                  return (
+                    <Button
+                      type="submit"
+                      size="sm"
+                      form="catalog-edit-product-form"
+                      disabled={updateProductMutation.isPending || !dirty}
+                      data-testid="inspector-save-product-btn"
+                    >
+                      {updateProductMutation.isPending
+                        ? cat.inspector.savingProductButton
+                        : cat.inspector.saveProductButton}
+                    </Button>
+                  );
+                })()
+              : null}
+          </div>
+        }
       >
         {productDetailQuery.isError ? (
           <Alert variant="destructive" role="alert">
@@ -1725,543 +1876,754 @@ export default function CatalogPage() {
             <AlertDescription>{productDetailQuery.error.message}</AlertDescription>
           </Alert>
         ) : productDetailQuery.data ? (
-          <div className="space-y-5">
-            {feedbackError ? (
-              <Alert variant="destructive">
-                <AlertTitle>{cat.alerts.actionFailed}</AlertTitle>
-                <AlertDescription>{feedbackError}</AlertDescription>
-              </Alert>
-            ) : null}
-            <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 text-xs">
-              <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {cat.inspector.baseSellingPrice}
-                </p>
-                <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-                  {formatMoneyDisplay(
-                    productDetailQuery.data.defaultSellingPrice,
-                    currencyScale,
-                    currency,
-                  )}{" "}
-                  / {productDetailQuery.data.baseUnitCode}
-                </p>
-              </div>
-              {derivedConversionPreview ? (
-                <div>
-                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                    {cat.inspector.derivedPackagePrice}
-                  </p>
-                  <p className="font-mono text-sm font-semibold text-[var(--accent-interactive)] tabular-nums">
-                    {derivedConversionPreview}
-                  </p>
-                </div>
-              ) : null}
-            </div>
+          (() => {
+            const detail = productDetailQuery.data;
+            const editDraft =
+              productEditDraft?.productId === detail.id
+                ? productEditDraft
+                : buildProductEditDraft(detail);
+            return (
+              <div className="space-y-3">
+                {feedbackError ? (
+                  <Alert variant="destructive">
+                    <AlertTitle>{cat.alerts.actionFailed}</AlertTitle>
+                    <AlertDescription>{feedbackError}</AlertDescription>
+                  </Alert>
+                ) : null}
 
-            {/* Product Barcode */}
-            <div
-              className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
-              data-testid="inspector-barcode-section"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-                    <ScanBarcode className="size-4" aria-hidden="true" />
-                    <span>{cat.inspector.barcodeSectionTitle}</span>
-                  </h3>
-                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                    {cat.inspector.barcodeSectionDesc}
-                  </p>
+                {/* Compact KPI & Stock Summary Strip */}
+                <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-[var(--radius-md)] px-3 py-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <div>
+                      <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
+                        {cat.inspector.baseSellingPrice}
+                      </span>
+                      <span className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                        {formatMoneyDisplay(detail.defaultSellingPrice, currencyScale, currency)} /{" "}
+                        {detail.baseUnitCode}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
+                        {cat.products.wacCostHeader}
+                      </span>
+                      <span className="font-mono text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                        {formatMoneyDisplay(detail.averageCost, currencyScale, currency)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
+                        {cat.inspector.stockBalancesLabel}
+                      </span>
+                      {detail.branchBalances.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-medium text-[var(--text-primary)] tabular-nums">
+                          {detail.branchBalances.map((bal) => (
+                            <span
+                              key={bal.branchId}
+                              className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 ring-1 ring-[var(--border-subtle)]"
+                            >
+                              {bal.branchCode}:{" "}
+                              <QuantityDisplay
+                                value={bal.quantityOnHand}
+                                scale={quantityScale}
+                                unitCode={detail.baseUnitCode}
+                              />
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-[var(--text-muted)]">
+                          {cat.inspector.noStockYet}
+                        </span>
+                      )}
+                    </div>
+                    {derivedConversionPreview ? (
+                      <div>
+                        <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
+                          {cat.inspector.derivedPackagePrice}
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-[var(--accent-interactive)] tabular-nums">
+                          {derivedConversionPreview}
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
+                  <StatusBadge
+                    status={detail.isActive ? "ACTIVE" : "INACTIVE"}
+                    label={detail.isActive ? t.common.active : t.common.inactive}
+                  />
                 </div>
-                <div className="text-right">
-                  <span className="block text-[11px] text-[var(--text-muted)]">
-                    {cat.inspector.barcodeCurrentLabel}
-                  </span>
-                  {productDetailQuery.data.barcode ? (
-                    <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
-                      {productDetailQuery.data.barcode}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-[var(--text-muted)]">
-                      {cat.products.noBarcode}
-                    </span>
-                  )}
-                </div>
-              </div>
 
-              {canWrite ? (
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const detail = productDetailQuery.data;
-                    if (!detail) {
-                      return;
-                    }
-                    const draftVal =
-                      barcodeDraftState?.productId === detail.id
-                        ? barcodeDraftState.value
-                        : (detail.barcode ?? "");
-                    updateProductBarcodeMutation.mutate(draftVal);
-                  }}
-                  className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5"
-                >
-                  <Label htmlFor="inspector-barcode-input">{cat.inspector.barcodeInputLabel}</Label>
-                  {(() => {
-                    const detail = productDetailQuery.data;
-                    const draftVal =
-                      barcodeDraftState?.productId === detail.id
-                        ? barcodeDraftState.value
-                        : (detail.barcode ?? "");
-                    const normalizedDraft = normalizeBarcodeInput(draftVal);
-                    const savedBarcode = detail.barcode ?? null;
-                    const isUnchanged = normalizedDraft === savedBarcode;
+                {/* Product Details & Pricing (Editable Form / Read-Only Summary) */}
+                {canWrite ? (
+                  <form
+                    id="catalog-edit-product-form"
+                    data-testid="inspector-edit-product-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      setFeedbackError(null);
+                      setFeedbackSuccess(null);
+                      updateProductMutation.mutate({ draft: editDraft, original: detail });
+                    }}
+                    className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                        {cat.inspector.detailsSectionTitle}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                          <Checkbox
+                            id="edit-prod-active"
+                            checked={editDraft.isActive}
+                            onChange={(event) =>
+                              patchProductEditDraft(detail, { isActive: event.target.checked })
+                            }
+                          />
+                          <span>{cat.inspector.activeStatusLabel}</span>
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                          <Checkbox
+                            id="edit-prod-tax-exempt"
+                            checked={editDraft.isTaxExempt}
+                            onChange={(event) =>
+                              patchProductEditDraft(detail, { isTaxExempt: event.target.checked })
+                            }
+                          />
+                          <span>{cat.inspector.taxExemptLabel}</span>
+                        </label>
+                      </div>
+                    </div>
 
-                    return (
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="grid gap-2 sm:grid-cols-6">
+                      <div className="space-y-0.5 sm:col-span-2">
+                        <Label htmlFor="edit-prod-sku">{t.table.sku}</Label>
                         <Input
-                          id="inspector-barcode-input"
-                          value={draftVal}
-                          maxLength={BARCODE_MAX_LENGTH}
+                          id="edit-prod-sku"
+                          value={editDraft.sku}
                           onChange={(event) =>
-                            setBarcodeDraftState({
-                              productId: detail.id,
-                              value: event.target.value,
-                            })
+                            patchProductEditDraft(detail, { sku: event.target.value })
                           }
-                          placeholder={cat.inspector.barcodeInputPlaceholder}
-                          className="min-w-[180px] flex-1 font-mono"
-                          data-testid="inspector-barcode-input"
+                          className="font-mono"
+                          required
                         />
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setScannerTarget("edit")}
-                          data-testid="inspector-scan-barcode-btn"
-                        >
-                          <ScanBarcode className="mr-1.5 size-3.5" aria-hidden="true" />
-                          {cat.inspector.scanBarcodeButton}
-                        </Button>
-                        {draftVal.length > 0 || savedBarcode !== null ? (
+                      </div>
+                      <div className="space-y-0.5 sm:col-span-4">
+                        <Label htmlFor="edit-prod-name">{cat.createDrawer.nameLabel}</Label>
+                        <Input
+                          id="edit-prod-name"
+                          value={editDraft.name}
+                          onChange={(event) =>
+                            patchProductEditDraft(detail, { name: event.target.value })
+                          }
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-0.5 sm:col-span-3">
+                        <Label htmlFor="edit-prod-name-secondary">
+                          {t.common.secondaryNameLabel}
+                        </Label>
+                        <Input
+                          id="edit-prod-name-secondary"
+                          value={editDraft.nameSecondary}
+                          onChange={(event) =>
+                            patchProductEditDraft(detail, { nameSecondary: event.target.value })
+                          }
+                          placeholder={t.common.secondaryNamePlaceholder}
+                        />
+                      </div>
+                      <div
+                        className="space-y-0.5 sm:col-span-3"
+                        data-testid="inspector-barcode-section"
+                      >
+                        <Label htmlFor="inspector-barcode-input">
+                          {cat.inspector.barcodeInputLabel}
+                        </Label>
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            id="inspector-barcode-input"
+                            value={editDraft.barcode}
+                            maxLength={BARCODE_MAX_LENGTH}
+                            onChange={(event) =>
+                              patchProductEditDraft(detail, { barcode: event.target.value })
+                            }
+                            placeholder={cat.inspector.barcodeInputPlaceholder}
+                            className="min-w-0 flex-1 font-mono"
+                            data-testid="inspector-barcode-input"
+                          />
                           <Button
                             type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={updateProductBarcodeMutation.isPending || draftVal === ""}
-                            onClick={() =>
-                              setBarcodeDraftState({
-                                productId: detail.id,
-                                value: "",
-                              })
-                            }
-                            data-testid="inspector-clear-barcode-btn"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => setScannerTarget("edit")}
+                            data-testid="inspector-scan-barcode-btn"
+                            className="shrink-0 gap-1"
                           >
-                            {cat.inspector.clearBarcodeButton}
+                            <ScanBarcode className="size-3" aria-hidden="true" />
+                            <span>{cat.inspector.scanBarcodeButton}</span>
+                          </Button>
+                          {editDraft.barcode.length > 0 ? (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="ghost"
+                              onClick={() => patchProductEditDraft(detail, { barcode: "" })}
+                              data-testid="inspector-clear-barcode-btn"
+                              className="shrink-0"
+                            >
+                              {cat.inspector.clearBarcodeButton}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="min-w-0 space-y-0.5 sm:col-span-2">
+                        <Label htmlFor="edit-prod-category">{t.table.category}</Label>
+                        <Select
+                          id="edit-prod-category"
+                          value={editDraft.categoryId}
+                          onChange={(event) =>
+                            patchProductEditDraft(detail, { categoryId: event.target.value })
+                          }
+                        >
+                          <option value="">{cat.products.uncategorized}</option>
+                          {categories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {formatBilingualName(c.name, c.nameSecondary).combined}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div className="min-w-0 space-y-0.5 sm:col-span-2">
+                        <Label htmlFor="edit-prod-brand">{t.table.brand}</Label>
+                        <Select
+                          id="edit-prod-brand"
+                          value={editDraft.brandId}
+                          onChange={(event) =>
+                            patchProductEditDraft(detail, { brandId: event.target.value })
+                          }
+                        >
+                          <option value="">{cat.products.noBrand}</option>
+                          {brands.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {formatBilingualName(b.name, b.nameSecondary).combined}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div className="min-w-0 space-y-0.5 sm:col-span-2">
+                        <Label htmlFor="edit-prod-base-unit">
+                          {cat.createDrawer.baseUnitLabel}
+                        </Label>
+                        <Select
+                          id="edit-prod-base-unit"
+                          value={editDraft.baseUnitId}
+                          onChange={(event) =>
+                            patchProductEditDraft(detail, { baseUnitId: event.target.value })
+                          }
+                          required
+                        >
+                          {units.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.code} — {formatBilingualName(u.name, u.nameSecondary).combined}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+
+                      <div className="space-y-0.5 sm:col-span-2">
+                        <Label htmlFor="edit-prod-price">
+                          {formatMessage(cat.createDrawer.sellingPriceLabel, { currency })}
+                        </Label>
+                        <Input
+                          id="edit-prod-price"
+                          value={editDraft.defaultSellingPrice}
+                          onChange={(event) =>
+                            patchProductEditDraft(detail, {
+                              defaultSellingPrice: event.target.value,
+                            })
+                          }
+                          className="font-mono tabular-nums"
+                          required
+                        />
+                      </div>
+                      <div className="space-y-0.5 sm:col-span-2">
+                        <Label htmlFor="edit-prod-tax">{cat.createDrawer.taxRateLabel}</Label>
+                        <Input
+                          id="edit-prod-tax"
+                          value={editDraft.taxRate}
+                          onChange={(event) =>
+                            patchProductEditDraft(detail, { taxRate: event.target.value })
+                          }
+                          disabled={editDraft.isTaxExempt}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+                      <div className="space-y-0.5 sm:col-span-2">
+                        <Label htmlFor="edit-prod-reorder">
+                          {cat.createDrawer.reorderLevelLabel}
+                        </Label>
+                        <Input
+                          id="edit-prod-reorder"
+                          value={editDraft.reorderLevel}
+                          onChange={(event) =>
+                            patchProductEditDraft(detail, { reorderLevel: event.target.value })
+                          }
+                          className="font-mono tabular-nums"
+                          required
+                        />
+                      </div>
+                    </div>
+                  </form>
+                ) : (
+                  <DetailSummaryGrid>
+                    <DetailField label={t.table.sku} value={detail.sku} mono />
+                    <DetailField
+                      label={cat.inspector.barcodeInputLabel}
+                      value={detail.barcode ?? cat.products.noBarcode}
+                      mono
+                    />
+                    <DetailField label={cat.createDrawer.nameLabel} value={detail.name} fullWidth />
+                    {detail.nameSecondary ? (
+                      <DetailField
+                        label={t.common.secondaryNameLabel}
+                        value={<span className="font-myanmar">{detail.nameSecondary}</span>}
+                        fullWidth
+                      />
+                    ) : null}
+                    <DetailField
+                      label={t.table.category}
+                      value={detail.categoryName ?? cat.products.uncategorized}
+                    />
+                    <DetailField
+                      label={t.table.brand}
+                      value={detail.brandName ?? cat.products.noBrand}
+                    />
+                    <DetailField
+                      label={cat.createDrawer.taxRateLabel}
+                      value={
+                        detail.isTaxExempt ? cat.inspector.taxExemptLabel : `${detail.taxRate}%`
+                      }
+                      mono
+                    />
+                    <DetailField
+                      label={cat.createDrawer.reorderLevelLabel}
+                      value={`${detail.reorderLevel} ${detail.baseUnitCode}`}
+                      mono
+                    />
+                  </DetailSummaryGrid>
+                )}
+
+                {/* Product Attachment (Compact Bar) */}
+                <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Paperclip
+                        className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                        aria-hidden="true"
+                      />
+                      <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                        {cat.inspector.attachmentTitle}
+                      </h3>
+                      {detail.attachment ? (
+                        <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                          · {detail.attachment.filename} (
+                          {(detail.attachment.byteSize / 1024).toFixed(1)} KB)
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-[var(--text-muted)]">
+                          · {cat.inspector.noAttachment}
+                        </span>
+                      )}
+                    </div>
+                    {detail.attachment ? (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => {
+                            if (detail.attachment) {
+                              void handleDownloadProductAttachment(detail.attachment.id);
+                            }
+                          }}
+                        >
+                          <Download className="mr-1 size-3" aria-hidden="true" />
+                          {cat.inspector.downloadButton}
+                        </Button>
+                        {canWrite ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            disabled={updateProductAttachmentMutation.isPending}
+                            onClick={() => updateProductAttachmentMutation.mutate(null)}
+                          >
+                            <Trash2 className="mr-1 size-3" aria-hidden="true" />
+                            {t.actions.remove}
                           </Button>
                         ) : null}
-                        <Button
-                          type="submit"
-                          size="sm"
-                          disabled={updateProductBarcodeMutation.isPending || isUnchanged}
-                          data-testid="inspector-save-barcode-btn"
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {canWrite ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Label htmlFor="detail-prod-attachment" className="shrink-0">
+                        {detail.attachment
+                          ? cat.inspector.replaceAttachment
+                          : cat.inspector.uploadAttachment}
+                      </Label>
+                      <Input
+                        id="detail-prod-attachment"
+                        type="file"
+                        accept="image/*,application/pdf"
+                        className="min-w-0 flex-1"
+                        disabled={
+                          isUploadingProductAttachment || updateProductAttachmentMutation.isPending
+                        }
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) {
+                            void handleUploadForExistingProduct(file);
+                          }
+                        }}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="space-y-2">
+                  <h3
+                    id="conversions-heading"
+                    className="text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    {cat.inspector.conversionsTitle}
+                  </h3>
+                  <ResponsiveTableWrapper headingId="conversions-heading" mode="stack" flush>
+                    <table className="responsive-table">
+                      <thead>
+                        <tr>
+                          <th>{t.table.unit}</th>
+                          <th>{cat.inspector.factorToBase}</th>
+                          <th>{cat.inspector.optionalUnitPrice}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detail.unitConversions.length === 0 ? (
+                          <tr>
+                            <td colSpan={3} className="text-[var(--text-secondary)]">
+                              {cat.inspector.noConversions}
+                            </td>
+                          </tr>
+                        ) : (
+                          detail.unitConversions.map((conv) => (
+                            <tr key={conv.id}>
+                              <td data-label={t.table.unit} data-stack-primary>
+                                {conv.unitCode} — {conv.unitName}
+                              </td>
+                              <td
+                                data-label={cat.inspector.factorToBase}
+                                className="font-mono whitespace-nowrap tabular-nums"
+                              >
+                                {formatConversionFactorDisplay(conv.factorToBase)}{" "}
+                                {detail.baseUnitCode}
+                              </td>
+                              <td
+                                data-label={cat.inspector.optionalUnitPrice}
+                                className="font-mono whitespace-nowrap tabular-nums"
+                              >
+                                {conv.defaultUnitPrice
+                                  ? formatMoneyDisplay(
+                                      conv.defaultUnitPrice,
+                                      currencyScale,
+                                      currency,
+                                    )
+                                  : cat.inspector.derivedFromBase}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </ResponsiveTableWrapper>
+
+                  {canWrite ? (
+                    <form
+                      onSubmit={handleSaveConversion}
+                      className="erp-surface-subtle grid gap-2 rounded-[var(--radius-md)] px-3 py-2 sm:grid-cols-3"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <Label htmlFor="conv-unit">{cat.inspector.alternateUnitLabel}</Label>
+                        <Select
+                          id="conv-unit"
+                          value={convUnitId}
+                          onChange={(event) => setConvUnitId(event.target.value)}
+                          required
                         >
-                          {updateProductBarcodeMutation.isPending
-                            ? cat.inspector.savingBarcodeButton
-                            : cat.inspector.saveBarcodeButton}
+                          <option value="">{cat.inspector.selectUnitOption}</option>
+                          {units
+                            .filter((u) => u.id !== detail.baseUnitId)
+                            .map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.code} — {u.name}
+                              </option>
+                            ))}
+                        </Select>
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <Label htmlFor="conv-factor">
+                          {formatMessage(cat.inspector.factorInputLabel, {
+                            baseUnitCode: detail.baseUnitCode,
+                          })}
+                        </Label>
+                        <Input
+                          id="conv-factor"
+                          value={convFactor}
+                          onChange={(event) => setConvFactor(event.target.value)}
+                          placeholder={cat.inspector.factorPlaceholder}
+                          className="font-mono tabular-nums"
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <Label htmlFor="conv-price">{cat.inspector.unitPriceOptionalLabel}</Label>
+                        <Input
+                          id="conv-price"
+                          value={convPrice}
+                          onChange={(event) => setConvPrice(event.target.value)}
+                          placeholder="72000"
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+
+                      <div className="flex justify-end sm:col-span-3">
+                        <Button type="submit" size="sm" disabled={saveConversionMutation.isPending}>
+                          {saveConversionMutation.isPending
+                            ? cat.inspector.savingConversion
+                            : cat.inspector.saveConversionButton}
                         </Button>
                       </div>
-                    );
-                  })()}
-                </form>
-              ) : null}
-            </div>
+                    </form>
+                  ) : null}
+                </div>
 
-            {/* Product Attachment */}
-            <div className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-                  <Paperclip className="size-4" aria-hidden="true" />
-                  <span>{cat.inspector.attachmentTitle}</span>
-                </h3>
-                {productDetailQuery.data.attachment ? (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const att = productDetailQuery.data?.attachment;
-                        if (att) {
-                          void handleDownloadProductAttachment(att.id);
-                        }
-                      }}
+                {/* Linked Suppliers (M:N) */}
+                {canReadSuppliers ? (
+                  <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                    <h3
+                      id="product-suppliers-heading"
+                      className="text-xs font-semibold text-[var(--text-primary)]"
                     >
-                      <Download className="mr-1.5 size-3.5" aria-hidden="true" />
-                      {cat.inspector.downloadButton}
-                    </Button>
-                    {canWrite ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={updateProductAttachmentMutation.isPending}
-                        onClick={() => updateProductAttachmentMutation.mutate(null)}
+                      {cat.inspector.linkedSuppliersTitle}
+                    </h3>
+
+                    <ResponsiveTableWrapper
+                      headingId="product-suppliers-heading"
+                      mode="stack"
+                      flush
+                    >
+                      <table className="responsive-table">
+                        <thead>
+                          <tr>
+                            <th>{t.table.supplier}</th>
+                            <th>{cat.inspector.vendorSku}</th>
+                            <th className="text-right">{cat.inspector.lastCost}</th>
+                            <th className="text-right">{cat.inspector.leadTimeHeader}</th>
+                            <th>{cat.inspector.preferredHeader}</th>
+                            {canWriteSuppliers ? (
+                              <th className="text-end">{t.table.actions}</th>
+                            ) : null}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(productSuppliersQuery.data ?? []).length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={canWriteSuppliers ? 6 : 5}
+                                className="text-[var(--text-secondary)]"
+                              >
+                                {cat.inspector.noSuppliers}
+                              </td>
+                            </tr>
+                          ) : (
+                            (productSuppliersQuery.data ?? []).map((link) => (
+                              <tr key={link.id}>
+                                <td data-label={t.table.supplier} data-stack-primary>
+                                  <span className="font-mono text-xs font-semibold">
+                                    {link.supplierCode}
+                                  </span>{" "}
+                                  — {link.supplierName}
+                                </td>
+                                <td
+                                  data-label={cat.inspector.vendorSku}
+                                  className="font-mono text-xs"
+                                >
+                                  {link.supplierProductCode ?? "—"}
+                                </td>
+                                <td
+                                  data-label={cat.inspector.lastCost}
+                                  className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                >
+                                  {link.lastPurchasePrice
+                                    ? formatMoneyDisplay(link.lastPurchasePrice, 4, currency)
+                                    : "—"}
+                                </td>
+                                <td
+                                  data-label={cat.inspector.leadTimeHeader}
+                                  className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                >
+                                  {link.leadTimeDays !== null && link.leadTimeDays !== undefined
+                                    ? formatMessage(cat.inspector.leadDaysValue, {
+                                        days: link.leadTimeDays,
+                                      })
+                                    : "—"}
+                                </td>
+                                <td data-label={cat.inspector.preferredHeader}>
+                                  {link.isPreferred ? (
+                                    <StatusBadge
+                                      status="ACTIVE"
+                                      label={cat.inspector.preferredLabel}
+                                    />
+                                  ) : (
+                                    <span className="text-xs text-[var(--text-muted)]">
+                                      {cat.inspector.noLabel}
+                                    </span>
+                                  )}
+                                </td>
+                                {canWriteSuppliers ? (
+                                  <td
+                                    data-label={t.table.actions}
+                                    className="whitespace-nowrap text-end"
+                                  >
+                                    <div className="inline-flex items-center gap-1">
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="outline"
+                                        disabled={togglePreferredSupplierMutation.isPending}
+                                        onClick={() =>
+                                          togglePreferredSupplierMutation.mutate({
+                                            supplierId: link.supplierId,
+                                            productId: link.productId,
+                                            nextPreferred: !link.isPreferred,
+                                          })
+                                        }
+                                        title={cat.inspector.togglePreferredTitle}
+                                        aria-label={cat.inspector.togglePreferredTitle}
+                                      >
+                                        <Star className="size-3" aria-hidden="true" />
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="ghost"
+                                        disabled={unlinkProductSupplierMutation.isPending}
+                                        onClick={() =>
+                                          unlinkProductSupplierMutation.mutate({
+                                            supplierId: link.supplierId,
+                                            productId: link.productId,
+                                          })
+                                        }
+                                        title={cat.inspector.unlinkSupplierTitle}
+                                        aria-label={cat.inspector.unlinkSupplierTitle}
+                                      >
+                                        <Trash2 className="size-3" aria-hidden="true" />
+                                      </Button>
+                                    </div>
+                                  </td>
+                                ) : null}
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </ResponsiveTableWrapper>
+
+                    {canWriteSuppliers ? (
+                      <form
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          linkProductSupplierMutation.mutate();
+                        }}
+                        className="erp-surface-subtle grid gap-2 rounded-[var(--radius-md)] px-3 py-2 sm:grid-cols-2"
                       >
-                        <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
-                        {t.actions.remove}
-                      </Button>
+                        <div className="min-w-0 space-y-0.5 sm:col-span-2">
+                          <Label htmlFor="link-sup-id">{cat.inspector.linkSupplierLabel}</Label>
+                          <Select
+                            id="link-sup-id"
+                            value={linkSupplierId}
+                            onChange={(event) => setLinkSupplierId(event.target.value)}
+                            required
+                          >
+                            <option value="">{cat.inspector.selectSupplierOption}</option>
+                            {(catalogSuppliersQuery.data ?? []).map((sup) => (
+                              <option key={sup.id} value={sup.id}>
+                                {sup.code} — {sup.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                        <div className="space-y-0.5">
+                          <Label htmlFor="link-sup-sku">{cat.inspector.vendorSkuLabel}</Label>
+                          <Input
+                            id="link-sup-sku"
+                            value={linkSupplierCode}
+                            onChange={(event) => setLinkSupplierCode(event.target.value)}
+                            placeholder="YEW-SKU-01"
+                          />
+                        </div>
+                        <div className="space-y-0.5">
+                          <Label htmlFor="link-sup-price">{cat.inspector.lastCostLabel}</Label>
+                          <Input
+                            id="link-sup-price"
+                            value={linkLastPurchasePrice}
+                            onChange={(event) => setLinkLastPurchasePrice(event.target.value)}
+                            placeholder="500.0000"
+                            className="font-mono tabular-nums"
+                          />
+                        </div>
+                        <div className="space-y-0.5">
+                          <Label htmlFor="link-sup-lead">{cat.inspector.leadTimeLabel}</Label>
+                          <Input
+                            id="link-sup-lead"
+                            value={linkLeadTimeDays}
+                            onChange={(event) => setLinkLeadTimeDays(event.target.value)}
+                            placeholder="3"
+                            className="font-mono tabular-nums"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2 pt-1 pb-1 sm:pt-4">
+                          <Checkbox
+                            id="link-sup-preferred"
+                            checked={linkIsPreferred}
+                            onChange={(event) => setLinkIsPreferred(event.target.checked)}
+                          />
+                          <Label htmlFor="link-sup-preferred">
+                            {cat.inspector.setPreferredLabel}
+                          </Label>
+                        </div>
+                        <div className="flex justify-end sm:col-span-2">
+                          <Button
+                            type="submit"
+                            size="sm"
+                            disabled={linkProductSupplierMutation.isPending}
+                          >
+                            {linkProductSupplierMutation.isPending
+                              ? cat.inspector.linkingButton
+                              : cat.inspector.linkSupplierLabel}
+                          </Button>
+                        </div>
+                      </form>
                     ) : null}
                   </div>
                 ) : null}
               </div>
-
-              {productDetailQuery.data.attachment ? (
-                <p className="text-xs break-words text-[var(--text-secondary)]">
-                  <span className="font-mono font-medium text-[var(--text-primary)]">
-                    {productDetailQuery.data.attachment.filename}
-                  </span>{" "}
-                  · {productDetailQuery.data.attachment.mimeType} ·{" "}
-                  {(productDetailQuery.data.attachment.byteSize / 1024).toFixed(1)} KB
-                </p>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)]">{cat.inspector.noAttachment}</p>
-              )}
-
-              {canWrite ? (
-                <div className="space-y-1 pt-1">
-                  <Label htmlFor="detail-prod-attachment">
-                    {productDetailQuery.data.attachment
-                      ? cat.inspector.replaceAttachment
-                      : cat.inspector.uploadAttachment}
-                  </Label>
-                  <Input
-                    id="detail-prod-attachment"
-                    type="file"
-                    accept="image/*,application/pdf"
-                    disabled={
-                      isUploadingProductAttachment || updateProductAttachmentMutation.isPending
-                    }
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) {
-                        void handleUploadForExistingProduct(file);
-                      }
-                    }}
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            <div className="space-y-2.5">
-              <h3
-                id="conversions-heading"
-                className="text-sm font-semibold text-[var(--text-primary)]"
-              >
-                {cat.inspector.conversionsTitle}
-              </h3>
-              <ResponsiveTableWrapper headingId="conversions-heading" mode="stack" flush>
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th>{t.table.unit}</th>
-                      <th>{cat.inspector.factorToBase}</th>
-                      <th>{cat.inspector.optionalUnitPrice}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {productDetailQuery.data.unitConversions.length === 0 ? (
-                      <tr>
-                        <td colSpan={3} className="text-[var(--text-secondary)]">
-                          {cat.inspector.noConversions}
-                        </td>
-                      </tr>
-                    ) : (
-                      productDetailQuery.data.unitConversions.map((conv) => (
-                        <tr key={conv.id}>
-                          <td data-label={t.table.unit} data-stack-primary>
-                            {conv.unitCode} — {conv.unitName}
-                          </td>
-                          <td
-                            data-label={cat.inspector.factorToBase}
-                            className="font-mono whitespace-nowrap tabular-nums"
-                          >
-                            {formatConversionFactorDisplay(conv.factorToBase)}{" "}
-                            {productDetailQuery.data.baseUnitCode}
-                          </td>
-                          <td
-                            data-label={cat.inspector.optionalUnitPrice}
-                            className="font-mono whitespace-nowrap tabular-nums"
-                          >
-                            {conv.defaultUnitPrice
-                              ? formatMoneyDisplay(conv.defaultUnitPrice, currencyScale, currency)
-                              : cat.inspector.derivedFromBase}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
-
-              {canWrite ? (
-                <form
-                  onSubmit={handleSaveConversion}
-                  className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <Label htmlFor="conv-unit">{cat.inspector.alternateUnitLabel}</Label>
-                    <Select
-                      id="conv-unit"
-                      value={convUnitId}
-                      onChange={(event) => setConvUnitId(event.target.value)}
-                      required
-                    >
-                      <option value="">{cat.inspector.selectUnitOption}</option>
-                      {units
-                        .filter((u) => u.id !== productDetailQuery.data.baseUnitId)
-                        .map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.code} — {u.name}
-                          </option>
-                        ))}
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="conv-factor">
-                      {formatMessage(cat.inspector.factorInputLabel, {
-                        baseUnitCode: productDetailQuery.data.baseUnitCode,
-                      })}
-                    </Label>
-                    <Input
-                      id="conv-factor"
-                      value={convFactor}
-                      onChange={(event) => setConvFactor(event.target.value)}
-                      placeholder={cat.inspector.factorPlaceholder}
-                      className="font-mono tabular-nums"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="conv-price">{cat.inspector.unitPriceOptionalLabel}</Label>
-                    <Input
-                      id="conv-price"
-                      value={convPrice}
-                      onChange={(event) => setConvPrice(event.target.value)}
-                      placeholder="72000"
-                      className="font-mono tabular-nums"
-                    />
-                  </div>
-
-                  <div className="flex justify-end sm:col-span-3">
-                    <Button type="submit" disabled={saveConversionMutation.isPending}>
-                      {saveConversionMutation.isPending
-                        ? cat.inspector.savingConversion
-                        : cat.inspector.saveConversionButton}
-                    </Button>
-                  </div>
-                </form>
-              ) : null}
-            </div>
-
-            {/* Linked Suppliers (M:N) */}
-            {canReadSuppliers ? (
-              <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
-                <h3
-                  id="product-suppliers-heading"
-                  className="text-sm font-semibold text-[var(--text-primary)]"
-                >
-                  {cat.inspector.linkedSuppliersTitle}
-                </h3>
-
-                <ResponsiveTableWrapper headingId="product-suppliers-heading" mode="stack" flush>
-                  <table className="responsive-table">
-                    <thead>
-                      <tr>
-                        <th>{t.table.supplier}</th>
-                        <th>{cat.inspector.vendorSku}</th>
-                        <th className="text-right">{cat.inspector.lastCost}</th>
-                        <th className="text-right">{cat.inspector.leadTimeHeader}</th>
-                        <th>{cat.inspector.preferredHeader}</th>
-                        {canWriteSuppliers ? <th className="text-end">{t.table.actions}</th> : null}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(productSuppliersQuery.data ?? []).length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={canWriteSuppliers ? 6 : 5}
-                            className="text-[var(--text-secondary)]"
-                          >
-                            {cat.inspector.noSuppliers}
-                          </td>
-                        </tr>
-                      ) : (
-                        (productSuppliersQuery.data ?? []).map((link) => (
-                          <tr key={link.id}>
-                            <td data-label={t.table.supplier} data-stack-primary>
-                              <span className="font-mono text-xs font-semibold">
-                                {link.supplierCode}
-                              </span>{" "}
-                              — {link.supplierName}
-                            </td>
-                            <td data-label={cat.inspector.vendorSku} className="font-mono text-xs">
-                              {link.supplierProductCode ?? "—"}
-                            </td>
-                            <td
-                              data-label={cat.inspector.lastCost}
-                              className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
-                            >
-                              {link.lastPurchasePrice
-                                ? formatMoneyDisplay(link.lastPurchasePrice, 4, currency)
-                                : "—"}
-                            </td>
-                            <td
-                              data-label={cat.inspector.leadTimeHeader}
-                              className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
-                            >
-                              {link.leadTimeDays !== null && link.leadTimeDays !== undefined
-                                ? formatMessage(cat.inspector.leadDaysValue, {
-                                    days: link.leadTimeDays,
-                                  })
-                                : "—"}
-                            </td>
-                            <td data-label={cat.inspector.preferredHeader}>
-                              {link.isPreferred ? (
-                                <StatusBadge status="ACTIVE" label={cat.inspector.preferredLabel} />
-                              ) : (
-                                <span className="text-xs text-[var(--text-muted)]">
-                                  {cat.inspector.noLabel}
-                                </span>
-                              )}
-                            </td>
-                            {canWriteSuppliers ? (
-                              <td
-                                data-label={t.table.actions}
-                                className="whitespace-nowrap text-end"
-                              >
-                                <div className="inline-flex items-center gap-1">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={togglePreferredSupplierMutation.isPending}
-                                    onClick={() =>
-                                      togglePreferredSupplierMutation.mutate({
-                                        supplierId: link.supplierId,
-                                        productId: link.productId,
-                                        nextPreferred: !link.isPreferred,
-                                      })
-                                    }
-                                    title={cat.inspector.togglePreferredTitle}
-                                    aria-label={cat.inspector.togglePreferredTitle}
-                                  >
-                                    <Star className="size-3.5" aria-hidden="true" />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    disabled={unlinkProductSupplierMutation.isPending}
-                                    onClick={() =>
-                                      unlinkProductSupplierMutation.mutate({
-                                        supplierId: link.supplierId,
-                                        productId: link.productId,
-                                      })
-                                    }
-                                    title={cat.inspector.unlinkSupplierTitle}
-                                    aria-label={cat.inspector.unlinkSupplierTitle}
-                                  >
-                                    <Trash2 className="size-3.5" aria-hidden="true" />
-                                  </Button>
-                                </div>
-                              </td>
-                            ) : null}
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </ResponsiveTableWrapper>
-
-                {canWriteSuppliers ? (
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      linkProductSupplierMutation.mutate();
-                    }}
-                    className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2"
-                  >
-                    <div className="min-w-0 space-y-1 sm:col-span-2">
-                      <Label htmlFor="link-sup-id">{cat.inspector.linkSupplierLabel}</Label>
-                      <Select
-                        id="link-sup-id"
-                        value={linkSupplierId}
-                        onChange={(event) => setLinkSupplierId(event.target.value)}
-                        required
-                      >
-                        <option value="">{cat.inspector.selectSupplierOption}</option>
-                        {(catalogSuppliersQuery.data ?? []).map((sup) => (
-                          <option key={sup.id} value={sup.id}>
-                            {sup.code} — {sup.name}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="link-sup-sku">{cat.inspector.vendorSkuLabel}</Label>
-                      <Input
-                        id="link-sup-sku"
-                        value={linkSupplierCode}
-                        onChange={(event) => setLinkSupplierCode(event.target.value)}
-                        placeholder="YEW-SKU-01"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="link-sup-price">{cat.inspector.lastCostLabel}</Label>
-                      <Input
-                        id="link-sup-price"
-                        value={linkLastPurchasePrice}
-                        onChange={(event) => setLinkLastPurchasePrice(event.target.value)}
-                        placeholder="500.0000"
-                        className="font-mono tabular-nums"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="link-sup-lead">{cat.inspector.leadTimeLabel}</Label>
-                      <Input
-                        id="link-sup-lead"
-                        value={linkLeadTimeDays}
-                        onChange={(event) => setLinkLeadTimeDays(event.target.value)}
-                        placeholder="3"
-                        className="font-mono tabular-nums"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 pt-1 pb-2 sm:pt-5">
-                      <Checkbox
-                        id="link-sup-preferred"
-                        checked={linkIsPreferred}
-                        onChange={(event) => setLinkIsPreferred(event.target.checked)}
-                      />
-                      <Label htmlFor="link-sup-preferred">{cat.inspector.setPreferredLabel}</Label>
-                    </div>
-                    <div className="flex justify-end sm:col-span-2">
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={linkProductSupplierMutation.isPending}
-                      >
-                        {linkProductSupplierMutation.isPending
-                          ? cat.inspector.linkingButton
-                          : cat.inspector.linkSupplierLabel}
-                      </Button>
-                    </div>
-                  </form>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+            );
+          })()
         ) : (
           <TableSkeleton rows={3} columns={3} label={t.actions.loading} />
         )}
@@ -2346,11 +2708,8 @@ export default function CatalogPage() {
               }),
               variant: "info",
             });
-          } else if (scannerTarget === "edit" && selectedProductId) {
-            setBarcodeDraftState({
-              productId: selectedProductId,
-              value: scannedCode,
-            });
+          } else if (scannerTarget === "edit" && productDetailQuery.data) {
+            patchProductEditDraft(productDetailQuery.data, { barcode: scannedCode });
             pushToast({
               title: formatMessage(cat.messages.scannedBarcodeForSave, {
                 barcode: scannedCode,

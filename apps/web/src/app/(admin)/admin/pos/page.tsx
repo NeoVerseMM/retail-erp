@@ -14,10 +14,8 @@ import {
 import type { components } from "@retail-erp/api-client";
 import {
   AlertTriangle,
-  ArchiveRestore,
   ArrowLeftRight,
   Banknote,
-  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -25,7 +23,6 @@ import {
   CreditCard,
   KeyRound,
   Minus,
-  PauseCircle,
   Plus,
   ScanBarcode,
   ShoppingCart,
@@ -45,7 +42,7 @@ import {
 import { EmptyState, StatusBadge } from "@/components/erp-ui";
 import { BarcodeScannerModal, type BarcodeScanOutcome } from "@/components/barcode-scanner-modal";
 import { InvoicePrintDialog } from "@/components/invoice-print-dialog";
-import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
+import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -55,7 +52,6 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { PosCartSheet } from "@/components/ui/pos-cart-sheet";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
 import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
 import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
@@ -172,7 +168,6 @@ export default function PosPage() {
   const canReadCustomers = hasPermission("customers.read");
   const canReadProducts = hasPermission("products.read");
   const canReadInventory = hasPermission("inventory.read");
-  const canReadSales = hasPermission("sales.read");
 
   const posPinActive = isPosPinSession(session);
   const boundTerminal = useSyncExternalStore(
@@ -198,11 +193,11 @@ export default function PosPage() {
   const workspaceRef = useRef<HTMLDivElement>(null);
   const backToCartRef = useRef<HTMLButtonElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
+  const tenderAutoFilledRef = useRef(false);
 
   const [branchId, setBranchId] = useState("");
   const [customerId, setCustomerId] = useState("");
   const [pickedCustomer, setPickedCustomer] = useState<PosCustomerItem | null>(null);
-  const [activeSaleId, setActiveSaleId] = useState<string | null>(null);
   const [catalogSearch, setCatalogSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
   const [extraProductsById, setExtraProductsById] = useState<Record<string, ProductLookupItem>>({});
@@ -210,7 +205,6 @@ export default function PosPage() {
     readonly code: string;
     readonly matches: readonly ProductLookupItem[];
   } | null>(null);
-  const [parkedDrawerOpen, setParkedDrawerOpen] = useState(false);
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [mobileSheetTab, setMobileSheetTab] = useState<"cart" | "pay">("cart");
   const [expandedTenderRefs, setExpandedTenderRefs] = useState<Record<string, boolean>>({});
@@ -344,20 +338,6 @@ export default function PosPage() {
         throw new Error(extractApiErrorMessage(error, "Failed to load units."));
       }
       return data;
-    },
-  });
-
-  const parkedSalesQuery = useQuery({
-    queryKey: ["parked-sales"],
-    enabled: canCreateSale && canReadSales,
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/sales", {
-        params: { query: { page: 1, limit: 20, sortOrder: "desc", status: "DRAFT" } },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Failed to load parked sales."));
-      }
-      return data.data;
     },
   });
 
@@ -609,11 +589,10 @@ export default function PosPage() {
       JSON.stringify({
         branchId: effectiveBranchId,
         customerId: effectiveCustomerId,
-        saleId: activeSaleId,
         invoiceDiscount: normalizedDiscount,
         items: normalizedLines,
       }),
-    [activeSaleId, effectiveBranchId, effectiveCustomerId, normalizedDiscount, normalizedLines],
+    [effectiveBranchId, effectiveCustomerId, normalizedDiscount, normalizedLines],
   );
 
   // Debounced server-side calculation preview whenever cashier adjusts explicit cart lines.
@@ -636,7 +615,6 @@ export default function PosPage() {
         body: {
           branchId: effectiveBranchId,
           customerId: effectiveCustomerId,
-          saleId: activeSaleId,
           invoiceDiscount: normalizedDiscount,
           items: normalizedLines,
         },
@@ -651,6 +629,12 @@ export default function PosPage() {
           setOverrideToken((prev) =>
             overrideHash && data.cartPayloadHash !== overrideHash ? null : prev,
           );
+          setTenders((prev) => {
+            if (prev.length === 1 && tenderAutoFilledRef.current) {
+              return [{ ...prev[0]!, amount: data.grandTotal }];
+            }
+            return prev;
+          });
         })
         .finally(() => {
           if (seq === autoCalcSeqRef.current) {
@@ -663,7 +647,6 @@ export default function PosPage() {
       window.clearTimeout(timerId);
     };
   }, [
-    activeSaleId,
     calculationInputKey,
     canCreateSale,
     effectiveBranchId,
@@ -718,49 +701,6 @@ export default function PosPage() {
     };
   }, [isTwoPane]);
 
-  const calculateMutation = useMutation({
-    mutationFn: async () => {
-      if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
-        throw new Error("Branch, customer, and at least one product line are required.");
-      }
-      for (const line of normalizedLines) {
-        if (!isValidQuantityInput(line.quantity)) {
-          throw new Error("Cart line quantities may contain at most 4 decimal places.");
-        }
-      }
-      const sentKey = calculationInputKey;
-      const { data, error } = await apiClient.POST("/api/v1/sales/calculate", {
-        body: {
-          branchId: effectiveBranchId,
-          customerId: effectiveCustomerId,
-          saleId: activeSaleId,
-          invoiceDiscount: normalizedDiscount,
-          items: normalizedLines,
-        },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to calculate cart preview."));
-      }
-      return { data, sentKey };
-    },
-    onSuccess: ({ data, sentKey }) => {
-      setPreview(data);
-      setCalculatedInputKey(sentKey);
-      if (overrideHash && data.cartPayloadHash !== overrideHash) {
-        setOverrideToken(null);
-        setOverrideHash(null);
-        setOverrideApprovedBy(null);
-      }
-      setFeedbackError(null);
-      if (tenders.length === 1 && !tenders[0]!.amount.trim() && data.customerIsWalkIn) {
-        setTenders([{ ...tenders[0]!, amount: data.grandTotal }]);
-      }
-    },
-    onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : "Unable to calculate preview.");
-    },
-  });
-
   const overrideMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
@@ -780,7 +720,6 @@ export default function PosPage() {
         body: {
           branchId: effectiveBranchId,
           customerId: effectiveCustomerId,
-          saleId: activeSaleId,
           invoiceDiscount: normalizedDiscount,
           items: normalizedLines,
           reason: overrideReason.trim(),
@@ -823,86 +762,6 @@ export default function PosPage() {
     },
   });
 
-  const parkSaleMutation = useMutation({
-    mutationFn: async () => {
-      if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
-        throw new Error("Branch, customer, and cart items are required to park a sale.");
-      }
-      if (activeSaleId) {
-        const { data, error } = await apiClient.PATCH("/api/v1/sales/{id}", {
-          params: { path: { id: activeSaleId } },
-          body: {
-            customerId: effectiveCustomerId,
-            invoiceDiscount: normalizedDiscount,
-            notes: saleNotes.trim() || null,
-            items: normalizedLines,
-          },
-        });
-        if (error || !data) {
-          throw new Error(extractApiErrorMessage(error, "Unable to update parked cart."));
-        }
-        return data;
-      }
-
-      const { data, error } = await apiClient.POST("/api/v1/sales", {
-        body: {
-          branchId: effectiveBranchId,
-          customerId: effectiveCustomerId,
-          channel: "POS",
-          invoiceDiscount: normalizedDiscount,
-          notes: saleNotes.trim() || null,
-          items: normalizedLines,
-        },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to park draft sale."));
-      }
-      return data;
-    },
-    onSuccess: (saved) => {
-      setActiveSaleId(saved.id);
-      setFeedbackError(null);
-      const message = formatMessage(t.modules.pos.parkedSaleSuccess, {
-        saleNumber: saved.saleNumber,
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "info" });
-      void queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to park sale.");
-    },
-  });
-
-  const voidParkedSaleMutation = useMutation({
-    mutationFn: async (saleId: string) => {
-      const { data, error } = await apiClient.POST("/api/v1/sales/{id}/void", {
-        params: { path: { id: saleId } },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Unable to discard parked sale."));
-      }
-      return data;
-    },
-    onSuccess: (voided) => {
-      if (activeSaleId === voided.id) {
-        setActiveSaleId(null);
-      }
-      setFeedbackError(null);
-      const message = formatMessage(t.modules.pos.discardedParkedSuccess, {
-        saleNumber: voided.saleNumber,
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "info" });
-      void queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : "Unable to discard parked sale.");
-    },
-  });
-
   const checkoutMutation = useMutation({
     mutationFn: async (creditLimitApprovalToken?: string) => {
       if (!effectiveBranchId || !effectiveCustomerId || normalizedLines.length === 0) {
@@ -935,7 +794,6 @@ export default function PosPage() {
       const checkoutSignature = JSON.stringify({
         branchId: effectiveBranchId,
         customerId: effectiveCustomerId,
-        saleId: activeSaleId,
         invoiceDiscount: normalizedDiscount,
         notes: saleNotes.trim() || null,
         discountOverrideToken: overrideToken,
@@ -956,7 +814,6 @@ export default function PosPage() {
         body: {
           branchId: effectiveBranchId,
           customerId: effectiveCustomerId,
-          saleId: activeSaleId,
           channel: "POS",
           invoiceDiscount: normalizedDiscount,
           notes: saleNotes.trim() || null,
@@ -993,7 +850,6 @@ export default function PosPage() {
 
       setPrintInvoiceId(res.invoice.id);
 
-      void queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.invalidateQueries({ queryKey: ["payments"] });
       void queryClient.invalidateQueries({ queryKey: ["receipts"] });
@@ -1029,7 +885,7 @@ export default function PosPage() {
 
   function resetCartState(): void {
     checkoutIdempotencyRef.current = null;
-    setActiveSaleId(null);
+    tenderAutoFilledRef.current = false;
     setOverrideToken(null);
     setOverrideHash(null);
     setOverrideApprovedBy(null);
@@ -1278,39 +1134,6 @@ export default function PosPage() {
     },
   });
 
-  function handleLoadParkedSale(sale: NonNullable<typeof parkedSalesQuery.data>[number]): void {
-    checkoutIdempotencyRef.current = null;
-    setActiveSaleId(sale.id);
-    setBranchId(sale.branchId);
-    setCustomerId(sale.customerId);
-    setDiscountType(sale.discountType ?? "");
-    setDiscountValue(sale.discountValue ?? "");
-    setDiscountReason(sale.discountReason ?? "");
-    setSaleNotes(sale.notes ?? "");
-    setCartLines(
-      sale.items.map((item) => ({
-        key: item.id,
-        productId: item.productId,
-        unitId: item.unitId,
-        quantity: item.quantity,
-        actualUnitPrice: item.actualUnitPrice,
-      })),
-    );
-    setPreview(null);
-    setCalculatedInputKey(null);
-    setExpandedTenderRefs({});
-    setMobileSheetTab("cart");
-    setParkedDrawerOpen(false);
-    if (!isTwoPane) {
-      setCartSheetOpen(true);
-    }
-    const message = formatMessage(t.modules.pos.loadedParkedSuccess, {
-      saleNumber: sale.saleNumber,
-    });
-    setFeedbackSuccess(message);
-    pushToast({ title: message, variant: "info" });
-  }
-
   function handleCheckoutSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
@@ -1322,7 +1145,6 @@ export default function PosPage() {
     return <PermissionDeniedAlert permission="sales.create" />;
   }
 
-  const parkedSales = parkedSalesQuery.data ?? [];
   const shopProfile = shopProfileQuery.data;
   const quantityScale =
     shopProfile &&
@@ -1351,7 +1173,7 @@ export default function PosPage() {
     itemCount: normalizedLines.length,
     hasPreview: effectivePreview !== null,
     isFresh: isTotalsFresh,
-    isCalculating: calculateMutation.isPending || isAutoCalculating,
+    isCalculating: isAutoCalculating,
   });
 
   const settlementSummary = computeTenderSettlement(
@@ -1379,6 +1201,7 @@ export default function PosPage() {
     const alreadyCovered = otherAmounts.length > 0 ? sumMoney(otherAmounts, currencyScale) : "0";
     const remaining = subtractMoney(effectivePreview.grandTotal, alreadyCovered, currencyScale);
     const fillAmount = compareDecimal(remaining, "0") > 0 ? remaining : effectivePreview.grandTotal;
+    tenderAutoFilledRef.current = tenders.length === 1;
     setTenders((prev) =>
       prev.map((row) => (row.key === rowKey ? { ...row, amount: fillAmount } : row)),
     );
@@ -1395,6 +1218,15 @@ export default function PosPage() {
   );
 
   const goToPayStep = () => {
+    if (
+      tenders.length === 1 &&
+      (tenderAutoFilledRef.current || !tenders[0]!.amount.trim()) &&
+      effectivePreview &&
+      compareDecimal(effectivePreview.grandTotal, "0") > 0
+    ) {
+      tenderAutoFilledRef.current = true;
+      setTenders([{ ...tenders[0]!, amount: effectivePreview.grandTotal }]);
+    }
     setMobileSheetTab("pay");
     window.requestAnimationFrame(() => backToCartRef.current?.focus());
   };
@@ -1458,38 +1290,29 @@ export default function PosPage() {
         {/* Zone A — Register Header: step controls in 2-step desktop/tablet/mobile flow */}
         <div
           className={`flex shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5 ${
-            mobileSheetTab === "cart" && !isTwoPane && !activeSaleId
-              ? "justify-end"
-              : "justify-between"
+            mobileSheetTab === "cart" && !isTwoPane ? "justify-end" : "justify-between"
           }`}
         >
           {mobileSheetTab === "cart" ? (
             <>
-              {isTwoPane || activeSaleId ? (
+              {isTwoPane ? (
                 <div className="flex min-w-0 items-center gap-2">
-                  {isTwoPane ? (
-                    <>
-                      <h2 className="truncate text-sm font-semibold whitespace-nowrap text-[var(--text-primary)]">
-                        {t.pos.activeCart}
-                      </h2>
-                      <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
-                        {cartItemCountLabel}
-                      </span>
-                    </>
-                  ) : null}
-                  {activeSaleId ? (
-                    <StatusBadge status="PARKED" label={localizeStatus("PARKED")} />
-                  ) : null}
+                  <h2 className="truncate text-sm font-semibold whitespace-nowrap text-[var(--text-primary)]">
+                    {t.pos.activeCart}
+                  </h2>
+                  <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+                    {cartItemCountLabel}
+                  </span>
                 </div>
               ) : null}
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1">
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   aria-label={t.actions.clearCart}
                   title={t.actions.clearCart}
-                  className="h-8 shrink-0 gap-1 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--status-danger-fg)]"
+                  className="h-7 shrink-0 gap-1 px-2 text-[11px] text-[var(--text-secondary)] hover:text-[var(--status-danger-fg)]"
                   onClick={() => {
                     resetCartState();
                     setDiscountOpen(false);
@@ -1505,10 +1328,10 @@ export default function PosPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   aria-label={t.actions.addLine}
                   title={t.actions.addLine}
-                  className="h-8 max-w-full shrink-0 gap-1 px-2.5 text-xs"
+                  className="h-7 max-w-full shrink-0 gap-1 px-2 text-[11px]"
                   onClick={() => {
                     lineCounterRef.current += 1;
                     const addedKey = `pos-line-${lineCounterRef.current}`;
@@ -1586,31 +1409,20 @@ export default function PosPage() {
               <div
                 key={row.key}
                 data-testid={`pos-cart-line-${index}`}
-                className="min-w-0 scroll-my-1 px-2.5 py-1.5"
+                className="min-w-0 scroll-my-1 px-2.5 py-1"
               >
                 {isSelected && prod && bilingual ? (
                   <>
-                    {/* Row 1: Primary Name + SKU/Secondary Caption + Line Total + Remove */}
+                    {/* Row 1: Product Name + Line Total + Remove */}
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <div className="min-w-0 flex-1">
-                        <p
-                          title={bilingual.combined}
-                          className="truncate text-xs leading-tight font-semibold text-[var(--text-primary)]"
-                        >
-                          {bilingual.primary}
-                        </p>
-                        <p
-                          title={
-                            bilingual.secondary ? `${prod.sku} · ${bilingual.secondary}` : prod.sku
-                          }
-                          className="font-myanmar truncate text-[11px] leading-tight text-[var(--text-muted)]"
-                        >
-                          <span className="font-mono">{prod.sku}</span>
-                          {bilingual.secondary ? ` · ${bilingual.secondary}` : ""}
-                        </p>
-                      </div>
+                      <p
+                        title={`${prod.sku} — ${bilingual.combined}`}
+                        className="min-w-0 flex-1 truncate text-xs leading-tight font-semibold text-[var(--text-primary)]"
+                      >
+                        {bilingual.primary}
+                      </p>
                       {matchedPreviewLine ? (
-                        <span className="shrink-0 font-mono text-xs font-bold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
+                        <span className="shrink-0 font-mono text-xs font-semibold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
                           {formatMoneyDisplay(
                             matchedPreviewLine.lineTotal,
                             currencyScale,
@@ -1629,22 +1441,22 @@ export default function PosPage() {
                           onClick={() =>
                             setCartLines((prev) => prev.filter((item) => item.key !== row.key))
                           }
-                          className="size-6 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                          className="size-5 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                         >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
+                          <Trash2 className="size-3" aria-hidden="true" />
                         </Button>
                       ) : null}
                     </div>
 
-                    {/* Row 2: Unit Select + Selling Price + Discount Pill + Tactile Qty Stepper */}
+                    {/* Row 2: Unit Select + Selling Price + Discount Pill + Compact Qty Stepper */}
                     <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-1">
                       <div className="flex min-w-0 basis-full items-center gap-1 @[300px]/cart-body:basis-auto @[300px]/cart-body:flex-1">
                         <Select
                           id={`pos-unit-${row.key}`}
                           aria-label={`${t.pos.unitLabel} #${index + 1}`}
                           value={effectiveUnitId}
-                          containerClassName="min-w-[4.75rem] flex-1 max-w-[6.25rem]"
-                          className="h-7 min-h-7 py-0 text-xs font-medium"
+                          containerClassName="min-w-[4.25rem] flex-1 max-w-[5.75rem]"
+                          className="h-6 min-h-6 py-0 text-[11px] font-medium"
                           onChange={(event) => {
                             const nextUnitId = event.target.value;
                             const nextPrice = resolveProductUnitPrice(
@@ -1677,12 +1489,12 @@ export default function PosPage() {
                             updateCartLine(row.key, { actualUnitPrice: event.target.value })
                           }
                           placeholder={catalogPriceForUnit || "0"}
-                          className="h-7 min-h-7 w-20 shrink-0 px-1.5 text-right font-mono text-xs tabular-nums"
+                          className="h-6 min-h-6 w-[4.75rem] shrink-0 px-1.5 text-right font-mono text-[11px] tabular-nums"
                         />
                         {negotiatedPct ? (
                           <span
                             title={`${t.pos.catalogPriceLabel}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
-                            className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-interactive)] tabular-nums"
+                            className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-1.5 py-0 text-[10px] font-semibold text-[var(--accent-interactive)] tabular-nums"
                           >
                             -{negotiatedPct}%
                           </span>
@@ -1697,7 +1509,7 @@ export default function PosPage() {
                           type="button"
                           variant="outline"
                           size="icon"
-                          className="erp-touch-primary size-7 shrink-0"
+                          className="erp-touch-primary size-6 shrink-0"
                           aria-label={formatMessage(t.modules.pos.decreaseQtyLabel, {
                             n: index + 1,
                           })}
@@ -1715,14 +1527,14 @@ export default function PosPage() {
                           onChange={(event) =>
                             updateCartLine(row.key, { quantity: event.target.value })
                           }
-                          className="h-7 min-h-7 w-10 px-1 text-center font-mono text-xs tabular-nums"
+                          className="h-6 min-h-6 w-9 px-1 text-center font-mono text-[11px] tabular-nums"
                           required
                         />
                         <Button
                           type="button"
                           variant="outline"
                           size="icon"
-                          className="erp-touch-primary size-7 shrink-0"
+                          className="erp-touch-primary size-6 shrink-0"
                           aria-label={formatMessage(t.modules.pos.increaseQtyLabel, {
                             n: index + 1,
                           })}
@@ -1875,71 +1687,91 @@ export default function PosPage() {
               ref={continueRef}
               data-testid="pos-continue-checkout"
               onClick={goToPayStep}
-              className="erp-touch-primary min-h-11 w-full rounded-[var(--radius-pill)] text-sm font-semibold"
+              className="erp-touch-primary min-h-9 w-full rounded-[var(--radius-pill)] text-[13px] font-semibold"
             >
               {t.pos.continueToCheckout}
             </Button>
           </div>
         ) : null}
 
-        {/* Zone C — Checkout Region: Payment Chips, Payment Lines, Discount/Notes Disclosure, Actions */}
+        {/* Zone C — Checkout Region: Payment Matrix, Tender Lines, Quick Cash, Settlement & Discount */}
         {mobileSheetTab === "pay" ? (
           <div
             data-testid="pos-checkout-region"
             role="region"
             aria-label={t.pos.inspectorTitle}
-            className="pos-register-checkout pos-register-checkout--fill min-w-0 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
+            className="pos-register-checkout pos-register-checkout--fill min-w-0 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2"
           >
-            {/* 1. Quick Payment Chips + Add Tender */}
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
+            {/* 1. Payment Method Header + Uniform 2x3 Method Matrix */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-medium text-[var(--text-muted)]">
+                  {t.modules.pos.paymentMethodHeading}
+                </span>
+                <Button
+                  type="button"
+                  variant="tertiary"
+                  size="xs"
+                  aria-label={t.actions.addTender}
+                  title={t.actions.addTender}
+                  className="h-6 gap-1 px-1.5 text-[11px]"
+                  onClick={() => {
+                    tenderAutoFilledRef.current = false;
+                    tenderCounterRef.current += 1;
+                    const nextKey = `tender-${tenderCounterRef.current}`;
+                    setTenders((prev) => [
+                      ...prev,
+                      {
+                        key: nextKey,
+                        paymentMethod: "BANK_TRANSFER",
+                        amount: "",
+                        referenceNo: "",
+                      },
+                    ]);
+                    setActiveTenderKey(nextKey);
+                  }}
+                >
+                  <CreditCard className="size-3 shrink-0" aria-hidden="true" />
+                  <span>+ {t.modules.pos.splitPaymentShort}</span>
+                </Button>
+              </div>
+
               <div
                 role="group"
                 aria-label={t.pos.quickPayLabel}
                 data-testid="pos-payment-method-chips"
-                className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:gap-1"
+                className="flex flex-wrap gap-1"
               >
-                {(["CASH", "MMQR", "KPAY", "BANK_TRANSFER", "CARD", "CREDIT_NOTE"] as const).map(
-                  (method) => {
-                    const active = activeTargetMethod === method;
-                    return (
-                      <button
-                        key={method}
-                        type="button"
-                        data-testid={`pos-chip-${method}`}
-                        aria-pressed={active}
-                        onClick={() => handleSelectQuickPayChip(method)}
-                        className="erp-chip min-h-[38px] justify-center text-xs leading-snug sm:min-h-[28px] sm:justify-start sm:px-2.5 sm:py-0.5 sm:text-[11px]"
-                      >
-                        {t.pos.quickPayChips[method]}
-                      </button>
-                    );
-                  },
-                )}
+                {(posLoyaltyQuery.data?.programActive
+                  ? ([
+                      "CASH",
+                      "MMQR",
+                      "KPAY",
+                      "BANK_TRANSFER",
+                      "CARD",
+                      "CREDIT_NOTE",
+                      "LOYALTY",
+                    ] as const)
+                  : (["CASH", "MMQR", "KPAY", "BANK_TRANSFER", "CARD", "CREDIT_NOTE"] as const)
+                ).map((method) => {
+                  const active = activeTargetMethod === method;
+                  const chipLabel =
+                    method === "LOYALTY" ? localizeStatus("LOYALTY") : t.pos.quickPayChips[method];
+                  return (
+                    <button
+                      key={method}
+                      type="button"
+                      data-testid={`pos-chip-${method}`}
+                      aria-pressed={active}
+                      title={chipLabel}
+                      onClick={() => handleSelectQuickPayChip(method)}
+                      className="erp-chip min-h-7 justify-center px-2 py-0.5 text-[11px] leading-snug whitespace-nowrap"
+                    >
+                      {chipLabel}
+                    </button>
+                  );
+                })}
               </div>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-[11px]"
-                onClick={() => {
-                  tenderCounterRef.current += 1;
-                  const nextKey = `tender-${tenderCounterRef.current}`;
-                  setTenders((prev) => [
-                    ...prev,
-                    {
-                      key: nextKey,
-                      paymentMethod: "BANK_TRANSFER",
-                      amount: "",
-                      referenceNo: "",
-                    },
-                  ]);
-                  setActiveTenderKey(nextKey);
-                }}
-              >
-                <CreditCard className="mr-1 size-3 shrink-0" aria-hidden="true" />+{" "}
-                {t.actions.addTender}
-              </Button>
             </div>
 
             {hasWalletTender && (shopProfile?.kbzPayPhone || shopProfile?.wavePayPhone) ? (
@@ -1951,7 +1783,7 @@ export default function PosPage() {
                   <Smartphone className="size-3 shrink-0" aria-hidden="true" />
                   <span>{t.pos.walletReceiverTitle}</span>
                 </p>
-                <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 font-mono font-medium">
+                <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono font-medium">
                   {shopProfile.kbzPayPhone ? (
                     <span>
                       KBZPay: {shopProfile.kbzPayPhone}
@@ -1968,7 +1800,7 @@ export default function PosPage() {
               </div>
             ) : null}
 
-            {/* 2. Payment Lines */}
+            {/* 2. Compact Payment Tender Line(s) */}
             <div className="space-y-1.5">
               {tenders.map((tender, idx) => {
                 const showTenderRef =
@@ -1979,114 +1811,115 @@ export default function PosPage() {
                   <div
                     key={tender.key}
                     onFocus={() => setActiveTenderKey(tender.key)}
-                    className="erp-surface-subtle space-y-1 rounded-[var(--radius-control-web)] p-1.5"
+                    className="space-y-1 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60 p-1.5"
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <div className="min-w-[7.5rem] flex-1 basis-28">
-                        <Label htmlFor={`tender-method-${tender.key}`} className="sr-only">
-                          {t.pos.tenderMethod} #{idx + 1}
-                        </Label>
-                        <Select
-                          id={`tender-method-${tender.key}`}
-                          aria-label={`${t.pos.tenderMethod} #${idx + 1}`}
-                          value={tender.paymentMethod}
-                          className="h-8 min-h-8"
-                          onChange={(event) => {
-                            setActiveTenderKey(tender.key);
-                            setTenders((prev) =>
-                              prev.map((row) =>
-                                row.key === tender.key
-                                  ? { ...row, paymentMethod: event.target.value as PayMethod }
-                                  : row,
-                              ),
-                            );
-                          }}
-                        >
-                          <option value="CASH">{localizeStatus("CASH")}</option>
-                          <option value="MMQR">{localizeStatus("MMQR")}</option>
-                          <option value="KPAY">{localizeStatus("KPAY")}</option>
-                          <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-                          <option value="CARD">{localizeStatus("CARD")}</option>
-                          <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>
-                          <option value="LOYALTY">{localizeStatus("LOYALTY")}</option>
-                          <option value="OTHER">{localizeStatus("OTHER")}</option>
-                        </Select>
-                      </div>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {tenders.length > 1 ? (
+                        <div className="w-[6.5rem] shrink-0">
+                          <Label htmlFor={`tender-method-${tender.key}`} className="sr-only">
+                            {t.pos.tenderMethod} #{idx + 1}
+                          </Label>
+                          <Select
+                            id={`tender-method-${tender.key}`}
+                            aria-label={`${t.pos.tenderMethod} #${idx + 1}`}
+                            value={tender.paymentMethod}
+                            className="h-7 min-h-7 py-0 text-[11px] font-medium"
+                            onChange={(event) => {
+                              setActiveTenderKey(tender.key);
+                              setTenders((prev) =>
+                                prev.map((row) =>
+                                  row.key === tender.key
+                                    ? { ...row, paymentMethod: event.target.value as PayMethod }
+                                    : row,
+                                ),
+                              );
+                            }}
+                          >
+                            <option value="CASH">{localizeStatus("CASH")}</option>
+                            <option value="MMQR">{localizeStatus("MMQR")}</option>
+                            <option value="KPAY">{localizeStatus("KPAY")}</option>
+                            <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
+                            <option value="CARD">{localizeStatus("CARD")}</option>
+                            <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>
+                            <option value="LOYALTY">{localizeStatus("LOYALTY")}</option>
+                            <option value="OTHER">{localizeStatus("OTHER")}</option>
+                          </Select>
+                        </div>
+                      ) : null}
 
-                      <div className="flex min-w-0 flex-[2] basis-44 flex-wrap items-center gap-1">
-                        <Label htmlFor={`tender-amount-${tender.key}`} className="sr-only">
-                          {t.pos.tenderAmount} #{idx + 1}
-                        </Label>
-                        <Input
-                          id={`tender-amount-${tender.key}`}
-                          aria-label={`${t.pos.tenderAmount} #${idx + 1}`}
-                          inputMode="decimal"
-                          value={tender.amount}
-                          onChange={(event) =>
-                            setTenders((prev) =>
-                              prev.map((row) =>
-                                row.key === tender.key
-                                  ? { ...row, amount: event.target.value }
-                                  : row,
-                              ),
-                            )
+                      <Label htmlFor={`tender-amount-${tender.key}`} className="sr-only">
+                        {t.pos.tenderAmount} #{idx + 1}
+                      </Label>
+                      <Input
+                        id={`tender-amount-${tender.key}`}
+                        aria-label={`${t.pos.tenderAmount} #${idx + 1}`}
+                        inputMode="decimal"
+                        value={tender.amount}
+                        onChange={(event) => {
+                          tenderAutoFilledRef.current = false;
+                          setTenders((prev) =>
+                            prev.map((row) =>
+                              row.key === tender.key ? { ...row, amount: event.target.value } : row,
+                            ),
+                          );
+                        }}
+                        placeholder="0"
+                        className="h-7 min-h-7 min-w-0 flex-1 px-2 text-right font-mono text-xs font-semibold tabular-nums"
+                      />
+
+                      {effectivePreview ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={!isTotalsFresh}
+                          data-testid={`pos-exact-tender-${idx}`}
+                          onClick={() => handleFillExactTender(tender.key)}
+                          className="h-7 shrink-0 px-1.5 text-[11px] whitespace-nowrap"
+                        >
+                          {t.actions.exactAmount}
+                        </Button>
+                      ) : null}
+
+                      {!showTenderRef ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() =>
+                            setExpandedTenderRefs((prev) => ({ ...prev, [tender.key]: true }))
                           }
-                          placeholder={
-                            isTotalsFresh && effectivePreview ? effectivePreview.grandTotal : "0"
-                          }
-                          className="h-8 min-h-8 min-w-0 flex-1 basis-24 font-mono text-xs tabular-nums"
-                        />
-                        {effectivePreview ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={!isTotalsFresh}
-                            data-testid={`pos-exact-tender-${idx}`}
-                            onClick={() => handleFillExactTender(tender.key)}
-                            className="h-8 shrink-0 px-2.5 text-xs whitespace-nowrap"
-                          >
-                            {t.actions.exactAmount}
-                          </Button>
-                        ) : null}
-                        {!showTenderRef ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              setExpandedTenderRefs((prev) => ({ ...prev, [tender.key]: true }))
-                            }
-                            className="h-8 shrink-0 px-2 text-[11px] text-[var(--text-secondary)]"
-                            title={t.pos.tenderReference}
-                          >
-                            {t.modules.pos.addRefButton}
-                          </Button>
-                        ) : null}
-                        {tenders.length > 1 ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={formatMessage(t.modules.pos.removeTenderLabel, {
-                              n: idx + 1,
-                            })}
-                            onClick={() =>
-                              setTenders((prev) => prev.filter((row) => row.key !== tender.key))
-                            }
-                            className="size-8 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] sm:size-7"
-                          >
-                            <Trash2 className="size-3.5" aria-hidden="true" />
-                          </Button>
-                        ) : null}
-                      </div>
+                          className="h-7 shrink-0 px-1 text-[10.5px] text-[var(--text-secondary)]"
+                          title={t.pos.tenderReference}
+                        >
+                          {t.modules.pos.addRefButton}
+                        </Button>
+                      ) : null}
+
+                      {tenders.length > 1 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={formatMessage(t.modules.pos.removeTenderLabel, {
+                            n: idx + 1,
+                          })}
+                          onClick={() => {
+                            tenderAutoFilledRef.current = false;
+                            setTenders((prev) => prev.filter((row) => row.key !== tender.key));
+                          }}
+                          className="size-6 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      ) : null}
                     </div>
 
                     {showTenderRef ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <Label
                           htmlFor={`tender-ref-${tender.key}`}
-                          className="shrink-0 text-[11px] text-[var(--text-secondary)]"
+                          className="shrink-0 text-[10.5px] text-[var(--text-secondary)]"
                         >
                           {t.pos.tenderReference} #{idx + 1}
                         </Label>
@@ -2103,7 +1936,7 @@ export default function PosPage() {
                             )
                           }
                           placeholder={t.modules.pos.tenderRefPlaceholder}
-                          className="h-8 w-full min-w-0 text-xs sm:h-7"
+                          className="h-7 min-h-7 w-full min-w-0 text-xs"
                         />
                       </div>
                     ) : null}
@@ -2118,22 +1951,23 @@ export default function PosPage() {
                 currentCashAmount={
                   tenders.find((row) => row.key === activeTargetTenderKey)?.amount ?? ""
                 }
-                changeDue={settlementSummary.changeDue}
                 currency={currency}
                 currencyScale={currencyScale}
-                onSelectTenderAmount={(amount: string) =>
+                onSelectTenderAmount={(amount: string) => {
+                  tenderAutoFilledRef.current = false;
                   setTenders((prev) =>
                     prev.map((row) =>
                       row.key === activeTargetTenderKey ? { ...row, amount } : row,
                     ),
-                  )
-                }
+                  );
+                }}
               />
             ) : null}
 
+            {/* 3. Crisp Settlement Status Strip */}
             <div
               data-testid="pos-tender-settlement-summary"
-              className={`space-y-0.5 rounded-[var(--radius-control-web)] border px-2.5 py-1 text-xs ${
+              className={`space-y-0.5 rounded-[var(--radius-md)] border px-2.5 py-1.5 text-xs ${
                 settlementSummary.changeDue || settlementSummary.isSettledExact
                   ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
                   : settlementSummary.balanceDue
@@ -2141,42 +1975,43 @@ export default function PosPage() {
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]"
               }`}
             >
-              <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                <span className="font-medium">{t.pos.paidTotal}</span>
-                <span className="font-mono text-xs font-semibold tabular-nums">
-                  {formatMoneyDisplay(settlementSummary.paidTotal, currencyScale, currency)}
-                </span>
-              </div>
-              {settlementSummary.changeDue ? (
-                <div className="flex items-center justify-between border-t border-[var(--status-success-border)] pt-0.5 text-xs font-bold text-[var(--status-success-fg)]">
-                  <span>{t.pos.changeDue}</span>
-                  <span className="font-mono tabular-nums">
-                    {formatMoneyDisplay(settlementSummary.changeDue, currencyScale, currency)}
-                  </span>
-                </div>
-              ) : null}
-              {settlementSummary.balanceDue ? (
-                <div className="flex items-center justify-between border-t border-[var(--status-warning-border)] pt-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
-                  <span>{t.pos.balanceDue}</span>
-                  <span className="font-mono tabular-nums">
-                    {formatMoneyDisplay(settlementSummary.balanceDue, currencyScale, currency)}
-                  </span>
-                </div>
-              ) : null}
               {settlementSummary.isSettledExact ? (
-                <p className="flex items-center gap-1.5 border-t border-[var(--status-success-border)] pt-0.5 text-[11px] font-semibold text-[var(--status-success-fg)]">
-                  <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
-                  <span>{t.pos.settledExact}</span>
-                </p>
-              ) : null}
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--status-success-fg)]">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.pos.settledExact}</span>
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    {formatMoneyDisplay(settlementSummary.paidTotal, currencyScale, currency)}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                    <span className="font-medium">{t.pos.paidTotal}</span>
+                    <span className="font-mono font-semibold tabular-nums">
+                      {formatMoneyDisplay(settlementSummary.paidTotal, currencyScale, currency)}
+                    </span>
+                  </div>
+                  {settlementSummary.changeDue ? (
+                    <div className="flex items-center justify-between border-t border-[var(--status-success-border)] pt-0.5 text-xs font-bold text-[var(--status-success-fg)]">
+                      <span>{t.pos.changeDue}</span>
+                      <span className="font-mono tabular-nums">
+                        {formatMoneyDisplay(settlementSummary.changeDue, currencyScale, currency)}
+                      </span>
+                    </div>
+                  ) : null}
+                  {settlementSummary.balanceDue ? (
+                    <div className="flex items-center justify-between border-t border-[var(--status-warning-border)] pt-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
+                      <span>{t.pos.balanceDue}</span>
+                      <span className="font-mono tabular-nums">
+                        {formatMoneyDisplay(settlementSummary.balanceDue, currencyScale, currency)}
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              )}
             </div>
-
-            {/* Blocking / Actionable Stock & Override Alerts (kept outside disclosure) */}
-            {totalsState === "uncalculated" ? (
-              <p className="text-[11px] text-[var(--status-warning-fg)]">
-                {t.pos.totalsPendingHint}
-              </p>
-            ) : null}
 
             {effectivePreview?.lines.some((l) => !l.hasSufficientStock) ? (
               <Alert variant="destructive" className="py-1.5">
@@ -2200,7 +2035,7 @@ export default function PosPage() {
                     <span className="text-[11px]">{t.modules.pos.discountExceedsCap}</span>
                     <Button
                       type="button"
-                      size="sm"
+                      size="xs"
                       variant="outline"
                       onClick={() => setOverrideModalOpen(true)}
                     >
@@ -2211,7 +2046,7 @@ export default function PosPage() {
               </div>
             ) : null}
 
-            {/* 3. Discount & Sale Notes Disclosure (collapsed by default) */}
+            {/* 4. Discount & Sale Notes Disclosure (collapsed by default) */}
             <details
               className="erp-disclosure"
               open={discountOpen}
@@ -2365,36 +2200,6 @@ export default function PosPage() {
                 ) : null}
               </div>
             </details>
-
-            {/* 4. Calculate Totals & Hold Cart Row */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={calculateMutation.isPending}
-                onClick={() => calculateMutation.mutate()}
-                className="h-7 flex-1 gap-1 px-2.5 text-xs"
-              >
-                <Calculator className="size-3.5" aria-hidden="true" />
-                <span>
-                  {calculateMutation.isPending || isAutoCalculating
-                    ? t.pos.calculating
-                    : t.pos.calculateTotals}
-                </span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={parkSaleMutation.isPending}
-                onClick={() => parkSaleMutation.mutate()}
-                className="h-7 flex-1 gap-1 px-2.5 text-xs"
-              >
-                <PauseCircle className="size-3.5" aria-hidden="true" />
-                <span>{activeSaleId ? t.pos.updateParkedCart : t.pos.parkCurrentCart}</span>
-              </Button>
-            </div>
           </div>
         ) : null}
 
@@ -2415,7 +2220,7 @@ export default function PosPage() {
             </div>
             <Button
               type="submit"
-              className="erp-touch-primary min-h-11 w-full rounded-[var(--radius-pill)] text-sm font-semibold"
+              className="erp-touch-primary min-h-9 w-full rounded-[var(--radius-pill)] text-[13px] font-semibold"
               disabled={checkoutMutation.isPending}
             >
               {checkoutMutation.isPending ? t.pos.processing : t.pos.completeCheckout}
@@ -2462,47 +2267,34 @@ export default function PosPage() {
           <section
             aria-label={t.modules.pos.counterSessionLabel}
             data-testid="pos-cash-session-banner"
-            className="erp-surface-card flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-[var(--radius-card)] px-3 py-1.5 text-xs sm:px-3.5"
+            className="erp-surface-card flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-[var(--radius-md)] px-2.5 py-1 text-xs"
           >
-            {/* Left: Staff / Drawer Status + Badges */}
+            {/* Left: Drawer Status + Direct Session Action */}
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <Banknote
-                className="size-4 shrink-0 text-[var(--accent-interactive)]"
-                aria-hidden="true"
-              />
-              <span className="font-semibold text-[var(--text-primary)]">
-                {session?.user.fullName ?? t.modules.pos.cashierFallback}
-              </span>
-              {posPinActive ? <StatusBadge status="POS_PIN" label={t.counter.posPinBadge} /> : null}
+              {posPinActive ? (
+                <>
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {session?.user.fullName ?? t.modules.pos.cashierFallback}
+                  </span>
+                  <StatusBadge status="POS_PIN" label={t.counter.posPinBadge} />
+                </>
+              ) : null}
 
               {activeCashSession ? (
-                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--status-success-fg)]">
+                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--status-success-fg)]">
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-[var(--status-success-fg)]"
+                    aria-hidden="true"
+                  />
                   {activeCashSession.sessionNumber} · {activeCashSession.cashDrawerName}
                 </span>
               ) : occupancy.state === "OCCUPIED_NO_FREE_DRAWER" && primaryOther ? (
-                <>
-                  <span
-                    data-testid="pos-drawer-occupied-badge"
-                    className="inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-danger-fg)]"
-                  >
-                    <span className="font-mono">{primaryOther.cashDrawerCode}</span>
-                    <span>
-                      {formatMessage(t.modules.pos.drawerOpenBy, {
-                        cashierName: primaryOther.cashierName,
-                      })}
-                    </span>
-                    <span className="font-mono">({primaryOther.sessionNumber})</span>
-                  </span>
-                  <span className="text-[11px] text-[var(--text-secondary)]">
-                    {formatMessage(t.modules.pos.askCashierToHandover, {
-                      cashierName: primaryOther.cashierName,
-                    })}
-                  </span>
-                </>
-              ) : occupancy.state === "PARTIALLY_OCCUPIED_HAS_FREE_DRAWER" && primaryOther ? (
                 <span
-                  data-testid="pos-drawer-partial-badge"
-                  className="inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)]"
+                  data-testid="pos-drawer-occupied-badge"
+                  title={formatMessage(t.modules.pos.askCashierToHandover, {
+                    cashierName: primaryOther.cashierName,
+                  })}
+                  className="inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-danger-fg)]"
                 >
                   <span className="font-mono">{primaryOther.cashDrawerCode}</span>
                   <span>
@@ -2510,6 +2302,15 @@ export default function PosPage() {
                       cashierName: primaryOther.cashierName,
                     })}
                   </span>
+                  <span className="font-mono">({primaryOther.sessionNumber})</span>
+                </span>
+              ) : occupancy.state === "PARTIALLY_OCCUPIED_HAS_FREE_DRAWER" && primaryOther ? (
+                <span
+                  data-testid="pos-drawer-partial-badge"
+                  title={`${primaryOther.cashDrawerCode} ${formatMessage(t.modules.pos.drawerOpenBy, { cashierName: primaryOther.cashierName })}`}
+                  className="inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)]"
+                >
+                  <span className="font-mono">{primaryOther.cashDrawerCode}</span>
                   <span>
                     ·{" "}
                     {formatMessage(
@@ -2521,30 +2322,109 @@ export default function PosPage() {
                   </span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)]">
-                  {pendingHandover
-                    ? `${t.cash.pendingHandoverTitle} (${pendingHandover.sessionNumber} · ${pendingHandover.cashierName})`
-                    : t.cash.drawerClosedBanner}
+                <span
+                  title={
+                    pendingHandover
+                      ? `${t.cash.pendingHandoverTitle} (${pendingHandover.sessionNumber} · ${pendingHandover.cashierName})`
+                      : t.cash.drawerClosedBanner
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)]"
+                >
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
+                    aria-hidden="true"
+                  />
+                  {pendingHandover ? t.cash.pendingHandoverTitle : t.modules.pos.drawerClosedShort}
                 </span>
               )}
+
+              {activeCashSession && canOperateCashSession ? (
+                <>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    data-testid="pos-cash-movement-trigger"
+                    aria-label={t.cash.cashMovementButton}
+                    title={t.cash.cashMovementButton}
+                    onClick={() => setMovementCashDialog(true)}
+                    className="h-7 gap-1 px-2 text-[11px]"
+                  >
+                    <Plus className="size-3" aria-hidden="true" />
+                    <span>{t.modules.pos.cashMovementShort}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    data-testid="pos-cash-close-trigger"
+                    aria-label={t.cash.closeHandoverButton}
+                    title={t.cash.closeHandoverButton}
+                    onClick={() => setCloseCashDialog(true)}
+                    className="h-7 gap-1 px-2 text-[11px]"
+                  >
+                    <Clock className="size-3" aria-hidden="true" />
+                    <span>{t.modules.pos.closeHandoverShort}</span>
+                  </Button>
+                </>
+              ) : occupancy.state === "OCCUPIED_NO_FREE_DRAWER" ? (
+                canInspectAllSessions ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    data-testid="pos-manage-open-sessions-trigger"
+                    onClick={() => router.push("/admin/cash?tab=sessions")}
+                    className="h-7 gap-1 px-2 text-[11px]"
+                  >
+                    <Banknote className="size-3.5" aria-hidden="true" />
+                    <span>{t.cash.manageOpenSessionsButton}</span>
+                  </Button>
+                ) : canOperateCashSession ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    data-testid="pos-view-drawer-status-trigger"
+                    onClick={() => router.push("/admin/cash")}
+                    className="h-7 gap-1 px-2 text-[11px]"
+                  >
+                    <Banknote className="size-3.5" aria-hidden="true" />
+                    <span>{t.cash.viewCashDrawerButton}</span>
+                  </Button>
+                ) : null
+              ) : canOperateCashSession ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  data-testid="pos-cash-open-trigger"
+                  aria-label={t.cash.openSessionButton}
+                  title={t.cash.openSessionButton}
+                  onClick={() => setOpenCashDialog(true)}
+                  className="h-7 gap-1 px-2.5 text-[11px]"
+                >
+                  <Banknote
+                    className="size-3.5 text-[var(--accent-interactive)]"
+                    aria-hidden="true"
+                  />
+                  <span>{t.modules.pos.openSessionShort}</span>
+                </Button>
+              ) : null}
             </div>
 
-            {/* Middle: Branch (if multi-branch) + PosCustomerPicker + Loyalty/Credit Cue */}
-            <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2 lg:basis-auto">
+            {/* Right: Branch (if multi-branch) + Compact Customer Picker + Staff Switch */}
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               {showBranchSelector ? (
-                <div className="flex min-w-[160px] flex-1 basis-[160px] items-center gap-1.5 sm:max-w-[220px]">
-                  <Label
-                    htmlFor="pos-branch"
-                    className="shrink-0 text-[11px] text-[var(--text-secondary)]"
-                  >
+                <div className="flex min-w-[120px] max-w-[170px] items-center">
+                  <Label htmlFor="pos-branch" className="sr-only">
                     {t.pos.branchSelector}
                   </Label>
                   <Select
                     id="pos-branch"
                     value={effectiveBranchId}
-                    disabled={Boolean(activeSaleId)}
                     containerClassName="min-w-0 flex-1"
-                    className="h-8 text-xs"
+                    className="h-7 min-h-7 py-0 text-xs"
                     onChange={(event) => setBranchId(event.target.value)}
                   >
                     {branches.map((b) => (
@@ -2556,11 +2436,8 @@ export default function PosPage() {
                 </div>
               ) : null}
 
-              <div className="flex min-w-[190px] flex-1 basis-[210px] items-center gap-1.5 sm:max-w-xs">
-                <Label
-                  htmlFor="pos-customer"
-                  className="shrink-0 text-[11px] text-[var(--text-secondary)]"
-                >
+              <div className="flex min-w-[120px] max-w-[220px] items-center">
+                <Label htmlFor="pos-customer" className="sr-only">
                   {t.pos.customerSelector}
                 </Label>
                 <div className="min-w-0 flex-1">
@@ -2579,7 +2456,7 @@ export default function PosPage() {
               </div>
 
               {selectedCustomer && !selectedCustomer.isWalkIn ? (
-                <p className="erp-surface-subtle inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                <p className="erp-surface-subtle inline-flex max-w-[200px] min-w-0 items-center truncate rounded-[var(--radius-pill)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]">
                   {posLoyaltyQuery.data?.programActive
                     ? formatMessage(t.modules.pos.loyaltyBalanceCue, {
                         points: posLoyaltyQuery.data.currentBalance,
@@ -2588,94 +2465,11 @@ export default function PosPage() {
                     : t.modules.pos.partialCreditAllowed}
                 </p>
               ) : null}
-            </div>
-
-            {/* Right: Parked Carts + Session & Staff Switch Actions */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {canReadSales ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  data-testid="pos-parked-carts-trigger"
-                  onClick={() => setParkedDrawerOpen(true)}
-                  className="h-8 gap-1 px-2.5 text-xs"
-                >
-                  <ArchiveRestore className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {t.pos.parkedCarts} ({parkedSales.length})
-                  </span>
-                </Button>
-              ) : null}
-              {activeCashSession && canOperateCashSession ? (
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    data-testid="pos-cash-movement-trigger"
-                    onClick={() => setMovementCashDialog(true)}
-                    className="h-8 gap-1 px-2.5 text-xs"
-                  >
-                    <Plus className="size-3.5" aria-hidden="true" />
-                    <span>{t.cash.cashMovementButton}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    data-testid="pos-cash-close-trigger"
-                    onClick={() => setCloseCashDialog(true)}
-                    className="h-8 gap-1 px-2.5 text-xs"
-                  >
-                    <Clock className="size-3.5" aria-hidden="true" />
-                    <span>{t.cash.closeHandoverButton}</span>
-                  </Button>
-                </>
-              ) : occupancy.state === "OCCUPIED_NO_FREE_DRAWER" ? (
-                canInspectAllSessions ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    data-testid="pos-manage-open-sessions-trigger"
-                    onClick={() => router.push("/admin/cash?tab=sessions")}
-                    className="h-8 gap-1 px-2.5 text-xs"
-                  >
-                    <Banknote className="size-3.5" aria-hidden="true" />
-                    <span>{t.cash.manageOpenSessionsButton}</span>
-                  </Button>
-                ) : canOperateCashSession ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    data-testid="pos-view-drawer-status-trigger"
-                    onClick={() => router.push("/admin/cash")}
-                    className="h-8 gap-1 px-2.5 text-xs"
-                  >
-                    <Banknote className="size-3.5" aria-hidden="true" />
-                    <span>{t.cash.viewCashDrawerButton}</span>
-                  </Button>
-                ) : null
-              ) : canOperateCashSession ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  data-testid="pos-cash-open-trigger"
-                  onClick={() => setOpenCashDialog(true)}
-                  className="h-8 gap-1 px-2.5 text-xs"
-                >
-                  <Banknote className="size-3.5" aria-hidden="true" />
-                  <span>{t.cash.openSessionButton}</span>
-                </Button>
-              ) : null}
 
               {posPinActive || boundTerminal ? (
                 <Button
                   type="button"
-                  size="sm"
+                  size="xs"
                   variant="ghost"
                   disabled={isSwitchingStaff}
                   data-testid="pos-switch-staff-button"
@@ -2685,7 +2479,7 @@ export default function PosPage() {
                       router.replace("/counter");
                     });
                   }}
-                  className="h-8 gap-1 px-2.5 text-xs font-semibold text-[var(--accent-interactive)]"
+                  className="h-7 gap-1 px-2 text-[11px] font-semibold text-[var(--accent-interactive)]"
                 >
                   <ArrowLeftRight className="size-3.5" aria-hidden="true" />
                   <span>{t.counter.switchStaffButton}</span>
@@ -2716,23 +2510,12 @@ export default function PosPage() {
                   : "erp-cq-host flex min-w-0 flex-col"
               }
             >
-              <div className="min-w-0 shrink-0 space-y-2 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                    <ShoppingCart
-                      className="size-4 text-[var(--accent-interactive)]"
-                      aria-hidden="true"
-                    />
-                    <span>{t.pos.quickPickGrid}</span>
-                  </h2>
-                  <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
-                    {filteredCatalog.length}
-                  </span>
-                </div>
+              <div className="min-w-0 shrink-0 space-y-1.5 border-b border-[var(--border-subtle)] px-2.5 py-2">
+                <h2 className="sr-only">{t.pos.quickPickGrid}</h2>
 
                 <search
                   aria-label={t.pos.searchProductsPlaceholder}
-                  className="flex min-w-0 items-center gap-2"
+                  className="flex min-w-0 items-center gap-1.5"
                 >
                   <div className="min-w-0 flex-1">
                     <label htmlFor="pos-catalog-search" className="sr-only">
@@ -2765,18 +2548,27 @@ export default function PosPage() {
                       placeholder={t.pos.searchProductsPlaceholder}
                     />
                   </div>
+                  <span
+                    aria-label={t.pos.quickPickGrid}
+                    className="erp-surface-subtle hidden shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums sm:inline-flex"
+                  >
+                    {filteredCatalog.length}
+                  </span>
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
+                    aria-label={t.modules.pos.scanBarcodeButton}
+                    title={t.modules.pos.scanBarcodeButton}
                     onClick={() => {
                       setScannerTargetCartKey(null);
                       setBarcodeScannerOpen(true);
                     }}
-                    className="shrink-0"
+                    className="h-8 shrink-0 gap-1 px-2.5"
                     data-testid="pos-scan-barcode-btn"
                   >
-                    <ScanBarcode className="mr-1.5 size-4" aria-hidden="true" />
-                    <span>{t.modules.pos.scanBarcodeButton}</span>
+                    <ScanBarcode className="size-3.5" aria-hidden="true" />
+                    <span>{t.modules.pos.scanShort}</span>
                   </Button>
                 </search>
 
@@ -2784,13 +2576,13 @@ export default function PosPage() {
                   <div
                     role="group"
                     aria-label={t.table.category}
-                    className="flex max-w-full min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
+                    className="flex max-w-full min-w-0 flex-nowrap gap-1 overflow-x-auto pb-0.5"
                   >
                     <button
                       type="button"
                       aria-pressed={selectedCategoryId === "ALL"}
                       onClick={() => setSelectedCategoryId("ALL")}
-                      className="erp-chip shrink-0 whitespace-nowrap"
+                      className="erp-chip shrink-0 px-2.5 py-0.5 text-[11px] whitespace-nowrap"
                     >
                       {t.pos.allCategories}
                     </button>
@@ -2800,7 +2592,7 @@ export default function PosPage() {
                         type="button"
                         aria-pressed={selectedCategoryId === cat.id}
                         onClick={() => setSelectedCategoryId(cat.id)}
-                        className="erp-chip shrink-0 whitespace-nowrap"
+                        className="erp-chip shrink-0 px-2.5 py-0.5 text-[11px] whitespace-nowrap"
                       >
                         {cat.name}
                       </button>
@@ -2810,7 +2602,11 @@ export default function PosPage() {
               </div>
 
               <div
-                className={isTwoPane ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-3" : "min-w-0 p-3"}
+                className={
+                  isTwoPane
+                    ? "min-h-0 min-w-0 flex-1 overflow-y-auto bg-[var(--bg-surface-muted)]/35 p-2.5"
+                    : "min-w-0 bg-[var(--bg-surface-muted)]/35 p-2.5"
+                }
               >
                 {filteredCatalog.length === 0 ? (
                   <EmptyState
@@ -2831,7 +2627,9 @@ export default function PosPage() {
                               toDecimal(stockRow.reservedQuantity),
                             ),
                           )
-                        : null;
+                        : canReadInventory && !branchStockQuery.isLoading
+                          ? "0"
+                          : null;
                       const availableDisplay = availableRaw
                         ? formatQuantityDisplay(availableRaw, quantityScale)
                         : null;
@@ -2840,78 +2638,79 @@ export default function PosPage() {
                         : false;
                       const isLowStock = Boolean(stockRow?.isLowStock) && !isOutOfStock;
                       const defaultSale = resolveDefaultSaleUnit(prod, currencyScale);
-                      const uomCodes = [
-                        prod.baseUnitCode,
-                        ...(prod.unitConversions ?? []).map((c) => c.unitCode),
-                      ];
+                      const stockUnitCode = stockRow?.baseUnitCode ?? prod.baseUnitCode;
+                      const formattedPriceNumber = formatMoneyDisplay(
+                        defaultSale.unitPrice,
+                        currencyScale,
+                        "",
+                      );
 
                       return (
                         <button
                           key={prod.id}
                           type="button"
+                          data-sku={prod.sku}
+                          title={`${prod.sku} — ${label.combined}`}
                           onClick={() => handleQuickPickProduct(prod)}
-                          className={`group flex min-h-[84px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-card)] border p-2.5 text-start transition-[border-color,background-color,transform] duration-120 ease-out active:scale-[0.985] motion-reduce:transition-none ${
+                          className={`group flex min-h-[82px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985] motion-reduce:transition-none ${
                             isInCart
-                              ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]"
-                              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
+                              ? "border-[var(--accent-primary)]/50 bg-[var(--accent-soft-bg)]/90 ring-1 ring-[var(--accent-primary)]/20"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_1px_2px_rgba(15,23,42,0.035)] hover:border-[var(--accent-primary)]/40 hover:shadow-[0_4px_12px_rgba(37,70,224,0.07)]"
                           }`}
                         >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="truncate font-mono text-[10px] text-[var(--text-muted)]">
-                                {prod.sku}
-                              </span>
-                              {isInCart ? (
-                                <span
-                                  data-testid={`pos-incart-pill-${prod.id}`}
-                                  title={`${t.pos.inCartBadge} (${inCartQtyDisplay})`}
-                                  className="inline-flex shrink-0 items-center rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-interactive)] tabular-nums"
-                                >
-                                  ×{inCartQtyDisplay}
-                                </span>
-                              ) : null}
-                            </div>
-                            <p className="line-clamp-2 text-xs leading-snug font-semibold break-words text-[var(--text-primary)]">
+                          <div className="flex min-w-0 items-start justify-between gap-1.5">
+                            <p className="font-myanmar line-clamp-2 text-[13px] leading-[1.4] font-semibold break-words text-[var(--text-primary)]">
                               {label.primary}
                             </p>
-                            {label.secondary ? (
-                              <p className="font-myanmar line-clamp-1 text-[11px] break-words text-[var(--text-secondary)]">
-                                {label.secondary}
-                              </p>
-                            ) : null}
-                            {uomCodes.length > 1 ? (
-                              <p className="truncate font-mono text-[10px] font-medium text-[var(--text-muted)]">
-                                {uomCodes.join(" · ")}
-                              </p>
+                            {isInCart ? (
+                              <span
+                                data-testid={`pos-incart-pill-${prod.id}`}
+                                title={`${t.pos.inCartBadge} (${inCartQtyDisplay})`}
+                                className="inline-flex shrink-0 items-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold text-[var(--accent-primary-ink)] tabular-nums shadow-2xs"
+                              >
+                                ×{inCartQtyDisplay}
+                              </span>
                             ) : null}
                           </div>
 
-                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1">
-                            <span className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                              {formatMoneyDisplay(defaultSale.unitPrice, currencyScale, currency)}
-                              <span className="ml-1 text-[10px] font-medium text-[var(--text-muted)]">
-                                / {defaultSale.unitCode}
+                          <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-x-1.5 gap-y-1 border-t border-[var(--border-subtle)]/70 pt-1.5">
+                            <span className="inline-flex min-w-0 items-baseline gap-0.5 truncate leading-none">
+                              <span className="font-mono text-[13px] font-bold text-[var(--text-primary)] tabular-nums">
+                                {formattedPriceNumber}
+                              </span>
+                              <span className="text-[10px] font-medium text-[var(--text-muted)]">
+                                {currency}/{defaultSale.unitCode}
                               </span>
                             </span>
                             {availableDisplay !== null ? (
                               <span
-                                className={`inline-flex items-center gap-1 text-[10px] font-medium tabular-nums ${
+                                title={
                                   isOutOfStock
-                                    ? "text-[var(--status-danger-fg)]"
+                                    ? `${t.modules.pos.stockOutCue} · ${availableDisplay} ${stockUnitCode}`
                                     : isLowStock
-                                      ? "text-[var(--status-warning-fg)]"
-                                      : "text-[var(--text-secondary)]"
+                                      ? `${t.modules.pos.stockLowCue} · ${availableDisplay} ${stockUnitCode}`
+                                      : `${availableDisplay} ${stockUnitCode}`
+                                }
+                                className={`font-myanmar inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[10px] leading-normal font-semibold tabular-nums ${
+                                  isOutOfStock
+                                    ? "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]"
+                                    : isLowStock
+                                      ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+                                      : "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
                                 }`}
                               >
                                 {isOutOfStock || isLowStock ? (
-                                  <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
-                                ) : null}
+                                  <AlertTriangle className="size-2.5 shrink-0" aria-hidden="true" />
+                                ) : (
+                                  <span
+                                    className="size-1.5 shrink-0 rounded-full bg-[var(--status-success-fg)]"
+                                    aria-hidden="true"
+                                  />
+                                )}
                                 <span>
                                   {isOutOfStock
-                                    ? `${t.modules.pos.stockOutCue} (${availableDisplay} ${stockRow?.baseUnitCode ?? prod.baseUnitCode})`
-                                    : isLowStock
-                                      ? `${t.modules.pos.stockLowCue} (${availableDisplay} ${stockRow?.baseUnitCode ?? prod.baseUnitCode})`
-                                      : `${t.table.stock}: ${availableDisplay} ${stockRow?.baseUnitCode ?? prod.baseUnitCode}`}
+                                    ? `${t.modules.pos.stockOutCue} · ${availableDisplay} ${stockUnitCode}`
+                                    : `${availableDisplay} ${stockUnitCode}`}
                                 </span>
                               </span>
                             ) : null}
@@ -2993,92 +2792,6 @@ export default function PosPage() {
           </PosCartSheet>
         </>
       ) : null}
-
-      {/* Parked Carts Drawer */}
-      <SlideOverDrawer
-        open={parkedDrawerOpen}
-        onClose={() => setParkedDrawerOpen(false)}
-        title={`${t.pos.parkedCarts} (${parkedSales.length})`}
-        description={t.modules.pos.parkedDrawerDesc}
-        size="lg"
-        testId="pos-parked-carts-drawer"
-      >
-        {parkedSales.length === 0 ? (
-          <EmptyState
-            title={t.emptyStates.noRecords}
-            description={t.modules.pos.parkedDrawerEmptyDesc}
-          />
-        ) : (
-          <>
-            <h3 id="parked-sales-heading" className="sr-only">
-              {t.pos.parkedCarts}
-            </h3>
-            <ResponsiveTableWrapper headingId="parked-sales-heading" mode="scroll">
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t.modules.pos.saleNumberCol}</th>
-                    <th scope="col">{t.table.customer}</th>
-                    <th scope="col">{t.modules.pos.linesCol}</th>
-                    <th scope="col">{t.table.total}</th>
-                    <th scope="col">{t.table.actions}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {parkedSales.map((sale) => (
-                    <tr key={sale.id}>
-                      <td
-                        data-label={t.modules.pos.saleNumberCol}
-                        className="font-mono text-xs font-semibold"
-                      >
-                        {sale.saleNumber}
-                      </td>
-                      <td data-label={t.table.customer}>{sale.customerName}</td>
-                      <td data-label={t.modules.pos.linesCol} className="tabular-nums">
-                        {sale.items.length}
-                      </td>
-                      <td
-                        data-label={t.table.total}
-                        className="font-mono font-semibold tabular-nums"
-                      >
-                        {formatMoneyDisplay(
-                          sumMoney(
-                            sale.items.map((item) => item.lineTotal),
-                            currencyScale,
-                          ),
-                          currencyScale,
-                          currency,
-                        )}
-                      </td>
-                      <td data-label={t.table.actions}>
-                        <div className="flex flex-wrap gap-1.5">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleLoadParkedSale(sale)}
-                          >
-                            {t.pos.resumeParked}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="destructive"
-                            disabled={voidParkedSaleMutation.isPending}
-                            onClick={() => voidParkedSaleMutation.mutate(sale.id)}
-                          >
-                            {t.actions.voidAction}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
-          </>
-        )}
-      </SlideOverDrawer>
 
       {/* Manager Override Modal */}
       <ModalDialog

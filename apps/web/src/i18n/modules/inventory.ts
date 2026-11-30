@@ -37,6 +37,7 @@ export const inventoryEn = {
     stockValueHeader: "Stock Value",
     ledgerButton: "Ledger",
     adjustButton: "Adjust",
+    editProductButton: "Edit Product",
   },
   movements: {
     heading: "Recent Stock Movements Ledger",
@@ -327,6 +328,7 @@ export const inventoryMy: InventoryMessages = {
     stockValueHeader: "စတော့တန်ဖိုး",
     ledgerButton: "မှတ်တမ်း",
     adjustButton: "ညှိနှိုင်းမည်",
+    editProductButton: "ကုန်ပစ္စည်း ပြင်ဆင်မည်",
   },
   movements: {
     heading: "လတ်တလော စတော့အဝင်အထွက် မှတ်တမ်း",

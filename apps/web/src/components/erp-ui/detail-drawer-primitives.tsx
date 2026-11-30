@@ -55,7 +55,7 @@ export function DetailSummaryGrid({ children, className }: DetailSummaryGridProp
   return (
     <dl
       className={cn(
-        "erp-surface-subtle grid grid-cols-1 gap-x-4 gap-y-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2",
+        "erp-surface-subtle grid grid-cols-1 gap-x-3 gap-y-1.5 rounded-[var(--radius-md)] px-3 py-2 sm:grid-cols-2",
         className,
       )}
     >
@@ -81,10 +81,10 @@ export function DetailField({
 }: DetailFieldProps) {
   return (
     <div className={cn("min-w-0 space-y-0.5", fullWidth ? "sm:col-span-2" : "", className)}>
-      <dt className="text-[11px] font-medium text-[var(--text-muted)]">{label}</dt>
+      <dt className="text-[10.5px] font-medium leading-tight text-[var(--text-muted)]">{label}</dt>
       <dd
         className={cn(
-          "text-xs break-words text-[var(--text-primary)]",
+          "text-xs leading-snug break-words text-[var(--text-primary)]",
           mono ? "font-mono tabular-nums" : "",
         )}
       >
@@ -104,12 +104,14 @@ export function DetailActionSection({ title, children, className }: DetailAction
   return (
     <section
       className={cn(
-        "space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3",
+        "space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2",
         className,
       )}
     >
-      <h3 className="text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">{title}</h3>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <h3 className="text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">
+        {title}
+      </h3>
+      <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </section>
   );
 }

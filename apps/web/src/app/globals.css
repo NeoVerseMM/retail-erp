@@ -706,7 +706,44 @@ dialog.drawer-dialog:modal {
 }
 
 dialog.drawer-dialog.drawer-dialog-wide:modal {
-  width: min(100vw, 44rem);
+  width: min(100vw, 42rem);
+}
+
+/* Compact high-density controls inside SlideOverDrawers while preserving coarse-pointer touch targets */
+dialog.drawer-dialog input:not([type="checkbox"]):not([type="radio"]),
+dialog.drawer-dialog select {
+  min-block-size: max(1.875rem, var(--target-size));
+  height: auto;
+  padding-block: 0.25rem;
+  padding-inline: 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+dialog.drawer-dialog select {
+  padding-inline-end: 2.25rem;
+}
+
+dialog.drawer-dialog input[type="file"] {
+  padding-block: 0.1875rem;
+  font-size: 0.6875rem;
+}
+
+dialog.drawer-dialog textarea {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  padding: 0.375rem 0.625rem;
+}
+
+dialog.drawer-dialog label {
+  font-size: 0.6875rem;
+  line-height: 1.25;
+}
+
+dialog.drawer-dialog .responsive-table th,
+dialog.drawer-dialog .responsive-table td {
+  padding: 0.3125rem 0.5rem;
+  font-size: 0.75rem;
 }
 
 dialog.pos-cart-sheet-dialog:modal {
@@ -1144,7 +1181,8 @@ dialog.nav-drawer-dialog::backdrop {
   color: var(--text-primary);
 }
 
-.erp-chip[aria-pressed="true"] {
+.erp-chip[aria-pressed="true"],
+.erp-chip[aria-pressed="true"]:hover {
   border-color: transparent;
   background-color: var(--text-primary);
   color: var(--bg-surface);
@@ -1285,21 +1323,27 @@ html.dark .erp-radio:checked,
   grid-template-columns: minmax(0, 1fr);
 }
 
-@container (min-width: 340px) {
+@container (min-width: 320px) {
   .erp-pos-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container (min-width: 600px) {
+@container (min-width: 540px) {
   .erp-pos-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@container (min-width: 820px) {
+@container (min-width: 780px) {
   .erp-pos-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 1040px) {
+  .erp-pos-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
