@@ -25,11 +25,16 @@ import { SupplierPaymentDrawer } from "@/features/purchases/supplier-payment-dra
 import { SupplierStatementDrawer } from "@/features/purchases/supplier-statement-drawer";
 import { computeDerivedDueDate } from "@/features/purchases/credit-helpers";
 import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
   QuantityDisplay,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -102,6 +107,8 @@ export default function PurchasesPage() {
   const [supplierSearch, setSupplierSearch] = useState("");
   const [suppliersApOnly, setSuppliersApOnly] = useState(false);
   const [selectedPurchaseId, setSelectedPurchaseId] = useState<string | null>(null);
+  const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
+  const [selectedSupplierPaymentId, setSelectedSupplierPaymentId] = useState<string | null>(null);
   const [poDrawerOpen, setPoDrawerOpen] = useState(false);
   const [supplierDrawerOpen, setSupplierDrawerOpen] = useState(false);
   const [paymentDrawerOpen, setPaymentDrawerOpen] = useState(false);
@@ -119,6 +126,14 @@ export default function PurchasesPage() {
   const [supEmail, setSupEmail] = useState("");
   const [supTermsDays, setSupTermsDays] = useState("14");
   const [supAddress, setSupAddress] = useState("");
+
+  // Edit Supplier detail drawer state
+  const [editSupName, setEditSupName] = useState("");
+  const [editSupNameSecondary, setEditSupNameSecondary] = useState("");
+  const [editSupPhone, setEditSupPhone] = useState("");
+  const [editSupEmail, setEditSupEmail] = useState("");
+  const [editSupTermsDays, setEditSupTermsDays] = useState("0");
+  const [editSupAddress, setEditSupAddress] = useState("");
 
   // Draft PO form
   const [poBranchId, setPoBranchId] = useState("");
@@ -855,6 +870,52 @@ export default function PurchasesPage() {
     },
   });
 
+  const updateSupplierMutation = useMutation({
+    mutationFn: async (supplierId: string) => {
+      const parsedTerms = editSupTermsDays.trim()
+        ? Number.parseInt(editSupTermsDays.trim(), 10)
+        : 0;
+      const { data, error } = await apiClient.PATCH("/api/v1/suppliers/{id}", {
+        params: { path: { id: supplierId } },
+        body: {
+          name: editSupName.trim(),
+          nameSecondary: editSupNameSecondary.trim() || null,
+          phone: editSupPhone.trim() || null,
+          email: editSupEmail.trim() || null,
+          address: editSupAddress.trim() || null,
+          paymentTermsDays: Number.isFinite(parsedTerms) && parsedTerms >= 0 ? parsedTerms : 0,
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, m.errors.updateSupplierProduct));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setFeedbackError(null);
+      const message = `${updated.code} — ${updated.name}`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      void queryClient.invalidateQueries({ queryKey: ["purchases"] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : m.errors.updateSupplierProduct);
+    },
+  });
+
+  function openSupplierDetail(sup: NonNullable<typeof suppliersQuery.data>["data"][number]): void {
+    setSelectedSupplierId(sup.id);
+    setEditSupName(sup.name);
+    setEditSupNameSecondary(sup.nameSecondary ?? "");
+    setEditSupPhone(sup.phone ?? "");
+    setEditSupEmail(sup.email ?? "");
+    setEditSupTermsDays(String(sup.paymentTermsDays));
+    setEditSupAddress(sup.address ?? "");
+    setFeedbackError(null);
+  }
+
   function handleCreatePoSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
@@ -880,7 +941,14 @@ export default function PurchasesPage() {
 
   const purchases = purchasesQuery.data?.data ?? [];
   const suppliers = suppliersQuery.data?.data ?? [];
+  const supplierPayments = supplierPaymentsQuery.data?.data ?? [];
   const detail = purchaseDetailQuery.data;
+  const inspectedSupplier = selectedSupplierId
+    ? (suppliers.find((sup) => sup.id === selectedSupplierId) ?? null)
+    : null;
+  const inspectedSupplierPayment = selectedSupplierPaymentId
+    ? (supplierPayments.find((spay) => spay.id === selectedSupplierPaymentId) ?? null)
+    : null;
 
   const normalizedSupplierSearch = supplierSearch.trim().toLowerCase();
   const visibleSuppliers = suppliers.filter((sup) => {
@@ -1190,11 +1258,21 @@ export default function PurchasesPage() {
                       <th>{m.colAllocations}</th>
                       <th>{m.colRefNumber}</th>
                       <th className="text-end">{t.table.amount}</th>
+                      <th className="w-8" aria-label={t.actions.viewDetails} />
                     </tr>
                   </thead>
                   <tbody>
-                    {(supplierPaymentsQuery.data?.data ?? []).map((spay) => (
-                      <tr key={spay.id}>
+                    {supplierPayments.map((spay) => (
+                      <tr
+                        key={spay.id}
+                        className="erp-row-clickable"
+                        data-selected={selectedSupplierPaymentId === spay.id ? "true" : undefined}
+                        onClick={(event) => {
+                          if (!isInteractiveRowTarget(event.target)) {
+                            setSelectedSupplierPaymentId(spay.id);
+                          }
+                        }}
+                      >
                         <td
                           data-label={m.colPaymentNumber}
                           data-stack-primary
@@ -1224,9 +1302,11 @@ export default function PurchasesPage() {
                           {localizeStatus(spay.paymentMethod)}
                         </td>
                         <td data-label={m.colAllocations} className="font-mono text-xs">
-                          {spay.allocations
-                            .map((alloc) => alloc.supplierInvoiceNumber ?? alloc.purchaseNumber)
-                            .join(", ") || "—"}
+                          <span className="erp-cell-clamp">
+                            {spay.allocations
+                              .map((alloc) => alloc.supplierInvoiceNumber ?? alloc.purchaseNumber)
+                              .join(", ") || "—"}
+                          </span>
                         </td>
                         <td
                           data-label={m.colRefNumber}
@@ -1240,6 +1320,11 @@ export default function PurchasesPage() {
                         >
                           {formatMoneyDisplay(spay.totalAmount, currencyScale, currency)}
                         </td>
+                        <RowChevronCell
+                          label={`${t.actions.viewDetails}: ${spay.paymentNumber}`}
+                          onOpen={() => setSelectedSupplierPaymentId(spay.id)}
+                          dataLabel={t.actions.viewDetails}
+                        />
                       </tr>
                     ))}
                   </tbody>
@@ -1306,7 +1391,7 @@ export default function PurchasesPage() {
                       <th>{t.table.phone}</th>
                       <th className="text-end">{m.colTerms}</th>
                       <th className="text-end">{m.colOutstandingAp}</th>
-                      <th className="text-end">{t.table.actions}</th>
+                      <th className="w-8" aria-label={t.actions.viewDetails} />
                     </tr>
                   </thead>
                   <tbody>
@@ -1320,7 +1405,16 @@ export default function PurchasesPage() {
                         }
                       })();
                       return (
-                        <tr key={sup.id}>
+                        <tr
+                          key={sup.id}
+                          className="erp-row-clickable"
+                          data-selected={selectedSupplierId === sup.id ? "true" : undefined}
+                          onClick={(event) => {
+                            if (!isInteractiveRowTarget(event.target)) {
+                              openSupplierDetail(sup);
+                            }
+                          }}
+                        >
                           <td
                             data-label={t.table.code}
                             className="font-mono text-xs font-semibold whitespace-nowrap"
@@ -1369,52 +1463,11 @@ export default function PurchasesPage() {
                           >
                             {formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency)}
                           </td>
-                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                            <div className="inline-flex flex-wrap justify-end gap-1.5">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
-                                  setStatementSupplier({
-                                    id: sup.id,
-                                    label: `${sup.code} — ${sup.name}`,
-                                  })
-                                }
-                              >
-                                {m.statementButton}
-                              </Button>
-                              {canPaySupplier && hasAp ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setPaymentDefaultSupplierId(sup.id);
-                                    setPaymentDrawerOpen(true);
-                                  }}
-                                >
-                                  {m.payButton}
-                                </Button>
-                              ) : null}
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant={
-                                  selectedSupplierForProducts?.id === sup.id ? "default" : "outline"
-                                }
-                                onClick={() =>
-                                  setSelectedSupplierForProducts({
-                                    id: sup.id,
-                                    code: sup.code,
-                                    name: sup.name,
-                                  })
-                                }
-                              >
-                                {m.productsButton}
-                              </Button>
-                            </div>
-                          </td>
+                          <RowChevronCell
+                            label={`${t.actions.viewDetails}: ${sup.code}`}
+                            onOpen={() => openSupplierDetail(sup)}
+                            dataLabel={t.actions.viewDetails}
+                          />
                         </tr>
                       );
                     })}
@@ -1480,7 +1533,7 @@ export default function PurchasesPage() {
                       <th className="text-end">{t.table.total}</th>
                       <th className="text-end">{m.colPaid}</th>
                       <th className="text-end">{t.table.balance}</th>
-                      <th className="text-end">{t.table.actions}</th>
+                      <th className="w-8" aria-label={m.inspectButton} />
                     </tr>
                   </thead>
                   <tbody>
@@ -1493,7 +1546,17 @@ export default function PurchasesPage() {
                         }
                       })();
                       return (
-                        <tr key={po.id}>
+                        <tr
+                          key={po.id}
+                          className="erp-row-clickable"
+                          data-selected={selectedPurchaseId === po.id ? "true" : undefined}
+                          onClick={(event) => {
+                            if (!isInteractiveRowTarget(event.target)) {
+                              setSelectedPurchaseId(po.id);
+                              setReceiveInputs({});
+                            }
+                          }}
+                        >
                           <td
                             data-label={m.colPoNumber}
                             data-stack-primary
@@ -1550,20 +1613,14 @@ export default function PurchasesPage() {
                           >
                             {formatMoneyDisplay(po.outstandingAmount, currencyScale, currency)}
                           </td>
-                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={selectedPurchaseId === po.id ? "default" : "outline"}
-                              className="px-2"
-                              onClick={() => {
-                                setSelectedPurchaseId(po.id);
-                                setReceiveInputs({});
-                              }}
-                            >
-                              {selectedPurchaseId === po.id ? m.inspectingButton : m.inspectButton}
-                            </Button>
-                          </td>
+                          <RowChevronCell
+                            label={`${m.inspectButton}: ${po.purchaseNumber}`}
+                            onOpen={() => {
+                              setSelectedPurchaseId(po.id);
+                              setReceiveInputs({});
+                            }}
+                            dataLabel={m.inspectButton}
+                          />
                         </tr>
                       );
                     })}
@@ -2926,6 +2983,278 @@ export default function PurchasesPage() {
         currency={currency}
         currencyScale={currencyScale}
       />
+
+      {/* Supplier Detail & Edit Drawer */}
+      <SlideOverDrawer
+        open={Boolean(inspectedSupplier)}
+        onClose={() => setSelectedSupplierId(null)}
+        title={inspectedSupplier ? `${inspectedSupplier.code}` : t.common.recordDetails}
+        description={
+          inspectedSupplier
+            ? formatBilingualName(inspectedSupplier.name, inspectedSupplier.nameSecondary).primary
+            : undefined
+        }
+        testId="supplier-detail-drawer"
+        size="lg"
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedSupplierId(null)}
+            >
+              {t.common.close}
+            </Button>
+            {canWrite && inspectedSupplier ? (
+              <Button
+                type="submit"
+                size="sm"
+                form="supplier-detail-edit-form"
+                disabled={updateSupplierMutation.isPending}
+              >
+                {updateSupplierMutation.isPending ? m.savingButton : t.actions.save}
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
+        {inspectedSupplier ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField label={t.table.code} value={inspectedSupplier.code} mono />
+              <DetailField
+                label={m.colOutstandingAp}
+                mono
+                value={formatMoneyDisplay(
+                  inspectedSupplier.outstandingApBalance,
+                  currencyScale,
+                  currency,
+                )}
+              />
+              <DetailField
+                label={m.colTerms}
+                value={formatMessage(m.termsDaysValue, {
+                  days: inspectedSupplier.paymentTermsDays,
+                })}
+              />
+              <DetailField label={t.table.phone} value={inspectedSupplier.phone ?? "—"} mono />
+              {inspectedSupplier.email ? (
+                <DetailField label={m.supplierEmailLabel} value={inspectedSupplier.email} />
+              ) : null}
+              {inspectedSupplier.address ? (
+                <DetailField
+                  label={m.supplierAddressLabel}
+                  value={inspectedSupplier.address}
+                  fullWidth
+                />
+              ) : null}
+            </DetailSummaryGrid>
+
+            <DetailActionSection title={t.common.availableActions}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const target = inspectedSupplier;
+                  setSelectedSupplierId(null);
+                  setStatementSupplier({
+                    id: target.id,
+                    label: `${target.code} — ${target.name}`,
+                  });
+                }}
+              >
+                {m.statementButton}
+              </Button>
+              {canPaySupplier && compareDecimal(inspectedSupplier.outstandingApBalance, "0") > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const targetId = inspectedSupplier.id;
+                    setSelectedSupplierId(null);
+                    setPaymentDefaultSupplierId(targetId);
+                    setPaymentDrawerOpen(true);
+                  }}
+                >
+                  {m.payButton}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const target = inspectedSupplier;
+                  setSelectedSupplierId(null);
+                  setSelectedSupplierForProducts({
+                    id: target.id,
+                    code: target.code,
+                    name: target.name,
+                  });
+                }}
+              >
+                {m.productsButton}
+              </Button>
+            </DetailActionSection>
+
+            {canWrite ? (
+              <form
+                id="supplier-detail-edit-form"
+                className="grid gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  updateSupplierMutation.mutate(inspectedSupplier.id);
+                }}
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-sup-name">{m.supplierNameLabel}</Label>
+                  <Input
+                    id="edit-sup-name"
+                    value={editSupName}
+                    onChange={(event) => setEditSupName(event.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-sup-name-secondary">{t.common.secondaryNameLabel}</Label>
+                  <Input
+                    id="edit-sup-name-secondary"
+                    value={editSupNameSecondary}
+                    onChange={(event) => setEditSupNameSecondary(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-sup-phone">{m.supplierPhoneLabel}</Label>
+                  <Input
+                    id="edit-sup-phone"
+                    value={editSupPhone}
+                    onChange={(event) => setEditSupPhone(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-sup-email">{m.supplierEmailLabel}</Label>
+                  <Input
+                    id="edit-sup-email"
+                    type="email"
+                    value={editSupEmail}
+                    onChange={(event) => setEditSupEmail(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-sup-terms">{m.supplierTermsLabel}</Label>
+                  <Input
+                    id="edit-sup-terms"
+                    type="number"
+                    min={0}
+                    value={editSupTermsDays}
+                    onChange={(event) => setEditSupTermsDays(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="edit-sup-address">{m.supplierAddressLabel}</Label>
+                  <Input
+                    id="edit-sup-address"
+                    value={editSupAddress}
+                    onChange={(event) => setEditSupAddress(event.target.value)}
+                  />
+                </div>
+              </form>
+            ) : null}
+          </div>
+        ) : null}
+      </SlideOverDrawer>
+
+      {/* Supplier Payment Detail Drawer */}
+      <SlideOverDrawer
+        open={Boolean(inspectedSupplierPayment)}
+        onClose={() => setSelectedSupplierPaymentId(null)}
+        title={
+          inspectedSupplierPayment ? inspectedSupplierPayment.paymentNumber : t.common.recordDetails
+        }
+        description={
+          inspectedSupplierPayment
+            ? formatDisplayDateTime(inspectedSupplierPayment.paidAt, locale)
+            : undefined
+        }
+        testId="supplier-payment-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedSupplierPaymentId(null)}
+            >
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {inspectedSupplierPayment ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField
+                label={m.colPaymentNumber}
+                value={inspectedSupplierPayment.paymentNumber}
+                mono
+              />
+              <DetailField
+                label={t.table.date}
+                value={formatDisplayDateTime(inspectedSupplierPayment.paidAt, locale)}
+              />
+              <DetailField
+                label={t.table.supplier}
+                fullWidth
+                value={`${inspectedSupplierPayment.supplierCode} — ${inspectedSupplierPayment.supplierName}`}
+              />
+              <DetailField
+                label={t.table.method}
+                value={localizeStatus(inspectedSupplierPayment.paymentMethod)}
+              />
+              <DetailField
+                label={m.colRefNumber}
+                value={inspectedSupplierPayment.referenceNo ?? "—"}
+                mono
+              />
+              <DetailField
+                label={t.table.amount}
+                mono
+                value={formatMoneyDisplay(
+                  inspectedSupplierPayment.totalAmount,
+                  currencyScale,
+                  currency,
+                )}
+              />
+              <DetailField
+                label={m.colAllocations}
+                fullWidth
+                value={
+                  inspectedSupplierPayment.allocations.length > 0 ? (
+                    <ul className="space-y-1 font-mono text-xs">
+                      {inspectedSupplierPayment.allocations.map((alloc, index) => (
+                        <li
+                          key={`${alloc.supplierInvoiceNumber ?? alloc.purchaseNumber ?? index}`}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span>{alloc.supplierInvoiceNumber ?? alloc.purchaseNumber ?? "—"}</span>
+                          <span className="tabular-nums">
+                            {formatMoneyDisplay(alloc.amount, currencyScale, currency)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    "—"
+                  )
+                }
+              />
+            </DetailSummaryGrid>
+          </div>
+        ) : null}
+      </SlideOverDrawer>
     </div>
   );
 }

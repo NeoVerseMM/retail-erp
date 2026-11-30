@@ -2,24 +2,16 @@
 
 import { toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  CheckCircle2,
-  Lock,
-  MailPlus,
-  Plus,
-  ShieldCheck,
-  SlidersHorizontal,
-  Trash2,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { CheckCircle2, Lock, MailPlus, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -38,7 +30,6 @@ import {
   computeEffectiveStaffAccess,
   isProtectedOwnerRole,
   type RoleItemDto,
-  type StaffMemberItemDto,
 } from "@/features/users/permission-helpers";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -108,7 +99,7 @@ function UsersPageContent() {
   const [deleteRoleTarget, setDeleteRoleTarget] = useState<RoleItemDto | null>(null);
 
   // Staff access editor state
-  const [accessTarget, setAccessTarget] = useState<StaffMemberItemDto | null>(null);
+  const [accessTargetId, setAccessTargetId] = useState<string | null>(null);
 
   // Add staff form
   const [email, setEmail] = useState("");
@@ -362,6 +353,13 @@ function UsersPageContent() {
   }
 
   const members = useMemo(() => usersQuery.data?.data ?? [], [usersQuery.data?.data]);
+  const accessTarget = useMemo(
+    () =>
+      accessTargetId
+        ? (members.find((member) => member.membershipId === accessTargetId) ?? null)
+        : null,
+    [accessTargetId, members],
+  );
   const pendingInvites = useMemo(
     () => (invitationsQuery.data ?? []).filter((inv) => inv.status === "PENDING"),
     [invitationsQuery.data],
@@ -716,9 +714,7 @@ function UsersPageContent() {
                         {canReadRoles ? <th scope="col">{sp.accessSummaryHeader}</th> : null}
                         <th scope="col">{t.table.status}</th>
                         {canWriteUsers || canReadRoles ? (
-                          <th scope="col" className="text-end">
-                            {t.table.actions}
-                          </th>
+                          <th scope="col" className="w-8" aria-label={t.actions.viewDetails} />
                         ) : null}
                       </tr>
                     </thead>
@@ -727,12 +723,28 @@ function UsersPageContent() {
                         const isSelf = member.userId === currentUserId;
                         const canEditMemberAccess =
                           canWriteUsers && !isSelf && (!member.isOwner || callerIsOwner);
+                        const canInspectMember = canReadRoles || canWriteUsers;
                         const accessSummary = canReadRoles
                           ? computeEffectiveStaffAccess(member.roleAssignments, roles)
                           : null;
 
                         return (
-                          <tr key={member.membershipId}>
+                          <tr
+                            key={member.membershipId}
+                            className={canInspectMember ? "erp-row-clickable" : undefined}
+                            data-selected={
+                              accessTargetId === member.membershipId ? "true" : undefined
+                            }
+                            onClick={
+                              canInspectMember
+                                ? (event) => {
+                                    if (!isInteractiveRowTarget(event.target)) {
+                                      setAccessTargetId(member.membershipId);
+                                    }
+                                  }
+                                : undefined
+                            }
+                          >
                             <td data-label={t.table.email} className="font-mono text-xs">
                               {member.email}
                             </td>
@@ -778,74 +790,16 @@ function UsersPageContent() {
                                 label={localizeStatus(member.status)}
                               />
                             </td>
-                            {canWriteUsers || canReadRoles ? (
-                              <td data-label={t.table.actions}>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  {canReadRoles ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      aria-label={
-                                        canEditMemberAccess
-                                          ? `${sp.editAccess} for ${member.fullName}`
-                                          : `${sp.viewAccess} for ${member.fullName}`
-                                      }
-                                      onClick={() => setAccessTarget(member)}
-                                      className="gap-1.5"
-                                    >
-                                      <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                                      <span>
-                                        {canEditMemberAccess ? sp.editAccess : sp.viewAccess}
-                                      </span>
-                                    </Button>
-                                  ) : null}
-
-                                  {canWriteUsers ? (
-                                    member.isOwner ? (
-                                      <span className="text-xs text-[var(--text-muted)]">
-                                        {sp.protectedLabel}
-                                      </span>
-                                    ) : isSelf ? null : member.status === "ACTIVE" ? (
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        aria-label={formatMessage(u.suspendMemberAria, {
-                                          name: member.fullName,
-                                        })}
-                                        disabled={updateStatusMutation.isPending}
-                                        onClick={() =>
-                                          updateStatusMutation.mutate({
-                                            membershipId: member.membershipId,
-                                            nextStatus: "SUSPENDED",
-                                          })
-                                        }
-                                      >
-                                        {u.suspendButton}
-                                      </Button>
-                                    ) : (
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        aria-label={formatMessage(u.activateMemberAria, {
-                                          name: member.fullName,
-                                        })}
-                                        disabled={updateStatusMutation.isPending}
-                                        onClick={() =>
-                                          updateStatusMutation.mutate({
-                                            membershipId: member.membershipId,
-                                            nextStatus: "ACTIVE",
-                                          })
-                                        }
-                                      >
-                                        {u.activateButton}
-                                      </Button>
-                                    )
-                                  ) : null}
-                                </div>
-                              </td>
+                            {canInspectMember ? (
+                              <RowChevronCell
+                                label={
+                                  canEditMemberAccess
+                                    ? `${sp.editAccess} for ${member.fullName}`
+                                    : `${sp.viewAccess} for ${member.fullName}`
+                                }
+                                onOpen={() => setAccessTargetId(member.membershipId)}
+                                dataLabel={t.actions.viewDetails}
+                              />
                             ) : null}
                           </tr>
                         );
@@ -917,7 +871,7 @@ function UsersPageContent() {
                         {canReadUsers ? <th scope="col">{sp.assignedStaffHeader}</th> : null}
                         <th scope="col">{sp.maxDiscountHeader}</th>
                         <th scope="col">{u.colPermissions}</th>
-                        <th scope="col">{t.table.actions}</th>
+                        <th scope="col" className="w-8" aria-label={t.actions.viewDetails} />
                       </tr>
                     </thead>
                     <tbody>
@@ -932,15 +886,40 @@ function UsersPageContent() {
                           : discountDec.greaterThan(100)
                             ? "100"
                             : discountDec.toFixed(0);
+                        const openRoleDrawer = () =>
+                          setRoleDrawerState({
+                            open: true,
+                            mode: ownerRole || !canWriteRoles ? "view" : "edit",
+                            role,
+                          });
 
                         return (
-                          <tr key={role.id}>
+                          <tr
+                            key={role.id}
+                            className="erp-row-clickable"
+                            data-selected={
+                              roleDrawerState.open && roleDrawerState.role?.id === role.id
+                                ? "true"
+                                : undefined
+                            }
+                            onClick={(event) => {
+                              if (!isInteractiveRowTarget(event.target)) {
+                                openRoleDrawer();
+                              }
+                            }}
+                          >
                             <td data-label={t.table.role}>
-                              <div className="font-medium text-[var(--text-primary)]">
-                                {role.name}
+                              <div className="flex flex-wrap items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                                <span>{role.name}</span>
+                                {ownerRole ? (
+                                  <span className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
+                                    <Lock className="size-2.5 shrink-0" aria-hidden="true" />
+                                    {sp.protectedLabel}
+                                  </span>
+                                ) : null}
                               </div>
                               {role.description ? (
-                                <p className="text-xs text-[var(--text-muted)]">
+                                <p className="erp-cell-clamp text-xs text-[var(--text-muted)]">
                                   {role.description}
                                 </p>
                               ) : null}
@@ -1002,62 +981,15 @@ function UsersPageContent() {
                                 </div>
                               </div>
                             </td>
-                            <td data-label={t.table.actions}>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {ownerRole ? (
-                                  <>
-                                    <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                                      <Lock className="size-3" aria-hidden="true" />
-                                      {sp.protectedLabel}
-                                    </span>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      aria-label={`${sp.viewPermissions} for ${role.name}`}
-                                      onClick={() =>
-                                        setRoleDrawerState({ open: true, mode: "view", role })
-                                      }
-                                    >
-                                      {sp.viewPermissions}
-                                    </Button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      aria-label={`${
-                                        canWriteRoles ? sp.editPermissions : sp.viewPermissions
-                                      } for ${role.name}`}
-                                      onClick={() =>
-                                        setRoleDrawerState({
-                                          open: true,
-                                          mode: canWriteRoles ? "edit" : "view",
-                                          role,
-                                        })
-                                      }
-                                    >
-                                      {canWriteRoles ? sp.editPermissions : sp.viewPermissions}
-                                    </Button>
-                                    {canWriteRoles && !role.isSystem ? (
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        aria-label={`${sp.deleteRole} ${role.name}`}
-                                        onClick={() => setDeleteRoleTarget(role)}
-                                        className="gap-1 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                                      >
-                                        <Trash2 className="size-3.5" aria-hidden="true" />
-                                        <span>{sp.deleteRole}</span>
-                                      </Button>
-                                    ) : null}
-                                  </>
-                                )}
-                              </div>
-                            </td>
+                            <RowChevronCell
+                              label={
+                                ownerRole
+                                  ? `${sp.viewPermissions} for ${role.name}`
+                                  : `${canWriteRoles ? sp.editPermissions : sp.viewPermissions} for ${role.name}`
+                              }
+                              onOpen={openRoleDrawer}
+                              dataLabel={t.actions.viewDetails}
+                            />
                           </tr>
                         );
                       })}
@@ -1245,6 +1177,14 @@ function UsersPageContent() {
         permissions={permissionsCatalog}
         permissionsLoading={permissionsQuery.isLoading}
         onClose={() => setRoleDrawerState((prev) => ({ ...prev, open: false }))}
+        onRequestDelete={
+          canWriteRoles
+            ? (role) => {
+                setRoleDrawerState((prev) => ({ ...prev, open: false }));
+                setDeleteRoleTarget(role);
+              }
+            : undefined
+        }
         onSaved={(saved, action) => {
           setRoleDrawerState({ open: false, mode: "edit", role: null });
           setFeedbackError(null);
@@ -1270,14 +1210,24 @@ function UsersPageContent() {
         isSelf={Boolean(accessTarget && accessTarget.userId === currentUserId)}
         canWriteUsers={canWriteUsers}
         canWriteRoles={canWriteRoles}
-        onClose={() => setAccessTarget(null)}
+        onClose={() => setAccessTargetId(null)}
+        onToggleStatus={
+          canWriteUsers
+            ? (member, nextStatus) =>
+                updateStatusMutation.mutate({
+                  membershipId: member.membershipId,
+                  nextStatus,
+                })
+            : undefined
+        }
+        statusMutationPending={updateStatusMutation.isPending}
         onCustomizeRole={(role) => {
-          setAccessTarget(null);
+          setAccessTargetId(null);
           setSelectedTab("roles");
           setRoleDrawerState({ open: true, mode: "edit", role });
         }}
         onSaved={(updated) => {
-          setAccessTarget(null);
+          setAccessTargetId(null);
           setFeedbackError(null);
           const msg = formatMessage(u.accessUpdatedToast, { name: updated.fullName });
           setFeedbackSuccess(msg);

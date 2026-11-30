@@ -66,7 +66,12 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
 
   const postedRow = page.locator("tr", { hasText: `Van delivery ${uniqueSuffix}` });
   await expect(postedRow).toContainText(/Posted/i);
-  await expect(postedRow).toContainText(`bill-${uniqueSuffix}.png`);
+  await postedRow.click();
+  const expenseDetailDrawer = page.getByTestId("expense-detail-drawer");
+  await expect(expenseDetailDrawer).toBeVisible();
+  await expect(expenseDetailDrawer).toContainText(`bill-${uniqueSuffix}.png`);
+  await expenseDetailDrawer.getByRole("button", { name: /^Close/i }).click();
+  await expect(expenseDetailDrawer).not.toBeVisible();
 
   // Record second expense via slide-over drawer and void it auditably
   await page.getByTestId("expenses-record-button").click();
@@ -84,10 +89,13 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   }
 
   const voidableRow = page.locator("tr", { hasText: `Voidable charge ${uniqueSuffix}` });
-  await voidableRow.getByRole("button", { name: "Void", exact: true }).click();
+  await voidableRow.click();
+  await expect(expenseDetailDrawer).toBeVisible();
+  await expenseDetailDrawer.getByRole("button", { name: "Void", exact: true }).click();
   await page.getByLabel(/Void Reason/).fill(`Duplicate entry test ${uniqueSuffix}`);
   await page.getByRole("button", { name: "Confirm Void" }).click();
   await expect(page.getByText(/Voided expense EXP-/).first()).toBeVisible();
+  await expenseDetailDrawer.getByRole("button", { name: /^Close/i }).click();
   await expect(voidableRow).toContainText(/Voided/i);
 
   // 3. /admin/reports -> Verify all 6 report tabs render & Expenses report reflects posted spend
@@ -138,7 +146,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   const expenseSeqRow = page
     .getByRole("region", { name: /Document Number Sequences/i })
     .locator("tr", { hasText: "EXPENSE" });
-  await expenseSeqRow.getByRole("button", { name: "Configure" }).click();
+  await expenseSeqRow.click();
   await page.getByLabel("Reset Policy").selectOption("YEARLY");
   await page.getByRole("button", { name: "Update Sequence" }).click();
   await expect(page.getByText(/Updated EXPENSE sequence/).first()).toBeVisible();
@@ -147,7 +155,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expect(
     page
       .getByRole("region", { name: /Staff Roles & Discount Limits/i })
-      .locator("tr", { hasText: "expenses.write" })
+      .locator("tr", { hasText: "Owner" })
       .first(),
   ).toContainText("100.00%");
 
@@ -163,6 +171,6 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await page.getByRole("button", { name: "Apply Filters" }).click();
   const auditRow = page.locator("tr", { hasText: "EXPENSE_VOIDED" }).first();
   await expect(auditRow).toBeVisible();
-  await auditRow.getByRole("button", { name: "Inspect Diff" }).click();
+  await auditRow.click();
   await expect(page.getByText(/Duplicate entry test/)).toBeVisible();
 });

@@ -63,6 +63,10 @@ export interface ErpDictionary {
     readonly exactStoredValue: string;
     readonly inspectFullPrecision: string;
     readonly quantityScaleHelper: string;
+    readonly recordDetails: string;
+    readonly availableActions: string;
+    readonly attached: string;
+    readonly missing: string;
   };
   readonly domains: Record<DomainKey, string>;
   readonly nav: Record<ModuleKey, string>;

@@ -765,6 +765,9 @@ export function DesignSystemExplorer() {
                   </Button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+                  <Button type="button" size="xs" variant="outline">
+                    Extra Small (xs)
+                  </Button>
                   <Button type="button" size="sm">
                     Small (sm)
                   </Button>

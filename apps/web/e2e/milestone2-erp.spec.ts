@@ -55,7 +55,7 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await expect(productRow).toBeVisible();
 
   // Configure secondary unit conversion (1 ROLL = 90 MTR) via slide-over drawer
-  await productRow.getByRole("button", { name: "Manage Units" }).click();
+  await productRow.click();
   const conversionsDrawer = page.getByTestId("catalog-unit-conversions-drawer");
   await expect(conversionsDrawer).toBeVisible();
 
@@ -72,7 +72,7 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await conversionsDrawer.getByRole("button", { name: "Save Unit Conversion" }).click();
   await expect(page.getByText("Saved product unit conversions.").first()).toBeVisible();
 
-  await conversionsDrawer.getByRole("button", { name: /^Close / }).click();
+  await conversionsDrawer.getByRole("button", { name: /^Close/i }).click();
   await expect(conversionsDrawer).not.toBeVisible();
 
   // 4. Navigate to Inventory (/admin/inventory) & submit opening stock for the new SKU

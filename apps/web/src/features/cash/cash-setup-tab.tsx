@@ -5,7 +5,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Lock, Tablet } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { EmptyState, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
+  EmptyState,
+  isInteractiveRowTarget,
+  RowChevronCell,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -74,6 +84,7 @@ export function CashSetupTab() {
   );
   const [copiedToken, setCopiedToken] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<PosTerminalDto | null>(null);
+  const [selectedTerminalId, setSelectedTerminalId] = useState<string | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
   const [revokeError, setRevokeError] = useState<string | null>(null);
 
@@ -650,12 +661,21 @@ export function CashSetupTab() {
                             <th>{cm.colDrawer}</th>
                             <th>{t.table.status}</th>
                             <th>{sm.colLastSeen}</th>
-                            <th className="text-end">{t.table.actions}</th>
+                            <th className="w-8" aria-label={t.actions.viewDetails} />
                           </tr>
                         </thead>
                         <tbody>
                           {(terminalsQuery.data ?? []).map((term) => (
-                            <tr key={term.id}>
+                            <tr
+                              key={term.id}
+                              className="erp-row-clickable"
+                              data-selected={selectedTerminalId === term.id ? "true" : undefined}
+                              onClick={(event) => {
+                                if (!isInteractiveRowTarget(event.target)) {
+                                  setSelectedTerminalId(term.id);
+                                }
+                              }}
+                            >
                               <td data-label={sm.colTerminal}>
                                 <div className="font-semibold text-[var(--text-primary)]">
                                   {term.name}
@@ -681,24 +701,11 @@ export function CashSetupTab() {
                                   ? formatDisplayDateTime(term.lastSeenAt, locale)
                                   : sm.neverSeen}
                               </td>
-                              <td data-label={t.table.actions} className="text-end">
-                                {term.isActive ? (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="destructive"
-                                    onClick={() => {
-                                      setRevokeError(null);
-                                      setRevokeTarget(term);
-                                      setRevokeReason("");
-                                    }}
-                                  >
-                                    {sm.revokeButton}
-                                  </Button>
-                                ) : (
-                                  <span className="text-xs text-[var(--text-muted)]">—</span>
-                                )}
-                              </td>
+                              <RowChevronCell
+                                label={`${t.actions.viewDetails}: ${term.name}`}
+                                onOpen={() => setSelectedTerminalId(term.id)}
+                                dataLabel={t.actions.viewDetails}
+                              />
                             </tr>
                           ))}
                         </tbody>
@@ -794,6 +801,87 @@ export function CashSetupTab() {
       </ModalDialog>
 
       {/* Revoke Terminal Confirmation Modal */}
+      {(() => {
+        const inspectedTerminal = selectedTerminalId
+          ? ((terminalsQuery.data ?? []).find((term) => term.id === selectedTerminalId) ?? null)
+          : null;
+        return (
+          <SlideOverDrawer
+            open={Boolean(inspectedTerminal)}
+            onClose={() => setSelectedTerminalId(null)}
+            title={inspectedTerminal ? inspectedTerminal.name : t.common.recordDetails}
+            description={sm.registeredTerminalsHeading}
+            testId="pos-terminal-detail-drawer"
+            size="md"
+            footer={
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedTerminalId(null)}
+                >
+                  {t.common.close}
+                </Button>
+              </div>
+            }
+          >
+            {inspectedTerminal ? (
+              <div className="space-y-4">
+                <DetailSummaryGrid>
+                  <DetailField label={sm.colTerminal} value={inspectedTerminal.name} />
+                  <DetailField
+                    label={t.table.status}
+                    value={
+                      <StatusBadge
+                        status={inspectedTerminal.isActive ? "ACTIVE" : "REVOKED"}
+                        label={localizeStatus(inspectedTerminal.isActive ? "ACTIVE" : "REVOKED")}
+                      />
+                    }
+                  />
+                  <DetailField
+                    label={sm.terminalIdLabel}
+                    value={inspectedTerminal.id}
+                    mono
+                    fullWidth
+                  />
+                  <DetailField
+                    label={cm.colDrawer}
+                    value={`${inspectedTerminal.cashDrawerCode} — ${inspectedTerminal.cashDrawerName}`}
+                    fullWidth
+                  />
+                  <DetailField
+                    label={sm.colLastSeen}
+                    value={
+                      inspectedTerminal.lastSeenAt
+                        ? formatDisplayDateTime(inspectedTerminal.lastSeenAt, locale)
+                        : sm.neverSeen
+                    }
+                  />
+                </DetailSummaryGrid>
+
+                {inspectedTerminal.isActive ? (
+                  <DetailActionSection title={t.common.availableActions}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => {
+                        setRevokeError(null);
+                        setRevokeTarget(inspectedTerminal);
+                        setRevokeReason("");
+                      }}
+                    >
+                      {sm.revokeButton}
+                    </Button>
+                  </DetailActionSection>
+                ) : null}
+              </div>
+            ) : null}
+          </SlideOverDrawer>
+        );
+      })()}
+
       <ModalDialog
         open={Boolean(revokeTarget)}
         onClose={() => {

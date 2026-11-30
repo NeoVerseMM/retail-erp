@@ -4,6 +4,7 @@ import type { components } from "@retail-erp/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { DetailActionSection, StatusBadge } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -45,6 +46,11 @@ interface StaffAccessDrawerProps {
   readonly canWriteRoles: boolean;
   readonly onClose: () => void;
   readonly onCustomizeRole?: (role: RoleItemDto) => void;
+  readonly onToggleStatus?: (
+    member: StaffMemberItemDto,
+    nextStatus: "ACTIVE" | "SUSPENDED",
+  ) => void;
+  readonly statusMutationPending?: boolean;
   readonly onSaved: (updated: StaffMemberItemDto) => void;
 }
 
@@ -446,15 +452,21 @@ export function StaffAccessDrawer({
   canWriteRoles,
   onClose,
   onCustomizeRole,
+  onToggleStatus,
+  statusMutationPending = false,
   onSaved,
 }: StaffAccessDrawerProps) {
-  const { t } = useI18n();
+  const { t, localizeStatus } = useI18n();
   const sp = t.staffPermissions;
+  const u = t.modules.users;
   const formId = useId();
   const [isSaving, setIsSaving] = useState(false);
 
   const isTargetOwnerBlocked = Boolean(member?.isOwner && !callerIsOwner);
   const isReadOnly = !canWriteUsers || isSelf || isTargetOwnerBlocked;
+  const canToggleStatus = Boolean(
+    member && canWriteUsers && !isSelf && !member.isOwner && onToggleStatus,
+  );
   const title = member
     ? `${isReadOnly ? sp.staffAccessViewTitle : sp.staffAccessEditTitle} — ${member.fullName}`
     : sp.staffAccessEditTitle;
@@ -469,12 +481,13 @@ export function StaffAccessDrawer({
       testId="staff-access-drawer"
       footer={
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
             {isReadOnly ? t.common.close : t.common.cancel}
           </Button>
           {!isReadOnly ? (
             <Button
               type="submit"
+              size="sm"
               form={formId}
               data-testid="staff-access-submit"
               disabled={isSaving}
@@ -487,6 +500,34 @@ export function StaffAccessDrawer({
     >
       {open && member ? (
         <div className="space-y-4">
+          {canToggleStatus && onToggleStatus ? (
+            <DetailActionSection title={t.common.availableActions}>
+              <StatusBadge status={member.status} label={localizeStatus(member.status)} />
+              {member.status === "ACTIVE" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label={formatMessage(u.suspendMemberAria, { name: member.fullName })}
+                  disabled={statusMutationPending}
+                  onClick={() => onToggleStatus(member, "SUSPENDED")}
+                >
+                  {u.suspendButton}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label={formatMessage(u.activateMemberAria, { name: member.fullName })}
+                  disabled={statusMutationPending}
+                  onClick={() => onToggleStatus(member, "ACTIVE")}
+                >
+                  {u.activateButton}
+                </Button>
+              )}
+            </DetailActionSection>
+          ) : null}
           <StaffAccessForm
             key={`${member.membershipId}:${member.updatedAt}`}
             formId={formId}

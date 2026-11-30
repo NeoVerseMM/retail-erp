@@ -6,10 +6,15 @@ import type { components } from "@retail-erp/api-client";
 import { CreditCard, Smartphone, UserPlus, Users, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -76,6 +81,16 @@ export default function CustomersPage() {
   const [quickFilter, setQuickFilter] = useState<CustomerQuickFilter>("ALL");
   const [includeArchived, setIncludeArchived] = useState(false);
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+
+  // Edit customer form state (inside Detail Drawer)
+  const [editName, setEditName] = useState("");
+  const [editNameSecondary, setEditNameSecondary] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editCreditLimit, setEditCreditLimit] = useState("");
+  const [editCreditDays, setEditCreditDays] = useState("0");
 
   // Create customer form
   const [code, setCode] = useState("");
@@ -265,6 +280,55 @@ export default function CustomersPage() {
     },
   });
 
+  const updateCustomerMutation = useMutation({
+    mutationFn: async (customerId: string) => {
+      const parsedCreditDays = editCreditDays.trim()
+        ? Number.parseInt(editCreditDays.trim(), 10)
+        : 0;
+      const { data, error } = await apiClient.PATCH("/api/v1/customers/{id}", {
+        params: { path: { id: customerId } },
+        body: {
+          name: editName.trim(),
+          nameSecondary: editNameSecondary.trim() || null,
+          phone: editPhone.trim() || null,
+          email: editEmail.trim() || null,
+          address: editAddress.trim() || null,
+          creditLimit: editCreditLimit.trim() ? editCreditLimit.trim() : null,
+          creditDays:
+            Number.isFinite(parsedCreditDays) && parsedCreditDays >= 0 ? parsedCreditDays : 0,
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, cust.updateError));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setFeedbackError(null);
+      const message = `${updated.code} — ${updated.name}`;
+      setFeedbackSuccess(message);
+      pushToast({ title: message, variant: "success" });
+      void queryClient.invalidateQueries({ queryKey: ["customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["customers-pos"] });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : cust.updateError);
+    },
+  });
+
+  function openCustomerDetail(customer: CustomerItem): void {
+    setSelectedCustomerId(customer.id);
+    setEditName(customer.name);
+    setEditNameSecondary(customer.nameSecondary ?? "");
+    setEditPhone(customer.phone ?? "");
+    setEditEmail(customer.email ?? "");
+    setEditAddress(customer.address ?? "");
+    setEditCreditLimit(customer.creditLimit ?? "");
+    setEditCreditDays(String(customer.creditDays ?? 0));
+    setFeedbackError(null);
+  }
+
   function openPortalDialog(customer: CustomerItem): void {
     setPortalTarget(customer);
     setPortalPhone(customer.portalAccount?.phone ?? customer.phone ?? "");
@@ -289,6 +353,9 @@ export default function CustomersPage() {
   }
 
   const customers = customersQuery.data?.data ?? [];
+  const inspectedCustomer = selectedCustomerId
+    ? (customers.find((c) => c.id === selectedCustomerId) ?? null)
+    : null;
   const totalOpenAr = sumMoney(
     customers.map((c) => c.outstandingArBalance),
     currencyScale,
@@ -492,7 +559,7 @@ export default function CustomersPage() {
                     <th className="text-end">{cust.colOpenAr}</th>
                     <th className="text-end">{cust.colStoreCredit}</th>
                     <th>{cust.colMobilePortal}</th>
-                    <th className="text-end">{t.table.actions}</th>
+                    <th className="w-8" aria-label={t.actions.viewDetails} />
                   </tr>
                 </thead>
                 <tbody>
@@ -510,7 +577,16 @@ export default function CustomersPage() {
                       }
                     })();
                     return (
-                      <tr key={customer.id}>
+                      <tr
+                        key={customer.id}
+                        className="erp-row-clickable"
+                        data-selected={selectedCustomerId === customer.id ? "true" : undefined}
+                        onClick={(event) => {
+                          if (!isInteractiveRowTarget(event.target)) {
+                            openCustomerDetail(customer);
+                          }
+                        }}
+                      >
                         <td
                           data-label={t.table.code}
                           className="font-mono text-xs font-semibold whitespace-nowrap"
@@ -634,56 +710,11 @@ export default function CustomersPage() {
                             <span className="text-[var(--text-muted)]">{cust.notEnabled}</span>
                           )}
                         </td>
-                        <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                          <div className="inline-flex flex-wrap justify-end gap-1">
-                            {!customer.isWalkIn && canWrite ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openPortalDialog(customer)}
-                              >
-                                {customer.portalAccount ? cust.managePortal : cust.enablePortal}
-                              </Button>
-                            ) : null}
-                            {!customer.isWalkIn ? (
-                              <>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() =>
-                                    setStatementCustomer({
-                                      id: customer.id,
-                                      label: `${customer.code} — ${customer.name}`,
-                                    })
-                                  }
-                                >
-                                  {cust.statementAction}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => setCreditCustomerId(customer.id)}
-                                >
-                                  {cust.creditsAction}
-                                </Button>
-                              </>
-                            ) : null}
-                            {!customer.isWalkIn && canWrite ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                disabled={toggleArchiveMutation.isPending}
-                                onClick={() => toggleArchiveMutation.mutate(customer)}
-                              >
-                                {customer.isActive ? cust.archiveAction : cust.restoreAction}
-                              </Button>
-                            ) : null}
-                          </div>
-                        </td>
+                        <RowChevronCell
+                          label={`${t.actions.viewDetails}: ${customer.code}`}
+                          onOpen={() => openCustomerDetail(customer)}
+                          dataLabel={t.actions.viewDetails}
+                        />
                       </tr>
                     );
                   })}
@@ -969,6 +1000,244 @@ export default function CustomersPage() {
         currency={currency}
         currencyScale={currencyScale}
       />
+
+      {/* Customer Detail & Edit Drawer */}
+      <SlideOverDrawer
+        open={Boolean(inspectedCustomer)}
+        onClose={() => setSelectedCustomerId(null)}
+        title={inspectedCustomer ? inspectedCustomer.code : t.common.recordDetails}
+        description={
+          inspectedCustomer
+            ? formatBilingualName(inspectedCustomer.name, inspectedCustomer.nameSecondary).primary
+            : undefined
+        }
+        testId="customer-detail-drawer"
+        size="lg"
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedCustomerId(null)}
+            >
+              {t.common.close}
+            </Button>
+            {inspectedCustomer && !inspectedCustomer.isWalkIn && canWrite ? (
+              <Button
+                type="submit"
+                size="sm"
+                form="customer-detail-edit-form"
+                disabled={updateCustomerMutation.isPending}
+              >
+                {updateCustomerMutation.isPending ? t.actions.loading : t.actions.save}
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
+        {inspectedCustomer ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField label={t.table.code} value={inspectedCustomer.code} mono />
+              <DetailField
+                label={t.table.status}
+                value={
+                  <StatusBadge
+                    status={inspectedCustomer.isActive ? "ACTIVE" : "ARCHIVED"}
+                    label={
+                      inspectedCustomer.isActive ? localizeStatus("ACTIVE") : cust.archivedBadge
+                    }
+                  />
+                }
+              />
+              <DetailField
+                label={cust.colOpenAr}
+                mono
+                value={formatMoneyDisplay(
+                  inspectedCustomer.outstandingArBalance,
+                  currencyScale,
+                  currency,
+                )}
+              />
+              <DetailField
+                label={cust.colStoreCredit}
+                mono
+                value={formatMoneyDisplay(
+                  inspectedCustomer.availableCreditBalance,
+                  currencyScale,
+                  currency,
+                )}
+              />
+              <DetailField
+                label={cust.colCreditLimit}
+                mono
+                value={
+                  inspectedCustomer.creditLimit
+                    ? formatMoneyDisplay(inspectedCustomer.creditLimit, currencyScale, currency)
+                    : cust.unrestricted
+                }
+              />
+              <DetailField
+                label={cust.colMobilePortal}
+                value={
+                  inspectedCustomer.isWalkIn ? (
+                    cust.notApplicable
+                  ) : inspectedCustomer.portalAccount ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge
+                        status={inspectedCustomer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED"}
+                        label={localizeStatus(
+                          inspectedCustomer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED",
+                        )}
+                      />
+                      <span className="font-mono text-xs text-[var(--text-muted)]">
+                        {inspectedCustomer.portalAccount.phone}
+                      </span>
+                    </div>
+                  ) : (
+                    cust.notEnabled
+                  )
+                }
+              />
+              {inspectedCustomer.address ? (
+                <DetailField
+                  label={cust.addressLabel}
+                  value={inspectedCustomer.address}
+                  fullWidth
+                />
+              ) : null}
+            </DetailSummaryGrid>
+
+            {!inspectedCustomer.isWalkIn ? (
+              <DetailActionSection title={t.common.availableActions}>
+                {canWrite ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openPortalDialog(inspectedCustomer)}
+                  >
+                    {inspectedCustomer.portalAccount ? cust.managePortal : cust.enablePortal}
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const target = inspectedCustomer;
+                    setSelectedCustomerId(null);
+                    setStatementCustomer({
+                      id: target.id,
+                      label: `${target.code} — ${target.name}`,
+                    });
+                  }}
+                >
+                  {cust.statementAction}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCreditCustomerId(inspectedCustomer.id)}
+                >
+                  {cust.creditsAction}
+                </Button>
+                {canWrite ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={inspectedCustomer.isActive ? "destructive" : "outline"}
+                    disabled={toggleArchiveMutation.isPending}
+                    onClick={() => toggleArchiveMutation.mutate(inspectedCustomer)}
+                  >
+                    {inspectedCustomer.isActive ? cust.archiveAction : cust.restoreAction}
+                  </Button>
+                ) : null}
+              </DetailActionSection>
+            ) : null}
+
+            {!inspectedCustomer.isWalkIn && canWrite ? (
+              <form
+                id="customer-detail-edit-form"
+                className="grid gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  updateCustomerMutation.mutate(inspectedCustomer.id);
+                }}
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-cust-name">{cust.nameLabel}</Label>
+                  <Input
+                    id="edit-cust-name"
+                    value={editName}
+                    onChange={(event) => setEditName(event.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-cust-name-secondary">{t.common.secondaryNameLabel}</Label>
+                  <Input
+                    id="edit-cust-name-secondary"
+                    value={editNameSecondary}
+                    onChange={(event) => setEditNameSecondary(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-cust-phone">{cust.phoneLabel}</Label>
+                  <Input
+                    id="edit-cust-phone"
+                    value={editPhone}
+                    onChange={(event) => setEditPhone(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-cust-email">{cust.emailLabel}</Label>
+                  <Input
+                    id="edit-cust-email"
+                    type="email"
+                    value={editEmail}
+                    onChange={(event) => setEditEmail(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-cust-limit">
+                    {formatMessage(cust.creditLimitLabel, { currency })}
+                  </Label>
+                  <Input
+                    id="edit-cust-limit"
+                    value={editCreditLimit}
+                    onChange={(event) => setEditCreditLimit(event.target.value)}
+                    className="font-mono tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-cust-days">{cust.creditDaysLabel}</Label>
+                  <Input
+                    id="edit-cust-days"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={3650}
+                    value={editCreditDays}
+                    onChange={(event) => setEditCreditDays(event.target.value)}
+                    className="font-mono tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="edit-cust-address">{cust.addressLabel}</Label>
+                  <Input
+                    id="edit-cust-address"
+                    value={editAddress}
+                    onChange={(event) => setEditAddress(event.target.value)}
+                  />
+                </div>
+              </form>
+            ) : null}
+          </div>
+        ) : null}
+      </SlideOverDrawer>
     </div>
   );
 }

@@ -13,9 +13,11 @@ import { useState, type FormEvent } from "react";
 import {
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
   QuantityDisplay,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -737,7 +739,9 @@ export default function InvoicesPage() {
                       <th>{t.table.status}</th>
                       <th className="text-end">{t.table.total}</th>
                       <th className="text-end">{t.table.balance}</th>
-                      <th className="text-end">{t.table.actions}</th>
+                      <th className="w-8 text-end">
+                        <span className="sr-only">{t.actions.viewDetails}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -756,7 +760,15 @@ export default function InvoicesPage() {
                       })();
 
                       return (
-                        <tr key={inv.id}>
+                        <tr
+                          key={inv.id}
+                          className="erp-row-clickable"
+                          data-selected={selectedInvoiceId === inv.id ? "true" : "false"}
+                          onClick={(event) => {
+                            if (isInteractiveRowTarget(event.target)) return;
+                            setSelectedInvoiceId(inv.id);
+                          }}
+                        >
                           <td
                             data-label={invMsg.colInvoiceNumber}
                             data-stack-primary
@@ -813,19 +825,11 @@ export default function InvoicesPage() {
                               ? "—"
                               : formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
                           </td>
-                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={selectedInvoiceId === inv.id ? "default" : "outline"}
-                              onClick={() => setSelectedInvoiceId(inv.id)}
-                              className="px-2"
-                            >
-                              {selectedInvoiceId === inv.id
-                                ? invMsg.inspectingButton
-                                : invMsg.inspectButton}
-                            </Button>
-                          </td>
+                          <RowChevronCell
+                            label={`${invMsg.inspectButton}: ${inv.invoiceNumber ?? invMsg.draftMarker}`}
+                            dataLabel={t.actions.viewDetails}
+                            onOpen={() => setSelectedInvoiceId(inv.id)}
+                          />
                         </tr>
                       );
                     })}

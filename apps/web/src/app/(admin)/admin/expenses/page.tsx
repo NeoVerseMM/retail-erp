@@ -7,10 +7,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, FolderTree, Plus, Receipt, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -136,6 +141,10 @@ export default function AdminExpensesPage() {
     readonly id: string;
     readonly filename: string;
   } | null>(null);
+
+  // Detail drawers
+  const [selectedExpenseId, setSelectedExpenseId] = useState<string | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
   // Void & Late attach dialogs
   const [voidTarget, setVoidTarget] = useState<ExpenseDto | null>(null);
@@ -477,6 +486,12 @@ export default function AdminExpensesPage() {
   const visibleExpenses = missingReceiptOnly
     ? expenses.filter((e) => e.status === "POSTED" && !e.attachmentId)
     : expenses;
+  const selectedExpense = selectedExpenseId
+    ? (expenses.find((item) => item.id === selectedExpenseId) ?? null)
+    : null;
+  const selectedCategory = selectedCategoryId
+    ? (categories.find((item) => item.id === selectedCategoryId) ?? null)
+    : null;
 
   return (
     <div className="space-y-2.5">
@@ -772,17 +787,26 @@ export default function AdminExpensesPage() {
                         <th className="min-w-[140px]">{ex.colExpenseNumber}</th>
                         <th>{t.table.branch}</th>
                         <th className="min-w-[120px]">{t.table.category}</th>
-                        <th>{t.table.method}</th>
                         <th>{ex.colIncurredAt}</th>
                         <th className="text-end">{t.table.amount}</th>
                         <th>{t.table.status}</th>
                         <th>{ex.colReceipt}</th>
-                        <th className="text-end">{t.table.actions}</th>
+                        <th className="w-8 text-end">
+                          <span className="sr-only">{t.actions.viewDetails}</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {visibleExpenses.map((exp) => (
-                        <tr key={exp.id}>
+                        <tr
+                          key={exp.id}
+                          className="erp-row-clickable"
+                          data-selected={selectedExpenseId === exp.id ? "true" : "false"}
+                          onClick={(event) => {
+                            if (isInteractiveRowTarget(event.target)) return;
+                            setSelectedExpenseId(exp.id);
+                          }}
+                        >
                           <td
                             data-label={ex.colExpenseNumber}
                             data-stack-primary
@@ -810,20 +834,17 @@ export default function AdminExpensesPage() {
                           </td>
                           <td
                             data-label={t.table.category}
-                            className="font-myanmar min-w-[120px] max-w-[180px]"
+                            className="font-myanmar min-w-[120px] max-w-[200px]"
                           >
                             <span className="erp-cell-clamp" title={exp.categoryName}>
                               {exp.categoryName}
                             </span>
                           </td>
-                          <td data-label={t.table.method} className="text-xs whitespace-nowrap">
-                            {localizeStatus(exp.paymentMethod ?? "CASH")}
-                          </td>
                           <td
                             data-label={ex.colIncurredAt}
                             className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                           >
-                            {formatDisplayDateTime(exp.incurredAt, locale)}
+                            {formatDisplayDate(exp.incurredAt, locale)}
                           </td>
                           <td
                             data-label={t.table.amount}
@@ -833,62 +854,21 @@ export default function AdminExpensesPage() {
                           </td>
                           <td data-label={t.table.status}>
                             <StatusBadge status={exp.status} label={localizeStatus(exp.status)} />
-                            {exp.voidReason ? (
-                              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                                {formatMessage(ex.voidReasonPrefix, { reason: exp.voidReason })}
-                              </p>
-                            ) : null}
                           </td>
-                          <td data-label={ex.colReceipt}>
+                          <td data-label={ex.colReceipt} className="whitespace-nowrap">
                             {exp.attachmentId ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  if (exp.attachmentId) {
-                                    void handleDownloadReceipt(exp.attachmentId);
-                                  }
-                                }}
-                              >
-                                {formatMessage(ex.downloadReceiptButton, {
-                                  filename: exp.attachmentFilename ?? ex.receiptFallbackName,
-                                })}
-                              </Button>
-                            ) : canWriteExpenses && exp.status === "POSTED" ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="border-transparent bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:opacity-90"
-                                onClick={() => {
-                                  setAttachTarget(exp);
-                                  setAttachModalFile(null);
-                                }}
-                              >
-                                {ex.missingAttachReceipt}
-                              </Button>
+                              <StatusBadge status="ACTIVE" label={t.common.attached} />
+                            ) : exp.status === "POSTED" ? (
+                              <StatusBadge status="PENDING" label={t.common.missing} />
                             ) : (
                               <span className="text-xs text-[var(--text-muted)]">—</span>
                             )}
                           </td>
-                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                            {canWriteExpenses && exp.status === "POSTED" ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="destructive"
-                                onClick={() => {
-                                  setVoidTarget(exp);
-                                  setVoidReason("");
-                                }}
-                              >
-                                {t.actions.voidAction}
-                              </Button>
-                            ) : (
-                              <span className="text-xs text-[var(--text-muted)]">—</span>
-                            )}
-                          </td>
+                          <RowChevronCell
+                            label={`${t.actions.viewDetails}: ${exp.expenseNumber}`}
+                            dataLabel={t.actions.viewDetails}
+                            onOpen={() => setSelectedExpenseId(exp.id)}
+                          />
                         </tr>
                       ))}
                     </tbody>
@@ -985,67 +965,43 @@ export default function AdminExpensesPage() {
                 <h2 id="exp-categories-heading" className="sr-only">
                   {ex.tabExpenseCategories}
                 </h2>
-                <ResponsiveTableWrapper headingId="exp-categories-heading" mode="scroll" flush>
+                <ResponsiveTableWrapper headingId="exp-categories-heading" mode="stack" flush>
                   <table className="responsive-table">
                     <thead>
                       <tr>
                         <th>{t.table.name}</th>
                         <th>{t.table.status}</th>
                         <th>{t.table.date}</th>
-                        <th className="text-end">{t.table.actions}</th>
+                        <th className="w-8 text-end">
+                          <span className="sr-only">{t.actions.viewDetails}</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {categories.map((cat) => {
                         const catLabel = formatBilingualName(cat.name, cat.nameSecondary);
                         return (
-                          <tr key={cat.id}>
-                            <td data-label={t.table.name}>
-                              {editingCategory?.id === cat.id ? (
-                                <form
-                                  className="flex items-center gap-2"
-                                  onSubmit={(event) => {
-                                    event.preventDefault();
-                                    updateCategoryMutation.mutate({
-                                      id: cat.id,
-                                      name: editingCategoryName.trim(),
-                                    });
-                                  }}
-                                >
-                                  <Label htmlFor={`edit-cat-${cat.id}`} className="sr-only">
-                                    {ex.categoryNameSrLabel}
-                                  </Label>
-                                  <Input
-                                    id={`edit-cat-${cat.id}`}
-                                    value={editingCategoryName}
-                                    onChange={(event) => setEditingCategoryName(event.target.value)}
-                                    className="h-8 w-44"
-                                    required
-                                  />
-                                  <Button type="submit" size="sm">
-                                    {t.actions.save}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => setEditingCategory(null)}
-                                  >
-                                    {t.common.cancel}
-                                  </Button>
-                                </form>
-                              ) : (
-                                <div>
-                                  <div className="font-medium text-[var(--text-primary)]">
-                                    {catLabel.primary}
-                                  </div>
-                                  {catLabel.secondary ? (
-                                    <div className="text-xs text-[var(--text-muted)]">
-                                      {catLabel.secondary}
-                                    </div>
-                                  ) : null}
+                          <tr
+                            key={cat.id}
+                            className="erp-row-clickable"
+                            data-selected={selectedCategoryId === cat.id ? "true" : "false"}
+                            onClick={(event) => {
+                              if (isInteractiveRowTarget(event.target)) return;
+                              setSelectedCategoryId(cat.id);
+                              setEditingCategory(null);
+                            }}
+                          >
+                            <td data-label={t.table.name} data-stack-primary>
+                              <div className="min-w-0">
+                                <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
+                                  {catLabel.primary}
                                 </div>
-                              )}
+                                {catLabel.secondary ? (
+                                  <div className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]">
+                                    {catLabel.secondary}
+                                  </div>
+                                ) : null}
+                              </div>
                             </td>
                             <td data-label={t.table.status}>
                               <StatusBadge
@@ -1063,52 +1019,18 @@ export default function AdminExpensesPage() {
                             </td>
                             <td
                               data-label={t.table.date}
-                              className="text-xs text-[var(--text-secondary)]"
+                              className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                             >
                               {formatDisplayDate(cat.createdAt, locale)}
                             </td>
-                            <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                              {!cat.archivedAt && canWriteExpenses ? (
-                                <div className="inline-flex flex-wrap justify-end gap-1.5">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => {
-                                      setEditingCategory(cat);
-                                      setEditingCategoryName(cat.name);
-                                    }}
-                                  >
-                                    {ex.renameButton}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() =>
-                                      updateCategoryMutation.mutate({
-                                        id: cat.id,
-                                        isActive: !cat.isActive,
-                                      })
-                                    }
-                                  >
-                                    {cat.isActive ? ex.deactivateButton : ex.activateButton}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="destructive"
-                                    onClick={() =>
-                                      updateCategoryMutation.mutate({ id: cat.id, archive: true })
-                                    }
-                                  >
-                                    {ex.archiveButton}
-                                  </Button>
-                                </div>
-                              ) : (
-                                <span className="text-xs text-[var(--text-muted)]">—</span>
-                              )}
-                            </td>
+                            <RowChevronCell
+                              label={`${t.actions.viewDetails}: ${catLabel.primary}`}
+                              dataLabel={t.actions.viewDetails}
+                              onOpen={() => {
+                                setSelectedCategoryId(cat.id);
+                                setEditingCategory(null);
+                              }}
+                            />
                           </tr>
                         );
                       })}
@@ -1280,6 +1202,252 @@ export default function AdminExpensesPage() {
             ) : null}
           </div>
         </form>
+      </SlideOverDrawer>
+
+      {/* Expense Detail Slide-Over Drawer */}
+      <SlideOverDrawer
+        open={Boolean(selectedExpense)}
+        onClose={() => setSelectedExpenseId(null)}
+        title={selectedExpense?.expenseNumber ?? t.common.recordDetails}
+        description={selectedExpense?.categoryName}
+        testId="expense-detail-drawer"
+      >
+        {selectedExpense ? (
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StatusBadge
+                status={selectedExpense.status}
+                label={localizeStatus(selectedExpense.status)}
+              />
+              <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+                {formatMoneyDisplay(selectedExpense.amount, currencyScale, currency)}
+              </span>
+            </div>
+
+            <DetailSummaryGrid>
+              <DetailField label={ex.colExpenseNumber} value={selectedExpense.expenseNumber} mono />
+              <DetailField label={t.table.branch} value={selectedExpense.branchCode} mono />
+              <DetailField label={t.table.category} value={selectedExpense.categoryName} />
+              <DetailField
+                label={t.table.method}
+                value={localizeStatus(selectedExpense.paymentMethod ?? "CASH")}
+              />
+              <DetailField
+                label={ex.colIncurredAt}
+                value={formatDisplayDateTime(selectedExpense.incurredAt, locale)}
+                mono
+              />
+              <DetailField
+                label={ex.colReceipt}
+                value={
+                  selectedExpense.attachmentId
+                    ? (selectedExpense.attachmentFilename ?? t.common.attached)
+                    : t.common.missing
+                }
+              />
+              <DetailField
+                label={ex.descriptionLabel}
+                value={selectedExpense.description || "—"}
+                fullWidth
+              />
+              {selectedExpense.voidReason ? (
+                <DetailField
+                  label={ex.voidReasonLabel}
+                  value={
+                    <span className="font-medium text-[var(--status-danger-fg)]">
+                      {selectedExpense.voidReason}
+                    </span>
+                  }
+                  fullWidth
+                />
+              ) : null}
+            </DetailSummaryGrid>
+
+            {selectedExpense.attachmentId ||
+            (canWriteExpenses && selectedExpense.status === "POSTED") ? (
+              <DetailActionSection title={t.common.availableActions}>
+                {selectedExpense.attachmentId ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (selectedExpense.attachmentId) {
+                        void handleDownloadReceipt(selectedExpense.attachmentId);
+                      }
+                    }}
+                  >
+                    {formatMessage(ex.downloadReceiptButton, {
+                      filename: selectedExpense.attachmentFilename ?? ex.receiptFallbackName,
+                    })}
+                  </Button>
+                ) : canWriteExpenses && selectedExpense.status === "POSTED" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setAttachTarget(selectedExpense);
+                      setAttachModalFile(null);
+                    }}
+                  >
+                    {ex.missingAttachReceipt}
+                  </Button>
+                ) : null}
+
+                {canWriteExpenses && selectedExpense.status === "POSTED" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      setVoidTarget(selectedExpense);
+                      setVoidReason("");
+                    }}
+                  >
+                    {t.actions.voidAction}
+                  </Button>
+                ) : null}
+              </DetailActionSection>
+            ) : null}
+          </div>
+        ) : null}
+      </SlideOverDrawer>
+
+      {/* Expense Category Detail & Edit Slide-Over Drawer */}
+      <SlideOverDrawer
+        open={Boolean(selectedCategory)}
+        onClose={() => {
+          setSelectedCategoryId(null);
+          setEditingCategory(null);
+        }}
+        title={
+          selectedCategory
+            ? formatBilingualName(selectedCategory.name, selectedCategory.nameSecondary).primary
+            : t.common.recordDetails
+        }
+        description={ex.tabExpenseCategories}
+        testId="expense-category-detail-drawer"
+      >
+        {selectedCategory ? (
+          <div className="space-y-3.5">
+            <DetailSummaryGrid>
+              <DetailField label={t.table.name} value={selectedCategory.name} fullWidth />
+              {selectedCategory.nameSecondary ? (
+                <DetailField
+                  label={t.common.secondaryNameLabel}
+                  value={selectedCategory.nameSecondary}
+                  fullWidth
+                />
+              ) : null}
+              <DetailField
+                label={t.table.status}
+                value={
+                  <StatusBadge
+                    status={
+                      selectedCategory.archivedAt
+                        ? "ARCHIVED"
+                        : selectedCategory.isActive
+                          ? "ACTIVE"
+                          : "INACTIVE"
+                    }
+                    label={
+                      selectedCategory.archivedAt
+                        ? ex.archivedStatus
+                        : selectedCategory.isActive
+                          ? t.common.active
+                          : t.common.inactive
+                    }
+                  />
+                }
+              />
+              <DetailField
+                label={t.table.date}
+                value={formatDisplayDate(selectedCategory.createdAt, locale)}
+                mono
+              />
+            </DetailSummaryGrid>
+
+            {!selectedCategory.archivedAt && canWriteExpenses ? (
+              <>
+                {editingCategory?.id === selectedCategory.id ? (
+                  <form
+                    className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      updateCategoryMutation.mutate({
+                        id: selectedCategory.id,
+                        name: editingCategoryName.trim(),
+                      });
+                    }}
+                  >
+                    <div className="space-y-1">
+                      <Label htmlFor="edit-cat-drawer-name">{ex.categoryNameLabel}</Label>
+                      <Input
+                        id="edit-cat-drawer-name"
+                        value={editingCategoryName}
+                        onChange={(event) => setEditingCategoryName(event.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditingCategory(null)}
+                      >
+                        {t.common.cancel}
+                      </Button>
+                      <Button type="submit" size="sm" disabled={updateCategoryMutation.isPending}>
+                        {t.actions.save}
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
+
+                <DetailActionSection title={t.common.availableActions}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingCategory(selectedCategory);
+                      setEditingCategoryName(selectedCategory.name);
+                    }}
+                  >
+                    {ex.renameButton}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={updateCategoryMutation.isPending}
+                    onClick={() =>
+                      updateCategoryMutation.mutate({
+                        id: selectedCategory.id,
+                        isActive: !selectedCategory.isActive,
+                      })
+                    }
+                  >
+                    {selectedCategory.isActive ? ex.deactivateButton : ex.activateButton}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={updateCategoryMutation.isPending}
+                    onClick={() =>
+                      updateCategoryMutation.mutate({ id: selectedCategory.id, archive: true })
+                    }
+                  >
+                    {ex.archiveButton}
+                  </Button>
+                </DetailActionSection>
+              </>
+            ) : null}
+          </div>
+        ) : null}
       </SlideOverDrawer>
 
       {/* Void Expense Modal */}

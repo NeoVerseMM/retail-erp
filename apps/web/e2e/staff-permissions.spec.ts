@@ -195,8 +195,9 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
 
     // 8. Attempting to delete an assigned role is blocked (ROLE_IN_USE)
     await page.getByTestId("tab-roles-permissions").click();
-    await rolesPanel
-      .locator("tr", { hasText: customRoleName })
+    await rolesPanel.locator("tr", { hasText: customRoleName }).click();
+    await expect(roleDrawer).toBeVisible();
+    await roleDrawer
       .getByRole("button", { name: new RegExp(`Delete ${customRoleName}`, "i") })
       .click();
 
@@ -227,8 +228,9 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     await expect(accessDrawer).not.toBeVisible();
 
     await page.getByTestId("tab-roles-permissions").click();
-    await rolesPanel
-      .locator("tr", { hasText: customRoleName })
+    await rolesPanel.locator("tr", { hasText: customRoleName }).click();
+    await expect(roleDrawer).toBeVisible();
+    await roleDrawer
       .getByRole("button", { name: new RegExp(`Delete ${customRoleName}`, "i") })
       .click();
     await expect(deleteDialog).toBeVisible();

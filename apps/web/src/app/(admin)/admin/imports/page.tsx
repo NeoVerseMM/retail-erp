@@ -11,13 +11,22 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FileSpreadsheet, History, Info, ShieldCheck, Upload } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { PageHeader, StatusBadge } from "@/components/erp-ui";
+import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
+  isInteractiveRowTarget,
+  PageHeader,
+  RowChevronCell,
+  StatusBadge,
+} from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { API_BASE_URL, apiClient, extractApiErrorMessage, getInMemoryAccessToken } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -203,6 +212,10 @@ export default function AdminImportsPage() {
   const products = productsQuery.data ?? [];
   const units = unitsQuery.data ?? [];
   const batches = batchesQuery.data?.data ?? [];
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const inspectedBatch = selectedBatchId
+    ? (batches.find((b) => b.id === selectedBatchId) ?? null)
+    : null;
 
   const effectiveBranchId =
     histBranchId ||
@@ -730,18 +743,28 @@ export default function AdminImportsPage() {
                       <th>{im.colStatus}</th>
                       <th className="text-end">{im.colRows}</th>
                       <th>{im.colCreated}</th>
+                      <th className="w-8" aria-label={t.actions.viewDetails} />
                     </tr>
                   </thead>
                   <tbody>
                     {batches.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-4 py-6 text-center text-[var(--text-muted)]">
+                        <td colSpan={6} className="px-4 py-6 text-center text-[var(--text-muted)]">
                           {im.noBatchesEmpty}
                         </td>
                       </tr>
                     ) : (
                       batches.map((b) => (
-                        <tr key={b.id}>
+                        <tr
+                          key={b.id}
+                          className="erp-row-clickable"
+                          data-selected={selectedBatchId === b.id ? "true" : undefined}
+                          onClick={(event) => {
+                            if (!isInteractiveRowTarget(event.target)) {
+                              setSelectedBatchId(b.id);
+                            }
+                          }}
+                        >
                           <th scope="row" className="font-medium text-[var(--text-primary)]">
                             {b.filename}
                           </th>
@@ -762,6 +785,11 @@ export default function AdminImportsPage() {
                           <td className="text-xs text-[var(--text-secondary)] tabular-nums">
                             {formatDisplayDateTime(b.createdAt, locale)}
                           </td>
+                          <RowChevronCell
+                            label={`${t.actions.viewDetails}: ${b.filename}`}
+                            onOpen={() => setSelectedBatchId(b.id)}
+                            dataLabel={t.actions.viewDetails}
+                          />
                         </tr>
                       ))
                     )}
@@ -1082,6 +1110,97 @@ export default function AdminImportsPage() {
           </Card>
         </div>
       </div>
+      <SlideOverDrawer
+        open={Boolean(inspectedBatch)}
+        onClose={() => setSelectedBatchId(null)}
+        title={inspectedBatch ? inspectedBatch.filename : t.common.recordDetails}
+        description={
+          inspectedBatch ? formatDisplayDateTime(inspectedBatch.createdAt, locale) : undefined
+        }
+        testId="import-batch-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedBatchId(null)}
+            >
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {inspectedBatch ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField label={im.colFilename} value={inspectedBatch.filename} fullWidth />
+              <DetailField label={im.colDataset} value={inspectedBatch.importType} mono />
+              <DetailField
+                label={im.colStatus}
+                value={
+                  <StatusBadge
+                    status={inspectedBatch.status}
+                    label={
+                      locale === "MY"
+                        ? localizeStatus(inspectedBatch.status)
+                        : inspectedBatch.status
+                    }
+                  />
+                }
+              />
+              <DetailField
+                label={im.colRows}
+                value={`${inspectedBatch.validRows} / ${inspectedBatch.totalRows}`}
+                mono
+              />
+              <DetailField
+                label={im.colCreated}
+                value={formatDisplayDateTime(inspectedBatch.createdAt, locale)}
+              />
+            </DetailSummaryGrid>
+
+            {inspectedBatch.status === "PREVIEWED" &&
+            (inspectedBatch.errorSummary?.length ?? 0) === 0 ? (
+              <DetailActionSection title={t.common.availableActions}>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={commitMutation.isPending}
+                  onClick={() => commitMutation.mutate(inspectedBatch.id)}
+                >
+                  {commitMutation.isPending ? im.committingButton : im.commitBatchButton}
+                </Button>
+              </DetailActionSection>
+            ) : null}
+
+            {(inspectedBatch.errorSummary?.length ?? 0) > 0 ? (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[var(--status-danger-fg)]">
+                  {formatMessage(im.previewSummary, {
+                    validRows: inspectedBatch.validRows,
+                    totalRows: inspectedBatch.totalRows,
+                    errorCount: inspectedBatch.errorSummary.length,
+                  })}
+                </p>
+                <ul className="space-y-1.5 text-xs">
+                  {inspectedBatch.errorSummary.slice(0, 20).map((err, idx) => (
+                    <li
+                      key={`${err.rowNumber}-${err.field}-${idx}`}
+                      className="erp-surface-subtle rounded-[var(--radius-sm)] px-2.5 py-1.5"
+                    >
+                      <span className="font-mono font-semibold">#{err.rowNumber}</span>{" "}
+                      <span className="font-mono text-[var(--text-muted)]">({err.field})</span>:{" "}
+                      <span className="text-[var(--status-danger-fg)]">{err.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </SlideOverDrawer>
     </div>
   );
 }

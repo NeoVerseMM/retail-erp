@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Hash, Plus, ShieldCheck, Sliders, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { PageHeader } from "@/components/erp-ui";
+import { isInteractiveRowTarget, PageHeader, RowChevronCell } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -851,7 +851,7 @@ export default function AdminSettingsPage() {
                       <Button
                         type="submit"
                         data-testid="save-shop-profile-button"
-                        className="min-h-[44px]"
+                        className="erp-touch-primary"
                         disabled={updateShopProfileMutation.isPending}
                       >
                         {updateShopProfileMutation.isPending ? sp.savingButton : sp.saveButton}
@@ -1237,9 +1237,7 @@ export default function AdminSettingsPage() {
                             {sm.colNextValue}
                           </th>
                           {canWriteSettings ? (
-                            <th scope="col" className="text-end">
-                              {t.table.actions}
-                            </th>
+                            <th scope="col" className="w-8" aria-label={sm.configureButton} />
                           ) : null}
                         </tr>
                       </thead>
@@ -1254,51 +1252,62 @@ export default function AdminSettingsPage() {
                             </td>
                           </tr>
                         ) : (
-                          (sequencesQuery.data ?? []).map((seq) => (
-                            <tr key={seq.id}>
-                              <td data-label={sm.colDocumentType} className="font-medium">
-                                {seq.entityType}
-                              </td>
-                              <td
-                                data-label={sm.colScopeBranch}
-                                className="text-xs text-[var(--text-secondary)]"
+                          (sequencesQuery.data ?? []).map((seq) => {
+                            const openSeqDialog = () => {
+                              setEditingSeq(seq);
+                              setSeqPrefix(seq.prefix);
+                              setSeqResetPeriod(seq.resetPeriod);
+                              setSeqNextValue(String(seq.nextValue));
+                            };
+                            return (
+                              <tr
+                                key={seq.id}
+                                className={canWriteSettings ? "erp-row-clickable" : undefined}
+                                data-selected={editingSeq?.id === seq.id ? "true" : undefined}
+                                onClick={
+                                  canWriteSettings
+                                    ? (event) => {
+                                        if (!isInteractiveRowTarget(event.target)) {
+                                          openSeqDialog();
+                                        }
+                                      }
+                                    : undefined
+                                }
                               >
-                                {seq.branchId
-                                  ? (branchById.get(seq.branchId) ?? seq.branchId)
-                                  : sm.tenantWideScope}
-                              </td>
-                              <td data-label={sm.colPrefix} className="font-mono text-xs">
-                                {seq.prefix}
-                              </td>
-                              <td data-label={sm.colResetPolicy}>{seq.resetPeriod}</td>
-                              <td data-label={sm.colCurrentPeriod} className="font-mono text-xs">
-                                {seq.currentPeriodKey}
-                              </td>
-                              <td
-                                data-label={sm.colNextValue}
-                                className="text-end font-mono font-medium tabular-nums"
-                              >
-                                {seq.nextValue}
-                              </td>
-                              {canWriteSettings ? (
-                                <td data-label={t.table.actions} className="text-end">
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => {
-                                      setEditingSeq(seq);
-                                      setSeqPrefix(seq.prefix);
-                                      setSeqResetPeriod(seq.resetPeriod);
-                                      setSeqNextValue(String(seq.nextValue));
-                                    }}
-                                  >
-                                    {sm.configureButton}
-                                  </Button>
+                                <td data-label={sm.colDocumentType} className="font-medium">
+                                  {seq.entityType}
                                 </td>
-                              ) : null}
-                            </tr>
-                          ))
+                                <td
+                                  data-label={sm.colScopeBranch}
+                                  className="text-xs text-[var(--text-secondary)]"
+                                >
+                                  {seq.branchId
+                                    ? (branchById.get(seq.branchId) ?? seq.branchId)
+                                    : sm.tenantWideScope}
+                                </td>
+                                <td data-label={sm.colPrefix} className="font-mono text-xs">
+                                  {seq.prefix}
+                                </td>
+                                <td data-label={sm.colResetPolicy}>{seq.resetPeriod}</td>
+                                <td data-label={sm.colCurrentPeriod} className="font-mono text-xs">
+                                  {seq.currentPeriodKey}
+                                </td>
+                                <td
+                                  data-label={sm.colNextValue}
+                                  className="text-end font-mono font-medium tabular-nums"
+                                >
+                                  {seq.nextValue}
+                                </td>
+                                {canWriteSettings ? (
+                                  <RowChevronCell
+                                    label={`${sm.configureButton}: ${seq.entityType}`}
+                                    onOpen={openSeqDialog}
+                                    dataLabel={sm.configureButton}
+                                  />
+                                ) : null}
+                              </tr>
+                            );
+                          })
                         )}
                       </tbody>
                     </table>
@@ -1366,7 +1375,7 @@ export default function AdminSettingsPage() {
                           <th scope="col">{sm.colType}</th>
                           <th scope="col">{staffPerms.maxDiscountHeader}</th>
                           <th scope="col">{sm.colPermissions}</th>
-                          <th scope="col">{t.table.actions}</th>
+                          <th scope="col" className="w-8" aria-label={t.actions.viewDetails} />
                         </tr>
                       </thead>
                       <tbody>
@@ -1382,12 +1391,31 @@ export default function AdminSettingsPage() {
                         ) : (
                           filteredRoles.map((role) => {
                             const ownerRole = isProtectedOwnerRole(role);
+                            const openRoleDrawer = () =>
+                              setRoleDrawerState({
+                                open: true,
+                                mode: ownerRole || !canWriteRoles ? "view" : "edit",
+                                role,
+                              });
                             return (
-                              <tr key={role.id}>
+                              <tr
+                                key={role.id}
+                                className="erp-row-clickable"
+                                data-selected={
+                                  roleDrawerState.open && roleDrawerState.role?.id === role.id
+                                    ? "true"
+                                    : undefined
+                                }
+                                onClick={(event) => {
+                                  if (!isInteractiveRowTarget(event.target)) {
+                                    openRoleDrawer();
+                                  }
+                                }}
+                              >
                                 <td data-label={sm.colRole}>
                                   <div className="font-medium">{role.name}</div>
                                   {role.description ? (
-                                    <p className="text-xs text-[var(--text-muted)]">
+                                    <p className="erp-cell-clamp text-xs text-[var(--text-muted)]">
                                       {role.description}
                                     </p>
                                   ) : null}
@@ -1405,7 +1433,7 @@ export default function AdminSettingsPage() {
                                 </td>
                                 <td data-label={sm.colPermissions}>
                                   <div className="flex flex-wrap gap-1">
-                                    {role.permissionCodes.map((code) => (
+                                    {role.permissionCodes.slice(0, 5).map((code) => (
                                       <span
                                         key={code}
                                         className="erp-surface-subtle rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
@@ -1413,49 +1441,24 @@ export default function AdminSettingsPage() {
                                         {code}
                                       </span>
                                     ))}
+                                    {role.permissionCodes.length > 5 ? (
+                                      <span className="erp-surface-subtle rounded-[var(--radius-xs)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                                        +{role.permissionCodes.length - 5}
+                                      </span>
+                                    ) : null}
                                   </div>
                                 </td>
-                                <td data-label={t.table.actions}>
-                                  {ownerRole ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      aria-label={formatMessage(sm.roleActionAriaLabel, {
-                                        action: staffPerms.viewPermissions,
-                                        name: role.name,
-                                      })}
-                                      onClick={() =>
-                                        setRoleDrawerState({ open: true, mode: "view", role })
-                                      }
-                                    >
-                                      {staffPerms.viewPermissions}
-                                    </Button>
-                                  ) : (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      aria-label={formatMessage(sm.roleActionAriaLabel, {
-                                        action: canWriteRoles
-                                          ? staffPerms.editPermissions
-                                          : staffPerms.viewPermissions,
-                                        name: role.name,
-                                      })}
-                                      onClick={() =>
-                                        setRoleDrawerState({
-                                          open: true,
-                                          mode: canWriteRoles ? "edit" : "view",
-                                          role,
-                                        })
-                                      }
-                                    >
-                                      {canWriteRoles
-                                        ? staffPerms.editPermissions
-                                        : staffPerms.viewPermissions}
-                                    </Button>
-                                  )}
-                                </td>
+                                <RowChevronCell
+                                  label={formatMessage(sm.roleActionAriaLabel, {
+                                    action:
+                                      ownerRole || !canWriteRoles
+                                        ? staffPerms.viewPermissions
+                                        : staffPerms.editPermissions,
+                                    name: role.name,
+                                  })}
+                                  onOpen={openRoleDrawer}
+                                  dataLabel={t.actions.viewDetails}
+                                />
                               </tr>
                             );
                           })

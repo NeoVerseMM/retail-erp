@@ -11,10 +11,15 @@ import type { components } from "@retail-erp/api-client";
 import { Banknote, CheckCircle2, CreditCard, Receipt, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -28,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import { previewOldestFirstAllocations } from "@/features/purchases/credit-helpers";
 import { formatMessage } from "@/i18n/helpers";
@@ -93,6 +99,10 @@ export default function PaymentsPage() {
   const [reverseTarget, setReverseTarget] = useState<PaymentItem | null>(null);
   const [reverseReason, setReverseReason] = useState("");
   const [reverseApprovalOpen, setReverseApprovalOpen] = useState(false);
+
+  // Detail drawers
+  const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
+  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
 
   // Printable Receipt dialog
   const [printReceiptId, setPrintReceiptId] = useState<string | null>(null);
@@ -839,7 +849,9 @@ export default function PaymentsPage() {
                         <th className="text-end">{t.table.amount}</th>
                         <th className="text-end">{pm.colUnallocated}</th>
                         <th>{t.table.status}</th>
-                        <th className="text-end">{t.table.actions}</th>
+                        <th className="w-8 text-end">
+                          <span className="sr-only">{t.actions.viewDetails}</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -852,7 +864,15 @@ export default function PaymentsPage() {
                           }
                         })();
                         return (
-                          <tr key={p.id}>
+                          <tr
+                            key={p.id}
+                            className="erp-row-clickable"
+                            data-selected={selectedPaymentId === p.id ? "true" : "false"}
+                            onClick={(event) => {
+                              if (isInteractiveRowTarget(event.target)) return;
+                              setSelectedPaymentId(p.id);
+                            }}
+                          >
                             <td
                               data-label={pm.colPaymentNumber}
                               data-stack-primary
@@ -890,46 +910,11 @@ export default function PaymentsPage() {
                             <td data-label={t.table.status}>
                               <StatusBadge status={p.status} label={localizeStatus(p.status)} />
                             </td>
-                            <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                              <div className="inline-flex flex-wrap justify-end gap-1.5">
-                                {p.receiptId ? (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => setPrintReceiptId(p.receiptId ?? null)}
-                                  >
-                                    {pm.receiptActionButton}
-                                  </Button>
-                                ) : null}
-                                {p.status === "POSTED" && hasUnallocated && canWritePayment ? (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    onClick={() => {
-                                      setAllocateTarget(p);
-                                      setExtraAllocByInvoice({});
-                                    }}
-                                  >
-                                    {pm.allocateActionButton}
-                                  </Button>
-                                ) : null}
-                                {p.status === "POSTED" && (canReversePayment || canWritePayment) ? (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="destructive"
-                                    onClick={() => {
-                                      setReverseTarget(p);
-                                      setReverseReason("");
-                                    }}
-                                  >
-                                    {pm.reverseActionButton}
-                                  </Button>
-                                ) : null}
-                              </div>
-                            </td>
+                            <RowChevronCell
+                              label={`${t.actions.viewDetails}: ${p.paymentNumber}`}
+                              dataLabel={t.actions.viewDetails}
+                              onOpen={() => setSelectedPaymentId(p.id)}
+                            />
                           </tr>
                         );
                       })}
@@ -987,12 +972,22 @@ export default function PaymentsPage() {
                       <th>{t.table.method}</th>
                       <th className="text-end">{t.table.amount}</th>
                       <th>{pm.colIssuedAt}</th>
-                      <th className="text-end">{t.table.actions}</th>
+                      <th className="w-8 text-end">
+                        <span className="sr-only">{t.actions.viewDetails}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {receipts.map((rcp) => (
-                      <tr key={rcp.id}>
+                      <tr
+                        key={rcp.id}
+                        className="erp-row-clickable"
+                        data-selected={selectedReceiptId === rcp.id ? "true" : "false"}
+                        onClick={(event) => {
+                          if (isInteractiveRowTarget(event.target)) return;
+                          setSelectedReceiptId(rcp.id);
+                        }}
+                      >
                         <td
                           data-label={pm.colReceiptNumber}
                           data-stack-primary
@@ -1029,16 +1024,11 @@ export default function PaymentsPage() {
                         >
                           {formatDisplayDateTime(rcp.issuedAt, locale)}
                         </td>
-                        <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setPrintReceiptId(rcp.id)}
-                          >
-                            {pm.printViewButton}
-                          </Button>
-                        </td>
+                        <RowChevronCell
+                          label={`${t.actions.viewDetails}: ${rcp.receiptNumber}`}
+                          dataLabel={t.actions.viewDetails}
+                          onOpen={() => setSelectedReceiptId(rcp.id)}
+                        />
                       </tr>
                     ))}
                   </tbody>
@@ -1048,6 +1038,187 @@ export default function PaymentsPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Payment Detail Slide-Over Drawer */}
+      {(() => {
+        const selectedPayment = selectedPaymentId
+          ? (payments.find((item) => item.id === selectedPaymentId) ?? null)
+          : null;
+        const selectedHasUnallocated = selectedPayment
+          ? (() => {
+              try {
+                return compareDecimal(selectedPayment.unallocatedAmount, "0") > 0;
+              } catch {
+                return false;
+              }
+            })()
+          : false;
+        return (
+          <SlideOverDrawer
+            open={Boolean(selectedPayment)}
+            onClose={() => setSelectedPaymentId(null)}
+            title={selectedPayment?.paymentNumber ?? t.common.recordDetails}
+            description={selectedPayment?.customerName}
+            testId="payment-detail-drawer"
+          >
+            {selectedPayment ? (
+              <div className="space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge
+                    status={selectedPayment.status}
+                    label={localizeStatus(selectedPayment.status)}
+                  />
+                  <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+                    {formatMoneyDisplay(selectedPayment.amount, currencyScale, currency)}
+                  </span>
+                </div>
+
+                <DetailSummaryGrid>
+                  <DetailField
+                    label={pm.colPaymentNumber}
+                    value={selectedPayment.paymentNumber}
+                    mono
+                  />
+                  <DetailField label={t.table.customer} value={selectedPayment.customerName} />
+                  <DetailField
+                    label={t.table.method}
+                    value={localizeStatus(selectedPayment.paymentMethod)}
+                  />
+                  <DetailField
+                    label={pm.colUnallocated}
+                    value={formatMoneyDisplay(
+                      selectedPayment.unallocatedAmount,
+                      currencyScale,
+                      currency,
+                    )}
+                    mono
+                  />
+                  <DetailField
+                    label={t.table.date}
+                    value={formatDisplayDateTime(selectedPayment.paidAt, locale)}
+                    mono
+                  />
+                  <DetailField
+                    label={t.table.reference}
+                    value={selectedPayment.referenceNo ?? "—"}
+                    mono
+                  />
+                  {selectedPayment.notes ? (
+                    <DetailField label={t.table.notes} value={selectedPayment.notes} fullWidth />
+                  ) : null}
+                </DetailSummaryGrid>
+
+                {selectedPayment.receiptId ||
+                (selectedPayment.status === "POSTED" && (canReversePayment || canWritePayment)) ? (
+                  <DetailActionSection title={t.common.availableActions}>
+                    {selectedPayment.receiptId ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPrintReceiptId(selectedPayment.receiptId ?? null)}
+                      >
+                        {pm.receiptActionButton}
+                      </Button>
+                    ) : null}
+                    {selectedPayment.status === "POSTED" &&
+                    selectedHasUnallocated &&
+                    canWritePayment ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setAllocateTarget(selectedPayment);
+                          setExtraAllocByInvoice({});
+                        }}
+                      >
+                        {pm.allocateActionButton}
+                      </Button>
+                    ) : null}
+                    {selectedPayment.status === "POSTED" &&
+                    (canReversePayment || canWritePayment) ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => {
+                          setReverseTarget(selectedPayment);
+                          setReverseReason("");
+                        }}
+                      >
+                        {pm.reverseActionButton}
+                      </Button>
+                    ) : null}
+                  </DetailActionSection>
+                ) : null}
+              </div>
+            ) : null}
+          </SlideOverDrawer>
+        );
+      })()}
+
+      {/* Receipt Detail Slide-Over Drawer */}
+      {(() => {
+        const selectedReceipt = selectedReceiptId
+          ? (receipts.find((item) => item.id === selectedReceiptId) ?? null)
+          : null;
+        return (
+          <SlideOverDrawer
+            open={Boolean(selectedReceipt)}
+            onClose={() => setSelectedReceiptId(null)}
+            title={selectedReceipt?.receiptNumber ?? t.common.recordDetails}
+            description={selectedReceipt?.customerName}
+            testId="receipt-detail-drawer"
+          >
+            {selectedReceipt ? (
+              <div className="space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge status="ACTIVE" label={pm.tabReceipts} />
+                  <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+                    {formatMoneyDisplay(selectedReceipt.amount, currencyScale, currency)}
+                  </span>
+                </div>
+
+                <DetailSummaryGrid>
+                  <DetailField
+                    label={pm.colReceiptNumber}
+                    value={selectedReceipt.receiptNumber}
+                    mono
+                  />
+                  <DetailField
+                    label={pm.colPaymentNumber}
+                    value={selectedReceipt.paymentNumber}
+                    mono
+                  />
+                  <DetailField label={t.table.customer} value={selectedReceipt.customerName} />
+                  <DetailField
+                    label={t.table.method}
+                    value={localizeStatus(selectedReceipt.paymentMethod)}
+                  />
+                  <DetailField
+                    label={pm.colIssuedAt}
+                    value={formatDisplayDateTime(selectedReceipt.issuedAt, locale)}
+                    mono
+                    fullWidth
+                  />
+                </DetailSummaryGrid>
+
+                <DetailActionSection title={t.common.availableActions}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="default"
+                    onClick={() => setPrintReceiptId(selectedReceipt.id)}
+                  >
+                    {pm.printViewButton}
+                  </Button>
+                </DetailActionSection>
+              </div>
+            ) : null}
+          </SlideOverDrawer>
+        );
+      })()}
 
       {/* Allocate Unallocated Payment Modal */}
       <ModalDialog

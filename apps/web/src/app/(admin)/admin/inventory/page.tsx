@@ -22,11 +22,16 @@ import {
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, type FormEvent } from "react";
 import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
   QuantityDisplay,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -179,6 +184,8 @@ function AdminInventoryContent({
   const [movementsPage, setMovementsPage] = useState(1);
 
   const [adjustDrawerOpen, setAdjustDrawerOpen] = useState(false);
+  const [selectedBalanceId, setSelectedBalanceId] = useState<string | null>(null);
+  const [selectedMovementId, setSelectedMovementId] = useState<string | null>(null);
 
   const [adjBranchId, setAdjBranchId] = useState("");
   const [adjProductId, setAdjProductId] = useState("");
@@ -432,6 +439,12 @@ function AdminInventoryContent({
         })
       : allBalances;
   const movements = movementsQuery.data?.data ?? [];
+  const inspectedBalance = selectedBalanceId
+    ? (allBalances.find((bal) => bal.id === selectedBalanceId) ?? null)
+    : null;
+  const inspectedMovement = selectedMovementId
+    ? (movements.find((mov) => mov.id === selectedMovementId) ?? null)
+    : null;
 
   const totalBranchSkus = inventoryQuery.data?.meta.totalItems ?? allBalances.length;
   const lowStockCount = allBalances.filter((bal) => bal.isLowStock).length;
@@ -815,7 +828,7 @@ function AdminInventoryContent({
                           <th className="text-end">{inv.balances.reorderHeader}</th>
                           <th className="text-end">{inv.balances.wacCostHeader}</th>
                           <th className="text-end">{inv.balances.stockValueHeader}</th>
-                          <th className="text-end">{t.table.actions}</th>
+                          <th className="w-8" aria-label={t.actions.viewDetails} />
                         </tr>
                       </thead>
                       <tbody>
@@ -838,7 +851,16 @@ function AdminInventoryContent({
                           );
 
                           return (
-                            <tr key={bal.id}>
+                            <tr
+                              key={bal.id}
+                              className="erp-row-clickable"
+                              data-selected={selectedBalanceId === bal.id ? "true" : undefined}
+                              onClick={(event) => {
+                                if (!isInteractiveRowTarget(event.target)) {
+                                  setSelectedBalanceId(bal.id);
+                                }
+                              }}
+                            >
                               <td
                                 data-label={t.table.branch}
                                 className="font-mono text-xs whitespace-nowrap"
@@ -923,40 +945,11 @@ function AdminInventoryContent({
                               >
                                 {formatMoneyDisplay(rowValue, currencyScale, currency)}
                               </td>
-                              <td
-                                data-label={t.table.actions}
-                                className="whitespace-nowrap text-end"
-                              >
-                                <div className="inline-flex items-center justify-end gap-1">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="px-2"
-                                    onClick={() => {
-                                      setBranchFilter(bal.branchId);
-                                      setLedgerProductFilter({ id: bal.productId, label: bal.sku });
-                                      setMovementsPage(1);
-                                      setActiveTab("movements");
-                                    }}
-                                  >
-                                    {inv.balances.ledgerButton}
-                                  </Button>
-                                  {canAdjust ? (
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      className="px-2.5"
-                                      onClick={() =>
-                                        openRowAdjustmentDrawer(bal.branchId, bal.productId)
-                                      }
-                                    >
-                                      {inv.balances.adjustButton}
-                                    </Button>
-                                  ) : null}
-                                </div>
-                              </td>
+                              <RowChevronCell
+                                label={`${t.actions.viewDetails}: ${bal.sku}`}
+                                onOpen={() => setSelectedBalanceId(bal.id)}
+                                dataLabel={t.actions.viewDetails}
+                              />
                             </tr>
                           );
                         })}
@@ -1030,6 +1023,7 @@ function AdminInventoryContent({
                           <th className="text-end">{inv.movements.balanceAfterHeader}</th>
                           <th className="text-end">{inv.movements.unitCostHeader}</th>
                           <th>{t.table.reference}</th>
+                          <th className="w-8" aria-label={t.actions.viewDetails} />
                         </tr>
                       </thead>
                       <tbody>
@@ -1047,7 +1041,16 @@ function AdminInventoryContent({
                           })();
 
                           return (
-                            <tr key={mov.id}>
+                            <tr
+                              key={mov.id}
+                              className="erp-row-clickable"
+                              data-selected={selectedMovementId === mov.id ? "true" : undefined}
+                              onClick={(event) => {
+                                if (!isInteractiveRowTarget(event.target)) {
+                                  setSelectedMovementId(mov.id);
+                                }
+                              }}
+                            >
                               <td
                                 data-label={t.table.date}
                                 className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
@@ -1066,12 +1069,12 @@ function AdminInventoryContent({
                                 className="min-w-[170px] [overflow-wrap:break-word]"
                               >
                                 <div className="min-w-0">
-                                  <p className="font-medium text-[var(--text-primary)]">
+                                  <p className="erp-cell-clamp font-medium text-[var(--text-primary)]">
                                     <span className="font-mono text-xs">{mov.sku}</span> —{" "}
                                     {bilingual.primary}
                                   </p>
                                   {bilingual.secondary ? (
-                                    <p className="truncate font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
+                                    <p className="erp-cell-clamp font-myanmar text-[11px] text-[var(--text-muted)]">
                                       {bilingual.secondary}
                                     </p>
                                   ) : null}
@@ -1117,6 +1120,11 @@ function AdminInventoryContent({
                               >
                                 {mov.referenceType}
                               </td>
+                              <RowChevronCell
+                                label={`${t.actions.viewDetails}: ${mov.sku}`}
+                                onOpen={() => setSelectedMovementId(mov.id)}
+                                dataLabel={t.actions.viewDetails}
+                              />
                             </tr>
                           );
                         })}
@@ -1374,6 +1382,248 @@ function AdminInventoryContent({
             />
           </div>
         </form>
+      </SlideOverDrawer>
+
+      <SlideOverDrawer
+        open={Boolean(inspectedBalance)}
+        onClose={() => setSelectedBalanceId(null)}
+        title={inspectedBalance ? inspectedBalance.sku : t.common.recordDetails}
+        description={
+          inspectedBalance
+            ? formatBilingualName(
+                inspectedBalance.productName,
+                inspectedBalance.productNameSecondary,
+              ).primary
+            : undefined
+        }
+        testId="inventory-balance-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedBalanceId(null)}
+            >
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {inspectedBalance ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField label={t.table.sku} value={inspectedBalance.sku} mono />
+              <DetailField label={t.table.branch} value={inspectedBalance.branchCode} mono />
+              <DetailField
+                label={t.table.name}
+                fullWidth
+                value={
+                  <div className="space-y-0.5">
+                    <p className="font-medium text-[var(--text-primary)]">
+                      {
+                        formatBilingualName(
+                          inspectedBalance.productName,
+                          inspectedBalance.productNameSecondary,
+                        ).primary
+                      }
+                    </p>
+                    {formatBilingualName(
+                      inspectedBalance.productName,
+                      inspectedBalance.productNameSecondary,
+                    ).secondary ? (
+                      <p className="font-myanmar text-xs text-[var(--text-muted)]">
+                        {
+                          formatBilingualName(
+                            inspectedBalance.productName,
+                            inspectedBalance.productNameSecondary,
+                          ).secondary
+                        }
+                      </p>
+                    ) : null}
+                  </div>
+                }
+              />
+              <DetailField
+                label={inv.balances.onHandHeader}
+                mono
+                value={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <QuantityDisplay
+                      value={inspectedBalance.quantityOnHand}
+                      scale={quantityScale}
+                      unitCode={inspectedBalance.baseUnitCode}
+                    />
+                    {inspectedBalance.isLowStock ? (
+                      <StatusBadge status="LOW_STOCK" label={localizeStatus("LOW_STOCK")} />
+                    ) : null}
+                  </div>
+                }
+              />
+              <DetailField
+                label={inv.balances.reorderHeader}
+                mono
+                value={
+                  <QuantityDisplay
+                    value={inspectedBalance.reorderLevel}
+                    scale={quantityScale}
+                    unitCode={inspectedBalance.baseUnitCode}
+                  />
+                }
+              />
+              <DetailField
+                label={inv.balances.wacCostHeader}
+                mono
+                value={formatMoneyDisplay(inspectedBalance.averageCost, currencyScale, currency)}
+              />
+              <DetailField
+                label={inv.balances.stockValueHeader}
+                mono
+                value={formatMoneyDisplay(
+                  computeLineStockValue(
+                    inspectedBalance.quantityOnHand,
+                    inspectedBalance.averageCost,
+                    currencyScale,
+                  ),
+                  currencyScale,
+                  currency,
+                )}
+              />
+            </DetailSummaryGrid>
+
+            <DetailActionSection title={t.common.availableActions}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setBranchFilter(inspectedBalance.branchId);
+                  setLedgerProductFilter({
+                    id: inspectedBalance.productId,
+                    label: inspectedBalance.sku,
+                  });
+                  setMovementsPage(1);
+                  setSelectedBalanceId(null);
+                  setActiveTab("movements");
+                }}
+              >
+                {inv.balances.ledgerButton}
+              </Button>
+              {canAdjust ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const { branchId, productId } = inspectedBalance;
+                    setSelectedBalanceId(null);
+                    openRowAdjustmentDrawer(branchId, productId);
+                  }}
+                >
+                  {inv.balances.adjustButton}
+                </Button>
+              ) : null}
+            </DetailActionSection>
+          </div>
+        ) : null}
+      </SlideOverDrawer>
+
+      <SlideOverDrawer
+        open={Boolean(inspectedMovement)}
+        onClose={() => setSelectedMovementId(null)}
+        title={inspectedMovement ? inspectedMovement.sku : t.common.recordDetails}
+        description={
+          inspectedMovement ? formatDisplayDateTime(inspectedMovement.createdAt, locale) : undefined
+        }
+        testId="inventory-movement-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedMovementId(null)}
+            >
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {inspectedMovement ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField label={t.table.sku} value={inspectedMovement.sku} mono />
+              <DetailField label={t.table.branch} value={inspectedMovement.branchCode} mono />
+              <DetailField
+                label={t.table.name}
+                fullWidth
+                value={
+                  <div className="space-y-0.5">
+                    <p className="font-medium text-[var(--text-primary)]">
+                      {
+                        formatBilingualName(
+                          inspectedMovement.productName,
+                          inspectedMovement.productNameSecondary,
+                        ).primary
+                      }
+                    </p>
+                    {formatBilingualName(
+                      inspectedMovement.productName,
+                      inspectedMovement.productNameSecondary,
+                    ).secondary ? (
+                      <p className="font-myanmar text-xs text-[var(--text-muted)]">
+                        {
+                          formatBilingualName(
+                            inspectedMovement.productName,
+                            inspectedMovement.productNameSecondary,
+                          ).secondary
+                        }
+                      </p>
+                    ) : null}
+                  </div>
+                }
+              />
+              <DetailField
+                label={inv.movements.typeHeader}
+                value={
+                  <StatusBadge
+                    status={inspectedMovement.movementType}
+                    label={localizeStatus(inspectedMovement.movementType)}
+                  />
+                }
+              />
+              <DetailField
+                label={t.table.date}
+                value={formatDisplayDateTime(inspectedMovement.createdAt, locale)}
+              />
+              <DetailField
+                label={inv.movements.deltaHeader}
+                mono
+                value={
+                  <QuantityDisplay
+                    value={inspectedMovement.quantityDelta}
+                    scale={quantityScale}
+                    showPositiveSign
+                  />
+                }
+              />
+              <DetailField
+                label={inv.movements.balanceAfterHeader}
+                mono
+                value={
+                  <QuantityDisplay value={inspectedMovement.balanceAfter} scale={quantityScale} />
+                }
+              />
+              <DetailField
+                label={inv.movements.unitCostHeader}
+                mono
+                value={formatMoneyDisplay(inspectedMovement.unitCost, currencyScale, currency)}
+              />
+              <DetailField label={t.table.reference} value={inspectedMovement.referenceType} mono />
+            </DetailSummaryGrid>
+          </div>
+        ) : null}
       </SlideOverDrawer>
     </div>
   );

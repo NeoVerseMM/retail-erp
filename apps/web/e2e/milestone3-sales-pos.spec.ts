@@ -79,13 +79,18 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(createCustDrawer).not.toBeVisible();
 
   const custRow = page.locator("tr", { hasText: custCode });
-  await custRow.getByRole("button", { name: "Enable Portal" }).click();
+  await custRow.click();
+  const custDetailDrawer = page.getByTestId("customer-detail-drawer");
+  await expect(custDetailDrawer).toBeVisible();
+  await custDetailDrawer.getByRole("button", { name: "Enable Portal" }).click();
   await expect(
     page.getByRole("heading", { name: new RegExp(`Mobile Portal Access — ${custCode}`) }),
   ).toBeVisible();
   await page.getByLabel(/passcode/i).fill("246810");
   await page.getByRole("button", { name: "Save Portal Access" }).click();
   await expect(page.getByText(`Saved Mobile Portal access for ${custCode}`).first()).toBeVisible();
+  await custDetailDrawer.getByRole("button", { name: /^Close/i }).click();
+  await expect(custDetailDrawer).not.toBeVisible();
 
   // 4. POS Counter Checkout (/admin/pos) with flexible unit pricing + partial cash payment -> Printable Receipt dialog
   await page.getByRole("link", { name: "POS Counter", exact: true }).click();
@@ -124,7 +129,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
 
   const invRow = page.locator("tr", { hasText: custName }).first();
   await expect(invRow).toBeVisible();
-  await invRow.getByRole("button", { name: "Inspect" }).click();
+  await invRow.click();
 
   const inspectorDrawer = page.getByTestId("invoices-inspector-drawer");
   await expect(inspectorDrawer).toBeVisible();
@@ -137,7 +142,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(page.getByText(/Issued sales return RET-/).first()).toBeVisible();
   await expect(inspectorDrawer.getByText(/Open AR: 9,000\.00 MMK/)).toBeVisible();
 
-  await inspectorDrawer.getByRole("button", { name: /^Close / }).click();
+  await inspectorDrawer.getByRole("button", { name: /^Close/i }).click();
   await expect(inspectorDrawer).not.toBeVisible();
 
   // 6. Settle Remaining Open AR Balance & Inspect Printable Receipt (/admin/payments)

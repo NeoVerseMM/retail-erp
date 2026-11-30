@@ -20,10 +20,14 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import {
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -34,6 +38,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
 import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
 import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
@@ -126,6 +131,7 @@ function CashManagementPageContent() {
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
   const [inspectSessionId, setInspectSessionId] = useState<string | null>(null);
+  const [selectedCashMovementId, setSelectedCashMovementId] = useState<string | null>(null);
 
   const branchesQuery = useQuery({
     queryKey: ["branches-options"],
@@ -228,6 +234,9 @@ function CashManagementPageContent() {
 
   const sessions = sessionsListQuery.data?.data ?? [];
   const sessionsMeta = sessionsListQuery.data?.meta;
+  const inspectedCashMovement = selectedCashMovementId
+    ? ((summary?.movements ?? []).find((mov) => mov.id === selectedCashMovementId) ?? null)
+    : null;
 
   function invalidateCashQueries(): void {
     void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
@@ -433,9 +442,9 @@ function CashManagementPageContent() {
                     size="sm"
                     data-testid="cash-record-movement-button"
                     onClick={() => setMovementDialogOpen(true)}
-                    className="min-h-10 gap-1.5"
+                    className="erp-touch-primary gap-1.5"
                   >
-                    <Plus className="size-4" aria-hidden="true" />
+                    <Plus className="size-3.5" aria-hidden="true" />
                     <span>{c.cashMovementButton}</span>
                   </Button>
                   <Button
@@ -443,9 +452,9 @@ function CashManagementPageContent() {
                     size="sm"
                     data-testid="cash-close-handover-button"
                     onClick={() => setCloseDialogOpen(true)}
-                    className="min-h-10 gap-1.5"
+                    className="erp-touch-primary gap-1.5"
                   >
-                    <Clock className="size-4" aria-hidden="true" />
+                    <Clock className="size-3.5" aria-hidden="true" />
                     <span>{c.closeHandoverButton}</span>
                   </Button>
                 </div>
@@ -526,11 +535,23 @@ function CashManagementPageContent() {
                               <th>{cm.colType}</th>
                               <th>{cm.colReasonSource}</th>
                               <th className="text-end">{t.table.amount}</th>
+                              <th className="w-8" aria-label={t.actions.viewDetails} />
                             </tr>
                           </thead>
                           <tbody>
                             {(summary?.movements ?? []).map((mov) => (
-                              <tr key={mov.id}>
+                              <tr
+                                key={mov.id}
+                                className="erp-row-clickable"
+                                data-selected={
+                                  selectedCashMovementId === mov.id ? "true" : undefined
+                                }
+                                onClick={(event) => {
+                                  if (!isInteractiveRowTarget(event.target)) {
+                                    setSelectedCashMovementId(mov.id);
+                                  }
+                                }}
+                              >
                                 <td className="text-xs whitespace-nowrap text-[var(--text-secondary)]">
                                   {formatDisplayDateTime(mov.occurredAt, locale)}
                                 </td>
@@ -540,8 +561,10 @@ function CashManagementPageContent() {
                                     label={localizeStatus(mov.movementType)}
                                   />
                                 </td>
-                                <td className="text-xs text-[var(--text-secondary)]">
-                                  {mov.reason ?? mov.sourceType}
+                                <td className="max-w-[180px] text-xs text-[var(--text-secondary)]">
+                                  <span className="erp-cell-clamp">
+                                    {mov.reason ?? mov.sourceType}
+                                  </span>
                                 </td>
                                 <td
                                   className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
@@ -553,6 +576,11 @@ function CashManagementPageContent() {
                                   {mov.direction === "IN" ? "+" : "-"}
                                   {formatMoneyDisplay(mov.amount, currencyScale, currency)}
                                 </td>
+                                <RowChevronCell
+                                  label={`${t.actions.viewDetails}: ${localizeStatus(mov.movementType)}`}
+                                  onOpen={() => setSelectedCashMovementId(mov.id)}
+                                  dataLabel={t.actions.viewDetails}
+                                />
                               </tr>
                             ))}
                           </tbody>
@@ -722,7 +750,7 @@ function CashManagementPageContent() {
                         <th className="text-end">{c.expectedCashLabel}</th>
                         <th className="text-end">{c.actualCashLabel}</th>
                         <th className="text-end">{c.varianceLabel}</th>
-                        <th className="text-end">{t.table.actions}</th>
+                        <th className="w-8" aria-label={t.actions.viewDetails} />
                       </tr>
                     </thead>
                     <tbody>
@@ -733,7 +761,16 @@ function CashManagementPageContent() {
                         const hasVar =
                           cashVariance !== null && compareDecimal(cashVariance, "0") !== 0;
                         return (
-                          <tr key={row.id}>
+                          <tr
+                            key={row.id}
+                            className="erp-row-clickable"
+                            data-selected={inspectSessionId === row.id ? "true" : undefined}
+                            onClick={(event) => {
+                              if (!isInteractiveRowTarget(event.target)) {
+                                setInspectSessionId(row.id);
+                              }
+                            }}
+                          >
                             <td className="font-mono text-xs font-semibold whitespace-nowrap">
                               {row.sessionNumber}
                             </td>
@@ -773,17 +810,12 @@ function CashManagementPageContent() {
                                 ? formatMoneyDisplay(cashVariance, currencyScale, currency)
                                 : "—"}
                             </td>
-                            <td className="text-end whitespace-nowrap">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                data-testid={`inspect-session-${row.id}`}
-                                onClick={() => setInspectSessionId(row.id)}
-                              >
-                                {t.actions.viewDetails}
-                              </Button>
-                            </td>
+                            <RowChevronCell
+                              testId={`inspect-session-${row.id}`}
+                              label={`${t.actions.viewDetails}: ${row.sessionNumber}`}
+                              onOpen={() => setInspectSessionId(row.id)}
+                              dataLabel={t.actions.viewDetails}
+                            />
                           </tr>
                         );
                       })}
@@ -896,6 +928,70 @@ function CashManagementPageContent() {
           invalidateCashQueries();
         }}
       />
+
+      <SlideOverDrawer
+        open={Boolean(inspectedCashMovement)}
+        onClose={() => setSelectedCashMovementId(null)}
+        title={
+          inspectedCashMovement
+            ? localizeStatus(inspectedCashMovement.movementType)
+            : t.common.recordDetails
+        }
+        description={
+          inspectedCashMovement
+            ? formatDisplayDateTime(inspectedCashMovement.occurredAt, locale)
+            : undefined
+        }
+        testId="cash-movement-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedCashMovementId(null)}
+            >
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {inspectedCashMovement ? (
+          <DetailSummaryGrid>
+            <DetailField
+              label={cm.colType}
+              value={
+                <StatusBadge
+                  status={inspectedCashMovement.movementType}
+                  label={localizeStatus(inspectedCashMovement.movementType)}
+                />
+              }
+            />
+            <DetailField
+              label={cm.colTime}
+              value={formatDisplayDateTime(inspectedCashMovement.occurredAt, locale)}
+            />
+            <DetailField
+              label={t.table.amount}
+              mono
+              value={`${inspectedCashMovement.direction === "IN" ? "+" : "-"}${formatMoneyDisplay(
+                inspectedCashMovement.amount,
+                currencyScale,
+                currency,
+              )}`}
+            />
+            <DetailField label={t.table.reference} value={inspectedCashMovement.sourceType} mono />
+            {inspectedCashMovement.reason ? (
+              <DetailField
+                label={cm.colReasonSource}
+                value={inspectedCashMovement.reason}
+                fullWidth
+              />
+            ) : null}
+          </DetailSummaryGrid>
+        ) : null}
+      </SlideOverDrawer>
     </div>
   );
 }

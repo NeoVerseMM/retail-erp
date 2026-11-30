@@ -7,9 +7,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Clock, Coins, Gift, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -21,10 +26,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
-import { formatDisplayDate } from "@/lib/date-format";
+import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -59,6 +65,8 @@ export default function AdminLoyaltyPage() {
 
   // Customer ledger inspection & manual adjustment state
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
+  const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
   const [adjustDelta, setAdjustDelta] = useState("");
   const [adjustNotes, setAdjustNotes] = useState("");
 
@@ -281,6 +289,12 @@ export default function AdminLoyaltyPage() {
 
   const rules = programQuery.data?.rules ?? [];
   const account = accountQuery.data;
+  const inspectedRule = selectedRuleId
+    ? (rules.find((r) => r.id === selectedRuleId) ?? null)
+    : null;
+  const inspectedTx = selectedTxId
+    ? (account?.transactions.find((tx) => tx.id === selectedTxId) ?? null)
+    : null;
 
   const sample100PtsValue = (() => {
     try {
@@ -498,6 +512,7 @@ export default function AdminLoyaltyPage() {
                       <th className="text-right">{loy.colDelta}</th>
                       <th className="text-right">{t.table.balance}</th>
                       <th>{t.table.notes}</th>
+                      <th className="w-8" aria-label={t.actions.viewDetails} />
                     </tr>
                   </thead>
                   <tbody>
@@ -510,7 +525,16 @@ export default function AdminLoyaltyPage() {
                         }
                       })();
                       return (
-                        <tr key={tx.id}>
+                        <tr
+                          key={tx.id}
+                          className="erp-row-clickable"
+                          data-selected={selectedTxId === tx.id ? "true" : undefined}
+                          onClick={(event) => {
+                            if (!isInteractiveRowTarget(event.target)) {
+                              setSelectedTxId(tx.id);
+                            }
+                          }}
+                        >
                           <td
                             data-label={loy.colType}
                             className="text-xs font-medium whitespace-nowrap"
@@ -539,9 +563,14 @@ export default function AdminLoyaltyPage() {
                           >
                             {tx.balanceAfter}
                           </td>
-                          <td data-label={t.table.notes} className="text-xs">
-                            {tx.notes ?? tx.referenceType}
+                          <td data-label={t.table.notes} className="max-w-[160px] text-xs">
+                            <span className="erp-cell-clamp">{tx.notes ?? tx.referenceType}</span>
                           </td>
+                          <RowChevronCell
+                            label={`${t.actions.viewDetails}: ${tx.txType}`}
+                            onOpen={() => setSelectedTxId(tx.id)}
+                            dataLabel={t.actions.viewDetails}
+                          />
                         </tr>
                       );
                     })}
@@ -755,12 +784,21 @@ export default function AdminLoyaltyPage() {
                         <th className="text-end">{loy.colPointsUnit}</th>
                         <th className="text-end">{loy.colMaxRedeem}</th>
                         <th>{t.table.status}</th>
-                        {canManageLoyalty ? <th className="text-end">{t.table.actions}</th> : null}
+                        <th className="w-8" aria-label={t.actions.viewDetails} />
                       </tr>
                     </thead>
                     <tbody>
                       {rules.map((r) => (
-                        <tr key={r.id}>
+                        <tr
+                          key={r.id}
+                          className="erp-row-clickable"
+                          data-selected={selectedRuleId === r.id ? "true" : undefined}
+                          onClick={(event) => {
+                            if (!isInteractiveRowTarget(event.target)) {
+                              setSelectedRuleId(r.id);
+                            }
+                          }}
+                        >
                           <th
                             scope="row"
                             data-label={loy.colRuleType}
@@ -792,21 +830,11 @@ export default function AdminLoyaltyPage() {
                               label={r.isActive ? t.common.active : t.common.inactive}
                             />
                           </td>
-                          {canManageLoyalty ? (
-                            <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={toggleRuleMutation.isPending}
-                                onClick={() =>
-                                  toggleRuleMutation.mutate({ ruleId: r.id, isActive: !r.isActive })
-                                }
-                              >
-                                {r.isActive ? loy.disableRuleButton : loy.enableRuleButton}
-                              </Button>
-                            </td>
-                          ) : null}
+                          <RowChevronCell
+                            label={`${t.actions.viewDetails}: ${r.ruleType}`}
+                            onOpen={() => setSelectedRuleId(r.id)}
+                            dataLabel={t.actions.viewDetails}
+                          />
                         </tr>
                       ))}
                     </tbody>
@@ -817,6 +845,107 @@ export default function AdminLoyaltyPage() {
           </Card>
         </div>
       </div>
+
+      {/* Loyalty Rule Detail Drawer */}
+      <SlideOverDrawer
+        open={Boolean(inspectedRule)}
+        onClose={() => setSelectedRuleId(null)}
+        title={inspectedRule ? inspectedRule.ruleType : t.common.recordDetails}
+        description={loy.rulesTableTitle}
+        testId="loyalty-rule-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedRuleId(null)}
+            >
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {inspectedRule ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField label={loy.colRuleType} value={inspectedRule.ruleType} mono />
+              <DetailField
+                label={t.table.status}
+                value={
+                  <StatusBadge
+                    status={inspectedRule.isActive ? "ACTIVE" : "INACTIVE"}
+                    label={inspectedRule.isActive ? t.common.active : t.common.inactive}
+                  />
+                }
+              />
+              <DetailField
+                label={loy.colMinEligible}
+                value={inspectedRule.minEligibleAmount}
+                mono
+              />
+              <DetailField label={loy.colPointsUnit} value={inspectedRule.pointsPerUnit} mono />
+              <DetailField
+                label={loy.colMaxRedeem}
+                value={`${inspectedRule.maxRedeemPercent}%`}
+                mono
+              />
+            </DetailSummaryGrid>
+            {canManageLoyalty ? (
+              <DetailActionSection title={t.common.availableActions}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={inspectedRule.isActive ? "outline" : "default"}
+                  disabled={toggleRuleMutation.isPending}
+                  onClick={() =>
+                    toggleRuleMutation.mutate({
+                      ruleId: inspectedRule.id,
+                      isActive: !inspectedRule.isActive,
+                    })
+                  }
+                >
+                  {inspectedRule.isActive ? loy.disableRuleButton : loy.enableRuleButton}
+                </Button>
+              </DetailActionSection>
+            ) : null}
+          </div>
+        ) : null}
+      </SlideOverDrawer>
+
+      {/* Loyalty Transaction Detail Drawer */}
+      <SlideOverDrawer
+        open={Boolean(inspectedTx)}
+        onClose={() => setSelectedTxId(null)}
+        title={inspectedTx ? inspectedTx.txType : t.common.recordDetails}
+        description={inspectedTx ? formatDisplayDateTime(inspectedTx.createdAt, locale) : undefined}
+        testId="loyalty-tx-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={() => setSelectedTxId(null)}>
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {inspectedTx ? (
+          <DetailSummaryGrid>
+            <DetailField label={loy.colType} value={inspectedTx.txType} mono />
+            <DetailField
+              label={t.table.date}
+              value={formatDisplayDateTime(inspectedTx.createdAt, locale)}
+            />
+            <DetailField label={loy.colDelta} value={inspectedTx.pointsDelta} mono />
+            <DetailField label={loy.colBalanceAfter} value={inspectedTx.balanceAfter} mono />
+            <DetailField label={t.table.reference} value={inspectedTx.referenceType} mono />
+            {inspectedTx.notes ? (
+              <DetailField label={t.table.notes} value={inspectedTx.notes} fullWidth />
+            ) : null}
+          </DetailSummaryGrid>
+        ) : null}
+      </SlideOverDrawer>
     </div>
   );
 }

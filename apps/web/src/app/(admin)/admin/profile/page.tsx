@@ -403,7 +403,7 @@ export default function MyProfilePage() {
               <Button
                 type="submit"
                 data-testid="save-user-profile-button"
-                className="min-h-[44px]"
+                className="erp-touch-primary"
                 disabled={updateProfileMutation.isPending}
               >
                 {updateProfileMutation.isPending ? p.savingProfile : p.saveProfileButton}
@@ -591,7 +591,7 @@ export default function MyProfilePage() {
               <Button
                 type="submit"
                 data-testid="change-password-submit"
-                className="min-h-[44px]"
+                className="erp-touch-primary"
                 disabled={changePasswordMutation.isPending}
               >
                 {changePasswordMutation.isPending ? p.changingPassword : p.changePasswordButton}
@@ -710,7 +710,7 @@ export default function MyProfilePage() {
                   <Button
                     type="submit"
                     data-testid="save-pos-pin-button"
-                    className="min-h-[44px]"
+                    className="erp-touch-primary"
                     disabled={savePosPinMutation.isPending}
                   >
                     {savePosPinMutation.isPending ? p.posPinSaving : p.posPinSaveButton}

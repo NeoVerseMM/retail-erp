@@ -1,0 +1,115 @@
+import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+/**
+ * Returns true if the click originated inside a nested interactive control so
+ * clickable table rows do not double-trigger alongside nested buttons/links.
+ */
+export function isInteractiveRowTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  return Boolean(target.closest("a, button, input, select, textarea, label, [role='button']"));
+}
+
+interface RowChevronCellProps {
+  readonly label: string;
+  readonly onOpen: () => void;
+  readonly testId?: string;
+  readonly dataLabel?: string;
+}
+
+/**
+ * Compact right-edge accessible button cell providing keyboard & screen-reader
+ * activation for clickable summary rows without duplicating bulky pill buttons.
+ */
+export function RowChevronCell({ label, onOpen, testId, dataLabel }: RowChevronCellProps) {
+  return (
+    <td
+      data-label={dataLabel}
+      className="w-8 whitespace-nowrap text-end"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <button
+        type="button"
+        data-testid={testId}
+        aria-label={label}
+        aria-haspopup="dialog"
+        onClick={onOpen}
+        className="inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+      >
+        <ChevronRight className="erp-row-chevron size-3.5 shrink-0" aria-hidden="true" />
+      </button>
+    </td>
+  );
+}
+
+interface DetailSummaryGridProps {
+  readonly children: ReactNode;
+  readonly className?: string;
+}
+
+/** Crisp definition-list card summarizing record metadata inside a detail SlideOverDrawer. */
+export function DetailSummaryGrid({ children, className }: DetailSummaryGridProps) {
+  return (
+    <dl
+      className={cn(
+        "erp-surface-subtle grid grid-cols-1 gap-x-4 gap-y-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2",
+        className,
+      )}
+    >
+      {children}
+    </dl>
+  );
+}
+
+interface DetailFieldProps {
+  readonly label: string;
+  readonly value: ReactNode;
+  readonly mono?: boolean;
+  readonly fullWidth?: boolean;
+  readonly className?: string;
+}
+
+export function DetailField({
+  label,
+  value,
+  mono = false,
+  fullWidth = false,
+  className,
+}: DetailFieldProps) {
+  return (
+    <div className={cn("min-w-0 space-y-0.5", fullWidth ? "sm:col-span-2" : "", className)}>
+      <dt className="text-[11px] font-medium text-[var(--text-muted)]">{label}</dt>
+      <dd
+        className={cn(
+          "text-xs break-words text-[var(--text-primary)]",
+          mono ? "font-mono tabular-nums" : "",
+        )}
+      >
+        {value ?? "—"}
+      </dd>
+    </div>
+  );
+}
+
+interface DetailActionSectionProps {
+  readonly title: string;
+  readonly children: ReactNode;
+  readonly className?: string;
+}
+
+export function DetailActionSection({ title, children, className }: DetailActionSectionProps) {
+  return (
+    <section
+      className={cn(
+        "space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3",
+        className,
+      )}
+    >
+      <h3 className="text-[11px] font-semibold tracking-wide text-[var(--text-muted)]">{title}</h3>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </section>
+  );
+}

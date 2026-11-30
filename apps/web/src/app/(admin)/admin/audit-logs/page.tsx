@@ -2,9 +2,15 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { FileDiff, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { EmptyState, PageHeader, TableSkeleton } from "@/components/erp-ui";
+import {
+  EmptyState,
+  isInteractiveRowTarget,
+  PageHeader,
+  RowChevronCell,
+  TableSkeleton,
+} from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -297,14 +303,24 @@ export default function AdminAuditLogsPage() {
                     <th className="min-w-[130px]">{m.colEntity}</th>
                     <th>{m.colActor}</th>
                     <th>{m.colRequestId}</th>
-                    <th className="text-end">{m.colDiff}</th>
+                    <th className="w-8" aria-label={m.inspectDiffButton} />
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((entry) => {
                     const isOpen = inspectedEntry?.id === entry.id;
                     return (
-                      <tr key={entry.id}>
+                      <tr
+                        key={entry.id}
+                        className="erp-row-clickable"
+                        data-selected={isOpen ? "true" : undefined}
+                        onClick={(event) => {
+                          if (!isInteractiveRowTarget(event.target)) {
+                            setShowRawJson(false);
+                            setInspectedEntry(entry);
+                          }
+                        }}
+                      >
                         <td
                           data-label={m.colTimestamp}
                           className="text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
@@ -344,22 +360,14 @@ export default function AdminAuditLogsPage() {
                         >
                           {entry.requestId}
                         </td>
-                        <td data-label={m.colDiff} className="whitespace-nowrap text-end">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            aria-expanded={isOpen}
-                            onClick={() => {
-                              setShowRawJson(false);
-                              setInspectedEntry(entry);
-                            }}
-                            className="gap-1.5"
-                          >
-                            <FileDiff className="size-3.5" aria-hidden="true" />
-                            <span>{m.inspectDiffButton}</span>
-                          </Button>
-                        </td>
+                        <RowChevronCell
+                          label={`${m.inspectDiffButton}: ${entry.action}`}
+                          onOpen={() => {
+                            setShowRawJson(false);
+                            setInspectedEntry(entry);
+                          }}
+                          dataLabel={m.colDiff}
+                        />
                       </tr>
                     );
                   })}

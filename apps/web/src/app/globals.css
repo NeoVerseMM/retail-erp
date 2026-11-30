@@ -462,14 +462,40 @@ dialog:modal {
   background-color: var(--table-row-hover);
 }
 
+.responsive-table tbody tr.erp-row-clickable {
+  cursor: pointer;
+}
+
+.responsive-table tbody tr.erp-row-clickable[data-selected="true"] {
+  background-color: var(--accent-soft-bg);
+}
+
+.responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
+.responsive-table tbody tr.erp-row-clickable[data-selected="true"] .erp-row-chevron {
+  color: var(--accent-interactive);
+  transform: translateX(2px);
+}
+
+.erp-row-chevron {
+  transition:
+    color var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+
 /* Single-line cell truncation with Myanmar vowel/descender clearance */
 .erp-cell-clamp {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
+  display: block;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   line-height: 1.5;
   padding-block: 0.0625rem;
+}
+
+@container erp-table (560px <= width < 1040px) {
+  .responsive-table .erp-cell-clamp {
+    max-inline-size: 10.5rem;
+  }
 }
 
 /* Tighten table horizontal padding inside compact tablet/laptop containers (560px–879px) */
@@ -1096,13 +1122,15 @@ dialog.nav-drawer-dialog::backdrop {
 .erp-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
   background-color: var(--bg-surface-muted);
   color: var(--text-secondary);
-  padding: 0.1875rem 0.625rem;
+  padding: 0.125rem 0.5625rem;
+  min-block-size: max(1.625rem, var(--target-size));
   font-size: 0.75rem;
+  line-height: 1.3;
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -1140,11 +1168,12 @@ dialog.nav-drawer-dialog::backdrop {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   padding: 0.25rem 0.625rem;
   min-block-size: max(1.75rem, var(--target-size));
   white-space: nowrap;
   font-size: 0.75rem;
+  line-height: 1.3;
   font-weight: 500;
   color: var(--text-secondary);
   background: transparent;
@@ -1160,8 +1189,8 @@ dialog.nav-drawer-dialog::backdrop {
 @media (min-width: 640px) {
   .erp-tab {
     gap: 0.3rem;
-    padding: 0.3125rem 0.75rem;
-    font-size: 0.8125rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.78125rem;
   }
 }
 
@@ -1353,6 +1382,7 @@ html.dark .erp-radio:checked,
 
 @media (prefers-reduced-motion: reduce) {
   .responsive-table tbody tr,
+  .erp-row-chevron,
   .erp-tab,
   .erp-chip,
   .erp-checkbox,

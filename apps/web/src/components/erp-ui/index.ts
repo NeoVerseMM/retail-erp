@@ -12,6 +12,13 @@ export {
 } from "./dashboard-chart-helpers";
 export { DashboardTopProductsChart } from "./dashboard-top-products-chart";
 export { DashboardTrendChart, type TrendPoint } from "./dashboard-trend-chart";
+export {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
+  isInteractiveRowTarget,
+  RowChevronCell,
+} from "./detail-drawer-primitives";
 export { EmptyState } from "./empty-state";
 export { FilterToolbar } from "./filter-toolbar";
 export { MetricStrip, type MetricStripItem, type MetricStripTone } from "./metric-strip";

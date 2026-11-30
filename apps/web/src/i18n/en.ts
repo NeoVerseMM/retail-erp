@@ -42,6 +42,10 @@ export const enDictionary: ErpDictionary = {
     inspectFullPrecision: "Inspect exact stored precision",
     quantityScaleHelper:
       "Controls UI display decimal places only (default 2). Database and stock calculations always preserve full 4/6/10-decimal precision.",
+    recordDetails: "Details",
+    availableActions: "Actions",
+    attached: "Attached",
+    missing: "Missing",
   },
   domains: {
     executive: "Shop Overview",

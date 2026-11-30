@@ -23,10 +23,14 @@ import {
   validateBarcodeInput,
 } from "@/features/pos/barcode-helpers";
 import {
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -141,6 +145,18 @@ export default function CatalogPage() {
   const [productsPage, setProductsPage] = useState(1);
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [selectedTaxonomyDetail, setSelectedTaxonomyDetail] = useState<
+    | { readonly kind: "category"; readonly name: string; readonly nameSecondary?: string | null }
+    | { readonly kind: "brand"; readonly name: string; readonly nameSecondary?: string | null }
+    | {
+        readonly kind: "unit";
+        readonly code: string;
+        readonly name: string;
+        readonly nameSecondary?: string | null;
+        readonly allowsDecimal: boolean;
+      }
+    | null
+  >(null);
   const [recentCreatedProducts, setRecentCreatedProducts] = useState<readonly ProductSummaryRow[]>(
     [],
   );
@@ -987,7 +1003,9 @@ export default function CatalogPage() {
                         <th>{t.table.unit}</th>
                         <th className="text-end">{t.table.price}</th>
                         <th className="text-end">{cat.products.wacCostHeader}</th>
-                        <th className="text-end">{t.table.actions}</th>
+                        <th className="w-8 text-end">
+                          <span className="sr-only">{t.actions.viewDetails}</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -999,7 +1017,15 @@ export default function CatalogPage() {
                         );
                         const categoryBrandMeta = `${product.categoryName ?? cat.products.uncategorized} · ${product.brandName ?? cat.products.noBrand}`;
                         return (
-                          <tr key={product.id}>
+                          <tr
+                            key={product.id}
+                            className="erp-row-clickable"
+                            data-selected={selectedProductId === product.id ? "true" : "false"}
+                            onClick={(event) => {
+                              if (isInteractiveRowTarget(event.target)) return;
+                              setSelectedProductId(product.id);
+                            }}
+                          >
                             <td data-label={t.table.sku} className="whitespace-nowrap">
                               <div className="font-mono text-xs leading-tight font-semibold text-[var(--text-primary)]">
                                 {product.sku}
@@ -1084,19 +1110,11 @@ export default function CatalogPage() {
                             >
                               {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
                             </td>
-                            <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant={selectedProductId === product.id ? "default" : "outline"}
-                                onClick={() => setSelectedProductId(product.id)}
-                                className="px-2.5"
-                              >
-                                {selectedProductId === product.id
-                                  ? cat.products.inspecting
-                                  : cat.products.manageProduct}
-                              </Button>
-                            </td>
+                            <RowChevronCell
+                              label={`${cat.products.manageProduct}: ${product.sku}`}
+                              dataLabel={t.actions.viewDetails}
+                              onOpen={() => setSelectedProductId(product.id)}
+                            />
                           </tr>
                         );
                       })}
@@ -1183,22 +1201,36 @@ export default function CatalogPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th className="min-w-[150px]">{t.table.name}</th>
+                          <th className="min-w-[130px]">{t.table.name}</th>
                           <th>{t.table.status}</th>
+                          <th className="w-8 text-end">
+                            <span className="sr-only">{t.actions.viewDetails}</span>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
                         {categories.map((catItem) => {
                           const catLabel = formatBilingualName(catItem.name, catItem.nameSecondary);
                           return (
-                            <tr key={catItem.id}>
-                              <td data-label={t.table.name} className="min-w-[150px]">
+                            <tr
+                              key={catItem.id}
+                              className="erp-row-clickable"
+                              onClick={(event) => {
+                                if (isInteractiveRowTarget(event.target)) return;
+                                setSelectedTaxonomyDetail({
+                                  kind: "category",
+                                  name: catItem.name,
+                                  nameSecondary: catItem.nameSecondary,
+                                });
+                              }}
+                            >
+                              <td data-label={t.table.name} className="min-w-[130px]">
                                 <div className="min-w-0">
-                                  <div className="font-medium text-[var(--text-primary)]">
+                                  <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
                                     {catLabel.primary}
                                   </div>
                                   {catLabel.secondary ? (
-                                    <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
+                                    <div className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]">
                                       {catLabel.secondary}
                                     </div>
                                   ) : null}
@@ -1207,6 +1239,17 @@ export default function CatalogPage() {
                               <td data-label={t.table.status}>
                                 <StatusBadge status="ACTIVE" label={t.common.active} />
                               </td>
+                              <RowChevronCell
+                                label={`${t.actions.viewDetails}: ${catLabel.primary}`}
+                                dataLabel={t.actions.viewDetails}
+                                onOpen={() =>
+                                  setSelectedTaxonomyDetail({
+                                    kind: "category",
+                                    name: catItem.name,
+                                    nameSecondary: catItem.nameSecondary,
+                                  })
+                                }
+                              />
                             </tr>
                           );
                         })}
@@ -1258,22 +1301,36 @@ export default function CatalogPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th className="min-w-[150px]">{t.table.name}</th>
+                          <th className="min-w-[130px]">{t.table.name}</th>
                           <th>{t.table.status}</th>
+                          <th className="w-8 text-end">
+                            <span className="sr-only">{t.actions.viewDetails}</span>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
                         {brands.map((brand) => {
                           const brandLabel = formatBilingualName(brand.name, brand.nameSecondary);
                           return (
-                            <tr key={brand.id}>
-                              <td data-label={t.table.name} className="min-w-[150px]">
+                            <tr
+                              key={brand.id}
+                              className="erp-row-clickable"
+                              onClick={(event) => {
+                                if (isInteractiveRowTarget(event.target)) return;
+                                setSelectedTaxonomyDetail({
+                                  kind: "brand",
+                                  name: brand.name,
+                                  nameSecondary: brand.nameSecondary,
+                                });
+                              }}
+                            >
+                              <td data-label={t.table.name} className="min-w-[130px]">
                                 <div className="min-w-0">
-                                  <div className="font-medium text-[var(--text-primary)]">
+                                  <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
                                     {brandLabel.primary}
                                   </div>
                                   {brandLabel.secondary ? (
-                                    <div className="font-myanmar text-xs leading-relaxed text-[var(--text-muted)]">
+                                    <div className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]">
                                       {brandLabel.secondary}
                                     </div>
                                   ) : null}
@@ -1282,6 +1339,17 @@ export default function CatalogPage() {
                               <td data-label={t.table.status}>
                                 <StatusBadge status="ACTIVE" label={t.common.active} />
                               </td>
+                              <RowChevronCell
+                                label={`${t.actions.viewDetails}: ${brandLabel.primary}`}
+                                dataLabel={t.actions.viewDetails}
+                                onOpen={() =>
+                                  setSelectedTaxonomyDetail({
+                                    kind: "brand",
+                                    name: brand.name,
+                                    nameSecondary: brand.nameSecondary,
+                                  })
+                                }
+                              />
                             </tr>
                           );
                         })}
@@ -1357,13 +1425,29 @@ export default function CatalogPage() {
                           <th>{t.table.code}</th>
                           <th>{t.table.name}</th>
                           <th>{cat.units.precisionHeader}</th>
+                          <th className="w-8 text-end">
+                            <span className="sr-only">{t.actions.viewDetails}</span>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
                         {units.map((unit) => {
                           const unitLabel = formatBilingualName(unit.name, unit.nameSecondary);
                           return (
-                            <tr key={unit.id}>
+                            <tr
+                              key={unit.id}
+                              className="erp-row-clickable"
+                              onClick={(event) => {
+                                if (isInteractiveRowTarget(event.target)) return;
+                                setSelectedTaxonomyDetail({
+                                  kind: "unit",
+                                  code: unit.code,
+                                  name: unit.name,
+                                  nameSecondary: unit.nameSecondary,
+                                  allowsDecimal: unit.allowsDecimal,
+                                });
+                              }}
+                            >
                               <td
                                 data-label={t.table.code}
                                 className="font-mono text-xs font-semibold"
@@ -1371,18 +1455,33 @@ export default function CatalogPage() {
                                 {unit.code}
                               </td>
                               <td data-label={t.table.name}>
-                                <div className="font-medium text-[var(--text-primary)]">
-                                  {unitLabel.primary}
-                                </div>
-                                {unitLabel.secondary ? (
-                                  <div className="text-xs text-[var(--text-muted)]">
-                                    {unitLabel.secondary}
+                                <div className="min-w-0">
+                                  <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
+                                    {unitLabel.primary}
                                   </div>
-                                ) : null}
+                                  {unitLabel.secondary ? (
+                                    <div className="erp-cell-clamp text-[11px] text-[var(--text-muted)]">
+                                      {unitLabel.secondary}
+                                    </div>
+                                  ) : null}
+                                </div>
                               </td>
                               <td data-label={cat.units.precisionHeader} className="text-xs">
                                 {unit.allowsDecimal ? cat.units.decimal : cat.units.integer}
                               </td>
+                              <RowChevronCell
+                                label={`${t.actions.viewDetails}: ${unit.code}`}
+                                dataLabel={t.actions.viewDetails}
+                                onOpen={() =>
+                                  setSelectedTaxonomyDetail({
+                                    kind: "unit",
+                                    code: unit.code,
+                                    name: unit.name,
+                                    nameSecondary: unit.nameSecondary,
+                                    allowsDecimal: unit.allowsDecimal,
+                                  })
+                                }
+                              />
                             </tr>
                           );
                         })}
@@ -2166,6 +2265,72 @@ export default function CatalogPage() {
         ) : (
           <TableSkeleton rows={3} columns={3} label={t.actions.loading} />
         )}
+      </SlideOverDrawer>
+
+      <SlideOverDrawer
+        open={selectedTaxonomyDetail !== null}
+        onClose={() => setSelectedTaxonomyDetail(null)}
+        title={
+          selectedTaxonomyDetail
+            ? formatBilingualName(selectedTaxonomyDetail.name, selectedTaxonomyDetail.nameSecondary)
+                .primary
+            : t.common.recordDetails
+        }
+        description={
+          selectedTaxonomyDetail?.kind === "category"
+            ? cat.categories.title
+            : selectedTaxonomyDetail?.kind === "brand"
+              ? cat.brands.title
+              : selectedTaxonomyDetail?.kind === "unit"
+                ? cat.units.title
+                : undefined
+        }
+        testId="catalog-taxonomy-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedTaxonomyDetail(null)}
+            >
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {selectedTaxonomyDetail ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              {selectedTaxonomyDetail.kind === "unit" ? (
+                <DetailField label={t.table.code} value={selectedTaxonomyDetail.code} mono />
+              ) : null}
+              <DetailField label={t.table.name} value={selectedTaxonomyDetail.name} />
+              {selectedTaxonomyDetail.nameSecondary ? (
+                <DetailField
+                  label={t.common.secondaryNameLabel}
+                  value={
+                    <span className="font-myanmar">{selectedTaxonomyDetail.nameSecondary}</span>
+                  }
+                />
+              ) : null}
+              {selectedTaxonomyDetail.kind === "unit" ? (
+                <DetailField
+                  label={cat.units.precisionHeader}
+                  value={
+                    <StatusBadge
+                      status={selectedTaxonomyDetail.allowsDecimal ? "ACTIVE" : "DRAFT"}
+                      label={
+                        selectedTaxonomyDetail.allowsDecimal ? cat.units.decimal : cat.units.integer
+                      }
+                    />
+                  }
+                />
+              ) : null}
+            </DetailSummaryGrid>
+          </div>
+        ) : null}
       </SlideOverDrawer>
 
       <BarcodeScannerModal

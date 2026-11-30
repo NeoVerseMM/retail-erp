@@ -5,10 +5,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, CheckCircle2, MapPin, Plus, PowerOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -52,7 +57,7 @@ export default function AdminBranchesPage() {
   const [address, setAddress] = useState("");
   const [createIsDefault, setCreateIsDefault] = useState(false);
 
-  const [editingBranch, setEditingBranch] = useState<BranchItem | null>(null);
+  const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editNameSecondary, setEditNameSecondary] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -130,19 +135,18 @@ export default function AdminBranchesPage() {
 
   const editMutation = useMutation({
     mutationFn: async () => {
-      if (!editingBranch) {
+      const target = (branchesQuery.data?.data ?? []).find((b) => b.id === editingBranchId) ?? null;
+      if (!target) {
         throw new Error(br.noBranchSelected);
       }
       const { data, error } = await apiClient.PATCH("/api/v1/branches/{id}", {
-        params: { path: { id: editingBranch.id } },
+        params: { path: { id: target.id } },
         body: {
           name: editName.trim(),
           nameSecondary: editNameSecondary.trim().length > 0 ? editNameSecondary.trim() : null,
           phone: editPhone.trim().length > 0 ? editPhone.trim() : null,
           address: editAddress.trim().length > 0 ? editAddress.trim() : null,
-          ...(editingBranch.isActive && !editingBranch.isDefault && editIsDefault
-            ? { isDefault: true }
-            : {}),
+          ...(target.isActive && !target.isDefault && editIsDefault ? { isDefault: true } : {}),
         },
       });
       if (error || !data) {
@@ -151,7 +155,7 @@ export default function AdminBranchesPage() {
       return data;
     },
     onSuccess: (updated) => {
-      setEditingBranch(null);
+      setEditingBranchId(null);
       setFormError(null);
       const message = formatMessage(br.updatedToast, {
         code: updated.code,
@@ -244,6 +248,7 @@ export default function AdminBranchesPage() {
     onSuccess: (deleted) => {
       setDeleteTarget(null);
       setDeleteError(null);
+      setEditingBranchId((prev) => (prev === deleted.id ? null : prev));
       setFormError(null);
       const message = formatMessage(br.deletedToast, {
         code: deleted.code,
@@ -272,7 +277,7 @@ export default function AdminBranchesPage() {
   function openEditDrawer(branch: BranchItem): void {
     setFormError(null);
     setFormSuccess(null);
-    setEditingBranch(branch);
+    setEditingBranchId(branch.id);
     setEditName(branch.name);
     setEditNameSecondary(branch.nameSecondary ?? "");
     setEditPhone(branch.phone ?? "");
@@ -309,6 +314,9 @@ export default function AdminBranchesPage() {
   }
 
   const branches = branchesQuery.data?.data ?? [];
+  const editingBranch = editingBranchId
+    ? (branches.find((b) => b.id === editingBranchId) ?? null)
+    : null;
   const totalCount = branchesQuery.data?.meta?.totalItems ?? branches.length;
   const activeCount = branches.filter((b) => b.isActive).length;
   const inactiveCount = branches.filter((b) => !b.isActive).length;
@@ -471,14 +479,23 @@ export default function AdminBranchesPage() {
                     <th className="min-w-[140px]">{br.colAddress}</th>
                     <th>{br.colDefault}</th>
                     <th>{t.table.status}</th>
-                    {canWrite ? <th className="text-end">{t.table.actions}</th> : null}
+                    <th className="w-8" aria-label={t.actions.viewDetails} />
                   </tr>
                 </thead>
                 <tbody>
                   {branches.map((branch) => {
                     const label = formatBilingualName(branch.name, branch.nameSecondary);
                     return (
-                      <tr key={branch.id}>
+                      <tr
+                        key={branch.id}
+                        className="erp-row-clickable"
+                        data-selected={editingBranchId === branch.id ? "true" : undefined}
+                        onClick={(event) => {
+                          if (!isInteractiveRowTarget(event.target)) {
+                            openEditDrawer(branch);
+                          }
+                        }}
+                      >
                         <td
                           data-label={t.table.code}
                           className="font-mono text-xs font-semibold whitespace-nowrap"
@@ -530,52 +547,11 @@ export default function AdminBranchesPage() {
                             label={branch.isActive ? t.common.active : t.common.inactive}
                           />
                         </td>
-                        {canWrite ? (
-                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
-                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openEditDrawer(branch)}
-                              >
-                                {t.actions.edit}
-                              </Button>
-                              {branch.isActive && !branch.isDefault ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={isRowActionPending}
-                                  onClick={() => setDefaultMutation.mutate(branch)}
-                                >
-                                  {br.setDefaultButton}
-                                </Button>
-                              ) : null}
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                disabled={branch.isDefault || isRowActionPending}
-                                title={branch.isDefault ? br.cannotModifyDefaultHint : undefined}
-                                onClick={() => toggleStatusMutation.mutate(branch)}
-                              >
-                                {branch.isActive ? br.deactivateButton : br.activateButton}
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                className="text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                                disabled={branch.isDefault || isRowActionPending}
-                                title={branch.isDefault ? br.cannotModifyDefaultHint : undefined}
-                                onClick={() => openDeleteModal(branch)}
-                              >
-                                {t.actions.delete}
-                              </Button>
-                            </div>
-                          </td>
-                        ) : null}
+                        <RowChevronCell
+                          label={`${t.actions.viewDetails}: ${branch.code}`}
+                          onOpen={() => openEditDrawer(branch)}
+                          dataLabel={t.actions.viewDetails}
+                        />
                       </tr>
                     );
                   })}
@@ -669,7 +645,7 @@ export default function AdminBranchesPage() {
 
       <SlideOverDrawer
         open={Boolean(editingBranch)}
-        onClose={() => setEditingBranch(null)}
+        onClose={() => setEditingBranchId(null)}
         title={
           editingBranch
             ? formatMessage(br.editDrawerTitleWithCode, { code: editingBranch.code })
@@ -679,73 +655,169 @@ export default function AdminBranchesPage() {
         testId="branches-edit-drawer"
         footer={
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setEditingBranch(null)}>
-              {t.common.cancel}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEditingBranchId(null)}
+            >
+              {canWrite ? t.common.cancel : t.common.close}
             </Button>
-            <Button type="submit" form="branches-edit-form" disabled={editMutation.isPending}>
-              {editMutation.isPending ? br.savingButton : br.saveChangesButton}
-            </Button>
+            {canWrite ? (
+              <Button
+                type="submit"
+                size="sm"
+                form="branches-edit-form"
+                disabled={editMutation.isPending}
+              >
+                {editMutation.isPending ? br.savingButton : br.saveChangesButton}
+              </Button>
+            ) : null}
           </div>
         }
       >
-        <form id="branches-edit-form" onSubmit={handleEditSubmit} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-branch-code">{t.table.code}</Label>
-            <Input id="edit-branch-code" value={editingBranch?.code ?? ""} disabled />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-branch-name">{br.branchNameLabel}</Label>
-            <Input
-              id="edit-branch-name"
-              placeholder={br.editNamePlaceholder}
-              value={editName}
-              onChange={(event) => setEditName(event.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-branch-name-secondary">{t.common.secondaryNameLabel}</Label>
-            <Input
-              id="edit-branch-name-secondary"
-              placeholder={t.common.secondaryNamePlaceholder}
-              value={editNameSecondary}
-              onChange={(event) => setEditNameSecondary(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-branch-phone">{t.table.phone}</Label>
-            <Input
-              id="edit-branch-phone"
-              placeholder={br.phonePlaceholder}
-              value={editPhone}
-              onChange={(event) => setEditPhone(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-branch-address">{br.colAddress}</Label>
-            <Input
-              id="edit-branch-address"
-              placeholder={br.addressPlaceholder}
-              value={editAddress}
-              onChange={(event) => setEditAddress(event.target.value)}
-            />
-          </div>
-
-          {editingBranch && editingBranch.isActive && !editingBranch.isDefault ? (
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
-              <Checkbox
-                id="edit-branch-is-default"
-                checked={editIsDefault}
-                onChange={(event) => setEditIsDefault(event.target.checked)}
+        {editingBranch ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField label={t.table.code} value={editingBranch.code} mono />
+              <DetailField
+                label={t.table.status}
+                value={
+                  <StatusBadge
+                    status={editingBranch.isActive ? "ACTIVE" : "INACTIVE"}
+                    label={editingBranch.isActive ? t.common.active : t.common.inactive}
+                  />
+                }
               />
-              <span>{br.setAsDefaultLabel}</span>
-            </label>
-          ) : null}
-        </form>
+              <DetailField
+                label={br.colDefault}
+                value={
+                  editingBranch.isDefault ? (
+                    <StatusBadge status="ACTIVE" label={br.defaultBadge} />
+                  ) : (
+                    br.noLabel
+                  )
+                }
+              />
+              <DetailField label={t.table.phone} value={editingBranch.phone ?? "—"} mono />
+              {!canWrite ? (
+                <>
+                  <DetailField
+                    label={t.table.name}
+                    value={
+                      formatBilingualName(editingBranch.name, editingBranch.nameSecondary).primary
+                    }
+                    fullWidth
+                  />
+                  <DetailField
+                    label={br.colAddress}
+                    value={editingBranch.address ?? "—"}
+                    fullWidth
+                  />
+                </>
+              ) : null}
+            </DetailSummaryGrid>
+
+            {canWrite ? (
+              <>
+                {!editingBranch.isDefault ? (
+                  <DetailActionSection title={t.common.availableActions}>
+                    {editingBranch.isActive ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isRowActionPending}
+                        onClick={() => setDefaultMutation.mutate(editingBranch)}
+                      >
+                        {br.setDefaultButton}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isRowActionPending}
+                      onClick={() => toggleStatusMutation.mutate(editingBranch)}
+                    >
+                      {editingBranch.isActive ? br.deactivateButton : br.activateButton}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      disabled={isRowActionPending}
+                      onClick={() => openDeleteModal(editingBranch)}
+                    >
+                      {t.actions.delete}
+                    </Button>
+                  </DetailActionSection>
+                ) : null}
+
+                <form id="branches-edit-form" onSubmit={handleEditSubmit} className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-branch-code">{t.table.code}</Label>
+                    <Input id="edit-branch-code" value={editingBranch.code} disabled />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-branch-name">{br.branchNameLabel}</Label>
+                    <Input
+                      id="edit-branch-name"
+                      placeholder={br.editNamePlaceholder}
+                      value={editName}
+                      onChange={(event) => setEditName(event.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-branch-name-secondary">
+                      {t.common.secondaryNameLabel}
+                    </Label>
+                    <Input
+                      id="edit-branch-name-secondary"
+                      placeholder={t.common.secondaryNamePlaceholder}
+                      value={editNameSecondary}
+                      onChange={(event) => setEditNameSecondary(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-branch-phone">{t.table.phone}</Label>
+                    <Input
+                      id="edit-branch-phone"
+                      placeholder={br.phonePlaceholder}
+                      value={editPhone}
+                      onChange={(event) => setEditPhone(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="edit-branch-address">{br.colAddress}</Label>
+                    <Input
+                      id="edit-branch-address"
+                      placeholder={br.addressPlaceholder}
+                      value={editAddress}
+                      onChange={(event) => setEditAddress(event.target.value)}
+                    />
+                  </div>
+
+                  {editingBranch.isActive && !editingBranch.isDefault ? (
+                    <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
+                      <Checkbox
+                        id="edit-branch-is-default"
+                        checked={editIsDefault}
+                        onChange={(event) => setEditIsDefault(event.target.checked)}
+                      />
+                      <span>{br.setAsDefaultLabel}</span>
+                    </label>
+                  ) : null}
+                </form>
+              </>
+            ) : null}
+          </div>
+        ) : null}
       </SlideOverDrawer>
 
       <ModalDialog

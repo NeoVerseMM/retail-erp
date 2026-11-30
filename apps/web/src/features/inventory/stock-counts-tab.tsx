@@ -4,10 +4,21 @@ import type { components } from "@retail-erp/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardCheck, EyeOff, Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
-import { EmptyState, QuantityDisplay, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import {
+  DetailActionSection,
+  DetailField,
+  DetailSummaryGrid,
+  EmptyState,
+  isInteractiveRowTarget,
+  QuantityDisplay,
+  RowChevronCell,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -52,6 +63,7 @@ export function StockCountsTab({
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [dialogSeedProducts, setDialogSeedProducts] = useState<readonly string[]>([]);
   const [activeCountId, setActiveCountId] = useState<string | null>(null);
+  const [selectedSuggestionId, setSelectedSuggestionId] = useState<string | null>(null);
 
   const effectiveSuggestionBranchId = branchFilter || defaultBranchId;
 
@@ -111,6 +123,9 @@ export function StockCountsTab({
   const suggestions = suggestionsQuery.data ?? [];
   const sessions = countsQuery.data?.data ?? [];
   const meta = countsQuery.data?.meta;
+  const inspectedSuggestion = selectedSuggestionId
+    ? (suggestions.find((item) => item.productId === selectedSuggestionId) ?? null)
+    : null;
 
   return (
     <div>
@@ -179,11 +194,21 @@ export function StockCountsTab({
                       <th className="text-end">{inv.balances.stockValueHeader}</th>
                       <th>{tab.priorityDriversHeader}</th>
                       <th className="text-end">{tab.scoreHeader}</th>
+                      <th className="w-8" aria-label={t.actions.viewDetails} />
                     </tr>
                   </thead>
                   <tbody>
                     {suggestions.slice(0, 8).map((item) => (
-                      <tr key={item.productId}>
+                      <tr
+                        key={item.productId}
+                        className="erp-row-clickable"
+                        data-selected={selectedSuggestionId === item.productId ? "true" : undefined}
+                        onClick={(event) => {
+                          if (!isInteractiveRowTarget(event.target)) {
+                            setSelectedSuggestionId(item.productId);
+                          }
+                        }}
+                      >
                         <td data-label={tab.selectHeader}>
                           <Checkbox
                             aria-label={formatMessage(tab.selectPrioritySkuAria, { sku: item.sku })}
@@ -229,6 +254,11 @@ export function StockCountsTab({
                         >
                           {item.priorityScore.toFixed(0)}
                         </td>
+                        <RowChevronCell
+                          label={`${t.actions.viewDetails}: ${item.sku}`}
+                          onOpen={() => setSelectedSuggestionId(item.productId)}
+                          dataLabel={t.actions.viewDetails}
+                        />
                       </tr>
                     ))}
                   </tbody>
@@ -281,14 +311,23 @@ export function StockCountsTab({
                     <th>{t.table.status}</th>
                     <th>{tab.progressHeader}</th>
                     <th>{tab.variancesHeader}</th>
-                    <th className="text-end">{t.table.actions}</th>
+                    <th className="w-8" aria-label={t.actions.viewDetails} />
                   </tr>
                 </thead>
                 <tbody>
                   {sessions.map((session) => {
                     const pct = computeSessionProgressPercent(session);
                     return (
-                      <tr key={session.id}>
+                      <tr
+                        key={session.id}
+                        className="erp-row-clickable"
+                        data-selected={activeCountId === session.id ? "true" : undefined}
+                        onClick={(event) => {
+                          if (!isInteractiveRowTarget(event.target)) {
+                            setActiveCountId(session.id);
+                          }
+                        }}
+                      >
                         <td
                           data-label={tab.countNumberHeader}
                           data-stack-primary
@@ -345,17 +384,12 @@ export function StockCountsTab({
                                 count: session.varianceLines,
                               })}
                         </td>
-                        <td data-label={t.table.actions} className="text-end">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            data-testid={`open-stock-count-${session.countNumber}`}
-                            onClick={() => setActiveCountId(session.id)}
-                          >
-                            {t.actions.viewDetails}
-                          </Button>
-                        </td>
+                        <RowChevronCell
+                          testId={`open-stock-count-${session.countNumber}`}
+                          label={`${t.actions.viewDetails}: ${session.countNumber}`}
+                          onOpen={() => setActiveCountId(session.id)}
+                          dataLabel={t.actions.viewDetails}
+                        />
                       </tr>
                     );
                   })}
@@ -396,6 +430,88 @@ export function StockCountsTab({
           </div>
         ) : null}
       </section>
+
+      <SlideOverDrawer
+        open={Boolean(inspectedSuggestion)}
+        onClose={() => setSelectedSuggestionId(null)}
+        title={inspectedSuggestion ? inspectedSuggestion.sku : t.common.recordDetails}
+        description={inspectedSuggestion ? inspectedSuggestion.name : undefined}
+        testId="stock-count-suggestion-detail-drawer"
+        size="md"
+        footer={
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedSuggestionId(null)}
+            >
+              {t.common.close}
+            </Button>
+          </div>
+        }
+      >
+        {inspectedSuggestion ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField label={t.table.sku} value={inspectedSuggestion.sku} mono />
+              <DetailField
+                label={tab.scoreHeader}
+                value={inspectedSuggestion.priorityScore.toFixed(0)}
+                mono
+              />
+              <DetailField label={t.table.name} value={inspectedSuggestion.name} fullWidth />
+              <DetailField
+                label={inv.balances.onHandHeader}
+                mono
+                value={
+                  <QuantityDisplay
+                    value={inspectedSuggestion.quantityOnHand}
+                    scale={quantityScale}
+                    unitCode={inspectedSuggestion.baseUnitCode}
+                  />
+                }
+              />
+              <DetailField
+                label={inv.balances.stockValueHeader}
+                mono
+                value={formatMoneyDisplay(inspectedSuggestion.stockValue, currencyScale, currency)}
+              />
+              <DetailField
+                label={tab.priorityDriversHeader}
+                fullWidth
+                value={
+                  <div className="flex flex-wrap gap-1.5">
+                    {inspectedSuggestion.priorityReasons.map((reason) => (
+                      <span
+                        key={reason}
+                        className="rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] ring-1 ring-[var(--border-subtle)]"
+                      >
+                        {inv.priorityReasons[reason as PriorityReason] ?? reason}
+                      </span>
+                    ))}
+                  </div>
+                }
+              />
+            </DetailSummaryGrid>
+            {canManage ? (
+              <DetailActionSection title={t.common.availableActions}>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const productId = inspectedSuggestion.productId;
+                    setSelectedSuggestionId(null);
+                    openCreateDialog([productId]);
+                  }}
+                >
+                  {t.inventoryOps.startStockCount}
+                </Button>
+              </DetailActionSection>
+            ) : null}
+          </div>
+        ) : null}
+      </SlideOverDrawer>
 
       <CreateStockCountDialog
         open={createDialogOpen}

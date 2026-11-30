@@ -56,7 +56,7 @@ test("Phase 4 (ADR-0015) Staff Admin ERP workflow: Product Attachments, M:N Supp
   await expect(page.getByText(`Created product ${sku} — ${productName}.`).first()).toBeVisible();
 
   const prodRow = page.locator("tr", { hasText: sku });
-  await prodRow.getByRole("button", { name: "Manage Units" }).click();
+  await prodRow.click();
 
   const inspectorDrawer = page.getByTestId("catalog-unit-conversions-drawer");
   await expect(inspectorDrawer).toBeVisible();
@@ -76,7 +76,7 @@ test("Phase 4 (ADR-0015) Staff Admin ERP workflow: Product Attachments, M:N Supp
   await inspectorDrawer.getByRole("button", { name: "Link Supplier", exact: true }).click();
   await expect(page.getByText(`Linked supplier SUP-0001 to ${sku}.`).first()).toBeVisible();
 
-  await inspectorDrawer.getByRole("button", { name: /^Close / }).click();
+  await inspectorDrawer.getByRole("button", { name: /^Close/i }).click();
   await expect(inspectorDrawer).not.toBeVisible();
 
   // 3. Purchases: Verify M:N Supplier Catalog drawer, then PO -> partial GRN -> Supplier Invoice -> Payment -> Purchase Return
@@ -85,11 +85,14 @@ test("Phase 4 (ADR-0015) Staff Admin ERP workflow: Product Attachments, M:N Supp
 
   await page.getByRole("button", { name: "Suppliers & AP" }).click();
   const supRow = page.locator("tr", { hasText: "SUP-0001" }).first();
-  await supRow.getByRole("button", { name: "Products", exact: true }).click();
+  await supRow.click();
+  const supplierDetailDrawer = page.getByTestId("supplier-detail-drawer");
+  await expect(supplierDetailDrawer).toBeVisible();
+  await supplierDetailDrawer.getByRole("button", { name: "Products", exact: true }).click();
   const supProdDrawer = page.getByTestId("purchases-supplier-products-drawer");
   await expect(supProdDrawer).toBeVisible();
   await expect(supProdDrawer.getByText(sku).first()).toBeVisible();
-  await supProdDrawer.getByRole("button", { name: /^Close / }).click();
+  await supProdDrawer.getByRole("button", { name: /^Close/i }).click();
   await expect(supProdDrawer).not.toBeVisible();
 
   await page.getByRole("button", { name: "Purchase Orders" }).click();

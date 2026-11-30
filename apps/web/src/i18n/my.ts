@@ -42,6 +42,10 @@ export const myDictionary: ErpDictionary = {
     inspectFullPrecision: "တိကျသော ဒသမပမာဏ ကြည့်ရှုရန်",
     quantityScaleHelper:
       "မျက်နှာပြင်တွင် ပြသမည့် ဒသမနေရာကိုသာ ထိန်းချုပ်ပါသည် (ပုံသေ ၂ နေရာ)။ ဒေတာဘေ့စ်နှင့် စတော့တွက်ချက်မှုများသည် ဒသမတိကျမှု အပြည့်အစုံကို အမြဲထိန်းသိမ်းထားပါသည်။",
+    recordDetails: "အသေးစိတ်",
+    availableActions: "လုပ်ဆောင်ချက်များ",
+    attached: "ပူးတွဲပြီး",
+    missing: "မရှိသေး",
   },
   domains: {
     executive: "ဆိုင်ခြုံငုံသုံးသပ်ချက်",

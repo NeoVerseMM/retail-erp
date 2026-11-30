@@ -256,7 +256,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
 
     const firstInvoiceRow = page.locator("tbody tr").first();
     await expect(firstInvoiceRow).toBeVisible();
-    await firstInvoiceRow.getByRole("button", { name: "Inspect" }).click();
+    await firstInvoiceRow.click();
 
     const inspectorDrawer = page.getByTestId("invoices-inspector-drawer");
     await expect(inspectorDrawer).toBeVisible();

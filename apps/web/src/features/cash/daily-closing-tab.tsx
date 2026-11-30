@@ -15,9 +15,13 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
+  isInteractiveRowTarget,
   MetricStrip,
+  RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -29,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
+import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Textarea } from "@/components/ui/textarea";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -88,6 +93,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
   // History filters
   const [historyStatus, setHistoryStatus] = useState<DailyClosingStatusFilter>("");
   const [historyPage, setHistoryPage] = useState(1);
+  const [selectedCashierUserId, setSelectedCashierUserId] = useState<string | null>(null);
   const [inspectClosingId, setInspectClosingId] = useState<string | null>(null);
 
   // Confirm & Reopen modals
@@ -700,6 +706,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                           <th className="text-end">{c.expectedCashLabel}</th>
                           <th className="text-end">{c.actualCashLabel}</th>
                           <th className="text-end">{c.varianceLabel}</th>
+                          <th className="w-8" aria-label={t.actions.viewDetails} />
                         </tr>
                       </thead>
                       <tbody>
@@ -708,7 +715,18 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                           const csVar = cs.cashVariance ?? null;
                           const csHasVar = csVar != null && compareDecimal(csVar, "0") !== 0;
                           return (
-                            <tr key={cs.cashierUserId}>
+                            <tr
+                              key={cs.cashierUserId}
+                              className="erp-row-clickable"
+                              data-selected={
+                                selectedCashierUserId === cs.cashierUserId ? "true" : undefined
+                              }
+                              onClick={(event) => {
+                                if (!isInteractiveRowTarget(event.target)) {
+                                  setSelectedCashierUserId(cs.cashierUserId);
+                                }
+                              }}
+                            >
                               <td className="text-xs font-semibold">{cs.cashierName}</td>
                               <td className="font-mono text-xs text-[var(--text-secondary)]">
                                 {cs.sessionNumbers.join(", ")}
@@ -751,6 +769,11 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                                   ? formatMoneyDisplay(csVar, currencyScale, currency)
                                   : "—"}
                               </td>
+                              <RowChevronCell
+                                label={`${t.actions.viewDetails}: ${cs.cashierName}`}
+                                onOpen={() => setSelectedCashierUserId(cs.cashierUserId)}
+                                dataLabel={t.actions.viewDetails}
+                              />
                             </tr>
                           );
                         })}
@@ -786,12 +809,20 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                           <th className="text-end">{c.expectedCashLabel}</th>
                           <th className="text-end">{c.actualCashLabel}</th>
                           <th className="text-end">{c.varianceLabel}</th>
-                          <th className="text-end">{t.table.actions}</th>
+                          <th className="w-8" aria-label={t.actions.viewDetails} />
                         </tr>
                       </thead>
                       <tbody>
                         {preview.sessions.map((row) => (
-                          <tr key={row.id}>
+                          <tr
+                            key={row.id}
+                            className="erp-row-clickable"
+                            onClick={(event) => {
+                              if (!isInteractiveRowTarget(event.target)) {
+                                onInspectSession(row.id);
+                              }
+                            }}
+                          >
                             <td className="font-mono text-xs font-semibold">{row.sessionNumber}</td>
                             <td className="text-xs">{row.cashierName}</td>
                             <td className="text-xs">{row.cashDrawerName}</td>
@@ -820,16 +851,11 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                                 ? formatMoneyDisplay(row.cashVariance, currencyScale, currency)
                                 : "—"}
                             </td>
-                            <td className="text-end">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => onInspectSession(row.id)}
-                              >
-                                {t.actions.viewDetails}
-                              </Button>
-                            </td>
+                            <RowChevronCell
+                              label={`${t.actions.viewDetails}: ${row.sessionNumber}`}
+                              onOpen={() => onInspectSession(row.id)}
+                              dataLabel={t.actions.viewDetails}
+                            />
                           </tr>
                         ))}
                       </tbody>
@@ -901,12 +927,21 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                         <th className="text-end">{c.actualCashLabel}</th>
                         <th className="text-end">{c.varianceLabel}</th>
                         <th className="text-end">{dc.reopenCountLabel}</th>
-                        <th className="text-end">{t.table.actions}</th>
+                        <th className="w-8" aria-label={dc.viewSnapshotButton} />
                       </tr>
                     </thead>
                     <tbody>
                       {historyRows.map((row) => (
-                        <tr key={row.id}>
+                        <tr
+                          key={row.id}
+                          className="erp-row-clickable"
+                          data-selected={inspectClosingId === row.id ? "true" : undefined}
+                          onClick={(event) => {
+                            if (!isInteractiveRowTarget(event.target)) {
+                              setInspectClosingId(row.id);
+                            }
+                          }}
+                        >
                           <td className="font-mono text-xs font-semibold">{row.closingNumber}</td>
                           <td className="font-mono text-xs">{row.businessDate}</td>
                           <td>
@@ -925,17 +960,12 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                           <td className="text-end font-mono text-xs tabular-nums">
                             {row.reopenCount}
                           </td>
-                          <td className="text-end">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              data-testid={`inspect-daily-closing-${row.id}`}
-                              onClick={() => setInspectClosingId(row.id)}
-                            >
-                              {dc.viewSnapshotButton}
-                            </Button>
-                          </td>
+                          <RowChevronCell
+                            testId={`inspect-daily-closing-${row.id}`}
+                            label={`${dc.viewSnapshotButton}: ${row.closingNumber}`}
+                            onOpen={() => setInspectClosingId(row.id)}
+                            dataLabel={dc.viewSnapshotButton}
+                          />
                         </tr>
                       ))}
                     </tbody>
@@ -1095,6 +1125,92 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         onClose={() => setInspectClosingId(null)}
         onUpdated={() => invalidateDailyClosingQueries()}
       />
+
+      {(() => {
+        const inspectedCashier = selectedCashierUserId
+          ? (preview?.cashierSummaries.find((cs) => cs.cashierUserId === selectedCashierUserId) ??
+            null)
+          : null;
+        return (
+          <SlideOverDrawer
+            open={Boolean(inspectedCashier)}
+            onClose={() => setSelectedCashierUserId(null)}
+            title={inspectedCashier ? inspectedCashier.cashierName : t.common.recordDetails}
+            description={businessDate}
+            testId="daily-closing-cashier-detail-drawer"
+            size="md"
+            footer={
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedCashierUserId(null)}
+                >
+                  {t.common.close}
+                </Button>
+              </div>
+            }
+          >
+            {inspectedCashier ? (
+              <DetailSummaryGrid>
+                <DetailField label={cm.colCashier} value={inspectedCashier.cashierName} />
+                <DetailField
+                  label={dcu.colShifts}
+                  value={inspectedCashier.sessionNumbers.join(", ")}
+                  mono
+                />
+                <DetailField
+                  label={dcu.colSales}
+                  mono
+                  value={`${formatMoneyDisplay(inspectedCashier.salesTotal, currencyScale, currency)} (${inspectedCashier.salesCount})`}
+                />
+                <DetailField
+                  label={dcu.colCash}
+                  mono
+                  value={formatMoneyDisplay(inspectedCashier.cashSales, currencyScale, currency)}
+                />
+                <DetailField
+                  label={dcu.colMmqrKpay}
+                  mono
+                  value={`${formatMoneyDisplay(inspectedCashier.mmqrSales, currencyScale, currency)} / ${formatMoneyDisplay(inspectedCashier.kpaySales, currencyScale, currency)}`}
+                />
+                <DetailField
+                  label={c.expectedCashLabel}
+                  mono
+                  value={formatMoneyDisplay(
+                    inspectedCashier.expectedClosingCash,
+                    currencyScale,
+                    currency,
+                  )}
+                />
+                <DetailField
+                  label={c.actualCashLabel}
+                  mono
+                  value={
+                    inspectedCashier.actualClosingCash != null
+                      ? formatMoneyDisplay(
+                          inspectedCashier.actualClosingCash,
+                          currencyScale,
+                          currency,
+                        )
+                      : "—"
+                  }
+                />
+                <DetailField
+                  label={c.varianceLabel}
+                  mono
+                  value={
+                    inspectedCashier.cashVariance != null
+                      ? formatMoneyDisplay(inspectedCashier.cashVariance, currencyScale, currency)
+                      : "—"
+                  }
+                />
+              </DetailSummaryGrid>
+            ) : null}
+          </SlideOverDrawer>
+        );
+      })()}
     </>
   );
 }

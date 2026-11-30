@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Lock, ShieldCheck } from "lucide-react";
+import { Lock, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ interface RoleEditorDrawerProps {
   readonly permissions: readonly PermissionItemDto[];
   readonly permissionsLoading: boolean;
   readonly onClose: () => void;
+  readonly onRequestDelete?: (role: RoleItemDto) => void;
   readonly onSaved: (role: RoleItemDto, action: "created" | "updated") => void;
 }
 
@@ -506,6 +507,7 @@ export function RoleEditorDrawer({
   permissions,
   permissionsLoading,
   onClose,
+  onRequestDelete,
   onSaved,
 }: RoleEditorDrawerProps) {
   const { t } = useI18n();
@@ -515,6 +517,9 @@ export function RoleEditorDrawer({
 
   const isOwnerRole = Boolean(role && isProtectedOwnerRole(role));
   const isReadOnly = mode === "view" || isOwnerRole;
+  const canDeleteRole = Boolean(
+    mode === "edit" && role && !role.isSystem && !isOwnerRole && onRequestDelete,
+  );
 
   const drawerTitle =
     mode === "create"
@@ -539,24 +544,42 @@ export function RoleEditorDrawer({
       size="lg"
       testId="role-editor-drawer"
       footer={
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {isReadOnly ? t.common.close : t.common.cancel}
-          </Button>
-          {!isReadOnly ? (
-            <Button
-              type="submit"
-              form={formId}
-              data-testid="role-editor-submit"
-              disabled={isSaving || permissionsLoading}
-            >
-              {isSaving
-                ? sp.savingRole
-                : mode === "create"
-                  ? sp.createRoleSubmitButton
-                  : sp.saveRoleButton}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {canDeleteRole && role && onRequestDelete ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                aria-label={`${sp.deleteRole} ${role.name}`}
+                onClick={() => onRequestDelete(role)}
+                className="gap-1"
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                <span>{sp.deleteRole}</span>
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onClose}>
+              {isReadOnly ? t.common.close : t.common.cancel}
             </Button>
-          ) : null}
+            {!isReadOnly ? (
+              <Button
+                type="submit"
+                size="sm"
+                form={formId}
+                data-testid="role-editor-submit"
+                disabled={isSaving || permissionsLoading}
+              >
+                {isSaving
+                  ? sp.savingRole
+                  : mode === "create"
+                    ? sp.createRoleSubmitButton
+                    : sp.saveRoleButton}
+              </Button>
+            ) : null}
+          </div>
         </div>
       }
     >
