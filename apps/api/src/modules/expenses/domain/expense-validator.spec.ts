@@ -46,7 +46,12 @@ describe("expense-validator", () => {
       ValidationDomainError,
     );
     expect(
-      parseStrictExpenseCalendarDate("2026-11-20", "start", "fromDate", "Asia/Yangon").toISOString(),
+      parseStrictExpenseCalendarDate(
+        "2026-11-20",
+        "start",
+        "fromDate",
+        "Asia/Yangon",
+      ).toISOString(),
     ).toBe("2026-11-19T17:30:00.000Z");
     expect(
       parseStrictExpenseCalendarDate("2026-11-20", "end", "toDate", "Asia/Yangon").toISOString(),

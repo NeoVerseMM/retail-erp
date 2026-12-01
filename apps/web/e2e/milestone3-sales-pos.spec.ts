@@ -1,13 +1,22 @@
 import { expect, test } from "@playwright/test";
+import { ensureOpenCashDrawerForTodayApi } from "./helpers/pos-drawer-helper";
 
 test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & Returns, Payments & Receipts", async ({
   page,
+  request: apiRequest,
 }) => {
+  test.setTimeout(90_000);
   const uniqueSuffix = Date.now().toString().slice(-6);
   const custCode = `E2E-CUST-${uniqueSuffix}`;
   const custName = `E2E Contractor ${uniqueSuffix}`;
   const custPhone = `099${uniqueSuffix}12`;
   const sku = `E2E-M3-${uniqueSuffix}`;
+
+  // Ensure PILOT owner has an active cash drawer session open for today before POS checkout
+  await ensureOpenCashDrawerForTodayApi(apiRequest, {
+    domainCode: "PILOT",
+    email: "owner@pilot-electronics.local",
+  });
 
   // 1. Authenticate once as Pilot Shop Owner
   await page.goto("/login");
@@ -116,10 +125,10 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
 
   await page.getByTestId("pos-continue-checkout").click();
   await page.getByLabel("Tender amount #1", { exact: true }).fill("10000");
-  await page.getByRole("button", { name: "Complete Sale & Print" }).click();
+  await page.getByTestId("pos-complete-checkout-btn").click();
 
-  // Receipt modal appears automatically for the upfront partial cash payment
-  await expect(page.getByRole("heading", { name: /Receipt RCP-/ })).toBeVisible();
+  // Printable thermal invoice dialog opens automatically after POS checkout
+  await expect(page.getByTestId("invoice-print-sheet")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText(/Completed sale SAL-/).first()).toBeVisible();
 
@@ -155,6 +164,10 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
 
   const payCustSelect = page.getByLabel("Payment Customer", { exact: true });
   await expect(payCustSelect.locator("option", { hasText: custCode })).toBeAttached();
+  const targetCustVal = await payCustSelect.evaluate((el, code) => {
+    const select = el as HTMLSelectElement;
+    return Array.from(select.options).find((o) => o.text.includes(code))?.value ?? "";
+  }, custCode);
   await payCustSelect.selectOption(targetCustVal);
 
   const allocInput = page.getByLabel(/Allocate to INV-/).first();

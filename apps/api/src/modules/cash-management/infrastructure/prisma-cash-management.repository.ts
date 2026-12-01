@@ -617,9 +617,7 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
           locked.lockedUntil !== null && locked.lockedUntil.getTime() <= Date.now();
         const nextAttempts = lockExpired ? 1 : locked.failedAttempts + 1;
         const lockUntil =
-          nextAttempts >= maxAttempts
-            ? new Date(Date.now() + lockMinutes * 60 * 1000)
-            : null;
+          nextAttempts >= maxAttempts ? new Date(Date.now() + lockMinutes * 60 * 1000) : null;
         await tx.staffPosCredential.update({
           where: { id: locked.id },
           data: {

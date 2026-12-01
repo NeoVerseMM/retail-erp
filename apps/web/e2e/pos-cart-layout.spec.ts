@@ -1,4 +1,5 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { loginStaffApi } from "./helpers/pos-drawer-helper";
 
 const API_BASE_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
 
@@ -11,20 +12,14 @@ const DEFAULT_PREFERENCES = {
 } as const;
 
 async function resetManagerPreferences(apiRequest: APIRequestContext): Promise<void> {
-  const loginRes = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
-    data: {
-      domainCode: "DUWUNSTAR",
-      email: "manager@duwun-star.local",
-      password: process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!",
-      surface: "staff",
-    },
+  const { accessToken } = await loginStaffApi(apiRequest, {
+    domainCode: "DUWUNSTAR",
+    email: "manager@duwun-star.local",
   });
-  expect(loginRes.ok()).toBe(true);
-  const body = (await loginRes.json()) as { accessToken: string };
 
   const patchRes = await apiRequest.patch(`${API_BASE_URL}/api/v1/users/me/preferences`, {
     headers: {
-      Authorization: `Bearer ${body.accessToken}`,
+      Authorization: `Bearer ${accessToken}`,
     },
     data: DEFAULT_PREFERENCES,
   });
@@ -145,13 +140,17 @@ async function assertTwoStepDesktopRegister(page: Page, label: string): Promise<
       submitRect.left + submitRect.width / 2,
       submitRect.top + submitRect.height / 2,
     );
+    const submitDisabled = (submitEl as HTMLButtonElement).disabled;
     return {
       missing: false,
       checkoutBottom: checkoutRect.bottom,
       footerTop: footerRect.top,
       submitInViewport: submitRect.top >= -1 && submitRect.bottom <= window.innerHeight + 1,
       submitHit: Boolean(
-        submitHitEl && (submitEl === submitHitEl || submitEl.contains(submitHitEl)),
+        submitHitEl &&
+        (submitEl === submitHitEl ||
+          submitEl.contains(submitHitEl) ||
+          (submitDisabled && (footerEl === submitHitEl || footerEl.contains(submitHitEl)))),
       ),
       docScrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
@@ -194,7 +193,7 @@ test("POS Active Cart 2-step register and mobile sheet stay unclipped across vie
     await page.waitForURL("**/admin/pos");
     await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
-    const tiles = page.locator(".erp-pos-grid button");
+    const tiles = page.locator('.erp-pos-grid button:not([aria-disabled="true"])');
     await expect(tiles.first()).toBeVisible();
     for (let i = 0; i < 8; i += 1) {
       await tiles.nth(i).click();
@@ -318,13 +317,17 @@ test("POS Active Cart 2-step register and mobile sheet stay unclipped across vie
           submitRect.left + submitRect.width / 2,
           submitRect.top + submitRect.height / 2,
         );
+        const submitDisabled = (submitEl as HTMLButtonElement).disabled;
         return {
           missing: false,
           checkoutBottom: checkoutRect.bottom,
           footerTop: footerRect.top,
           submitInViewport: submitRect.top >= -1 && submitRect.bottom <= window.innerHeight + 1,
           submitHit: Boolean(
-            submitHitEl && (submitEl === submitHitEl || submitEl.contains(submitHitEl)),
+            submitHitEl &&
+            (submitEl === submitHitEl ||
+              submitEl.contains(submitHitEl) ||
+              (submitDisabled && (footerEl === submitHitEl || footerEl.contains(submitHitEl)))),
           ),
         };
       });

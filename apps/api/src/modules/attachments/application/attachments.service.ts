@@ -275,10 +275,7 @@ export class AttachmentsService {
 
     const actualByteSize = head.contentLength;
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const current = await this.attachmentRepo.findByIdForUpdate(
-        principal.tenantId,
-        existing.id,
-      );
+      const current = await this.attachmentRepo.findByIdForUpdate(principal.tenantId, existing.id);
       if (!current) {
         throw new NotFoundDomainError("Attachment not found.", "ATTACHMENT_NOT_FOUND");
       }

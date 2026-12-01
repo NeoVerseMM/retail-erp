@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { type APIRequestContext, expect, type Locator, type Page, test } from "@playwright/test";
+import { ensureOpenCashDrawerForTodayApi, loginStaffApi } from "./helpers/pos-drawer-helper";
 
 const API_BASE_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
 const SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
@@ -25,17 +27,12 @@ async function loginForCleanup(
   email: string,
   domainCode: string,
 ): Promise<string> {
-  const res = await apiRequest.post(`${API_BASE_URL}/api/v1/auth/staff/login`, {
-    data: {
-      domainCode,
-      email,
-      password: SEED_PASSWORD,
-      surface: "staff",
-    },
+  const { accessToken } = await loginStaffApi(apiRequest, {
+    domainCode,
+    email,
+    password: SEED_PASSWORD,
   });
-  expect(res.ok()).toBe(true);
-  const body = (await res.json()) as { accessToken: string };
-  return body.accessToken;
+  return accessToken;
 }
 
 async function ensureViewDisplayOpen(page: Page): Promise<Locator> {
@@ -261,7 +258,43 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     );
     await expect(page.getByText(customShopName, { exact: true }).first()).toBeVisible();
 
-    // Navigate to POS Counter -> verify Quick Payment Chips, Wallet Receiver box, Change Due & Receipt
+    // Ensure today's cash drawer is open and seed a deterministic 1,200 MMK stocked item for POS verification
+    const ensuredSession = await ensureOpenCashDrawerForTodayApi(apiRequest, {
+      domainCode: "DUWUNSTAR",
+      email: "owner@duwun-star.local",
+    });
+    const authHeaders = { Authorization: `Bearer ${ensuredSession.accessToken}` };
+    const unitsRes = await apiRequest.get(`${API_BASE_URL}/api/v1/units`, { headers: authHeaders });
+    expect(unitsRes.ok()).toBe(true);
+    const unitsList = (await unitsRes.json()) as Array<{ id: string; code: string }>;
+    const baseUnitId =
+      unitsList.find((u) => u.code === "PCS" || u.code === "UNIT")?.id ?? unitsList[0]!.id;
+    const posTestSku = `DW-PROF-${uniqueSuffix}`;
+    const createProdRes = await apiRequest.post(`${API_BASE_URL}/api/v1/products`, {
+      headers: authHeaders,
+      data: {
+        sku: posTestSku,
+        name: `Shop Profile Test Wire ${uniqueSuffix}`,
+        baseUnitId,
+        defaultSellingPrice: "1200.00",
+        taxRate: "0.00",
+      },
+    });
+    expect(createProdRes.ok()).toBe(true);
+    const createdProd = (await createProdRes.json()) as { id: string };
+    const stockAdjRes = await apiRequest.post(`${API_BASE_URL}/api/v1/stock-adjustments`, {
+      headers: { ...authHeaders, "Idempotency-Key": randomUUID() },
+      data: {
+        branchId: ensuredSession.branchId,
+        productId: createdProd.id,
+        reasonCode: "OPENING",
+        quantityDelta: "10",
+        unitCost: "800.0000",
+      },
+    });
+    expect(stockAdjRes.ok()).toBe(true);
+
+    // Navigate to POS Counter -> verify Quick Payment Chips, Wallet Receiver box, Change Due & Printable Invoice
     await page
       .getByRole("navigation", { name: "Primary ERP Navigation" })
       .getByRole("link", { name: "POS Counter", exact: true })
@@ -269,9 +302,10 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await page.waitForURL("**/admin/pos");
     await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
-    await page.locator("#pos-catalog-search").fill("DW-CBL-25");
-    await page.locator("button", { hasText: "DW-CBL-25" }).first().click();
+    await page.locator("#pos-catalog-search").fill(posTestSku);
+    await page.locator(`button[data-sku="${posTestSku}"]`).first().click();
     await expect(page.getByText("1,200.00 MMK").first()).toBeVisible();
+    await page.getByTestId("pos-continue-checkout").click();
 
     const chipsGroup = page.getByTestId("pos-payment-method-chips");
     await expect(chipsGroup.getByTestId("pos-chip-CASH")).toContainText("Cash");
@@ -316,20 +350,20 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await closeViewDisplayIfOpen(page);
     ownerPreferencesRestored = true;
 
-    // Settle exact KBZPay / WavePay payment and verify ReceiptPrintDialog branding
+    // Settle exact KBZPay / WavePay payment and verify InvoicePrintDialog branding
     await chipsGroup.getByTestId("pos-chip-BANK_TRANSFER").click();
     await page.getByTestId("pos-exact-tender-0").click();
     await page.getByLabel("Reference #1", { exact: true }).fill(`KBZ-${uniqueSuffix}`);
-    await page.getByRole("button", { name: "Complete Sale & Print" }).click();
+    await page.getByTestId("pos-complete-checkout-btn").click();
 
-    const receiptSheet = page.getByTestId("receipt-print-sheet");
-    await expect(receiptSheet).toBeVisible();
-    await expect(receiptSheet).toContainText(customShopName);
-    await expect(receiptSheet).toContainText(`Tel: ${customPhone}`);
-    await expect(receiptSheet).toContainText(customHeaderNote);
-    await expect(receiptSheet).toContainText(`KBZPay: ${customKbzPhone}`);
-    await expect(receiptSheet).toContainText(`WavePay: ${customWavePhone}`);
-    await expect(receiptSheet).toContainText(customFooterNote);
+    const invoiceSheet = page.getByTestId("invoice-print-sheet");
+    await expect(invoiceSheet).toBeVisible();
+    await expect(invoiceSheet).toContainText(customShopName);
+    await expect(invoiceSheet).toContainText(`Tel: ${customPhone}`);
+    await expect(invoiceSheet).toContainText(customHeaderNote);
+    await expect(invoiceSheet).toContainText(`KBZPay: ${customKbzPhone}`);
+    await expect(invoiceSheet).toContainText(`WavePay: ${customWavePhone}`);
+    await expect(invoiceSheet).toContainText(customFooterNote);
 
     await page.getByRole("button", { name: "Done" }).click();
 

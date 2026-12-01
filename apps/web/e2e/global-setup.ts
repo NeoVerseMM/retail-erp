@@ -23,7 +23,7 @@ const SEEDED_E2E_ACCOUNTS = [
   { email: "manager@duwun-star.local", domainCode: "DUWUNSTAR" },
 ] as const;
 
-const MIN_LOGIN_QUOTA_FOR_SUITE = 12;
+const MIN_LOGIN_QUOTA_FOR_SUITE = 15;
 
 export default async function globalSetup(): Promise<void> {
   const apiBaseUrl = resolveApiBaseUrl();

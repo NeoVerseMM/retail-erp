@@ -1529,12 +1529,6 @@ export default function PosPage() {
     cartStockEvaluation.hasBlockingIssue;
 
   const goToPayStep = () => {
-    if (drawerSaleGate.blocked && drawerGateCopy) {
-      pushToast({
-        title: drawerGateCopy.title,
-        variant: "warning",
-      });
-    }
     if (
       tenders.length === 1 &&
       (tenderAutoFilledRef.current || !tenders[0]!.amount.trim()) &&
@@ -2973,7 +2967,9 @@ export default function PosPage() {
               <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t.modules.pos.stockLoadErrorTitle}</span>
             </AlertTitle>
-            <AlertDescription className="text-xs">{t.modules.pos.stockLoadErrorDesc}</AlertDescription>
+            <AlertDescription className="text-xs">
+              {t.modules.pos.stockLoadErrorDesc}
+            </AlertDescription>
           </div>
           <Button
             type="button"

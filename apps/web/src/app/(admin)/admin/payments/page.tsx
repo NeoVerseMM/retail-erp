@@ -1,11 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  compareDecimal,
-  subtractMoney,
-  sumMoney,
-} from "@retail-erp/shared-utils";
+import { compareDecimal, subtractMoney, sumMoney } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
 import { Banknote, CheckCircle2, CreditCard, Receipt, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";

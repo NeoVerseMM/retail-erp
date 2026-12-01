@@ -532,11 +532,7 @@ describe("pos-helpers", () => {
       expect(maxActive).toBeLessThanOrEqual(4);
       expect(result.isTruncated).toBe(true);
       expect(result.items).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100]);
-      expect(batches).toEqual([
-        [2, 3, 4, 5],
-        [6, 7, 8, 9],
-        [10],
-      ]);
+      expect(batches).toEqual([[2, 3, 4, 5], [6, 7, 8, 9], [10]]);
     });
 
     it("propagates errors instead of swallowing failed pages", async () => {

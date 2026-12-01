@@ -135,7 +135,10 @@ describe("attachment-validator", () => {
     expect(probe4096[4095]).toBe(0xe1);
     expect(detectValidMagicBytes(probe4096, "text/csv")).toBe(true);
 
-    const invalidUtf8 = Buffer.concat([Buffer.from("sku,name\n", "utf8"), Buffer.from([0xff, 0xfe])]);
+    const invalidUtf8 = Buffer.concat([
+      Buffer.from("sku,name\n", "utf8"),
+      Buffer.from([0xff, 0xfe]),
+    ]);
     expect(detectValidMagicBytes(invalidUtf8, "text/csv")).toBe(false);
   });
 });

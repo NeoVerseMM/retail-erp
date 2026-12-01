@@ -233,10 +233,12 @@ describe("StockCountsService.approveStockCount", () => {
     };
     const stockCountRepo = {
       lockStockCountById: vi.fn().mockResolvedValue(makeSummary()),
-      listAllLinesForApproval: vi.fn().mockResolvedValue([
-        makeLine({ id: "line-pending", status: "PENDING", varianceBaseQuantity: null }),
-        makeLine({ id: "line-recount", status: "RECOUNT_REQUIRED", sku: "SKU-RECOUNT" }),
-      ]),
+      listAllLinesForApproval: vi
+        .fn()
+        .mockResolvedValue([
+          makeLine({ id: "line-pending", status: "PENDING", varianceBaseQuantity: null }),
+          makeLine({ id: "line-recount", status: "RECOUNT_REQUIRED", sku: "SKU-RECOUNT" }),
+        ]),
       markLineSkipped: vi.fn(),
     } as unknown as StockCountRepositoryPort;
     const inventoryFacade = {

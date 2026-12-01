@@ -156,7 +156,8 @@ export const posEn = {
   selectOptionOutOfStockTag: "Out of stock",
   stockLimitReachedToast: "Maximum available stock reached for {sku} ({available} {unit} on hand).",
   stockLoadErrorTitle: "Unable to load branch stock",
-  stockLoadErrorDesc: "Stock availability could not be verified. Retry loading branch stock before completing sales.",
+  stockLoadErrorDesc:
+    "Stock availability could not be verified. Retry loading branch stock before completing sales.",
   stockLoadRetryButton: "Retry",
 } as const;
 

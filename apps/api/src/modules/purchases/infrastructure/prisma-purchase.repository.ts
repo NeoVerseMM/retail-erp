@@ -1492,9 +1492,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     }
   }
 
-  async findSupplierInvoiceBranchesByIds(
-    invoiceIds: readonly string[],
-  ): Promise<
+  async findSupplierInvoiceBranchesByIds(invoiceIds: readonly string[]): Promise<
     ReadonlyArray<{
       readonly id: string;
       readonly branchId: string;

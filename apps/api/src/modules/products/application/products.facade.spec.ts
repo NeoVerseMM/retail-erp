@@ -1,14 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  ConflictDomainError,
-  ValidationDomainError,
-} from "../../../common/domain/domain-error.js";
+import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
-import type {
-  ProductDetailRecord,
-  ProductRepositoryPort,
-} from "../domain/product.repository.js";
+import type { ProductDetailRecord, ProductRepositoryPort } from "../domain/product.repository.js";
 import { ProductsFacade } from "./products.facade.js";
 
 function makePrincipal(): StaffTenantContext {
@@ -155,10 +149,7 @@ describe("ProductsFacade.upsertImportedProductInCurrentTx", () => {
     const productRepo = {
       findDetailBySku: vi.fn().mockResolvedValue(existing),
       hasStockOrPurchaseHistory: vi.fn().mockResolvedValue(false),
-      update: vi
-        .fn()
-        .mockResolvedValueOnce(updatedSameUnit)
-        .mockResolvedValueOnce(updatedNewUnit),
+      update: vi.fn().mockResolvedValueOnce(updatedSameUnit).mockResolvedValueOnce(updatedNewUnit),
     } as unknown as ProductRepositoryPort;
     const auditLogsFacade = {
       recordInCurrentTx: vi.fn().mockResolvedValue(undefined),

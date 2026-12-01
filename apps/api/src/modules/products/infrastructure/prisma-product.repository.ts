@@ -380,9 +380,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
     if (await tx.stockCountLine.findFirst({ where: { productId }, select: { id: true } })) {
       return true;
     }
-    if (
-      await tx.productUnitConversion.findFirst({ where: { productId }, select: { id: true } })
-    ) {
+    if (await tx.productUnitConversion.findFirst({ where: { productId }, select: { id: true } })) {
       return true;
     }
     return false;

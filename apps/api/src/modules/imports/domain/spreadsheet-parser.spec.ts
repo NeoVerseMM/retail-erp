@@ -200,7 +200,8 @@ describe("spreadsheet-parser", () => {
       `<row r="1"><c r="A1" t="inlineStr"><is><t>sku</t></is></c></row>`,
       ...Array.from(
         { length: MAX_IMPORT_ROWS + 1 },
-        (_, i) => `<row r="${i + 2}"><c r="A${i + 2}" t="inlineStr"><is><t>S${i}</t></is></c></row>`,
+        (_, i) =>
+          `<row r="${i + 2}"><c r="A${i + 2}" t="inlineStr"><is><t>S${i}</t></is></c></row>`,
       ),
     ].join("");
     const rowBombZip = buildStoredZip([

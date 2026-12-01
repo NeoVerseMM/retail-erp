@@ -138,7 +138,9 @@ export function CashSessionCloseDialog({
       const { data, error } = await apiClient.POST("/api/v1/cashier-sessions/{id}/close", {
         params: {
           path: { id: sessionId },
-          header: { "Idempotency-Key": idempotency.getKey("close-session", { sessionId, ...body }) },
+          header: {
+            "Idempotency-Key": idempotency.getKey("close-session", { sessionId, ...body }),
+          },
         },
         body,
       });

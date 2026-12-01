@@ -5,7 +5,10 @@ import { generateSafeUuid } from "@retail-erp/shared-utils";
  * and mints a fresh key when the payload changes or after `clear(scope)` on success.
  */
 export class PayloadIdempotencyTracker {
-  private readonly entries = new Map<string, { readonly signature: string; readonly key: string }>();
+  private readonly entries = new Map<
+    string,
+    { readonly signature: string; readonly key: string }
+  >();
 
   getKey(scope: string, payload: unknown, createKey: () => string = generateSafeUuid): string {
     const signature = JSON.stringify(payload) ?? "";

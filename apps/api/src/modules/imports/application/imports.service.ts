@@ -310,158 +310,158 @@ export class ImportsService {
     return this.unitOfWork.runInTenantTransaction(
       principal,
       async () => {
-      const preCheck = await this.batchRepo.findBatchById(principal.tenantId, batchId);
-      if (!preCheck) {
-        throw new NotFoundDomainError(
-          `Import batch "${batchId}" not found.`,
-          "IMPORT_BATCH_NOT_FOUND",
-        );
-      }
-      assertPermissionForImportType(principal, preCheck.importType);
+        const preCheck = await this.batchRepo.findBatchById(principal.tenantId, batchId);
+        if (!preCheck) {
+          throw new NotFoundDomainError(
+            `Import batch "${batchId}" not found.`,
+            "IMPORT_BATCH_NOT_FOUND",
+          );
+        }
+        assertPermissionForImportType(principal, preCheck.importType);
 
-      // Verify branch access pre-check for branch-scoped imports
-      if (
-        (preCheck.importType === "OPENING_STOCK" ||
-          preCheck.importType === "HISTORICAL_INVOICES") &&
-        Array.isArray(preCheck.previewData)
-      ) {
-        for (const row of preCheck.previewData as Array<{ branchId?: string }>) {
-          if (row.branchId) {
-            assertBranchAccess(principal, row.branchId);
+        // Verify branch access pre-check for branch-scoped imports
+        if (
+          (preCheck.importType === "OPENING_STOCK" ||
+            preCheck.importType === "HISTORICAL_INVOICES") &&
+          Array.isArray(preCheck.previewData)
+        ) {
+          for (const row of preCheck.previewData as Array<{ branchId?: string }>) {
+            if (row.branchId) {
+              assertBranchAccess(principal, row.branchId);
+            }
           }
         }
-      }
 
-      return this.idempotencyPort.executeIdempotent({
-        tenantId: principal.tenantId,
-        actorId: principal.actorId,
-        endpoint: "POST /api/v1/imports/excel/commit",
-        idempotencyKey,
-        payload: { batchId },
-        successStatusCode: 200,
-        work: async () => {
-          const batch = await this.batchRepo.lockBatchForUpdate(principal.tenantId, batchId);
-          if (!batch) {
-            throw new NotFoundDomainError(
-              `Import batch "${batchId}" not found.`,
-              "IMPORT_BATCH_NOT_FOUND",
-            );
-          }
-          if (batch.status === "COMMITTED") {
-            throw new ConflictDomainError(
-              "Import batch has already been committed.",
-              "IMPORT_BATCH_ALREADY_COMMITTED",
-            );
-          }
-          if (batch.status !== "PREVIEWED") {
-            throw new ConflictDomainError(
-              `Import batch with status ${batch.status} cannot be committed.`,
-              "IMPORT_BATCH_INVALID_STATUS",
-            );
-          }
-          if (batch.errorSummary.length > 0 || batch.validRows !== batch.totalRows) {
-            throw new ValidationDomainError(
-              "Import batch contains row validation errors and cannot be committed.",
-              "IMPORT_BATCH_HAS_ERRORS",
-            );
-          }
+        return this.idempotencyPort.executeIdempotent({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          endpoint: "POST /api/v1/imports/excel/commit",
+          idempotencyKey,
+          payload: { batchId },
+          successStatusCode: 200,
+          work: async () => {
+            const batch = await this.batchRepo.lockBatchForUpdate(principal.tenantId, batchId);
+            if (!batch) {
+              throw new NotFoundDomainError(
+                `Import batch "${batchId}" not found.`,
+                "IMPORT_BATCH_NOT_FOUND",
+              );
+            }
+            if (batch.status === "COMMITTED") {
+              throw new ConflictDomainError(
+                "Import batch has already been committed.",
+                "IMPORT_BATCH_ALREADY_COMMITTED",
+              );
+            }
+            if (batch.status !== "PREVIEWED") {
+              throw new ConflictDomainError(
+                `Import batch with status ${batch.status} cannot be committed.`,
+                "IMPORT_BATCH_INVALID_STATUS",
+              );
+            }
+            if (batch.errorSummary.length > 0 || batch.validRows !== batch.totalRows) {
+              throw new ValidationDomainError(
+                "Import batch contains row validation errors and cannot be committed.",
+                "IMPORT_BATCH_HAS_ERRORS",
+              );
+            }
 
-          const rows = Array.isArray(batch.previewData) ? batch.previewData : [];
-          let appliedCount = 0;
+            const rows = Array.isArray(batch.previewData) ? batch.previewData : [];
+            let appliedCount = 0;
 
-          if (batch.importType === "PRODUCTS") {
-            for (const row of rows as NormalizedProductRow[]) {
-              await this.productsFacade.upsertImportedProductInCurrentTx(principal, row);
-              appliedCount += 1;
-            }
-          } else if (batch.importType === "OPENING_STOCK") {
-            for (const row of rows as NormalizedOpeningStockRow[]) {
-              assertBranchAccess(principal, row.branchId);
-              await this.inventoryFacade.applyStockMovementInCurrentTx({
-                tenantId: principal.tenantId,
-                branchId: row.branchId,
-                productId: row.productId,
-                movementType: "OPENING_BALANCE",
-                quantityDelta: row.quantity,
-                unitCost: row.unitCost,
-                updateWac: true,
-                referenceType: "IMPORT_BATCH",
-                referenceId: batch.id,
-                actorId: principal.actorId,
-              });
-              appliedCount += 1;
-            }
-          } else if (batch.importType === "CUSTOMERS") {
-            for (const row of rows as NormalizedCustomerRow[]) {
-              await this.customersFacade.upsertImportedCustomerInCurrentTx(principal, row);
-              appliedCount += 1;
-            }
-          } else if (batch.importType === "HISTORICAL_INVOICES") {
-            const grouped = new Map<string, NormalizedHistoricalInvoiceRow[]>();
-            for (const row of rows as NormalizedHistoricalInvoiceRow[]) {
-              const bucket = grouped.get(row.originalInvoiceNumber);
-              if (bucket) {
-                bucket.push(row);
-              } else {
-                grouped.set(row.originalInvoiceNumber, [row]);
+            if (batch.importType === "PRODUCTS") {
+              for (const row of rows as NormalizedProductRow[]) {
+                await this.productsFacade.upsertImportedProductInCurrentTx(principal, row);
+                appliedCount += 1;
+              }
+            } else if (batch.importType === "OPENING_STOCK") {
+              for (const row of rows as NormalizedOpeningStockRow[]) {
+                assertBranchAccess(principal, row.branchId);
+                await this.inventoryFacade.applyStockMovementInCurrentTx({
+                  tenantId: principal.tenantId,
+                  branchId: row.branchId,
+                  productId: row.productId,
+                  movementType: "OPENING_BALANCE",
+                  quantityDelta: row.quantity,
+                  unitCost: row.unitCost,
+                  updateWac: true,
+                  referenceType: "IMPORT_BATCH",
+                  referenceId: batch.id,
+                  actorId: principal.actorId,
+                });
+                appliedCount += 1;
+              }
+            } else if (batch.importType === "CUSTOMERS") {
+              for (const row of rows as NormalizedCustomerRow[]) {
+                await this.customersFacade.upsertImportedCustomerInCurrentTx(principal, row);
+                appliedCount += 1;
+              }
+            } else if (batch.importType === "HISTORICAL_INVOICES") {
+              const grouped = new Map<string, NormalizedHistoricalInvoiceRow[]>();
+              for (const row of rows as NormalizedHistoricalInvoiceRow[]) {
+                const bucket = grouped.get(row.originalInvoiceNumber);
+                if (bucket) {
+                  bucket.push(row);
+                } else {
+                  grouped.set(row.originalInvoiceNumber, [row]);
+                }
+              }
+
+              for (const [origNo, lines] of grouped.entries()) {
+                const first = lines[0]!;
+                assertBranchAccess(principal, first.branchId);
+                await this.invoicesFacade.createHistoricalInvoiceInCurrentTx(principal, {
+                  branchId: first.branchId,
+                  customerId: first.customerId,
+                  originalInvoiceNumber: origNo,
+                  issuedAt: first.issuedAt,
+                  dueAt: first.dueAt,
+                  paidTotal: first.paidTotal,
+                  notes: first.notes,
+                  sourceType: "HISTORICAL_IMPORT",
+                  importBatchId: batch.id,
+                  importSource: batch.filename,
+                  items: lines.map((line) => ({
+                    productId: line.productId,
+                    descriptionSnapshot: line.descriptionSnapshot,
+                    unitId: line.unitId,
+                    quantity: line.quantity,
+                    unitPrice: line.unitPrice,
+                    taxRate: line.taxRate,
+                  })),
+                });
+                appliedCount += 1;
               }
             }
 
-            for (const [origNo, lines] of grouped.entries()) {
-              const first = lines[0]!;
-              assertBranchAccess(principal, first.branchId);
-              await this.invoicesFacade.createHistoricalInvoiceInCurrentTx(principal, {
-                branchId: first.branchId,
-                customerId: first.customerId,
-                originalInvoiceNumber: origNo,
-                issuedAt: first.issuedAt,
-                dueAt: first.dueAt,
-                paidTotal: first.paidTotal,
-                notes: first.notes,
-                sourceType: "HISTORICAL_IMPORT",
-                importBatchId: batch.id,
-                importSource: batch.filename,
-                items: lines.map((line) => ({
-                  productId: line.productId,
-                  descriptionSnapshot: line.descriptionSnapshot,
-                  unitId: line.unitId,
-                  quantity: line.quantity,
-                  unitPrice: line.unitPrice,
-                  taxRate: line.taxRate,
-                })),
-              });
-              appliedCount += 1;
-            }
-          }
+            const committed = await this.batchRepo.markBatchCommitted(
+              principal.tenantId,
+              batch.id,
+              new Date(),
+            );
 
-          const committed = await this.batchRepo.markBatchCommitted(
-            principal.tenantId,
-            batch.id,
-            new Date(),
-          );
+            await this.auditLogs.recordInCurrentTx({
+              tenantId: principal.tenantId,
+              actorId: principal.actorId,
+              actorType: "STAFF",
+              action: "IMPORT_COMMITTED",
+              entityType: "import_batches",
+              entityId: committed.id,
+              oldValues: { status: batch.status },
+              newValues: {
+                status: committed.status,
+                importType: committed.importType,
+                appliedCount,
+              },
+              requestId: principal.requestId,
+            });
 
-          await this.auditLogs.recordInCurrentTx({
-            tenantId: principal.tenantId,
-            actorId: principal.actorId,
-            actorType: "STAFF",
-            action: "IMPORT_COMMITTED",
-            entityType: "import_batches",
-            entityId: committed.id,
-            oldValues: { status: batch.status },
-            newValues: {
-              status: committed.status,
-              importType: committed.importType,
+            return {
+              batch: serializeBatch(committed),
               appliedCount,
-            },
-            requestId: principal.requestId,
-          });
-
-          return {
-            batch: serializeBatch(committed),
-            appliedCount,
-          };
-        },
-      });
+            };
+          },
+        });
       },
       { timeoutMs: 60_000 },
     );

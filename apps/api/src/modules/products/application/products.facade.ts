@@ -9,10 +9,7 @@ import {
   toDecimal,
 } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
-import {
-  ConflictDomainError,
-  ValidationDomainError,
-} from "../../../common/domain/domain-error.js";
+import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {

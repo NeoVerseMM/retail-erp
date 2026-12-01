@@ -59,11 +59,7 @@ describe("PosAccessFacade", () => {
       });
 
       await expect(
-        facade.adminSetStaffPosPin(
-          scopedCaller,
-          "01930000-0000-7000-8000-000000000202",
-          "4829",
-        ),
+        facade.adminSetStaffPosPin(scopedCaller, "01930000-0000-7000-8000-000000000202", "4829"),
       ).rejects.toMatchObject({ code: "BRANCH_SCOPE_RESTRICTED", statusCode: 403 });
 
       await expect(
@@ -258,10 +254,7 @@ describe("PosAccessFacade", () => {
       expect(recordPlatformUserFailedAttempt).not.toHaveBeenCalled();
 
       const resetPlatformUserFailedAttempts = vi.fn().mockResolvedValue(undefined);
-      const recordFailedAttempt = vi
-        .fn()
-        .mockResolvedValueOnce(false)
-        .mockResolvedValueOnce(true);
+      const recordFailedAttempt = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
       const { facade } = createFacade({
         findPlatformUserById: vi.fn().mockResolvedValue({
@@ -365,7 +358,9 @@ describe("PosAccessFacade", () => {
 
       const approvalsFacade = new ApprovalsFacade(
         unitOfWork,
-        { assertActiveBranchExists: vi.fn().mockResolvedValue(undefined) } as unknown as CashManagementRepositoryPort,
+        {
+          assertActiveBranchExists: vi.fn().mockResolvedValue(undefined),
+        } as unknown as CashManagementRepositoryPort,
         facade,
         passwordHasher,
         auditLogsFacade,

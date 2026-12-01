@@ -566,11 +566,7 @@ export class UsersService {
           );
         }
 
-        assertNoPrivilegeEscalation(
-          caller,
-          patch.isOwner ?? existingIsOwnerEquivalent,
-          refs.roles,
-        );
+        assertNoPrivilegeEscalation(caller, patch.isOwner ?? existingIsOwnerEquivalent, refs.roles);
       }
 
       const updated = await this.usersRepo.updateMember(

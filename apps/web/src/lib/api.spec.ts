@@ -30,7 +30,9 @@ describe("api helpers", () => {
       expect(normalizeApiBaseUrl("/")).toBe("");
       expect(normalizeApiBaseUrl("  /  ")).toBe("");
       expect(normalizeApiBaseUrl("/api/v1")).toBe("");
-      expect(normalizeApiBaseUrl("https://erp.example.com/api/v1/")).toBe("https://erp.example.com");
+      expect(normalizeApiBaseUrl("https://erp.example.com/api/v1/")).toBe(
+        "https://erp.example.com",
+      );
       expect(normalizeApiBaseUrl(undefined)).toBe("http://localhost:4000");
     });
   });

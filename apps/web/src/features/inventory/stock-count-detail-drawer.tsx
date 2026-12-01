@@ -285,7 +285,9 @@ export function StockCountDetailDrawer({
       const { data, error } = await apiClient.POST("/api/v1/stock-counts/{id}/approve", {
         params: {
           path: { id: stockCountId! },
-          header: { "Idempotency-Key": idempotency.getKey("approve-count", { id: stockCountId, ...body }) },
+          header: {
+            "Idempotency-Key": idempotency.getKey("approve-count", { id: stockCountId, ...body }),
+          },
         },
         body,
       });

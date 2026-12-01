@@ -469,9 +469,7 @@ export interface PurchaseRepositoryPort {
   }>;
   findSupplierPaymentById(id: string): Promise<SupplierPaymentRecord | null>;
   assertActiveBranchExists(branchId: string): Promise<void>;
-  findSupplierInvoiceBranchesByIds(
-    invoiceIds: readonly string[],
-  ): Promise<
+  findSupplierInvoiceBranchesByIds(invoiceIds: readonly string[]): Promise<
     ReadonlyArray<{
       readonly id: string;
       readonly branchId: string;
