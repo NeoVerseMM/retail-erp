@@ -1494,7 +1494,13 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
 
   async findSupplierInvoiceBranchesByIds(
     invoiceIds: readonly string[],
-  ): Promise<ReadonlyArray<{ readonly id: string; readonly branchId: string }>> {
+  ): Promise<
+    ReadonlyArray<{
+      readonly id: string;
+      readonly branchId: string;
+      readonly purchaseId: string;
+    }>
+  > {
     if (invoiceIds.length === 0) {
       return [];
     }
@@ -1502,7 +1508,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     const uniqueIds = [...new Set(invoiceIds)];
     return tx.supplierInvoice.findMany({
       where: { id: { in: uniqueIds } },
-      select: { id: true, branchId: true },
+      select: { id: true, branchId: true, purchaseId: true },
     });
   }
 
@@ -1618,81 +1624,25 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     return result;
   }
 
-  async lockOpenSupplierInvoicesForAutoAllocation(
+  async findOpenSupplierInvoiceRefsForAutoAllocation(
     tenantId: string,
     supplierId: string,
     allowedBranchIds?: readonly string[],
-  ): Promise<readonly LockedSupplierInvoiceForPayment[]> {
+  ): Promise<ReadonlyArray<{ readonly id: string; readonly purchaseId: string }>> {
     const tx = this.unitOfWork.getActiveTransaction();
-    const branchClause =
-      allowedBranchIds && allowedBranchIds.length > 0
-        ? Prisma.sql`AND si.branch_id IN (${Prisma.join(allowedBranchIds.map((id) => Prisma.sql`${id}::uuid`))})`
-        : Prisma.empty;
-    const rows = await tx.$queryRaw<
-      Array<{
-        id: string;
-        tenant_id: string;
-        branch_id: string;
-        supplier_id: string;
-        purchase_id: string;
-        purchase_number: string;
-        invoice_number: string;
-        supplier_reference_no: string | null;
-        status: LockedSupplierInvoiceForPayment["status"];
-        invoice_date: Date;
-        due_date: Date | null;
-        total_amount: Prisma.Decimal;
-        paid_amount: Prisma.Decimal;
-        credited_amount: Prisma.Decimal;
-        outstanding_amount: Prisma.Decimal;
-      }>
-    >`
-      SELECT
-        si.id,
-        si.tenant_id,
-        si.branch_id,
-        si.supplier_id,
-        si.purchase_id,
-        p.purchase_number,
-        si.invoice_number,
-        si.supplier_reference_no,
-        si.status,
-        si.invoice_date,
-        si.due_date,
-        si.total_amount,
-        si.paid_amount,
-        si.credited_amount,
-        si.outstanding_amount
-      FROM business.supplier_invoices AS si
-      JOIN business.purchases AS p
-        ON p.tenant_id = si.tenant_id
-       AND p.id = si.purchase_id
-      WHERE si.tenant_id = ${tenantId}::uuid
-        AND si.supplier_id = ${supplierId}::uuid
-        AND si.status IN ('OPEN'::"business"."SupplierInvoiceStatus", 'PARTIALLY_PAID'::"business"."SupplierInvoiceStatus")
-        AND si.outstanding_amount > 0
-        ${branchClause}
-      ORDER BY si.id ASC
-      FOR UPDATE OF si
-    `;
-
-    return rows.map((row) => ({
-      id: row.id,
-      tenantId: row.tenant_id,
-      branchId: row.branch_id,
-      supplierId: row.supplier_id,
-      purchaseId: row.purchase_id,
-      purchaseNumber: row.purchase_number,
-      invoiceNumber: row.invoice_number,
-      supplierReferenceNo: row.supplier_reference_no,
-      status: row.status,
-      invoiceDate: row.invoice_date,
-      dueDate: row.due_date,
-      totalAmount: new Prisma.Decimal(row.total_amount).toFixed(2),
-      paidAmount: new Prisma.Decimal(row.paid_amount).toFixed(2),
-      creditedAmount: new Prisma.Decimal(row.credited_amount).toFixed(2),
-      outstandingAmount: new Prisma.Decimal(row.outstanding_amount).toFixed(2),
-    }));
+    return tx.supplierInvoice.findMany({
+      where: {
+        tenantId,
+        supplierId,
+        status: { in: ["OPEN", "PARTIALLY_PAID"] },
+        outstandingAmount: { gt: 0 },
+        ...(allowedBranchIds && allowedBranchIds.length > 0
+          ? { branchId: { in: [...allowedBranchIds] } }
+          : {}),
+      },
+      select: { id: true, purchaseId: true },
+      orderBy: [{ id: "asc" }],
+    });
   }
 
   async lockPurchasesByIds(

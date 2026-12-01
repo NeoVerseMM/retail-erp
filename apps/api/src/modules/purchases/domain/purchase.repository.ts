@@ -471,7 +471,13 @@ export interface PurchaseRepositoryPort {
   assertActiveBranchExists(branchId: string): Promise<void>;
   findSupplierInvoiceBranchesByIds(
     invoiceIds: readonly string[],
-  ): Promise<ReadonlyArray<{ readonly id: string; readonly branchId: string }>>;
+  ): Promise<
+    ReadonlyArray<{
+      readonly id: string;
+      readonly branchId: string;
+      readonly purchaseId: string;
+    }>
+  >;
   lockSupplierForPayment(
     tenantId: string,
     supplierId: string,
@@ -480,11 +486,11 @@ export interface PurchaseRepositoryPort {
     tenantId: string,
     invoiceIds: readonly string[],
   ): Promise<ReadonlyMap<string, LockedSupplierInvoiceForPayment>>;
-  lockOpenSupplierInvoicesForAutoAllocation(
+  findOpenSupplierInvoiceRefsForAutoAllocation(
     tenantId: string,
     supplierId: string,
     allowedBranchIds?: readonly string[],
-  ): Promise<readonly LockedSupplierInvoiceForPayment[]>;
+  ): Promise<ReadonlyArray<{ readonly id: string; readonly purchaseId: string }>>;
   lockPurchasesByIds(
     tenantId: string,
     purchaseIds: readonly string[],

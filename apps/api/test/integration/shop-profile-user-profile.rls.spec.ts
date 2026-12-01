@@ -524,6 +524,53 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         }>
       )[0]!;
 
+      const currentSessionRes = await request(app.getHttpServer())
+        .get(`/api/v1/cashier-sessions/current?branchId=${liveMainBranchId}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .expect(200);
+
+      let openedTempSessionId: string | null = null;
+      if (!currentSessionRes.body.session) {
+        const drawersRes = await request(app.getHttpServer())
+          .get(`/api/v1/cash/drawers?branchId=${liveMainBranchId}`)
+          .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+          .expect(200);
+        const occupiedIds = new Set(
+          (
+            (currentSessionRes.body.openDrawerSessions as Array<{ cashDrawerId: string }>) ?? []
+          ).map((s) => s.cashDrawerId),
+        );
+        const freeDrawer = (drawersRes.body as Array<{ id: string; isActive: boolean }>).find(
+          (d) => d.isActive && !occupiedIds.has(d.id),
+        );
+        const drawerId =
+          freeDrawer?.id ??
+          ((
+            await request(app.getHttpServer())
+              .post("/api/v1/cash/drawers")
+              .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+              .send({
+                branchId: liveMainBranchId,
+                code: `SP-${runSuffix.slice(-6).toUpperCase()}`,
+                name: "Shop Profile Test Drawer",
+              })
+              .expect(201)
+          ).body.id as string);
+
+        openedTempSessionId = (
+          await request(app.getHttpServer())
+            .post("/api/v1/cashier-sessions/open")
+            .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+            .set("Idempotency-Key", uuidv7())
+            .send({
+              branchId: liveMainBranchId,
+              cashDrawerId: drawerId,
+              openingFloatAmount: "0",
+            })
+            .expect(201)
+        ).body.id as string;
+      }
+
       const checkoutRes = await request(app.getHttpServer())
         .post("/api/v1/sales/checkout")
         .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
@@ -549,6 +596,18 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           ],
         })
         .expect(201);
+
+      if (openedTempSessionId) {
+        await request(app.getHttpServer())
+          .post(`/api/v1/cashier-sessions/${openedTempSessionId}/close`)
+          .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+          .set("Idempotency-Key", uuidv7())
+          .send({
+            closeReason: "END_OF_DAY",
+            actualClosingCash: "0",
+          })
+          .expect(200);
+      }
 
       const receiptId = checkoutRes.body.payments[0]?.receiptId as string;
       expect(receiptId).toBeTruthy();

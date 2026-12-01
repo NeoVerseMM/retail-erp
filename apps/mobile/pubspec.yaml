@@ -1,5 +1,5 @@
 name: retail_erp_mobile
-description: "Retail ERP SaaS native iOS and Android client (Customer Portal & Staff Mobile)."
+description: "Retail ERP SaaS native iOS and Android client (Customer Portal)."
 publish_to: "none"
 version: 0.1.0+1
 
@@ -9,7 +9,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
   decimal: ^3.2.6
   dio: ^5.11.1
   flutter_riverpod: ^3.5.0

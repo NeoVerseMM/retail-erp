@@ -109,8 +109,9 @@ export function buildCustomerStatement(
   source: CustomerStatementSourceData,
   fromDate?: string,
   toDate?: string,
+  timeZone = "UTC",
 ): CustomerStatementReport {
-  const bounds = parseStatementDateBounds(fromDate, toDate);
+  const bounds = parseStatementDateBounds(fromDate, toDate, timeZone);
   const events: RawCustomerEvent[] = [];
 
   for (const inv of source.invoices) {

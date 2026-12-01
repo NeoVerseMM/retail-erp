@@ -12,12 +12,12 @@ import {
 } from "../../../common/domain/domain-error.js";
 import { PlatformPrismaService } from "../../../common/infrastructure/database/platform-prisma.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
+import { recordUserFailedAttemptInTx } from "../../../common/infrastructure/security/user-lockout.util.js";
 import { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
 import type { ApprovalActionType } from "../domain/approval-binding.js";
 import type { CashCountType, CashMovementTypeValue } from "../domain/cash-calculator.js";
 import type {
   CashCountRecord,
-  CashDenominationRecord,
   CashDrawerRecord,
   CashierCloseReasonValue,
   CashierSessionRecord,
@@ -39,6 +39,7 @@ import type {
   PosTerminalAuthRecord,
   PosTerminalRecord,
   ReviewDecisionValue,
+  StaffAuthoritySnapshot,
   StaffBranchAuthzSnapshot,
   StaffPosCredentialRecord,
 } from "../domain/cash-management.repository.js";
@@ -47,24 +48,6 @@ import type {
   DailyClosingSessionInput,
   DailyClosingStatusValue,
 } from "../domain/daily-closing-calculator.js";
-
-function mapDenomination(row: {
-  id: string;
-  tenantId: string;
-  currencyCode: string;
-  value: BusinessPrisma.Decimal;
-  isActive: boolean;
-  sortOrder: number;
-}): CashDenominationRecord {
-  return {
-    id: row.id,
-    tenantId: row.tenantId,
-    currencyCode: row.currencyCode,
-    value: row.value.toFixed(2),
-    isActive: row.isActive,
-    sortOrder: row.sortOrder,
-  };
-}
 
 function mapDrawer(row: {
   id: string;
@@ -286,105 +269,6 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     private readonly unitOfWork: PrismaUnitOfWork,
     private readonly platformPrisma: PlatformPrismaService,
   ) {}
-
-  async listDenominations(
-    tenantId: string,
-    currencyCode: string,
-  ): Promise<readonly CashDenominationRecord[]> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const rows = await tx.cashDenomination.findMany({
-      where: { tenantId, currencyCode },
-      orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
-    });
-    return rows.map(mapDenomination);
-  }
-
-  async ensureDefaultDenominations(
-    tenantId: string,
-    currencyCode: string,
-    values: readonly number[],
-  ): Promise<readonly CashDenominationRecord[]> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const existing = await tx.cashDenomination.findMany({
-      where: { tenantId, currencyCode },
-      orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
-    });
-    if (existing.length > 0) {
-      return existing.map(mapDenomination);
-    }
-
-    for (let i = 0; i < values.length; i += 1) {
-      const valueStr = values[i]!.toFixed(2);
-      await tx.$executeRaw`
-        INSERT INTO "business"."cash_denominations" (
-          "id", "tenant_id", "currency_code", "value", "is_active", "sort_order", "created_at", "updated_at"
-        ) VALUES (
-          ${uuidv7()}::uuid,
-          ${tenantId}::uuid,
-          ${currencyCode},
-          ${valueStr}::numeric(18,2),
-          true,
-          ${i + 1},
-          now(),
-          now()
-        )
-        ON CONFLICT ("tenant_id", "currency_code", "value") DO NOTHING
-      `;
-    }
-
-    const rows = await tx.cashDenomination.findMany({
-      where: { tenantId, currencyCode },
-      orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
-    });
-    return rows.map(mapDenomination);
-  }
-
-  async replaceDenominations(
-    tenantId: string,
-    currencyCode: string,
-    items: ReadonlyArray<{
-      readonly value: string;
-      readonly isActive: boolean;
-      readonly sortOrder: number;
-    }>,
-  ): Promise<readonly CashDenominationRecord[]> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    await tx.cashDenomination.updateMany({
-      where: { tenantId, currencyCode },
-      data: { isActive: false },
-    });
-
-    for (const item of items) {
-      const val = toDecimal(item.value).toFixed(2);
-      await tx.cashDenomination.upsert({
-        where: {
-          tenantId_currencyCode_value: {
-            tenantId,
-            currencyCode,
-            value: val,
-          },
-        },
-        update: {
-          isActive: item.isActive,
-          sortOrder: item.sortOrder,
-        },
-        create: {
-          id: uuidv7(),
-          tenantId,
-          currencyCode,
-          value: val,
-          isActive: item.isActive,
-          sortOrder: item.sortOrder,
-        },
-      });
-    }
-
-    const rows = await tx.cashDenomination.findMany({
-      where: { tenantId, currencyCode },
-      orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
-    });
-    return rows.map(mapDenomination);
-  }
 
   async listDrawers(
     tenantId: string,
@@ -729,11 +613,13 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         const tx = this.unitOfWork.getActiveTransaction();
         const locked = await this.lockCredentialByMembershipId(tenantId, membershipId);
         if (!locked) return;
-        const nextAttempts = locked.failedAttempts + 1;
+        const lockExpired =
+          locked.lockedUntil !== null && locked.lockedUntil.getTime() <= Date.now();
+        const nextAttempts = lockExpired ? 1 : locked.failedAttempts + 1;
         const lockUntil =
           nextAttempts >= maxAttempts
             ? new Date(Date.now() + lockMinutes * 60 * 1000)
-            : locked.lockedUntil;
+            : null;
         await tx.staffPosCredential.update({
           where: { id: locked.id },
           data: {
@@ -790,10 +676,32 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     readonly id: string;
     readonly passwordHash: string;
     readonly isActive: boolean;
+    readonly lockedUntil: Date | null;
   } | null> {
     return this.platformPrisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, passwordHash: true, isActive: true },
+      select: { id: true, passwordHash: true, isActive: true, lockedUntil: true },
+    });
+  }
+
+  async recordPlatformUserFailedAttempt(
+    userId: string,
+    maxAttempts: number,
+    lockMinutes: number,
+  ): Promise<boolean> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActivePlatformTransaction();
+      return recordUserFailedAttemptInTx(tx, userId, maxAttempts, lockMinutes);
+    });
+  }
+
+  async resetPlatformUserFailedAttempts(userId: string): Promise<void> {
+    await this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActivePlatformTransaction();
+      await tx.user.update({
+        where: { id: userId },
+        data: { failedLoginAttempts: 0, lockedUntil: null },
+      });
     });
   }
 
@@ -889,6 +797,57 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     return {
       hasBranchAccess,
       permissions: [...permSet].sort(),
+      maxDiscountPercent: maxDiscount.toFixed(2),
+    };
+  }
+
+  async getStaffAuthority(
+    tenantId: string,
+    membershipId: string,
+  ): Promise<StaffAuthoritySnapshot | null> {
+    const membership = await this.platformPrisma.tenantMembership.findFirst({
+      where: { tenantId, id: membershipId },
+      select: { isOwner: true },
+    });
+    if (!membership) {
+      return null;
+    }
+
+    const tx = this.unitOfWork.getActiveTransaction();
+    const assignments = await tx.membershipRoleAssignment.findMany({
+      where: { tenantId, membershipId },
+      include: {
+        role: {
+          include: {
+            rolePermissions: {
+              include: { permission: { select: { code: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    const permSet = new Set<string>();
+    let hasOwnerSystemRole = false;
+    let maxDiscount = toDecimal("0.00");
+
+    for (const assignment of assignments) {
+      if (assignment.role.isSystem && assignment.role.name === "Owner") {
+        hasOwnerSystemRole = true;
+      }
+      const roleMax = toDecimal(assignment.role.maxDiscountPercent.toString());
+      if (roleMax.greaterThan(maxDiscount)) {
+        maxDiscount = roleMax;
+      }
+      for (const rp of assignment.role.rolePermissions) {
+        permSet.add(rp.permission.code);
+      }
+    }
+
+    return {
+      isOwner: membership.isOwner,
+      hasOwnerSystemRole,
+      permissionCodes: [...permSet].sort(),
       maxDiscountPercent: maxDiscount.toFixed(2),
     };
   }
@@ -1692,6 +1651,12 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     readonly closingNumber: string;
   } | null> {
     const tx = this.unitOfWork.getActiveTransaction();
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock_shared(
+        hashtext(${`${tenantId}:${branchId}`}),
+        hashtext(${`daily_closing:${businessDateStr}`})
+      )
+    `;
     const rows = await tx.$queryRaw<Array<{ id: string; status: string; closing_number: string }>>`
       SELECT "id", "status"::text AS "status", "closing_number"
       FROM "business"."daily_closings"
@@ -1715,6 +1680,12 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     businessDateStr: string,
   ): Promise<DailyClosingRecord | null> {
     const tx = this.unitOfWork.getActiveTransaction();
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock(
+        hashtext(${`${tenantId}:${branchId}`}),
+        hashtext(${`daily_closing:${businessDateStr}`})
+      )
+    `;
     const locked = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id"
       FROM "business"."daily_closings"

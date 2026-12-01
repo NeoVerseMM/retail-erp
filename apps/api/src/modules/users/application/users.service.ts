@@ -79,12 +79,17 @@ function hashInvitationToken(rawToken: string): string {
   return createHash("sha256").update(rawToken.trim(), "utf8").digest("hex");
 }
 
+function isOwnerSystemRole(role: ValidatedRoleDescriptor): boolean {
+  return role.isSystem === true && role.name === "Owner";
+}
+
 function assertNoPrivilegeEscalation(
   caller: CallerAuthorityRecord,
   targetIsOwner: boolean,
   targetRoles: readonly ValidatedRoleDescriptor[],
 ): void {
-  if (targetIsOwner && !caller.isOwner) {
+  const targetHasOwnerRole = targetRoles.some(isOwnerSystemRole);
+  if ((targetIsOwner || targetHasOwnerRole) && !caller.isOwner) {
     throw new ForbiddenDomainError(
       "Only a tenant owner may grant owner privileges.",
       "OWNER_PRIVILEGE_REQUIRED",
@@ -500,11 +505,27 @@ export class UsersService {
         );
       }
 
-      if ((existing.isOwner || patch.isOwner === true) && !caller.isOwner) {
+      const existingRoleIds = [...new Set(existing.roleAssignments.map((a) => a.roleId))];
+      const existingRoleRefs =
+        existingRoleIds.length > 0
+          ? await this.usersRepo.validateRolesAndBranches(existingRoleIds, [])
+          : { validRoles: true, validBranches: true, roles: [] };
+      const existingIsOwnerEquivalent =
+        existing.isOwner || existingRoleRefs.roles.some(isOwnerSystemRole);
+
+      if ((existingIsOwnerEquivalent || patch.isOwner === true) && !caller.isOwner) {
         throw new ForbiddenDomainError(
           "Only a tenant owner may grant, revoke, or modify an owner membership.",
           "OWNER_PRIVILEGE_REQUIRED",
         );
+      }
+
+      if (
+        patch.status !== undefined ||
+        patch.roleAssignments !== undefined ||
+        patch.isOwner !== undefined
+      ) {
+        assertNoPrivilegeEscalation(caller, existingIsOwnerEquivalent, existingRoleRefs.roles);
       }
 
       const willRemainActiveOwner =
@@ -545,7 +566,11 @@ export class UsersService {
           );
         }
 
-        assertNoPrivilegeEscalation(caller, patch.isOwner ?? existing.isOwner, refs.roles);
+        assertNoPrivilegeEscalation(
+          caller,
+          patch.isOwner ?? existingIsOwnerEquivalent,
+          refs.roles,
+        );
       }
 
       const updated = await this.usersRepo.updateMember(

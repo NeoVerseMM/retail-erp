@@ -17,6 +17,7 @@ export interface ApiClientConfig {
   readonly credentials?: ClientCredentials;
   readonly getAccessToken?: () => string | null | Promise<string | null>;
   readonly getCsrfToken?: () => string | null | Promise<string | null>;
+  readonly onUnauthorized?: () => Promise<string | null>;
   readonly fetch?: typeof globalThis.fetch;
 }
 
@@ -33,8 +34,11 @@ export function createApiClient(config: ApiClientConfig) {
     fetch: config.fetch,
   });
 
+  const clonedRequests = new Map<string, Request>();
+  const retriedRequestIds = new Set<string>();
+
   const authMiddleware: Middleware = {
-    async onRequest({ request }) {
+    async onRequest({ request, id }) {
       if (config.getAccessToken) {
         const token = await config.getAccessToken();
         if (token) {
@@ -56,7 +60,59 @@ export function createApiClient(config: ApiClientConfig) {
         request.headers.set(REQUEST_ID_HEADER, generateSafeUuid());
       }
 
+      if (config.onUnauthorized) {
+        clonedRequests.set(id, request.clone());
+      }
+
       return request;
+    },
+    onError({ id }) {
+      clonedRequests.delete(id);
+    },
+    async onResponse({ request, response, options, id }) {
+      const retryTemplate = clonedRequests.get(id);
+      clonedRequests.delete(id);
+
+      if (!config.onUnauthorized || response.status !== 401 || retriedRequestIds.has(id)) {
+        return response;
+      }
+
+      let pathname: string;
+      try {
+        pathname = new URL(request.url, "http://localhost").pathname;
+      } catch {
+        pathname = request.url;
+      }
+      if (pathname.startsWith("/api/v1/auth/")) {
+        return response;
+      }
+
+      retriedRequestIds.add(id);
+      try {
+        const freshToken = await config.onUnauthorized();
+        if (!freshToken) {
+          return response;
+        }
+
+        const retryRequest = retryTemplate ?? request;
+        retryRequest.headers.set("Authorization", `Bearer ${freshToken}`);
+        if (
+          config.getCsrfToken &&
+          !["GET", "HEAD", "OPTIONS"].includes(retryRequest.method.toUpperCase())
+        ) {
+          const csrfToken = await config.getCsrfToken();
+          if (csrfToken) {
+            retryRequest.headers.set(CSRF_HEADER, csrfToken);
+          }
+        }
+
+        const fetchImpl = options.fetch ?? config.fetch ?? globalThis.fetch;
+        return await fetchImpl(retryRequest);
+      } catch {
+        return response;
+      } finally {
+        retriedRequestIds.delete(id);
+      }
     },
   };
 

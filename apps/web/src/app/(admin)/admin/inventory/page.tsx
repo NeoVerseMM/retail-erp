@@ -4,7 +4,6 @@ import {
   compareDecimal,
   convertToExactBaseQuantity,
   formatBaseQuantity,
-  generateSafeUuid,
   multiplyMoney,
   sumMoney,
   toDecimal,
@@ -52,6 +51,7 @@ import type { InventoryMessages } from "@/i18n/modules/inventory";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
   formatConversionFactorDisplay,
@@ -199,6 +199,7 @@ function AdminInventoryContent({
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   const branchesQuery = useQuery({
     queryKey: ["branches-options"],
@@ -336,22 +337,23 @@ function AdminInventoryContent({
       if (!isValidSignedQuantityInput(trimmedDelta)) {
         throw new Error(inv.errors.invalidDelta);
       }
+      const body = {
+        branchId: effectiveAdjBranchId,
+        productId: effectiveAdjProductId,
+        ...(adjUnitId ? { unitId: adjUnitId } : {}),
+        reasonCode,
+        quantityDelta: trimmedDelta,
+        ...(unitCost.trim() ? { unitCost: unitCost.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+        submitForApproval: !canApproveAdjust,
+      };
       const { data, error } = await apiClient.POST("/api/v1/stock-adjustments", {
         params: {
           header: {
-            "Idempotency-Key": generateSafeUuid(),
+            "Idempotency-Key": idempotency.getKey("adjust", body),
           },
         },
-        body: {
-          branchId: effectiveAdjBranchId,
-          productId: effectiveAdjProductId,
-          ...(adjUnitId ? { unitId: adjUnitId } : {}),
-          reasonCode,
-          quantityDelta: trimmedDelta,
-          ...(unitCost.trim() ? { unitCost: unitCost.trim() } : {}),
-          ...(notes.trim() ? { notes: notes.trim() } : {}),
-          submitForApproval: !canApproveAdjust,
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, inv.errors.submitAdjustment));
@@ -359,6 +361,7 @@ function AdminInventoryContent({
       return data;
     },
     onSuccess: (created) => {
+      idempotency.clear("adjust");
       setQuantityDelta("");
       setUnitCost("");
       setNotes("");

@@ -1,0 +1,14 @@
+.git
+node_modules
+**/node_modules
+.env
+.env.*
+**/.env
+**/.env.*
+.certs
+.storage
+.turbo
+**/.next
+**/dist
+apps/api/src/generated
+apps/mobile

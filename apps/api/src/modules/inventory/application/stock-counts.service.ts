@@ -713,141 +713,161 @@ export class StockCountsService {
       readonly skipLineIds?: readonly string[];
     },
   ): Promise<IdempotentExecutionResult<StockCountSummaryResponsePayload>> {
-    return this.unitOfWork.runInTenantTransaction(principal, () =>
-      this.idempotencyPort.executeIdempotent({
-        tenantId: principal.tenantId,
-        actorId: principal.actorId,
-        endpoint: `POST /api/v1/stock-counts/${stockCountId}/approve`,
-        idempotencyKey,
-        payload: { stockCountId, ...input },
-        successStatusCode: 200,
-        work: async () => {
-          const summary = await this.stockCountRepo.lockStockCountById(stockCountId);
-          if (!summary) {
-            throw new NotFoundDomainError(
-              `Stock count "${stockCountId}" was not found.`,
-              "STOCK_COUNT_NOT_FOUND",
-            );
-          }
-          assertBranchAccess(principal, summary.branchId);
-
-          if (summary.status !== "SUBMITTED") {
-            throw new ConflictDomainError(
-              `Stock count "${summary.countNumber}" must be SUBMITTED before approval (current: ${summary.status}).`,
-              "STOCK_COUNT_NOT_SUBMITTED",
-            );
-          }
-
-          const allLines = await this.stockCountRepo.listAllLinesForApproval(stockCountId);
-          const skipSet = new Set(input.skipLineIds ?? []);
-          const now = new Date();
-          const createdAdjustmentIds: string[] = [];
-
-          for (const line of allLines) {
-            if (line.status === "RECOUNT_REQUIRED") {
-              throw new ValidationDomainError(
-                `Line "${line.sku}" still requires recounting before approval.`,
-                "STOCK_COUNT_RECOUNT_PENDING",
+    return this.unitOfWork.runInTenantTransaction(
+      principal,
+      () =>
+        this.idempotencyPort.executeIdempotent({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          endpoint: `POST /api/v1/stock-counts/${stockCountId}/approve`,
+          idempotencyKey,
+          payload: { stockCountId, ...input },
+          successStatusCode: 200,
+          work: async () => {
+            const summary = await this.stockCountRepo.lockStockCountById(stockCountId);
+            if (!summary) {
+              throw new NotFoundDomainError(
+                `Stock count "${stockCountId}" was not found.`,
+                "STOCK_COUNT_NOT_FOUND",
               );
             }
-            if (line.status === "SKIPPED" || line.status === "PENDING") {
-              if (line.status === "PENDING") {
-                await this.stockCountRepo.markLineSkipped(line.id);
+            assertBranchAccess(principal, summary.branchId);
+
+            if (summary.status !== "SUBMITTED") {
+              throw new ConflictDomainError(
+                `Stock count "${summary.countNumber}" must be SUBMITTED before approval (current: ${summary.status}).`,
+                "STOCK_COUNT_NOT_SUBMITTED",
+              );
+            }
+
+            const allLines = await this.stockCountRepo.listAllLinesForApproval(stockCountId);
+            const skipSet = new Set(input.skipLineIds ?? []);
+            const now = new Date();
+            const createdAdjustmentIds: string[] = [];
+
+            for (const line of allLines) {
+              if (line.status === "RECOUNT_REQUIRED") {
+                throw new ValidationDomainError(
+                  `Line "${line.sku}" still requires recounting before approval.`,
+                  "STOCK_COUNT_RECOUNT_PENDING",
+                );
               }
-              continue;
-            }
-            if (skipSet.has(line.id)) {
-              await this.stockCountRepo.markLineSkipped(line.id);
-              continue;
-            }
-            if (line.status !== "COUNTED" || line.varianceBaseQuantity === null) {
-              continue;
-            }
-            if (compareDecimal(line.varianceBaseQuantity, "0") === 0) {
-              continue;
             }
 
-            const adjustmentId = uuidv7();
-            const isInbound = compareDecimal(line.varianceBaseQuantity, "0") > 0;
+            const varianceAdjustments: Array<{
+              readonly line: (typeof allLines)[number];
+              readonly adjustmentId: string;
+            }> = [];
 
-            await this.inventoryFacade.applyStockMovementInCurrentTx({
-              tenantId: principal.tenantId,
-              branchId: summary.branchId,
-              productId: line.productId,
-              movementType: "ADJUSTMENT",
-              quantityDelta: line.varianceBaseQuantity,
-              unitCost: line.unitCostSnapshot,
-              updateWac: false,
-              referenceType: "STOCK_ADJUSTMENT",
-              referenceId: adjustmentId,
-              actorId: principal.actorId,
-            });
+            for (const line of allLines) {
+              if (line.status === "SKIPPED" || line.status === "PENDING") {
+                if (line.status === "PENDING") {
+                  await this.stockCountRepo.markLineSkipped(line.id);
+                }
+                continue;
+              }
+              if (skipSet.has(line.id)) {
+                await this.stockCountRepo.markLineSkipped(line.id);
+                continue;
+              }
+              if (line.status !== "COUNTED" || line.varianceBaseQuantity === null) {
+                continue;
+              }
+              if (compareDecimal(line.varianceBaseQuantity, "0") === 0) {
+                continue;
+              }
 
-            const adjustmentNumber = await this.numberSequencePort.nextSequenceNumber(
-              principal.tenantId,
-              "ADJUSTMENT",
-              summary.branchId,
-            );
+              varianceAdjustments.push({ line, adjustmentId: uuidv7() });
+            }
 
-            await this.inventoryRepo.createStockAdjustment({
-              id: adjustmentId,
-              tenantId: principal.tenantId,
-              branchId: summary.branchId,
-              productId: line.productId,
-              unitId: null,
+            // Deterministic lock order: inventory/products (productId ASC) before number_sequences
+            varianceAdjustments.sort((a, b) => a.line.productId.localeCompare(b.line.productId));
+
+            // Pass 1: apply all stock movements before allocating sequence numbers
+            for (const { line, adjustmentId } of varianceAdjustments) {
+              await this.inventoryFacade.applyStockMovementInCurrentTx({
+                tenantId: principal.tenantId,
+                branchId: summary.branchId,
+                productId: line.productId,
+                movementType: "ADJUSTMENT",
+                quantityDelta: line.varianceBaseQuantity!,
+                unitCost: line.unitCostSnapshot,
+                updateWac: false,
+                referenceType: "STOCK_ADJUSTMENT",
+                referenceId: adjustmentId,
+                actorId: principal.actorId,
+              });
+            }
+
+            // Pass 2: allocate ADJUSTMENT numbers, create adjustment rows, and mark lines adjusted
+            for (const { line, adjustmentId } of varianceAdjustments) {
+              const isInbound = compareDecimal(line.varianceBaseQuantity!, "0") > 0;
+              const adjustmentNumber = await this.numberSequencePort.nextSequenceNumber(
+                principal.tenantId,
+                "ADJUSTMENT",
+                summary.branchId,
+              );
+
+              await this.inventoryRepo.createStockAdjustment({
+                id: adjustmentId,
+                tenantId: principal.tenantId,
+                branchId: summary.branchId,
+                productId: line.productId,
+                unitId: null,
+                stockCountId,
+                stockCountLineId: line.id,
+                adjustmentNumber,
+                reasonCode: "COUNT_CORRECTION",
+                status: "APPROVED",
+                enteredQuantity: null,
+                conversionFactor: null,
+                quantityDelta: line.varianceBaseQuantity!,
+                unitCost: isInbound ? line.unitCostSnapshot : null,
+                notes:
+                  line.notes ??
+                  (input.notes?.trim()
+                    ? input.notes.trim()
+                    : `Physical count variance from ${summary.countNumber}`),
+                approvedById: principal.actorId,
+                approvedAt: now,
+                createdById: line.countedById ?? principal.actorId,
+              });
+
+              await this.stockCountRepo.markLineAdjusted(line.id);
+              createdAdjustmentIds.push(adjustmentId);
+            }
+
+            await this.stockCountRepo.updateStockCountStatus({
               stockCountId,
-              stockCountLineId: line.id,
-              adjustmentNumber,
-              reasonCode: "COUNT_CORRECTION",
               status: "APPROVED",
-              enteredQuantity: null,
-              conversionFactor: null,
-              quantityDelta: line.varianceBaseQuantity,
-              unitCost: isInbound ? line.unitCostSnapshot : null,
-              notes:
-                line.notes ??
-                (input.notes?.trim()
-                  ? input.notes.trim()
-                  : `Physical count variance from ${summary.countNumber}`),
               approvedById: principal.actorId,
               approvedAt: now,
-              createdById: line.countedById ?? principal.actorId,
+              approvalNotes: input.notes?.trim() ? input.notes.trim() : null,
             });
 
-            await this.stockCountRepo.markLineAdjusted(line.id);
-            createdAdjustmentIds.push(adjustmentId);
-          }
+            await this.auditLogsFacade.recordInCurrentTx({
+              tenantId: principal.tenantId,
+              actorId: principal.actorId,
+              actorType: "STAFF",
+              action: "STOCK_COUNT_APPROVED",
+              entityType: "STOCK_COUNT",
+              entityId: stockCountId,
+              newValues: {
+                countNumber: summary.countNumber,
+                adjustmentCount: createdAdjustmentIds.length,
+                adjustmentIds: createdAdjustmentIds,
+              },
+              requestId: principal.requestId,
+            });
 
-          await this.stockCountRepo.updateStockCountStatus({
-            stockCountId,
-            status: "APPROVED",
-            approvedById: principal.actorId,
-            approvedAt: now,
-            approvalNotes: input.notes?.trim() ? input.notes.trim() : null,
-          });
-
-          await this.auditLogsFacade.recordInCurrentTx({
-            tenantId: principal.tenantId,
-            actorId: principal.actorId,
-            actorType: "STAFF",
-            action: "STOCK_COUNT_APPROVED",
-            entityType: "STOCK_COUNT",
-            entityId: stockCountId,
-            newValues: {
-              countNumber: summary.countNumber,
-              adjustmentCount: createdAdjustmentIds.length,
-              adjustmentIds: createdAdjustmentIds,
-            },
-            requestId: principal.requestId,
-          });
-
-          const refreshed = await this.stockCountRepo.findStockCountSummaryById(stockCountId);
-          if (!refreshed) {
-            throw new NotFoundDomainError("Stock count not found.", "STOCK_COUNT_NOT_FOUND");
-          }
-          return serializeSummary(refreshed, false);
-        },
-      }),
+            const refreshed = await this.stockCountRepo.findStockCountSummaryById(stockCountId);
+            if (!refreshed) {
+              throw new NotFoundDomainError("Stock count not found.", "STOCK_COUNT_NOT_FOUND");
+            }
+            return serializeSummary(refreshed, false);
+          },
+        }),
+      { timeoutMs: 60_000 },
     );
   }
 

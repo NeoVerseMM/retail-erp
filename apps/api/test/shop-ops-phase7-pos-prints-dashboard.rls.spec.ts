@@ -827,4 +827,184 @@ describe("Phase 7 — Product Lookup, Thermal Invoice Print Data, Print Logs, Ow
       .expect(200);
     expect(clearRes.body.barcode).toBeNull();
   });
+
+  it("8. Blocks POS checkout when cash drawer is closed or stale and rejects 0 on-hand stock products even if negative stock setting is enabled", async () => {
+    // 1) Admin/Owner PASSWORD session with NO open cash drawer cannot complete POS sales (cash or digital)
+    const closedCashRes = await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchAId,
+        customerId: creditCustomerAId,
+        channel: "POS",
+        items: [{ productId: barcodedWireId, unitId: pcsUnitId, quantity: "1.0" }],
+        payments: [{ paymentMethod: "CASH", amount: "5000.00" }],
+      })
+      .expect(409);
+    expect(closedCashRes.body.code).toBe("CASHIER_SESSION_REQUIRED");
+
+    const closedDigitalRes = await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchAId,
+        customerId: creditCustomerAId,
+        channel: "POS",
+        items: [{ productId: barcodedWireId, unitId: pcsUnitId, quantity: "1.0" }],
+        payments: [{ paymentMethod: "MMQR", amount: "5000.00", referenceNo: "MMQR-CLOSED" }],
+      })
+      .expect(409);
+    expect(closedDigitalRes.body.code).toBe("CASHIER_SESSION_REQUIRED");
+
+    // Reopen drawerAId for Cashier A so we can verify 0-stock blocking with an open drawer for today
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchAId,
+        cashDrawerId: drawerAId,
+        openingFloatAmount: "50000",
+      })
+      .expect(201);
+
+    // 2) Product with 0 on-hand stock cannot be sold at POS even with an open drawer or allow_negative_stock enabled
+    const zeroStockProductId = (
+      await request(app.getHttpServer())
+        .post("/api/v1/products")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({
+          sku: `P7-ZERO-${runSuffix}`,
+          name: "Zero Stock Test Relay",
+          baseUnitId: pcsUnitId,
+          defaultSellingPrice: "3500.00",
+          taxRate: "0.00",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    const previewZeroRes = await request(app.getHttpServer())
+      .post("/api/v1/sales/calculate")
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .send({
+        branchId: branchAId,
+        customerId: creditCustomerAId,
+        items: [{ productId: zeroStockProductId, unitId: pcsUnitId, quantity: "1.0" }],
+      })
+      .expect(200);
+    expect(previewZeroRes.body.allowNegativeStock).toBe(false);
+    expect(previewZeroRes.body.lines[0].hasSufficientStock).toBe(false);
+
+    const zeroCheckoutRes = await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchAId,
+        customerId: creditCustomerAId,
+        channel: "POS",
+        items: [{ productId: zeroStockProductId, unitId: pcsUnitId, quantity: "1.0" }],
+        payments: [{ paymentMethod: "CASH", amount: "3500.00" }],
+      })
+      .expect(422);
+    expect(zeroCheckoutRes.body.code).toBe("INSUFFICIENT_STOCK");
+
+    // Even if tenant toggles inventory.allow_negative_stock to true, POS sales still reject 0-stock items
+    await request(app.getHttpServer())
+      .patch("/api/v1/settings")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        settings: [{ key: "inventory.allow_negative_stock", value: { enabled: true } }],
+      })
+      .expect(200);
+
+    try {
+      const zeroEvenWithSettingRes = await request(app.getHttpServer())
+        .post("/api/v1/sales/checkout")
+        .set("Authorization", `Bearer ${cashierAToken}`)
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          branchId: branchAId,
+          customerId: creditCustomerAId,
+          channel: "POS",
+          items: [{ productId: zeroStockProductId, unitId: pcsUnitId, quantity: "1.0" }],
+          payments: [{ paymentMethod: "CASH", amount: "3500.00" }],
+        })
+        .expect(422);
+      expect(zeroEvenWithSettingRes.body.code).toBe("INSUFFICIENT_STOCK");
+    } finally {
+      await request(app.getHttpServer())
+        .patch("/api/v1/settings")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({
+          settings: [{ key: "inventory.allow_negative_stock", value: { enabled: false } }],
+        })
+        .expect(200);
+    }
+
+    // 3) Open drawer session from a previous business date is rejected with 409 CASHIER_SESSION_STALE_DATE
+    const staleDrawerId = (
+      await request(app.getHttpServer())
+        .post("/api/v1/cash/drawers")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({
+          branchId: branchAId,
+          code: "POS-DRW-STALE",
+          name: "Stale Date Test Drawer",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    const ownerJwtPayload = JSON.parse(
+      Buffer.from(ownerAToken.split(".")[1]!, "base64url").toString("utf8"),
+    ) as { sub: string; membershipId: string };
+
+    const client = await pgPool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "SELECT set_config('app.current_tenant_id', $1, true), set_config('app.actor_type', 'STAFF', true)",
+        [tenantAId],
+      );
+      await client.query(
+        `INSERT INTO business.cashier_sessions (
+           id, tenant_id, branch_id, cash_drawer_id, session_number, business_date,
+           status, cashier_user_id, cashier_membership_id, opened_at, opening_float,
+           version, created_at, updated_at
+         ) VALUES (
+           $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, '2020-01-01'::date,
+           'OPEN', $6::uuid, $7::uuid, now() - interval '1 day', 10000.00,
+           1, now(), now()
+         )`,
+        [
+          randomUUID(),
+          tenantAId,
+          branchAId,
+          staleDrawerId,
+          `CSH-STALE-${runSuffix}`,
+          ownerJwtPayload.sub,
+          ownerJwtPayload.membershipId,
+        ],
+      );
+      await client.query("COMMIT");
+    } finally {
+      client.release();
+    }
+
+    const staleCheckoutRes = await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchAId,
+        customerId: creditCustomerAId,
+        channel: "POS",
+        items: [{ productId: barcodedWireId, unitId: pcsUnitId, quantity: "1.0" }],
+        payments: [{ paymentMethod: "CASH", amount: "5000.00" }],
+      })
+      .expect(409);
+    expect(staleCheckoutRes.body.code).toBe("CASHIER_SESSION_STALE_DATE");
+  });
 });

@@ -36,6 +36,7 @@ export interface AttachmentRepositoryPort {
     attachmentId: string,
     status: AttachmentStatusValue,
     actualByteSize?: number,
+    objectKey?: string,
   ): Promise<FileAttachmentRecord>;
 }
 

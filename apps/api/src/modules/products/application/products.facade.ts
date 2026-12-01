@@ -9,7 +9,10 @@ import {
   toDecimal,
 } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
-import { ValidationDomainError } from "../../../common/domain/domain-error.js";
+import {
+  ConflictDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
@@ -84,6 +87,22 @@ export class ProductsFacade {
     }
 
     if (existing) {
+      if (input.baseUnitId !== existing.baseUnitId) {
+        if (existing.unitConversions.some((c) => c.unitId === input.baseUnitId)) {
+          throw new ValidationDomainError(
+            "Product base unit cannot match an existing secondary unit conversion.",
+            "CONVERSION_BASE_UNIT_FORBIDDEN",
+          );
+        }
+        const hasHistory = await this.productRepo.hasStockOrPurchaseHistory(existing.id);
+        if (hasHistory) {
+          throw new ConflictDomainError(
+            "Cannot change base unit after inventory movements, purchases, or unit conversions exist for this product.",
+            "PRODUCT_BASE_UNIT_LOCKED",
+          );
+        }
+      }
+
       const updated = await this.productRepo.update(existing.id, {
         name,
         ...(hasNameSecondary ? { nameSecondary: normalizedSecondary } : {}),

@@ -230,30 +230,34 @@ export class ImportsService {
       );
     }
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      let filename: string;
-      let mimeType: string | undefined;
-      let buffer: Buffer;
-      let attachmentId: string | null = null;
+    let filename: string;
+    let mimeType: string | undefined;
+    let buffer: Buffer;
+    let attachmentId: string | null = null;
 
-      if (input.attachmentId) {
-        const attachment = await this.attachmentsFacade.requireVerifiedAttachmentInCurrentTx(
+    if (input.attachmentId) {
+      const resolvedAttachmentId = input.attachmentId;
+      const attachment = await this.unitOfWork.runInTenantTransaction(principal, () =>
+        this.attachmentsFacade.requireVerifiedAttachmentInCurrentTx(
           principal.tenantId,
-          input.attachmentId,
+          resolvedAttachmentId,
           "IMPORT",
-        );
-        buffer = await this.attachmentsFacade.readVerifiedBuffer(attachment, MAX_IMPORT_FILE_BYTES);
-        filename = attachment.originalFilename;
-        mimeType = attachment.mimeType;
-        attachmentId = attachment.id;
-      } else {
-        const file = input.uploadedFile!;
-        filename = file.filename;
-        mimeType = file.mimeType;
-        buffer = file.buffer;
-      }
+        ),
+      );
+      buffer = await this.attachmentsFacade.readVerifiedBuffer(attachment, MAX_IMPORT_FILE_BYTES);
+      filename = attachment.originalFilename;
+      mimeType = attachment.mimeType;
+      attachmentId = attachment.id;
+    } else {
+      const file = input.uploadedFile!;
+      filename = file.filename;
+      mimeType = file.mimeType;
+      buffer = file.buffer;
+    }
 
-      const parsed = parseSpreadsheetBuffer({ filename, mimeType, buffer });
+    const parsed = parseSpreadsheetBuffer({ filename, mimeType, buffer });
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const { normalizedRows, errors } = await this.validateAndNormalizeRows(
         principal,
         input.importType,
@@ -303,7 +307,9 @@ export class ImportsService {
     idempotencyKey: string,
     batchId: string,
   ): Promise<IdempotentExecutionResult<CommitImportResult>> {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    return this.unitOfWork.runInTenantTransaction(
+      principal,
+      async () => {
       const preCheck = await this.batchRepo.findBatchById(principal.tenantId, batchId);
       if (!preCheck) {
         throw new NotFoundDomainError(
@@ -456,7 +462,9 @@ export class ImportsService {
           };
         },
       });
-    });
+      },
+      { timeoutMs: 60_000 },
+    );
   }
 
   async listBatches(

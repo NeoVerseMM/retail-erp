@@ -34,6 +34,7 @@ export interface CallerAuthorityRecord {
 export interface ValidatedRoleDescriptor {
   readonly id: string;
   readonly name: string;
+  readonly isSystem?: boolean;
   readonly permissionCodes: readonly string[];
   readonly maxDiscountPercent: string;
 }
@@ -173,10 +174,6 @@ export interface UsersRepositoryPort {
     readonly expiresAt: Date;
   }): Promise<StaffInvitationSummaryRecord>;
   listStaffInvitations(tenantId: string): Promise<readonly StaffInvitationSummaryRecord[]>;
-  revokeStaffInvitation(
-    tenantId: string,
-    invitationId: string,
-  ): Promise<StaffInvitationSummaryRecord>;
   findInvitationTargetByTokenHash(tokenHash: string): Promise<{
     readonly tenantId: string;
     readonly tenantSlug: string;

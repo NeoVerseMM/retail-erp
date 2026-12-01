@@ -39,6 +39,7 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay, isValidQuantityInput } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
@@ -92,6 +93,7 @@ export default function InvoicesPage() {
   const [page, setPage] = useState(1);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [printInvoiceId, setPrintInvoiceId] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   // Draft creation drawer
   const [showDraftDrawer, setShowDraftDrawer] = useState(false);
@@ -308,7 +310,7 @@ export default function InvoicesPage() {
       const { data, error } = await apiClient.POST("/api/v1/invoices/{id}/finalize", {
         params: {
           path: { id: invoiceId },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("finalize", { invoiceId }) },
         },
         body: {},
       });
@@ -318,6 +320,7 @@ export default function InvoicesPage() {
       return data;
     },
     onSuccess: (finalized) => {
+      idempotency.clear("finalize");
       setFeedbackError(null);
       const message = formatMessage(invMsg.finalizedToast, {
         invoiceNumber: finalized.invoiceNumber ?? finalized.id,
@@ -368,15 +371,20 @@ export default function InvoicesPage() {
       if (!voidTarget) {
         throw new Error(invMsg.noInvoiceVoidError);
       }
+      const body = { reason: voidReason.trim() };
       const { data, error } = await apiClient.POST("/api/v1/invoices/{id}/void", {
         params: {
           path: { id: voidTarget.id },
           header: {
-            "Idempotency-Key": generateSafeUuid(),
+            "Idempotency-Key": idempotency.getKey("void", {
+              id: voidTarget.id,
+              approvalToken: approvalToken ?? null,
+              ...body,
+            }),
             ...(approvalToken ? { "x-approval-token": approvalToken } : {}),
           },
         },
-        body: { reason: voidReason.trim() },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, invMsg.voidApiError));
@@ -384,6 +392,7 @@ export default function InvoicesPage() {
       return data;
     },
     onSuccess: (voided) => {
+      idempotency.clear("void");
       setVoidTarget(null);
       setVoidReason("");
       setVoidApprovalOpen(false);
@@ -433,20 +442,24 @@ export default function InvoicesPage() {
         throw new Error(invMsg.requireReturnQtyError);
       }
 
+      const body = {
+        invoiceId: returnTarget.id,
+        reason: returnReason.trim(),
+        settlementType: returnSettlementType,
+        ...(returnSettlementType === "CASH_REFUND" ? { refundPaymentMethod } : {}),
+        items: [...items],
+      };
       const { data, error } = await apiClient.POST("/api/v1/sales-returns", {
         params: {
           header: {
-            "Idempotency-Key": generateSafeUuid(),
+            "Idempotency-Key": idempotency.getKey("sales-return", {
+              approvalToken: input?.approvalToken ?? null,
+              ...body,
+            }),
             ...(input?.approvalToken ? { "x-approval-token": input.approvalToken } : {}),
           },
         },
-        body: {
-          invoiceId: returnTarget.id,
-          reason: returnReason.trim(),
-          settlementType: returnSettlementType,
-          ...(returnSettlementType === "CASH_REFUND" ? { refundPaymentMethod } : {}),
-          items: [...items],
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, invMsg.issueReturnApiError));
@@ -454,6 +467,7 @@ export default function InvoicesPage() {
       return data;
     },
     onSuccess: (ret) => {
+      idempotency.clear("sales-return");
       setReturnTarget(null);
       setReturnReason("");
       setReturnQtyByItem({});

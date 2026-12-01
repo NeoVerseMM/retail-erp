@@ -20,7 +20,10 @@ import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-conte
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { TotpMfaService } from "../../../common/infrastructure/security/totp-mfa.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
-import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
+import {
+  InvalidPosPinDomainError,
+  PosAccessFacade,
+} from "../../cash-management/application/pos-access.facade.js";
 import type { PinRosterMember } from "../../cash-management/domain/cash-management.repository.js";
 import {
   AUTH_REPOSITORY_PORT,
@@ -421,6 +424,9 @@ export class AuthService {
         },
       );
     } catch (error) {
+      if (error instanceof InvalidPosPinDomainError) {
+        await this.posAccessFacade.recordPinFailedAttempt(error.tenantId, error.membershipId);
+      }
       if (
         (error instanceof UnauthorizedDomainError || error instanceof AccountLockedDomainError) &&
         error.code !== "POS_TERMINAL_REVOKED" &&

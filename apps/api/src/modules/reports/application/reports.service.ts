@@ -39,8 +39,9 @@ export class ReportsService {
     input: { readonly branchId?: string; readonly fromDate?: string; readonly toDate?: string },
   ) {
     const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
-    const range = resolveReportDateRange(input.fromDate, input.toDate);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
     const asOf = new Date();
+    const range = resolveReportDateRange(input.fromDate, input.toDate, asOf, timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const data = await this.reportRepo.getDashboardData({
@@ -48,6 +49,7 @@ export class ReportsService {
         from: range.from,
         to: range.to,
         asOf,
+        timezone,
         branchFilter,
       });
       return computeDashboardSummary(
@@ -64,13 +66,15 @@ export class ReportsService {
     input: { readonly branchId?: string; readonly fromDate?: string; readonly toDate?: string },
   ) {
     const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
-    const range = resolveReportDateRange(input.fromDate, input.toDate);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const range = resolveReportDateRange(input.fromDate, input.toDate, new Date(), timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const raw = await this.reportRepo.getSalesSummaryData({
         tenantId: principal.tenantId,
         from: range.from,
         to: range.to,
+        timezone,
         branchFilter,
       });
       return computeSalesSummaryReport(raw, range.fromDateStr, range.toDateStr);
@@ -119,7 +123,8 @@ export class ReportsService {
     },
   ) {
     const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
-    const { asOfDateStr, asOf } = parseReportAsOfDate(input.asOfDate);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const { asOfDateStr, asOf } = parseReportAsOfDate(input.asOfDate, new Date(), timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const currencyInfo = await this.reportRepo.getTenantCurrencyInfo(principal.tenantId);
@@ -143,7 +148,8 @@ export class ReportsService {
     input: { readonly branchId?: string; readonly asOfDate?: string },
   ) {
     const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
-    const { asOfDateStr, asOf } = parseReportAsOfDate(input.asOfDate);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const { asOfDateStr, asOf } = parseReportAsOfDate(input.asOfDate, new Date(), timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const currencyInfo = await this.reportRepo.getTenantCurrencyInfo(principal.tenantId);
@@ -170,7 +176,8 @@ export class ReportsService {
     },
   ) {
     const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
-    const { asOfDateStr, asOf } = parseReportAsOfDate(input.asOfDate);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const { asOfDateStr, asOf } = parseReportAsOfDate(input.asOfDate, new Date(), timezone);
     const horizonDays = input.horizonDays ?? 30;
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
@@ -200,7 +207,8 @@ export class ReportsService {
     },
   ) {
     const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
-    const range = resolveReportDateRange(input.fromDate, input.toDate);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const range = resolveReportDateRange(input.fromDate, input.toDate, new Date(), timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const data = await this.reportRepo.getExpensesReportData({
@@ -209,6 +217,7 @@ export class ReportsService {
         categoryId: input.categoryId,
         from: range.from,
         to: range.to,
+        timezone,
       });
       return computeExpensesReport(data, range.fromDateStr, range.toDateStr);
     });
@@ -218,14 +227,16 @@ export class ReportsService {
     principal: StaffTenantContext,
     input: { readonly fromDate?: string; readonly toDate?: string },
   ) {
-    const range = resolveReportDateRange(input.fromDate, input.toDate);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const asOf = new Date();
+    const range = resolveReportDateRange(input.fromDate, input.toDate, asOf, timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const data = await this.reportRepo.getLoyaltyReportData({
         tenantId: principal.tenantId,
         from: range.from,
         to: range.to,
-        asOf: new Date(),
+        asOf,
       });
       return computeLoyaltyReport(data, range.fromDateStr, range.toDateStr);
     });
@@ -239,9 +250,10 @@ export class ReportsService {
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
-      const effectiveBusinessDate = input.businessDate ?? toBusinessDate(new Date(), timezone);
+      const now = new Date();
+      const effectiveBusinessDate = input.businessDate ?? toBusinessDate(now, timezone);
       const bounds = businessDateBounds(effectiveBusinessDate, timezone);
-      const { asOfDateStr, asOf } = parseReportAsOfDate(effectiveBusinessDate);
+      const { asOfDateStr, asOf } = parseReportAsOfDate(effectiveBusinessDate, now, timezone);
 
       const [queryData, supplierDueRows] = await Promise.all([
         this.reportRepo.getOwnerDashboardData({

@@ -55,7 +55,11 @@ import { Select } from "@/components/ui/select";
 import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
 import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
 import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
-import { resolveCounterDrawerOccupancy, validatePosPinInput } from "@/features/cash/cash-helpers";
+import {
+  getCurrentBusinessDateInTimezone,
+  resolveCounterDrawerOccupancy,
+  validatePosPinInput,
+} from "@/features/cash/cash-helpers";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import {
   PosBarcodePickerModal,
@@ -66,9 +70,14 @@ import { PosCustomerPicker, type PosCustomerItem } from "@/features/pos/pos-cust
 import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
+  evaluateCartStockIssues,
+  evaluatePosDrawerSaleGate,
+  fetchRemainingPagesInChunks,
   formatCartItemCountLabel,
+  isStockZeroOrLess,
   nextCheckoutIdempotencyKey,
   resolveDefaultSaleUnit,
+  resolveProductAvailableStock,
   resolveProductUnitPrice,
   stepQuantity,
 } from "@/features/pos/pos-helpers";
@@ -298,6 +307,8 @@ export default function PosPage() {
   const productsQuery = useQuery({
     queryKey: ["products-pos"],
     enabled: canCreateSale && canReadProducts,
+    staleTime: 120_000,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       const firstPage = await apiClient.GET("/api/v1/products", {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
@@ -305,27 +316,26 @@ export default function PosPage() {
       if (firstPage.error || !firstPage.data) {
         throw new Error(extractApiErrorMessage(firstPage.error, "Failed to load products."));
       }
-      const totalPages = Math.min(firstPage.data.meta.totalPages, 25);
-      if (totalPages <= 1) {
+      if (firstPage.data.meta.totalPages <= 1) {
         return firstPage.data.data;
       }
-      const remainingPages = await Promise.all(
-        Array.from({ length: totalPages - 1 }, (_, idx) =>
-          apiClient.GET("/api/v1/products", {
+      const remaining = await fetchRemainingPagesInChunks({
+        totalPages: firstPage.data.meta.totalPages,
+        maxPages: 25,
+        chunkSize: 4,
+        fetchPage: async (page) => {
+          const res = await apiClient.GET("/api/v1/products", {
             params: {
-              query: { page: idx + 2, limit: 100, sortOrder: "asc", includeArchived: false },
+              query: { page, limit: 100, sortOrder: "asc", includeArchived: false },
             },
-          }),
-        ),
-      );
-      const allItems = [...firstPage.data.data];
-      for (const res of remainingPages) {
-        if (res.error || !res.data) {
-          throw new Error(extractApiErrorMessage(res.error, "Failed to load products."));
-        }
-        allItems.push(...res.data.data);
-      }
-      return allItems;
+          });
+          if (res.error || !res.data) {
+            throw new Error(extractApiErrorMessage(res.error, "Failed to load products."));
+          }
+          return res.data.data;
+        },
+      });
+      return [...firstPage.data.data, ...remaining.items];
     },
   });
 
@@ -479,6 +489,8 @@ export default function PosPage() {
   const branchStockQuery = useQuery({
     queryKey: ["pos-branch-stock", effectiveBranchId],
     enabled: canCreateSale && canReadInventory && Boolean(effectiveBranchId),
+    staleTime: 120_000,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       const firstPage = await apiClient.GET("/api/v1/inventory", {
         params: {
@@ -491,40 +503,83 @@ export default function PosPage() {
         },
       });
       if (firstPage.error || !firstPage.data) {
-        return [];
+        throw new Error(extractApiErrorMessage(firstPage.error, "Failed to load branch stock."));
       }
-      const totalPages = Math.min(firstPage.data.meta.totalPages, 25);
-      if (totalPages <= 1) {
-        return firstPage.data.data;
+      if (firstPage.data.meta.totalPages <= 1) {
+        return {
+          items: firstPage.data.data,
+          isTruncated: false,
+        };
       }
-      const remainingPages = await Promise.all(
-        Array.from({ length: totalPages - 1 }, (_, idx) =>
-          apiClient.GET("/api/v1/inventory", {
+      const remaining = await fetchRemainingPagesInChunks({
+        totalPages: firstPage.data.meta.totalPages,
+        maxPages: 25,
+        chunkSize: 4,
+        fetchPage: async (page) => {
+          const res = await apiClient.GET("/api/v1/inventory", {
             params: {
               query: {
-                page: idx + 2,
+                page,
                 limit: 100,
                 branchId: effectiveBranchId,
                 sortOrder: "asc",
               },
             },
-          }),
-        ),
-      );
-      const allItems = [...firstPage.data.data];
-      for (const res of remainingPages) {
-        if (res.data) {
-          allItems.push(...res.data.data);
-        }
-      }
-      return allItems;
+          });
+          if (res.error || !res.data) {
+            throw new Error(extractApiErrorMessage(res.error, "Failed to load branch stock."));
+          }
+          return res.data.data;
+        },
+      });
+      return {
+        items: [...firstPage.data.data, ...remaining.items],
+        isTruncated: remaining.isTruncated,
+      };
     },
   });
 
   const branchStockMap = useMemo(
-    () => new Map((branchStockQuery.data ?? []).map((item) => [item.productId, item])),
-    [branchStockQuery.data],
+    () => new Map((branchStockQuery.data?.items ?? []).map((item) => [item.productId, item])),
+    [branchStockQuery.data?.items],
   );
+
+  const isTruncated = branchStockQuery.data?.isTruncated ?? false;
+  const stockReady =
+    canReadInventory && branchStockQuery.isSuccess && !branchStockQuery.isError && !isTruncated;
+
+  const lookupQuantityByProductId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const [id, extra] of Object.entries(extraProductsById)) {
+      if (typeof extra.branchQuantityOnHand === "string") {
+        map.set(id, extra.branchQuantityOnHand);
+      }
+    }
+    return map;
+  }, [extraProductsById]);
+
+  const tenantTimezone =
+    shopProfileQuery.data?.timezone ?? session?.tenant?.timezone ?? "Asia/Yangon";
+  const todayBusinessDate = getCurrentBusinessDateInTimezone(tenantTimezone);
+
+  const occupancy = useMemo(
+    () =>
+      resolveCounterDrawerOccupancy(currentCashSessionQuery.data, session?.cashDrawerId ?? null),
+    [currentCashSessionQuery.data, session?.cashDrawerId],
+  );
+
+  const drawerSaleGate = useMemo(
+    () =>
+      evaluatePosDrawerSaleGate({
+        occupancy,
+        todayBusinessDate,
+        isLoading: currentCashSessionQuery.isLoading,
+      }),
+    [currentCashSessionQuery.isLoading, occupancy, todayBusinessDate],
+  );
+
+  const canInspectAllSessions =
+    hasPermission("cash.session.review") || hasPermission("cash.session.view_all");
 
   const inCartQtyMap = useMemo(() => {
     const totals = new Map<string, string>();
@@ -571,6 +626,27 @@ export default function PosPage() {
   );
 
   const hasExplicitCartSelection = normalizedLines.length > 0;
+
+  const cartStockEvaluation = useMemo(
+    () =>
+      evaluateCartStockIssues({
+        lines: cartLines,
+        productMap,
+        branchStockMap,
+        lookupQuantityByProductId,
+        stockReady,
+        previewLines: normalizedLines.length > 0 ? preview?.lines : undefined,
+      }),
+    [
+      branchStockMap,
+      cartLines,
+      lookupQuantityByProductId,
+      normalizedLines.length,
+      preview?.lines,
+      productMap,
+      stockReady,
+    ],
+  );
 
   const normalizedDiscount = useMemo(
     () =>
@@ -923,6 +999,118 @@ export default function PosPage() {
     }
   }
 
+  const shopProfile = shopProfileQuery.data;
+  const quantityScale =
+    shopProfile &&
+    shopProfile.tenantId === session?.tenant?.id &&
+    typeof shopProfile.quantityScale === "number"
+      ? shopProfile.quantityScale
+      : DEFAULT_QUANTITY_DISPLAY_SCALE;
+
+  function getAvailableStockForProduct(
+    prod: (typeof products)[number] | ProductLookupItem,
+  ): string | null {
+    const stockRow = branchStockMap.get(prod.id);
+    const lookupQty =
+      "branchQuantityOnHand" in prod && typeof prod.branchQuantityOnHand === "string"
+        ? prod.branchQuantityOnHand
+        : (extraProductsById[prod.id]?.branchQuantityOnHand ?? null);
+    return resolveProductAvailableStock({
+      branchStock: stockRow,
+      lookupQuantityOnHand: lookupQty,
+      stockReady,
+    });
+  }
+
+  function notifyOutOfStock(prod: (typeof products)[number] | ProductLookupItem): void {
+    const bilingual = formatBilingualName(prod.name, prod.nameSecondary);
+    const stockUnitCode = branchStockMap.get(prod.id)?.baseUnitCode ?? prod.baseUnitCode;
+    pushToast({
+      title: formatMessage(t.modules.pos.outOfStockBlockedToast, {
+        sku: prod.sku,
+        name: bilingual.primary,
+        unit: stockUnitCode,
+      }),
+      variant: "warning",
+    });
+  }
+
+  function getDrawerGateCopy(): {
+    readonly title: string;
+    readonly description: string;
+    readonly actionLabel: string | null;
+    readonly onAction: (() => void) | null;
+  } {
+    const activeCashSession = occupancy.ownSession;
+    const pendingHandover = occupancy.pendingHandover;
+    const primaryOther = occupancy.primaryOtherSession;
+
+    switch (drawerSaleGate.reason) {
+      case "STALE_SESSION_DATE":
+        return {
+          title: formatMessage(t.modules.pos.drawerStaleDateAlertTitle, {
+            sessionDate: drawerSaleGate.sessionBusinessDate ?? "",
+          }),
+          description: formatMessage(t.modules.pos.drawerStaleDateAlertDesc, {
+            sessionNumber: drawerSaleGate.sessionNumber ?? activeCashSession?.sessionNumber ?? "",
+            todayDate: drawerSaleGate.todayBusinessDate,
+          }),
+          actionLabel: canOperateCashSession ? t.modules.pos.closePreviousShiftButton : null,
+          onAction: canOperateCashSession ? () => setCloseCashDialog(true) : null,
+        };
+      case "OCCUPIED_BY_OTHER":
+        return {
+          title: t.modules.pos.drawerOccupiedAlertTitle,
+          description: formatMessage(t.modules.pos.drawerOccupiedAlertDesc, {
+            cashierName:
+              drawerSaleGate.occupiedByName ??
+              primaryOther?.cashierName ??
+              t.modules.pos.cashierFallback,
+            sessionNumber:
+              drawerSaleGate.occupiedSessionNumber ?? primaryOther?.sessionNumber ?? "",
+          }),
+          actionLabel: canInspectAllSessions
+            ? t.cash.manageOpenSessionsButton
+            : canOperateCashSession
+              ? t.cash.viewCashDrawerButton
+              : null,
+          onAction: canInspectAllSessions
+            ? () => router.push("/admin/cash?tab=sessions")
+            : canOperateCashSession
+              ? () => router.push("/admin/cash")
+              : null,
+        };
+      case "NO_DRAWER_CONFIGURED":
+        return {
+          title: t.modules.pos.drawerNoneConfiguredAlertTitle,
+          description: t.modules.pos.drawerNoneConfiguredAlertDesc,
+          actionLabel: canOperateCashSession ? t.modules.pos.setupCashDrawerButton : null,
+          onAction: canOperateCashSession ? () => router.push("/admin/cash?tab=setup") : null,
+        };
+      case "PENDING_HANDOVER":
+        return {
+          title: t.modules.pos.drawerPendingHandoverAlertTitle,
+          description: formatMessage(t.modules.pos.drawerPendingHandoverAlertDesc, {
+            cashierName: pendingHandover?.cashierName ?? t.modules.pos.cashierFallback,
+            sessionNumber: pendingHandover?.sessionNumber ?? "",
+            todayDate: drawerSaleGate.todayBusinessDate,
+          }),
+          actionLabel: canOperateCashSession ? t.modules.pos.openDrawerForTodayButton : null,
+          onAction: canOperateCashSession ? () => setOpenCashDialog(true) : null,
+        };
+      case "DRAWER_CLOSED":
+      default:
+        return {
+          title: t.modules.pos.drawerClosedAlertTitle,
+          description: formatMessage(t.modules.pos.drawerClosedAlertDesc, {
+            todayDate: drawerSaleGate.todayBusinessDate,
+          }),
+          actionLabel: canOperateCashSession ? t.modules.pos.openDrawerForTodayButton : null,
+          onAction: canOperateCashSession ? () => setOpenCashDialog(true) : null,
+        };
+    }
+  }
+
   function updateCartLine(key: string, patch: Partial<PosCartRow>): void {
     setCartLines((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
@@ -931,7 +1119,7 @@ export default function PosPage() {
     product: (typeof products)[number] | ProductLookupItem,
     preferredEmptyKey?: string | null,
   ): {
-    readonly action: "added" | "incremented";
+    readonly action: "added" | "incremented" | "blocked_out_of_stock" | "blocked_stock_limit";
     readonly quantity: string;
     readonly unitCode: string;
     readonly unitPrice: string;
@@ -942,12 +1130,68 @@ export default function PosPage() {
       unitPrice: defaultPrice,
     } = resolveDefaultSaleUnit(product, currencyScale);
 
+    const availableStock = getAvailableStockForProduct(product);
+    if (isStockZeroOrLess(availableStock)) {
+      notifyOutOfStock(product);
+      return {
+        action: "blocked_out_of_stock",
+        quantity: "0",
+        unitCode: defaultUnitCode,
+        unitPrice: defaultPrice,
+      };
+    }
+
     const prev = cartLinesRef.current;
     const existingIdx = prev.findIndex(
       (row) => row.productId === product.id && (row.unitId || product.baseUnitId) === defaultUnitId,
     );
     if (existingIdx >= 0) {
       const nextQuantity = stepQuantity(prev[existingIdx]!.quantity, 1);
+      if (availableStock !== null) {
+        const factor =
+          defaultUnitId !== product.baseUnitId
+            ? (product.unitConversions?.find((c) => c.unitId === defaultUnitId)?.factorToBase ??
+              "1")
+            : "1";
+        let projectedBaseTotal = toDecimal(nextQuantity).times(toDecimal(factor));
+        for (let idx = 0; idx < prev.length; idx += 1) {
+          if (idx === existingIdx || prev[idx]!.productId !== product.id) {
+            continue;
+          }
+          const otherRow = prev[idx]!;
+          const otherUnitId = otherRow.unitId || product.baseUnitId;
+          const otherFactor =
+            otherUnitId !== product.baseUnitId
+              ? (product.unitConversions?.find((c) => c.unitId === otherUnitId)?.factorToBase ??
+                "1")
+              : "1";
+          try {
+            projectedBaseTotal = projectedBaseTotal.plus(
+              toDecimal(otherRow.quantity || "0").times(toDecimal(otherFactor)),
+            );
+          } catch {
+            // Ignore partial invalid numeric entry on other rows.
+          }
+        }
+        if (projectedBaseTotal.gt(toDecimal(availableStock))) {
+          const stockUnitCode =
+            branchStockMap.get(product.id)?.baseUnitCode ?? product.baseUnitCode;
+          pushToast({
+            title: formatMessage(t.modules.pos.stockLimitReachedToast, {
+              sku: product.sku,
+              available: formatQuantityDisplay(availableStock, quantityScale),
+              unit: stockUnitCode,
+            }),
+            variant: "warning",
+          });
+          return {
+            action: "blocked_stock_limit",
+            quantity: prev[existingIdx]!.quantity,
+            unitCode: defaultUnitCode,
+            unitPrice: defaultPrice,
+          };
+        }
+      }
       const nextLines = prev
         .map((row, index) => (index === existingIdx ? { ...row, quantity: nextQuantity } : row))
         .filter((row, index) => {
@@ -1076,7 +1320,48 @@ export default function PosPage() {
     if (data.matches.length === 1) {
       const onlyMatch = data.matches[0]!;
       rememberLookupProduct(onlyMatch);
+      const available = getAvailableStockForProduct(onlyMatch);
+      if (isStockZeroOrLess(available)) {
+        notifyOutOfStock(onlyMatch);
+        return {
+          status: "error",
+          code,
+          title: formatMessage(t.modules.pos.scannerOutOfStockTitle, {
+            sku: onlyMatch.sku,
+            name: onlyMatch.name,
+          }),
+          subtitle: formatMessage(t.modules.pos.scannerOutOfStockDesc, {
+            unit: branchStockMap.get(onlyMatch.id)?.baseUnitCode ?? onlyMatch.baseUnitCode,
+          }),
+        };
+      }
       const result = handleQuickPickProduct(onlyMatch, preferredEmptyKey);
+      if (result.action === "blocked_out_of_stock") {
+        return {
+          status: "error",
+          code,
+          title: formatMessage(t.modules.pos.scannerOutOfStockTitle, {
+            sku: onlyMatch.sku,
+            name: onlyMatch.name,
+          }),
+          subtitle: formatMessage(t.modules.pos.scannerOutOfStockDesc, {
+            unit: branchStockMap.get(onlyMatch.id)?.baseUnitCode ?? onlyMatch.baseUnitCode,
+          }),
+        };
+      }
+      if (result.action === "blocked_stock_limit") {
+        const stockUnitCode =
+          branchStockMap.get(onlyMatch.id)?.baseUnitCode ?? onlyMatch.baseUnitCode;
+        return {
+          status: "error",
+          code,
+          title: formatMessage(t.modules.pos.stockLimitReachedToast, {
+            sku: onlyMatch.sku,
+            available: formatQuantityDisplay(available ?? "0", quantityScale),
+            unit: stockUnitCode,
+          }),
+        };
+      }
       setScannerTargetCartKey(null);
       setCatalogSearch("");
       pushToast({
@@ -1138,20 +1423,38 @@ export default function PosPage() {
     event.preventDefault();
     setFeedbackError(null);
     setFeedbackSuccess(null);
+
+    if (drawerSaleGate.blocked) {
+      const gateCopy = getDrawerGateCopy();
+      setFeedbackError(gateCopy.description);
+      pushToast({ title: gateCopy.title, variant: "warning" });
+      if (drawerSaleGate.reason === "STALE_SESSION_DATE" && canOperateCashSession) {
+        setCloseCashDialog(true);
+      } else if (
+        (drawerSaleGate.reason === "DRAWER_CLOSED" ||
+          drawerSaleGate.reason === "PENDING_HANDOVER") &&
+        canOperateCashSession
+      ) {
+        setOpenCashDialog(true);
+      }
+      return;
+    }
+
+    if (cartStockEvaluation.hasBlockingIssue) {
+      const stockMessage = formatMessage(t.modules.pos.cartStockBlockedSummary, {
+        count: cartStockEvaluation.issues.length,
+      });
+      setFeedbackError(stockMessage);
+      pushToast({ title: stockMessage, variant: "warning" });
+      return;
+    }
+
     checkoutMutation.mutate(undefined);
   }
 
   if (!canCreateSale) {
     return <PermissionDeniedAlert permission="sales.create" />;
   }
-
-  const shopProfile = shopProfileQuery.data;
-  const quantityScale =
-    shopProfile &&
-    shopProfile.tenantId === session?.tenant?.id &&
-    typeof shopProfile.quantityScale === "number"
-      ? shopProfile.quantityScale
-      : DEFAULT_QUANTITY_DISPLAY_SCALE;
   const hasWalletTender = tenders.some(
     (row) =>
       row.paymentMethod === "BANK_TRANSFER" ||
@@ -1217,7 +1520,21 @@ export default function PosPage() {
     t.pos.cartItemsSuffix,
   );
 
+  const drawerGateCopy = drawerSaleGate.blocked ? getDrawerGateCopy() : null;
+  const isCheckoutDisabled =
+    checkoutMutation.isPending ||
+    normalizedLines.length === 0 ||
+    currentCashSessionQuery.isLoading ||
+    drawerSaleGate.blocked ||
+    cartStockEvaluation.hasBlockingIssue;
+
   const goToPayStep = () => {
+    if (drawerSaleGate.blocked && drawerGateCopy) {
+      pushToast({
+        title: drawerGateCopy.title,
+        variant: "warning",
+      });
+    }
     if (
       tenders.length === 1 &&
       (tenderAutoFilledRef.current || !tenders[0]!.amount.trim()) &&
@@ -1404,12 +1721,17 @@ export default function PosPage() {
               row.actualUnitPrice,
             );
             const bilingual = prod ? formatBilingualName(prod.name, prod.nameSecondary) : null;
+            const lineStockIssue = prodId
+              ? cartStockEvaluation.issuesByProductId.get(prodId)
+              : undefined;
 
             return (
               <div
                 key={row.key}
                 data-testid={`pos-cart-line-${index}`}
-                className="min-w-0 scroll-my-1 px-2.5 py-1"
+                className={`min-w-0 scroll-my-1 px-2.5 py-1 ${
+                  lineStockIssue ? "bg-[var(--status-danger-bg)]/35" : ""
+                }`}
               >
                 {isSelected && prod && bilingual ? (
                   <>
@@ -1430,22 +1752,32 @@ export default function PosPage() {
                           )}
                         </span>
                       ) : null}
-                      {cartLines.length > 1 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={formatMessage(t.modules.pos.removeLineLabel, {
-                            n: index + 1,
-                          })}
-                          onClick={() =>
-                            setCartLines((prev) => prev.filter((item) => item.key !== row.key))
-                          }
-                          className="size-5 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
-                        >
-                          <Trash2 className="size-3" aria-hidden="true" />
-                        </Button>
-                      ) : null}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={formatMessage(t.modules.pos.removeLineLabel, {
+                          n: index + 1,
+                        })}
+                        onClick={() =>
+                          setCartLines((prev) =>
+                            prev.length > 1
+                              ? prev.filter((item) => item.key !== row.key)
+                              : [
+                                  {
+                                    key: row.key,
+                                    productId: "",
+                                    unitId: "",
+                                    quantity: "1",
+                                    actualUnitPrice: "",
+                                  },
+                                ],
+                          )
+                        }
+                        className="size-5 shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                      >
+                        <Trash2 className="size-3" aria-hidden="true" />
+                      </Button>
                     </div>
 
                     {/* Row 2: Unit Select + Selling Price + Discount Pill + Compact Qty Stepper */}
@@ -1546,6 +1878,33 @@ export default function PosPage() {
                         </Button>
                       </div>
                     </div>
+
+                    {lineStockIssue ? (
+                      <p
+                        data-testid={`pos-cart-line-stock-error-${index}`}
+                        role="alert"
+                        className="mt-1 flex items-center gap-1 text-[10.5px] font-semibold text-[var(--status-danger-fg)]"
+                      >
+                        <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 truncate">
+                          {lineStockIssue.kind === "OUT_OF_STOCK"
+                            ? formatMessage(t.modules.pos.cartLineOutOfStockCue, {
+                                unit: lineStockIssue.baseUnitCode,
+                              })
+                            : formatMessage(t.modules.pos.cartLineInsufficientStockCue, {
+                                available: formatQuantityDisplay(
+                                  lineStockIssue.availableBaseQty,
+                                  quantityScale,
+                                ),
+                                requested: formatQuantityDisplay(
+                                  lineStockIssue.requestedBaseQty,
+                                  quantityScale,
+                                ),
+                                unit: lineStockIssue.baseUnitCode,
+                              })}
+                        </span>
+                      </p>
+                    ) : null}
                   </>
                 ) : (
                   <div className="space-y-1.5">
@@ -1561,6 +1920,13 @@ export default function PosPage() {
                         className="h-8 min-h-8 py-1 text-xs"
                         onChange={(event) => {
                           const nextProd = productMap.get(event.target.value);
+                          if (!nextProd) {
+                            return;
+                          }
+                          if (isStockZeroOrLess(getAvailableStockForProduct(nextProd))) {
+                            notifyOutOfStock(nextProd);
+                            return;
+                          }
                           const { unitId: defaultUnitId, unitPrice: defaultPrice } =
                             resolveDefaultSaleUnit(nextProd, currencyScale);
                           updateCartLine(row.key, {
@@ -1573,10 +1939,15 @@ export default function PosPage() {
                         <option value="">{t.pos.selectProductOption}</option>
                         {products.map((p) => {
                           const defaultSale = resolveDefaultSaleUnit(p, currencyScale);
+                          const optionAvailable = getAvailableStockForProduct(p);
+                          const optionOutOfStock = isStockZeroOrLess(optionAvailable);
                           return (
-                            <option key={p.id} value={p.id}>
+                            <option key={p.id} value={p.id} disabled={optionOutOfStock}>
                               {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
                               {defaultSale.unitPrice} / {defaultSale.unitCode})
+                              {optionOutOfStock
+                                ? ` [${t.modules.pos.selectOptionOutOfStockTag}]`
+                                : ""}
                             </option>
                           );
                         })}
@@ -1676,6 +2047,43 @@ export default function PosPage() {
             data-testid="pos-cart-step-footer"
             className="pos-register-footer space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
           >
+            {cartStockEvaluation.hasBlockingIssue ? (
+              <div
+                data-testid="pos-cart-stock-blocked-banner"
+                role="alert"
+                className="flex items-start gap-1.5 rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2 py-1.5 text-[11px] font-medium text-[var(--status-danger-fg)]"
+              >
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {formatMessage(t.modules.pos.cartStockBlockedSummary, {
+                    count: cartStockEvaluation.issues.length,
+                  })}
+                </span>
+              </div>
+            ) : null}
+            {drawerSaleGate.blocked && drawerGateCopy ? (
+              <div
+                data-testid="pos-cart-drawer-blocked-banner"
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-1.5 rounded-[var(--radius-md)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1.5 text-[11px] font-medium text-[var(--status-warning-fg)]"
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{drawerGateCopy.title}</span>
+                </span>
+                {drawerGateCopy.actionLabel && drawerGateCopy.onAction ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={drawerGateCopy.onAction}
+                    className="h-6 shrink-0 px-2 text-[10.5px]"
+                  >
+                    {drawerGateCopy.actionLabel}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             <div className="flex flex-wrap items-baseline justify-between gap-1.5">
               <span className="text-xs font-medium text-[var(--text-secondary)]">
                 {t.pos.grandTotal}
@@ -2013,11 +2421,20 @@ export default function PosPage() {
               )}
             </div>
 
-            {effectivePreview?.lines.some((l) => !l.hasSufficientStock) ? (
-              <Alert variant="destructive" className="py-1.5">
+            {cartStockEvaluation.hasBlockingIssue ||
+            effectivePreview?.lines.some((l) => !l.hasSufficientStock) ? (
+              <Alert
+                variant="destructive"
+                className="py-1.5"
+                data-testid="pos-checkout-stock-alert"
+              >
                 <AlertTitle className="text-xs">{t.pos.insufficientStockTitle}</AlertTitle>
                 <AlertDescription className="text-[11px]">
-                  {t.pos.insufficientStockDesc}
+                  {cartStockEvaluation.hasBlockingIssue
+                    ? formatMessage(t.modules.pos.cartStockBlockedSummary, {
+                        count: cartStockEvaluation.issues.length,
+                      })
+                    : t.pos.insufficientStockDesc}
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -2209,6 +2626,35 @@ export default function PosPage() {
             data-testid="pos-complete-footer"
             className="pos-register-footer space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]"
           >
+            {drawerSaleGate.blocked && drawerGateCopy ? (
+              <div
+                data-testid="pos-checkout-drawer-blocked"
+                role="alert"
+                className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2.5 py-2 text-[11px] text-[var(--status-danger-fg)]"
+              >
+                <p className="flex items-center gap-1.5 font-semibold">
+                  <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{drawerGateCopy.title}</span>
+                </p>
+                <p className="leading-snug opacity-95">{drawerGateCopy.description}</p>
+                {drawerGateCopy.actionLabel && drawerGateCopy.onAction ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    data-testid="pos-checkout-open-drawer-btn"
+                    onClick={drawerGateCopy.onAction}
+                    className="h-7 gap-1 border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                  >
+                    <Banknote
+                      className="size-3.5 text-[var(--accent-interactive)]"
+                      aria-hidden="true"
+                    />
+                    <span>{drawerGateCopy.actionLabel}</span>
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             <div
               data-testid="pos-grand-total-display"
               className="flex items-baseline justify-between gap-2"
@@ -2220,8 +2666,9 @@ export default function PosPage() {
             </div>
             <Button
               type="submit"
+              data-testid="pos-complete-checkout-btn"
               className="erp-touch-primary min-h-9 w-full rounded-[var(--radius-pill)] text-[13px] font-semibold"
-              disabled={checkoutMutation.isPending}
+              disabled={isCheckoutDisabled}
             >
               {checkoutMutation.isPending ? t.pos.processing : t.pos.completeCheckout}
             </Button>
@@ -2253,15 +2700,9 @@ export default function PosPage() {
 
       {/* Unified Compact Counter Session, Customer & Actions Context Bar */}
       {(() => {
-        const occupancy = resolveCounterDrawerOccupancy(
-          currentCashSessionQuery.data,
-          session?.cashDrawerId ?? null,
-        );
         const activeCashSession = occupancy.ownSession;
         const pendingHandover = occupancy.pendingHandover;
         const primaryOther = occupancy.primaryOtherSession;
-        const canInspectAllSessions =
-          hasPermission("cash.session.review") || hasPermission("cash.session.view_all");
 
         return (
           <section
@@ -2490,6 +2931,64 @@ export default function PosPage() {
         );
       })()}
 
+      {drawerSaleGate.blocked && drawerGateCopy ? (
+        <Alert
+          variant="destructive"
+          role="alert"
+          data-testid="pos-drawer-closed-alert"
+          className="flex flex-wrap items-center justify-between gap-2 py-2"
+        >
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <AlertTitle className="flex items-center gap-1.5 text-xs font-semibold">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{drawerGateCopy.title}</span>
+            </AlertTitle>
+            <AlertDescription className="text-xs">{drawerGateCopy.description}</AlertDescription>
+          </div>
+          {drawerGateCopy.actionLabel && drawerGateCopy.onAction ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              data-testid="pos-drawer-closed-alert-action"
+              onClick={drawerGateCopy.onAction}
+              className="h-8 shrink-0 gap-1.5 border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+            >
+              <Banknote className="size-3.5 text-[var(--accent-interactive)]" aria-hidden="true" />
+              <span>{drawerGateCopy.actionLabel}</span>
+            </Button>
+          ) : null}
+        </Alert>
+      ) : null}
+
+      {canReadInventory && branchStockQuery.isError ? (
+        <Alert
+          variant="destructive"
+          role="alert"
+          data-testid="pos-stock-error-alert"
+          className="flex flex-wrap items-center justify-between gap-2 py-2"
+        >
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <AlertTitle className="flex items-center gap-1.5 text-xs font-semibold">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t.modules.pos.stockLoadErrorTitle}</span>
+            </AlertTitle>
+            <AlertDescription className="text-xs">{t.modules.pos.stockLoadErrorDesc}</AlertDescription>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="pos-stock-retry-btn"
+            disabled={branchStockQuery.isFetching}
+            onClick={() => void branchStockQuery.refetch()}
+            className="h-8 shrink-0 border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+          >
+            {t.modules.pos.stockLoadRetryButton}
+          </Button>
+        </Alert>
+      ) : null}
+
       <div
         ref={workspaceRef}
         data-testid="pos-workspace"
@@ -2538,8 +3037,10 @@ export default function PosPage() {
                                 (p.barcode?.toLowerCase() ?? "") === normalized,
                             ) ?? (filteredCatalog.length === 1 ? filteredCatalog[0] : undefined);
                           if (exactMatch) {
-                            handleQuickPickProduct(exactMatch);
-                            setCatalogSearch("");
+                            const pickRes = handleQuickPickProduct(exactMatch);
+                            if (pickRes.action === "added" || pickRes.action === "incremented") {
+                              setCatalogSearch("");
+                            }
                             return;
                           }
                           void handleBarcodeLookup(catalogSearch.trim());
@@ -2627,7 +3128,7 @@ export default function PosPage() {
                               toDecimal(stockRow.reservedQuantity),
                             ),
                           )
-                        : canReadInventory && !branchStockQuery.isLoading
+                        : stockReady
                           ? "0"
                           : null;
                       const availableDisplay = availableRaw
@@ -2650,12 +3151,19 @@ export default function PosPage() {
                           key={prod.id}
                           type="button"
                           data-sku={prod.sku}
-                          title={`${prod.sku} — ${label.combined}`}
+                          aria-disabled={isOutOfStock || undefined}
+                          title={
+                            isOutOfStock
+                              ? `${prod.sku} — ${label.combined} (${t.modules.pos.selectOptionOutOfStockTag})`
+                              : `${prod.sku} — ${label.combined}`
+                          }
                           onClick={() => handleQuickPickProduct(prod)}
-                          className={`group flex min-h-[82px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985] motion-reduce:transition-none ${
-                            isInCart
-                              ? "border-[var(--accent-primary)]/50 bg-[var(--accent-soft-bg)]/90 ring-1 ring-[var(--accent-primary)]/20"
-                              : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_1px_2px_rgba(15,23,42,0.035)] hover:border-[var(--accent-primary)]/40 hover:shadow-[0_4px_12px_rgba(37,70,224,0.07)]"
+                          className={`group flex min-h-[82px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out motion-reduce:transition-none ${
+                            isOutOfStock
+                              ? "cursor-not-allowed border-[var(--status-danger-border)]/45 bg-[var(--bg-surface-muted)]/60 opacity-65"
+                              : isInCart
+                                ? "border-[var(--accent-primary)]/50 bg-[var(--accent-soft-bg)]/90 ring-1 ring-[var(--accent-primary)]/20 active:scale-[0.985]"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[0_1px_2px_rgba(15,23,42,0.035)] hover:border-[var(--accent-primary)]/40 hover:shadow-[0_4px_12px_rgba(37,70,224,0.07)] active:scale-[0.985]"
                           }`}
                         >
                           <div className="flex min-w-0 items-start justify-between gap-1.5">
@@ -3015,9 +3523,19 @@ export default function PosPage() {
         currency={currency}
         currencyScale={currencyScale}
         quantityScale={quantityScale}
+        onOutOfStockSelect={(match) => {
+          rememberLookupProduct(match);
+          notifyOutOfStock(match);
+        }}
         onSelect={(match) => {
           rememberLookupProduct(match);
-          handleQuickPickProduct(match);
+          const pickRes = handleQuickPickProduct(match);
+          if (
+            pickRes.action === "blocked_out_of_stock" ||
+            pickRes.action === "blocked_stock_limit"
+          ) {
+            return;
+          }
           setBarcodePickerState(null);
           setCatalogSearch("");
           pushToast({

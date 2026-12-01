@@ -95,7 +95,7 @@ describe("inventory-math domain rules", () => {
       }),
     ).toBe("525.0000");
 
-    // Floors at 0.0000 if return credit value exceeds prior total inventory valuation
+    // Retains prior WAC if return credit value exceeds prior remaining inventory valuation
     expect(
       calculatePurchaseReturnWac({
         priorQtyOnHand: "20.0",
@@ -103,6 +103,17 @@ describe("inventory-math domain rules", () => {
         returnBaseQty: "10.0",
         returnBaseUnitCost: "500.0000",
       }),
-    ).toBe("0.0000");
+    ).toBe("100.0000");
+
+    // Blended WAC after partial sale: 10 @ 100 + 10 @ 500 = 20 @ 300; sell 12 -> 8 @ 300 (val 2400);
+    // return 6 from 500 batch (val 3000 > 2400) -> remaining 2 retains 300.0000 instead of 0.0000
+    expect(
+      calculatePurchaseReturnWac({
+        priorQtyOnHand: "8.0",
+        priorAvgCost: "300.0000",
+        returnBaseQty: "6.0",
+        returnBaseUnitCost: "500.0000",
+      }),
+    ).toBe("300.0000");
   });
 });

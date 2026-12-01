@@ -2,9 +2,12 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   QUANTITY_SCALE,
   addMoney,
+  allocateProportionally,
+  calculatePercentageDiscount,
   compareDecimal,
   convertToExactBaseQuantity,
   formatBaseQuantity,
+  normalizeCurrencyScale,
   roundMoney,
   roundMoneyForCurrency,
   roundQuantity,
@@ -32,6 +35,7 @@ import {
 } from "../../payments/application/payments.facade.js";
 import type { SerializedPaymentRecord } from "../../payments/application/payments.service.js";
 import {
+  type ComputedCartResult,
   calculateCartTotals,
   type InvoiceDiscountInput,
 } from "../../sales/domain/sales-calculator.js";
@@ -136,6 +140,8 @@ export class InvoicesFacade {
     readonly discountOverrideToken?: string;
     readonly creditLimitApprovalToken?: string | null;
     readonly cashierSessionId?: string | null;
+    readonly allowNegativeStock?: boolean;
+    readonly precomputedCart?: { readonly computed: ComputedCartResult };
     readonly payments: readonly SplitTenderInput[];
   }): Promise<{
     readonly invoice: InvoiceDetailRecord;
@@ -154,13 +160,15 @@ export class InvoicesFacade {
       input.customerId,
     );
 
-    const { computed } = await this.calculateCartPreviewInCurrentTx(input.principal, {
-      branchId: input.branchId,
-      customerId: input.customerId,
-      saleId: input.overrideSaleId,
-      items: input.items,
-      invoiceDiscount: input.invoiceDiscount,
-    });
+    const { computed } =
+      input.precomputedCart ??
+      (await this.calculateCartPreviewInCurrentTx(input.principal, {
+        branchId: input.branchId,
+        customerId: input.customerId,
+        saleId: input.overrideSaleId,
+        items: input.items,
+        invoiceDiscount: input.invoiceDiscount,
+      }));
 
     const override = await this.discountOverrideFacade.lockAndVerifyOverrideForCheckoutInCurrentTx({
       principal: input.principal,
@@ -271,6 +279,9 @@ export class InvoicesFacade {
         referenceType: "INVOICE",
         referenceId: invoiceId,
         actorId: input.principal.actorId,
+        ...(input.allowNegativeStock !== undefined
+          ? { allowNegativeStock: input.allowNegativeStock }
+          : {}),
       });
     }
 
@@ -527,60 +538,64 @@ export class InvoicesFacade {
     let invoiceDiscountType: "FIXED" | "PERCENTAGE" | null = null;
     let invoiceDiscountValue: string | null = null;
 
+    const effectiveCurrencyScale = normalizeCurrencyScale(context.currencyScale);
+
     if (input.invoiceDiscount) {
       invoiceDiscountType = input.invoiceDiscount.discountType;
       const rawDiscount = toDecimal(input.invoiceDiscount.discountValue);
       if (invoiceDiscountType === "FIXED") {
         const fixed = roundMoney(rawDiscount, 2);
-        if (
-          toDecimal(fixed).isNegative() ||
-          !rawDiscount.equals(toDecimal(fixed)) ||
-          compareDecimal(fixed, subtotal) > 0
-        ) {
+        if (toDecimal(fixed).isNegative() || !rawDiscount.equals(toDecimal(fixed))) {
           throw new ValidationDomainError(
-            "Fixed historical discount cannot exceed subtotal, be negative, or exceed 2 decimal places.",
+            "Fixed historical discount cannot be negative or exceed 2 decimal places.",
             "INVALID_DISCOUNT_VALUE",
           );
         }
-        invoiceDiscountValue = fixed;
-        discountTotal = fixed;
+        const currencyRoundedFixed = roundMoneyForCurrency(fixed, effectiveCurrencyScale);
+        if (compareDecimal(currencyRoundedFixed, subtotal) > 0) {
+          throw new ValidationDomainError(
+            "Fixed historical discount cannot exceed subtotal.",
+            "INVALID_DISCOUNT_VALUE",
+          );
+        }
+        invoiceDiscountValue = currencyRoundedFixed;
+        discountTotal = currencyRoundedFixed;
       } else {
-        const pct = roundMoney(rawDiscount, 2);
-        if (toDecimal(pct).isNegative() || toDecimal(pct).gt(100)) {
+        const pct = toDecimal(roundMoney(rawDiscount, 2));
+        if (pct.isNegative() || pct.gt(100) || !rawDiscount.equals(pct)) {
           throw new ValidationDomainError(
-            "Percentage discount must be between 0 and 100.",
+            "Percentage discount must be between 0 and 100 with up to 2 decimals.",
             "INVALID_DISCOUNT_VALUE",
           );
         }
-        invoiceDiscountValue = pct;
-        discountTotal = roundMoney(toDecimal(subtotal).times(toDecimal(pct)).div(100), 2);
+        invoiceDiscountValue = pct.toFixed(2);
+        discountTotal = roundMoneyForCurrency(
+          calculatePercentageDiscount(subtotal, pct, effectiveCurrencyScale),
+          effectiveCurrencyScale,
+        );
       }
     }
 
-    // Proportional discount allocation across lines cleanly matching sales-calculator invariants
-    let remainingDiscount = discountTotal;
-    const subtotalDec = toDecimal(subtotal);
+    // Proportional largest-remainder discount allocation across lines matching sales-calculator invariants
+    const lineDiscountAllocations =
+      compareDecimal(discountTotal, "0") > 0 && compareDecimal(subtotal, "0") > 0
+        ? allocateProportionally(
+            discountTotal,
+            parsedLines.map((l) => l.lineSubtotal),
+            effectiveCurrencyScale,
+          ).map((val) => roundMoneyForCurrency(val, effectiveCurrencyScale))
+        : parsedLines.map(() => "0.00");
+
     const itemsWithTotals = parsedLines.map((line, idx) => {
-      let discountAmount = "0.00";
-      if (compareDecimal(discountTotal, "0") > 0 && subtotalDec.gt(0)) {
-        if (idx === parsedLines.length - 1) {
-          discountAmount = remainingDiscount;
-        } else {
-          discountAmount = roundMoney(
-            toDecimal(discountTotal).times(toDecimal(line.lineSubtotal)).div(subtotalDec),
-            2,
-          );
-          remainingDiscount = subtractMoney(remainingDiscount, discountAmount, 2);
-        }
-      }
+      const discountAmount = lineDiscountAllocations[idx] ?? "0.00";
       const taxableBase = subtractMoney(line.lineSubtotal, discountAmount, 2);
       const taxAmount = roundMoneyForCurrency(
         toDecimal(taxableBase).times(toDecimal(line.taxRate)).div(100),
-        context.currencyScale,
+        effectiveCurrencyScale,
       );
       const lineTotal = roundMoneyForCurrency(
         addMoney(taxableBase, taxAmount, 2),
-        context.currencyScale,
+        effectiveCurrencyScale,
       );
 
       return {
@@ -633,7 +648,7 @@ export class InvoicesFacade {
       );
     }
 
-    const outstandingAmount = subtractMoney(grandTotal, paidTotal, 4);
+    const outstandingAmount = subtractMoney(grandTotal, paidTotal, 2);
     const invoiceId = uuidv7();
     const invoiceNumber = await this.numberSequencePort.nextSequenceNumber(
       principal.tenantId,

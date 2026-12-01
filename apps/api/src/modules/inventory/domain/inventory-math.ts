@@ -174,13 +174,9 @@ export function calculatePurchaseReturnWac(params: {
   }
 
   const remainingQty = priorQty.minus(returnQty);
-  if (remainingQty.lte(0)) {
-    return roundCost(priorAvg.isNegative() ? "0" : priorAvg, 4);
-  }
-
   const remainingValue = priorQty.times(priorAvg).minus(returnQty.times(returnCost));
-  if (remainingValue.lte(0)) {
-    return "0.0000";
+  if (remainingQty.lte(0) || remainingValue.lte(0)) {
+    return roundCost(priorAvg.isNegative() ? "0" : priorAvg, 4);
   }
 
   return divideMoney(remainingValue, remainingQty, 4);

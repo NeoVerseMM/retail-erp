@@ -3,7 +3,6 @@
 import type { components } from "@retail-erp/api-client";
 import {
   compareDecimal,
-  generateSafeUuid,
   subtractMoney,
   sumMoney,
 } from "@retail-erp/shared-utils";
@@ -21,6 +20,7 @@ import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { formatMoneyDisplay } from "@/lib/money";
 import { previewOldestFirstAllocations } from "./credit-helpers";
 
@@ -67,6 +67,7 @@ export function SupplierPaymentDrawer({
   const [autoAllocate, setAutoAllocate] = useState(true);
   const [allocByInvoice, setAllocByInvoice] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   function handleCloseDrawer(): void {
     setSupplierId("");
@@ -218,19 +219,22 @@ export function SupplierPaymentDrawer({
         throw new Error(m.errors.paymentAllocationRequired);
       }
 
+      const body = {
+        branchId: effectiveBranchId,
+        supplierId: effectiveSupplierId,
+        paymentMethod,
+        totalAmount: totalAmount.trim(),
+        ...(paidAt ? { paidAt: new Date(`${paidAt}T12:00:00.000Z`).toISOString() } : {}),
+        referenceNo: referenceNo.trim() || null,
+        notes: notes.trim() || null,
+        autoAllocate,
+        ...(!autoAllocate ? { allocations: explicitAllocations } : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/supplier-payments", {
-        params: { header: { "Idempotency-Key": generateSafeUuid() } },
-        body: {
-          branchId: effectiveBranchId,
-          supplierId: effectiveSupplierId,
-          paymentMethod,
-          totalAmount: totalAmount.trim(),
-          ...(paidAt ? { paidAt: new Date(`${paidAt}T12:00:00.000Z`).toISOString() } : {}),
-          referenceNo: referenceNo.trim() || null,
-          notes: notes.trim() || null,
-          autoAllocate,
-          ...(!autoAllocate ? { allocations: explicitAllocations } : {}),
+        params: {
+          header: { "Idempotency-Key": idempotency.getKey("supplier-payment", body) },
         },
+        body,
       });
 
       if (error || !data) {
@@ -239,6 +243,7 @@ export function SupplierPaymentDrawer({
       return data;
     },
     onSuccess: (recorded) => {
+      idempotency.clear("supplier-payment");
       setFormError(null);
       setTotalAmount("");
       setPaidAt("");

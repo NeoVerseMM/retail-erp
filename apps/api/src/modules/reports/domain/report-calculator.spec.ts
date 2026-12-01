@@ -11,6 +11,7 @@ import {
   computeOwnerDashboard,
   computeSalesSummaryReport,
   computeSupplierDuesReport,
+  parseReportAsOfDate,
   resolveReportDateRange,
 } from "./report-calculator.js";
 
@@ -576,5 +577,36 @@ describe("report-calculator", () => {
 
     expect(ownerDash.cashControl.closingStatus).toBe("PARTIAL");
     expect(ownerDash.cashControl.totalCashVariance).toBe("-1500.00");
+  });
+
+  it("resolves report date ranges and asOfDate in tenant Asia/Yangon timezone", () => {
+    // 2026-11-20T18:00:00.000Z is 2026-11-21 00:30 in Asia/Yangon (+06:30)
+    const yangonMidnightCross = new Date("2026-11-20T18:00:00.000Z");
+    const defaultRange = resolveReportDateRange(
+      undefined,
+      undefined,
+      yangonMidnightCross,
+      "Asia/Yangon",
+    );
+    expect(defaultRange.toDateStr).toBe("2026-11-21");
+    expect(defaultRange.fromDateStr).toBe("2026-10-23");
+    expect(defaultRange.from.toISOString()).toBe("2026-10-22T17:30:00.000Z");
+    expect(defaultRange.to.toISOString()).toBe("2026-11-21T17:29:59.999Z");
+
+    const explicitRange = resolveReportDateRange(
+      "2026-11-20",
+      "2026-11-20",
+      yangonMidnightCross,
+      "Asia/Yangon",
+    );
+    expect(explicitRange.from.toISOString()).toBe("2026-11-19T17:30:00.000Z");
+    expect(explicitRange.to.toISOString()).toBe("2026-11-20T17:29:59.999Z");
+
+    const defaultAsOf = parseReportAsOfDate(undefined, yangonMidnightCross, "Asia/Yangon");
+    expect(defaultAsOf.asOfDateStr).toBe("2026-11-21");
+    expect(defaultAsOf.asOf.toISOString()).toBe("2026-11-21T17:29:59.999Z");
+
+    const explicitAsOf = parseReportAsOfDate("2026-11-20", yangonMidnightCross, "Asia/Yangon");
+    expect(explicitAsOf.asOf.toISOString()).toBe("2026-11-20T17:29:59.999Z");
   });
 });

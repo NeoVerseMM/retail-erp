@@ -18,7 +18,7 @@ import {
   CASH_MANAGEMENT_REPOSITORY_PORT,
   type CashManagementRepositoryPort,
 } from "../domain/cash-management.repository.js";
-import { PosAccessFacade } from "./pos-access.facade.js";
+import { InvalidPosPinDomainError, PosAccessFacade } from "./pos-access.facade.js";
 
 const APPROVAL_TTL_MS = 10 * 60 * 1000;
 
@@ -121,99 +121,106 @@ export class ApprovalsFacade {
     assertBranchAccess(principal, input.branchId);
     const requiredPermission = APPROVAL_ACTION_PERMISSION_MAP[input.action];
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
+    try {
+      return await this.unitOfWork.runInTenantTransaction(principal, async () => {
+        await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
 
-      const approver = await this.posAccessFacade.verifyPinForMembershipInCurrentTx(
-        principal.tenantId,
-        input.approverMembershipId,
-        input.approverPin,
-      );
-
-      // Resolve full approver permissions (NOT intersected with POS_PIN_ALLOWED_PERMISSIONS)
-      const approverAuthz = await this.repo.getStaffBranchAuthz(
-        principal.tenantId,
-        approver.membershipId,
-        input.branchId,
-      );
-
-      if (!approverAuthz.hasBranchAccess) {
-        throw new ForbiddenDomainError(
-          "Approver does not have branch access for this shop branch.",
-          "APPROVER_BRANCH_SCOPE_DENIED",
+        const approver = await this.posAccessFacade.verifyPinForMembershipInCurrentTx(
+          principal.tenantId,
+          input.approverMembershipId,
+          input.approverPin,
         );
-      }
 
-      if (!approverAuthz.permissions.includes(requiredPermission)) {
-        throw new ForbiddenDomainError(
-          `Approver does not hold required permission "${requiredPermission}".`,
-          "INSUFFICIENT_APPROVER_PERMISSION",
+        // Resolve full approver permissions (NOT intersected with POS_PIN_ALLOWED_PERMISSIONS)
+        const approverAuthz = await this.repo.getStaffBranchAuthz(
+          principal.tenantId,
+          approver.membershipId,
+          input.branchId,
         );
-      }
 
-      if (
-        approver.userId === principal.actorId &&
-        principal.sessionKind !== "POS_PIN" &&
-        !principal.permissions.includes(requiredPermission)
-      ) {
-        throw new ForbiddenDomainError(
-          "Self-approval is not allowed unless the requester already holds the required permission.",
-          "SELF_APPROVAL_NOT_ALLOWED",
-        );
-      }
+        if (!approverAuthz.hasBranchAccess) {
+          throw new ForbiddenDomainError(
+            "Approver does not have branch access for this shop branch.",
+            "APPROVER_BRANCH_SCOPE_DENIED",
+          );
+        }
 
-      const bindingHash = computeApprovalBindingHash({
-        action: input.action,
-        branchId: input.branchId,
-        binding: input.binding,
-      });
+        if (!approverAuthz.permissions.includes(requiredPermission)) {
+          throw new ForbiddenDomainError(
+            `Approver does not hold required permission "${requiredPermission}".`,
+            "INSUFFICIENT_APPROVER_PERMISSION",
+          );
+        }
 
-      const rawToken = this.passwordHasher.generateOpaqueToken(32);
-      const tokenHash = this.passwordHasher.sha256Hex(rawToken);
-      const expiresAt = new Date(Date.now() + APPROVAL_TTL_MS);
-      const approvalId = uuidv7();
-      const trimmedReason = input.reason.trim();
+        if (
+          approver.userId === principal.actorId &&
+          principal.sessionKind !== "POS_PIN" &&
+          !principal.permissions.includes(requiredPermission)
+        ) {
+          throw new ForbiddenDomainError(
+            "Self-approval is not allowed unless the requester already holds the required permission.",
+            "SELF_APPROVAL_NOT_ALLOWED",
+          );
+        }
 
-      await this.repo.createApproval({
-        id: approvalId,
-        tenantId: principal.tenantId,
-        branchId: input.branchId,
-        action: input.action,
-        bindingHash,
-        tokenHash,
-        reason: trimmedReason,
-        requestedById: principal.actorId,
-        approvedById: approver.userId,
-        expiresAt,
-      });
-
-      await this.auditLogsFacade.recordInCurrentTx({
-        tenantId: principal.tenantId,
-        actorId: approver.userId,
-        actorType: "STAFF",
-        action: "MANAGER_APPROVAL_GRANTED",
-        entityType: "MANAGER_APPROVAL",
-        entityId: approvalId,
-        newValues: {
+        const bindingHash = computeApprovalBindingHash({
           action: input.action,
           branchId: input.branchId,
-          bindingHash,
-          requestedById: principal.actorId,
-          reason: trimmedReason,
-          expiresAt: expiresAt.toISOString(),
-        },
-        requestId: principal.requestId,
-      });
+          binding: input.binding,
+        });
 
-      return {
-        approvalToken: rawToken,
-        expiresAt: expiresAt.toISOString(),
-        approvedById: approver.userId,
-        approvedByName: approver.fullName,
-        action: input.action,
-        bindingHash,
-      };
-    });
+        const rawToken = this.passwordHasher.generateOpaqueToken(32);
+        const tokenHash = this.passwordHasher.sha256Hex(rawToken);
+        const expiresAt = new Date(Date.now() + APPROVAL_TTL_MS);
+        const approvalId = uuidv7();
+        const trimmedReason = input.reason.trim();
+
+        await this.repo.createApproval({
+          id: approvalId,
+          tenantId: principal.tenantId,
+          branchId: input.branchId,
+          action: input.action,
+          bindingHash,
+          tokenHash,
+          reason: trimmedReason,
+          requestedById: principal.actorId,
+          approvedById: approver.userId,
+          expiresAt,
+        });
+
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: approver.userId,
+          actorType: "STAFF",
+          action: "MANAGER_APPROVAL_GRANTED",
+          entityType: "MANAGER_APPROVAL",
+          entityId: approvalId,
+          newValues: {
+            action: input.action,
+            branchId: input.branchId,
+            bindingHash,
+            requestedById: principal.actorId,
+            reason: trimmedReason,
+            expiresAt: expiresAt.toISOString(),
+          },
+          requestId: principal.requestId,
+        });
+
+        return {
+          approvalToken: rawToken,
+          expiresAt: expiresAt.toISOString(),
+          approvedById: approver.userId,
+          approvedByName: approver.fullName,
+          action: input.action,
+          bindingHash,
+        };
+      });
+    } catch (error) {
+      if (error instanceof InvalidPosPinDomainError) {
+        await this.posAccessFacade.recordPinFailedAttempt(error.tenantId, error.membershipId);
+      }
+      throw error;
+    }
   }
 
   async assertPermissionOrConsumeApprovalInCurrentTx(

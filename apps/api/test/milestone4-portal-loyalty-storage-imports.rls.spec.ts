@@ -305,6 +305,29 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
     branchA1Id = branchA.id;
     branchA1Code = branchA.code;
 
+    const drawerA1Id = (
+      await request(app.getHttpServer())
+        .post("/api/v1/cash/drawers")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({
+          branchId: branchA1Id,
+          code: "M4-MAIN",
+          name: "Milestone 4 Counter Drawer",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        cashDrawerId: drawerA1Id,
+        openingFloatAmount: "50000",
+      })
+      .expect(201);
+
     await request(app.getHttpServer())
       .get("/api/v1/branches")
       .set("Authorization", `Bearer ${ownerBToken}`)

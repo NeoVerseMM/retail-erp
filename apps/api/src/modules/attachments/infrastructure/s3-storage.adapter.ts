@@ -1,4 +1,6 @@
 import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   NotFound,
@@ -140,6 +142,40 @@ export class S3StorageAdapter implements StoragePort {
       }),
     );
     return streamToBuffer(response.Body, maxBytes + 1);
+  }
+
+  async promoteObject(sourceKey: string, destinationKey: string): Promise<void> {
+    if (sourceKey === destinationKey) {
+      return;
+    }
+    const copySource = `${this.bucket}/${sourceKey.split("/").map(encodeURIComponent).join("/")}`;
+    try {
+      await this.client.send(
+        new CopyObjectCommand({
+          Bucket: this.bucket,
+          CopySource: copySource,
+          Key: destinationKey,
+        }),
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "name" in error &&
+        (error.name === "NoSuchKey" || error.name === "NotFound")
+      ) {
+        const dest = await this.headObject(destinationKey);
+        if (dest.exists) {
+          return;
+        }
+      }
+      throw error;
+    }
+    await this.client.send(
+      new DeleteObjectCommand({
+        Bucket: this.bucket,
+        Key: sourceKey,
+      }),
+    );
   }
 
   async createSignedDownloadUrl(input: {

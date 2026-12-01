@@ -184,4 +184,41 @@ describe("spreadsheet-parser", () => {
     ).toThrow(/header row/i);
     expect(Date.now() - startedAt).toBeLessThan(500);
   });
+
+  it("rejects extreme XLSX column references (ZZZZZZ1) without OOM and aborts early on >5,000 rows in XLSX and CSV", () => {
+    const colBombZip = buildStoredZip([
+      {
+        name: "xl/worksheets/sheet1.xml",
+        content: `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>sku</t></is></c><c r="ZZZZZZ1" t="inlineStr"><is><t>boom</t></is></c></row></sheetData></worksheet>`,
+      },
+    ]);
+    expect(() => parseSpreadsheetBuffer({ filename: "colbomb.xlsx", buffer: colBombZip })).toThrow(
+      /column/i,
+    );
+
+    const manyXlsxRows = [
+      `<row r="1"><c r="A1" t="inlineStr"><is><t>sku</t></is></c></row>`,
+      ...Array.from(
+        { length: MAX_IMPORT_ROWS + 1 },
+        (_, i) => `<row r="${i + 2}"><c r="A${i + 2}" t="inlineStr"><is><t>S${i}</t></is></c></row>`,
+      ),
+    ].join("");
+    const rowBombZip = buildStoredZip([
+      {
+        name: "xl/worksheets/sheet1.xml",
+        content: `<worksheet><sheetData>${manyXlsxRows}</sheetData></worksheet>`,
+      },
+    ]);
+    expect(() => parseSpreadsheetBuffer({ filename: "rowbomb.xlsx", buffer: rowBombZip })).toThrow(
+      /maximum limit/i,
+    );
+
+    const manyCsvRows = [
+      "code,name",
+      ...Array.from({ length: MAX_IMPORT_ROWS + 50 }, (_, i) => `C${i},N${i}`),
+    ].join("\n");
+    expect(() =>
+      parseSpreadsheetBuffer({ filename: "rowbomb.csv", buffer: Buffer.from(manyCsvRows) }),
+    ).toThrow(/maximum limit/i);
+  });
 });

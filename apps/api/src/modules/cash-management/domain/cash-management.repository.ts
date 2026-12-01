@@ -17,15 +17,6 @@ export type CashierSessionStatusValue = "OPEN" | "CLOSED" | "REVIEWED" | "REJECT
 export type CashierCloseReasonValue = "HANDOVER" | "END_OF_DAY";
 export type { OpeningFloatSuggestionSource, ReviewDecisionValue };
 
-export interface CashDenominationRecord {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly currencyCode: string;
-  readonly value: string;
-  readonly isActive: boolean;
-  readonly sortOrder: number;
-}
-
 export interface CashDrawerRecord {
   readonly id: string;
   readonly tenantId: string;
@@ -225,6 +216,13 @@ export interface StaffBranchAuthzSnapshot {
   readonly maxDiscountPercent: string;
 }
 
+export interface StaffAuthoritySnapshot {
+  readonly isOwner: boolean;
+  readonly hasOwnerSystemRole: boolean;
+  readonly permissionCodes: readonly string[];
+  readonly maxDiscountPercent: string;
+}
+
 export interface PlatformUserSnapshot {
   readonly userId: string;
   readonly email: string;
@@ -248,26 +246,6 @@ export interface ListCashierSessionsFilter {
 }
 
 export interface CashManagementRepositoryPort {
-  // Denominations
-  listDenominations(
-    tenantId: string,
-    currencyCode: string,
-  ): Promise<readonly CashDenominationRecord[]>;
-  ensureDefaultDenominations(
-    tenantId: string,
-    currencyCode: string,
-    values: readonly number[],
-  ): Promise<readonly CashDenominationRecord[]>;
-  replaceDenominations(
-    tenantId: string,
-    currencyCode: string,
-    items: ReadonlyArray<{
-      readonly value: string;
-      readonly isActive: boolean;
-      readonly sortOrder: number;
-    }>,
-  ): Promise<readonly CashDenominationRecord[]>;
-
   // Drawers
   listDrawers(
     tenantId: string,
@@ -363,7 +341,14 @@ export interface CashManagementRepositoryPort {
     readonly id: string;
     readonly passwordHash: string;
     readonly isActive: boolean;
+    readonly lockedUntil: Date | null;
   } | null>;
+  recordPlatformUserFailedAttempt(
+    userId: string,
+    maxAttempts: number,
+    lockMinutes: number,
+  ): Promise<boolean>;
+  resetPlatformUserFailedAttempts(userId: string): Promise<void>;
   findPlatformMembershipsByIds(
     tenantId: string,
     membershipIds: readonly string[],
@@ -385,6 +370,7 @@ export interface CashManagementRepositoryPort {
     membershipId: string,
     branchId: string,
   ): Promise<StaffBranchAuthzSnapshot>;
+  getStaffAuthority(tenantId: string, membershipId: string): Promise<StaffAuthoritySnapshot | null>;
   assertActiveBranchExists(tenantId: string, branchId: string): Promise<void>;
 
   // Cashier Sessions & Movements

@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { compareDecimal, generateSafeUuid } from "@retail-erp/shared-utils";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { TableSkeleton } from "@/components/erp-ui";
@@ -13,6 +13,7 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import {
@@ -51,6 +52,7 @@ export function CashSessionCloseDialog({
   const [closingNote, setClosingNote] = useState("");
   const [designatedNextFloatInput, setDesignatedNextFloatInput] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   const summaryQuery = useQuery({
     queryKey: ["cashier-session-summary", sessionId],
@@ -124,20 +126,21 @@ export function CashSessionCloseDialog({
         }
       }
 
+      const body = {
+        closeReason,
+        actualClosingCash: parsedActual.normalized,
+        ...(varianceReason.trim() ? { varianceReason: varianceReason.trim() } : {}),
+        ...(closingNote.trim() ? { closingNote: closingNote.trim() } : {}),
+        ...(closeReason === "END_OF_DAY" && parsedNextFloat?.valid && parsedNextFloat.normalized
+          ? { designatedNextFloat: parsedNextFloat.normalized }
+          : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/cashier-sessions/{id}/close", {
         params: {
           path: { id: sessionId },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("close-session", { sessionId, ...body }) },
         },
-        body: {
-          closeReason,
-          actualClosingCash: parsedActual.normalized,
-          ...(varianceReason.trim() ? { varianceReason: varianceReason.trim() } : {}),
-          ...(closingNote.trim() ? { closingNote: closingNote.trim() } : {}),
-          ...(closeReason === "END_OF_DAY" && parsedNextFloat?.valid && parsedNextFloat.normalized
-            ? { designatedNextFloat: parsedNextFloat.normalized }
-            : {}),
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, cd.unableCloseError));
@@ -145,6 +148,7 @@ export function CashSessionCloseDialog({
       return data;
     },
     onSuccess: (closed) => {
+      idempotency.clear("close-session");
       resetCloseForm();
       onClosed(closed);
     },

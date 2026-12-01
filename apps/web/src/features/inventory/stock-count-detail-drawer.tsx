@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { compareDecimal, generateSafeUuid } from "@retail-erp/shared-utils";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, EyeOff, History, RotateCcw, Send, XCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -24,6 +24,7 @@ import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useToast } from "@/providers/toast-provider";
 import { computeSessionProgressPercent, validateCountedQuantityInput } from "./stock-count-helpers";
@@ -83,6 +84,7 @@ export function StockCountDetailDrawer({
   const [cancelReason, setCancelReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   function handleCloseDrawer(): void {
     setDrafts({});
@@ -277,14 +279,15 @@ export function StockCountDetailDrawer({
 
   const approveMutation = useMutation({
     mutationFn: async () => {
+      const body = {
+        ...(approveNotes.trim() ? { notes: approveNotes.trim() } : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/stock-counts/{id}/approve", {
         params: {
           path: { id: stockCountId! },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("approve-count", { id: stockCountId, ...body }) },
         },
-        body: {
-          ...(approveNotes.trim() ? { notes: approveNotes.trim() } : {}),
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, drawer.approveError));
@@ -292,6 +295,7 @@ export function StockCountDetailDrawer({
       return data;
     },
     onSuccess: (approved) => {
+      idempotency.clear("approve-count");
       setActionError(null);
       setModalError(null);
       setApproveOpen(false);

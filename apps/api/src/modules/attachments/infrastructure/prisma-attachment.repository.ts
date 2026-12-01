@@ -122,6 +122,7 @@ export class PrismaAttachmentRepository implements AttachmentRepositoryPort {
     attachmentId: string,
     status: AttachmentStatusValue,
     actualByteSize?: number,
+    objectKey?: string,
   ): Promise<FileAttachmentRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     const row = await tx.fileAttachment.update({
@@ -131,6 +132,7 @@ export class PrismaAttachmentRepository implements AttachmentRepositoryPort {
       data: {
         status,
         ...(actualByteSize !== undefined ? { byteSize: BigInt(actualByteSize) } : {}),
+        ...(objectKey !== undefined ? { objectKey } : {}),
       },
     });
     return mapAttachment(row);

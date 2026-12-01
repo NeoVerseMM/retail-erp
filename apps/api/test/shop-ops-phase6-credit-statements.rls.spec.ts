@@ -305,6 +305,29 @@ describe("Phase 6 — Credit Terms, PO Approval, Multi-Invoice Supplier Payments
         .expect(201)
     ).body.id as string;
 
+    const buyerDrawerId = (
+      await request(app.getHttpServer())
+        .post("/api/v1/cash/drawers")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({
+          branchId: branchAId,
+          code: "BUYER-DRW",
+          name: "Buyer Counter Drawer",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${buyerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchAId,
+        cashDrawerId: buyerDrawerId,
+        openingFloatAmount: "50000",
+      })
+      .expect(201);
+
     const units = (
       await request(app.getHttpServer())
         .get("/api/v1/units")

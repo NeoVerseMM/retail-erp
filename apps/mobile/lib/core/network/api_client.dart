@@ -67,8 +67,14 @@ class ApiClient {
   final Dio _refreshDio;
 
   Completer<StoredTokens?>? _refreshCompleter;
+  int _authEpoch = 0;
 
   Dio get raw => _dio;
+
+  /// Invalidates any in-flight token refresh so logout cannot be resurrected.
+  void invalidateAuth() {
+    _authEpoch += 1;
+  }
 
   Future<void> _handleRequest(RequestOptions options, RequestInterceptorHandler handler) async {
     final requestId = _uuid.v4();
@@ -211,6 +217,7 @@ class ApiClient {
       return _refreshCompleter!.future;
     }
 
+    final epoch = _authEpoch;
     final completer = Completer<StoredTokens?>();
     _refreshCompleter = completer;
 
@@ -218,8 +225,10 @@ class ApiClient {
       final current = await _tokenStorage.readTokens();
       final refreshToken = current?.refreshToken;
       if (refreshToken == null || refreshToken.isEmpty) {
-        await _tokenStorage.clearTokens();
-        _onSessionExpired?.call();
+        if (_authEpoch == epoch) {
+          await _tokenStorage.clearTokens();
+          _onSessionExpired?.call();
+        }
         completer.complete(null);
         return null;
       }
@@ -258,8 +267,10 @@ class ApiClient {
           durationMs: refreshStopwatch.elapsedMilliseconds,
           requestId: refreshRequestId,
         );
-        await _tokenStorage.clearTokens();
-        _onSessionExpired?.call();
+        if (_authEpoch == epoch) {
+          await _tokenStorage.clearTokens();
+          _onSessionExpired?.call();
+        }
         completer.complete(null);
         return null;
       }
@@ -273,23 +284,30 @@ class ApiClient {
         durationMs: refreshStopwatch.elapsedMilliseconds,
         requestId: response.headers.value('x-request-id') ?? refreshRequestId,
       );
+      if (_authEpoch != epoch) {
+        completer.complete(null);
+        return null;
+      }
       await _tokenStorage.writeTokens(accessToken: nextAccess, refreshToken: nextRefresh);
       final updated = StoredTokens(accessToken: nextAccess, refreshToken: nextRefresh);
       completer.complete(updated);
       return updated;
     } catch (err) {
+      final statusCode = err is DioException ? err.response?.statusCode : null;
       final errorMessage = err is DioException ? mapDioException(err).message : err.toString();
       _logger?.error(
         tag: 'HTTP',
         message: 'Token refresh failed',
         method: 'POST',
         url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
-        statusCode: err is DioException ? err.response?.statusCode : null,
+        statusCode: statusCode,
         errorType: err is DioException ? err.type.name : err.runtimeType.toString(),
         errorDetail: errorMessage,
       );
-      await _tokenStorage.clearTokens();
-      _onSessionExpired?.call();
+      if ((statusCode == 401 || statusCode == 403) && _authEpoch == epoch) {
+        await _tokenStorage.clearTokens();
+        _onSessionExpired?.call();
+      }
       completer.complete(null);
       return null;
     } finally {

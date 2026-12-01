@@ -1,4 +1,5 @@
 import { addMoney, compareDecimal, subtractMoney } from "@retail-erp/shared-utils";
+import { businessDateBounds } from "../../../common/domain/business-date.js";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 
 export type SupplierStatementEntryType =
@@ -113,14 +114,15 @@ interface RawEvent {
 export function parseStatementDateBounds(
   fromDate?: string,
   toDate?: string,
+  timeZone = "UTC",
 ): {
   readonly from: Date | null;
   readonly to: Date | null;
   readonly fromDateStr: string | null;
   readonly toDateStr: string | null;
 } {
-  const from = fromDate ? new Date(`${fromDate}T00:00:00.000Z`) : null;
-  const to = toDate ? new Date(`${toDate}T23:59:59.999Z`) : null;
+  const from = fromDate ? businessDateBounds(fromDate, timeZone).startUtc : null;
+  const to = toDate ? businessDateBounds(toDate, timeZone).endUtc : null;
   if (from && to && from.getTime() > to.getTime()) {
     throw new ValidationDomainError("fromDate cannot be later than toDate.", "INVALID_DATE_RANGE");
   }
@@ -136,8 +138,9 @@ export function buildSupplierStatement(
   source: SupplierStatementSourceData,
   fromDate?: string,
   toDate?: string,
+  timeZone = "UTC",
 ): SupplierStatementReport {
-  const bounds = parseStatementDateBounds(fromDate, toDate);
+  const bounds = parseStatementDateBounds(fromDate, toDate, timeZone);
   const events: RawEvent[] = [];
 
   for (const po of source.purchases) {

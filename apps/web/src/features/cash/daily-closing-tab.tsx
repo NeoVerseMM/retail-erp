@@ -1,6 +1,6 @@
 "use client";
 
-import { compareDecimal, generateSafeUuid } from "@retail-erp/shared-utils";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -27,6 +27,7 @@ import {
 } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -73,6 +74,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
   const currencyScale = authSession?.tenant?.currencyScale ?? 0;
   const tenantTimezone = authSession?.tenant?.timezone ?? "Asia/Yangon";
   const isPinSession = isPosPinSession(authSession);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   const canConfirm = hasPermission("cash.closing.confirm") && !isPinSession;
   const canReopen = hasPermission("cash.closing.reopen") && !isPinSession;
@@ -157,13 +159,14 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       if (!effectiveBranchId) {
         throw new Error(cm.openDialog.branchRequiredError);
       }
+      const body = {
+        branchId: effectiveBranchId,
+        businessDate,
+        ...(confirmNotes.trim() ? { notes: confirmNotes.trim() } : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/daily-closings/confirm", {
-        params: { header: { "Idempotency-Key": generateSafeUuid() } },
-        body: {
-          branchId: effectiveBranchId,
-          businessDate,
-          ...(confirmNotes.trim() ? { notes: confirmNotes.trim() } : {}),
-        },
+        params: { header: { "Idempotency-Key": idempotency.getKey("confirm", body) } },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, dcu.confirmClosingError));
@@ -171,6 +174,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       return data;
     },
     onSuccess: (confirmed) => {
+      idempotency.clear("confirm");
       setConfirmModalOpen(false);
       setConfirmNotes("");
       setConfirmError(null);
@@ -198,12 +202,13 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       if (trimmed.length < 5) {
         throw new Error(dcu.reopenReasonMinError);
       }
+      const body = { reason: trimmed };
       const { data, error } = await apiClient.POST("/api/v1/daily-closings/{id}/reopen", {
         params: {
           path: { id: targetId },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("reopen", { id: targetId, ...body }) },
         },
-        body: { reason: trimmed },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, dcu.reopenClosingError));
@@ -211,6 +216,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       return data;
     },
     onSuccess: (reopened) => {
+      idempotency.clear("reopen");
       setReopenModalOpen(false);
       setReopenReason("");
       setReopenError(null);

@@ -3,7 +3,6 @@
 import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import {
-  generateSafeUuid,
   multiplyMoney,
   subtractMoney,
   toDecimal,
@@ -31,6 +30,7 @@ import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/resp
 import { API_BASE_URL, apiClient, extractApiErrorMessage, getInMemoryAccessToken } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -117,6 +117,7 @@ export default function AdminImportsPage() {
   const [activeTab, setActiveTab] = useState<TabId>("excel");
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   // Excel/CSV import state
   const [importType, setImportType] = useState<ImportBatchType>("CUSTOMERS");
@@ -270,11 +271,12 @@ export default function AdminImportsPage() {
 
   const commitMutation = useMutation({
     mutationFn: async (batchId: string) => {
+      const body = { batchId };
       const { data, error } = await apiClient.POST("/api/v1/imports/excel/commit", {
         params: {
-          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
+          header: { [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("commit", body) },
         },
-        body: { batchId },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, im.commitFailedError));
@@ -282,6 +284,7 @@ export default function AdminImportsPage() {
       return data;
     },
     onSuccess: (res) => {
+      idempotency.clear("commit");
       setPreviewBatch(res.batch);
       setFeedbackError(null);
       setFeedbackSuccess(
@@ -360,28 +363,29 @@ export default function AdminImportsPage() {
   const historicalMutation = useMutation({
     mutationFn: async () => {
       const issuedIso = issuedAt.includes("T") ? issuedAt : `${issuedAt}T00:00:00Z`;
+      const body = {
+        branchId: effectiveBranchId,
+        customerId: effectiveCustomerId,
+        originalInvoiceNumber: origInvNo.trim(),
+        issuedAt: issuedIso,
+        paidTotal: paidTotal.trim() || "0",
+        notes: notes.trim() || null,
+        attachmentId: verifiedAttachmentId,
+        items: [
+          {
+            productId: lineProductId || null,
+            descriptionSnapshot: lineDesc.trim() || undefined,
+            unitId: effectiveUnitId,
+            quantity: lineQty.trim(),
+            unitPrice: linePrice.trim(),
+          },
+        ],
+      };
       const { data, error } = await apiClient.POST("/api/v1/invoices/historical", {
         params: {
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("historical", body) },
         },
-        body: {
-          branchId: effectiveBranchId,
-          customerId: effectiveCustomerId,
-          originalInvoiceNumber: origInvNo.trim(),
-          issuedAt: issuedIso,
-          paidTotal: paidTotal.trim() || "0",
-          notes: notes.trim() || null,
-          attachmentId: verifiedAttachmentId,
-          items: [
-            {
-              productId: lineProductId || null,
-              descriptionSnapshot: lineDesc.trim() || undefined,
-              unitId: effectiveUnitId,
-              quantity: lineQty.trim(),
-              unitPrice: linePrice.trim(),
-            },
-          ],
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, im.migrateInvoiceError));
@@ -389,6 +393,7 @@ export default function AdminImportsPage() {
       return data;
     },
     onSuccess: (inv) => {
+      idempotency.clear("historical");
       setFeedbackError(null);
       setFeedbackSuccess(
         formatMessage(im.migrateInvoiceSuccess, {

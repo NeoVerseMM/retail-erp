@@ -290,6 +290,8 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       include: {
         role: {
           select: {
+            name: true,
+            isSystem: true,
             maxDiscountPercent: true,
             rolePermissions: {
               select: {
@@ -301,8 +303,12 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       },
     });
 
+    const hasOwnerSystemRole = roleAssignments.some(
+      (assignment) => assignment.role.isSystem && assignment.role.name === "Owner",
+    );
+    const isOwner = membership.isOwner || hasOwnerSystemRole;
     const permissionCodes = new Set<string>();
-    let maxDiscountPercent = membership.isOwner ? "100.00" : "0.00";
+    let maxDiscountPercent = isOwner ? "100.00" : "0.00";
 
     for (const assignment of roleAssignments) {
       const cap = assignment.role.maxDiscountPercent.toFixed(2);
@@ -315,7 +321,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     }
 
     return {
-      isOwner: membership.isOwner,
+      isOwner,
       permissionCodes: [...permissionCodes],
       maxDiscountPercent,
     };
@@ -376,6 +382,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
             select: {
               id: true,
               name: true,
+              isSystem: true,
               maxDiscountPercent: true,
               rolePermissions: {
                 select: { permission: { select: { code: true } } },
@@ -392,6 +399,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       roles: roles.map((r) => ({
         id: r.id,
         name: r.name,
+        isSystem: r.isSystem,
         maxDiscountPercent: r.maxDiscountPercent.toFixed(2),
         permissionCodes: r.rolePermissions.map((rp) => rp.permission.code),
       })),
@@ -584,35 +592,6 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       take: 100,
     });
     return rows.map(mapInvitationRow);
-  }
-
-  async revokeStaffInvitation(
-    tenantId: string,
-    invitationId: string,
-  ): Promise<StaffInvitationSummaryRecord> {
-    return this.unitOfWork.runInPlatformTransaction(async () => {
-      const platformTx = this.unitOfWork.getActivePlatformTransaction();
-      const existing = await platformTx.staffInvitation.findFirst({
-        where: { tenantId, id: invitationId },
-      });
-      if (!existing) {
-        throw new NotFoundDomainError(
-          `Invitation "${invitationId}" not found.`,
-          "INVITATION_NOT_FOUND",
-        );
-      }
-      if (existing.acceptedAt !== null) {
-        throw new ConflictDomainError(
-          "Accepted invitations cannot be revoked.",
-          "INVITATION_ALREADY_ACCEPTED",
-        );
-      }
-      const updated = await platformTx.staffInvitation.update({
-        where: { id: existing.id },
-        data: { revokedAt: existing.revokedAt ?? new Date() },
-      });
-      return mapInvitationRow(updated);
-    });
   }
 
   async findInvitationTargetByTokenHash(tokenHash: string): Promise<{

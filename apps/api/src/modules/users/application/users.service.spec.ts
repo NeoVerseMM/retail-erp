@@ -297,3 +297,171 @@ describe("UsersService self-profile & password security", () => {
     expect(auditLogsFacade.recordInCurrentTx).not.toHaveBeenCalled();
   });
 });
+
+describe("UsersService.updateUser privilege protection", () => {
+  function makeMember(overrides: Record<string, unknown> = {}) {
+    return {
+      membershipId: "01930000-0000-7000-8000-000000000333",
+      tenantId: staffPrincipal.tenantId,
+      userId: "01930000-0000-7000-8000-000000000444",
+      email: "target@duwun-star.local",
+      fullName: "Target User",
+      phone: null,
+      isUserActive: true,
+      isOwner: false,
+      status: "ACTIVE" as const,
+      roleAssignments: [
+        { roleId: "role-target", roleName: "Senior Manager", branchId: null, branchCode: null },
+      ],
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      ...overrides,
+    };
+  }
+
+  it("blocks non-owner from suspending or modifying a target holding the built-in Owner role", async () => {
+    const updateMember = vi.fn();
+    const { service } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue({
+        isOwner: false,
+        permissionCodes: ["users.read", "users.write", "roles.read"],
+        maxDiscountPercent: "25.00",
+      }),
+      findByMembershipId: vi.fn().mockResolvedValue(
+        makeMember({
+          isOwner: false,
+          roleAssignments: [
+            { roleId: "role-owner-sys", roleName: "Owner", branchId: null, branchCode: null },
+          ],
+        }),
+      ),
+      validateRolesAndBranches: vi.fn().mockResolvedValue({
+        validRoles: true,
+        validBranches: true,
+        roles: [
+          {
+            id: "role-owner-sys",
+            name: "Owner",
+            isSystem: true,
+            permissionCodes: ["users.read", "users.write"],
+            maxDiscountPercent: "20.00",
+          },
+        ],
+      }),
+      updateMember,
+    });
+
+    await expect(
+      service.updateUser(staffPrincipal, "01930000-0000-7000-8000-000000000333", {
+        status: "SUSPENDED",
+      }),
+    ).rejects.toMatchObject({ code: "OWNER_PRIVILEGE_REQUIRED", statusCode: 403 });
+
+    await expect(
+      service.updateUser(staffPrincipal, "01930000-0000-7000-8000-000000000333", {
+        roleAssignments: [{ roleId: "role-cashier", branchId: null }],
+      }),
+    ).rejects.toMatchObject({ code: "OWNER_PRIVILEGE_REQUIRED", statusCode: 403 });
+
+    expect(updateMember).not.toHaveBeenCalled();
+  });
+
+  it("blocks non-owner from editing status or roles of a staff member with higher permissions or discount cap", async () => {
+    const updateMember = vi.fn();
+    const validateRolesAndBranches = vi
+      .fn()
+      .mockResolvedValueOnce({
+        validRoles: true,
+        validBranches: true,
+        roles: [
+          {
+            id: "role-target",
+            name: "Auditor",
+            isSystem: false,
+            permissionCodes: ["users.read", "settings.write"],
+            maxDiscountPercent: "10.00",
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        validRoles: true,
+        validBranches: true,
+        roles: [
+          {
+            id: "role-target",
+            name: "Senior Manager",
+            isSystem: false,
+            permissionCodes: ["users.read"],
+            maxDiscountPercent: "50.00",
+          },
+        ],
+      });
+
+    const { service } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue({
+        isOwner: false,
+        permissionCodes: ["users.read", "users.write"],
+        maxDiscountPercent: "25.00",
+      }),
+      findByMembershipId: vi.fn().mockResolvedValue(makeMember()),
+      validateRolesAndBranches,
+      updateMember,
+    });
+
+    await expect(
+      service.updateUser(staffPrincipal, "01930000-0000-7000-8000-000000000333", {
+        status: "SUSPENDED",
+      }),
+    ).rejects.toMatchObject({ code: "PRIVILEGE_ESCALATION_FORBIDDEN", statusCode: 403 });
+
+    await expect(
+      service.updateUser(staffPrincipal, "01930000-0000-7000-8000-000000000333", {
+        roleAssignments: [{ roleId: "role-cashier", branchId: null }],
+      }),
+    ).rejects.toMatchObject({ code: "PRIVILEGE_ESCALATION_FORBIDDEN", statusCode: 403 });
+
+    expect(updateMember).not.toHaveBeenCalled();
+  });
+
+  it("allows non-owner to update a lower-or-equal privileged staff member", async () => {
+    const existingMember = makeMember({
+      roleAssignments: [
+        { roleId: "role-cashier", roleName: "Cashier", branchId: null, branchCode: null },
+      ],
+    });
+    const updatedMember = { ...existingMember, status: "SUSPENDED" as const };
+    const updateMember = vi.fn().mockResolvedValue(updatedMember);
+
+    const { service } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue({
+        isOwner: false,
+        permissionCodes: ["users.read", "users.write", "sales.create"],
+        maxDiscountPercent: "25.00",
+      }),
+      findByMembershipId: vi.fn().mockResolvedValue(existingMember),
+      validateRolesAndBranches: vi.fn().mockResolvedValue({
+        validRoles: true,
+        validBranches: true,
+        roles: [
+          {
+            id: "role-cashier",
+            name: "Cashier",
+            isSystem: true,
+            permissionCodes: ["sales.create"],
+            maxDiscountPercent: "10.00",
+          },
+        ],
+      }),
+      updateMember,
+    });
+
+    const result = await service.updateUser(
+      staffPrincipal,
+      "01930000-0000-7000-8000-000000000333",
+      { status: "SUSPENDED" },
+    );
+
+    expect(result.status).toBe("SUSPENDED");
+    expect(updateMember).toHaveBeenCalledTimes(1);
+  });
+});

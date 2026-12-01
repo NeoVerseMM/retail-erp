@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { compareDecimal, generateSafeUuid } from "@retail-erp/shared-utils";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -17,6 +17,7 @@ import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
@@ -52,6 +53,7 @@ export function DailyClosingDetailDrawer({
   const [reopenModalOpen, setReopenModalOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState("");
   const [reopenError, setReopenError] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   const detailQuery = useQuery({
     queryKey: ["daily-closing-detail", closingId],
@@ -76,12 +78,13 @@ export function DailyClosingDetailDrawer({
       if (trimmed.length < 5) {
         throw new Error(dcu.reopenReasonMinError);
       }
+      const body = { reason: trimmed };
       const { data, error } = await apiClient.POST("/api/v1/daily-closings/{id}/reopen", {
         params: {
           path: { id: closingId },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("reopen", { id: closingId, ...body }) },
         },
-        body: { reason: trimmed },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, dcu.reopenClosingError));
@@ -89,6 +92,7 @@ export function DailyClosingDetailDrawer({
       return data;
     },
     onSuccess: (updated) => {
+      idempotency.clear("reopen");
       setReopenModalOpen(false);
       setReopenReason("");
       setReopenError(null);

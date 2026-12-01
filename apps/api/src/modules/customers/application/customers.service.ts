@@ -8,6 +8,10 @@ import {
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
+  TENANT_CALENDAR_PORT,
+  type TenantCalendarPort,
+} from "../../../common/application/tenant-calendar.port.js";
+import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
@@ -66,6 +70,7 @@ export class CustomersService {
   constructor(
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(CUSTOMER_REPOSITORY_PORT) private readonly customerRepo: CustomerRepositoryPort,
+    @Inject(TENANT_CALENDAR_PORT) private readonly calendarPort: TenantCalendarPort,
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogsFacade: AuditLogsFacade,
   ) {}
@@ -486,6 +491,7 @@ export class CustomersService {
     }
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
       const source = await this.customerRepo.getStatementData({
         tenantId: principal.tenantId,
         customerId,
@@ -495,7 +501,7 @@ export class CustomersService {
       if (!source) {
         throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
       }
-      return buildCustomerStatement(source, query.fromDate, query.toDate);
+      return buildCustomerStatement(source, query.fromDate, query.toDate, timezone);
     });
   }
 }

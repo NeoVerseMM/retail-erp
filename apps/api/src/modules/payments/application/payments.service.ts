@@ -254,6 +254,7 @@ export class PaymentsService {
           ? (
               await this.cashFacade.resolveCashContextInCurrentTx(principal, input.branchId, {
                 mustBeInDrawer: false,
+                occurredAt: paidAt,
               })
             ).cashierSessionId
           : null;
@@ -643,6 +644,19 @@ export class PaymentsService {
             },
           );
 
+          if (locked.payment.paymentMethod === "CASH" && locked.payment.cashierSessionId) {
+            const sessionStillOpen = await this.cashFacade.isSessionOpenInCurrentTx(
+              principal.tenantId,
+              locked.payment.cashierSessionId,
+            );
+            if (!sessionStillOpen) {
+              throw new ConflictDomainError(
+                "Cannot reverse a drawer-linked cash payment after its cashier session has closed.",
+                "CASHIER_SESSION_ALREADY_CLOSED",
+              );
+            }
+          }
+
           const reversedAt = new Date();
           const updated = await this.paymentRepo.applyPaymentReversal({
             tenantId: principal.tenantId,
@@ -664,14 +678,7 @@ export class PaymentsService {
             allocationIds: locked.payment.allocations.map((a) => a.id),
           });
 
-          if (
-            locked.payment.paymentMethod === "CASH" &&
-            locked.payment.cashierSessionId &&
-            (await this.cashFacade.isSessionOpenInCurrentTx(
-              principal.tenantId,
-              locked.payment.cashierSessionId,
-            ))
-          ) {
+          if (locked.payment.paymentMethod === "CASH" && locked.payment.cashierSessionId) {
             await this.cashFacade.postCashMovementInCurrentTx(principal, {
               cashierSessionId: locked.payment.cashierSessionId,
               branchId: locked.payment.branchId,

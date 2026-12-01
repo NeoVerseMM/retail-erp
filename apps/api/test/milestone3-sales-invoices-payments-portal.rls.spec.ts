@@ -443,6 +443,61 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
         .send({ code: "CUST-B1", name: "Beta Contractor", creditLimit: "50000.00" })
         .expect(201)
     ).body.id as string;
+
+    // Open active POS cash drawer sessions for staff performing POS checkouts in Tenant A & Tenant B
+    for (const [idx, [token, code]] of (
+      [
+        [ownerAToken, "M3-OWN"],
+        [cashierAToken, "M3-CSH"],
+        [managerAToken, "M3-MGR"],
+      ] as const
+    ).entries()) {
+      const drwId = (
+        await request(app.getHttpServer())
+          .post("/api/v1/cash/drawers")
+          .set("Authorization", `Bearer ${ownerAToken}`)
+          .send({
+            branchId: branchA1Id,
+            code,
+            name: `Milestone 3 Drawer ${idx + 1}`,
+          })
+          .expect(201)
+      ).body.id as string;
+
+      await request(app.getHttpServer())
+        .post("/api/v1/cashier-sessions/open")
+        .set("Authorization", `Bearer ${token}`)
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          branchId: branchA1Id,
+          cashDrawerId: drwId,
+          openingFloatAmount: "50000",
+        })
+        .expect(201);
+    }
+
+    const drawerB1Id = (
+      await request(app.getHttpServer())
+        .post("/api/v1/cash/drawers")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .send({
+          branchId: branchB1Id,
+          code: "M3-B1",
+          name: "Beta Counter Drawer",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchB1Id,
+        cashDrawerId: drawerB1Id,
+        openingFloatAmount: "50000",
+      })
+      .expect(201);
   }, 60_000);
 
   afterAll(async () => {

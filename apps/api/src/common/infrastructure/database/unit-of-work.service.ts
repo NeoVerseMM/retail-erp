@@ -4,6 +4,7 @@ import type { Prisma as BusinessPrisma } from "../../../generated/prisma-busines
 import type { Prisma as PlatformPrisma } from "../../../generated/prisma-platform/client.js";
 import type {
   PlatformUnitOfWorkPort,
+  TenantTransactionOptions,
   TenantTransactionToken,
   UnitOfWorkPort,
 } from "../../application/unit-of-work.port.js";
@@ -28,27 +29,34 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
   async runInTenantTransaction<T>(
     context: TenantContext,
     work: (txToken: TenantTransactionToken) => Promise<T>,
+    options?: TenantTransactionOptions,
   ): Promise<T> {
     const customerId = context.actorType === "CUSTOMER" ? context.customerId : "";
     const businessClient = await this.tenantConnectionManager.getBusinessClientForTenant(
       context.tenantId,
     );
 
-    return businessClient.$transaction(async (tx) => {
-      await tx.$executeRaw`
-        SELECT
-          set_config('app.current_tenant_id', ${context.tenantId}, true),
-          set_config('app.actor_type', ${context.actorType}, true),
-          set_config('app.current_customer_id', ${customerId}, true)
-      `;
+    return businessClient.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`
+          SELECT
+            set_config('app.current_tenant_id', ${context.tenantId}, true),
+            set_config('app.actor_type', ${context.actorType}, true),
+            set_config('app.current_customer_id', ${customerId}, true)
+        `;
 
-      const token: TenantTransactionToken = {
-        tenantId: context.tenantId,
-        requestId: context.requestId,
-      };
+        const token: TenantTransactionToken = {
+          tenantId: context.tenantId,
+          requestId: context.requestId,
+        };
 
-      return this.businessTxStorage.run(tx, () => work(token));
-    });
+        return this.businessTxStorage.run(tx, () => work(token));
+      },
+      {
+        ...(options?.timeoutMs ? { timeout: options.timeoutMs } : {}),
+        ...(options?.maxWaitMs ? { maxWait: options.maxWaitMs } : {}),
+      },
+    );
   }
 
   /**

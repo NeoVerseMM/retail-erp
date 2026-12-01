@@ -9,6 +9,12 @@ import {
   toDecimal,
 } from "@retail-erp/shared-utils";
 import { Decimal } from "decimal.js";
+import {
+  addCalendarDays,
+  businessDateBounds,
+  parseBusinessDateToUtcDate,
+  toBusinessDate,
+} from "../../../common/domain/business-date.js";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type {
   DashboardQueryData,
@@ -24,7 +30,6 @@ import type {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_REPORT_SPAN_DAYS = 366;
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export type AgingBucketKey = "current" | "days1To30" | "days31To60" | "days61To90" | "days90Plus";
 
@@ -41,41 +46,21 @@ export function resolveReportDateRange(
   fromDate?: string,
   toDate?: string,
   now: Date = new Date(),
+  timeZone = "UTC",
 ): {
   readonly fromDateStr: string;
   readonly toDateStr: string;
   readonly from: Date;
   readonly to: Date;
 } {
-  const defaultToStr = now.toISOString().slice(0, 10);
-  const defaultFromDate = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 29),
-  );
-  const defaultFromStr = defaultFromDate.toISOString().slice(0, 10);
+  const defaultToStr = toBusinessDate(now, timeZone);
+  const defaultFromStr = addCalendarDays(defaultToStr, -29);
 
   const effectiveToStr = toDate ?? defaultToStr;
   const effectiveFromStr = fromDate ?? defaultFromStr;
 
-  if (!ISO_DATE_PATTERN.test(effectiveFromStr) || !ISO_DATE_PATTERN.test(effectiveToStr)) {
-    throw new ValidationDomainError(
-      "Report date bounds must use YYYY-MM-DD format.",
-      "INVALID_REPORT_DATE_RANGE",
-    );
-  }
-
-  const from = new Date(`${effectiveFromStr}T00:00:00.000Z`);
-  const to = new Date(`${effectiveToStr}T23:59:59.999Z`);
-  if (
-    Number.isNaN(from.getTime()) ||
-    Number.isNaN(to.getTime()) ||
-    from.toISOString().slice(0, 10) !== effectiveFromStr ||
-    to.toISOString().slice(0, 10) !== effectiveToStr
-  ) {
-    throw new ValidationDomainError(
-      "Invalid calendar date in report range.",
-      "INVALID_REPORT_DATE_RANGE",
-    );
-  }
+  const { startUtc: from } = businessDateBounds(effectiveFromStr, timeZone);
+  const { endUtc: to } = businessDateBounds(effectiveToStr, timeZone);
 
   if (from.getTime() > to.getTime()) {
     throw new ValidationDomainError(
@@ -84,7 +69,9 @@ export function resolveReportDateRange(
     );
   }
 
-  const spanDays = Math.floor((to.getTime() - from.getTime()) / DAY_MS) + 1;
+  const fromUtcMidnight = parseBusinessDateToUtcDate(effectiveFromStr).getTime();
+  const toUtcMidnight = parseBusinessDateToUtcDate(effectiveToStr).getTime();
+  const spanDays = Math.floor((toUtcMidnight - fromUtcMidnight) / DAY_MS) + 1;
   if (spanDays > MAX_REPORT_SPAN_DAYS) {
     throw new ValidationDomainError(
       `Report date range cannot exceed ${MAX_REPORT_SPAN_DAYS} days.`,
@@ -98,18 +85,13 @@ export function resolveReportDateRange(
 export function parseReportAsOfDate(
   asOfDate?: string,
   now: Date = new Date(),
+  timeZone = "UTC",
 ): {
   readonly asOfDateStr: string;
   readonly asOf: Date;
 } {
-  const effectiveStr = asOfDate ?? now.toISOString().slice(0, 10);
-  if (!ISO_DATE_PATTERN.test(effectiveStr)) {
-    throw new ValidationDomainError("asOfDate must use YYYY-MM-DD format.", "INVALID_DATE");
-  }
-  const asOf = new Date(`${effectiveStr}T23:59:59.999Z`);
-  if (Number.isNaN(asOf.getTime()) || asOf.toISOString().slice(0, 10) !== effectiveStr) {
-    throw new ValidationDomainError("Invalid asOfDate calendar value.", "INVALID_DATE");
-  }
+  const effectiveStr = asOfDate ?? toBusinessDate(now, timeZone);
+  const { endUtc: asOf } = businessDateBounds(effectiveStr, timeZone);
   return { asOfDateStr: effectiveStr, asOf };
 }
 

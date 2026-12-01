@@ -45,5 +45,11 @@ describe("expense-validator", () => {
     expect(() => parseStrictExpenseCalendarDate("2026-02-30", "end", "toDate")).toThrow(
       ValidationDomainError,
     );
+    expect(
+      parseStrictExpenseCalendarDate("2026-11-20", "start", "fromDate", "Asia/Yangon").toISOString(),
+    ).toBe("2026-11-19T17:30:00.000Z");
+    expect(
+      parseStrictExpenseCalendarDate("2026-11-20", "end", "toDate", "Asia/Yangon").toISOString(),
+    ).toBe("2026-11-20T17:29:59.999Z");
   });
 });

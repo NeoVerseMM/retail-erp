@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   compareDecimal,
-  generateSafeUuid,
   subtractMoney,
   sumMoney,
 } from "@retail-erp/shared-utils";
@@ -41,6 +40,7 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -103,6 +103,7 @@ export default function PaymentsPage() {
   // Detail drawers
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   // Printable Receipt dialog
   const [printReceiptId, setPrintReceiptId] = useState<string | null>(null);
@@ -261,18 +262,19 @@ export default function PaymentsPage() {
         .map(([invoiceId, amount]) => ({ invoiceId, amount: amount.trim() }))
         .filter((entry) => isPositiveAmount(entry.amount));
 
+      const body = {
+        branchId: effectiveBranchId,
+        customerId: effectiveCustomerId,
+        paymentMethod: payMethod,
+        amount: payAmount.trim(),
+        referenceNo: payReference.trim() || null,
+        notes: payNotes.trim() || null,
+        autoAllocate,
+        ...(!autoAllocate && allocations.length > 0 ? { allocations } : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/payments", {
-        params: { header: { "Idempotency-Key": generateSafeUuid() } },
-        body: {
-          branchId: effectiveBranchId,
-          customerId: effectiveCustomerId,
-          paymentMethod: payMethod,
-          amount: payAmount.trim(),
-          referenceNo: payReference.trim() || null,
-          notes: payNotes.trim() || null,
-          autoAllocate,
-          ...(!autoAllocate && allocations.length > 0 ? { allocations } : {}),
-        },
+        params: { header: { "Idempotency-Key": idempotency.getKey("create-payment", body) } },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, pm.recordPaymentApiError));
@@ -280,6 +282,7 @@ export default function PaymentsPage() {
       return data;
     },
     onSuccess: (created) => {
+      idempotency.clear("create-payment");
       setPayAmount("");
       setPayReference("");
       setPayNotes("");
@@ -325,12 +328,15 @@ export default function PaymentsPage() {
         throw new Error(pm.allocateAmountRequiredError);
       }
 
+      const body = { allocations };
       const { data, error } = await apiClient.POST("/api/v1/payments/{id}/allocate", {
         params: {
           path: { id: allocateTarget.id },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: {
+            "Idempotency-Key": idempotency.getKey("allocate", { id: allocateTarget.id, ...body }),
+          },
         },
-        body: { allocations },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, pm.allocateApiError));
@@ -338,6 +344,7 @@ export default function PaymentsPage() {
       return data;
     },
     onSuccess: (updated) => {
+      idempotency.clear("allocate");
       setAllocateTarget(null);
       setExtraAllocByInvoice({});
       setFeedbackError(null);
@@ -364,15 +371,20 @@ export default function PaymentsPage() {
       if (!reverseTarget) {
         throw new Error(pm.noPaymentSelectedError);
       }
+      const body = { reason: reverseReason.trim() };
       const { data, error } = await apiClient.POST("/api/v1/payments/{id}/reverse", {
         params: {
           path: { id: reverseTarget.id },
           header: {
-            "Idempotency-Key": generateSafeUuid(),
+            "Idempotency-Key": idempotency.getKey("reverse", {
+              id: reverseTarget.id,
+              approvalToken: approvalToken ?? null,
+              ...body,
+            }),
             ...(approvalToken ? { "x-approval-token": approvalToken } : {}),
           },
         },
-        body: { reason: reverseReason.trim() },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, pm.reverseApiError));
@@ -380,6 +392,7 @@ export default function PaymentsPage() {
       return data;
     },
     onSuccess: (reversed) => {
+      idempotency.clear("reverse");
       setReverseTarget(null);
       setReverseReason("");
       setReverseApprovalOpen(false);

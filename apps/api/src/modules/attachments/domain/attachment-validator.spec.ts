@@ -117,4 +117,25 @@ describe("attachment-validator", () => {
     expect(header).toContain("attachment; filename=");
     expect(header).toContain("filename*=UTF-8''");
   });
+
+  it("accepts >4KB Myanmar UTF-8 CSV probe when a 3-byte char straddles byte 4096, while rejecting invalid UTF-8", () => {
+    const myanmarChar = Buffer.from("က", "utf8"); // 3 bytes: E1 80 80
+    expect(myanmarChar.length).toBe(3);
+
+    const prefix = Buffer.from("sku,name\n", "utf8");
+    const padLen = 4095 - prefix.length;
+    const fullCsv = Buffer.concat([
+      prefix,
+      Buffer.alloc(padLen, 0x61), // 'a' -> byte 4095 is first byte of "က"
+      myanmarChar,
+      Buffer.from(",100\n", "utf8"),
+    ]);
+
+    const probe4096 = fullCsv.subarray(0, 4096);
+    expect(probe4096[4095]).toBe(0xe1);
+    expect(detectValidMagicBytes(probe4096, "text/csv")).toBe(true);
+
+    const invalidUtf8 = Buffer.concat([Buffer.from("sku,name\n", "utf8"), Buffer.from([0xff, 0xfe])]);
+    expect(detectValidMagicBytes(invalidUtf8, "text/csv")).toBe(false);
+  });
 });

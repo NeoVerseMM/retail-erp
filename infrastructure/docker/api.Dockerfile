@@ -15,7 +15,7 @@ COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
-RUN if grep -qE '^\s*model\s+' apps/api/prisma/schema.prisma; then pnpm --filter @retail-erp/api exec prisma generate; fi
+RUN pnpm --filter @retail-erp/api run prisma:generate
 RUN pnpm --filter @retail-erp/api... build
 RUN pnpm --filter @retail-erp/api --prod deploy /app/deployed
 

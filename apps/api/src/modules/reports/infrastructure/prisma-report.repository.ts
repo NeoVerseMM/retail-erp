@@ -75,6 +75,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
     readonly from: Date;
     readonly to: Date;
     readonly asOf: Date;
+    readonly timezone: string;
     readonly branchFilter: BranchScopeFilter;
   }): Promise<DashboardQueryData> {
     const tx = this.unitOfWork.getActiveTransaction();
@@ -270,7 +271,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       `,
       tx.$queryRaw<Array<{ day: string; sales_total: { toString(): string } }>>`
         SELECT
-          to_char("i"."issued_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
+          to_char("i"."issued_at" AT TIME ZONE ${input.timezone}, 'YYYY-MM-DD') AS "day",
           COALESCE(SUM("i"."grand_total"), 0) AS "sales_total"
         FROM "business"."invoices" "i"
         WHERE "i"."tenant_id" = ${input.tenantId}::uuid
@@ -284,7 +285,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       `,
       tx.$queryRaw<Array<{ day: string; returns_total: { toString(): string } }>>`
         SELECT
-          to_char("sr"."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
+          to_char("sr"."created_at" AT TIME ZONE ${input.timezone}, 'YYYY-MM-DD') AS "day",
           COALESCE(SUM("sr"."total_refund_amount"), 0) AS "returns_total"
         FROM "business"."sales_returns" "sr"
         WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
@@ -296,7 +297,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       `,
       tx.$queryRaw<Array<{ day: string; amount_total: { toString(): string } }>>`
         SELECT
-          to_char("p"."paid_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
+          to_char("p"."paid_at" AT TIME ZONE ${input.timezone}, 'YYYY-MM-DD') AS "day",
           COALESCE(SUM("p"."amount"), 0) AS "amount_total"
         FROM "business"."payments" "p"
         WHERE "p"."tenant_id" = ${input.tenantId}::uuid
@@ -309,7 +310,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       `,
       tx.$queryRaw<Array<{ day: string; amount_total: { toString(): string } }>>`
         SELECT
-          to_char("e"."incurred_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
+          to_char("e"."incurred_at" AT TIME ZONE ${input.timezone}, 'YYYY-MM-DD') AS "day",
           COALESCE(SUM("e"."amount"), 0) AS "amount_total"
         FROM "business"."expenses" "e"
         WHERE "e"."tenant_id" = ${input.tenantId}::uuid
@@ -338,7 +339,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
           "pr"."name_secondary" AS "name_secondary",
           "u"."name" AS "base_unit_name",
           COALESCE(SUM("ii"."base_quantity"), 0) AS "qty_sold",
-          COALESCE(SUM("ii"."line_total" - "ii"."discount_amount"), 0) AS "gross_amount"
+          COALESCE(SUM("ii"."line_total"), 0) AS "gross_amount"
         FROM "business"."invoice_items" "ii"
         JOIN "business"."invoices" "i"
           ON "i"."tenant_id" = "ii"."tenant_id" AND "i"."id" = "ii"."invoice_id"
@@ -364,7 +365,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         SELECT
           "sri"."product_id" AS "product_id",
           COALESCE(SUM("sri"."base_quantity"), 0) AS "qty_ret",
-          COALESCE(SUM("sri"."line_total" - "sri"."discount_refund_amount"), 0) AS "ret_amount"
+          COALESCE(SUM("sri"."line_total"), 0) AS "ret_amount"
         FROM "business"."sales_return_items" "sri"
         JOIN "business"."sales_returns" "sr"
           ON "sr"."tenant_id" = "sri"."tenant_id" AND "sr"."id" = "sri"."sales_return_id"
@@ -553,6 +554,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
     readonly tenantId: string;
     readonly from: Date;
     readonly to: Date;
+    readonly timezone: string;
     readonly branchFilter: BranchScopeFilter;
   }): Promise<SalesSummaryQueryData> {
     const tx = this.unitOfWork.getActiveTransaction();
@@ -703,7 +705,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       Array<{ day: string; sales_total: { toString(): string }; cnt: bigint }>
     >`
       SELECT
-        to_char("i"."issued_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
+        to_char("i"."issued_at" AT TIME ZONE ${input.timezone}, 'YYYY-MM-DD') AS "day",
         COALESCE(SUM("i"."grand_total"), 0) AS "sales_total",
         COUNT(*)::bigint AS "cnt"
       FROM "business"."invoices" "i"
@@ -721,7 +723,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       Array<{ day: string; returns_total: { toString(): string } }>
     >`
       SELECT
-        to_char("sr"."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "day",
+        to_char("sr"."created_at" AT TIME ZONE ${input.timezone}, 'YYYY-MM-DD') AS "day",
         COALESCE(SUM("sr"."total_refund_amount"), 0) AS "returns_total"
       FROM "business"."sales_returns" "sr"
       WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
@@ -746,7 +748,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
         "pr"."sku" AS "sku",
         "pr"."name" AS "name",
         COALESCE(SUM("ii"."base_quantity"), 0) AS "qty_sold",
-        COALESCE(SUM("ii"."line_total" - "ii"."discount_amount"), 0) AS "gross_amount"
+        COALESCE(SUM("ii"."line_total"), 0) AS "gross_amount"
       FROM "business"."invoice_items" "ii"
       JOIN "business"."invoices" "i"
         ON "i"."tenant_id" = "ii"."tenant_id"
@@ -773,7 +775,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       SELECT
         "sri"."product_id" AS "product_id",
         COALESCE(SUM("sri"."base_quantity"), 0) AS "qty_ret",
-        COALESCE(SUM("sri"."line_total" - "sri"."discount_refund_amount"), 0) AS "ret_amount"
+        COALESCE(SUM("sri"."line_total"), 0) AS "ret_amount"
       FROM "business"."sales_return_items" "sri"
       JOIN "business"."sales_returns" "sr"
         ON "sr"."tenant_id" = "sri"."tenant_id"
@@ -1254,6 +1256,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
     readonly categoryId?: string;
     readonly from: Date;
     readonly to: Date;
+    readonly timezone: string;
   }): Promise<ExpensesReportQueryData> {
     const tx = this.unitOfWork.getActiveTransaction();
     const currencyInfo = await this.getTenantCurrencyInfo(input.tenantId);
@@ -1338,7 +1341,7 @@ export class PrismaReportRepository implements ReportRepositoryPort {
       Array<{ month: string; cnt: bigint; total_amount: { toString(): string } }>
     >`
       SELECT
-        to_char("e"."incurred_at" AT TIME ZONE 'UTC', 'YYYY-MM') AS "month",
+        to_char("e"."incurred_at" AT TIME ZONE ${input.timezone}, 'YYYY-MM') AS "month",
         COUNT(*)::bigint AS "cnt",
         COALESCE(SUM("e"."amount"), 0) AS "total_amount"
       FROM "business"."expenses" "e"

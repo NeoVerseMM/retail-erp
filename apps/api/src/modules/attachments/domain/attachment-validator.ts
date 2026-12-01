@@ -163,6 +163,7 @@ export function buildTenantObjectKey(input: {
   readonly purpose: AttachmentPurposeValue;
   readonly attachmentId: string;
   readonly safeFilename: string;
+  readonly pending?: boolean;
 }): string {
   const folderMap: Record<AttachmentPurposeValue, string> = {
     EXPENSE: "expenses",
@@ -170,12 +171,14 @@ export function buildTenantObjectKey(input: {
     PRODUCT: "products",
     IMPORT: "imports",
   };
-  return posix.join(
+  const segments = [
     "tenants",
     input.tenantId,
+    ...(input.pending ? ["pending"] : []),
     folderMap[input.purpose],
     `${input.attachmentId}-${input.safeFilename}`,
-  );
+  ];
+  return posix.join(...segments);
 }
 
 export function detectValidMagicBytes(headBytes: Buffer, expectedMimeType: string): boolean {
@@ -237,7 +240,12 @@ export function detectValidMagicBytes(headBytes: Buffer, expectedMimeType: strin
       ) {
         return false;
       }
-      const decoded = headBytes.toString("utf8");
+      let decoded: string;
+      try {
+        decoded = new TextDecoder("utf-8", { fatal: true }).decode(headBytes, { stream: true });
+      } catch {
+        return false;
+      }
       if (decoded.includes("\ufffd")) {
         return false;
       }

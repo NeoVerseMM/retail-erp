@@ -7,6 +7,7 @@ export const MAX_ZIP_ENTRIES = 100;
 export const MAX_ZIP_INFLATED_BYTES = 25 * 1024 * 1024; // 25 MB inflated cap
 export const MAX_ZIP_COMPRESSION_RATIO = 100;
 export const MAX_IMPORT_ROWS = 5000;
+export const MAX_IMPORT_COLUMNS = 128;
 
 const FORMULA_INJECTION_PREFIX_PATTERN = /^[=+\-@\t\r]/;
 const DISALLOWED_EXCEL_EXTENSIONS = new Set([".xlsm", ".xlsb", ".xltm"]);
@@ -41,10 +42,6 @@ export function sanitizeTextCell(value: string): string {
     return `'${trimmed}`;
   }
   return trimmed;
-}
-
-export function normalizeRawCellValue(value: string): string {
-  return value.trim();
 }
 
 function safeFromCodePoint(codePoint: number): string {
@@ -471,6 +468,12 @@ function parseWorksheetXml(worksheetXml: string, sharedStrings: readonly string[
       const cellRef = parseXmlAttr(cellEl.attrs, "r");
       const colMatch = cellRef ? /^([A-Z]+)\d+$/i.exec(cellRef) : null;
       const colIdx = colMatch?.[1] ? colLettersToIndex(colMatch[1].toUpperCase()) : sequentialCol;
+      if (!Number.isSafeInteger(colIdx) || colIdx < 0 || colIdx >= MAX_IMPORT_COLUMNS) {
+        throw new ValidationDomainError(
+          `Spreadsheet column count exceeds the maximum limit of ${MAX_IMPORT_COLUMNS} columns.`,
+          "IMPORT_COLUMN_LIMIT_EXCEEDED",
+        );
+      }
       sequentialCol = colIdx + 1;
 
       const cellType = parseXmlAttr(cellEl.attrs, "t") ?? "n";
@@ -503,6 +506,12 @@ function parseWorksheetXml(worksheetXml: string, sharedStrings: readonly string[
 
     if (rowCells.some((cell) => cell.trim().length > 0)) {
       rawRows.push(rowCells);
+      if (rawRows.length > MAX_IMPORT_ROWS + 1) {
+        throw new ValidationDomainError(
+          `Import row count exceeds the maximum limit of ${MAX_IMPORT_ROWS} rows per batch.`,
+          "IMPORT_ROW_LIMIT_EXCEEDED",
+        );
+      }
     }
   }
 
@@ -547,6 +556,12 @@ function parseCsvText(csvBuffer: Buffer): string[][] {
       inQuotes = true;
     } else if (ch === ",") {
       currentRow.push(currentCell);
+      if (currentRow.length >= MAX_IMPORT_COLUMNS) {
+        throw new ValidationDomainError(
+          `Spreadsheet column count exceeds the maximum limit of ${MAX_IMPORT_COLUMNS} columns.`,
+          "IMPORT_COLUMN_LIMIT_EXCEEDED",
+        );
+      }
       currentCell = "";
     } else if (ch === "\r" || ch === "\n") {
       if (ch === "\r" && text[i + 1] === "\n") {
@@ -555,6 +570,12 @@ function parseCsvText(csvBuffer: Buffer): string[][] {
       currentRow.push(currentCell);
       if (currentRow.some((cell) => cell.trim().length > 0)) {
         rows.push(currentRow);
+        if (rows.length > MAX_IMPORT_ROWS + 1) {
+          throw new ValidationDomainError(
+            `Import row count exceeds the maximum limit of ${MAX_IMPORT_ROWS} rows per batch.`,
+            "IMPORT_ROW_LIMIT_EXCEEDED",
+          );
+        }
       }
       currentRow = [];
       currentCell = "";
@@ -574,6 +595,12 @@ function parseCsvText(csvBuffer: Buffer): string[][] {
     currentRow.push(currentCell);
     if (currentRow.some((cell) => cell.trim().length > 0)) {
       rows.push(currentRow);
+      if (rows.length > MAX_IMPORT_ROWS + 1) {
+        throw new ValidationDomainError(
+          `Import row count exceeds the maximum limit of ${MAX_IMPORT_ROWS} rows per batch.`,
+          "IMPORT_ROW_LIMIT_EXCEEDED",
+        );
+      }
     }
   }
 

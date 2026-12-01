@@ -221,17 +221,6 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
     return rows.map(mapNumberSequence);
   }
 
-  async findNumberSequenceById(tenantId: string, id: string): Promise<NumberSequenceRecord | null> {
-    const tx = this.unitOfWork.getActiveTransaction();
-    const row = await tx.numberSequence.findUnique({
-      where: { id },
-    });
-    if (!row || row.tenantId !== tenantId) {
-      return null;
-    }
-    return mapNumberSequence(row);
-  }
-
   async findNumberSequenceByIdForUpdate(
     tenantId: string,
     id: string,

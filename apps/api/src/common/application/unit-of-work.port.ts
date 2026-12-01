@@ -10,6 +10,11 @@ export interface TenantTransactionToken {
   readonly requestId: string;
 }
 
+export interface TenantTransactionOptions {
+  readonly timeoutMs?: number;
+  readonly maxWaitMs?: number;
+}
+
 /**
  * Application boundary port for executing multi-step business operations within
  * a single PostgreSQL interactive transaction bound to transaction-local RLS
@@ -19,6 +24,7 @@ export interface UnitOfWorkPort {
   runInTenantTransaction<T>(
     context: TenantContext,
     work: (txToken: TenantTransactionToken) => Promise<T>,
+    options?: TenantTransactionOptions,
   ): Promise<T>;
 }
 

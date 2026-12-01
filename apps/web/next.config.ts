@@ -1,16 +1,43 @@
 import type { NextConfig } from "next";
 
-function resolveApiOrigin(): string {
-  const raw = process.env["NEXT_PUBLIC_API_BASE_URL"] ?? "http://localhost:4000";
+function parseOrigin(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed || trimmed === "/") {
+    return null;
+  }
   try {
-    return new URL(raw).origin;
+    return new URL(trimmed).origin;
   } catch {
-    return "http://localhost:4000";
+    return null;
   }
 }
 
+function parseOriginList(raw: string | undefined): string[] {
+  if (!raw) {
+    return [];
+  }
+  const origins: string[] = [];
+  for (const part of raw.split(",")) {
+    const origin = parseOrigin(part);
+    if (origin && !origins.includes(origin)) {
+      origins.push(origin);
+    }
+  }
+  return origins;
+}
+
 const isProd = process.env["NODE_ENV"] === "production";
-const apiOrigin = resolveApiOrigin();
+const publicApiRaw = process.env["NEXT_PUBLIC_API_BASE_URL"];
+const isExplicitSameOrigin =
+  publicApiRaw !== undefined &&
+  (publicApiRaw.trim() === "" || publicApiRaw.trim() === "/" || publicApiRaw.trim() === "/api/v1");
+const apiOrigin = isExplicitSameOrigin
+  ? ""
+  : (parseOrigin(publicApiRaw) ?? "http://localhost:4000");
+const internalApiBaseUrl =
+  parseOrigin(process.env["INTERNAL_API_BASE_URL"]) ?? (apiOrigin || "http://localhost:4000");
+const storageOrigins = parseOriginList(process.env["NEXT_PUBLIC_STORAGE_ORIGIN"]);
+const storageSrcSuffix = storageOrigins.length > 0 ? ` ${storageOrigins.join(" ")}` : "";
 
 // Note on deployment topology: in production behind a reverse proxy or Next.js rewrite,
 // serve `/api/*` from the same origin as the web portal so `__Host-staff_rt` and
@@ -19,11 +46,11 @@ const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob:${storageSrcSuffix}`,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin}${isProd ? "" : " http://*:4000 https://*:4000 http://*:3000 https://*:3000 ws: wss:"}`,
+  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}${storageSrcSuffix}${isProd ? "" : " http://*:4000 https://*:4000 http://*:3000 https://*:3000 ws: wss:"}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -78,7 +105,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:4000/api/:path*",
+        destination: `${internalApiBaseUrl}/api/:path*`,
       },
     ];
   },

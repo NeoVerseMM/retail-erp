@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   UNIT_OF_WORK_PORT,
@@ -13,12 +14,18 @@ import {
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import {
+  isUserCurrentlyLocked,
+  STAFF_LOCKOUT_MINUTES,
+  STAFF_MAX_FAILED_ATTEMPTS,
+} from "../../../common/infrastructure/security/user-lockout.util.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   CASH_MANAGEMENT_REPOSITORY_PORT,
   type CashManagementRepositoryPort,
   type PinRosterMember,
   type PosTerminalAuthRecord,
+  type StaffAuthoritySnapshot,
 } from "../domain/cash-management.repository.js";
 
 const MAX_PIN_FAILED_ATTEMPTS = 5;
@@ -29,6 +36,60 @@ export interface VerifiedPinStaffResult {
   readonly membershipId: string;
   readonly email: string;
   readonly fullName: string;
+}
+
+export class InvalidPosPinDomainError extends UnauthorizedDomainError {
+  constructor(
+    readonly tenantId: string,
+    readonly membershipId: string,
+  ) {
+    super("Invalid staff POS PIN.", "INVALID_PIN");
+  }
+}
+
+function assertUnrestrictedBranchScope(principal: StaffTenantContext): void {
+  if (principal.allowedBranchIds) {
+    throw new ForbiddenDomainError(
+      "Staff POS PIN administration requires unrestricted tenant branch access.",
+      "BRANCH_SCOPE_RESTRICTED",
+    );
+  }
+}
+
+function assertAdminPosPinAuthority(
+  caller: StaffAuthoritySnapshot,
+  target: StaffAuthoritySnapshot,
+): void {
+  const callerIsOwner = caller.isOwner || caller.hasOwnerSystemRole;
+  const targetIsOwner = target.isOwner || target.hasOwnerSystemRole;
+
+  if (targetIsOwner && !callerIsOwner) {
+    throw new ForbiddenDomainError(
+      "Only a tenant owner may manage an owner's POS PIN.",
+      "OWNER_PRIVILEGE_REQUIRED",
+    );
+  }
+
+  if (callerIsOwner) {
+    return;
+  }
+
+  const callerPermissions = new Set(caller.permissionCodes);
+  for (const perm of target.permissionCodes) {
+    if (!callerPermissions.has(perm)) {
+      throw new ForbiddenDomainError(
+        `Target staff member holds permission "${perm}" exceeding your own privileges.`,
+        "PRIVILEGE_ESCALATION_FORBIDDEN",
+      );
+    }
+  }
+
+  if (compareDecimal(target.maxDiscountPercent, caller.maxDiscountPercent) > 0) {
+    throw new ForbiddenDomainError(
+      `Target staff member's discount ceiling (${target.maxDiscountPercent}%) exceeds your own (${caller.maxDiscountPercent}%).`,
+      "PRIVILEGE_ESCALATION_FORBIDDEN",
+    );
+  }
 }
 
 @Injectable()
@@ -185,13 +246,7 @@ export class PosAccessFacade {
 
     const valid = await this.passwordHasher.verifySecret(cred.pinHash, rawPin);
     if (!valid) {
-      await this.repo.recordPinFailedAttempt(
-        tenantId,
-        membershipId,
-        MAX_PIN_FAILED_ATTEMPTS,
-        PIN_LOCKOUT_MINUTES,
-      );
-      throw new UnauthorizedDomainError("Invalid staff POS PIN.", "INVALID_PIN");
+      throw new InvalidPosPinDomainError(tenantId, membershipId);
     }
 
     const member = await this.repo.findPlatformMembershipSnapshot(tenantId, membershipId);
@@ -206,6 +261,15 @@ export class PosAccessFacade {
       email: member.email,
       fullName: member.fullName,
     };
+  }
+
+  async recordPinFailedAttempt(tenantId: string, membershipId: string): Promise<void> {
+    await this.repo.recordPinFailedAttempt(
+      tenantId,
+      membershipId,
+      MAX_PIN_FAILED_ATTEMPTS,
+      PIN_LOCKOUT_MINUTES,
+    );
   }
 
   async setMyPosPin(
@@ -226,13 +290,31 @@ export class PosAccessFacade {
       throw new UnauthorizedDomainError("User account is inactive.", "INVALID_SESSION");
     }
 
+    if (isUserCurrentlyLocked(user.lockedUntil)) {
+      throw new AccountLockedDomainError(
+        "Account is temporarily locked due to repeated failed password attempts.",
+      );
+    }
+
     const validPassword = await this.passwordHasher.verifySecret(
       user.passwordHash,
       input.currentPassword,
     );
     if (!validPassword) {
+      const lockedNow = await this.repo.recordPlatformUserFailedAttempt(
+        principal.actorId,
+        STAFF_MAX_FAILED_ATTEMPTS,
+        STAFF_LOCKOUT_MINUTES,
+      );
+      if (lockedNow) {
+        throw new AccountLockedDomainError(
+          "Account has been locked for 15 minutes due to repeated failed attempts.",
+        );
+      }
       throw new UnauthorizedDomainError("Current password is incorrect.", "INVALID_PASSWORD");
     }
+
+    await this.repo.resetPlatformUserFailedAttempts(principal.actorId);
 
     const pinHash = await this.passwordHasher.hashSecret(input.pin);
     const now = new Date();
@@ -269,11 +351,32 @@ export class PosAccessFacade {
     });
   }
 
+  private async assertCallerMayManageTargetPinInCurrentTx(
+    principal: StaffTenantContext,
+    targetMembershipId: string,
+  ): Promise<void> {
+    const [caller, target] = await Promise.all([
+      this.repo.getStaffAuthority(principal.tenantId, principal.membershipId),
+      this.repo.getStaffAuthority(principal.tenantId, targetMembershipId),
+    ]);
+    if (!caller) {
+      throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
+    }
+    if (!target) {
+      throw new NotFoundDomainError(
+        `Staff membership "${targetMembershipId}" not found.`,
+        "MEMBERSHIP_NOT_FOUND",
+      );
+    }
+    assertAdminPosPinAuthority(caller, target);
+  }
+
   async adminSetStaffPosPin(
     principal: StaffTenantContext,
     targetMembershipId: string,
     pin: string,
   ): Promise<{ readonly membershipId: string; readonly pinSetAt: string }> {
+    assertUnrestrictedBranchScope(principal);
     this.passwordHasher.validatePosPinFormat(pin);
 
     const member = await this.repo.findPlatformMembershipSnapshot(
@@ -291,6 +394,8 @@ export class PosAccessFacade {
     const now = new Date();
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      await this.assertCallerMayManageTargetPinInCurrentTx(principal, targetMembershipId);
+
       const saved = await this.repo.upsertCredential({
         id: uuidv7(),
         tenantId: principal.tenantId,
@@ -327,6 +432,8 @@ export class PosAccessFacade {
     principal: StaffTenantContext,
     targetMembershipId: string,
   ): Promise<void> {
+    assertUnrestrictedBranchScope(principal);
+
     const member = await this.repo.findPlatformMembershipSnapshot(
       principal.tenantId,
       targetMembershipId,
@@ -339,6 +446,8 @@ export class PosAccessFacade {
     }
 
     await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      await this.assertCallerMayManageTargetPinInCurrentTx(principal, targetMembershipId);
+
       const existing = await this.repo.lockCredentialByMembershipId(
         principal.tenantId,
         targetMembershipId,

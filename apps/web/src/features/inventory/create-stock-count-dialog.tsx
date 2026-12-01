@@ -1,7 +1,6 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { generateSafeUuid } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { useToast } from "@/providers/toast-provider";
 
 type BranchRow = components["schemas"]["BranchItemDto"];
@@ -55,6 +55,7 @@ export function CreateStockCountDialog({
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   const effectiveBranchId = branchId || defaultBranchId || branches[0]?.id || "";
   const effectiveSelectedProducts = spotSelectionTouched ? spotProductIds : preselectedProductIds;
@@ -109,23 +110,24 @@ export function CreateStockCountDialog({
         throw new Error(dlg.selectSpotSkuError);
       }
 
+      const body = {
+        branchId: effectiveBranchId,
+        countType,
+        isBlind,
+        ...(countType === "CATEGORY" ? { categoryId } : {}),
+        ...(countType === "SPOT" ? { productIds: [...effectiveSelectedProducts] } : {}),
+        ...(countType === "CYCLE" && effectiveSelectedProducts.length > 0
+          ? { productIds: [...effectiveSelectedProducts] }
+          : {}),
+        cycleLimit: Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 50,
+        ...(title.trim() ? { title: title.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/stock-counts", {
         params: {
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("create-stock-count", body) },
         },
-        body: {
-          branchId: effectiveBranchId,
-          countType,
-          isBlind,
-          ...(countType === "CATEGORY" ? { categoryId } : {}),
-          ...(countType === "SPOT" ? { productIds: [...effectiveSelectedProducts] } : {}),
-          ...(countType === "CYCLE" && effectiveSelectedProducts.length > 0
-            ? { productIds: [...effectiveSelectedProducts] }
-            : {}),
-          cycleLimit: Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 50,
-          ...(title.trim() ? { title: title.trim() } : {}),
-          ...(notes.trim() ? { notes: notes.trim() } : {}),
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, dlg.createError));
@@ -133,6 +135,7 @@ export function CreateStockCountDialog({
       return data;
     },
     onSuccess: (created) => {
+      idempotency.clear("create-stock-count");
       setSpotSelectionTouched(false);
       setSpotProductIds(preselectedProductIds);
       setErrorMessage(null);

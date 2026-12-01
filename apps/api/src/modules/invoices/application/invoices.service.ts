@@ -786,6 +786,16 @@ export class InvoicesService {
                 : null,
           });
 
+          const cashierSessionId =
+            tenders.length > 0
+              ? (
+                  await this.cashFacade.resolveCashContextInCurrentTx(principal, draft.branchId, {
+                    mustBeInDrawer: false,
+                    occurredAt: now,
+                  })
+                ).cashierSessionId
+              : null;
+
           const invoiceNumber = await this.numberSequencePort.nextSequenceNumber(
             principal.tenantId,
             "INVOICE",
@@ -797,16 +807,8 @@ export class InvoicesService {
             invoiceNumber,
             issuedAt: now,
             finalizedAt: now,
+            cashierSessionId,
           });
-
-          const cashierSessionId =
-            tenders.length > 0
-              ? (
-                  await this.cashFacade.resolveCashContextInCurrentTx(principal, draft.branchId, {
-                    mustBeInDrawer: false,
-                  })
-                ).cashierSessionId
-              : null;
 
           await this.paymentsFacade.recordSplitPaymentsForInvoiceInCurrentTx({
             principal,
@@ -1094,10 +1096,11 @@ export class InvoicesService {
         payload: input,
         successStatusCode: 201,
         work: async () => {
+          const now = new Date();
           await this.cashFacade.assertBusinessDateOpenInCurrentTx(
             principal.tenantId,
             targetBranchId,
-            new Date(),
+            now,
           );
           const snapshot = await this.invoiceRepo.lockInvoiceForReturn(
             principal.tenantId,
@@ -1186,7 +1189,11 @@ export class InvoicesService {
                   await this.cashFacade.resolveCashContextInCurrentTx(
                     principal,
                     snapshot.branchId,
-                    { mustBeInDrawer: true },
+                    {
+                      mustBeInDrawer: true,
+                      occurredAt: now,
+                      requireCurrentBusinessDate: true,
+                    },
                   )
                 ).cashierSessionId
               : null;

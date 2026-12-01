@@ -7,6 +7,7 @@ import helmet from "helmet";
 import { parseTrustProxyHops } from "./common/infrastructure/config/env.validation.js";
 import { MetricsRegistryService } from "./common/infrastructure/observability/metrics-registry.service.js";
 import { HttpExceptionFilter } from "./common/presentation/filters/http-exception.filter.js";
+import { APPROVAL_TOKEN_HEADER } from "./common/presentation/guards/permission.guard.js";
 import type { RequestWithContext } from "./common/presentation/http-request.types.js";
 import { RequestIdMiddleware } from "./common/presentation/middleware/request-id.middleware.js";
 import { validationExceptionFactory } from "./common/presentation/pipes/validation-exception.factory.js";
@@ -125,6 +126,7 @@ export function configureApp(app: INestApplication): void {
       REQUEST_ID_HEADER,
       "x-csrf-token",
       "idempotency-key",
+      APPROVAL_TOKEN_HEADER,
     ],
   });
 

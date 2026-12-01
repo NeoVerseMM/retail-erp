@@ -27,14 +27,22 @@ export class CashManagementFacade {
   /**
    * Resolves the caller's active OPEN cashier session in `branchId` inside the active
    * transaction. For `POS_PIN` sessions or `mustBeInDrawer: true` operations (e.g.
-   * physical cash refunds), an open session is mandatory (`409 CASHIER_SESSION_REQUIRED`).
+   * POS counter sales and physical cash refunds), an open session is mandatory
+   * (`409 CASHIER_SESSION_REQUIRED`). When `requireCurrentBusinessDate: true` is also
+   * set with `occurredAt`, an open session from an earlier business date is rejected
+   * (`409 CASHIER_SESSION_STALE_DATE`) so cashiers close prior-day shifts before selling.
    * For password-authenticated backoffice operations with `mustBeInDrawer: false`,
    * returns `{ cashierSessionId: null }` when no session is open ("off-drawer").
    */
   async resolveCashContextInCurrentTx(
     principal: StaffTenantContext,
     branchId: string,
-    options: { readonly mustBeInDrawer: boolean; readonly occurredAt?: Date },
+    options: {
+      readonly mustBeInDrawer: boolean;
+      readonly occurredAt?: Date;
+      readonly requireCurrentBusinessDate?: boolean;
+      readonly requiredMessage?: string;
+    },
   ): Promise<{ readonly cashierSessionId: string | null }> {
     const openSession = await this.repo.findOpenSessionForUserInBranch(
       principal.tenantId,
@@ -46,19 +54,11 @@ export class CashManagementFacade {
     if (!openSession) {
       if (principal.sessionKind === "POS_PIN" || options.mustBeInDrawer) {
         throw new ConflictDomainError(
-          "An open cashier session is required for this cash operation.",
+          options.requiredMessage ?? "An open cashier session is required for this cash operation.",
           "CASHIER_SESSION_REQUIRED",
         );
       }
       return { cashierSessionId: null };
-    }
-
-    if (options.occurredAt && principal.sessionKind !== "POS_PIN" && !options.mustBeInDrawer) {
-      const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
-      const occurredDate = toBusinessDate(options.occurredAt, calendar.timezone);
-      if (occurredDate !== openSession.businessDate) {
-        return { cashierSessionId: null };
-      }
     }
 
     if (
@@ -70,6 +70,25 @@ export class CashManagementFacade {
         "Active cashier session is bound to a different cash drawer than this terminal.",
         "CASHIER_SESSION_DRAWER_MISMATCH",
       );
+    }
+
+    if (options.occurredAt) {
+      if (options.requireCurrentBusinessDate) {
+        const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
+        const occurredDate = toBusinessDate(options.occurredAt, calendar.timezone);
+        if (openSession.businessDate !== occurredDate) {
+          throw new ConflictDomainError(
+            `Open cash drawer session "${openSession.sessionNumber}" is from ${openSession.businessDate}, not today (${occurredDate}). Close the previous session and open a cash drawer session for today before completing POS sales.`,
+            "CASHIER_SESSION_STALE_DATE",
+          );
+        }
+      } else if (principal.sessionKind !== "POS_PIN" && !options.mustBeInDrawer) {
+        const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
+        const occurredDate = toBusinessDate(options.occurredAt, calendar.timezone);
+        if (occurredDate !== openSession.businessDate) {
+          return { cashierSessionId: null };
+        }
+      }
     }
 
     return { cashierSessionId: openSession.id };

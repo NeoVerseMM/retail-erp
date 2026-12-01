@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildSupplierStatement } from "./supplier-statement.calculator.js";
+import { ValidationDomainError } from "../../../common/domain/domain-error.js";
+import {
+  buildSupplierStatement,
+  parseStatementDateBounds,
+} from "./supplier-statement.calculator.js";
 
 describe("buildSupplierStatement", () => {
   it("calculates chronological opening, running, and closing AP balances without double-counting invoiced POs", () => {
@@ -94,5 +98,21 @@ describe("buildSupplierStatement", () => {
     expect(statement.totalCredits).toBe("75000.00");
     expect(statement.closingBalance).toBe("35000.00");
     expect(statement.entries).toHaveLength(3);
+  });
+
+  it("rejects invalid calendar dates and resolves tenant timezone bounds strictly", () => {
+    expect(() => parseStatementDateBounds("2026-02-30", "2026-03-01")).toThrow(
+      ValidationDomainError,
+    );
+    expect(() => parseStatementDateBounds("2026-01-01", "2026-99-99")).toThrow(
+      ValidationDomainError,
+    );
+    expect(() => parseStatementDateBounds("2026-11-10", "2026-11-01")).toThrow(
+      ValidationDomainError,
+    );
+
+    const bounds = parseStatementDateBounds("2026-11-01", "2026-11-30", "Asia/Yangon");
+    expect(bounds.from?.toISOString()).toBe("2026-10-31T17:30:00.000Z");
+    expect(bounds.to?.toISOString()).toBe("2026-11-30T17:29:59.999Z");
   });
 });

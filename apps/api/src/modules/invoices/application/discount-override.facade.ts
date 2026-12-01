@@ -13,7 +13,10 @@ import {
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
-import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
+import {
+  InvalidPosPinDomainError,
+  PosAccessFacade,
+} from "../../cash-management/application/pos-access.facade.js";
 import {
   type ComputedCartResult,
   type InvoiceDiscountInput,
@@ -295,6 +298,12 @@ export class DiscountOverrideFacade {
       approvedDiscountTotal: computed.effectiveDiscountAmount,
       cartPayloadHash: computed.cartPayloadHash,
     };
+  }
+
+  async recordPinFailureAfterTxIfNeeded(error: unknown): Promise<void> {
+    if (error instanceof InvalidPosPinDomainError) {
+      await this.posAccessFacade.recordPinFailedAttempt(error.tenantId, error.membershipId);
+    }
   }
 
   async lockAndVerifyOverrideForCheckoutInCurrentTx(input: {

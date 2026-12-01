@@ -339,6 +339,29 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
     multiShopTenantAToken = multiLogin.body.accessToken as string;
 
     // Units in Tenant A
+    const drawerA1Id = (
+      await request(app.getHttpServer())
+        .post("/api/v1/cash/drawers")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({
+          branchId: branchA1Id,
+          code: "M7-MAIN",
+          name: "Milestone 7 Counter Drawer",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", uuidv7())
+      .send({
+        branchId: branchA1Id,
+        cashDrawerId: drawerA1Id,
+        openingFloatAmount: "50000",
+      })
+      .expect(201);
+
     const unitsA = (
       await request(app.getHttpServer())
         .get("/api/v1/units")

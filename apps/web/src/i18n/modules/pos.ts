@@ -122,6 +122,42 @@ export const posEn = {
   scannerScanCountBadge: "{count} added",
   scannerIdlePrompt: "Ready to scan — point camera at a barcode or enter a code below.",
   scannerDoneButton: "Done",
+  drawerClosedAlertTitle: "Cash drawer is closed for today",
+  drawerClosedAlertDesc:
+    "Open a cash drawer session for today ({todayDate}) before selling at POS. Sales cannot be completed while the drawer is closed.",
+  drawerPendingHandoverAlertTitle: "Cash drawer handover pending for today",
+  drawerPendingHandoverAlertDesc:
+    "Accept the handover from {cashierName} ({sessionNumber}) and open your cash drawer session for today ({todayDate}) before completing POS sales.",
+  drawerStaleDateAlertTitle: "Open cash drawer is from a previous day ({sessionDate})",
+  drawerStaleDateAlertDesc:
+    "Close shift {sessionNumber} and open a new cash drawer session for today ({todayDate}) before completing POS sales.",
+  drawerOccupiedAlertTitle: "Cash drawer is open under another staff member",
+  drawerOccupiedAlertDesc:
+    "{cashierName} holds the open session ({sessionNumber}). Ask them to Close / Handover before you can complete POS sales.",
+  drawerNoneConfiguredAlertTitle: "No cash drawer configured for this branch",
+  drawerNoneConfiguredAlertDesc:
+    "Create a cash drawer in Cash Drawer & Sessions before completing POS sales.",
+  openDrawerForTodayButton: "Open Drawer for Today",
+  closePreviousShiftButton: "Close Previous Shift",
+  setupCashDrawerButton: "Set Up Cash Drawer",
+  drawerClosedCheckoutBlockedToast:
+    "Cash drawer is closed. Open a cash drawer session for today before selling.",
+  drawerStaleCheckoutBlockedToast:
+    "Your open drawer session is from {sessionDate}. Close it and open a drawer for today ({todayDate}) before selling.",
+  outOfStockBlockedToast:
+    "Out of stock — {sku} ({name}) has 0 {unit} on hand and cannot be sold at POS.",
+  scannerOutOfStockTitle: "Out of stock: {sku} — {name}",
+  scannerOutOfStockDesc:
+    "On-hand stock is 0 {unit}. Receive stock via Purchase Order / GRN or Stock Adjustment before selling.",
+  cartLineOutOfStockCue: "Out of stock (0 {unit} on hand) — remove to sell",
+  cartLineInsufficientStockCue: "Only {available} {unit} on hand (need {requested})",
+  cartStockBlockedSummary:
+    "Cannot complete sale: {count} item(s) have 0 or insufficient stock on hand.",
+  selectOptionOutOfStockTag: "Out of stock",
+  stockLimitReachedToast: "Maximum available stock reached for {sku} ({available} {unit} on hand).",
+  stockLoadErrorTitle: "Unable to load branch stock",
+  stockLoadErrorDesc: "Stock availability could not be verified. Retry loading branch stock before completing sales.",
+  stockLoadRetryButton: "Retry",
 } as const;
 
 export type PosMessages = Messages<typeof posEn>;
@@ -244,4 +280,37 @@ export const posMy: PosMessages = {
   scannerScanCountBadge: "{count} ခု ထည့်ပြီး",
   scannerIdlePrompt: "ဖတ်ရန် အသင့်ဖြစ်ပါပြီ — ကင်မရာကို ဘားကုဒ်သို့ ချိန်ပါ သို့မဟုတ် အောက်တွင် ကုဒ်ရိုက်ထည့်ပါ။",
   scannerDoneButton: "ပြီးပြီ",
+  drawerClosedAlertTitle: "ယနေ့အတွက် ငွေသေတ္တာ ပိတ်ထားပါသည်",
+  drawerClosedAlertDesc:
+    "POS အရောင်းမပြုလုပ်မီ ယနေ့ ({todayDate}) အတွက် ငွေသေတ္တာအဆိုင်း ဖွင့်လှစ်ပါ။ ငွေသေတ္တာပိတ်ထားစဉ် အရောင်းပြီးမြောက်နိုင်မည် မဟုတ်ပါ။",
+  drawerPendingHandoverAlertTitle: "ငွေသေတ္တာ လွှဲပြောင်းလက်ခံရန် ကျန်ရှိနေပါသည်",
+  drawerPendingHandoverAlertDesc:
+    "POS အရောင်းမပြုလုပ်မီ {cashierName} ({sessionNumber}) ထံမှ လွှဲပြောင်းမှုကို လက်ခံ၍ ယနေ့ ({todayDate}) ငွေသေတ္တာအဆိုင်း ဖွင့်လှစ်ပါ။",
+  drawerStaleDateAlertTitle: "ဖွင့်ထားသော ငွေသေတ္တာအဆိုင်းသည် ယခင်နေ့ ({sessionDate}) မှ ဖြစ်နေပါသည်",
+  drawerStaleDateAlertDesc:
+    "POS အရောင်းမပြုလုပ်မီ ယခင်အဆိုင်း {sessionNumber} ကို ပိတ်သိမ်းပြီး ယနေ့ ({todayDate}) အတွက် ငွေသေတ္တာအဆိုင်းအသစ် ဖွင့်လှစ်ပါ။",
+  drawerOccupiedAlertTitle: "ငွေသေတ္တာကို အခြားဝန်ထမ်းမှ ဖွင့်ထားပါသည်",
+  drawerOccupiedAlertDesc:
+    "{cashierName} မှ အဆိုင်း ({sessionNumber}) ဖွင့်ထားပါသည်။ POS အရောင်းပြုလုပ်နိုင်ရန် ၎င်းတို့အား အဆိုင်းပိတ် / လွှဲပြောင်းပေးရန် ပြောပါ။",
+  drawerNoneConfiguredAlertTitle: "ဤဆိုင်ခွဲအတွက် ငွေသေတ္တာ မသတ်မှတ်ရသေးပါ",
+  drawerNoneConfiguredAlertDesc: "POS အရောင်းမပြုလုပ်မီ ငွေသေတ္တာနှင့် အဆိုင်းများ စာမျက်နှာတွင် ငွေသေတ္တာတစ်ခု သတ်မှတ်ပါ။",
+  openDrawerForTodayButton: "ယနေ့အတွက် ငွေသေတ္တာ ဖွင့်မည်",
+  closePreviousShiftButton: "ယခင်အဆိုင်း ပိတ်မည်",
+  setupCashDrawerButton: "ငွေသေတ္တာ သတ်မှတ်မည်",
+  drawerClosedCheckoutBlockedToast: "ငွေသေတ္တာ ပိတ်ထားပါသည်။ အရောင်းမပြုလုပ်မီ ယနေ့အတွက် ငွေသေတ္တာအဆိုင်း ဖွင့်လှစ်ပါ။",
+  drawerStaleCheckoutBlockedToast:
+    "ဖွင့်ထားသော ငွေသေတ္တာအဆိုင်းသည် {sessionDate} မှ ဖြစ်နေပါသည်။ ပိတ်သိမ်းပြီး ယနေ့ ({todayDate}) အတွက် အသစ်ဖွင့်လှစ်ပါ။",
+  outOfStockBlockedToast:
+    "လက်ကျန်ပြတ်နေပါသည် — {sku} ({name}) သည် လက်ကျန် 0 {unit} ဖြစ်နေသောကြောင့် POS တွင် မရောင်းချနိုင်ပါ။",
+  scannerOutOfStockTitle: "လက်ကျန်ပြတ်နေပါသည် - {sku} — {name}",
+  scannerOutOfStockDesc:
+    "လက်ကျန် 0 {unit} ဖြစ်နေပါသည်။ မရောင်းချမီ အဝယ်/ပစ္စည်းလက်ခံ (GRN) သို့မဟုတ် စတော့ညှိနှိုင်းမှုဖြင့် စတော့ဖြည့်သွင်းပါ။",
+  cartLineOutOfStockCue: "လက်ကျန်ပြတ် (0 {unit}) — ရောင်းရန် ဖယ်ရှားပါ",
+  cartLineInsufficientStockCue: "လက်ကျန် {available} {unit} သာရှိသည် ({requested} လိုအပ်)",
+  cartStockBlockedSummary: "အရောင်းမပြီးမြောက်နိုင်ပါ - ပစ္စည်း {count} မျိုး လက်ကျန် 0 သို့မဟုတ် မလုံလောက်ပါ။",
+  selectOptionOutOfStockTag: "လက်ကျန်ပြတ်",
+  stockLimitReachedToast: "{sku} အတွက် ရရှိနိုင်သော အများဆုံးလက်ကျန် ({available} {unit}) ပြည့်သွားပါပြီ။",
+  stockLoadErrorTitle: "ဆိုင်ခွဲ လက်ကျန်စာရင်း ရယူ၍မရပါ",
+  stockLoadErrorDesc: "လက်ကျန်အရေအတွက်ကို အတည်ပြု၍မရပါ။ အရောင်းမပြီးမြောက်မီ ထပ်မံကြိုးစားကြည့်ပါ။",
+  stockLoadRetryButton: "ထပ်မံကြိုးစားမည်",
 };

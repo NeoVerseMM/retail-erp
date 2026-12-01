@@ -35,6 +35,8 @@ export interface StoragePort {
 
   readObjectBuffer(objectKey: string, maxBytes: number): Promise<Buffer>;
 
+  promoteObject(sourceKey: string, destinationKey: string): Promise<void>;
+
   createSignedDownloadUrl(input: {
     readonly attachmentId: string;
     readonly objectKey: string;

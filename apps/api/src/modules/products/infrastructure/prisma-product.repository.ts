@@ -362,19 +362,30 @@ export class PrismaProductRepository implements ProductRepositoryPort {
 
   async hasStockOrPurchaseHistory(productId: string): Promise<boolean> {
     const tx = this.unitOfWork.getActiveTransaction();
-    const movement = await tx.inventoryMovement.findFirst({
-      where: { productId },
-      select: { id: true },
-    });
-    if (movement) {
+    if (await tx.inventoryMovement.findFirst({ where: { productId }, select: { id: true } })) {
       return true;
     }
-
-    const purchaseItem = await tx.purchaseItem.findFirst({
-      where: { productId },
-      select: { id: true },
-    });
-    return purchaseItem !== null;
+    if (await tx.purchaseItem.findFirst({ where: { productId }, select: { id: true } })) {
+      return true;
+    }
+    if (await tx.saleItem.findFirst({ where: { productId }, select: { id: true } })) {
+      return true;
+    }
+    if (await tx.invoiceItem.findFirst({ where: { productId }, select: { id: true } })) {
+      return true;
+    }
+    if (await tx.stockAdjustment.findFirst({ where: { productId }, select: { id: true } })) {
+      return true;
+    }
+    if (await tx.stockCountLine.findFirst({ where: { productId }, select: { id: true } })) {
+      return true;
+    }
+    if (
+      await tx.productUnitConversion.findFirst({ where: { productId }, select: { id: true } })
+    ) {
+      return true;
+    }
+    return false;
   }
 
   async create(

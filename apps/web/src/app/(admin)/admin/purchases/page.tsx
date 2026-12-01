@@ -61,6 +61,7 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
   formatConversionFactorDisplay,
@@ -118,6 +119,7 @@ export default function PurchasesPage() {
   const [selectedPurchaseId, setSelectedPurchaseId] = useState<string | null>(null);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
   const [selectedSupplierPaymentId, setSelectedSupplierPaymentId] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
   const [poDrawerOpen, setPoDrawerOpen] = useState(false);
   const [supplierDrawerOpen, setSupplierDrawerOpen] = useState(false);
   const [paymentDrawerOpen, setPaymentDrawerOpen] = useState(false);
@@ -473,15 +475,16 @@ export default function PurchasesPage() {
           (entry): entry is { purchaseItemId: string; quantityToReceive: string } => entry !== null,
         );
 
+      const body = {
+        ...(itemsToReceive.length > 0 ? { items: itemsToReceive } : {}),
+        ...(receiveNotes.trim() ? { notes: receiveNotes.trim() } : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/receive", {
         params: {
           path: { id: detail.id },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("receive", { id: detail.id, ...body }) },
         },
-        body: {
-          ...(itemsToReceive.length > 0 ? { items: itemsToReceive } : {}),
-          ...(receiveNotes.trim() ? { notes: receiveNotes.trim() } : {}),
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, m.errors.receiveGoods));
@@ -489,6 +492,7 @@ export default function PurchasesPage() {
       return data;
     },
     onSuccess: (updated) => {
+      idempotency.clear("receive");
       setReceiveInputs({});
       setReceiveNotes("");
       setFeedbackError(null);
@@ -543,17 +547,18 @@ export default function PurchasesPage() {
       if (!detail || !payAmount.trim()) {
         throw new Error(m.errors.enterPaymentAmount);
       }
+      const body = {
+        paymentMethod: payMethod,
+        amount: payAmount.trim(),
+        referenceNo: payRef.trim() || null,
+        supplierInvoiceId: paySupplierInvoiceId || null,
+      };
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/payments", {
         params: {
           path: { id: detail.id },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("payment", { id: detail.id, ...body }) },
         },
-        body: {
-          paymentMethod: payMethod,
-          amount: payAmount.trim(),
-          referenceNo: payRef.trim() || null,
-          supplierInvoiceId: paySupplierInvoiceId || null,
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, m.errors.recordSupplierPayment));
@@ -561,6 +566,7 @@ export default function PurchasesPage() {
       return data;
     },
     onSuccess: (updated) => {
+      idempotency.clear("payment");
       setPayAmount("");
       setPayRef("");
       setPaySupplierInvoiceId("");
@@ -628,19 +634,20 @@ export default function PurchasesPage() {
       ) {
         throw new Error(m.errors.invalidCreditTermDays);
       }
+      const body = {
+        goodsReceiptId: sinvGrnId || null,
+        supplierReferenceNo: sinvRefNo.trim() || null,
+        ...(parsedCreditDays !== undefined ? { creditTermDays: parsedCreditDays } : {}),
+        subtotal: sinvSubtotal.trim(),
+        discountAmount: sinvDiscount.trim() || "0.00",
+        taxTotal: sinvTax.trim() || "0.00",
+      };
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/invoices", {
         params: {
           path: { id: detail.id },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("invoice", { id: detail.id, ...body }) },
         },
-        body: {
-          goodsReceiptId: sinvGrnId || null,
-          supplierReferenceNo: sinvRefNo.trim() || null,
-          ...(parsedCreditDays !== undefined ? { creditTermDays: parsedCreditDays } : {}),
-          subtotal: sinvSubtotal.trim(),
-          discountAmount: sinvDiscount.trim() || "0.00",
-          taxTotal: sinvTax.trim() || "0.00",
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, m.errors.createSupplierInvoice));
@@ -648,6 +655,7 @@ export default function PurchasesPage() {
       return data;
     },
     onSuccess: (created) => {
+      idempotency.clear("invoice");
       setSinvGrnId("");
       setSinvRefNo("");
       setSinvCreditTermDays("");
@@ -731,16 +739,17 @@ export default function PurchasesPage() {
         throw new Error(m.errors.enterReturnQty);
       }
 
+      const body = {
+        supplierInvoiceId: returnInvoiceId || null,
+        reason: returnReason.trim(),
+        items,
+      };
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/returns", {
         params: {
           path: { id: detail.id },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: { "Idempotency-Key": idempotency.getKey("return", { id: detail.id, ...body }) },
         },
-        body: {
-          supplierInvoiceId: returnInvoiceId || null,
-          reason: returnReason.trim(),
-          items,
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, m.errors.createPurchaseReturn));
@@ -748,6 +757,7 @@ export default function PurchasesPage() {
       return data;
     },
     onSuccess: (created) => {
+      idempotency.clear("return");
       setReturnReason("");
       setReturnInvoiceId("");
       setReturnInputs({});

@@ -56,6 +56,7 @@ class RemoteAuthRepository implements AuthRepository {
 
   @override
   Future<void> logout() async {
+    _apiClient.invalidateAuth();
     final tokens = await _tokenStorage.readTokens();
     try {
       if (tokens?.refreshToken != null) {

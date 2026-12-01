@@ -253,6 +253,7 @@ export interface ReportRepositoryPort {
     readonly from: Date;
     readonly to: Date;
     readonly asOf: Date;
+    readonly timezone: string;
     readonly branchFilter: BranchScopeFilter;
   }): Promise<DashboardQueryData>;
 
@@ -260,6 +261,7 @@ export interface ReportRepositoryPort {
     readonly tenantId: string;
     readonly from: Date;
     readonly to: Date;
+    readonly timezone: string;
     readonly branchFilter: BranchScopeFilter;
   }): Promise<SalesSummaryQueryData>;
 
@@ -306,6 +308,7 @@ export interface ReportRepositoryPort {
     readonly categoryId?: string;
     readonly from: Date;
     readonly to: Date;
+    readonly timezone: string;
   }): Promise<ExpensesReportQueryData>;
 
   getLoyaltyReportData(input: {

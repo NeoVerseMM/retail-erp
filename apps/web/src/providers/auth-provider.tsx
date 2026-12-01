@@ -3,7 +3,12 @@
 import type { components } from "@retail-erp/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { apiClient, extractApiErrorMessage, setInMemoryAccessToken } from "@/lib/api";
+import {
+  apiClient,
+  extractApiErrorMessage,
+  registerAuthRefreshHandlers,
+  setInMemoryAccessToken,
+} from "@/lib/api";
 import { invalidateBootstrapSession, runDeduplicatedBootstrapRefresh } from "./auth-bootstrap";
 import {
   applyTenantProfileToSession,
@@ -93,6 +98,20 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    return registerAuthRefreshHandlers({
+      onSessionRefreshed: (nextSession) => {
+        setSession(nextSession);
+      },
+      onSessionExpired: () => {
+        setInMemoryAccessToken(null);
+        setSession(null);
+        setIsLoading(false);
+        queryClient.clear();
+      },
+    });
+  }, [queryClient]);
 
   const applyRotatedSession = useCallback(
     (nextSession: AuthSession): void => {

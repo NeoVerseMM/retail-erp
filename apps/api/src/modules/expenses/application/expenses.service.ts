@@ -16,6 +16,10 @@ import {
 } from "../../../common/application/number-sequence.port.js";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
+  TENANT_CALENDAR_PORT,
+  type TenantCalendarPort,
+} from "../../../common/application/tenant-calendar.port.js";
+import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
@@ -140,6 +144,7 @@ export class ExpensesService {
     @Inject(EXPENSE_REPOSITORY_PORT) private readonly expenseRepo: ExpenseRepositoryPort,
     @Inject(IDEMPOTENCY_PORT) private readonly idempotency: IdempotencyPort,
     @Inject(NUMBER_SEQUENCE_PORT) private readonly numberSequences: NumberSequencePort,
+    @Inject(TENANT_CALENDAR_PORT) private readonly calendarPort: TenantCalendarPort,
     private readonly attachmentsFacade: AttachmentsFacade,
     private readonly auditLogs: AuditLogsFacade,
     private readonly cashFacade: CashManagementFacade,
@@ -312,11 +317,15 @@ export class ExpensesService {
   ): Promise<{ readonly data: readonly SerializedExpense[]; readonly meta: PaginationMeta }> {
     assertExpenseReadPermission(principal);
     const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const { timezone } =
+      input.fromDate || input.toDate
+        ? await this.calendarPort.getTenantCalendar(principal.tenantId)
+        : { timezone: "UTC" };
     const parsedFrom = input.fromDate
-      ? parseStrictExpenseCalendarDate(input.fromDate, "start", "fromDate")
+      ? parseStrictExpenseCalendarDate(input.fromDate, "start", "fromDate", timezone)
       : undefined;
     const parsedTo = input.toDate
-      ? parseStrictExpenseCalendarDate(input.toDate, "end", "toDate")
+      ? parseStrictExpenseCalendarDate(input.toDate, "end", "toDate", timezone)
       : undefined;
     if (parsedFrom && parsedTo && parsedFrom.getTime() > parsedTo.getTime()) {
       throw new ValidationDomainError("fromDate cannot be after toDate.", "INVALID_DATE_RANGE");

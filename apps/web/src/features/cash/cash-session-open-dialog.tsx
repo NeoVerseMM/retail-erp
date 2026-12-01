@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { compareDecimal, generateSafeUuid } from "@retail-erp/shared-utils";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Banknote } from "lucide-react";
 import Link from "next/link";
@@ -17,6 +17,7 @@ import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import {
@@ -69,6 +70,7 @@ export function CashSessionOpenDialog({
   } | null>(null);
   const [requireHandoverNote, setRequireHandoverNote] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   function resetFormState(): void {
     setOpeningFloatInput("");
@@ -205,22 +207,23 @@ export function CashSessionOpenDialog({
       }
 
       const tokenToSend = approvalTokenOverride ?? overrideApprovalToken;
+      const body = {
+        branchId,
+        cashDrawerId: effectiveDrawerId,
+        openingFloatAmount: parsedOpening.normalized,
+        ...(openingNote.trim() ? { openingNote: openingNote.trim() } : {}),
+        ...(isFloatOverridden && floatOverrideReason.trim()
+          ? { floatOverrideReason: floatOverrideReason.trim() }
+          : {}),
+        ...(tokenToSend ? { overrideApprovalToken: tokenToSend } : {}),
+        ...(activePendingHandover
+          ? { handoverFromSessionId: activePendingHandover.sessionId }
+          : {}),
+        ...(handoverNote.trim() ? { handoverNote: handoverNote.trim() } : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/cashier-sessions/open", {
-        params: { header: { "Idempotency-Key": generateSafeUuid() } },
-        body: {
-          branchId,
-          cashDrawerId: effectiveDrawerId,
-          openingFloatAmount: parsedOpening.normalized,
-          ...(openingNote.trim() ? { openingNote: openingNote.trim() } : {}),
-          ...(isFloatOverridden && floatOverrideReason.trim()
-            ? { floatOverrideReason: floatOverrideReason.trim() }
-            : {}),
-          ...(tokenToSend ? { overrideApprovalToken: tokenToSend } : {}),
-          ...(activePendingHandover
-            ? { handoverFromSessionId: activePendingHandover.sessionId }
-            : {}),
-          ...(handoverNote.trim() ? { handoverNote: handoverNote.trim() } : {}),
-        },
+        params: { header: { "Idempotency-Key": idempotency.getKey("open-session", body) } },
+        body,
       });
       if (error || !data) {
         const pendingConflict = extractPendingHandoverFromConflictError(error);
@@ -238,6 +241,7 @@ export function CashSessionOpenDialog({
       return data;
     },
     onSuccess: (created) => {
+      idempotency.clear("open-session");
       resetFormState();
       onOpened(created);
     },

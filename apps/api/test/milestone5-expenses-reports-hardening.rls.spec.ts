@@ -308,6 +308,29 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
         .send({ tenantCode: tenantADomainCode, phone: custA1Phone, passcode: "246810" })
         .expect(200)
     ).body.accessToken as string;
+
+    const drawerA1Id = (
+      await request(app.getHttpServer())
+        .post("/api/v1/cash/drawers")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({
+          branchId: branchA1Id,
+          code: "M5-MAIN",
+          name: "Milestone 5 Counter Drawer",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        cashDrawerId: drawerA1Id,
+        openingFloatAmount: "50000",
+      })
+      .expect(201);
   }, 60000);
 
   afterAll(async () => {

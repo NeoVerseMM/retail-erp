@@ -1266,14 +1266,12 @@ export class PurchasesService {
             currencyScale,
           );
           const returnId = uuidv7();
-          const returnNumber = await this.numberSequencePort.nextSequenceNumber(
-            principal.tenantId,
-            "PURCHASE_RETURN",
-            locked.branchId,
-          );
           const returnedAt = input.returnedAt ? new Date(input.returnedAt) : new Date();
+          const sortedLines = [...plan.lines].sort((a, b) =>
+            a.productId.localeCompare(b.productId),
+          );
 
-          for (const line of plan.lines) {
+          for (const line of sortedLines) {
             await this.inventoryFacade.applyStockMovementInCurrentTx({
               tenantId: principal.tenantId,
               branchId: locked.branchId,
@@ -1288,6 +1286,12 @@ export class PurchasesService {
               actorId: principal.actorId,
             });
           }
+
+          const returnNumber = await this.numberSequencePort.nextSequenceNumber(
+            principal.tenantId,
+            "PURCHASE_RETURN",
+            locked.branchId,
+          );
 
           const created = await this.purchaseRepo.createPurchaseReturnAndUpdateBalances({
             returnId,
@@ -1426,13 +1430,14 @@ export class PurchasesService {
       await this.purchaseRepo.assertActiveBranchExists(input.branchId);
 
       // Verify branch scope on explicit invoice allocations BEFORE entering idempotent cache
-      if (allocations.length > 0) {
-        const invBranches = await this.purchaseRepo.findSupplierInvoiceBranchesByIds(
-          allocations.map((a) => a.supplierInvoiceId),
-        );
-        for (const row of invBranches) {
-          assertBranchAccess(principal, row.branchId);
-        }
+      const explicitInvoiceRefs =
+        allocations.length > 0
+          ? await this.purchaseRepo.findSupplierInvoiceBranchesByIds(
+              allocations.map((a) => a.supplierInvoiceId),
+            )
+          : [];
+      for (const row of explicitInvoiceRefs) {
+        assertBranchAccess(principal, row.branchId);
       }
 
       return this.idempotencyPort.executeIdempotent({
@@ -1455,8 +1460,29 @@ export class PurchasesService {
             paidAt,
           );
 
-          // Deterministic acyclic lock order: suppliers -> supplier_invoices -> purchases -> number_sequences
+          // Deterministic acyclic lock order: suppliers -> purchases (id ASC) -> supplier_invoices (id ASC) -> number_sequences
           await this.purchaseRepo.lockSupplierForPayment(principal.tenantId, input.supplierId);
+
+          const autoAllocateRefs = autoAllocate
+            ? await this.purchaseRepo.findOpenSupplierInvoiceRefsForAutoAllocation(
+                principal.tenantId,
+                input.supplierId,
+                principal.allowedBranchIds,
+              )
+            : [];
+
+          const referencedPurchaseIds = new Set<string>();
+          for (const row of explicitInvoiceRefs) {
+            referencedPurchaseIds.add(row.purchaseId);
+          }
+          for (const row of autoAllocateRefs) {
+            referencedPurchaseIds.add(row.purchaseId);
+          }
+
+          const lockedPurchasesById = await this.purchaseRepo.lockPurchasesByIds(
+            principal.tenantId,
+            [...referencedPurchaseIds],
+          );
 
           const lockedInvoicesById =
             allocations.length > 0
@@ -1466,28 +1492,17 @@ export class PurchasesService {
                 )
               : new Map();
 
-          const candidateOpenInvoices = autoAllocate
-            ? sortSupplierInvoicesOldestFirst(
-                await this.purchaseRepo.lockOpenSupplierInvoicesForAutoAllocation(
-                  principal.tenantId,
-                  input.supplierId,
-                  principal.allowedBranchIds,
-                ),
-              )
-            : [];
-
-          const referencedPurchaseIds = new Set<string>();
-          for (const inv of lockedInvoicesById.values()) {
-            referencedPurchaseIds.add(inv.purchaseId);
-          }
-          for (const inv of candidateOpenInvoices) {
-            referencedPurchaseIds.add(inv.purchaseId);
-          }
-
-          const lockedPurchasesById = await this.purchaseRepo.lockPurchasesByIds(
-            principal.tenantId,
-            [...referencedPurchaseIds],
-          );
+          const candidateOpenInvoices =
+            autoAllocate && autoAllocateRefs.length > 0
+              ? sortSupplierInvoicesOldestFirst([
+                  ...(
+                    await this.purchaseRepo.lockSupplierInvoicesByIds(
+                      principal.tenantId,
+                      autoAllocateRefs.map((r) => r.id),
+                    )
+                  ).values(),
+                ])
+              : [];
 
           const plan = planMultiInvoiceSupplierPayment({
             amount: input.totalAmount,

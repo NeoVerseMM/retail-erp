@@ -1293,6 +1293,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly invoiceNumber: string;
     readonly issuedAt: Date;
     readonly finalizedAt: Date;
+    readonly cashierSessionId?: string | null;
   }): Promise<InvoiceDetailRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     await tx.invoice.update({
@@ -1302,6 +1303,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         status: "FINALIZED",
         issuedAt: input.issuedAt,
         finalizedAt: input.finalizedAt,
+        ...(input.cashierSessionId !== undefined
+          ? { cashierSessionId: input.cashierSessionId }
+          : {}),
         version: { increment: 1 },
       },
     });
@@ -1757,7 +1761,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       select: { id: true },
     });
     const defaultTaxSetting = await tx.setting.findUnique({
-      where: { tenantId_key: { tenantId: input.tenantId, key: "sales.default_tax_rate" } },
+      where: { tenantId_key: { tenantId: input.tenantId, key: "tax.default_rate_percent" } },
       select: { value: true },
     });
 
@@ -1783,8 +1787,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     const rawTax =
       defaultTaxSetting &&
       typeof defaultTaxSetting.value === "object" &&
-      defaultTaxSetting.value !== null
-        ? (defaultTaxSetting.value as Record<string, unknown>)["value"]
+      defaultTaxSetting.value !== null &&
+      !Array.isArray(defaultTaxSetting.value)
+        ? (defaultTaxSetting.value as Record<string, unknown>)["ratePercent"]
         : defaultTaxSetting?.value;
     const tenantDefaultTaxRate =
       typeof rawTax === "string" || typeof rawTax === "number"

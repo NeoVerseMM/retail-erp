@@ -1,6 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
@@ -19,6 +20,7 @@ interface PosBarcodePickerModalProps {
   readonly currencyScale: number;
   readonly quantityScale: number;
   readonly onSelect: (item: ProductLookupItem) => void;
+  readonly onOutOfStockSelect?: (item: ProductLookupItem) => void;
   readonly onClose: () => void;
 }
 
@@ -30,6 +32,7 @@ export function PosBarcodePickerModal({
   currencyScale,
   quantityScale,
   onSelect,
+  onOutOfStockSelect,
   onClose,
 }: PosBarcodePickerModalProps) {
   const { t, formatBilingualName } = useI18n();
@@ -47,13 +50,27 @@ export function PosBarcodePickerModal({
         {matches.map((item) => {
           const bilingual = formatBilingualName(item.name, item.nameSecondary);
           const defaultSale = resolveDefaultSaleUnit(item, currencyScale);
+          const isOutOfStock =
+            typeof item.branchQuantityOnHand === "string" &&
+            compareDecimal(item.branchQuantityOnHand, "0") <= 0;
           return (
             <button
               key={item.id}
               type="button"
               data-testid={`pos-barcode-match-${item.id}`}
-              onClick={() => onSelect(item)}
-              className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-left transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)]"
+              aria-disabled={isOutOfStock || undefined}
+              onClick={() => {
+                if (isOutOfStock) {
+                  onOutOfStockSelect?.(item);
+                  return;
+                }
+                onSelect(item);
+              }}
+              className={`flex w-full items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3 py-2.5 text-left transition-colors ${
+                isOutOfStock
+                  ? "cursor-not-allowed border-[var(--status-danger-border)]/50 bg-[var(--bg-surface-muted)]/60 opacity-70"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)]"
+              }`}
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -63,6 +80,11 @@ export function PosBarcodePickerModal({
                   {item.barcode ? (
                     <span className="font-mono text-[10px] text-[var(--text-muted)]">
                       #{item.barcode}
+                    </span>
+                  ) : null}
+                  {isOutOfStock ? (
+                    <span className="rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-danger-fg)]">
+                      {t.modules.pos.selectOptionOutOfStockTag}
                     </span>
                   ) : null}
                 </div>
@@ -84,7 +106,13 @@ export function PosBarcodePickerModal({
                   </span>
                 </p>
                 {typeof item.branchQuantityOnHand === "string" ? (
-                  <p className="font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
+                  <p
+                    className={`font-mono text-[10px] tabular-nums ${
+                      isOutOfStock
+                        ? "font-semibold text-[var(--status-danger-fg)]"
+                        : "text-[var(--text-secondary)]"
+                    }`}
+                  >
                     {formatMessage(t.modules.pos.barcodeStockLabel, {
                       qty: formatQuantityDisplay(item.branchQuantityOnHand, quantityScale),
                       unit: item.baseUnitCode,

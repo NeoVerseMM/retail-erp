@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { mkdir, open, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, posix, resolve, sep } from "node:path";
 import {
+  ConflictDomainError,
   ForbiddenDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
@@ -180,6 +181,26 @@ export class LocalStorageAdapter implements StoragePort {
     return readFile(fullPath);
   }
 
+  async promoteObject(sourceKey: string, destinationKey: string): Promise<void> {
+    const sourcePath = this.resolveSafePath(sourceKey);
+    const destPath = this.resolveSafePath(destinationKey);
+    if (sourcePath === destPath) {
+      return;
+    }
+    await mkdir(dirname(destPath), { recursive: true });
+    try {
+      await rename(sourcePath, destPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        const destStats = await stat(destPath).catch(() => null);
+        if (destStats?.isFile()) {
+          return;
+        }
+      }
+      throw error;
+    }
+  }
+
   async createSignedDownloadUrl(input: {
     readonly attachmentId: string;
     readonly objectKey: string;
@@ -233,7 +254,17 @@ export class LocalStorageAdapter implements StoragePort {
 
     const fullPath = this.resolveSafePath(payload.objectKey);
     await mkdir(dirname(fullPath), { recursive: true });
-    await writeFile(fullPath, input.body);
+    try {
+      await writeFile(fullPath, input.body, { flag: "wx" });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+        throw new ConflictDomainError(
+          "Object already uploaded for this presigned key.",
+          "OBJECT_ALREADY_EXISTS",
+        );
+      }
+      throw error;
+    }
   }
 
   async handleSignedDownload(token: string): Promise<{

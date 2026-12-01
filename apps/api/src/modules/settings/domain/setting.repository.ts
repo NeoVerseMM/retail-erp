@@ -82,8 +82,6 @@ export interface SettingRepositoryPort {
     allowedBranchIds?: readonly string[] | null,
   ): Promise<readonly NumberSequenceRecord[]>;
 
-  findNumberSequenceById(tenantId: string, id: string): Promise<NumberSequenceRecord | null>;
-
   findNumberSequenceByIdForUpdate(
     tenantId: string,
     id: string,

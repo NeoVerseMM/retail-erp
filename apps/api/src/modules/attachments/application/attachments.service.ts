@@ -135,6 +135,7 @@ export class AttachmentsService {
       purpose: input.purpose,
       attachmentId,
       safeFilename: validated.safeFilename,
+      pending: true,
     });
 
     const upload = await this.storage.createPresignedUpload({
@@ -186,65 +187,117 @@ export class AttachmentsService {
     principal: StaffTenantContext,
     attachmentId: string,
   ): Promise<SerializedAttachment> {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const existing = await this.attachmentRepo.findByIdForUpdate(
-        principal.tenantId,
-        attachmentId,
-      );
-      if (!existing) {
+    const existing = await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const record = await this.attachmentRepo.findById(principal.tenantId, attachmentId);
+      if (!record) {
         throw new NotFoundDomainError("Attachment not found.", "ATTACHMENT_NOT_FOUND");
       }
+      assertWritePermissionForPurpose(principal, record.purpose);
+      return record;
+    });
 
-      assertWritePermissionForPurpose(principal, existing.purpose);
+    if (existing.status === "VERIFIED") {
+      return serializeAttachment(existing);
+    }
 
-      if (existing.status === "VERIFIED") {
-        return serializeAttachment(existing);
+    if (existing.status === "FAILED") {
+      throw new ValidationDomainError(
+        "Attachment failed verification and cannot be confirmed.",
+        "ATTACHMENT_VERIFICATION_FAILED",
+      );
+    }
+
+    const head = await this.storage.headObject(existing.objectKey);
+    if (!head.exists || head.contentLength === null) {
+      throw new ValidationDomainError(
+        "Uploaded object was not found in storage.",
+        "UPLOADED_OBJECT_NOT_FOUND",
+      );
+    }
+
+    let failure: { readonly message: string; readonly code: string } | null = null;
+    if (
+      head.contentLength <= 0 ||
+      head.contentLength > existing.byteSize ||
+      head.contentLength > MAX_ATTACHMENT_BYTES
+    ) {
+      failure = {
+        message: "Uploaded object size does not match presigned policy limits.",
+        code: "INVALID_ATTACHMENT_SIZE",
+      };
+    } else {
+      const probeBytes = await this.storage.readObjectHead(
+        existing.objectKey,
+        MAGIC_BYTE_PROBE_SIZE,
+      );
+      if (!detectValidMagicBytes(probeBytes, existing.mimeType)) {
+        failure = {
+          message: `Uploaded file content does not match declared MIME type "${existing.mimeType}".`,
+          code: "INVALID_FILE_CONTENT",
+        };
       }
+    }
 
-      if (existing.status === "FAILED") {
+    if (failure) {
+      const failureOutcome = await this.unitOfWork.runInTenantTransaction(principal, async () => {
+        const current = await this.attachmentRepo.findByIdForUpdate(
+          principal.tenantId,
+          existing.id,
+        );
+        if (!current) {
+          return { kind: "not_found" as const };
+        }
+        if (current.status === "VERIFIED") {
+          return { kind: "verified" as const, record: current };
+        }
+        if (current.status === "PENDING") {
+          await this.attachmentRepo.updateStatus(principal.tenantId, current.id, "FAILED");
+        }
+        return { kind: "failed" as const };
+      });
+
+      if (failureOutcome.kind === "not_found") {
+        throw new NotFoundDomainError("Attachment not found.", "ATTACHMENT_NOT_FOUND");
+      }
+      if (failureOutcome.kind === "verified") {
+        return serializeAttachment(failureOutcome.record);
+      }
+      throw new ValidationDomainError(failure.message, failure.code);
+    }
+
+    const verifiedObjectKey = buildTenantObjectKey({
+      tenantId: principal.tenantId,
+      purpose: existing.purpose,
+      attachmentId: existing.id,
+      safeFilename: existing.originalFilename,
+    });
+    await this.storage.promoteObject(existing.objectKey, verifiedObjectKey);
+
+    const actualByteSize = head.contentLength;
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const current = await this.attachmentRepo.findByIdForUpdate(
+        principal.tenantId,
+        existing.id,
+      );
+      if (!current) {
+        throw new NotFoundDomainError("Attachment not found.", "ATTACHMENT_NOT_FOUND");
+      }
+      if (current.status === "VERIFIED") {
+        return serializeAttachment(current);
+      }
+      if (current.status === "FAILED") {
         throw new ValidationDomainError(
           "Attachment failed verification and cannot be confirmed.",
           "ATTACHMENT_VERIFICATION_FAILED",
         );
       }
 
-      const head = await this.storage.headObject(existing.objectKey);
-      if (!head.exists || head.contentLength === null) {
-        throw new ValidationDomainError(
-          "Uploaded object was not found in storage.",
-          "UPLOADED_OBJECT_NOT_FOUND",
-        );
-      }
-
-      if (
-        head.contentLength <= 0 ||
-        head.contentLength > existing.byteSize ||
-        head.contentLength > MAX_ATTACHMENT_BYTES
-      ) {
-        await this.attachmentRepo.updateStatus(principal.tenantId, existing.id, "FAILED");
-        throw new ValidationDomainError(
-          "Uploaded object size does not match presigned policy limits.",
-          "INVALID_ATTACHMENT_SIZE",
-        );
-      }
-
-      const probeBytes = await this.storage.readObjectHead(
-        existing.objectKey,
-        MAGIC_BYTE_PROBE_SIZE,
-      );
-      if (!detectValidMagicBytes(probeBytes, existing.mimeType)) {
-        await this.attachmentRepo.updateStatus(principal.tenantId, existing.id, "FAILED");
-        throw new ValidationDomainError(
-          `Uploaded file content does not match declared MIME type "${existing.mimeType}".`,
-          "INVALID_FILE_CONTENT",
-        );
-      }
-
       const verified = await this.attachmentRepo.updateStatus(
         principal.tenantId,
-        existing.id,
+        current.id,
         "VERIFIED",
-        head.contentLength,
+        actualByteSize,
+        verifiedObjectKey,
       );
 
       await this.auditLogs.recordInCurrentTx({
@@ -254,8 +307,16 @@ export class AttachmentsService {
         action: "ATTACHMENT_VERIFIED",
         entityType: "file_attachments",
         entityId: verified.id,
-        oldValues: { status: existing.status, byteSize: existing.byteSize },
-        newValues: { status: verified.status, byteSize: verified.byteSize },
+        oldValues: {
+          status: current.status,
+          byteSize: current.byteSize,
+          objectKey: current.objectKey,
+        },
+        newValues: {
+          status: verified.status,
+          byteSize: verified.byteSize,
+          objectKey: verified.objectKey,
+        },
       });
 
       return serializeAttachment(verified);

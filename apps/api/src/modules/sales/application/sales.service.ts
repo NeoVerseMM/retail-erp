@@ -136,8 +136,9 @@ export class SalesService {
       const lines = computed.lines.map((line, idx) => {
         const meta = context.lines[idx]!;
         const cumulativeRequired = requiredByProduct.get(line.productId) ?? line.baseQuantity;
+        // POS sales strictly require positive on-hand stock covering the requested base quantity.
         const hasSufficientStock =
-          context.allowNegativeStock ||
+          compareDecimal(meta.availableBranchStock, "0") > 0 &&
           compareDecimal(meta.availableBranchStock, cumulativeRequired) >= 0;
 
         return {
@@ -169,7 +170,7 @@ export class SalesService {
         customerCreditDays: context.customerCreditDays,
         customerOpenArBalance: context.customerOpenArBalance,
         requireManagerPinForOverride: context.requireManagerPinForOverride,
-        allowNegativeStock: context.allowNegativeStock,
+        allowNegativeStock: false,
         catalogSubtotal: computed.catalogSubtotal,
         subtotal: computed.subtotal,
         linePriceReductionTotal: computed.linePriceReductionTotal,
@@ -207,9 +208,14 @@ export class SalesService {
     },
   ) {
     assertBranchAccess(principal, input.branchId);
-    return this.unitOfWork.runInTenantTransaction(principal, () =>
-      this.discountOverrideFacade.issueOverrideTokenInCurrentTx(principal, input),
-    );
+    try {
+      return await this.unitOfWork.runInTenantTransaction(principal, () =>
+        this.discountOverrideFacade.issueOverrideTokenInCurrentTx(principal, input),
+      );
+    } catch (error) {
+      await this.discountOverrideFacade.recordPinFailureAfterTxIfNeeded(error);
+      throw error;
+    }
   }
 
   async listSales(
@@ -526,6 +532,9 @@ export class SalesService {
         successStatusCode: 201,
         work: async () => {
           const now = new Date();
+          const effectiveChannel: SaleChannelValue = input.channel ?? "POS";
+          const isPosChannel = effectiveChannel === "POS";
+
           await this.cashFacade.assertBusinessDateOpenInCurrentTx(
             principal.tenantId,
             input.branchId,
@@ -534,9 +543,19 @@ export class SalesService {
           const { cashierSessionId } = await this.cashFacade.resolveCashContextInCurrentTx(
             principal,
             input.branchId,
-            { mustBeInDrawer: false },
+            {
+              mustBeInDrawer: isPosChannel,
+              occurredAt: now,
+              requireCurrentBusinessDate: isPosChannel,
+              ...(isPosChannel
+                ? {
+                    requiredMessage:
+                      "Cash drawer is closed. Please open a cash drawer session for today before completing POS sales.",
+                  }
+                : {}),
+            },
           );
-          const { computed } = await this.invoicesFacade.calculateCartPreviewInCurrentTx(
+          const precomputedCart = await this.invoicesFacade.calculateCartPreviewInCurrentTx(
             principal,
             {
               branchId: input.branchId,
@@ -546,6 +565,7 @@ export class SalesService {
               invoiceDiscount: input.invoiceDiscount,
             },
           );
+          const { computed } = precomputedCart;
 
           const saleItemsPayload = computed.lines.map((line) => ({
             id: uuidv7(),
@@ -628,6 +648,8 @@ export class SalesService {
               discountOverrideToken: input.discountOverrideToken,
               creditLimitApprovalToken: input.creditLimitApprovalToken,
               cashierSessionId,
+              precomputedCart,
+              ...(isPosChannel ? { allowNegativeStock: false } : {}),
               payments: tenders,
             });
 

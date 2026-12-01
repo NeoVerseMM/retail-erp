@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -270,4 +271,150 @@ void main() {
     expect(lanTimeoutErr.message, contains('http://192.168.100.43:4000'));
     expect(lanTimeoutErr.message.toLowerCase(), contains('timed out'));
   });
+
+  test('timeout during refresh preserves stored tokens and does not fire onSessionExpired', () async {
+    final storage = InMemoryTokenStorage();
+    await storage.writeTokens(accessToken: 'expired', refreshToken: 'ref-keep');
+    var expiredTriggered = false;
+
+    final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+    final refreshDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+
+    mainDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+      return _jsonResponse(<String, Object?>{'message': 'Unauthorized'}, 401);
+    });
+    refreshDio.httpClientAdapter = _FakeHttpClientAdapter((options, _, _) async {
+      throw DioException(requestOptions: options, type: DioExceptionType.receiveTimeout);
+    });
+
+    final client = ApiClient(
+      config: testConfig,
+      tokenStorage: storage,
+      dio: mainDio,
+      refreshDio: refreshDio,
+      onSessionExpired: () => expiredTriggered = true,
+    );
+
+    await expectLater(
+      client.get<Map<String, dynamic>>('/api/v1/portal/me'),
+      throwsA(isA<UnauthorizedFailure>()),
+    );
+
+    expect(expiredTriggered, isFalse);
+    final saved = await storage.readTokens();
+    expect(saved?.accessToken, 'expired');
+    expect(saved?.refreshToken, 'ref-keep');
+  });
+
+  test('502 during refresh preserves stored tokens and does not fire onSessionExpired', () async {
+    final storage = InMemoryTokenStorage();
+    await storage.writeTokens(accessToken: 'expired', refreshToken: 'ref-keep');
+    var expiredTriggered = false;
+
+    final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+    final refreshDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+
+    mainDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+      return _jsonResponse(<String, Object?>{'message': 'Unauthorized'}, 401);
+    });
+    refreshDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+      return _jsonResponse(<String, Object?>{'message': 'Bad Gateway'}, 502);
+    });
+
+    final client = ApiClient(
+      config: testConfig,
+      tokenStorage: storage,
+      dio: mainDio,
+      refreshDio: refreshDio,
+      onSessionExpired: () => expiredTriggered = true,
+    );
+
+    await expectLater(
+      client.get<Map<String, dynamic>>('/api/v1/portal/me'),
+      throwsA(isA<UnauthorizedFailure>()),
+    );
+
+    expect(expiredTriggered, isFalse);
+    final saved = await storage.readTokens();
+    expect(saved?.accessToken, 'expired');
+    expect(saved?.refreshToken, 'ref-keep');
+  });
+
+  test('401 from refresh clears tokens and fires onSessionExpired', () async {
+    final storage = InMemoryTokenStorage();
+    await storage.writeTokens(accessToken: 'expired', refreshToken: 'ref-revoked');
+    var expiredTriggered = false;
+
+    final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+    final refreshDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+
+    mainDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+      return _jsonResponse(<String, Object?>{'message': 'Unauthorized'}, 401);
+    });
+    refreshDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+      return _jsonResponse(<String, Object?>{'message': 'Refresh token invalid'}, 401);
+    });
+
+    final client = ApiClient(
+      config: testConfig,
+      tokenStorage: storage,
+      dio: mainDio,
+      refreshDio: refreshDio,
+      onSessionExpired: () => expiredTriggered = true,
+    );
+
+    await expectLater(
+      client.get<Map<String, dynamic>>('/api/v1/portal/me'),
+      throwsA(isA<UnauthorizedFailure>()),
+    );
+
+    expect(expiredTriggered, isTrue);
+    expect(await storage.readTokens(), isNull);
+  });
+
+  test(
+    'calling invalidateAuth while refresh is in flight prevents writeTokens from resurrecting tokens',
+    () async {
+      final storage = InMemoryTokenStorage();
+      await storage.writeTokens(accessToken: 'expired', refreshToken: 'ref-old');
+      var expiredTriggered = false;
+
+      final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+      final refreshDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+      final refreshStarted = Completer<void>();
+      final allowRefreshFinish = Completer<void>();
+
+      mainDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+        return _jsonResponse(<String, Object?>{'message': 'Unauthorized'}, 401);
+      });
+      refreshDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+        refreshStarted.complete();
+        await allowRefreshFinish.future;
+        return _jsonResponse(<String, Object?>{
+          'accessToken': 'acc-resurrected',
+          'refreshToken': 'ref-resurrected',
+        }, 200);
+      });
+
+      final client = ApiClient(
+        config: testConfig,
+        tokenStorage: storage,
+        dio: mainDio,
+        refreshDio: refreshDio,
+        onSessionExpired: () => expiredTriggered = true,
+      );
+
+      final requestFuture = client.get<Map<String, dynamic>>('/api/v1/portal/me');
+      final expectation = expectLater(requestFuture, throwsA(isA<UnauthorizedFailure>()));
+
+      await refreshStarted.future;
+      client.invalidateAuth();
+      await storage.clearTokens();
+      allowRefreshFinish.complete();
+
+      await expectation;
+      expect(expiredTriggered, isFalse);
+      expect(await storage.readTokens(), isNull);
+    },
+  );
 }

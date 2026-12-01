@@ -80,6 +80,7 @@ export class PaymentsFacade {
         : (
             await this.cashFacade.resolveCashContextInCurrentTx(input.principal, input.branchId, {
               mustBeInDrawer: false,
+              occurredAt: input.paidAt,
             })
           ).cashierSessionId;
 

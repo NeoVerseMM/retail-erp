@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { compareDecimal, generateSafeUuid } from "@retail-erp/shared-utils";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -28,6 +28,7 @@ import { useI18n } from "@/i18n/i18n-provider";
 import type { InventoryMessages } from "@/i18n/modules/inventory";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { formatMoneyDisplay } from "@/lib/money";
 import { useToast } from "@/providers/toast-provider";
 
@@ -72,6 +73,7 @@ export function StockAdjustmentsTab({
   const [rejectTarget, setRejectTarget] = useState<AdjustmentRow | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   const adjustmentsQuery = useQuery({
     queryKey: ["stock-adjustments", branchFilter, statusFilter, page],
@@ -107,7 +109,9 @@ export function StockAdjustmentsTab({
       const { data, error } = await apiClient.POST("/api/v1/stock-adjustments/{id}/approve", {
         params: {
           path: { id: adjustmentId },
-          header: { "Idempotency-Key": generateSafeUuid() },
+          header: {
+            "Idempotency-Key": idempotency.getKey("approve-adjustment", { adjustmentId }),
+          },
         },
       });
       if (error || !data) {
@@ -116,6 +120,7 @@ export function StockAdjustmentsTab({
       return data;
     },
     onSuccess: (approved) => {
+      idempotency.clear("approve-adjustment");
       setActionError(null);
       pushToast({
         title: formatMessage(tab.approvedToast, {

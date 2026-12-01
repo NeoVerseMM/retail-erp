@@ -1,9 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import {
-  buildMyanmarSearchVariants,
-  compareDecimal,
-  formatBaseQuantity,
-} from "@retail-erp/shared-utils";
+import { buildMyanmarSearchVariants, formatBaseQuantity } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
@@ -619,15 +615,45 @@ export class PrismaStockCountRepository implements StockCountRepositoryPort {
       return [];
     }
     const tx = this.unitOfWork.getActiveTransaction();
+    const uniqueIds = [...new Set(orderedIds)];
     const rows = await tx.stockCount.findMany({
-      where: { id: { in: [...orderedIds] } },
+      where: { id: { in: uniqueIds } },
       include: {
         branch: { select: { code: true, name: true, nameSecondary: true } },
         category: { select: { name: true } },
-        lines: { select: { status: true, varianceBaseQuantity: true } },
       },
     });
+    if (rows.length === 0) {
+      return [];
+    }
 
+    const lineAggRows = await tx.$queryRaw<
+      Array<{
+        stock_count_id: string;
+        total_lines: number;
+        pending_lines: number;
+        counted_lines: number;
+        recount_lines: number;
+        skipped_lines: number;
+        adjusted_lines: number;
+        variance_lines: number;
+      }>
+    >`
+      SELECT
+        stock_count_id,
+        COUNT(*)::int AS total_lines,
+        COUNT(*) FILTER (WHERE status = 'PENDING'::"business"."StockCountLineStatus")::int AS pending_lines,
+        COUNT(*) FILTER (WHERE status = 'COUNTED'::"business"."StockCountLineStatus")::int AS counted_lines,
+        COUNT(*) FILTER (WHERE status = 'RECOUNT_REQUIRED'::"business"."StockCountLineStatus")::int AS recount_lines,
+        COUNT(*) FILTER (WHERE status = 'SKIPPED'::"business"."StockCountLineStatus")::int AS skipped_lines,
+        COUNT(*) FILTER (WHERE status = 'ADJUSTED'::"business"."StockCountLineStatus")::int AS adjusted_lines,
+        COUNT(*) FILTER (WHERE variance_base_quantity IS NOT NULL AND variance_base_quantity <> 0)::int AS variance_lines
+      FROM business.stock_count_lines
+      WHERE stock_count_id IN (${Prisma.join(uniqueIds.map((id) => Prisma.sql`${id}::uuid`))})
+      GROUP BY stock_count_id
+    `;
+
+    const countsById = new Map(lineAggRows.map((c) => [c.stock_count_id, c]));
     const userNames = await this.findPlatformUserNamesByIds(
       rows.flatMap((r) => [r.createdById, r.submittedById, r.approvedById]),
     );
@@ -637,41 +663,7 @@ export class PrismaStockCountRepository implements StockCountRepositoryPort {
       .map((id) => byId.get(id))
       .filter((r): r is NonNullable<typeof r> => Boolean(r))
       .map((r) => {
-        let pendingLines = 0;
-        let countedLines = 0;
-        let recountLines = 0;
-        let skippedLines = 0;
-        let adjustedLines = 0;
-        let varianceLines = 0;
-
-        for (const line of r.lines) {
-          switch (line.status) {
-            case "PENDING":
-              pendingLines += 1;
-              break;
-            case "COUNTED":
-              countedLines += 1;
-              break;
-            case "RECOUNT_REQUIRED":
-              recountLines += 1;
-              break;
-            case "SKIPPED":
-              skippedLines += 1;
-              break;
-            case "ADJUSTED":
-              adjustedLines += 1;
-              break;
-          }
-          if (line.varianceBaseQuantity !== null) {
-            try {
-              if (compareDecimal(line.varianceBaseQuantity.toString(), "0") !== 0) {
-                varianceLines += 1;
-              }
-            } catch {
-              // ignore non-numeric
-            }
-          }
-        }
+        const counts = countsById.get(r.id);
 
         return {
           id: r.id,
@@ -700,13 +692,13 @@ export class PrismaStockCountRepository implements StockCountRepositoryPort {
           cancelledById: r.cancelledById,
           cancelledAt: r.cancelledAt,
           cancelReason: r.cancelReason,
-          totalLines: r.lines.length,
-          pendingLines,
-          countedLines,
-          recountLines,
-          skippedLines,
-          adjustedLines,
-          varianceLines,
+          totalLines: counts?.total_lines ?? 0,
+          pendingLines: counts?.pending_lines ?? 0,
+          countedLines: counts?.counted_lines ?? 0,
+          recountLines: counts?.recount_lines ?? 0,
+          skippedLines: counts?.skipped_lines ?? 0,
+          adjustedLines: counts?.adjusted_lines ?? 0,
+          varianceLines: counts?.variance_lines ?? 0,
           createdAt: r.createdAt,
           updatedAt: r.updatedAt,
         };
@@ -715,11 +707,20 @@ export class PrismaStockCountRepository implements StockCountRepositoryPort {
 
   private async hydrateLines(
     orderedLineIds: readonly string[],
+    branchId?: string,
   ): Promise<readonly StockCountLineRecord[]> {
     if (orderedLineIds.length === 0) {
       return [];
     }
     const tx = this.unitOfWork.getActiveTransaction();
+    const resolvedBranchId =
+      branchId ??
+      (
+        await tx.stockCountLine.findUnique({
+          where: { id: orderedLineIds[0] },
+          select: { stockCount: { select: { branchId: true } } },
+        })
+      )?.stockCount.branchId;
     const rows = await tx.stockCountLine.findMany({
       where: { id: { in: [...orderedLineIds] } },
       include: {
@@ -736,6 +737,7 @@ export class PrismaStockCountRepository implements StockCountRepositoryPort {
               },
             },
             inventoryBalances: {
+              ...(resolvedBranchId ? { where: { branchId: resolvedBranchId } } : {}),
               select: { branchId: true, quantityOnHand: true },
             },
           },

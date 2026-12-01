@@ -538,6 +538,7 @@ export interface InvoiceRepositoryPort {
     readonly invoiceNumber: string;
     readonly issuedAt: Date;
     readonly finalizedAt: Date;
+    readonly cashierSessionId?: string | null;
   }): Promise<InvoiceDetailRecord>;
   deleteDraftInvoice(tenantId: string, invoiceId: string): Promise<void>;
   lockInvoiceForVoid(tenantId: string, invoiceId: string): Promise<LockedInvoiceVoidState | null>;
