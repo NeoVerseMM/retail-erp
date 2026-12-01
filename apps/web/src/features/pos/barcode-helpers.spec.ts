@@ -55,6 +55,18 @@ describe("barcode-helpers", () => {
     });
   });
 
+  it("safely ignores undefined or empty key events without throwing", () => {
+    const state = { buffer: "885", lastKeyAtMs: 1000 };
+    expect(processScannerKeystroke(state, undefined, 1010)).toEqual({
+      nextState: state,
+      completedCode: null,
+    });
+    expect(processScannerKeystroke(state, "", 1010)).toEqual({
+      nextState: state,
+      completedCode: null,
+    });
+  });
+
   it("debounces identical live camera scans within cooldown while allowing distinct codes immediately", () => {
     expect(shouldAcceptCameraScan(null, null, "8850001", 1000)).toBe(true);
     expect(shouldAcceptCameraScan("8850001", 1000, "8850001", 1600)).toBe(false);

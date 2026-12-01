@@ -74,8 +74,7 @@ export function PosCustomerPicker({
   const listItems = useMemo(() => {
     const raw = searchQuery.data ?? (trimmedSearch ? [] : initialCustomers);
     if (!trimmedSearch && walkInCustomer) {
-      const others = raw.filter((c) => c.id !== walkInCustomer.id);
-      return [walkInCustomer, ...others];
+      return raw.filter((c) => c.id !== walkInCustomer.id);
     }
     return raw;
   }, [initialCustomers, searchQuery.data, trimmedSearch, walkInCustomer]);

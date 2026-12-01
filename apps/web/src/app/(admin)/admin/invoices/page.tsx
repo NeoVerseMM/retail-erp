@@ -38,7 +38,7 @@ import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
-import { formatDisplayDate } from "@/lib/date-format";
+import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay, isValidQuantityInput } from "@/lib/money";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
@@ -1325,6 +1325,12 @@ export default function InvoicesPage() {
                   {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} /{" "}
                   {formatMoneyDisplay(selectedDetail.returnedTotal, currencyScale, currency)}
                 </p>
+                {compareDecimal(selectedDetail.creditedTotal, "0") > 0 ? (
+                  <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                    {invMsg.creditedLabel}:{" "}
+                    {formatMoneyDisplay(selectedDetail.creditedTotal, currencyScale, currency)}
+                  </p>
+                ) : null}
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
@@ -1335,6 +1341,124 @@ export default function InvoicesPage() {
                 </p>
               </div>
             </div>
+
+            <div
+              data-testid="invoice-inspector-metadata"
+              className="erp-surface-subtle grid gap-x-4 gap-y-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {invMsg.cashierLabel}
+                </p>
+                <p className="font-medium text-[var(--text-primary)]">
+                  {selectedDetail.cashierName ?? "—"}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {invMsg.customerLabel}
+                </p>
+                <p className="font-medium text-[var(--text-primary)]">
+                  <span className="font-mono text-[var(--text-secondary)]">
+                    {selectedDetail.customerCode}
+                  </span>{" "}
+                  — {selectedDetail.customerName}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {invMsg.branchLabel}
+                </p>
+                <p className="font-medium text-[var(--text-primary)]">
+                  <span className="font-mono text-[var(--text-secondary)]">
+                    {selectedDetail.branchCode}
+                  </span>{" "}
+                  — {selectedDetail.branchName}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {invMsg.sourceLabel}
+                </p>
+                <p className="font-medium text-[var(--text-primary)]">
+                  {localizeStatus(selectedDetail.sourceType)}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {invMsg.issuedAtLabel}
+                </p>
+                <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                  {formatDisplayDateTime(selectedDetail.issuedAt, locale)}
+                </p>
+              </div>
+              {selectedDetail.finalizedAt ? (
+                <div className="space-y-0.5">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {invMsg.finalizedAtLabel}
+                  </p>
+                  <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                    {formatDisplayDateTime(selectedDetail.finalizedAt, locale)}
+                  </p>
+                </div>
+              ) : null}
+              {selectedDetail.dueAt ? (
+                <div className="space-y-0.5">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {invMsg.dueAtLabel}
+                  </p>
+                  <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                    {formatDisplayDate(selectedDetail.dueAt, locale)}
+                  </p>
+                </div>
+              ) : null}
+              {selectedDetail.originalInvoiceNumber ? (
+                <div className="space-y-0.5">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {invMsg.originalInvoiceLabel}
+                  </p>
+                  <p className="font-mono text-xs font-medium text-[var(--text-primary)]">
+                    {selectedDetail.originalInvoiceNumber}
+                  </p>
+                </div>
+              ) : null}
+              {selectedDetail.voidedAt ? (
+                <div className="space-y-0.5">
+                  <p className="text-[11px] font-medium text-[var(--status-danger-fg)]">
+                    {invMsg.voidedAtLabel}
+                  </p>
+                  <p className="font-mono text-xs text-[var(--status-danger-fg)] tabular-nums">
+                    {formatDisplayDateTime(selectedDetail.voidedAt, locale)}
+                  </p>
+                </div>
+              ) : null}
+              {selectedDetail.voidedByName ? (
+                <div className="space-y-0.5">
+                  <p className="text-[11px] font-medium text-[var(--status-danger-fg)]">
+                    {invMsg.voidedByLabel}
+                  </p>
+                  <p className="font-medium text-[var(--status-danger-fg)]">
+                    {selectedDetail.voidedByName}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            {selectedDetail.voidReason ? (
+              <div className="rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
+                <span className="font-semibold">{invMsg.voidReasonLabel}: </span>
+                <span>{selectedDetail.voidReason}</span>
+              </div>
+            ) : null}
+
+            {selectedDetail.notes ? (
+              <div className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                <span className="font-semibold text-[var(--text-primary)]">
+                  {invMsg.notesLabel}:{" "}
+                </span>
+                <span>{selectedDetail.notes}</span>
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
               <span>
@@ -1387,6 +1511,74 @@ export default function InvoicesPage() {
               </ul>
             </div>
 
+            {selectedDetail.discounts.length > 0 ? (
+              <div>
+                <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                  {formatMessage(invMsg.discountsHeading, {
+                    count: selectedDetail.discounts.length,
+                  })}
+                </h3>
+                <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] text-xs">
+                  {selectedDetail.discounts.map((disc) => (
+                    <li
+                      key={disc.id}
+                      className="flex items-center justify-between gap-3 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-[var(--text-primary)]">
+                          {disc.discountType === "PERCENTAGE"
+                            ? `${disc.discountValue}%`
+                            : formatMoneyDisplay(disc.discountValue, currencyScale, currency)}
+                        </p>
+                        {disc.reason ? (
+                          <p className="text-[11px] text-[var(--text-muted)]">{disc.reason}</p>
+                        ) : null}
+                      </div>
+                      <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                        -{formatMoneyDisplay(disc.computedAmount, currencyScale, currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {selectedDetail.paymentAllocations.length > 0 ? (
+              <div>
+                <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                  {formatMessage(invMsg.paymentsHeading, {
+                    count: selectedDetail.paymentAllocations.length,
+                  })}
+                </h3>
+                <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] text-xs">
+                  {selectedDetail.paymentAllocations.map((alloc) => (
+                    <li
+                      key={alloc.id}
+                      className="flex items-center justify-between gap-3 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-1.5 font-mono font-medium text-[var(--text-primary)]">
+                          <span>{alloc.paymentNumber}</span>
+                          <span className="font-sans text-[11px] font-normal text-[var(--text-secondary)]">
+                            · {localizeStatus(alloc.paymentMethod)}
+                          </span>
+                          {alloc.reversedAt ? (
+                            <StatusBadge status="VOIDED" label={invMsg.reversedTag} />
+                          ) : null}
+                        </p>
+                        <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                          {formatDisplayDateTime(alloc.createdAt, locale)}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                        {formatMoneyDisplay(alloc.allocatedAmount, currencyScale, currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
             {selectedDetail.returns.length > 0 ? (
               <div>
                 <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
@@ -1394,9 +1586,9 @@ export default function InvoicesPage() {
                 </h3>
                 <ul className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-2.5 text-xs">
                   {selectedDetail.returns.map((ret) => (
-                    <li key={ret.id} className="flex items-center justify-between">
+                    <li key={ret.id} className="flex items-center justify-between gap-3">
                       <span className="font-mono font-medium">
-                        {ret.returnNumber} ({ret.settlementType})
+                        {ret.returnNumber} ({localizeStatus(ret.settlementType)})
                       </span>
                       <span className="font-mono font-semibold tabular-nums">
                         {formatMoneyDisplay(ret.totalRefundAmount, currencyScale, currency)}

@@ -611,8 +611,14 @@ export class InvoiceSummaryDto {
 }
 
 export class InvoiceDetailDto extends InvoiceSummaryDto {
+  @ApiPropertyOptional({ example: "Aung Kyaw", nullable: true })
+  readonly cashierName!: string | null;
+
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   readonly voidedById!: string | null;
+
+  @ApiPropertyOptional({ example: "Manager Name", nullable: true })
+  readonly voidedByName!: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   readonly voidReason!: string | null;

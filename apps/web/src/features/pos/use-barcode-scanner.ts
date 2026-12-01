@@ -31,6 +31,10 @@ export function useBarcodeScanner({ enabled, onScan }: UseBarcodeScannerOptions)
     }
 
     function handleKeyDown(event: KeyboardEvent): void {
+      if (typeof event.key !== "string" || event.key.length === 0) {
+        return;
+      }
+
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }

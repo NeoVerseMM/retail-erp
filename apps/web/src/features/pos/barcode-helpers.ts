@@ -72,9 +72,13 @@ export function shouldAcceptCameraScan(
  */
 export function processScannerKeystroke(
   state: ScannerBufferState,
-  key: string,
+  key: string | null | undefined,
   timestampMs: number,
 ): ScannerKeystrokeResult {
+  if (typeof key !== "string" || key.length === 0) {
+    return { nextState: state, completedCode: null };
+  }
+
   if (key === "Escape") {
     return { nextState: INITIAL_SCANNER_BUFFER, completedCode: null };
   }

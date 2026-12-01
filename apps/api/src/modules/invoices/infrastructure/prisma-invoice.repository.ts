@@ -143,9 +143,22 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       return null;
     }
 
+    const platform = this.unitOfWork.getPlatformClient();
+    const userIds = [...new Set([row.createdById, row.voidedById].filter((v): v is string => Boolean(v)))];
+    const users =
+      userIds.length > 0
+        ? await platform.user.findMany({
+            where: { id: { in: userIds } },
+            select: { id: true, fullName: true },
+          })
+        : [];
+    const userMap = new Map(users.map((u) => [u.id, u.fullName]));
+
     return {
       ...this.mapSummary(row),
+      cashierName: userMap.get(row.createdById) ?? null,
       voidedById: row.voidedById,
+      voidedByName: row.voidedById ? (userMap.get(row.voidedById) ?? null) : null,
       voidReason: row.voidReason,
       notes: row.notes,
       version: row.version,

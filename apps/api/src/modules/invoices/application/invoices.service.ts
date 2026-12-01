@@ -99,7 +99,9 @@ export interface SerializedInvoiceSummary {
 }
 
 export interface SerializedInvoiceDetail extends SerializedInvoiceSummary {
+  readonly cashierName: string | null;
   readonly voidedById: string | null;
+  readonly voidedByName: string | null;
   readonly voidReason: string | null;
   readonly notes: string | null;
   readonly version: number;
@@ -172,7 +174,9 @@ export function serializeInvoiceSummary(row: InvoiceSummaryRecord): SerializedIn
 export function serializeInvoiceDetail(detail: InvoiceDetailRecord): SerializedInvoiceDetail {
   return {
     ...serializeInvoiceSummary(detail),
+    cashierName: detail.cashierName,
     voidedById: detail.voidedById,
+    voidedByName: detail.voidedByName,
     voidReason: detail.voidReason,
     notes: detail.notes,
     version: detail.version,

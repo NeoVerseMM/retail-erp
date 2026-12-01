@@ -101,7 +101,9 @@ export interface InvoiceSummaryRecord {
 }
 
 export interface InvoiceDetailRecord extends InvoiceSummaryRecord {
+  readonly cashierName: string | null;
   readonly voidedById: string | null;
+  readonly voidedByName: string | null;
   readonly voidReason: string | null;
   readonly notes: string | null;
   readonly version: number;
