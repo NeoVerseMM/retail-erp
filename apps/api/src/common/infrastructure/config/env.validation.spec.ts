@@ -43,4 +43,30 @@ describe("validateEnv strict secret hardening", () => {
       }),
     ).toThrow(/JWT_ACCESS_SECRET/);
   });
+
+  it("allows omitting S3 storage configuration in production (defaults to disabled)", () => {
+    const {
+      STORAGE_DRIVER: _driver,
+      S3_BUCKET: _bucket,
+      S3_REGION: _region,
+      S3_ACCESS_KEY: _access,
+      S3_SECRET_KEY: _secret,
+      ...withoutStorage
+    } = baseStrictConfig;
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...withoutStorage,
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...withoutStorage,
+        STORAGE_DRIVER: "local",
+      }),
+    ).toThrow(/STORAGE_DRIVER/);
+  });
 });
