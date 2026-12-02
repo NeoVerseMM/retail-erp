@@ -50,6 +50,7 @@ next-env.d.ts
 
 # monorepo build & generated outputs
 dist/
+apps/api/public/
 apps/api/src/generated/
 .storage/
 apps/api/.storage/

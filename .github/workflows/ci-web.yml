@@ -20,6 +20,7 @@ on:
       - "pnpm-workspace.yaml"
       - "turbo.json"
       - ".github/workflows/ci-web.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,6 +33,7 @@ jobs:
   verify-web:
     name: Lint, Typecheck, Test & Build (Web)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -54,8 +56,50 @@ jobs:
       - name: Verify cross-platform design token sync
         run: pnpm --filter @retail-erp/design-tokens check:sync
 
+      - name: Verify Web i18n literals
+        run: pnpm --filter @retail-erp/web run i18n:check
+
+      - name: Verify Web Vercel configuration
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const cfg = JSON.parse(fs.readFileSync("apps/web/vercel.json", "utf8"));
+            if (cfg.framework !== "nextjs") {
+              throw new Error("apps/web/vercel.json must set framework to \"nextjs\".");
+            }
+          '
+
       - name: Build shared packages and Next.js Web
-        run: pnpm turbo run build --filter=@retail-erp/web...
+        env:
+          NEXT_PUBLIC_API_BASE_URL: /
+          INTERNAL_API_BASE_URL: http://127.0.0.1:4000
+        run: |
+          pnpm turbo run build '--filter=@retail-erp/web^...'
+          pnpm --filter @retail-erp/web build
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(
+              fs.readFileSync("apps/web/.next/routes-manifest.json", "utf8"),
+            );
+            const rawRewrites = manifest.rewrites;
+            const rewrites = Array.isArray(rawRewrites)
+              ? rawRewrites
+              : [
+                  ...(rawRewrites?.beforeFiles ?? []),
+                  ...(rawRewrites?.afterFiles ?? []),
+                  ...(rawRewrites?.fallback ?? []),
+                ];
+            const apiRewrite = rewrites.find(
+              (entry) =>
+                typeof entry?.destination === "string" &&
+                entry.destination.includes("http://127.0.0.1:4000/api/"),
+            );
+            if (!apiRewrite) {
+              throw new Error(
+                "Expected apps/web/.next/routes-manifest.json to preserve INTERNAL_API_BASE_URL (http://127.0.0.1:4000/api/*) rewrite.",
+              );
+            }
+          '
 
       - name: Typecheck shared packages and Next.js Web
         run: pnpm turbo run typecheck --filter=@retail-erp/web...

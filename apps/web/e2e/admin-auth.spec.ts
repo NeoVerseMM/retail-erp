@@ -6,7 +6,7 @@ test("Staff Admin ERP login, workspace verification, branches view, and sign-out
   await page.goto("/admin");
   await page.waitForURL("**/login");
 
-  await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
 
   await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");

@@ -10,6 +10,7 @@ on:
     paths:
       - "apps/mobile/**"
       - ".github/workflows/ci-mobile.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +23,7 @@ jobs:
   verify-mobile:
     name: Format, Analyze & Test (Flutter)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository

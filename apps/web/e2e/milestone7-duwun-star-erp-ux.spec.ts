@@ -60,7 +60,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
   try {
     // 1. Sign in as owner@duwun-star.local -> verify Duwun Star + Burmese branding + LIVE guardrails
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
     await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("owner@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");

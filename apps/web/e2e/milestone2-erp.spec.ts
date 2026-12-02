@@ -11,7 +11,7 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
 
   // 1. Authenticate once for all Milestone 2 routes
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
   await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");

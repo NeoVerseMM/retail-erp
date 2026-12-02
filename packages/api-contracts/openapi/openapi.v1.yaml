@@ -12217,6 +12217,9 @@ components:
         receiptFooterNote:
           type: string
           example: Thank you for shopping with Duwun Star!
+        logoUrl:
+          type: string
+          example: ""
       required:
         - tenantId
         - slug
@@ -12238,6 +12241,7 @@ components:
         - wavePayName
         - receiptHeaderNote
         - receiptFooterNote
+        - logoUrl
     UpdateShopProfileDto:
       type: object
       properties:
@@ -12293,6 +12297,9 @@ components:
         receiptFooterNote:
           type: string
           maxLength: 500
+        logoUrl:
+          type: string
+          maxLength: 150000
     NumberSequenceDto:
       type: object
       properties:
@@ -17515,6 +17522,10 @@ components:
           type:
             - string
             - "null"
+        shopLogoUrl:
+          type:
+            - string
+            - "null"
         allocatedInvoices:
           type: array
           items:
@@ -18353,6 +18364,10 @@ components:
             - string
             - "null"
         receiptHeaderNote:
+          type:
+            - string
+            - "null"
+        shopLogoUrl:
           type:
             - string
             - "null"

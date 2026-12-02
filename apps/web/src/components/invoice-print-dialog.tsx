@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
+import { isValidShopLogoDataUrl } from "@/features/settings/shop-logo-helpers";
 import { areEquivalentBilingualLabels } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -268,6 +269,15 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
 
               {/* Shop Header */}
               <div className="space-y-0.5 text-center">
+                {isValidShopLogoDataUrl(data.shopLogoUrl) ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    data-testid="invoice-print-shop-logo"
+                    src={data.shopLogoUrl}
+                    alt={data.tenantName}
+                    className="mx-auto mb-1 max-h-14 max-w-28 object-contain"
+                  />
+                ) : null}
                 <p className="text-base font-bold text-[var(--text-primary)] print:text-black">
                   {data.tenantName}
                 </p>

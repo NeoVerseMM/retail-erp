@@ -29,6 +29,9 @@ if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
 }
 
 const SEED_ADMIN_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
+const VALID_TEST_PNG_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const INVALID_SVG_DATA_URL = `data:image/svg+xml;base64,${Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>").toString("base64")}`;
 
 interface CookiePair {
   readonly refreshCookie: string;
@@ -53,6 +56,7 @@ interface ShopProfileSnapshot {
   readonly wavePayName: string;
   readonly receiptHeaderNote: string;
   readonly receiptFooterNote: string;
+  readonly logoUrl: string;
 }
 
 function extractCookieValue(
@@ -286,6 +290,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
             wavePayName: originalDuwunLiveProfile.wavePayName,
             receiptHeaderNote: originalDuwunLiveProfile.receiptHeaderNote,
             receiptFooterNote: originalDuwunLiveProfile.receiptFooterNote,
+            logoUrl: originalDuwunLiveProfile.logoUrl,
           });
       }
       if (duwunCashierLiveToken) {
@@ -364,6 +369,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
     expect(tenantBGet.body.nameSecondary).toBeNull();
     expect(tenantBGet.body.kbzPayPhone).toBe("");
     expect(tenantBGet.body.wavePayPhone).toBe("");
+    expect(tenantBGet.body.logoUrl).toBe("");
 
     // 3. Tenant A Cashier gets 403 on PATCH /api/v1/settings/shop-profile
     await request(app.getHttpServer())
@@ -387,6 +393,14 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
       const customFooter = `Warranty 6 months — ${runSuffix}`;
       const customHeader = `Authorized Electrical Dealer ${runSuffix}`;
 
+      // Rejects SVG data URL on PATCH /api/v1/settings/shop-profile
+      const svgRejectRes = await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({ logoUrl: INVALID_SVG_DATA_URL })
+        .expect(422);
+      expect(svgRejectRes.body.code).toBe("INVALID_SETTING_VALUE");
+
       const patchedRes = await request(app.getHttpServer())
         .patch("/api/v1/settings/shop-profile")
         .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
@@ -398,6 +412,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           wavePayPhone: "09790008888",
           receiptHeaderNote: customHeader,
           receiptFooterNote: customFooter,
+          logoUrl: VALID_TEST_PNG_DATA_URL,
         })
         .expect(200);
 
@@ -409,6 +424,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         wavePayPhone: "09790008888",
         receiptHeaderNote: customHeader,
         receiptFooterNote: customFooter,
+        logoUrl: VALID_TEST_PNG_DATA_URL,
       });
 
       // Verify platform.tenants row directly in Platform PostgreSQL database
@@ -441,8 +457,32 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         kbzPayPhone: "09440007777",
         wavePayPhone: "09790008888",
         receiptHeaderNote: customHeader,
+        logoUrl: VALID_TEST_PNG_DATA_URL,
       });
       expect(footerEntry?.value).toEqual({ text: customFooter });
+
+      // Verify audit_logs stores hasLogo boolean only (never raw base64 data URL)
+      const auditClient = await pgPool.connect();
+      try {
+        await auditClient.query("BEGIN");
+        await auditClient.query("SELECT set_config('app.current_tenant_id', $1, true)", [
+          baseline.tenantId,
+        ]);
+        await auditClient.query("SELECT set_config('app.actor_type', 'STAFF', true)");
+        const auditRes = await auditClient.query<{
+          old_values: Record<string, unknown> | null;
+          new_values: Record<string, unknown> | null;
+        }>(
+          "SELECT old_values, new_values FROM business.audit_logs WHERE action = 'SHOP_PROFILE_UPDATED' ORDER BY created_at DESC LIMIT 1",
+        );
+        await auditClient.query("COMMIT");
+        const latestAudit = auditRes.rows[0];
+        expect(latestAudit?.new_values).toMatchObject({ hasLogo: true });
+        expect(latestAudit?.new_values).not.toHaveProperty("logoUrl");
+        expect(JSON.stringify(latestAudit)).not.toContain("data:image/png;base64");
+      } finally {
+        auditClient.release();
+      }
 
       // Tenant B remains completely unaffected
       const tenantBAfter = await request(app.getHttpServer())
@@ -451,6 +491,15 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         .expect(200);
       expect(tenantBAfter.body.name).toBe(`Beta Hardware ${runSuffix}`);
       expect(tenantBAfter.body.kbzPayPhone).toBe("");
+      expect(tenantBAfter.body.logoUrl).toBe("");
+
+      // Clearing logoUrl with "" removes the logo cleanly
+      const clearedLogoRes = await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({ logoUrl: "" })
+        .expect(200);
+      expect(clearedLogoRes.body.logoUrl).toBe("");
     } finally {
       await request(app.getHttpServer())
         .patch("/api/v1/settings/shop-profile")
@@ -471,6 +520,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           wavePayName: baseline.wavePayName,
           receiptHeaderNote: baseline.receiptHeaderNote,
           receiptFooterNote: baseline.receiptFooterNote,
+          logoUrl: baseline.logoUrl,
         })
         .expect(200);
     }
@@ -495,6 +545,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           wavePayName: "Duwun Star Wave",
           receiptHeaderNote: `Official Tax Invoice ${runSuffix}`,
           receiptFooterNote: `Exchange within 7 days with receipt ${runSuffix}`,
+          logoUrl: VALID_TEST_PNG_DATA_URL,
         })
         .expect(200);
 
@@ -628,12 +679,26 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         wavePayPhone: "09790003344",
         wavePayName: "Duwun Star Wave",
         receiptHeaderNote: `Official Tax Invoice ${runSuffix}`,
+        shopLogoUrl: VALID_TEST_PNG_DATA_URL,
         footerNote: `Exchange within 7 days with receipt ${runSuffix}`,
       });
 
-      // Tenant B Owner gets 404 on Duwun Star's receipt ID
+      const allocatedInvoiceId = receiptRes.body.allocatedInvoices[0]?.invoiceId as string;
+      expect(allocatedInvoiceId).toBeTruthy();
+
+      const printDataRes = await request(app.getHttpServer())
+        .get(`/api/v1/invoices/${allocatedInvoiceId}/print-data`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .expect(200);
+      expect(printDataRes.body.shopLogoUrl).toBe(VALID_TEST_PNG_DATA_URL);
+
+      // Tenant B Owner gets 404 on Duwun Star's receipt ID and invoice print-data
       await request(app.getHttpServer())
         .get(`/api/v1/receipts/${receiptId}`)
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(404);
+      await request(app.getHttpServer())
+        .get(`/api/v1/invoices/${allocatedInvoiceId}/print-data`)
         .set("Authorization", `Bearer ${ownerBToken}`)
         .expect(404);
     } finally {
@@ -656,6 +721,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           wavePayName: liveBaseline.wavePayName,
           receiptHeaderNote: liveBaseline.receiptHeaderNote,
           receiptFooterNote: liveBaseline.receiptFooterNote,
+          logoUrl: liveBaseline.logoUrl,
         })
         .expect(200);
     }

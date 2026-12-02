@@ -807,6 +807,7 @@ export class InvoicePrintDataDto {
   @ApiPropertyOptional({ nullable: true }) readonly wavePayPhone!: string | null;
   @ApiPropertyOptional({ nullable: true }) readonly wavePayName!: string | null;
   @ApiPropertyOptional({ nullable: true }) readonly receiptHeaderNote!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly shopLogoUrl?: string | null;
   @ApiPropertyOptional({ nullable: true }) readonly footerNote!: string | null;
   @ApiProperty({ format: "uuid" }) readonly invoiceId!: string;
   @ApiPropertyOptional({ nullable: true }) readonly invoiceNumber!: string | null;

@@ -144,6 +144,7 @@ export interface InvoicePrintDataRecord {
   readonly wavePayPhone: string | null;
   readonly wavePayName: string | null;
   readonly receiptHeaderNote: string | null;
+  readonly shopLogoUrl: string | null;
   readonly footerNote: string | null;
   readonly invoiceId: string;
   readonly invoiceNumber: string | null;

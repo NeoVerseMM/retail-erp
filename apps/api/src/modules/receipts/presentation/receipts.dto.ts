@@ -159,6 +159,9 @@ export class ReceiptDetailDto extends ReceiptSummaryDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   readonly receiptHeaderNote?: string | null;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopLogoUrl?: string | null;
+
   @ApiProperty({ type: [ReceiptAllocatedInvoiceDto] })
   readonly allocatedInvoices!: ReceiptAllocatedInvoiceDto[];
 }

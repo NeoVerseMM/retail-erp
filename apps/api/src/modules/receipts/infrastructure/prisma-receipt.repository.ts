@@ -206,6 +206,7 @@ export class PrismaReceiptRepository implements ReceiptRepositoryPort {
       wavePayPhone: readOptionalTrimmedString(shopProfileObj, "wavePayPhone"),
       wavePayName: readOptionalTrimmedString(shopProfileObj, "wavePayName"),
       receiptHeaderNote: readOptionalTrimmedString(shopProfileObj, "receiptHeaderNote"),
+      shopLogoUrl: readOptionalTrimmedString(shopProfileObj, "logoUrl"),
       issuedById: row.issuedById,
       receivedByName: issuerUser?.fullName ?? null,
       createdAt: row.createdAt,

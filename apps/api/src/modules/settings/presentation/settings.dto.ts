@@ -193,6 +193,9 @@ export class ShopProfileResponseDto {
 
   @ApiProperty({ example: "Thank you for shopping with Duwun Star!" })
   readonly receiptFooterNote!: string;
+
+  @ApiProperty({ example: "" })
+  readonly logoUrl!: string;
 }
 
 export class UpdateShopProfileDto {
@@ -308,4 +311,10 @@ export class UpdateShopProfileDto {
   @IsString()
   @MaxLength(500)
   readonly receiptFooterNote?: string;
+
+  @ApiPropertyOptional({ maxLength: SHOP_PROFILE_MAX_LENGTHS.logoUrl })
+  @IsOptional()
+  @IsString()
+  @MaxLength(SHOP_PROFILE_MAX_LENGTHS.logoUrl)
+  readonly logoUrl?: string;
 }

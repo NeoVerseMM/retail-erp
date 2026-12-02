@@ -182,7 +182,7 @@ test("POS Active Cart 2-step register and mobile sheet stay unclipped across vie
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
     await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("manager@duwun-star.local");
     await page.locator("#staff-password").fill("DevAdmin#2026!");

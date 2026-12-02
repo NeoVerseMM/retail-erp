@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { UserCircle, X } from "lucide-react";
 import type { ErpDomainGroup } from "@/components/erp-shell/erp-navigation";
+import { ShopBrandMark } from "@/components/erp-shell/shop-brand-mark";
 import type { ModuleKey } from "@/i18n/types";
 import { useI18n } from "@/i18n/i18n-provider";
 
@@ -13,6 +14,7 @@ interface MobileNavDrawerProps {
   readonly domainGroups: readonly ErpDomainGroup[];
   readonly activeModuleKey: ModuleKey;
   readonly tenantName: string;
+  readonly tenantLogoUrl?: string | null;
   readonly roleName?: string | null;
   readonly userName?: string | null;
   readonly userEmail?: string | null;
@@ -24,6 +26,7 @@ export function MobileNavDrawer({
   domainGroups,
   activeModuleKey,
   tenantName,
+  tenantLogoUrl,
   roleName,
   userName,
   userEmail,
@@ -147,13 +150,16 @@ export function MobileNavDrawer({
       <div ref={scrollerRef} className="nav-drawer-scroller">
         <div ref={panelRef} className="nav-drawer-panel erp-mist-overlay flex flex-col">
           <div className="flex items-start justify-between gap-2.5 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                {tenantName}
-              </p>
-              {roleName ? (
-                <p className="truncate text-xs text-[var(--text-muted)]">{roleName}</p>
-              ) : null}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <ShopBrandMark name={tenantName} logoUrl={tenantLogoUrl} size="md" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  {tenantName}
+                </p>
+                {roleName ? (
+                  <p className="truncate text-xs text-[var(--text-muted)]">{roleName}</p>
+                ) : null}
+              </div>
             </div>
             <button
               type="button"

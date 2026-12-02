@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
+import { isValidShopLogoDataUrl } from "@/features/settings/shop-logo-helpers";
 import { areEquivalentBilingualLabels } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -252,6 +253,17 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                 </div>
               ) : null}
               <div className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4 print:border-neutral-300 print:bg-white">
+                {isValidShopLogoDataUrl(detail.shopLogoUrl) ? (
+                  <div className="mb-2 flex justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      data-testid="receipt-print-shop-logo"
+                      src={detail.shopLogoUrl}
+                      alt={detail.tenantName}
+                      className="max-h-14 max-w-28 object-contain"
+                    />
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-0.5">
                     <p className="text-base font-bold text-[var(--text-primary)] print:text-black">

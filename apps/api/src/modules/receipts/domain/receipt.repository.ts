@@ -45,6 +45,7 @@ export interface ReceiptDetailRecord extends ReceiptSummaryRecord {
   readonly wavePayPhone?: string | null;
   readonly wavePayName?: string | null;
   readonly receiptHeaderNote?: string | null;
+  readonly shopLogoUrl?: string | null;
   readonly allocatedInvoices: ReadonlyArray<{
     readonly invoiceId: string;
     readonly invoiceNumber: string | null;

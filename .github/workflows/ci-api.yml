@@ -22,6 +22,7 @@ on:
       - "pnpm-workspace.yaml"
       - "turbo.json"
       - ".github/workflows/ci-api.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,6 +35,7 @@ jobs:
   verify-api:
     name: Lint, Typecheck, Test & Build (API)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-alpine
@@ -79,7 +81,9 @@ jobs:
           RETAIL_ERP_APP_PASSWORD: app_dev_only
           CREATE_SHADOW_DB: "false"
         run: |
-          sudo apt-get update && sudo apt-get install -y postgresql-client
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y postgresql-client
+          fi
           bash infrastructure/database/init/01-init-roles-and-schemas.sh
 
       - name: Validate Prisma schemas & generate dual clients
@@ -89,6 +93,24 @@ jobs:
         run: |
           pnpm --filter @retail-erp/api run prisma:validate
           pnpm --filter @retail-erp/api run prisma:generate
+
+      - name: Build shared packages and API
+        run: pnpm turbo run build --filter=@retail-erp/api...
+
+      - name: Verify API Vercel configuration & serverless entrypoint
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const cfg = JSON.parse(fs.readFileSync("apps/api/vercel.json", "utf8"));
+            if (cfg.outputDirectory !== "public") {
+              throw new Error("apps/api/vercel.json must set outputDirectory to \"public\".");
+            }
+            if (!cfg.functions || !cfg.functions["api/index.mjs"]) {
+              throw new Error("apps/api/vercel.json must configure functions[\"api/index.mjs\"].");
+            }
+          '
+          test -f apps/api/api/index.mjs
+          test -f apps/api/dist/vercel.js
 
       - name: Apply Prisma migrations and seed baseline (migrator role scoped to step)
         env:
@@ -102,9 +124,6 @@ jobs:
         run: |
           pnpm --filter @retail-erp/api run prisma:migrate:deploy
           pnpm --filter @retail-erp/api run prisma:seed
-
-      - name: Build shared packages and API
-        run: pnpm turbo run build --filter=@retail-erp/api...
 
       - name: Typecheck shared packages and API
         run: pnpm turbo run typecheck --filter=@retail-erp/api...

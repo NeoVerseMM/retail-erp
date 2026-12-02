@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -11,10 +12,12 @@ import {
 } from "@/components/erp-shell/erp-navigation";
 import { MobileNavDrawer } from "@/components/erp-shell/mobile-nav-drawer";
 import { PageHeaderSlotProvider } from "@/components/erp-shell/page-header-context";
+import { ShopBrandMark } from "@/components/erp-shell/shop-brand-mark";
 import { TopMenuBar } from "@/components/erp-shell/top-menu-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n-provider";
+import { apiClient } from "@/lib/api";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -30,6 +33,31 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const posPinActive = isPosPinSession(session);
+  const currentModule = findModuleByPathname(pathname);
+
+  const shopProfileQuery = useQuery({
+    queryKey: ["shop-profile"],
+    enabled: Boolean(session?.tenant),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/settings/shop-profile");
+      if (error || !data) {
+        return null;
+      }
+      return data;
+    },
+  });
+
+  const tenant = session?.tenant ?? null;
+  const tenantName = shopProfileQuery.data?.name || tenant?.name || "";
+  const shopLogoUrl = shopProfileQuery.data?.logoUrl ?? null;
+
+  useEffect(() => {
+    if (!tenantName) {
+      return;
+    }
+    document.title = `${tenantName} — ${t(`pages.${currentModule.key}.title`)}`;
+  }, [currentModule.key, t, tenantName]);
 
   useEffect(() => {
     if (!posPinActive) {
@@ -75,13 +103,11 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  if (!session?.tenant) {
+  if (!tenant || !session) {
     return null;
   }
 
-  const tenant = session.tenant;
   const domainGroups = getVisibleDomainGroups(hasPermission);
-  const currentModule = findModuleByPathname(pathname);
   const layout = preferences.navigationLayout;
   const activeMembership = session.memberships.find(
     (membership) => membership.tenantId === tenant.id,
@@ -115,7 +141,12 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             onOpenCommandPalette={() => setPaletteOpen(true)}
             onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
           />
-          <TopMenuBar domainGroups={domainGroups} activeModuleKey={currentModule.key} />
+          <TopMenuBar
+            domainGroups={domainGroups}
+            activeModuleKey={currentModule.key}
+            tenantName={tenantName}
+            tenantLogoUrl={shopLogoUrl}
+          />
 
           <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
             {prefErrorAlert}
@@ -127,7 +158,8 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             onClose={() => setMobileDrawerOpen(false)}
             domainGroups={domainGroups}
             activeModuleKey={currentModule.key}
-            tenantName={tenant.name}
+            tenantName={tenantName}
+            tenantLogoUrl={shopLogoUrl}
             roleName={roleLabel}
             userName={session.user.fullName}
             userEmail={session.user.email}
@@ -162,12 +194,10 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                 className={`flex min-w-0 items-center gap-2 rounded-[var(--radius-control-web)] px-1 py-0.5 text-xs font-semibold text-[var(--text-primary)] ${
                   isCollapsed ? "mx-auto justify-center" : ""
                 }`}
-                title={tenant.name}
+                title={tenantName}
               >
-                <span className="flex size-6.5 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-primary)] text-[10px] font-bold text-[var(--accent-primary-ink)]">
-                  {tenant.name.slice(0, 2).toUpperCase()}
-                </span>
-                {!isCollapsed ? <span className="truncate">{tenant.name}</span> : null}
+                <ShopBrandMark name={tenantName} logoUrl={shopLogoUrl} size="sm" />
+                {!isCollapsed ? <span className="truncate">{tenantName}</span> : null}
               </Link>
             </div>
 
@@ -254,7 +284,8 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
           onClose={() => setMobileDrawerOpen(false)}
           domainGroups={domainGroups}
           activeModuleKey={currentModule.key}
-          tenantName={tenant.name}
+          tenantName={tenantName}
+          tenantLogoUrl={shopLogoUrl}
           roleName={roleLabel}
           userName={session.user.fullName}
           userEmail={session.user.email}

@@ -17,7 +17,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await page.setViewportSize({ width: 1440, height: 900 });
   // 1. Authenticate as Pilot Shop Owner
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
   await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");

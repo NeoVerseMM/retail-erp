@@ -31,6 +31,7 @@ export interface UpdateShopProfileCommand {
   readonly wavePayName?: string;
   readonly receiptHeaderNote?: string;
   readonly receiptFooterNote?: string;
+  readonly logoUrl?: string;
 }
 
 export interface SettingRecord {

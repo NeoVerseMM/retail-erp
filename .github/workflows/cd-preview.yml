@@ -1,0 +1,273 @@
+name: CD — Preview (Vercel CLI Prebuilt)
+
+# By default, Vercel's built-in Git integration automatically deploys PR Previews.
+# To switch PR Previews to GitHub Actions CLI (`--prebuilt`) without double-deploying:
+#   1. Disable Vercel Git auto-deployments (see infrastructure/deployment/VERCEL_NEON_GUIDE.md).
+#   2. Set Repository Variable `ENABLE_GHA_VERCEL_PREVIEW=true` and configure
+#      VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_API_PROJECT_ID, and VERCEL_WEB_PROJECT_ID secrets.
+# Manual `workflow_dispatch` runs always execute regardless of `ENABLE_GHA_VERCEL_PREVIEW`.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: "Vercel project(s) to build and deploy as Preview"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - api
+          - web
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERCEL_CLI_VERSION: "68.2.0"
+  VERCEL_TELEMETRY_DISABLED: "1"
+
+jobs:
+  preview-api:
+    name: Preview Deploy — API (Vercel)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      (
+        github.event_name == 'workflow_dispatch' &&
+        (inputs.deploy_target == 'all' || inputs.deploy_target == 'api')
+      ) ||
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        vars.ENABLE_GHA_VERCEL_PREVIEW == 'true'
+      )
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+
+    steps:
+      - name: Verify required Vercel API secrets
+        env:
+          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+          HAS_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID != '' }}
+          HAS_VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID != '' }}
+        run: |
+          if [ "${HAS_VERCEL_TOKEN}" != "true" ] || [ "${HAS_VERCEL_ORG_ID}" != "true" ] || [ "${HAS_VERCEL_API_PROJECT_ID}" != "true" ]; then
+            echo "::error::Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_API_PROJECT_ID in GitHub Secrets to run Vercel Preview deploys."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install pinned Vercel CLI
+        run: npm install --global "vercel@${VERCEL_CLI_VERSION}"
+
+      - name: Pull Vercel API Preview configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        run: |
+          vercel pull --yes --environment=preview
+          node -e '
+            const fs = require("node:fs");
+            const project = JSON.parse(fs.readFileSync(".vercel/project.json", "utf8"));
+            const rootDir = project?.settings?.rootDirectory;
+            if (rootDir !== "apps/api") {
+              throw new Error(
+                `Expected Vercel API project rootDirectory "apps/api", got "${rootDir ?? "<unset>"}".`,
+              );
+            }
+          '
+
+      - name: Build Vercel API prebuilt Preview artifact
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        run: vercel build --yes
+
+      - name: Deploy prebuilt API Preview
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        run: |
+          RAW_OUTPUT=$(vercel deploy --prebuilt --yes)
+          PREVIEW_URL=$(printf '%s\n' "$RAW_OUTPUT" | grep -Eo 'https://[^[:space:]]+' | tail -n 1)
+          if [ -z "$PREVIEW_URL" ]; then
+            echo "::error::Failed to capture Vercel API preview deployment URL."
+            exit 1
+          fi
+          echo "url=${PREVIEW_URL}" >> "$GITHUB_OUTPUT"
+          echo "API Preview URL: ${PREVIEW_URL}"
+
+  preview-web:
+    name: Preview Deploy — Web (Vercel)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      (
+        github.event_name == 'workflow_dispatch' &&
+        (inputs.deploy_target == 'all' || inputs.deploy_target == 'web')
+      ) ||
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        vars.ENABLE_GHA_VERCEL_PREVIEW == 'true'
+      )
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+
+    steps:
+      - name: Verify required Vercel Web secrets
+        env:
+          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+          HAS_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID != '' }}
+          HAS_VERCEL_WEB_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID != '' }}
+        run: |
+          if [ "${HAS_VERCEL_TOKEN}" != "true" ] || [ "${HAS_VERCEL_ORG_ID}" != "true" ] || [ "${HAS_VERCEL_WEB_PROJECT_ID}" != "true" ]; then
+            echo "::error::Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_WEB_PROJECT_ID in GitHub Secrets to run Vercel Preview deploys."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install pinned Vercel CLI
+        run: npm install --global "vercel@${VERCEL_CLI_VERSION}"
+
+      - name: Pull Vercel Web Preview configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
+        run: |
+          vercel pull --yes --environment=preview
+          node -e '
+            const fs = require("node:fs");
+            const project = JSON.parse(fs.readFileSync(".vercel/project.json", "utf8"));
+            const rootDir = project?.settings?.rootDirectory;
+            if (rootDir !== "apps/web") {
+              throw new Error(
+                `Expected Vercel Web project rootDirectory "apps/web", got "${rootDir ?? "<unset>"}".`,
+              );
+            }
+          '
+
+      - name: Build Vercel Web prebuilt Preview artifact
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
+        run: vercel build --yes
+
+      - name: Deploy prebuilt Web Preview
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
+        run: |
+          RAW_OUTPUT=$(vercel deploy --prebuilt --yes)
+          PREVIEW_URL=$(printf '%s\n' "$RAW_OUTPUT" | grep -Eo 'https://[^[:space:]]+' | tail -n 1)
+          if [ -z "$PREVIEW_URL" ]; then
+            echo "::error::Failed to capture Vercel Web preview deployment URL."
+            exit 1
+          fi
+          echo "url=${PREVIEW_URL}" >> "$GITHUB_OUTPUT"
+          echo "Web Preview URL: ${PREVIEW_URL}"
+
+  comment-preview-urls:
+    name: Comment Preview URLs on Pull Request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [preview-api, preview-web]
+    permissions:
+      contents: read
+      pull-requests: write
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      vars.ENABLE_GHA_VERCEL_PREVIEW == 'true' &&
+      (needs.preview-api.outputs.url != '' || needs.preview-web.outputs.url != '')
+
+    steps:
+      - name: Upsert Preview URLs PR comment
+        uses: actions/github-script@v7
+        env:
+          API_PREVIEW_URL: ${{ needs.preview-api.outputs.url }}
+          WEB_PREVIEW_URL: ${{ needs.preview-web.outputs.url }}
+        with:
+          script: |
+            const marker = "<!-- retail-erp-vercel-preview -->";
+            const apiUrl = process.env.API_PREVIEW_URL || "_not deployed_";
+            const webUrl = process.env.WEB_PREVIEW_URL || "_not deployed_";
+            const body = [
+              marker,
+              "### Vercel Preview Deployments (GitHub Actions `--prebuilt`)",
+              "",
+              "| App | Preview URL |",
+              "| :--- | :--- |",
+              `| API (\`apps/api\`) | ${apiUrl} |`,
+              `| Web (\`apps/web\`) | ${webUrl} |`,
+            ].join("\n");
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

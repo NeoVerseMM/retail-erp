@@ -2,9 +2,10 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Hash, Plus, ShieldCheck, Sliders, Store, Users } from "lucide-react";
+import { Hash, ImagePlus, Plus, ShieldCheck, Sliders, Store, Trash2, Users } from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { ShopBrandMark } from "@/components/erp-shell/shop-brand-mark";
 import { isInteractiveRowTarget, PageHeader, RowChevronCell } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -16,6 +17,11 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
+import {
+  isValidShopLogoDataUrl,
+  resizeImageFileToLogoDataUrl,
+  validateLogoFile,
+} from "@/features/settings/shop-logo-helpers";
 import { RoleEditorDrawer } from "@/features/users/role-editor-drawer";
 import { isProtectedOwnerRole, type RoleItemDto } from "@/features/users/permission-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -91,6 +97,9 @@ export default function AdminSettingsPage() {
 
   // Shop profile branding draft overrides over server values
   const [shopDraft, setShopDraft] = useState<UpdateShopProfileDto>({});
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [isProcessingLogo, setIsProcessingLogo] = useState(false);
+  const logoFileInputRef = useRef<HTMLInputElement>(null);
 
   // Tenant settings draft overrides over server values
   const [settingsDraft, setSettingsDraft] = useState<{
@@ -150,6 +159,36 @@ export default function AdminSettingsPage() {
   const shopWavePayName = shopDraft.wavePayName ?? serverShop?.wavePayName ?? "";
   const shopReceiptHeaderNote = shopDraft.receiptHeaderNote ?? serverShop?.receiptHeaderNote ?? "";
   const shopReceiptFooterNote = shopDraft.receiptFooterNote ?? serverShop?.receiptFooterNote ?? "";
+  const shopLogoUrl = shopDraft.logoUrl ?? serverShop?.logoUrl ?? "";
+  const hasShopLogo = isValidShopLogoDataUrl(shopLogoUrl);
+
+  async function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+    setLogoError(null);
+    const validationError = validateLogoFile(file);
+    if (validationError === "invalid-type") {
+      setLogoError(t("shopProfile.logoInvalidTypeError"));
+      return;
+    }
+    if (validationError === "too-large") {
+      setLogoError(t("shopProfile.logoTooLargeError"));
+      return;
+    }
+
+    setIsProcessingLogo(true);
+    try {
+      const dataUrl = await resizeImageFileToLogoDataUrl(file);
+      setShopDraft((prev) => ({ ...prev, logoUrl: dataUrl }));
+    } catch {
+      setLogoError(t("shopProfile.logoProcessError"));
+    } finally {
+      setIsProcessingLogo(false);
+    }
+  }
 
   const timezoneOptions = DEFAULT_TIMEZONES.includes(
     shopTimezone as (typeof DEFAULT_TIMEZONES)[number],
@@ -180,6 +219,7 @@ export default function AdminSettingsPage() {
           wavePayName: shopWavePayName.trim(),
           receiptHeaderNote: shopReceiptHeaderNote.trim(),
           receiptFooterNote: shopReceiptFooterNote.trim(),
+          logoUrl: shopLogoUrl.trim(),
         },
       });
       if (error || !data) {
@@ -610,6 +650,78 @@ export default function AdminSettingsPage() {
                       <legend className="text-xs font-semibold text-[var(--text-muted)]">
                         {t("shopProfile.identityGroupTitle")}
                       </legend>
+
+                      {/* Shop Logo Uploader */}
+                      <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
+                        <Label htmlFor="shop-logo-file-input">{t("shopProfile.logoLabel")}</Label>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <ShopBrandMark
+                            name={shopName || t("settings.workspaceFallback")}
+                            logoUrl={shopLogoUrl}
+                            size="lg"
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                            <input
+                              ref={logoFileInputRef}
+                              id="shop-logo-file-input"
+                              data-testid="shop-logo-file-input"
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              className="sr-only"
+                              disabled={!canWriteSettings || isProcessingLogo}
+                              onChange={(e) => {
+                                void handleLogoFileChange(e);
+                              }}
+                            />
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-testid="upload-shop-logo-button"
+                                disabled={!canWriteSettings || isProcessingLogo}
+                                onClick={() => logoFileInputRef.current?.click()}
+                              >
+                                <ImagePlus className="size-3.5" aria-hidden="true" />
+                                <span>
+                                  {hasShopLogo
+                                    ? t("shopProfile.changeLogoButton")
+                                    : t("shopProfile.uploadLogoButton")}
+                                </span>
+                              </Button>
+                              {hasShopLogo && canWriteSettings ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  data-testid="remove-shop-logo-button"
+                                  disabled={isProcessingLogo}
+                                  onClick={() => {
+                                    setLogoError(null);
+                                    setShopDraft((prev) => ({ ...prev, logoUrl: "" }));
+                                  }}
+                                >
+                                  <Trash2 className="size-3.5" aria-hidden="true" />
+                                  <span>{t("shopProfile.removeLogoButton")}</span>
+                                </Button>
+                              ) : null}
+                            </div>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              {t("shopProfile.logoHint")}
+                            </p>
+                          </div>
+                        </div>
+                        {logoError ? (
+                          <p
+                            role="alert"
+                            data-testid="shop-logo-error"
+                            className="text-xs font-medium text-[var(--status-danger-fg)]"
+                          >
+                            {logoError}
+                          </p>
+                        ) : null}
+                      </div>
+
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         <div className="space-y-1.5">
                           <Label htmlFor="shop-name">{t("shopProfile.nameLabel")}</Label>
@@ -887,8 +999,19 @@ export default function AdminSettingsPage() {
                       {t("shopProfile.previewTitle")}
                     </p>
                     <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3.5 text-center text-[var(--text-secondary)]">
+                      {hasShopLogo ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          data-testid="shop-receipt-preview-logo"
+                          src={shopLogoUrl}
+                          alt={t("shopProfile.logoPreviewAlt", {
+                            name: shopName || t("settings.workspaceFallback"),
+                          })}
+                          className="mx-auto mb-1 max-h-14 max-w-28 object-contain"
+                        />
+                      ) : null}
                       <p className="text-sm font-bold text-[var(--text-primary)]">
-                        {shopName || t("common.duwunStar")}
+                        {shopName || t("settings.workspaceFallback")}
                       </p>
                       {shopNameSecondary ? (
                         <p className="font-myanmar text-xs font-semibold text-[var(--text-secondary)]">

@@ -20,7 +20,13 @@ interface CapturedShopProfile {
   readonly wavePayPhone: string;
   readonly receiptHeaderNote: string;
   readonly receiptFooterNote: string;
+  readonly logoUrl: string;
 }
+
+const VALID_TEST_PNG_BUFFER = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
 
 async function loginForCleanup(
   apiRequest: APIRequestContext,
@@ -71,10 +77,26 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // =========================================================================
-    // 1. /login Pre-Login Language Toggle (EN <-> မြန်မာ) & Zero localStorage
+    // 1. / and /login Multi-Tenant Neutrality, EN <-> မြန်မာ Toggle & Zero localStorage
     // =========================================================================
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "One workspace for retail, wholesale & POS operations" }),
+    ).toBeVisible();
+    const homeText = await page.locator("main").innerText();
+    expect(homeText).not.toMatch(/Duwun Star|DUWUNSTAR|Electrical & Electronics|ဓူဝံကြယ်/);
+    await page.getByTestId("home-locale-MY").click();
+    await expect(page.locator("main")).toHaveAttribute("data-locale", "MY");
+    expect(await page.locator("main").innerText()).not.toMatch(
+      /Duwun Star|DUWUNSTAR|Electrical & Electronics|ဓူဝံကြယ်/,
+    );
+    expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
+
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
+    expect(await page.locator("main").innerText()).not.toMatch(
+      /Duwun Star|DUWUNSTAR|Electrical & Electronics|ဓူဝံကြယ်/,
+    );
     await expect(page.getByTestId("login-mode-admin")).toContainText("Admin / Owner Login");
     await expect(page.getByTestId("login-mode-staff")).toContainText("Staff / Cashier Login");
     await expect(page.getByLabel("Domain code")).toBeVisible();
@@ -83,7 +105,10 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
 
     await page.getByTestId("login-locale-MY").click();
     await expect(page.locator("main")).toHaveAttribute("data-locale", "MY");
-    await expect(page.getByRole("heading", { name: "ဓူဝံကြယ် ဆိုင်စီမံခန့်ခွဲမှု စနစ်" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Retail ERP စနစ်" })).toBeVisible();
+    expect(await page.locator("main").innerText()).not.toMatch(
+      /Duwun Star|DUWUNSTAR|Electrical & Electronics|ဓူဝံကြယ်/,
+    );
     await expect(page.getByTestId("login-mode-admin")).toContainText("ဆိုင်ရှင် / စီမံခန့်ခွဲသူ ဝင်ရန်");
     await expect(page.getByTestId("login-mode-staff")).toContainText("ဝန်ထမ်း / ငွေကိုင် ဝင်ရန်");
     await expect(page.getByLabel("ဆိုင်ကုဒ် (Domain Code)")).toBeVisible();
@@ -93,7 +118,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
 
     await page.getByTestId("login-locale-EN").click();
     await expect(page.locator("main")).toHaveAttribute("data-locale", "EN");
-    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
     expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
 
     // =========================================================================
@@ -218,6 +243,9 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     const shopNameInput = shopCard.locator("#shop-name");
     await expect(shopNameInput).not.toHaveValue("");
 
+    const previewLogo = shopCard.getByTestId("shop-receipt-preview-logo");
+    const capturedLogoSrc =
+      (await previewLogo.count()) > 0 ? await previewLogo.getAttribute("src") : null;
     capturedUatProfile = {
       name: await shopNameInput.inputValue(),
       phone: await shopCard.locator("#shop-phone").inputValue(),
@@ -225,6 +253,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       wavePayPhone: await shopCard.locator("#shop-wavepay-phone").inputValue(),
       receiptHeaderNote: await shopCard.locator("#shop-receipt-header").inputValue(),
       receiptFooterNote: await shopCard.locator("#shop-receipt-footer").inputValue(),
+      logoUrl: capturedLogoSrc ?? "",
     };
 
     const customShopName = `Duwun Star UAT Flagship ${uniqueSuffix}`;
@@ -235,6 +264,12 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     const customFooterNote = `7-Day Exchange With Original Slip ${uniqueSuffix}`;
 
     shopProfileRestored = false;
+    await shopCard.getByTestId("shop-logo-file-input").setInputFiles({
+      name: "shop-logo.png",
+      mimeType: "image/png",
+      buffer: VALID_TEST_PNG_BUFFER,
+    });
+    await expect(shopCard.getByTestId("shop-receipt-preview-logo")).toBeVisible();
     await shopNameInput.fill(customShopName);
     await shopCard.locator("#shop-phone").fill(customPhone);
     await shopCard.locator("#shop-kbzpay-phone").fill(customKbzPhone);
@@ -247,8 +282,11 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       page.getByText("Shop profile and receipt branding updated immediately.").first(),
     ).toBeVisible();
     await expect(page.getByText(customShopName, { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByTestId("erp-drawer-sidebar").getByTestId("shop-brand-logo"),
+    ).toBeVisible();
 
-    // Reload page and confirm PostgreSQL persistence of customized Shop Profile
+    // Reload page and confirm PostgreSQL persistence of customized Shop Profile & logo
     await page.reload();
     await expect(page.getByTestId("shop-profile-card").locator("#shop-phone")).toHaveValue(
       customPhone,
@@ -257,6 +295,12 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       customKbzPhone,
     );
     await expect(page.getByText(customShopName, { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByTestId("erp-drawer-sidebar").getByTestId("shop-brand-logo"),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("shop-profile-card").getByTestId("shop-receipt-preview-logo"),
+    ).toBeVisible();
 
     // Ensure today's cash drawer is open and seed a deterministic 1,200 MMK stocked item for POS verification
     const ensuredSession = await ensureOpenCashDrawerForTodayApi(apiRequest, {
@@ -358,6 +402,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
 
     const invoiceSheet = page.getByTestId("invoice-print-sheet");
     await expect(invoiceSheet).toBeVisible();
+    await expect(invoiceSheet.getByTestId("invoice-print-shop-logo")).toBeVisible();
     await expect(invoiceSheet).toContainText(customShopName);
     await expect(invoiceSheet).toContainText(`Tel: ${customPhone}`);
     await expect(invoiceSheet).toContainText(customHeaderNote);
@@ -375,6 +420,12 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await page.waitForURL("**/admin/settings");
 
     const restoreCard = page.getByTestId("shop-profile-card");
+    await expect(restoreCard.locator("#shop-name")).toHaveValue(customShopName);
+    if (!capturedUatProfile.logoUrl) {
+      const removeLogoBtn = restoreCard.getByTestId("remove-shop-logo-button");
+      await expect(removeLogoBtn).toBeVisible();
+      await removeLogoBtn.click();
+    }
     await restoreCard.locator("#shop-name").fill(capturedUatProfile.name);
     await restoreCard.locator("#shop-phone").fill(capturedUatProfile.phone);
     await restoreCard.locator("#shop-kbzpay-phone").fill(capturedUatProfile.kbzPayPhone);

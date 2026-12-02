@@ -6,14 +6,20 @@ on:
   pull_request:
   schedule:
     - cron: "0 3 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   security-hygiene:
     name: Dependency Audit & Secret Hygiene
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -21,7 +27,7 @@ jobs:
 
       - name: Ensure no .env secret files are tracked in Git
         run: |
-          TRACKED_ENV=$(git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -v '\.env\.example$' || true)
+          TRACKED_ENV=$(git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -vE '(^|/)\.env(\.[^/]+)?\.example$' || true)
           if [ -n "$TRACKED_ENV" ]; then
             echo "::error::Tracked environment file(s) detected: $TRACKED_ENV"
             exit 1
@@ -31,6 +37,13 @@ jobs:
         run: |
           if git grep -nE "BEGIN (.* )?PRIVATE KEY" -- ':!.github/workflows/security.yml'; then
             echo "::error::Private key material detected in tracked files."
+            exit 1
+          fi
+
+      - name: Enforce Vercel CLI token hygiene in workflows
+        run: |
+          if git grep -nE '(^|[^a-zA-Z0-9_-])vercel[[:space:]].*--token' -- '.github/workflows/*.yml' '.github/workflows/*.yaml' ':!.github/workflows/security.yml'; then
+            echo "::error::Do not pass --token to Vercel CLI; provide VERCEL_TOKEN via env."
             exit 1
           fi
 

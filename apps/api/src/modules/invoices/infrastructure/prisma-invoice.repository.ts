@@ -340,6 +340,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       wavePayPhone: readOptionalTrimmedString(shopProfileObj, "wavePayPhone"),
       wavePayName: readOptionalTrimmedString(shopProfileObj, "wavePayName"),
       receiptHeaderNote: readOptionalTrimmedString(shopProfileObj, "receiptHeaderNote"),
+      shopLogoUrl: readOptionalTrimmedString(shopProfileObj, "logoUrl"),
       footerNote: readOptionalTrimmedString(footerObj, "text"),
       invoiceId: row.id,
       invoiceNumber: row.invoiceNumber,

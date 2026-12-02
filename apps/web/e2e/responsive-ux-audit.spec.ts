@@ -73,7 +73,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     // 1. Authenticate as Duwun Star Shop Manager (isolated user_preferences row)
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
     await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("manager@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");

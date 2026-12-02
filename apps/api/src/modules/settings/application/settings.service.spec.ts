@@ -60,6 +60,7 @@ describe("SettingsService shop profile & setting key validation", () => {
     wavePayName: "Duwun Star",
     receiptHeaderNote: "Header",
     receiptFooterNote: "Thank you!",
+    logoUrl: "",
   };
 
   it("validates and normalizes shop.profile via updateSettings", async () => {
@@ -209,6 +210,7 @@ describe("SettingsService shop profile & setting key validation", () => {
         wavePayPhone: existingProfile.wavePayPhone,
         wavePayName: existingProfile.wavePayName,
         receiptHeaderNote: existingProfile.receiptHeaderNote,
+        logoUrl: existingProfile.logoUrl,
       },
       receiptFooterNote: "Updated Footer",
     });
@@ -285,5 +287,46 @@ describe("SettingsService shop profile & setting key validation", () => {
         ]),
       ).rejects.toMatchObject({ code: "INVALID_SETTING_VALUE", statusCode: 422 });
     }
+  });
+
+  it("saves and clears logoUrl while recording only hasLogo boolean in audit logs", async () => {
+    const validPng =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const withLogoProfile = { ...existingProfile, logoUrl: validPng };
+    const getShopProfile = vi
+      .fn()
+      .mockResolvedValueOnce(existingProfile)
+      .mockResolvedValueOnce(withLogoProfile);
+    const updateShopProfile = vi
+      .fn()
+      .mockResolvedValueOnce(withLogoProfile)
+      .mockResolvedValueOnce(existingProfile);
+
+    const { service, auditLogsFacade } = createTestSettingsService({
+      getShopProfile,
+      updateShopProfile,
+    });
+
+    await service.updateShopProfile(staffPrincipal, { logoUrl: validPng });
+    expect(auditLogsFacade.recordInCurrentTx).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "SHOP_PROFILE_UPDATED",
+        oldValues: expect.objectContaining({ hasLogo: false }),
+        newValues: expect.objectContaining({ hasLogo: true }),
+      }),
+    );
+    const firstCallArg = vi.mocked(auditLogsFacade.recordInCurrentTx).mock.calls[0]![0];
+    expect(JSON.stringify(firstCallArg)).not.toContain("data:image/png;base64");
+    expect(firstCallArg.oldValues).not.toHaveProperty("logoUrl");
+    expect(firstCallArg.newValues).not.toHaveProperty("logoUrl");
+
+    await service.updateShopProfile(staffPrincipal, { logoUrl: "" });
+    expect(auditLogsFacade.recordInCurrentTx).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "SHOP_PROFILE_UPDATED",
+        oldValues: expect.objectContaining({ hasLogo: true }),
+        newValues: expect.objectContaining({ hasLogo: false }),
+      }),
+    );
   });
 });

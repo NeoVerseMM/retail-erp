@@ -4,18 +4,26 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, type CSSProperties } from "react";
 import { ChevronDown } from "lucide-react";
 import type { ErpDomainGroup } from "@/components/erp-shell/erp-navigation";
+import { ShopBrandMark } from "@/components/erp-shell/shop-brand-mark";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { DomainKey, ModuleKey } from "@/i18n/types";
 
 interface TopMenuBarProps {
   readonly domainGroups: readonly ErpDomainGroup[];
   readonly activeModuleKey: ModuleKey;
+  readonly tenantName: string;
+  readonly tenantLogoUrl?: string | null;
 }
 
 type AnchorButtonStyle = CSSProperties & { anchorName?: string };
 type AnchorPopoverStyle = CSSProperties & { positionAnchor?: string };
 
-export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
+export function TopMenuBar({
+  domainGroups,
+  activeModuleKey,
+  tenantName,
+  tenantLogoUrl,
+}: TopMenuBarProps) {
   const { t } = useI18n();
   const baseId = useId();
   const hoverOpenedRef = useRef<DomainKey | null>(null);
@@ -136,6 +144,14 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
       className="erp-surface-bar hidden border-b px-2.5 py-0.5 print-hidden lg:block lg:px-4"
     >
       <nav aria-label={t("shell.primaryNavLabel")} className="flex flex-wrap items-center gap-0.5">
+        <Link
+          href="/admin"
+          title={tenantName}
+          className="mr-1.5 flex max-w-44 min-w-0 items-center gap-1.5 rounded-[var(--radius-control-web)] px-1.5 py-0.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)]"
+        >
+          <ShopBrandMark name={tenantName} logoUrl={tenantLogoUrl} size="sm" />
+          <span className="truncate">{tenantName}</span>
+        </Link>
         {executiveGroup?.modules.map((mod) => {
           const Icon = mod.icon;
           const active = mod.key === activeModuleKey;

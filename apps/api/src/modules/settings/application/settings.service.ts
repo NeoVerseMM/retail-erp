@@ -47,6 +47,22 @@ export const ALLOWED_SETTING_KEYS = [
 
 export type AllowedSettingKey = (typeof ALLOWED_SETTING_KEYS)[number];
 
+function redactAuditSettingValue(
+  key: string,
+  value: Record<string, unknown>,
+): Record<string, unknown> {
+  if (key !== "shop.profile") {
+    return value;
+  }
+  const rest = { ...value };
+  const rawLogo = rest["logoUrl"];
+  delete rest["logoUrl"];
+  return {
+    ...rest,
+    hasLogo: typeof rawLogo === "string" && rawLogo.trim().length > 0,
+  };
+}
+
 function validateAndNormalizeSetting(
   key: string,
   value: Record<string, unknown>,
@@ -265,8 +281,16 @@ export class SettingsService {
           action: "SETTING_UPDATED",
           entityType: "SETTING",
           entityId: saved.id,
-          oldValues: previous ? { key: previous.key, value: previous.value } : null,
-          newValues: { key: saved.key, value: saved.value },
+          oldValues: previous
+            ? {
+                key: previous.key,
+                value: redactAuditSettingValue(previous.key, previous.value),
+              }
+            : null,
+          newValues: {
+            key: saved.key,
+            value: redactAuditSettingValue(saved.key, saved.value),
+          },
           requestId: principal.requestId,
         });
       }
@@ -514,6 +538,7 @@ export class SettingsService {
           wavePayName: existing.wavePayName,
           receiptHeaderNote: existing.receiptHeaderNote,
           receiptFooterNote: existing.receiptFooterNote,
+          hasLogo: existing.logoUrl.length > 0,
         },
         newValues: {
           name: updated.name,
@@ -531,6 +556,7 @@ export class SettingsService {
           wavePayName: updated.wavePayName,
           receiptHeaderNote: updated.receiptHeaderNote,
           receiptFooterNote: updated.receiptFooterNote,
+          hasLogo: updated.logoUrl.length > 0,
         },
         requestId: principal.requestId,
       });

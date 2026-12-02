@@ -1,7 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Check, Eye, EyeOff, ShieldCheck, ShoppingCart, Tablet } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  Layers,
+  ShieldCheck,
+  ShoppingCart,
+  Tablet,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -206,333 +215,291 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
         loginLocale === "MY" ? "font-myanmar" : ""
       }`}
     >
-      <div className="grid w-full max-w-4xl items-center gap-5 lg:grid-cols-12 lg:gap-8">
-        {/* Left Identity & Mode Context Panel (desktop side-by-side, compact stacked header on mobile) */}
-        <div className="space-y-3 text-center lg:col-span-5 lg:space-y-4 lg:text-left">
-          <div className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)]">
+      <div className="w-full max-w-[440px] space-y-4">
+        {/* Neutral Multi-Tenant Product Header */}
+        <header className="flex items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="flex min-w-0 items-center gap-2.5 rounded-[var(--radius-control-web)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+          >
             <span
               aria-hidden="true"
-              className={`inline-flex size-5 items-center justify-center rounded-[var(--radius-circle)] text-[10px] font-bold ${
-                mode === "staff"
-                  ? "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
-                  : "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
-              }`}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
             >
-              DU
+              <Layers className="size-4.5" />
             </span>
-            <span>{t("common.duwunStar")}</span>
-          </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold tracking-tight text-[var(--text-primary)]">
+                {t("auth.brandTitle")}
+              </h1>
+              <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                {t("auth.brandSubtitle")}
+              </p>
+            </div>
+          </Link>
 
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-[var(--text-secondary)]">
-              {t("auth.brandSubtitle")}
-            </p>
-            <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl lg:text-[1.65rem]">
-              {t("auth.brandTitle")}
-            </h1>
-          </div>
+          <SegmentedControl<AppLocale>
+            size="sm"
+            ariaLabel={t("shell.localeLabel")}
+            value={loginLocale}
+            onChange={setLoginLocale}
+            options={[
+              { value: "EN", label: t("auth.localeOptionEn"), testId: "login-locale-EN" },
+              { value: "MY", label: t("auth.localeOptionMy"), testId: "login-locale-MY" },
+            ]}
+          />
+        </header>
 
-          <div className="erp-surface-card hidden rounded-[var(--radius-xl)] p-4 lg:block">
-            <p className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-              {mode === "staff" ? (
-                <ShoppingCart
-                  className="size-4 shrink-0 text-[var(--status-success-fg)]"
-                  aria-hidden="true"
-                />
-              ) : (
-                <ShieldCheck
-                  className="size-4 shrink-0 text-[var(--accent-interactive)]"
-                  aria-hidden="true"
-                />
-              )}
-              <span>{mode === "admin" ? t("auth.adminCardTitle") : t("auth.staffCardTitle")}</span>
-            </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-              {mode === "admin" ? t("auth.adminCardDesc") : t("auth.staffCardDesc")}
-            </p>
-          </div>
-        </div>
-
-        {/* Right Interactive Auth Card */}
-        <div className="lg:col-span-7">
-          <Card className="w-full rounded-[var(--radius-2xl)]">
-            {/* Top utility header: active role label + EN/MY segmented switcher + Role Switcher */}
-            <div className="space-y-2.5 border-b border-[var(--border-subtle)] px-4 py-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base">
-                  {mode === "admin" ? t("auth.adminCardTitle") : t("auth.staffCardTitle")}
-                </h2>
-
-                <SegmentedControl<AppLocale>
-                  size="sm"
-                  ariaLabel={t("shell.localeLabel")}
-                  value={loginLocale}
-                  onChange={setLoginLocale}
-                  options={[
-                    { value: "EN", label: t("auth.localeOptionEn"), testId: "login-locale-EN" },
-                    { value: "MY", label: t("auth.localeOptionMy"), testId: "login-locale-MY" },
-                  ]}
-                />
-              </div>
-
-              <div
-                role="group"
-                aria-label={t("auth.modeGroupLabel")}
-                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        {/* Centered Single Auth Card */}
+        <Card className="w-full rounded-[var(--radius-2xl)]">
+          <div className="space-y-2.5 border-b border-[var(--border-subtle)] px-4 py-3.5">
+            <div
+              role="group"
+              aria-label={t("auth.modeGroupLabel")}
+              className="grid grid-cols-2 gap-2"
+            >
+              <button
+                type="button"
+                data-testid="login-mode-admin"
+                aria-pressed={mode === "admin"}
+                onClick={() => handleSelectMode("admin")}
+                className={`flex min-h-[40px] items-center justify-between gap-1.5 rounded-[var(--radius-control)] border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                  mode === "admin"
+                    ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                }`}
               >
-                <button
-                  type="button"
-                  data-testid="login-mode-admin"
-                  aria-pressed={mode === "admin"}
-                  onClick={() => handleSelectMode("admin")}
-                  className={`relative flex min-h-[52px] flex-col items-start rounded-[var(--radius-control)] border px-3 py-2 text-left transition-colors ${
-                    mode === "admin"
-                      ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  <span className="flex w-full items-center justify-between gap-1.5 text-xs leading-snug font-semibold">
-                    <span className="flex items-center gap-1.5">
-                      <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{t("auth.adminModeTitle")}</span>
-                    </span>
-                    {mode === "admin" ? (
-                      <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                    ) : null}
-                  </span>
-                  <span
-                    className={`mt-1 text-[11px] leading-snug ${
-                      mode === "admin" ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
-                    }`}
-                  >
-                    {t("auth.adminModeDesc")}
-                  </span>
-                </button>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t("auth.adminModeTitle")}</span>
+                </span>
+                {mode === "admin" ? (
+                  <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                ) : null}
+              </button>
 
-                <button
-                  type="button"
-                  data-testid="login-mode-staff"
-                  aria-pressed={mode === "staff"}
-                  onClick={() => handleSelectMode("staff")}
-                  className={`relative flex min-h-[52px] flex-col items-start rounded-[var(--radius-control)] border px-3 py-2 text-left transition-colors ${
-                    mode === "staff"
-                      ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  <span className="flex w-full items-center justify-between gap-1.5 text-xs leading-snug font-semibold">
-                    <span className="flex items-center gap-1.5">
-                      <ShoppingCart className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{t("auth.staffModeTitle")}</span>
-                    </span>
-                    {mode === "staff" ? (
-                      <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                    ) : null}
-                  </span>
-                  <span
-                    className={`mt-1 text-[11px] leading-snug ${
-                      mode === "staff" ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
-                    }`}
-                  >
-                    {t("auth.staffModeDesc")}
-                  </span>
-                </button>
-              </div>
+              <button
+                type="button"
+                data-testid="login-mode-staff"
+                aria-pressed={mode === "staff"}
+                onClick={() => handleSelectMode("staff")}
+                className={`flex min-h-[40px] items-center justify-between gap-1.5 rounded-[var(--radius-control)] border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                  mode === "staff"
+                    ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <ShoppingCart className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t("auth.staffModeTitle")}</span>
+                </span>
+                {mode === "staff" ? (
+                  <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                ) : null}
+              </button>
             </div>
 
-            <CardContent className="pt-4">
-              <div aria-live="polite" className="sr-only">
-                {liveErrorMessage}
+            <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
+              {mode === "admin" ? t("auth.adminModeDesc") : t("auth.staffModeDesc")}
+            </p>
+          </div>
+
+          <CardContent className="pt-4">
+            <div aria-live="polite" className="sr-only">
+              {liveErrorMessage}
+            </div>
+
+            {cashierNotice !== null ? (
+              <Alert
+                variant="destructive"
+                role="alert"
+                data-testid="cashier-on-admin-alert"
+                className="mb-3 space-y-2"
+              >
+                <div>
+                  <AlertTitle>{t("auth.cashierOnAdminTitle")}</AlertTitle>
+                  <AlertDescription>{t("auth.cashierOnAdminBody")}</AlertDescription>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  data-testid="switch-to-staff-login"
+                  className="gap-1.5"
+                  onClick={() =>
+                    router.push(
+                      buildLoginUrl("/login/staff", {
+                        domainCode: cashierNotice.domainCode || getValues("domainCode"),
+                        email: cashierNotice.email || getValues("email"),
+                      }),
+                    )
+                  }
+                >
+                  <span>{t("auth.switchToStaffButton")}</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Button>
+              </Alert>
+            ) : null}
+
+            {serverError ? (
+              <Alert variant="destructive" role="alert" className="mb-3">
+                <AlertTitle>{t("auth.signInFailedTitle")}</AlertTitle>
+                <AlertDescription>{serverError}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5">
+              <div className="space-y-1">
+                <Label htmlFor="staff-domain-code">{t("auth.domainCodeLabel")}</Label>
+                <p id="staff-domain-code-hint" className="text-[11px] text-[var(--text-muted)]">
+                  {t("auth.domainCodeHint")}
+                </p>
+                <Input
+                  id="staff-domain-code"
+                  type="text"
+                  autoComplete="organization"
+                  spellCheck={false}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  enterKeyHint="next"
+                  placeholder={t("auth.domainCodePlaceholder")}
+                  className="font-mono uppercase"
+                  required
+                  aria-invalid={Boolean(errors.domainCode)}
+                  aria-describedby={
+                    errors.domainCode ? "staff-domain-code-error" : "staff-domain-code-hint"
+                  }
+                  {...register("domainCode")}
+                />
+                {errors.domainCode?.message ? (
+                  <p
+                    id="staff-domain-code-error"
+                    className="text-xs font-medium text-[var(--status-danger-fg)]"
+                  >
+                    {errors.domainCode.message}
+                  </p>
+                ) : null}
               </div>
 
-              {cashierNotice !== null ? (
-                <Alert
-                  variant="destructive"
-                  role="alert"
-                  data-testid="cashier-on-admin-alert"
-                  className="mb-3 space-y-2"
-                >
-                  <div>
-                    <AlertTitle>{t("auth.cashierOnAdminTitle")}</AlertTitle>
-                    <AlertDescription>{t("auth.cashierOnAdminBody")}</AlertDescription>
-                  </div>
+              <div className="space-y-1">
+                <Label htmlFor="staff-email">{t("common.workEmail")}</Label>
+                <p id="staff-email-hint" className="text-[11px] text-[var(--text-muted)]">
+                  {t("auth.workEmailHint")}
+                </p>
+                <Input
+                  id="staff-email"
+                  type="email"
+                  autoComplete="username"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  enterKeyHint="next"
+                  required
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "staff-email-error" : "staff-email-hint"}
+                  {...register("email")}
+                />
+                {errors.email?.message ? (
+                  <p
+                    id="staff-email-error"
+                    className="text-xs font-medium text-[var(--status-danger-fg)]"
+                  >
+                    {errors.email.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="staff-password">{t("status.PASSWORD")}</Label>
+                <p id="staff-password-hint" className="text-[11px] text-[var(--text-muted)]">
+                  {t("auth.passwordHint")}
+                </p>
+                <div className="relative">
+                  <Input
+                    id="staff-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    enterKeyHint="done"
+                    required
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={
+                      errors.password ? "staff-password-error" : "staff-password-hint"
+                    }
+                    className="pr-11"
+                    {...register("password")}
+                  />
                   <Button
                     type="button"
-                    size="sm"
-                    data-testid="switch-to-staff-login"
-                    className="gap-1.5"
-                    onClick={() =>
-                      router.push(
-                        buildLoginUrl("/login/staff", {
-                          domainCode: cashierNotice.domainCode || getValues("domainCode"),
-                          email: cashierNotice.email || getValues("email"),
-                        }),
-                      )
-                    }
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-1 right-1 size-7 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
+                    aria-describedby="staff-password-toggle-warning"
+                    onClick={() => setShowPassword((prev) => !prev)}
                   >
-                    <span>{t("auth.switchToStaffButton")}</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Button>
-                </Alert>
-              ) : null}
-
-              {serverError ? (
-                <Alert variant="destructive" role="alert" className="mb-3">
-                  <AlertTitle>{t("auth.signInFailedTitle")}</AlertTitle>
-                  <AlertDescription>{serverError}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5">
-                <div className="space-y-1">
-                  <Label htmlFor="staff-domain-code">{t("auth.domainCodeLabel")}</Label>
-                  <p id="staff-domain-code-hint" className="text-[11px] text-[var(--text-muted)]">
-                    {t("auth.domainCodeHint")}
-                  </p>
-                  <Input
-                    id="staff-domain-code"
-                    type="text"
-                    autoComplete="organization"
-                    spellCheck={false}
-                    autoCapitalize="characters"
-                    autoCorrect="off"
-                    enterKeyHint="next"
-                    placeholder={t("auth.domainCodePlaceholder")}
-                    className="font-mono uppercase"
-                    required
-                    aria-invalid={Boolean(errors.domainCode)}
-                    aria-describedby={
-                      errors.domainCode ? "staff-domain-code-error" : "staff-domain-code-hint"
-                    }
-                    {...register("domainCode")}
-                  />
-                  {errors.domainCode?.message ? (
-                    <p
-                      id="staff-domain-code-error"
-                      className="text-xs font-medium text-[var(--status-danger-fg)]"
-                    >
-                      {errors.domainCode.message}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="staff-email">{t("common.workEmail")}</Label>
-                  <p id="staff-email-hint" className="text-[11px] text-[var(--text-muted)]">
-                    {t("auth.workEmailHint")}
-                  </p>
-                  <Input
-                    id="staff-email"
-                    type="email"
-                    autoComplete="username"
-                    spellCheck={false}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    enterKeyHint="next"
-                    required
-                    aria-invalid={Boolean(errors.email)}
-                    aria-describedby={errors.email ? "staff-email-error" : "staff-email-hint"}
-                    {...register("email")}
-                  />
-                  {errors.email?.message ? (
-                    <p
-                      id="staff-email-error"
-                      className="text-xs font-medium text-[var(--status-danger-fg)]"
-                    >
-                      {errors.email.message}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="staff-password">{t("status.PASSWORD")}</Label>
-                  <p id="staff-password-hint" className="text-[11px] text-[var(--text-muted)]">
-                    {t("auth.passwordHint")}
-                  </p>
-                  <div className="relative">
-                    <Input
-                      id="staff-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      enterKeyHint="done"
-                      required
-                      aria-invalid={Boolean(errors.password)}
-                      aria-describedby={
-                        errors.password ? "staff-password-error" : "staff-password-hint"
-                      }
-                      className="pr-11"
-                      {...register("password")}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute top-1 right-1 size-7 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      aria-pressed={showPassword}
-                      aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
-                      aria-describedby="staff-password-toggle-warning"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="size-4" aria-hidden="true" />
-                      )}
-                      <span className="sr-only">
-                        {showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
-                      </span>
-                    </Button>
-                    <span id="staff-password-toggle-warning" className="sr-only">
-                      {t("auth.passwordRevealWarning")}
+                    {showPassword ? (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-4" aria-hidden="true" />
+                    )}
+                    <span className="sr-only">
+                      {showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                     </span>
-                  </div>
-                  {errors.password?.message ? (
-                    <p
-                      id="staff-password-error"
-                      className="text-xs font-medium text-[var(--status-danger-fg)]"
-                    >
-                      {errors.password.message}
-                    </p>
-                  ) : null}
+                  </Button>
+                  <span id="staff-password-toggle-warning" className="sr-only">
+                    {t("auth.passwordRevealWarning")}
+                  </span>
                 </div>
-
-                <Button
-                  type="submit"
-                  data-testid="login-submit-button"
-                  className="min-h-[42px] w-full rounded-[var(--radius-pill)]"
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting
-                    ? t("auth.signingIn")
-                    : mode === "admin"
-                      ? t("auth.signInAdminButton")
-                      : t("auth.signInStaffButton")}
-                </Button>
-
-                {boundTerminal ? (
-                  <div className="border-t border-[var(--border-subtle)] pt-3">
-                    <Link
-                      href="/counter"
-                      data-testid="login-counter-lock-link"
-                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)]"
-                    >
-                      <Tablet
-                        className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {t("auth.counterLockLinkLabel", {
-                          link: t("counter.lockScreenLink"),
-                          terminalName: boundTerminal.terminalName,
-                        })}
-                      </span>
-                    </Link>
-                  </div>
+                {errors.password?.message ? (
+                  <p
+                    id="staff-password-error"
+                    className="text-xs font-medium text-[var(--status-danger-fg)]"
+                  >
+                    {errors.password.message}
+                  </p>
                 ) : null}
-              </form>
-            </CardContent>
-          </Card>
-        </div>
+              </div>
+
+              <Button
+                type="submit"
+                data-testid="login-submit-button"
+                className="min-h-[42px] w-full rounded-[var(--radius-pill)]"
+                disabled={isSubmitting}
+              >
+                {isSubmitting
+                  ? t("auth.signingIn")
+                  : mode === "admin"
+                    ? t("auth.signInAdminButton")
+                    : t("auth.signInStaffButton")}
+              </Button>
+
+              {boundTerminal ? (
+                <div className="border-t border-[var(--border-subtle)] pt-3">
+                  <Link
+                    href="/counter"
+                    data-testid="login-counter-lock-link"
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)]"
+                  >
+                    <Tablet
+                      className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {t("auth.counterLockLinkLabel", {
+                        link: t("counter.lockScreenLink"),
+                        terminalName: boundTerminal.terminalName,
+                      })}
+                    </span>
+                  </Link>
+                </div>
+              ) : null}
+            </form>
+          </CardContent>
+        </Card>
+
+        <p className="text-center text-[11px] text-[var(--text-muted)]">
+          {t("auth.loginBrandingHint")}
+        </p>
       </div>
     </main>
   );

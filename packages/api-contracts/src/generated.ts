@@ -4402,6 +4402,8 @@ export interface components {
       receiptHeaderNote: string;
       /** @example Thank you for shopping with Duwun Star! */
       receiptFooterNote: string;
+      /** @example  */
+      logoUrl: string;
     };
     UpdateShopProfileDto: {
       /** @example Duwun Star */
@@ -4422,6 +4424,7 @@ export interface components {
       wavePayName?: string;
       receiptHeaderNote?: string;
       receiptFooterNote?: string;
+      logoUrl?: string;
     };
     NumberSequenceDto: {
       /** Format: uuid */
@@ -6637,6 +6640,7 @@ export interface components {
       wavePayPhone?: string | null;
       wavePayName?: string | null;
       receiptHeaderNote?: string | null;
+      shopLogoUrl?: string | null;
       allocatedInvoices: components["schemas"]["ReceiptAllocatedInvoiceDto"][];
     };
     PrintLogItemDto: {
@@ -6987,6 +6991,7 @@ export interface components {
       wavePayPhone?: string | null;
       wavePayName?: string | null;
       receiptHeaderNote?: string | null;
+      shopLogoUrl?: string | null;
       footerNote?: string | null;
       /** Format: uuid */
       invoiceId: string;

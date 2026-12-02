@@ -64,6 +64,7 @@ function toShopProfileDto(profile: ShopProfileRecord): ShopProfileResponseDto {
     wavePayName: profile.wavePayName,
     receiptHeaderNote: profile.receiptHeaderNote,
     receiptFooterNote: profile.receiptFooterNote,
+    logoUrl: profile.logoUrl,
   };
 }
 

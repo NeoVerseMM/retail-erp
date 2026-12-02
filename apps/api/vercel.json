@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
-  "buildCommand": "cd ../.. && pnpm turbo run build --filter=@retail-erp/api",
+  "buildCommand": "cd ../.. && pnpm turbo run build --filter=@retail-erp/api... && mkdir -p apps/api/public && printf 'User-agent: *\\nDisallow: /\\n' > apps/api/public/robots.txt",
+  "outputDirectory": "public",
   "functions": {
     "api/index.mjs": {
       "includeFiles": "dist/**",

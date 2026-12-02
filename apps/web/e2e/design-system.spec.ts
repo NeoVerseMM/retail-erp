@@ -33,7 +33,7 @@ async function resetManagerPreferences(apiRequest: APIRequestContext): Promise<v
 
 async function signInAsManager(page: Page): Promise<void> {
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Duwun Star Shop ERP" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Retail ERP" })).toBeVisible();
   await page.getByLabel("Domain code").fill("DUWUNSTAR");
   await page.getByLabel("Work email").fill("manager@duwun-star.local");
   await page

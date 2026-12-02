@@ -53,6 +53,7 @@ function toDetailDto(row: ReceiptDetailRecord): ReceiptDetailDto {
     wavePayPhone: row.wavePayPhone ?? null,
     wavePayName: row.wavePayName ?? null,
     receiptHeaderNote: row.receiptHeaderNote ?? null,
+    shopLogoUrl: row.shopLogoUrl ?? null,
     allocatedInvoices: row.allocatedInvoices.map((alloc) => ({
       invoiceId: alloc.invoiceId,
       invoiceNumber: alloc.invoiceNumber,

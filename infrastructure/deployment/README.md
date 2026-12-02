@@ -20,15 +20,16 @@
 
 ## Migration & Seeding Gates
 
-1. Migrations execute in a dedicated pre-deploy job using `PLATFORM_DIRECT_DATABASE_URL` and `BUSINESS_DIRECT_DATABASE_URL` (`retail_erp_migrator`) — never inside horizontal web/API auto-scaling startup probes.
+1. Migrations execute in a dedicated pre-deploy job (for example `.github/workflows/cd-production.yml`, gated by GitHub `environment: production` approval) using `PLATFORM_DIRECT_DATABASE_URL` and `BUSINESS_DIRECT_DATABASE_URL` (`retail_erp_migrator`) — never inside horizontal web/API auto-scaling startup probes or Vercel `buildCommand`.
 2. **UAT (`duwunstar_platform_uat` + `duwunstaruat`)**: Automated deploy allowed after CI passes. `SEED_PROFILE=uat` requires explicit non-default `SEED_ADMIN_PASSWORD`, `SEED_SUPERADMIN_TOTP_SECRET`, and `MFA_ENCRYPTION_KEY`.
-3. **Production (`duwunstar_platform` + `duwunstar`)**: Requires explicit Project Owner approval, verified coordinated snapshots across `duwunstar_platform` and `duwunstar` (plus every active tenant Business DB), zero pending Critical/High security findings, and post-deploy verification.
+3. **Production (`duwunstar_platform` + `duwunstar`)**: Requires explicit Project Owner approval (enforced via GitHub `environment: production` Required Reviewers in `cd-production.yml`), verified coordinated snapshots across `duwunstar_platform` and `duwunstar` (plus every active tenant Business DB), zero pending Critical/High security findings, and post-deploy verification.
 4. **Production Seeding Guard (`seed-config.ts`)**: Production bootstrap (`SEED_PROFILE=prod`) requires `NODE_ENV=production`, rejects non-production (`dev`/`uat`/`test`/`shadow`) DB names, refuses all hardcoded dev defaults (`DevAdmin#2026!`, `246810`, `JBSWY3DPEHPK3PXP`, `dev-only-mfa-fallback-key-32-chars!!`, `CHANGE_ME*`), and never prints secrets or DB URLs.
    - **Operator Action Required on Prior Credential Reuse**: If any development credential or fallback key (`DevAdmin#2026!`, `246810`, `JBSWY3DPEHPK3PXP`, local `.env` secrets) was ever placed into UAT or Production environments, rotate those credentials, TOTP seeds, JWT signing keys, MFA encryption keys, and DB passwords manually in the target secrets manager and DB roles before go-live.
 
-## S3 Object Storage & CDN Response Headers (`STORAGE_DRIVER=s3`)
+## S3 Object Storage & CDN Response Headers (`STORAGE_DRIVER=s3` / Optional `disabled`)
 
-- Set `STORAGE_DRIVER=s3` in staging/UAT and production (enforced for `staging` and `production` at boot by `env.validation.ts`).
+- Object storage is **optional** at boot: when `STORAGE_DRIVER` and all `S3_*` variables are omitted in `staging`/`production`, `env.validation.ts` defaults to `STORAGE_DRIVER=disabled` (file/image attachment endpoints return a clean disabled error without blocking API startup).
+- To enable file/image attachments in staging/UAT or production, set `STORAGE_DRIVER=s3` along with `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` (and optional `S3_ENDPOINT` for Cloudflare R2).
 - Configure bucket lifecycle & public-access block (private bucket; presigned POST uploads + presigned GET downloads only).
 - Ensure CDN/reverse proxy or S3 bucket policy attaches **`X-Content-Type-Options: nosniff`** and **`Cache-Control: private, no-store`** on presigned download responses (`Content-Disposition: attachment` is enforced per signed URL in `S3StorageAdapter`).
 

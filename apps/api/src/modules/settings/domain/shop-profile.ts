@@ -14,6 +14,7 @@ export const SHOP_PROFILE_KEYS = [
   "wavePayPhone",
   "wavePayName",
   "receiptHeaderNote",
+  "logoUrl",
 ] as const;
 
 export type ShopProfileKey = (typeof SHOP_PROFILE_KEYS)[number];
@@ -30,6 +31,7 @@ export const SHOP_PROFILE_MAX_LENGTHS: Readonly<Record<ShopProfileKey, number>> 
   wavePayPhone: 40,
   wavePayName: 120,
   receiptHeaderNote: 500,
+  logoUrl: 150_000,
 };
 
 export interface ShopProfileFields {
@@ -44,6 +46,7 @@ export interface ShopProfileFields {
   readonly wavePayPhone: string;
   readonly wavePayName: string;
   readonly receiptHeaderNote: string;
+  readonly logoUrl: string;
 }
 
 export const EMPTY_SHOP_PROFILE_FIELDS: ShopProfileFields = {
@@ -58,6 +61,7 @@ export const EMPTY_SHOP_PROFILE_FIELDS: ShopProfileFields = {
   wavePayPhone: "",
   wavePayName: "",
   receiptHeaderNote: "",
+  logoUrl: "",
 };
 
 export const DUWUN_STAR_DEFAULT_SHOP_PROFILE: ShopProfileFields = {
@@ -72,12 +76,67 @@ export const DUWUN_STAR_DEFAULT_SHOP_PROFILE: ShopProfileFields = {
   wavePayPhone: "09250001000",
   wavePayName: "Duwun Star Electrical",
   receiptHeaderNote: "အာမခံပါဝင်သော လျှပ်စစ်ပစ္စည်းများ • Genuine Electrical Supplies",
+  logoUrl: "",
 };
 
 export const DUWUN_STAR_DEFAULT_RECEIPT_FOOTER_NOTE =
   "ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည် • Thank you for shopping with Duwun Star!";
 
 const SHOP_PROFILE_KEY_SET = new Set<string>(SHOP_PROFILE_KEYS);
+const LOGO_DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+=*)$/;
+const MAX_LOGO_DECODED_BYTES = 100 * 1024;
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+
+function matchesImageMagicBytes(mimeSubtype: "png" | "jpeg" | "webp", bytes: Buffer): boolean {
+  if (mimeSubtype === "png") {
+    return bytes.length >= PNG_MAGIC.length && PNG_MAGIC.every((b, idx) => bytes[idx] === b);
+  }
+  if (mimeSubtype === "jpeg") {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  return (
+    bytes.length >= 12 &&
+    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP"
+  );
+}
+
+function validateLogoUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return "";
+  }
+  const maxLength = SHOP_PROFILE_MAX_LENGTHS.logoUrl;
+  if (trimmed.length > maxLength) {
+    throw new ValidationDomainError(
+      `shop.profile.logoUrl must be at most ${maxLength} characters.`,
+      "INVALID_SETTING_VALUE",
+    );
+  }
+  const match = LOGO_DATA_URL_PATTERN.exec(trimmed);
+  if (!match) {
+    throw new ValidationDomainError(
+      "shop.profile.logoUrl must be a base64 PNG, JPEG, or WebP data URL.",
+      "INVALID_SETTING_VALUE",
+    );
+  }
+  const mimeSubtype = match[1] as "png" | "jpeg" | "webp";
+  const base64Part = match[2]!;
+  const bytes = Buffer.from(base64Part, "base64");
+  if (bytes.length === 0 || bytes.length > MAX_LOGO_DECODED_BYTES) {
+    throw new ValidationDomainError(
+      `shop.profile.logoUrl decoded image must be between 1 and ${MAX_LOGO_DECODED_BYTES} bytes.`,
+      "INVALID_SETTING_VALUE",
+    );
+  }
+  if (!matchesImageMagicBytes(mimeSubtype, bytes)) {
+    throw new ValidationDomainError(
+      `shop.profile.logoUrl binary signature does not match declared image/${mimeSubtype}.`,
+      "INVALID_SETTING_VALUE",
+    );
+  }
+  return trimmed;
+}
 
 function validateAndNormalizeField(key: ShopProfileKey, raw: unknown): string {
   if (typeof raw !== "string") {
@@ -85,6 +144,9 @@ function validateAndNormalizeField(key: ShopProfileKey, raw: unknown): string {
       `shop.profile.${key} must be a string.`,
       "INVALID_SETTING_VALUE",
     );
+  }
+  if (key === "logoUrl") {
+    return validateLogoUrl(raw);
   }
   const normalized = normalizeBilingualText(raw);
   if (normalized.length === 0) {
@@ -157,6 +219,8 @@ export function normalizeShopProfileValue(raw: unknown): Record<ShopProfileKey, 
       input["receiptHeaderNote"] !== undefined
         ? validateAndNormalizeField("receiptHeaderNote", input["receiptHeaderNote"])
         : "",
+    logoUrl:
+      input["logoUrl"] !== undefined ? validateAndNormalizeField("logoUrl", input["logoUrl"]) : "",
   };
 }
 
@@ -170,7 +234,10 @@ export function parseShopProfileRecord(raw: unknown): ShopProfileFields {
   const obj = raw as Record<string, unknown>;
   const readStr = (key: ShopProfileKey): string => {
     const val = obj[key];
-    return typeof val === "string" ? normalizeBilingualText(val) : "";
+    if (typeof val !== "string") {
+      return "";
+    }
+    return key === "logoUrl" ? val.trim() : normalizeBilingualText(val);
   };
   return {
     tagline: readStr("tagline"),
@@ -184,6 +251,7 @@ export function parseShopProfileRecord(raw: unknown): ShopProfileFields {
     wavePayPhone: readStr("wavePayPhone"),
     wavePayName: readStr("wavePayName"),
     receiptHeaderNote: readStr("receiptHeaderNote"),
+    logoUrl: readStr("logoUrl"),
   };
 }
 
@@ -209,6 +277,7 @@ export function mergeAndValidateShopProfile(
     wavePayPhone: resolveField("wavePayPhone"),
     wavePayName: resolveField("wavePayName"),
     receiptHeaderNote: resolveField("receiptHeaderNote"),
+    logoUrl: resolveField("logoUrl"),
   };
 }
 

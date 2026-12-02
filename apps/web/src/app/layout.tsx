@@ -16,8 +16,9 @@ const notoSansMyanmar = Noto_Sans_Myanmar({
 });
 
 export const metadata: Metadata = {
-  title: "Duwun Star Shop ERP — Electrical & Electronics Retail & Wholesale",
-  description: "Multi-branch Retail & Wholesale Shop Management ERP for Duwun Star",
+  title: "Retail ERP — Cloud POS & Multi-Branch Operations",
+  description:
+    "Multi-tenant retail & wholesale ERP for inventory, POS counter sales, invoicing, and financial reporting",
 };
 
 export const viewport: Viewport = {

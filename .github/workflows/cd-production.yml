@@ -1,0 +1,475 @@
+name: CD — Production (Neon Migrations & Vercel)
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: "Vercel project(s) to deploy to Production"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - api
+          - web
+      run_migrations:
+        description: "Apply pending Neon Platform & Business Prisma migrations before deploying"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+env:
+  VERCEL_CLI_VERSION: "68.2.0"
+  VERCEL_TELEMETRY_DISABLED: "1"
+
+jobs:
+  migrate-neon-production:
+    name: Production Approval Gate & Neon Migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+
+    steps:
+      - name: Enforce main branch for Production releases
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Production migrations and deployments must run from refs/heads/main (got ${GITHUB_REF})."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        if: ${{ inputs.run_migrations }}
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        if: ${{ inputs.run_migrations }}
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        if: ${{ inputs.run_migrations }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        if: ${{ inputs.run_migrations }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate & apply Neon Prisma migrations (retail_erp_migrator direct URLs only)
+        if: ${{ inputs.run_migrations }}
+        env:
+          NODE_ENV: production
+          PLATFORM_DIRECT_DATABASE_URL: ${{ secrets.PLATFORM_DIRECT_DATABASE_URL }}
+          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
+        run: |
+          node -e '
+            const checks = [
+              { key: "PLATFORM_DIRECT_DATABASE_URL", expectPlatform: true },
+              { key: "BUSINESS_DIRECT_DATABASE_URL", expectPlatform: false },
+            ];
+            const nonProdPattern = /(^|[_-])(dev|uat|test|shadow|staging|demo|local)($|[_-])|(dev|uat|test|shadow)$/i;
+            for (const { key, expectPlatform } of checks) {
+              const raw = (process.env[key] || "").trim();
+              if (!raw) {
+                throw new Error(`Missing required Production environment secret: ${key}`);
+              }
+              const parsed = new URL(raw);
+              if (parsed.hostname.toLowerCase().includes("-pooler.") || parsed.searchParams.get("pgbouncer") === "true") {
+                throw new Error(`${key} must use a direct unpooled Neon hostname (never -pooler).`);
+              }
+              if (parsed.username !== "retail_erp_migrator") {
+                throw new Error(`${key} must connect as the dedicated retail_erp_migrator role.`);
+              }
+              const dbName = parsed.pathname.replace(/^\/+/, "").trim();
+              if (!dbName) {
+                throw new Error(`${key} must specify a target database name.`);
+              }
+              if (nonProdPattern.test(dbName)) {
+                throw new Error(`${key} refuses to target non-production database "${dbName}".`);
+              }
+              if (expectPlatform && !dbName.toLowerCase().includes("platform")) {
+                throw new Error(`${key} must target the Platform database (got "${dbName}").`);
+              }
+              if (!expectPlatform && dbName.toLowerCase().includes("platform")) {
+                throw new Error(`${key} must target a Business database (got "${dbName}").`);
+              }
+            }
+            console.log("Verified direct retail_erp_migrator Neon production database targets.");
+          '
+          pnpm --filter @retail-erp/api run prisma:validate
+          pnpm --filter @retail-erp/api run prisma:migrate:deploy
+
+      - name: Record migration skip when explicitly requested
+        if: ${{ !inputs.run_migrations }}
+        run: echo "Production release approved; Neon migrations skipped per workflow input."
+
+  deploy-api-production:
+    name: Deploy & Verify API (Vercel Production)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [migrate-neon-production]
+    if: ${{ inputs.deploy_target == 'all' || inputs.deploy_target == 'api' }}
+    outputs:
+      staged_url: ${{ steps.stage_deploy.outputs.url }}
+
+    steps:
+      - name: Verify required Vercel API deployment secrets
+        env:
+          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+          HAS_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID != '' }}
+          HAS_VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID != '' }}
+        run: |
+          if [ "${HAS_VERCEL_TOKEN}" != "true" ] || [ "${HAS_VERCEL_ORG_ID}" != "true" ] || [ "${HAS_VERCEL_API_PROJECT_ID}" != "true" ]; then
+            echo "::error::Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_API_PROJECT_ID in GitHub Secrets before running Production deploys."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install pinned Vercel CLI
+        run: npm install --global "vercel@${VERCEL_CLI_VERSION}"
+
+      - name: Pull Vercel API Production configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        run: |
+          vercel pull --yes --environment=production
+          node -e '
+            const fs = require("node:fs");
+            const project = JSON.parse(fs.readFileSync(".vercel/project.json", "utf8"));
+            const rootDir = project?.settings?.rootDirectory;
+            if (rootDir !== "apps/api") {
+              throw new Error(
+                `Expected Vercel API project rootDirectory "apps/api", got "${rootDir ?? "<unset>"}".`,
+              );
+            }
+          '
+
+      - name: Build Vercel API prebuilt artifact
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        run: vercel build --prod --yes
+
+      - name: Stage prebuilt API production deployment (skip-domain)
+        id: stage_deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        run: |
+          RAW_OUTPUT=$(vercel deploy --prebuilt --prod --skip-domain --yes)
+          STAGED_URL=$(printf '%s\n' "$RAW_OUTPUT" | grep -Eo 'https://[^[:space:]]+' | tail -n 1)
+          if [ -z "$STAGED_URL" ]; then
+            echo "::error::Failed to capture staged Vercel API deployment URL."
+            exit 1
+          fi
+          echo "url=${STAGED_URL}" >> "$GITHUB_OUTPUT"
+          echo "Staged API deployment: ${STAGED_URL}"
+
+      - name: Verify staged API /api/v1/health and /api/v1/health/ready
+        env:
+          STAGED_URL: ${{ steps.stage_deploy.outputs.url }}
+          BYPASS_SECRET: ${{ secrets.VERCEL_API_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          check_endpoint() {
+            local path="$1"
+            local url="${STAGED_URL}${path}"
+            local attempt=1
+            local max_attempts=6
+            while [ "$attempt" -le "$max_attempts" ]; do
+              local curl_args=(-sS -w "\n%{http_code}" --max-time 20)
+              if [ -n "${BYPASS_SECRET}" ]; then
+                curl_args+=(-H "x-vercel-protection-bypass: ${BYPASS_SECRET}")
+              fi
+              local response
+              response=$(curl "${curl_args[@]}" "$url" || true)
+              local status_code
+              status_code=$(printf '%s\n' "$response" | tail -n 1)
+              local body
+              body=$(printf '%s\n' "$response" | sed '$d')
+
+              if [ "$status_code" = "200" ]; then
+                if node -e 'const d = JSON.parse(process.argv[1]); if (d.status !== "ok") process.exit(1);' "$body" 2>/dev/null; then
+                  echo "PASS ${path} (HTTP 200, status=ok)"
+                  return 0
+                fi
+              fi
+
+              if { [ "$status_code" = "401" ] || [ "$status_code" = "403" ]; } && [ -z "${BYPASS_SECRET}" ]; then
+                echo "::error::${path} returned HTTP ${status_code}. Vercel Deployment Protection (SSO) is likely active on *.vercel.app URLs — set GitHub Secret VERCEL_API_AUTOMATION_BYPASS_SECRET or disable Production Deployment Protection on the API project."
+                return 1
+              fi
+
+              echo "Attempt ${attempt}/${max_attempts} for ${path} returned HTTP ${status_code}; retrying in 5s..."
+              sleep 5
+              attempt=$((attempt + 1))
+            done
+            echo "::error::API smoke check failed for ${path} after ${max_attempts} attempts."
+            return 1
+          }
+
+          check_endpoint "/api/v1/health"
+          check_endpoint "/api/v1/health/ready"
+
+      - name: Promote verified API deployment to Production domains
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+          STAGED_URL: ${{ steps.stage_deploy.outputs.url }}
+        run: vercel promote "${STAGED_URL}" --yes
+
+      - name: Verify live Production API alias (optional PRODUCTION_API_URL)
+        if: ${{ vars.PRODUCTION_API_URL != '' }}
+        env:
+          PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL }}
+          BYPASS_SECRET: ${{ secrets.VERCEL_API_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          BASE_URL="${PRODUCTION_API_URL%/}"
+          check_live_api() {
+            local path="$1"
+            local attempt=1
+            local max_attempts=4
+            while [ "$attempt" -le "$max_attempts" ]; do
+              local curl_args=(-sS -w "\n%{http_code}" --max-time 20)
+              if [ -n "${BYPASS_SECRET}" ]; then
+                curl_args+=(-H "x-vercel-protection-bypass: ${BYPASS_SECRET}")
+              fi
+              local response
+              response=$(curl "${curl_args[@]}" "${BASE_URL}${path}" || true)
+              local status_code
+              status_code=$(printf '%s\n' "$response" | tail -n 1)
+              local body
+              body=$(printf '%s\n' "$response" | sed '$d')
+              if [ "$status_code" = "200" ] && node -e 'const d = JSON.parse(process.argv[1]); if (d.status !== "ok") process.exit(1);' "$body" 2>/dev/null; then
+                echo "PASS live ${BASE_URL}${path}"
+                return 0
+              fi
+              echo "Attempt ${attempt}/${max_attempts} for live ${BASE_URL}${path} returned HTTP ${status_code}; retrying in 5s..."
+              sleep 5
+              attempt=$((attempt + 1))
+            done
+            echo "::error::Live Production API check failed for ${BASE_URL}${path} after ${max_attempts} attempts."
+            return 1
+          }
+          check_live_api "/api/v1/health"
+          check_live_api "/api/v1/health/ready"
+
+  deploy-web-production:
+    name: Deploy & Verify Web (Vercel Production)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [migrate-neon-production, deploy-api-production]
+    if: >-
+      !cancelled() &&
+      needs.migrate-neon-production.result == 'success' &&
+      (needs.deploy-api-production.result == 'success' || needs.deploy-api-production.result == 'skipped') &&
+      (inputs.deploy_target == 'all' || inputs.deploy_target == 'web')
+    outputs:
+      staged_url: ${{ steps.stage_deploy.outputs.url }}
+
+    steps:
+      - name: Verify required Vercel Web deployment secrets
+        env:
+          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+          HAS_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID != '' }}
+          HAS_VERCEL_WEB_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID != '' }}
+        run: |
+          if [ "${HAS_VERCEL_TOKEN}" != "true" ] || [ "${HAS_VERCEL_ORG_ID}" != "true" ] || [ "${HAS_VERCEL_WEB_PROJECT_ID}" != "true" ]; then
+            echo "::error::Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_WEB_PROJECT_ID in GitHub Secrets before running Production deploys."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install pinned Vercel CLI
+        run: npm install --global "vercel@${VERCEL_CLI_VERSION}"
+
+      - name: Pull Vercel Web Production configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
+        run: |
+          vercel pull --yes --environment=production
+          node -e '
+            const fs = require("node:fs");
+            const project = JSON.parse(fs.readFileSync(".vercel/project.json", "utf8"));
+            const rootDir = project?.settings?.rootDirectory;
+            if (rootDir !== "apps/web") {
+              throw new Error(
+                `Expected Vercel Web project rootDirectory "apps/web", got "${rootDir ?? "<unset>"}".`,
+              );
+            }
+          '
+
+      - name: Build Vercel Web prebuilt artifact
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
+        run: vercel build --prod --yes
+
+      - name: Stage prebuilt Web production deployment (skip-domain)
+        id: stage_deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
+        run: |
+          RAW_OUTPUT=$(vercel deploy --prebuilt --prod --skip-domain --yes)
+          STAGED_URL=$(printf '%s\n' "$RAW_OUTPUT" | grep -Eo 'https://[^[:space:]]+' | tail -n 1)
+          if [ -z "$STAGED_URL" ]; then
+            echo "::error::Failed to capture staged Vercel Web deployment URL."
+            exit 1
+          fi
+          echo "url=${STAGED_URL}" >> "$GITHUB_OUTPUT"
+          echo "Staged Web deployment: ${STAGED_URL}"
+
+      - name: Smoke-check staged Web /login and /api/v1/health rewrite
+        env:
+          STAGED_URL: ${{ steps.stage_deploy.outputs.url }}
+          BYPASS_SECRET: ${{ secrets.VERCEL_WEB_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          check_web() {
+            local path="$1"
+            local expect_json="$2"
+            local url="${STAGED_URL}${path}"
+            local attempt=1
+            local max_attempts=6
+            while [ "$attempt" -le "$max_attempts" ]; do
+              local curl_args=(-sS -w "\n%{http_code}" --max-time 20)
+              if [ "$expect_json" != "true" ]; then
+                curl_args+=(-L)
+              fi
+              if [ -n "${BYPASS_SECRET}" ]; then
+                curl_args+=(-H "x-vercel-protection-bypass: ${BYPASS_SECRET}")
+              fi
+              local response
+              response=$(curl "${curl_args[@]}" "$url" || true)
+              local status_code
+              status_code=$(printf '%s\n' "$response" | tail -n 1)
+              local body
+              body=$(printf '%s\n' "$response" | sed '$d')
+
+              if [ "$status_code" = "200" ]; then
+                if [ "$expect_json" = "true" ]; then
+                  if node -e 'const d = JSON.parse(process.argv[1]); if (d.status !== "ok") process.exit(1);' "$body" 2>/dev/null; then
+                    echo "PASS ${path} (HTTP 200, proxied status=ok)"
+                    return 0
+                  fi
+                else
+                  echo "PASS ${path} (HTTP 200)"
+                  return 0
+                fi
+              fi
+
+              if { [ "$status_code" = "401" ] || [ "$status_code" = "403" ]; } && [ -z "${BYPASS_SECRET}" ]; then
+                echo "::error::${path} returned HTTP ${status_code}. Vercel Deployment Protection (SSO) is likely active on *.vercel.app URLs — set GitHub Secret VERCEL_WEB_AUTOMATION_BYPASS_SECRET (and ensure the API project allows server-to-server /api/* rewrites)."
+                return 1
+              fi
+
+              echo "Attempt ${attempt}/${max_attempts} for ${path} returned HTTP ${status_code}; retrying in 5s..."
+              sleep 5
+              attempt=$((attempt + 1))
+            done
+            echo "::error::Web smoke check failed for ${path} after ${max_attempts} attempts."
+            return 1
+          }
+
+          check_web "/login" "false"
+          check_web "/api/v1/health" "true"
+
+      - name: Promote verified Web deployment to Production domains
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
+          STAGED_URL: ${{ steps.stage_deploy.outputs.url }}
+        run: vercel promote "${STAGED_URL}" --yes
+
+      - name: Verify live Production Web alias (optional PRODUCTION_WEB_URL)
+        if: ${{ vars.PRODUCTION_WEB_URL != '' }}
+        env:
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+          BYPASS_SECRET: ${{ secrets.VERCEL_WEB_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          BASE_URL="${PRODUCTION_WEB_URL%/}"
+          check_live_web() {
+            local path="$1"
+            local expect_json="$2"
+            local attempt=1
+            local max_attempts=4
+            while [ "$attempt" -le "$max_attempts" ]; do
+              local curl_args=(-sS -w "\n%{http_code}" --max-time 20)
+              if [ "$expect_json" != "true" ]; then
+                curl_args+=(-L)
+              fi
+              if [ -n "${BYPASS_SECRET}" ]; then
+                curl_args+=(-H "x-vercel-protection-bypass: ${BYPASS_SECRET}")
+              fi
+              local response
+              response=$(curl "${curl_args[@]}" "${BASE_URL}${path}" || true)
+              local status_code
+              status_code=$(printf '%s\n' "$response" | tail -n 1)
+              local body
+              body=$(printf '%s\n' "$response" | sed '$d')
+              if [ "$status_code" = "200" ]; then
+                if [ "$expect_json" != "true" ] || node -e 'const d = JSON.parse(process.argv[1]); if (d.status !== "ok") process.exit(1);' "$body" 2>/dev/null; then
+                  echo "PASS live ${BASE_URL}${path}"
+                  return 0
+                fi
+              fi
+              echo "Attempt ${attempt}/${max_attempts} for live ${BASE_URL}${path} returned HTTP ${status_code}; retrying in 5s..."
+              sleep 5
+              attempt=$((attempt + 1))
+            done
+            echo "::error::Live Production Web check failed for ${BASE_URL}${path} after ${max_attempts} attempts."
+            return 1
+          }
+          check_live_web "/login" "false"
+          check_live_web "/api/v1/health" "true"

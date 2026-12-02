@@ -43,6 +43,7 @@ describe("ReceiptsController.getReceipt", () => {
       wavePayPhone: "09250001000",
       wavePayName: "Duwun Star Electrical",
       receiptHeaderNote: "Genuine Supplies",
+      shopLogoUrl: "data:image/png;base64,iVBORw0KGgo=",
       issuedById: "u1",
       createdAt,
       allocatedInvoices: [
@@ -74,6 +75,7 @@ describe("ReceiptsController.getReceipt", () => {
     expect(dto.wavePayPhone).toBe("09250001000");
     expect(dto.wavePayName).toBe("Duwun Star Electrical");
     expect(dto.receiptHeaderNote).toBe("Genuine Supplies");
+    expect(dto.shopLogoUrl).toBe("data:image/png;base64,iVBORw0KGgo=");
     expect(dto.footerNote).toBe("Thank you!");
   });
 });

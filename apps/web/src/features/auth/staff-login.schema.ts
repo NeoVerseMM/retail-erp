@@ -10,11 +10,11 @@ export interface LoginSchemaMessages {
 }
 
 const DEFAULT_LOGIN_MESSAGES: LoginSchemaMessages = {
-  domainCodeRequiredError: "Enter your shop domain code (e.g., DUWUNSTAR).",
+  domainCodeRequiredError: "Enter your workspace domain code.",
   domainCodeInvalidError:
     "Domain code may contain letters, numbers, hyphens, and underscores (2-64 characters).",
   emailRequiredError: "Enter your staff work email address.",
-  emailInvalidError: "Enter a valid email address (for example, owner@duwun-star.local).",
+  emailInvalidError: "Enter a valid email address (for example, name@yourshop.com).",
   passwordMinError: "Password must be at least 8 characters long.",
   passwordMaxError: "Password must be 128 characters or fewer.",
 };
